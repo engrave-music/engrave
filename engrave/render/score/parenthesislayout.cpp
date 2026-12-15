@@ -35,8 +35,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 static constexpr Spatium max_mid_thickness = 0.2_sp;
 
@@ -300,8 +300,8 @@ void ParenthesisLayout::create_path_and_shape(Parenthesis *item, Parenthesis::La
     }
 
     // Control width of parentheses. We don't want tall parens to be too wide, nor do we want parens at a small scale to lose their curve too much
-    double shoulder_x =
-        !muse::real_is_null(ldata->shoulder_width()) ? ldata->shoulder_width() : 0.2 * loia::pow(height, 0.95) * loia::pow(mag, 0.1);
+    double shoulder_x = !engrave::base::real_is_null(ldata->shoulder_width()) ? ldata->shoulder_width() :
+                                                                                0.2 * loia::pow(height, 0.95) * loia::pow(mag, 0.1);
 
     const double min_shoulder_x = 0.25 * spatium * ldata->intrinsic_mag();
     shoulder_x = loia::max(shoulder_x, min_shoulder_x);
@@ -381,7 +381,7 @@ void ParenthesisLayout::create_path_and_shape(const EngravingItem *owner, Parent
 
     // Control width of parentheses. We don't want tall parens to be too wide, nor do we want parens at a small scale to lose their curve too much
     double shoulder_x =
-        !muse::real_is_null(data.shoulder_width) ? data.shoulder_width : 0.2 * loia::pow(height, 0.95) * loia::pow(mag, 0.1);
+        !engrave::base::real_is_null(data.shoulder_width) ? data.shoulder_width : 0.2 * loia::pow(height, 0.95) * loia::pow(mag, 0.1);
 
     const double min_shoulder_x = 0.25 * spatium * data.intrinsic_mag;
     shoulder_x = loia::max(shoulder_x, min_shoulder_x);
@@ -556,7 +556,7 @@ void ParenthesisLayout::set_harmony_values(Parenthesis *item, Parenthesis::Layou
     double extension = 0.1 * spatium * (parent->size() / 10.0);
     double bottom = parent->base_line() + extension;
 
-    double default_cap_height = muse::draw::FontMetrics::cap_height(parent->font());
+    double default_cap_height = engrave::base::draw::FontMetrics::cap_height(parent->font());
 
     double top_cap_height = loia::max_value<double>();
     const TextSegment *root_text_seg = nullptr;

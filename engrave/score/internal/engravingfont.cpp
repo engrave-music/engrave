@@ -45,10 +45,9 @@ import :slurs;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
 struct EngravingFont::Metadata {
     loia::Json anchors;
@@ -121,7 +120,7 @@ void EngravingFont::ensure_load() {
         LOGE() << "Failed to open glyph metadata of " << name_;
         return;
     }
-    auto metadata_bytes = muse::io::file_system()->read_file(metadata_path_);
+    auto metadata_bytes = engrave::base::io::file_system()->read_file(metadata_path_);
     if (!metadata_bytes) {
         LOGE() << "Failed to open glyph metadata of " << name_;
         return;

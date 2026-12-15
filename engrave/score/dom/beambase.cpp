@@ -40,7 +40,7 @@ import :beam;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 BeamBase::BeamBase(const ElementType &type, EngravingObject *parent, ElementFlags flags) : EngravingItem(type, parent, flags) {}
 

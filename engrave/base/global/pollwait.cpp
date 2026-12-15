@@ -35,7 +35,7 @@ __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE);
 } // namespace
 #endif
 
-using namespace muse;
+using namespace engrave::base;
 
 PollWait::PollWait() {
 #ifdef _WIN32

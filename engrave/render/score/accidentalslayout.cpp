@@ -32,8 +32,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 AccidentalsLayout::AccidentalsLayoutContext::AccidentalsLayoutContext(loia::Vec<Accidental *> acc, loia::Vec<Chord *> ch)
     : all_accidentals(loia::move(acc)), chords(loia::move(ch)) {
@@ -215,7 +215,7 @@ void AccidentalsLayout::merge_sub_groups_with_octaves_across(AccidentalsLayoutCo
     auto is_octave_across_groups = [](const loia::Vec<Accidental *> &group1, const loia::Vec<Accidental *> &group2) {
         for (const Accidental *acc1 : group1) {
             for (Accidental *octave_acc : acc1->ldata()->octaves.value()) {
-                if (muse::contains(group2, octave_acc)) {
+                if (engrave::base::contains(group2, octave_acc)) {
                     return true;
                 }
             }
@@ -350,7 +350,7 @@ AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(loia::
                                                                           const AccidentalsLayoutContext &ctx) {
     AccidentalGroups sub_groups = group_accidentals_by_x_pos(accidentals, ctx);
 
-    muse::remove_if(sub_groups, [](auto &sub_group) { return sub_group.size() == 0; });
+    engrave::base::remove_if(sub_groups, [](auto &sub_group) { return sub_group.size() == 0; });
 
     if (sub_groups.size() > 1 && sub_groups[0].size() > 1) {
         move_octaves_to_second_group(sub_groups);
@@ -412,7 +412,7 @@ void AccidentalsLayout::move_octaves_to_second_group(AccidentalGroups &sub_group
         Accidental *acc = *iter;
         bool remove_one = false;
         for (Accidental *octave_acc : acc->ldata()->octaves.value()) {
-            if (muse::contains(second_group, octave_acc)) {
+            if (engrave::base::contains(second_group, octave_acc)) {
                 remove_one = true;
                 second_group.push_back(acc);
                 acc->mutldata()->vertical_subgroup = 1;
@@ -471,7 +471,7 @@ void AccidentalsLayout::move_seconds_in_same_group(AccidentalGroups &sub_groups)
             for (loia::usize j = 0; j < this_group.size(); ++j) {
                 Accidental *acc1 = this_group[j];
                 for (Accidental *second_acc : acc1->ldata()->seconds.value()) {
-                    if (muse::remove(next_group, second_acc)) {
+                    if (engrave::base::remove(next_group, second_acc)) {
                         second_moved = true;
                         auto position = this_group.begin() + j;
                         if (second_acc->line() < acc1->line()) {
@@ -714,8 +714,8 @@ double AccidentalsLayout::min_accidental_to_chord_distance(Accidental *acc, cons
         for (const ShapeElement &chord_element : ctx.chords_shape.elements()) {
             double chord_element_top = chord_element.top();
             double chord_element_bottom = chord_element.bottom();
-            if (mu::engraving::intersects(acc_top, acc_bottom, chord_element_top, chord_element_bottom,
-                                          ctx.vertical_accidental_to_chord_clearance())) {
+            if (engrave::score::intersects(acc_top, acc_bottom, chord_element_top, chord_element_bottom,
+                                           ctx.vertical_accidental_to_chord_clearance())) {
                 double padding = compute_padding(acc, chord_element, ctx);
                 padding += additional_padding_for_verticals(acc, chord_element.item(), chord_element.type(), ctx);
                 dist = loia::max(dist, accidental_element.right() - chord_element.left() + padding);
@@ -786,7 +786,7 @@ double AccidentalsLayout::min_accidental_to_accidental_group_distance(Accidental
 
             if (is_exception_of_fourth(acc, acc2)) {
                 double dist_fourth = kerning_of_fourth(acc_shape, group_element, ctx);
-                if (!muse::real_is_null(dist_fourth) && dist_fourth > cur_dist) {
+                if (!engrave::base::real_is_null(dist_fourth) && dist_fourth > cur_dist) {
                     collision_found = true;
                     cur_dist = dist_fourth;
                 }
@@ -813,7 +813,7 @@ double AccidentalsLayout::min_accidental_to_accidental_group_distance(Accidental
             double group_top = group_element.top();
             double group_bottom = group_element.bottom();
             for (ShapeElement &acc_element : acc_shape.elements()) {
-                if (mu::engraving::intersects(acc_element.top(), acc_element.bottom(), group_top, group_bottom, vert_padding)) {
+                if (engrave::score::intersects(acc_element.top(), acc_element.bottom(), group_top, group_bottom, vert_padding)) {
                     double min_dist = acc_element.right() - group_element.left() + hor_padding;
                     min_dist += additional_padding_for_verticals(acc, acc2, acc2->type(), ctx);
                     cur_dist = loia::max(cur_dist, min_dist);
@@ -863,8 +863,8 @@ bool AccidentalsLayout::can_fit_in_same_column(const Accidental *acc1, const Acc
     RectF acc1_box = acc1->ldata()->bbox().translated(PointF(0.0, acc1->note()->y()));
     RectF acc2_box = acc2->ldata()->bbox().translated(PointF(0.0, acc2->note()->y()));
 
-    return !mu::engraving::intersects(acc1_box.top(), acc1_box.bottom(), acc2_box.top(), acc2_box.bottom(),
-                                      vertical_padding(acc1, acc2, ctx));
+    return !engrave::score::intersects(acc1_box.top(), acc1_box.bottom(), acc2_box.top(), acc2_box.bottom(),
+                                       vertical_padding(acc1, acc2, ctx));
 }
 
 bool AccidentalsLayout::is_octave(const Accidental *acc1, const Accidental *acc2) {
@@ -936,13 +936,13 @@ void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Ac
         for (loia::usize i = 0; i < accidental_group.size(); ++i) {
             Accidental *acc1 = accidental_group[i];
             acc1->ldata()->column.value();
-            if (muse::contains(accidentals_already_grouped, acc1)) {
+            if (engrave::base::contains(accidentals_already_grouped, acc1)) {
                 continue;
             }
             double x1 = x_pos_relative_to_segment(acc1);
             for (loia::usize j = i + 1; j < accidental_group.size(); ++j) {
                 Accidental *acc2 = accidental_group[j];
-                if (!is_octave(acc1, acc2) || muse::contains(accidentals_already_grouped, acc2)) {
+                if (!is_octave(acc1, acc2) || engrave::base::contains(accidentals_already_grouped, acc2)) {
                     continue;
                 }
                 double x2 = x_pos_relative_to_segment(acc2);
@@ -974,7 +974,7 @@ void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accid
                                               AccidentalsLayoutContext &ctx) {
     for (loia::usize i = 0; i < ctx.all_accidentals.size(); ++i) {
         Accidental *acc1 = ctx.all_accidentals[i];
-        if (muse::contains(accidentals_already_grouped, acc1)) {
+        if (engrave::base::contains(accidentals_already_grouped, acc1)) {
             continue;
         }
         int column1 = acc1->ldata()->column;
@@ -982,8 +982,8 @@ void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accid
         double x1 = x_pos_relative_to_segment(acc1);
         for (loia::usize j = i + 1; j < ctx.all_accidentals.size(); ++j) {
             Accidental *acc2 = ctx.all_accidentals[j];
-            if (acc2->accidental_type() != acc1->accidental_type() || muse::contains(accidentals_already_grouped, acc2) ||
-                !muse::real_is_equal(acc1->mag(), acc2->mag())) {
+            if (acc2->accidental_type() != acc1->accidental_type() || engrave::base::contains(accidentals_already_grouped, acc2) ||
+                !engrave::base::real_is_equal(acc1->mag(), acc2->mag())) {
                 continue;
             }
             int column2 = acc2->ldata()->column;
@@ -1038,7 +1038,7 @@ void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, Acciden
             for (Accidental *acc : accidental_columns[column]) {
                 double cur_x_pos = x_pos_relative_to_segment(acc);
                 Shape acc_shape = acc->shape().translate(PointF(cur_x_pos, acc->note()->y()));
-                if (!muse::contains(vert_set, acc)) {
+                if (!engrave::base::contains(vert_set, acc)) {
                     double min_dist_to_accid_group =
                         min_accidental_to_accidental_group_distance(acc, acc_shape, accidental_group_shape, ctx);
                     acc_shape.translate_x(-min_dist_to_accid_group);

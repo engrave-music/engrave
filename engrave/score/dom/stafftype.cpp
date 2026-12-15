@@ -27,11 +27,11 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 // HISTORIC TAB BASS STRING NOTATION
 // The following constants refer to the specifics of bass string notation in historic
 //    (Renaiss./Baroque French and Italian) tablatures.
@@ -186,7 +186,7 @@ bool StaffType::operator==(const StaffType &st) const {
 
 StaffTypes StaffType::type() const { return staff_type_; }
 
-loia::String StaffType::xml_name() const { return muse::text_ops::from_ascii(TConv::to_xml(staff_type_)); }
+loia::String StaffType::xml_name() const { return engrave::base::text_ops::from_ascii(TConv::to_xml(staff_type_)); }
 
 //---------------------------------------------------------
 //   isSimpleTabStaff
@@ -393,13 +393,13 @@ void StaffType::set_duration_metrics() {
     loia::String txt;
     txt.reserve(loia::usize(TabVal::NUM_OF));
     for (loia::usize i = 0; i < loia::usize(TabVal::NUM_OF); ++i) {
-        muse::text_ops::append_char(txt, duration_fonts_[duration_font_idx_].display_value[i]);
+        engrave::base::text_ops::append_char(txt, duration_fonts_[duration_font_idx_].display_value[i]);
     }
     RectF bb(fm.tight_bounding_rect(txt));
     // raise symbols by a default margin and, if marks are above lines, by half the line distance
     // (converted from spatium units to raster units)
     duration_grid_y_offset_ =
-        (::mu::engraving::tab_default_dur_yoffs - (on_lines_ ? 0.0 : line_distance().val() * 0.5)) * default_spatium();
+        (::engrave::score::tab_default_dur_yoffs - (on_lines_ ? 0.0 : line_distance().val() * 0.5)) * default_spatium();
     // this is the bottomest point of any duration sign
     duration_y_offset_ = duration_grid_y_offset_;
     // move symbols so that the lowest margin 'sits' on the base line:
@@ -433,9 +433,9 @@ void StaffType::set_fret_metrics() {
     } else {
         // compute total height of used characters
         loia::String txt;
-        txt.reserve(::mu::engraving::num_of_letterfrets);
+        txt.reserve(::engrave::score::num_of_letterfrets);
         for (const char32_t ch : fret_font_info_.display_letter) {
-            muse::text_ops::append_char(txt, ch);
+            engrave::base::text_ops::append_char(txt, ch);
         }
         bb = fm.tight_bounding_rect(txt);
         // for letters: centre on the 'a' ascender, by moving down half of the part above the base line in bx
@@ -543,11 +543,11 @@ void StaffType::set_fret_font_size(double val) {
 static const loia::String unknown_fret = loia::String("?");
 
 loia::String StaffType::fret_string(int fret, int string, bool dead_note) const {
-    if (fret == ::mu::engraving::invalid_fret_index) {
-        return ::mu::engraving::unknown_fret;
+    if (fret == ::engrave::score::invalid_fret_index) {
+        return ::engrave::score::unknown_fret;
     }
     if (dead_note) {
-        return muse::text_ops::from_ucs4(fret_font_info_.x_char);
+        return engrave::base::text_ops::from_ucs4(fret_font_info_.x_char);
     } else {
         bool has_fret;
         loia::String text = tab_bass_string_prefix(string, &has_fret);
@@ -555,18 +555,18 @@ loia::String StaffType::fret_string(int fret, int string, bool dead_note) const 
             return text; // return the prefix only
         }
         // otherwise, add to prefix the relevant digit/letter string
-        return text +
-               (use_numbers_ ?
-                    (fret >= ::mu::engraving::num_of_digitfrets ? ::mu::engraving::unknown_fret : fret_font_info_.display_digit[fret]) :
-                    (fret >= ::mu::engraving::num_of_letterfrets ? ::mu::engraving::unknown_fret :
-                                                                   muse::text_ops::from_ucs4(fret_font_info_.display_letter[fret])));
+        return text + (use_numbers_ ? (fret >= ::engrave::score::num_of_digitfrets ? ::engrave::score::unknown_fret :
+                                                                                     fret_font_info_.display_digit[fret]) :
+                                      (fret >= ::engrave::score::num_of_letterfrets ?
+                                           ::engrave::score::unknown_fret :
+                                           engrave::base::text_ops::from_ucs4(fret_font_info_.display_letter[fret])));
     }
 }
 
 loia::String StaffType::duration_string(DurationType type, int dots) const {
-    loia::String s = muse::text_ops::from_ucs4(duration_fonts_[duration_font_idx_].display_value[loia::usize(type)]);
+    loia::String s = engrave::base::text_ops::from_ucs4(duration_fonts_[duration_font_idx_].display_value[loia::usize(type)]);
     for (int count = 0; count < dots; count++) {
-        muse::text_ops::append_char(s, duration_fonts_[duration_font_idx_].display_dot);
+        engrave::base::text_ops::append_char(s, duration_fonts_[duration_font_idx_].display_dot);
     }
     return s;
 }
@@ -592,7 +592,7 @@ loia::String StaffType::tab_bass_string_prefix(int strg, bool *has_fret) const {
     if (use_numbers_) {
         // if above the max bass string which can be fretted with number notation
         // return a number with the string index
-        if (bass_strg_idx > ::mu::engraving::num_of_bassstrings_with_number) {
+        if (bass_strg_idx > ::engrave::score::num_of_bassstrings_with_number) {
             *has_fret = false;
             return fret_font_info_.display_digit[strg + 1];
         }
@@ -602,7 +602,7 @@ loia::String StaffType::tab_bass_string_prefix(int strg, bool *has_fret) const {
         // bass string notation
         // if above the max bass string which can be fretted with letter notation
         // return a number with the bass string index itself
-        if (bass_strg_idx > ::mu::engraving::num_of_bassstrings_with_letter) {
+        if (bass_strg_idx > ::engrave::score::num_of_bassstrings_with_letter) {
             *has_fret = false;
             return fret_font_info_.display_digit[bass_strg_idx - 1];
         }
@@ -629,7 +629,7 @@ int StaffType::num_of_tab_ledger_lines(int string) const {
     }
 
     int num_of_ledgers = string < 0 ? -string : string - lines_ + 1;
-    return num_of_ledgers >= 1 && num_of_ledgers <= ::mu::engraving::num_of_bassstrings_with_number ? num_of_ledgers : 0;
+    return num_of_ledgers >= 1 && num_of_ledgers <= ::engrave::score::num_of_bassstrings_with_number ? num_of_ledgers : 0;
 }
 
 //---------------------------------------------------------
@@ -683,7 +683,7 @@ Spatium StaffType::phys_string_to_y_offset(int strg) const {
     if (y_offset >= lines_) { // if physical string 'below' tab lines,
         y_offset = lines_;    // reduce to first string 'below' tab body
         if (!use_numbers_) {  // with letters, add some space for the slashes ascender
-            y_offset = on_lines_ ? lines_ : lines_ + ::mu::engraving::stafftype_tab_bassslash_yoffset;
+            y_offset = on_lines_ ? lines_ : lines_ + ::engrave::score::stafftype_tab_bassslash_yoffset;
         }
     }
     // if TAB upside down, flip around top line
@@ -697,15 +697,15 @@ Spatium StaffType::phys_string_to_y_offset(int strg) const {
 
 TablatureFretFont::TablatureFretFont() {
     // Set up defaults
-    for (loia::usize i = 0; i < ::mu::engraving::num_of_digitfrets; i++) {
-        display_digit[i] = muse::text_ops::number(i);
+    for (loia::usize i = 0; i < ::engrave::score::num_of_digitfrets; i++) {
+        display_digit[i] = engrave::base::text_ops::number(i);
     }
 
-    for (loia::usize i = 0; i < ::mu::engraving::num_of_letterfrets; i++) {
+    for (loia::usize i = 0; i < ::engrave::score::num_of_letterfrets; i++) {
         display_letter[i] = static_cast<char32_t>(U'a' + i);
     }
 
-    for (loia::usize i = 0; i < ::mu::engraving::num_of_bassstring_slashes; i++) {
+    for (loia::usize i = 0; i < ::engrave::score::num_of_bassstring_slashes; i++) {
         for (loia::usize j = 0; j < i; j++) {
             slash_char[i].append("/");
         }
@@ -737,16 +737,16 @@ static TablatureFretFont make_muse_score_fret_font_preset(const loia::String &fa
     f.display_name = display_name;
     f.def_size = 10.0;
     f.display_digit[10] = loia::String("X");
-    for (loia::usize i = 0; i < ::mu::engraving::num_of_bassstring_slashes; ++i) {
-        f.slash_char[i] = muse::text_ops::from_ucs4(static_cast<char32_t>(U'A' + i));
+    for (loia::usize i = 0; i < ::engrave::score::num_of_bassstring_slashes; ++i) {
+        f.slash_char[i] = engrave::base::text_ops::from_ucs4(static_cast<char32_t>(U'A' + i));
     }
     return f;
 }
 
 static TablatureDurationFont make_duration_font_preset(const loia::String &family, const loia::String &display_name,
-                                                       Spatium beam_width = ::mu::engraving::grid_beam_def_width,
-                                                       Spatium stem_height = ::mu::engraving::grid_stem_def_height,
-                                                       Spatium stem_width = ::mu::engraving::grid_stem_def_width,
+                                                       Spatium beam_width = ::engrave::score::grid_beam_def_width,
+                                                       Spatium stem_height = ::engrave::score::grid_stem_def_height,
+                                                       Spatium stem_width = ::engrave::score::grid_stem_def_width,
                                                        DurationType zero_beam_level = DurationType::V_QUARTER) {
     TablatureDurationFont f;
     f.family = family;
@@ -848,7 +848,7 @@ double StaffType::spatium() const { return style().spatium() * (is_small() ? sty
 
 // The tab default is the simple preset the former index 5 named, not "tab6StrCommon"
 // as its comment claimed.
-static const StaffTypes default_preset[::mu::engraving::staff_group_max] = {
+static const StaffTypes default_preset[::engrave::score::staff_group_max] = {
     StaffTypes::STANDARD,
     StaffTypes::PERC_5LINE,
     StaffTypes::TAB_6SIMPLE,
@@ -878,7 +878,7 @@ const StaffType *StaffType::preset_from_xml_name(const loia::String &xml_name) {
 }
 
 const StaffType *StaffType::get_default_preset(StaffGroup grp) {
-    int idx_value = static_cast<int>(::mu::engraving::default_preset[int(grp)]);
+    int idx_value = static_cast<int>(::engrave::score::default_preset[int(grp)]);
     return &presets_[idx_value];
 }
 
@@ -974,4 +974,4 @@ void StaffType::init_staff_types(const Color &default_color) {
 }
 
 /* *INDENT-ON* */
-} // namespace mu::engraving
+} // namespace engrave::score

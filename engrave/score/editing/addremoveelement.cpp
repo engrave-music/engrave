@@ -31,7 +31,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static void remove_tuplet_tracked(DurationElement *cr) {
     if (cr->tuplet()) {
@@ -51,12 +51,14 @@ static void add_tuplet_tracked(DurationElement *cr) {
     }
 }
 
-void mu::engraving::validate_element_add(EngravingItem &item) {
+void engrave::score::validate_element_add(EngravingItem &item) {
     auto *e = &item;
-    DO_ASSERT_X(!e->generated(), muse::text_ops::arg("Generated item %1 passed to AddElement", muse::text_ops::from_ascii(e->type_name())));
+    DO_ASSERT_X(!e->generated(), engrave::base::text_ops::arg("Generated item %1 passed to AddElement",
+                                                              engrave::base::text_ops::from_ascii(e->type_name())));
     DO_ASSERT_X(e->parent()->score() == e->score(),
-                muse::text_ops::arg("Item %1 is in a different score to its parent %2", muse::text_ops::from_ascii(e->type_name()),
-                                    muse::text_ops::from_ascii(e->parent()->type_name())));
+                engrave::base::text_ops::arg("Item %1 is in a different score to its parent %2",
+                                             engrave::base::text_ops::from_ascii(e->type_name()),
+                                             engrave::base::text_ops::from_ascii(e->parent()->type_name())));
 }
 
 static void update_element_membership(EngravingItem *element, bool removing) {
@@ -75,7 +77,7 @@ static void update_element_membership(EngravingItem *element, bool removing) {
     }
 }
 
-void mu::engraving::apply_element_add(EngravingItem &item) {
+void engrave::score::apply_element_add(EngravingItem &item) {
     auto *element = &item;
     Score *score = element->score();
 
@@ -86,7 +88,7 @@ void mu::engraving::apply_element_add(EngravingItem &item) {
     update_element_membership(element, false);
 }
 
-void mu::engraving::apply_element_remove(EngravingItem &item) {
+void engrave::score::apply_element_remove(EngravingItem &item) {
     auto *element = &item;
     Score *score = element->score();
 
@@ -132,10 +134,10 @@ static void remove_note(const Note *note) {
     }
 }
 
-void mu::engraving::prepare_element_removal(EngravingItem &item) {
+void engrave::score::prepare_element_removal(EngravingItem &item) {
     auto *e = &item;
-    DO_ASSERT_X(!e->generated(),
-                muse::text_ops::arg("Generated item %1 passed to RemoveElement", muse::text_ops::from_ascii(e->type_name())));
+    DO_ASSERT_X(!e->generated(), engrave::base::text_ops::arg("Generated item %1 passed to RemoveElement",
+                                                              engrave::base::text_ops::from_ascii(e->type_name())));
     auto *element = e;
 
     Score *score = element->score();
@@ -172,7 +174,7 @@ void mu::engraving::prepare_element_removal(EngravingItem &item) {
     }
 }
 
-void mu::engraving::apply_element_replace(EngravingItem &before, EngravingItem &after) {
+void engrave::score::apply_element_replace(EngravingItem &before, EngravingItem &after) {
     auto *old_element = &before;
     auto *new_element = &after;
     if (old_element->has_links()) {
@@ -206,7 +208,7 @@ void mu::engraving::apply_element_replace(EngravingItem &before, EngravingItem &
     old_element->trigger_layout();
 }
 
-void mu::engraving::apply_element_reparent(EngravingItem &item, EngravingItem &destination, track_idx_t track) {
+void engrave::score::apply_element_reparent(EngravingItem &item, EngravingItem &destination, track_idx_t track) {
     auto *parent = item.ownership_parent_item();
     parent->remove(&item);
     item.set_ownership_parent(&destination);
@@ -215,7 +217,7 @@ void mu::engraving::apply_element_reparent(EngravingItem &item, EngravingItem &d
     item.trigger_layout();
 }
 
-void mu::engraving::apply_segment_reparent(Segment &segment, Measure &destination, Fraction tick) {
+void engrave::score::apply_segment_reparent(Segment &segment, Measure &destination, Fraction tick) {
     segment.measure()->remove(&segment);
     segment.set_ownership_parent(&destination);
     segment.set_rtick(tick);

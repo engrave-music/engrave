@@ -38,10 +38,9 @@ import :lines;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle let_ring_style = ElementStyle::of(
     StyledProperty{Sid::LET_RING_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::LET_RING_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::LET_RING_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::LET_RING_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -64,7 +63,7 @@ static const ElementStyle let_ring_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 LetRing::LetRing(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::LET_RING, parent) {
-    init_element_style(&::mu::engraving::let_ring_style);
+    init_element_style(&::engrave::score::let_ring_style);
     reset_property(Pid::LINE_VISIBLE);
 
     reset_property(Pid::BEGIN_TEXT_PLACE);
@@ -139,4 +138,4 @@ Sid LetRing::get_property_style_impl(Pid id) const {
     }
     return TextLineBase::get_property_style_impl(id);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

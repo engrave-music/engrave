@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 //    key -   -7(Cb) - +7(C#)
 
@@ -51,7 +51,7 @@ void Transpose::transpose_keys(Score *score, staff_idx_t staff_start, staff_idx_
             if (tick_end != Fraction(-1, 1) && s->tick() >= tick_end) {
                 break;
             }
-            KeySig *ks = to_key_sig(s->element(staff_idx * ::mu::engraving::voices));
+            KeySig *ks = to_key_sig(s->element(staff_idx * ::engrave::score::voices));
             if (!ks || ks->generated()) {
                 continue;
             }
@@ -83,7 +83,7 @@ void Transpose::transposition_changed(Score *score, Part *part, Interval old_v, 
         // TODO: special handling for linked staves within a score
         // could be useful for capo
         Score *ls_score = ls->score();
-        if (muse::contains(scores, ls_score)) {
+        if (engrave::base::contains(scores, ls_score)) {
             continue;
         }
         scores.insert(ls_score);
@@ -109,8 +109,8 @@ void Transpose::transposition_changed(Score *score, Part *part, Interval old_v, 
             if (st->staff_type(tick_start)->group() == StaffGroup::PERCUSSION) {
                 continue;
             }
-            track_idx_t t1 = st->idx() * ::mu::engraving::voices;
-            track_idx_t t2 = t1 + ::mu::engraving::voices;
+            track_idx_t t1 = st->idx() * ::engrave::score::voices;
+            track_idx_t t2 = t1 + ::engrave::score::voices;
             for (track_idx_t track = t1; track < t2; ++track) {
                 EngravingItem *e = s->element(track);
                 if (e && e->is_chord()) {
@@ -148,7 +148,7 @@ Key Transpose::transpose_key(Key key, const Interval &interval, PreferSharpFlat 
     Key new_key = tpc2_key(transpose_tpc(key_as_tpc, interval, false));
 
     // ignore prefer for octave transposing instruments
-    if (interval.chromatic % ::mu::engraving::pitch_delta_octave == 0 && interval.diatonic % ::mu::engraving::step_delta_octave == 0) {
+    if (interval.chromatic % ::engrave::score::pitch_delta_octave == 0 && interval.diatonic % ::engrave::score::step_delta_octave == 0) {
         prefer = PreferSharpFlat::NONE;
     }
 
@@ -161,7 +161,7 @@ Key Transpose::transpose_key(Key key, const Interval &interval, PreferSharpFlat 
 
 int Transpose::transpose_tpc(int tpc, Interval interval, bool use_double_sharps_flats) {
     int delta_tpc =
-        (interval.chromatic * ::mu::engraving::tpc_delta_semitone) - (interval.diatonic * ::mu::engraving::tpc_delta_enharmonic);
+        (interval.chromatic * ::engrave::score::tpc_delta_semitone) - (interval.diatonic * ::engrave::score::tpc_delta_enharmonic);
     if (!tpc_is_valid(tpc) || delta_tpc == 0) { // perfect unison & perfect octave
         return tpc;
     }

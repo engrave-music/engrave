@@ -31,10 +31,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle ts_style = ElementStyle::of(StyledProperty{Sid::TIME_SIG_NORMAL_SCALE, Pid::SCALE});
 
 //    Constructs an invalid time signature element.
@@ -44,7 +43,7 @@ static const ElementStyle ts_style = ElementStyle::of(StyledProperty{Sid::TIME_S
 
 TimeSig::TimeSig(DummyParentOr<Segment> parent)
     : EngravingItem(ElementType::TIMESIG, parent, ElementFlag::ON_STAFF | ElementFlag::PLACE_ABOVE) {
-    init_element_style(&::mu::engraving::ts_style);
+    init_element_style(&::engrave::score::ts_style);
 
     show_courtesy_sig_ = true;
     stretch_.set(1, 1);
@@ -92,13 +91,13 @@ void TimeSig::set_from(const TimeSig *ts) {
     stretch_ = ts->stretch_;
 }
 
-loia::String TimeSig::ssig() const { return muse::text_ops::arg("%1/%2", sig_.numerator(), sig_.denominator()); }
+loia::String TimeSig::ssig() const { return engrave::base::text_ops::arg("%1/%2", sig_.numerator(), sig_.denominator()); }
 
 void TimeSig::set_s_sig(const loia::String &s) {
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(s, '/');
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(s, '/');
     if (sl.size() == 2) {
-        sig_.set_numerator(muse::text_ops::to_int(sl[0]));
-        sig_.set_denominator(muse::text_ops::to_int(sl[1]));
+        sig_.set_numerator(engrave::base::text_ops::to_int(sl[0]));
+        sig_.set_denominator(engrave::base::text_ops::to_int(sl[1]));
     }
 }
 
@@ -250,7 +249,7 @@ void TimeSig::removed_impl() {
 
     score()->update_ticks_and_time_sig_map_later();
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 bool TimeSig::system_flag_impl() const {
     return style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL;

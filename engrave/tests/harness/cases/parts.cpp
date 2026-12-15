@@ -8,13 +8,13 @@ import engrave.test_core;
 
 namespace engrave::harness { namespace {
 
-using mu::engraving::EngravingObject;
-using mu::engraving::Excerpt;
-using mu::engraving::InstrumentTemplate;
-using mu::engraving::MasterScore;
-using mu::engraving::Part;
-using mu::engraving::Score;
-using mu::engraving::Staff;
+using engrave::score::EngravingObject;
+using engrave::score::Excerpt;
+using engrave::score::InstrumentTemplate;
+using engrave::score::MasterScore;
+using engrave::score::Part;
+using engrave::score::Score;
+using engrave::score::Staff;
 
 bool live(Document &document, const ElementId &id) {
     for (const LiveId &entry : live_ids(master_of(document)))
@@ -23,7 +23,7 @@ bool live(Document &document, const ElementId &id) {
 }
 
 const InstrumentTemplate *template_of(loia::StrView instrument_id) {
-    return mu::engraving::search_template_index_for_id(loia::String(instrument_id)).instr_template;
+    return engrave::score::search_template_index_for_id(loia::String(instrument_id)).instr_template;
 }
 
 struct State {
@@ -90,7 +90,7 @@ OpCase remove_part(loia::String name, loia::String fixture, loia::usize index) {
                 observe(document, *state);
                 state->target = nth_id(document, "Part", index);
                 const EngravingObject &object = element(document, state->target);
-                state->operand_staves = object.is_part() ? mu::engraving::to_part(&object)->nstaves() : 0;
+                state->operand_staves = object.is_part() ? engrave::score::to_part(&object)->nstaves() : 0;
                 return make_batch(RemovePart{state->target});
             },
         .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
@@ -113,7 +113,7 @@ OpCase add_staff(loia::String name, loia::String fixture) {
             [state](Document &document) {
                 observe(document, *state);
                 state->target = nth_id(document, "Part", 0);
-                state->operand_staves = mu::engraving::to_part(&element(document, state->target))->nstaves();
+                state->operand_staves = engrave::score::to_part(&element(document, state->target))->nstaves();
                 return make_batch(AddStaff{state->target});
             },
         .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {

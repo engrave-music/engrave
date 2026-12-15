@@ -47,7 +47,7 @@ import :measure;
 import :chord_note;
 import :slurs;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   ArticulationInfo
@@ -215,7 +215,7 @@ public:
     }
 
 protected:
-    friend struct mu::engraving::Factory;
+    friend struct engrave::score::Factory;
     Articulation(DummyParentOr<ChordRest> parent, ElementType type = ElementType::ARTICULATION);
     Articulation(ElementType type, const Articulation &);
 
@@ -253,9 +253,9 @@ inline const Articulation *to_articulation(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
     return static_cast<const Articulation *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Ornament final : Articulation {
 private:
@@ -355,9 +355,9 @@ inline const Ornament *to_ornament(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_ornament());
     return static_cast<const Ornament *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TappingHalfSlurData {
     bool is_above = true;
@@ -429,7 +429,7 @@ public:
     double mag_impl() const;
 
 protected:
-    friend struct mu::engraving::Factory;
+    friend struct engrave::score::Factory;
     Tapping(DummyParentOr<ChordRest> parent);
 
 private:
@@ -458,9 +458,9 @@ public:
 
     Color cur_color_impl() const;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct BreathType {
     SymId id = SymId::NO_SYM;
@@ -514,9 +514,9 @@ inline const Breath *to_breath(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_breath());
     return static_cast<const Breath *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Dyn {
     DynamicType type = DynamicType::OTHER;
@@ -601,7 +601,7 @@ public:
 
     static int dynamic_velocity(DynamicType t);
 
-    static inline const loia::Vec<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
+    static inline const loia::Vec<Dyn> &dynamic_list() { return ::engrave::score::Dynamic::dyn_list; }
 
     inline bool size_is_spatium_dependent_impl() const { return true; }
 
@@ -660,9 +660,9 @@ inline const Dynamic *to_dynamic(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_dynamic());
     return static_cast<const Dynamic *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Expression final : TextBase {
 private:
@@ -707,9 +707,9 @@ inline const Expression *to_expression(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_expression());
     return static_cast<const Expression *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 using BagpipeNoteList = loia::Vec<int>;
 
 //---------------------------------------------------------
@@ -795,9 +795,9 @@ inline const BagpipeEmbellishment *to_bagpipe_embellishment(const EngravingObjec
     LOIA_DEBUG_ASSERT(!e || e->is_bagpipe_embellishment());
     return static_cast<const BagpipeEmbellishment *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ Bend
@@ -849,7 +849,7 @@ public:
 
     inline void set_line_width(Spatium w) { line_width_ = w; }
 
-    muse::draw::Font font(double) const;
+    engrave::base::draw::Font font(double) const;
 
     // property methods
     PropertyValue get_property_impl(Pid property_id) const;
@@ -890,9 +890,9 @@ inline const Bend *to_bend(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_bend());
     return static_cast<const Bend *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   @@ TremoloBar
 //
@@ -960,9 +960,9 @@ inline const TremoloBar *to_tremolo_bar(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_tremolo_bar());
     return static_cast<const TremoloBar *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Capo final : StaffTextBase {
 private:
     DECLARE_CLASSOF(ElementType::CAPO)
@@ -997,11 +997,9 @@ inline const Capo *to_capo(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_capo());
     return static_cast<const Capo *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-using namespace mu;
-
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class PedalPosition : unsigned char {
     FLAT,
     NATURAL,
@@ -1036,9 +1034,9 @@ public:
 
     inline bool is_diagram() const { return is_diagram_; }
 
-    inline loia::Array<PedalPosition, ::mu::engraving::harp_string_no> get_pedal_state() const { return pedal_state_; }
+    inline loia::Array<PedalPosition, ::engrave::score::harp_string_no> get_pedal_state() const { return pedal_state_; }
 
-    void set_pedal_state(loia::Array<PedalPosition, ::mu::engraving::harp_string_no> state);
+    void set_pedal_state(loia::Array<PedalPosition, ::engrave::score::harp_string_no> state);
 
     void set_pedal(HarpStringType harp_string, PedalPosition pedal);
 
@@ -1053,7 +1051,7 @@ public:
 
 private:
 
-    loia::Array<PedalPosition, ::mu::engraving::harp_string_no> pedal_state_;
+    loia::Array<PedalPosition, ::engrave::score::harp_string_no> pedal_state_;
 
     loia::FlatSet<int> playable_tpcs_;
 
@@ -1069,9 +1067,9 @@ inline const HarpPedalDiagram *to_harp_pedal_diagram(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_harp_pedal_diagram());
     return static_cast<const HarpPedalDiagram *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct PlayTechAnnotation final : StaffTextBase {
 private:
     DECLARE_CLASSOF(ElementType::PLAYTECH_ANNOTATION)
@@ -1107,9 +1105,9 @@ inline const PlayTechAnnotation *to_play_tech_annotation(const EngravingObject *
     LOIA_DEBUG_ASSERT(!e || e->is_play_tech_annotation());
     return static_cast<const PlayTechAnnotation *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct SoundFlag final : EngravingItem {
 private:
     DECLARE_CLASSOF(ElementType::SOUND_FLAG)
@@ -1153,9 +1151,9 @@ inline const SoundFlag *to_sound_flag(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_sound_flag());
     return static_cast<const SoundFlag *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //-----------------------------------------------------------------------------
 //   @@ Sticking
 ///    Drum sticking
@@ -1185,9 +1183,9 @@ inline const Sticking *to_sticking(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_sticking());
     return static_cast<const Sticking *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct StringTunings final : StaffTextBase {
 private:
     DECLARE_CLASSOF(ElementType::STRING_TUNINGS)
@@ -1235,4 +1233,4 @@ inline const StringTunings *to_string_tunings(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_string_tunings());
     return static_cast<const StringTunings *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

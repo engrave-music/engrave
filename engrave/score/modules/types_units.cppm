@@ -26,7 +26,7 @@ import loia;
 import loia.compare;
 import muse.global;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct BeatsPerMinute // beats per minute
 {
     double val = 0.0;
@@ -34,7 +34,7 @@ struct BeatsPerMinute // beats per minute
 
     constexpr BeatsPerMinute(double v) : val(v) {}
 
-    inline bool operator==(const BeatsPerMinute &other) const { return muse::real_is_equal(val, other.val); }
+    inline bool operator==(const BeatsPerMinute &other) const { return engrave::base::real_is_equal(val, other.val); }
 
     inline bool operator>(const BeatsPerMinute &other) const { return val > other.val; }
 
@@ -54,7 +54,7 @@ struct BeatsPerSecond // beats per second
 
     constexpr BeatsPerSecond(double v) : val(v) {}
 
-    inline bool operator==(const BeatsPerSecond &other) const { return muse::real_is_equal(val, other.val); }
+    inline bool operator==(const BeatsPerSecond &other) const { return engrave::base::real_is_equal(val, other.val); }
 
     inline bool operator>(const BeatsPerSecond &other) const { return val > other.val; }
 
@@ -156,15 +156,17 @@ struct Constants {
 
 //! NOTE: AutomationPoint values are normalized [0, 1] - Tempo has no such native unit,
 //! so it's normalized as a fraction of the score's own max valid tempo
-constexpr muse::real_t normalize_tempo(const BeatsPerSecond &bps) { return muse::real_t::make(bps.val / Constants::max_tempo.val); }
+constexpr engrave::base::real_t normalize_tempo(const BeatsPerSecond &bps) {
+    return engrave::base::real_t::make(bps.val / Constants::max_tempo.val);
+}
 
-constexpr BeatsPerSecond denormalize_tempo(const muse::real_t normalized) {
+constexpr BeatsPerSecond denormalize_tempo(const engrave::base::real_t normalized) {
     return BeatsPerSecond(normalized.raw() * Constants::max_tempo.val);
 }
 
-inline constexpr muse::real_t default_normalized_tempo = normalize_tempo(Constants::default_tempo);
-inline constexpr muse::real_t min_normalized_tempo = normalize_tempo(Constants::min_tempo);
-inline constexpr muse::real_t max_normalized_tempo = normalize_tempo(Constants::max_tempo);
+inline constexpr engrave::base::real_t default_normalized_tempo = normalize_tempo(Constants::default_tempo);
+inline constexpr engrave::base::real_t min_normalized_tempo = normalize_tempo(Constants::min_tempo);
+inline constexpr engrave::base::real_t max_normalized_tempo = normalize_tempo(Constants::max_tempo);
 
 //---------------------------------------------------------
 //   Spatium
@@ -187,11 +189,11 @@ struct Spatium {
 
     constexpr bool operator<(const Spatium &a) const noexcept { return val_ < a.val_; }
 
-    inline bool operator==(const Spatium &a) const noexcept { return muse::real_is_equal(val_, a.val_); }
+    inline bool operator==(const Spatium &a) const noexcept { return engrave::base::real_is_equal(val_, a.val_); }
 
     inline bool operator!=(const Spatium &a) const noexcept { return val_ != a.val_; }
 
-    inline bool is_zero() const noexcept { return muse::real_is_null(val_); }
+    inline bool is_zero() const noexcept { return engrave::base::real_is_null(val_); }
 
     constexpr Spatium &operator+=(const Spatium &a) noexcept {
         val_ += a.val_;
@@ -516,4 +518,4 @@ struct GroupNode {
 };
 
 using GroupNodes = loia::Vec<GroupNode>;
-} // namespace mu::engraving
+} // namespace engrave::score

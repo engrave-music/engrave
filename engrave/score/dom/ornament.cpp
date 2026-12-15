@@ -28,11 +28,11 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 Ornament::Ornament(DummyParentOr<ChordRest> parent) : Articulation(parent, ElementType::ORNAMENT) {
-    interval_above_value = ::mu::engraving::default_ornament_interval;
-    interval_below_value = ::mu::engraving::default_ornament_interval;
+    interval_above_value = ::engrave::score::default_ornament_interval;
+    interval_below_value = ::engrave::score::default_ornament_interval;
     show_accidental_value = OrnamentShowAccidental::DEFAULT;
     start_on_upper_note_value = false;
 }
@@ -159,7 +159,7 @@ Sid Ornament::get_property_style_impl(Pid property_id) const {
 PropertyValue Ornament::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::INTERVAL_ABOVE:
-        case Pid::INTERVAL_BELOW: return ::mu::engraving::default_ornament_interval;
+        case Pid::INTERVAL_BELOW: return ::engrave::score::default_ornament_interval;
         case Pid::ORNAMENT_SHOW_ACCIDENTAL: return OrnamentShowAccidental::DEFAULT;
         case Pid::ORNAMENT_SHOW_CUE_NOTE: return AutoOnOff::AUTO;
         case Pid::START_ON_UPPER_NOTE: return false;

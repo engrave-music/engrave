@@ -45,7 +45,7 @@ import :item_bases;
 import :measure;
 import :chord_note;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TremAnchor {
     ChordId chord1{};
@@ -268,9 +268,9 @@ inline const Beam *to_beam(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_beam());
     return static_cast<const Beam *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct BeamGroupStep {
     ChordRest *pending = nullptr;
     ChordRest *discard = nullptr;
@@ -319,9 +319,9 @@ inline BeamGroupStep beam_group_step(ChordRest *pending, bool active, ChordRest 
     }
     return step;
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TremoloSingleChord final : EngravingItem {
 private:
@@ -367,11 +367,11 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid property_id) const;
 
-    muse::draw::PainterPath base_path(double stretch = 0) const;
+    engrave::base::draw::PainterPath base_path(double stretch = 0) const;
 
-    inline const muse::draw::PainterPath &path() const { return path_; }
+    inline const engrave::base::draw::PainterPath &path() const { return path_; }
 
-    inline void set_path(const muse::draw::PainterPath &p) { path_ = p; }
+    inline void set_path(const engrave::base::draw::PainterPath &p) { path_ = p; }
 
     void compute_shape();
 
@@ -385,14 +385,14 @@ private:
 
     TremoloType tremolo_type_ = TremoloType::INVALID_TREMOLO;
     TDuration duration_type_;
-    muse::draw::PainterPath path_;
+    engrave::base::draw::PainterPath path_;
     bool play_tremolo_ = true;
 
     int lines_ = 0; // derived from _subtype
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TremoloTwoChord final : BeamBase {
 private:
@@ -486,11 +486,11 @@ public:
     int min_cr_move_impl() const;
 
     //! NOTE for palettes
-    muse::draw::PainterPath base_path(double stretch = 0) const;
+    engrave::base::draw::PainterPath base_path(double stretch = 0) const;
 
-    inline const muse::draw::PainterPath &path() const { return path_; }
+    inline const engrave::base::draw::PainterPath &path() const { return path_; }
 
-    inline void set_path(const muse::draw::PainterPath &p) { path_ = p; }
+    inline void set_path(const engrave::base::draw::PainterPath &p) { path_ = p; }
 
     void compute_shape();
     //! -----------------
@@ -517,9 +517,9 @@ private:
     //! NOTE for palette
     PainterPath path_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //!     Example of 1/8 triplet:
 //!       _baseLen     = 1/8  (tuplet is measured in eighth notes)
@@ -699,4 +699,4 @@ inline const Tuplet *to_tuplet(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_tuplet());
     return static_cast<const Tuplet *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

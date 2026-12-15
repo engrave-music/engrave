@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
-  <Type Name="mu::engraving::DurationElement">
+  <Type Name="engrave::score::DurationElement">
     <DisplayString Condition="!tuplet_">{{ {type_,en}, dur={duration_} }}</DisplayString>
     <DisplayString Condition="tuplet_">{{ {type_,en}, dur={duration_}, tuplet={tuplet_->ratio_} }}</DisplayString>
   </Type>
-  <Type Name="mu::engraving::EngravingObject">
+  <Type Name="engrave::score::EngravingObject">
     <DisplayString>{{ {type_,en} }}</DisplayString>
   </Type>
-  <Type Name="mu::engraving::Fraction">
+  <Type Name="engrave::score::Fraction">
     <DisplayString>{numerator_}/{denominator_}</DisplayString>
   </Type>
-  <Type Name="mu::engraving::Segment">
+  <Type Name="engrave::score::Segment">
     <DisplayString>{{ {segment_type_,en}, tick={tick_}, ticks={ticks_} }}</DisplayString>
     <Expand>
       <Item Name="[parent]">parent_</Item>
       <ExpandedItem>*this,!</ExpandedItem>
     </Expand>
   </Type>
-  <Type Name="mu::engraving::SegmentList">
+  <Type Name="engrave::score::SegmentList">
     <DisplayString>{{ size={m_size} }}</DisplayString>
     <Expand>
       <LinkedListItems>
@@ -28,10 +28,10 @@
       </LinkedListItems>
     </Expand>
   </Type>
-  <Type Name="mu::engraving::TDuration">
+  <Type Name="engrave::score::TDuration">
     <DisplayString>{{ {m_val,en}, dots={m_dots} }}</DisplayString>
   </Type>
-  <Type Name="mu::engraving::Tuplet">
+  <Type Name="engrave::score::Tuplet">
     <DisplayString>{{ ratio={m_ratio}, base={m_baseLen} }}</DisplayString>
   </Type>
 </AutoVisualizer>

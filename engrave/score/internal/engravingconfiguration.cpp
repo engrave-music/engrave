@@ -41,10 +41,9 @@ import :parts;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
 EngravingConfiguration::EngravingConfiguration() = default;
 

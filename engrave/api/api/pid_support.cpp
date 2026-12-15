@@ -8,9 +8,9 @@ import engrave.engraving.dom;
 
 namespace engrave {
 namespace {
-using mu::engraving::Pid;
-using mu::engraving::PropertyGroup;
-using mu::engraving::StyleDef;
+using engrave::score::Pid;
+using engrave::score::PropertyGroup;
+using engrave::score::StyleDef;
 
 struct PidEntry {
     Pid pid;
@@ -63,10 +63,10 @@ TypeInfo type_info(const TypePids &row) {
         const PidEntry &entry = pid_support[i];
         PropInfo prop;
         prop.name = api::name_of(entry.pid);
-        fill_value_shape(prop, mu::engraving::property_type(entry.pid));
+        fill_value_shape(prop, engrave::score::property_type(entry.pid));
         prop.settable = entry.settable;
-        prop.link = mu::engraving::property_link(entry.pid);
-        prop.group = group_name(mu::engraving::property_group(entry.pid));
+        prop.link = engrave::score::property_link(entry.pid);
+        prop.group = group_name(engrave::score::property_group(entry.pid));
         info.props.push_back(loia::move(prop));
     }
     loia::sort(info.props.begin(), info.props.end(), [](const PropInfo &a, const PropInfo &b) noexcept { return a.name < b.name; });
@@ -77,7 +77,7 @@ TypeInfo type_info(const TypePids &row) {
 loia::StrView api::name_of(Pid pid) {
     for (const PidName &row : pid_names)
         if (row.pid == pid) return row.name;
-    return mu::engraving::property_name(pid);
+    return engrave::score::property_name(pid);
 }
 
 Pid api::pid_of(loia::StrView name) {

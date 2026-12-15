@@ -24,7 +24,7 @@ module engrave.iex.midi;
 
 import loia;
 
-namespace mu::iex::midi { namespace {
+namespace engrave::io::midi { namespace {
 struct Gm1ProgramData {
     GM1Program program;
     loia::StrView midi_name;
@@ -160,11 +160,11 @@ static constexpr loia::Array g_m1_program_data = {
     Gm1ProgramData{GM1Program::APPLAUSE, "Applaus"},
     Gm1ProgramData{GM1Program::GUNSHOT, "Gunshot"},
 };
-static_assert(::mu::iex::midi::g_m1_program_data.size() == 128);
-}} // namespace mu::iex::midi
+static_assert(::engrave::io::midi::g_m1_program_data.size() == 128);
+}} // namespace engrave::io::midi
 
-loia::StrView mu::iex::midi::get_midi_name(const GM1Program program) {
-    const auto &data = ::mu::iex::midi::g_m1_program_data[static_cast<loia::usize>(program)];
+loia::StrView engrave::io::midi::get_midi_name(const GM1Program program) {
+    const auto &data = ::engrave::io::midi::g_m1_program_data[static_cast<loia::usize>(program)];
 
     return data.midi_name;
 }

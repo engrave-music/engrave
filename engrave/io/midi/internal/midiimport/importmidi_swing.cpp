@@ -29,9 +29,9 @@ import :passes;
 import loia;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace Swing {
+namespace engrave::io::midi { namespace Swing {
 struct SwingDetector {
     SwingDetector(MidiOperations::Swing st);
 
@@ -196,11 +196,11 @@ loia::String swing_caption(MidiOperations::Swing swing_type) {
 
 void detect_swing(Staff *staff, MidiOperations::Swing swing_type) {
     Score *score = staff->score();
-    const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t strack = staff->idx() * ::engrave::score::voices;
     SwingDetector swing_detector(swing_type);
 
     for (Segment *seg = score->first_segment(SegmentType::CHORD_REST); seg; seg = seg->next1(SegmentType::CHORD_REST)) {
-        for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+        for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
             ChordRest *cr = to_chord_rest(seg->element(strack + voice));
             if (!cr) {
                 continue;
@@ -217,4 +217,4 @@ void detect_swing(Staff *staff, MidiOperations::Swing swing_type) {
         score->add_element(st);
     }
 }
-}} // namespace mu::iex::midi::Swing
+}} // namespace engrave::io::midi::Swing

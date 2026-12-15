@@ -28,9 +28,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 BracketItem::BracketItem(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::BRACKET_ITEM, parent) {}
 
 BracketItem::BracketItem(DummyParentOr<EngravingItem> parent, BracketType bracket_type, loia::usize span)
@@ -96,4 +94,4 @@ bool BracketItem::intersects(staff_idx_t first, staff_idx_t last) const {
     staff_idx_t last_of_this = first_of_this + bracket_span() - 1;
     return first_of_this <= last && last_of_this >= first;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

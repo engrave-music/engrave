@@ -24,8 +24,8 @@ module muse.audio;
 
 import loia;
 
-using namespace muse::audio;
-using namespace muse::audio::engine;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::engine;
 
 bool OfflineSignal::is_silent() const { return is_silent_; }
 

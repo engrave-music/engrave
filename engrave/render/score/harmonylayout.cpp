@@ -35,9 +35,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 // Layout only reads the chord list; the mutable accessor would retire its checkpoint image.
 static const ChordList &chord_list_of(const Harmony *item) { return *static_cast<const Score *>(item->score())->chord_list(); }
@@ -216,7 +216,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
                 if (loia::is_inf(height)) {
                     height = last_text_seg_height;
                 }
-                if (muse::real_is_equal(loia::max_value<double>(), start_y)) {
+                if (engrave::base::real_is_equal(loia::max_value<double>(), start_y)) {
                     start_y = last_text_seg_top;
                 }
 
@@ -259,7 +259,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
                 }
 
                 double closing_pos = opening_paren->closing_paren_pos;
-                if (muse::real_is_equal(loia::lowest_value<double>(), closing_pos)) {
+                if (engrave::base::real_is_equal(loia::lowest_value<double>(), closing_pos)) {
                     closing_pos = opening_paren->x() + opening_paren->bounding_rect().width();
                 }
                 cur_paren->setx(closing_pos);
@@ -275,7 +275,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
             // Set top paren height
             last_text_seg_height = text_seg->height();
             last_text_seg_top = text_seg->tight_bounding_rect().translated(text_seg->pos()).y();
-            if (muse::real_is_null(root_ref_height)) {
+            if (engrave::base::real_is_null(root_ref_height)) {
                 root_ref_height = text_seg->height();
                 double top = text_seg->tight_bounding_rect().translated(text_seg->pos()).y();
                 double bottom = text_seg->pos().y();
@@ -326,7 +326,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
         if (ChordSymbolParen *paren = render_item.as_paren()) {
             if (paren->paren.direction == DirectionH::LEFT) {
                 double height_to_ref_ratio = loia::max(paren->height(), root_ref_height) / root_ref_height;
-                bool scale_paren_width = !smufl_parens && !prev_paren && !muse::real_is_equal(height_to_ref_ratio, 1.0);
+                bool scale_paren_width = !smufl_parens && !prev_paren && !engrave::base::real_is_equal(height_to_ref_ratio, 1.0);
                 const double paren_padding_scaler = 0.6;
                 double scaled_paren_width = paren->paren.width() * paren_padding_scaler / height_to_ref_ratio;
 
@@ -442,7 +442,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             break;
         }
 
-        LOIA_DEBUG_ASSERT(!muse::real_is_equal(top_cap_height, loia::max_value<double>()));
+        LOIA_DEBUG_ASSERT(!engrave::base::real_is_equal(top_cap_height, loia::max_value<double>()));
 
         harmony_ctx.setx(0);
         harmony_ctx.sety(top_cap_height);
@@ -477,7 +477,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     for (const ChordSegmentRange &range : chord_text_segments) {
         double diff = longest_line - range.width;
 
-        if (muse::real_is_null(diff)) {
+        if (engrave::base::real_is_null(diff)) {
             continue;
         }
 
@@ -605,7 +605,7 @@ void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata,
     const ChordList *chord_list = &chord_list_of(item);
     const auto &a = action.command.as<RenderActionSet>();
     const loia::String &text = action.text;
-    muse::draw::Font font = ldata->font_list.value()[action.font_idx];
+    engrave::base::draw::Font font = ldata->font_list.value()[action.font_idx];
     font.set_point_size_f(font.point_size_f() * harmony_ctx.scale);
     if (item->harmony_type() == HarmonyType::NASHVILLE) {
         double nmag = chord_list->nominal_mag();

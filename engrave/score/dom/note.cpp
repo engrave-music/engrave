@@ -39,12 +39,11 @@ import engrave.engraving.editing;
  Implementation of class Note.
 */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //    notehead groups
 
 //int(NoteHeadGroup::HEAD_GROUPS) - 1: "-1" is needed to prevent building CUSTOM_GROUP noteheads set, since it is built by users and keep a specific set of existing noteheads
@@ -253,13 +252,13 @@ static const SymId note_heads[2][int(NoteHeadGroup::HEAD_GROUPS) - 1][int(NoteHe
      {SymId::NO_SYM, SymId::SWISS_RUDIMENTS_NOTEHEAD_HALF_DOUBLE, SymId::SWISS_RUDIMENTS_NOTEHEAD_BLACK_DOUBLE, SymId::NO_SYM}}};
 
 SymId Note::note_head(int direction, NoteHeadGroup group, NoteHeadType t) {
-    return ::mu::engraving::note_heads[direction][int(group)][int(t)];
+    return ::engrave::score::note_heads[direction][int(group)][int(t)];
 }
 
 SymId Note::note_head(int direction, NoteHeadGroup group, NoteHeadType t, int tpc, Key key, NoteHeadScheme scheme) {
     // shortcut
     if (scheme == NoteHeadScheme::HEAD_NORMAL) {
-        return ::mu::engraving::note_heads[direction][int(group)][int(t)];
+        return ::engrave::score::note_heads[direction][int(group)][int(t)];
     }
     // other schemes
     if (scheme == NoteHeadScheme::HEAD_PITCHNAME || scheme == NoteHeadScheme::HEAD_PITCHNAME_GERMAN ||
@@ -528,7 +527,7 @@ SymId Note::note_head(int direction, NoteHeadGroup group, NoteHeadType t, int tp
             group = NoteHeadGroup::HEAD_SI_NAME;
         }
     }
-    return ::mu::engraving::note_heads[direction][int(group)][int(t)];
+    return ::engrave::score::note_heads[direction][int(group)][int(t)];
 }
 
 NoteHead::NoteHead(DummyParentOr<Note> parent) : Symbol(ElementType::NOTEHEAD, parent) {}
@@ -539,7 +538,7 @@ NoteHead::NoteHead(DummyParentOr<Note> parent) : Symbol(ElementType::NOTEHEAD, p
 NoteHeadGroup NoteHead::head_group() const {
     NoteHeadGroup group = NoteHeadGroup::HEAD_INVALID;
     for (int i = 0; i < int(NoteHeadGroup::HEAD_DO_WALKER); ++i) {
-        if (::mu::engraving::note_heads[0][i][1] == sym_ || ::mu::engraving::note_heads[0][i][3] == sym_) {
+        if (::engrave::score::note_heads[0][i][1] == sym_ || ::engrave::score::note_heads[0][i][3] == sym_) {
             group = (NoteHeadGroup) i;
             break;
         }
@@ -601,7 +600,7 @@ Note::~Note() {
         }
         if (sp->parent_id() == self_obj_id) {
             if (EngravingItem *end_el = sp->end_element(); end_el && end_el->is_note()) {
-                muse::remove(to_note(end_el)->spanner_back_, sp_id);
+                engrave::base::remove(to_note(end_el)->spanner_back_, sp_id);
             }
             delete sp;
         } else if (sp->start_element_id() == dom_handle<EngravingItem>()) {
@@ -1069,7 +1068,7 @@ double Note::notehead_center_x() const { return score()->engraving_font()->width
 
 double Note::tab_head_width(const StaffType *tab) const {
     double val;
-    if (tab && tab->is_tab_staff() && fret_ != ::mu::engraving::invalid_fret_index && string_ != ::mu::engraving::invalid_string_index) {
+    if (tab && tab->is_tab_staff() && fret_ != ::engrave::score::invalid_fret_index && string_ != ::engrave::score::invalid_string_index) {
         Font f = tab->fret_font();
         f.set_point_size_f(tab->fret_font_size());
         val = FontMetrics::width(f, ldata()->fret_string) * mag_s();
@@ -1086,7 +1085,7 @@ double Note::tab_head_width(const StaffType *tab) const {
 double Note::head_height() const { return sym_height(note_head()); }
 
 double Note::tab_head_height(const StaffType *tab) const {
-    if (tab && fret_ != ::mu::engraving::invalid_fret_index && string_ != ::mu::engraving::invalid_string_index) {
+    if (tab && fret_ != ::engrave::score::invalid_fret_index && string_ != ::engrave::score::invalid_string_index) {
         return tab->fret_box_h() * mag_s();
     }
     return head_height();
@@ -1140,27 +1139,27 @@ void Note::add_spanner_back(Spanner *e) {
     if (!e) return;
     LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     const SpannerId id{e->dom_id()};
-    if (!muse::contains(spanner_back_, id)) {
+    if (!engrave::base::contains(spanner_back_, id)) {
         spanner_back_.push_back(id);
     }
 }
 
 bool Note::remove_spanner_back(Spanner *e) {
     if (!e || e->dom_id().is_null()) return false;
-    return muse::remove(spanner_back_, SpannerId{e->dom_id()});
+    return engrave::base::remove(spanner_back_, SpannerId{e->dom_id()});
 }
 
 void Note::add_spanner_for(Spanner *e) {
     if (!e) return;
     LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     const SpannerId id{e->dom_id()};
-    if (!muse::contains(spanner_for_, id)) spanner_for_.push_back(id);
+    if (!engrave::base::contains(spanner_for_, id)) spanner_for_.push_back(id);
     if (e->anchor() == Spanner::Anchor::NOTE) source_child_added(*this, e);
 }
 
 bool Note::remove_spanner_for(Spanner *e) {
     if (!e || e->dom_id().is_null()) return false;
-    if (!muse::remove(spanner_for_, SpannerId{e->dom_id()})) return false;
+    if (!engrave::base::remove(spanner_for_, SpannerId{e->dom_id()})) return false;
     if (e->anchor() == Spanner::Anchor::NOTE) source_child_removed(*this, e);
     return true;
 }
@@ -1256,7 +1255,7 @@ void Note::remove_impl(EngravingItem *e) {
         case ElementType::IMAGE:
         case ElementType::FINGERING:
         case ElementType::SYMBOL:
-            if (!muse::remove(el_, EngravingObject::dom_handle(e))) {
+            if (!engrave::base::remove(el_, EngravingObject::dom_handle(e))) {
                 LOGD("Note::remove(): cannot find %s", e->type_name());
             }
             break;
@@ -1549,13 +1548,13 @@ void Note::update_accidental(AccidentalState *as) {
     int abs_line = abs_step(tpc(), epitch());
 
     // Ensure centOffset_ and microtonal accidental match (they can mismatch when switching from TAB)
-    if (muse::real_is_null(cent_offset_)) {
-        if (Accidental *acc = accidental(); acc && !muse::real_is_null(Accidental::subtype2cent_offset(acc->accidental_type()))) {
+    if (engrave::base::real_is_null(cent_offset_)) {
+        if (Accidental *acc = accidental(); acc && !engrave::base::real_is_null(Accidental::subtype2cent_offset(acc->accidental_type()))) {
             score()->remove_element_linked(acc);
         }
     } else {
         if (Accidental *acc = accidental()) {
-            bool correct = muse::real_is_equal(Accidental::subtype2cent_offset(acc->accidental_type()), cent_offset_);
+            bool correct = engrave::base::real_is_equal(Accidental::subtype2cent_offset(acc->accidental_type()), cent_offset_);
             if (!correct) {
                 acc->change_property(Pid::ACCIDENTAL_TYPE, static_cast<int>(Accidental::cent_offset2_subtype(cent_offset_)));
             }
@@ -1905,7 +1904,7 @@ int Note::ottave_capo_fret() const {
 
     using MODE = CapoParams::TransposeMode;
     if (capo.active && MODE::PLAYBACK_ONLY == capo.transpose_mode) {
-        if (capo.ignored_strings.empty() || !muse::contains(capo.ignored_strings, static_cast<string_idx_t>(string_))) {
+        if (capo.ignored_strings.empty() || !engrave::base::contains(capo.ignored_strings, static_cast<string_idx_t>(string_))) {
             capo_fret = capo.fret_position;
         }
     }
@@ -1928,7 +1927,7 @@ int Note::ppitch() const {
             const Drumset *ds = origin_part()->instrument(tick)->drumset();
             if (ds) {
                 DrumInstrumentVariant div = ds->find_variant(pitch_, ch->articulations(), ch->tremolo_type());
-                if (div.pitch != ::mu::engraving::invalid_pitch) {
+                if (div.pitch != ::engrave::score::invalid_pitch) {
                     return div.pitch;
                 }
             }
@@ -1965,7 +1964,7 @@ int Note::linked_ottava_pitch_offset() const {
 
 int Note::octave() const { return ((epitch() + ottave_capo_fret() - static_cast<int>(tpc2alter(tpc()))) / 12) - 1; }
 
-int Note::playing_octave() const { return mu::engraving::playing_octave(ppitch(), tpc1()); }
+int Note::playing_octave() const { return engrave::score::playing_octave(ppitch(), tpc1()); }
 
 double Note::playing_tuning() const { return tuning_ + cent_offset_; }
 
@@ -1989,7 +1988,7 @@ void Note::update_rel_line(int abs_line, bool undoable) {
     ClefType clef = is_layout_copy() ? staff->rendered_clef(chord()->tick()) : staff->clef(chord()->tick());
     int line = rel_step(abs_line, clef);
 
-    if (undoable && (line_ != ::mu::engraving::invalid_line) && (line != line_)) {
+    if (undoable && (line_ != ::engrave::score::invalid_line) && (line != line_)) {
         change_property(Pid::LINE, line);
     } else {
         set_line(line);
@@ -2544,7 +2543,7 @@ void Note::add_line_attach_point(PointF point, EngravingItem *line, bool start) 
 }
 
 bool Note::negative_fret_used() const {
-    return configuration()->negative_frets_allowed() && fret_ < 0 && string_ != ::mu::engraving::invalid_string_index;
+    return configuration()->negative_frets_allowed() && fret_ < 0 && string_ != ::engrave::score::invalid_string_index;
 }
 
 int Note::string_or_line() const {
@@ -2563,7 +2562,7 @@ bool Note::transpose_diatonic(int interval, bool keep_alterations, bool use_doub
 
     // get pitch and tcp corresponding to unaltered degree for this key
     int new_pitch = abs_step2pitch_by_key(abs_step + interval, key);
-    int new_tpc = step2tpc_by_key((abs_step + interval) % ::mu::engraving::step_delta_octave, key);
+    int new_tpc = step2tpc_by_key((abs_step + interval) % ::engrave::score::step_delta_octave, key);
 
     if (!pitch_is_valid(new_pitch)) {
         return false;
@@ -2572,7 +2571,7 @@ bool Note::transpose_diatonic(int interval, bool keep_alterations, bool use_doub
     // if required, transfer original degree alteration to new pitch and tpc
     if (keep_alterations) {
         new_pitch += alter;
-        new_tpc += alter * ::mu::engraving::tpc_delta_semitone;
+        new_tpc += alter * ::engrave::score::tpc_delta_semitone;
     }
 
     // transpose appropriately
@@ -2621,9 +2620,9 @@ staff_idx_t Note::v_staff_idx_impl() const {
     const Chord *c = chord();
     return c ? c->v_staff_idx() : EngravingItem::v_staff_idx_impl();
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-namespace mu::engraving {
+namespace engrave::score {
 const loia::Vec<NoteDotData> &Note::dots() const {
     static const loia::Vec<NoteDotData> empty;
     return has_layout_data() ? ldata()->dots : empty;
@@ -2633,6 +2632,6 @@ const loia::Vec<Note::JianpuOctaveDotData> &Note::jianpu_octave_dots() const {
     static const loia::Vec<JianpuOctaveDotData> empty;
     return has_layout_data() ? ldata()->jianpu_octave_dots : empty;
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 bool Note::collect_for_drawing_impl() const { return display_visible(); }

@@ -4,7 +4,7 @@ export module engrave.iex.effects;
 import loia.core;
 import engrave;
 
-export namespace mu::iex {
+export namespace engrave::io {
 
 enum class ImportRecovery : loia::u8 {
     Skip,
@@ -25,4 +25,4 @@ struct OnImportDiagnostic {
 
 static_assert(loia::EffectTag<OnImportDiagnostic>);
 
-} // namespace mu::iex
+} // namespace engrave::io

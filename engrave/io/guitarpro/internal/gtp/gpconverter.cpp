@@ -16,10 +16,12 @@ import engrave.engraving.dom;
 import engrave.engraving.editing;
 import engrave.iex.effects;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
-static mu::engraving::JumpType jump_type(const loia::String &type_string) {
+namespace engrave::io::guitarpro {
+using engrave::score::Fraction;
+
+static engrave::score::JumpType jump_type(const loia::String &type_string) {
     static const auto types = [] {
         using Map = loia::HashMap<loia::String, JumpType>;
         const Map::value_type entries[] = {
@@ -48,7 +50,7 @@ static mu::engraving::JumpType jump_type(const loia::String &type_string) {
     return JumpType::USER;
 }
 
-static mu::engraving::MarkerType marker_type(const loia::String &type_string) {
+static engrave::score::MarkerType marker_type(const loia::String &type_string) {
     static const auto types = [] {
         using Map = loia::HashMap<loia::String, MarkerType>;
         const Map::value_type entries[] = {
@@ -72,7 +74,7 @@ static mu::engraving::MarkerType marker_type(const loia::String &type_string) {
     return MarkerType::USER;
 }
 
-static mu::engraving::TripletFeelType triplet_feel_type(GPMasterBar::TripletFeelType tf) {
+static engrave::score::TripletFeelType triplet_feel_type(GPMasterBar::TripletFeelType tf) {
     static const auto types = [] {
         using Map = loia::HashMap<GPMasterBar::TripletFeelType, TripletFeelType>;
         const Map::value_type entries[] = {{GPMasterBar::TripletFeelType::TRIPLET8TH, TripletFeelType::TRIPLET_8TH},
@@ -93,9 +95,9 @@ static mu::engraving::TripletFeelType triplet_feel_type(GPMasterBar::TripletFeel
     return TripletFeelType::NONE;
 }
 
-static loia::Pair<bool, mu::engraving::OttavaType> ottava_type(GPBeat::OttavaType t) {
+static loia::Pair<bool, engrave::score::OttavaType> ottava_type(GPBeat::OttavaType t) {
     static const auto types = [] {
-        using Map = loia::HashMap<GPBeat::OttavaType, mu::engraving::OttavaType>;
+        using Map = loia::HashMap<GPBeat::OttavaType, engrave::score::OttavaType>;
         const Map::value_type entries[] = {{GPBeat::OttavaType::VA8, OttavaType::OTTAVA_8VA},
                                            {GPBeat::OttavaType::VB8, OttavaType::OTTAVA_8VB},
                                            {GPBeat::OttavaType::MA15, OttavaType::OTTAVA_15MA},
@@ -164,11 +166,11 @@ static ContiniousElementsBuilder::ImportType hairpin_to_import_type(GPBeat::Hair
     return ContiniousElementsBuilder::ImportType::NONE;
 }
 
-static void set_pitch_by_ottava_type(mu::engraving::Note *note, mu::engraving::OttavaType type) {
-    note->set_pitch(clamp_pitch_octaved(note->pitch() - ::mu::engraving::ottava_default[int(type)].shift));
+static void set_pitch_by_ottava_type(engrave::score::Note *note, engrave::score::OttavaType type) {
+    note->set_pitch(clamp_pitch_octaved(note->pitch() - ::engrave::score::ottava_default[int(type)].shift));
 }
 
-static loia::HashMap<loia::u64, mu::engraving::StringData> string_datas;
+static loia::HashMap<loia::u64, engrave::score::StringData> string_datas;
 
 EngravingConfiguration *GPConverter::engraving_configuration() const { return score_value->configuration(); }
 
@@ -241,10 +243,10 @@ void GPConverter::fix_percussion() {
     // be set to the pitch value of the notes of the instrument,
     // thus we need to reset this value to 0.
     for (loia::usize i = 0; i < score_value->parts().size(); ++i) {
-        mu::engraving::Part *p_part = score_value->parts()[i];
+        engrave::score::Part *p_part = score_value->parts()[i];
         IF_ASSERT_FAILED(!!p_part) { continue; }
 
-        mu::engraving::Instrument *p_instrument = p_part->instrument();
+        engrave::score::Instrument *p_instrument = p_part->instrument();
         if (!p_instrument) {
             continue;
         }
@@ -253,7 +255,7 @@ void GPConverter::fix_percussion() {
             continue;
         }
 
-        if (p_part->midi_channel() == ::mu::iex::guitarpro::GPConverter::perc_channel) {
+        if (p_part->midi_channel() == ::engrave::io::guitarpro::GPConverter::perc_channel) {
             p_part->set_midi_program(0, 128);
         }
     }
@@ -340,7 +342,7 @@ void GPConverter::fix_empty_measures() {
             if (!e) {
                 continue;
             }
-            elems[i / ::mu::iex::guitarpro::GPConverter::voices].push_back({s, e});
+            elems[i / ::engrave::io::guitarpro::GPConverter::voices].push_back({s, e});
         }
     }
 
@@ -393,7 +395,7 @@ void GPConverter::convert_bars(const loia::Vec<loia::Box<GPBar>> &bars, Context 
         chord_exists_in_bar_ = false;
         chord_exists_for_voice_.fill(false);
         convert_bar(bar.get(), ctx);
-        ctx.cur_track += ::mu::iex::guitarpro::GPConverter::voices;
+        ctx.cur_track += ::engrave::io::guitarpro::GPConverter::voices;
     }
 }
 
@@ -405,7 +407,7 @@ void GPConverter::convert_bar(const GPBar *bar, Context ctx) {
     }
 
     convert_voices(bar->voices(), ctx);
-    hide_rests_in_empty_measures(ctx.cur_track, ctx.cur_track + ::mu::iex::guitarpro::GPConverter::voices);
+    hide_rests_in_empty_measures(ctx.cur_track, ctx.cur_track + ::engrave::io::guitarpro::GPConverter::voices);
 }
 
 void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i32 master_bar_index) {
@@ -414,13 +416,13 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i3
 
     if (!last_measure && m_b->barline_type() == GPMasterBar::BarlineType::NORMAL) {
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
-            measure->set_end_bar_line_type(mu::engraving::BarLineType::NORMAL, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+            measure->set_end_bar_line_type(engrave::score::BarLineType::NORMAL, staff_idx * ::engrave::io::guitarpro::GPConverter::voices);
         }
     }
 
     if (!last_measure && m_b->barline_type() == GPMasterBar::BarlineType::DOUBLE) {
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
-            measure->set_end_bar_line_type(mu::engraving::BarLineType::DOUBLE, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+            measure->set_end_bar_line_type(engrave::score::BarLineType::DOUBLE, staff_idx * ::engrave::io::guitarpro::GPConverter::voices);
         }
     }
 
@@ -430,7 +432,8 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i3
     if (m_b->free_time()) {
         if (!last_measure && m_b->barline_type() != GPMasterBar::BarlineType::DOUBLE) {
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
-                measure->set_end_bar_line_type(mu::engraving::BarLineType::BROKEN, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+                measure->set_end_bar_line_type(engrave::score::BarLineType::BROKEN,
+                                               staff_idx * ::engrave::io::guitarpro::GPConverter::voices);
             }
         }
         if (!inside_free_time_) {
@@ -441,7 +444,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i3
             const bool restate_time_sig = sig.numerator > 0 && sig.denominator > 0;
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = measure->get_segment(SegmentType::TIME_SIG, measure->tick());
-                const track_idx_t track = staff_idx * ::mu::iex::guitarpro::GPConverter::voices;
+                const track_idx_t track = staff_idx * ::engrave::io::guitarpro::GPConverter::voices;
                 StaffText *st = Factory::create_staff_text(s);
                 st->set_track(track);
                 st->set_plain_text(loia::String("Free time"));
@@ -538,7 +541,7 @@ Fraction GPConverter::convert_beat(const GPBeat *beat, ChordRestContainer &grace
         cur_segment->add(cr);
 
         if (cr->is_chord()) {
-            chord_exists_for_voice_[ctx.cur_track % ::mu::iex::guitarpro::GPConverter::voices] = true;
+            chord_exists_for_voice_[ctx.cur_track % ::engrave::io::guitarpro::GPConverter::voices] = true;
             chord_exists_in_bar_ = true;
 
             if (beat->stem_orientation_user_defined()) {
@@ -615,7 +618,7 @@ void GPConverter::convert_notes(const loia::Vec<loia::Arc<GPNote>> &notes, Chord
     if (cr->is_chord()) {
         Chord *ch = to_chord(cr);
         ch->sort_notes();
-        mu::iex::guitarpro::utils::create_ghost_note_paren_groups(ch);
+        engrave::io::guitarpro::utils::create_ghost_note_paren_groups(ch);
     }
 }
 
@@ -626,7 +629,7 @@ void GPConverter::convert_note(const GPNote *gpnote, ChordRest *cr) {
 
     Chord *ch = to_chord(cr);
 
-    Note *note = mu::engraving::Factory::create_note(ch);
+    Note *note = engrave::score::Factory::create_note(ch);
     note->set_track(cr->track());
     cr->add(note);
     set_pitch(note, gpnote->midi_pitch());
@@ -683,8 +686,8 @@ void GPConverter::configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBea
 void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
     GPMasterBar::TimeSig sig = m_b->time_sig();
     if (sig.numerator <= 0 || sig.denominator <= 0) {
-        if (loia::perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{
-                engrave::Severity::WARNING, "invalid GP time signature"}) == mu::iex::ImportRecovery::Abort) {
+        if (loia::perform<engrave::io::OnImportDiagnostic>(engrave::io::OnImportDiagnostic::Request{
+                engrave::Severity::WARNING, "invalid GP time signature"}) == engrave::io::ImportRecovery::Abort) {
             loia::emit_diag(loia::String("invalid GP time signature"));
         }
         measure->set_ticks(Fraction(4, 4));
@@ -706,7 +709,7 @@ void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
         if (staff->staff_type()->gen_timesig()) {
             Segment *s = measure->get_segment(SegmentType::TIME_SIG, tick);
             TimeSig *t = Factory::create_time_sig(s);
-            track_idx_t cur_track = staff_idx * ::mu::iex::guitarpro::GPConverter::voices;
+            track_idx_t cur_track = staff_idx * ::engrave::io::guitarpro::GPConverter::voices;
             t->set_track(cur_track);
             t->set_sig(score_time_sig);
             if (m_b->free_time()) {
@@ -760,7 +763,7 @@ void GPConverter::add_volta(const GPMasterBar *m_b, Measure *measure) {
 }
 
 void GPConverter::do_add_volta(const GPMasterBar *m_b, Measure *measure) {
-    mu::engraving::Volta *volta;
+    engrave::score::Volta *volta;
     if (last_volta) {
         volta = last_volta;
         score_value->remove_element(volta);
@@ -777,9 +780,9 @@ void GPConverter::do_add_volta(const GPMasterBar *m_b, Measure *measure) {
     for (const auto &end : m_b->alternate_ending()) {
         volta->endings().push_back(end);
         if (str.empty()) {
-            str += muse::text_ops::number(end);
+            str += engrave::base::text_ops::number(end);
         } else {
-            str += muse::text_ops::arg("-%1", end);
+            str += engrave::base::text_ops::arg("-%1", end);
         }
     }
     volta->set_text(str);
@@ -903,7 +906,7 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
             }
         }
         // Never should get here
-        return muse::nidx;
+        return engrave::base::nidx;
     };
 
     for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
@@ -914,7 +917,7 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
 
         bool use_flats = m_b->use_flats() || key < 0;
         loia::usize num_sharps = get_num_sharps(key);
-        IF_ASSERT_FAILED(num_sharps != muse::nidx) {
+        IF_ASSERT_FAILED(num_sharps != engrave::base::nidx) {
             LOGE() << "Unprocessable key for key signature";
             num_sharps = 0;
         }
@@ -931,8 +934,8 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
         Staff *staff = score_value->staff(staff_idx);
         if (staff->staff_type()->gen_timesig()) {
             Segment *s = measure->get_segment(SegmentType::KEY_SIG, tick);
-            KeySig *t = mu::engraving::Factory::create_key_sig(s);
-            t->set_track(staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+            KeySig *t = engrave::score::Factory::create_key_sig(s);
+            t->set_track(staff_idx * ::engrave::io::guitarpro::GPConverter::voices);
             t->set_key(score_key_sig);
             t->set_mode(score_mode);
             s->add(t);
@@ -996,14 +999,14 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     }
     if (!gpscore->composer().empty()) {
         Text *s = Factory::create_text(m, TextStyleType::COMPOSER);
-        s->set_plain_text(muse::text_ops::arg("Music by %1", gpscore->composer()));
+        s->set_plain_text(engrave::base::text_ops::arg("Music by %1", gpscore->composer()));
         m->add(s);
     }
 
     if (!gpscore->poet().empty() || engraving_configuration()->guitar_pro_import_experimental()) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
         if (!gpscore->poet().empty()) {
-            s->set_plain_text(muse::text_ops::arg("Words by %1", gpscore->poet()));
+            s->set_plain_text(engrave::base::text_ops::arg("Words by %1", gpscore->poet()));
         }
 
         m->add(s);
@@ -1036,7 +1039,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
 
     if (t_r->staff_count() > 1) {
         EditStaffBrackets::add_bracket(score_value, part->staff(0)->idx(),
-                                       mu::engraving::Factory::create_bracket_item(score_value->dummy(), BracketType::BRACE, 2));
+                                       engrave::score::Factory::create_bracket_item(score_value->dummy(), BracketType::BRACE, 2));
         part->staff(0)->set_bar_line_span(true);
     }
 
@@ -1053,7 +1056,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
     instr->set_single_note_dynamics(false);
     instr->set_transpose(t_r->transpose());
 
-    if (midi_channel == ::mu::iex::guitarpro::GPConverter::perc_channel) {
+    if (midi_channel == ::engrave::io::guitarpro::GPConverter::perc_channel) {
         loia::String drum_instr_name = t_r->instrument();
         if (!drum_instr_name.empty()) {
             part->set_short_name(drum_instr_name);
@@ -1152,7 +1155,7 @@ void GPConverter::hide_rests_in_empty_measures(track_idx_t start_track, track_id
             }
 
             Rest *rest = to_rest(element);
-            loia::usize voice = track_idx % ::mu::iex::guitarpro::GPConverter::voices;
+            loia::usize voice = track_idx % ::engrave::io::guitarpro::GPConverter::voices;
             bool main_voice = (voice == 0);
 
             // hiding rests in secondary voices for measures without any chords
@@ -1275,7 +1278,7 @@ void GPConverter::add_continuous_slide_hammer_on() {
 
         /// Layout info
         if (slide.second == SlideHammerOn::LEGATO_SLIDE || slide.second == SlideHammerOn::SLIDE) {
-            Glissando *gl = mu::engraving::Factory::create_glissando(start_note);
+            Glissando *gl = engrave::score::Factory::create_glissando(start_note);
             gl->set_start_element(start_note);
             gl->set_track(track);
             gl->set_tick(start_tick);
@@ -1290,9 +1293,9 @@ void GPConverter::add_continuous_slide_hammer_on() {
 
         if (slide.second == SlideHammerOn::LEGATO_SLIDE) {
             if (legato_slides.count(start_note) == 0) {
-                Slur *slur = mu::engraving::Factory::create_slur(score_value->dummy());
+                Slur *slur = engrave::score::Factory::create_slur(score_value->dummy());
                 if (slide.second == SlideHammerOn::LEGATO_SLIDE) {
-                    slur->set_connected_element(mu::engraving::Slur::ConnectedElement::GLISSANDO);
+                    slur->set_connected_element(engrave::score::Slur::ConnectedElement::GLISSANDO);
                 }
 
                 slur->set_start_element(start_note->chord());
@@ -1352,17 +1355,17 @@ void GPConverter::add_fermatas() {
         if (gp_fermata.offset_denom <= 0) {
             continue;
         }
-        Fraction tick = Fraction::from_ticks(mu::engraving::Constants::division * gp_fermata.offset_num / gp_fermata.offset_denom);
+        Fraction tick = Fraction::from_ticks(engrave::score::Constants::division * gp_fermata.offset_num / gp_fermata.offset_denom);
         // bellow how gtp fermata timeStretch converting to MU timeStretch
         float converting_length = 1.5f - gp_fermata.length * 0.5f + gp_fermata.length * gp_fermata.length * 3;
         Segment *seg = measure->get_segment_r(SegmentType::CHORD_REST, tick);
 
         for (loia::usize staff_idx = 0; staff_idx < score_value->staves().size(); staff_idx++) {
-            Fermata *fermata = mu::engraving::Factory::create_fermata(seg);
+            Fermata *fermata = engrave::score::Factory::create_fermata(seg);
             SymId type = fermata_type(fr.second);
             fermata->set_sym_id_and_time_stretch(type);
             fermata->set_time_stretch(converting_length);
-            fermata->set_track(staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+            fermata->set_track(staff_idx * ::engrave::io::guitarpro::GPConverter::voices);
             seg->add(fermata);
         }
     }
@@ -1422,11 +1425,11 @@ void GPConverter::add_tempo_map() {
             TempoText *tt = Factory::create_tempo_text(segment);
             tt->set_tempo((double) real_temp / 60);
             loia::String &label_text = temp_it->second.text;
-            loia::String tempo_text = muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", loia::round(real_temp));
+            loia::String tempo_text = engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", loia::round(real_temp));
 
             if (!label_text.empty()) {
                 label_text.push_back(' ');
-                muse::text_ops::prepend(tempo_text, label_text);
+                engrave::base::text_ops::prepend(tempo_text, label_text);
             }
 
             tt->set_xml_text(tempo_text);
@@ -1448,7 +1451,7 @@ void GPConverter::add_tempo_map() {
 
                 last_gradual_tempo_change->set_tempo_change_type(tempo_change_type);
                 last_gradual_tempo_change->set_begin_text(tempo_change_text);
-                last_gradual_tempo_change->set_continue_text(muse::text_ops::arg("(%1)", tempo_change_text));
+                last_gradual_tempo_change->set_continue_text(engrave::base::text_ops::arg("(%1)", tempo_change_text));
                 score_value->add_element(last_gradual_tempo_change);
                 last_gradual_tempo_change = nullptr;
             }
@@ -1505,12 +1508,12 @@ void GPConverter::add_instrument_changes() {
             instr.set_transpose(track.second->transpose());
             instr.set_string_data(*score_value->parts()[track_idx]->instrument()->string_data());
             instr.channel(0)->set_program(midi_programm);
-            if (track.second->midi_channel() == ::mu::iex::guitarpro::GPConverter::perc_channel) {
+            if (track.second->midi_channel() == ::engrave::io::guitarpro::GPConverter::perc_channel) {
                 instr.set_drumset(drumset::gp_drumset);
             }
 
             InstrumentChange *instr_ch = Factory::create_instrument_change(seg, instr);
-            instr_ch->set_track(track_idx * ::mu::iex::guitarpro::GPConverter::voices);
+            instr_ch->set_track(track_idx * ::engrave::io::guitarpro::GPConverter::voices);
             instr_ch->set_xml_text(instr_name);
 
             seg->add(instr_ch);
@@ -1606,7 +1609,7 @@ void GPConverter::add_clef(const GPBar *bar, int cur_track) {
     }
 
     Segment *s = last_measure->get_segment(SegmentType::HEADER_CLEF, tick);
-    Clef *cl = mu::engraving::Factory::create_clef(s);
+    Clef *cl = engrave::score::Factory::create_clef(s);
     cl->set_track(cur_track);
     cl->set_clef_type(clef);
 
@@ -1697,7 +1700,7 @@ void GPConverter::add_string_number(const GPNote *gpnote, Note *note) {
 
     Fingering *f = Factory::create_fingering(note);
 
-    f->set_plain_text(muse::text_ops::number(note->string() + 1));
+    f->set_plain_text(engrave::base::text_ops::number(note->string() + 1));
     f->set_text_style_type(TextStyleType::STRING_NUMBER);
     f->set_frame_type(FrameType::CIRCLE);
     note->add(f);
@@ -1734,7 +1737,7 @@ void GPConverter::add_ornament(const GPNote *gpnote, Note *note) {
         return SymId::ORNAMENT_UP_PRALL;
     };
 
-    Articulation *art = mu::engraving::Factory::create_articulation(score_value->dummy());
+    Articulation *art = engrave::score::Factory::create_articulation(score_value->dummy());
     art->set_sym_id(score_ornament(gpnote->ornament()));
     if (!EditChord::toggle_articulation(score_value, note, art)) {
         delete art;
@@ -1757,7 +1760,7 @@ Note *GPConverter::add_harmonic(const GPNote *gpnote, Note *note) {
 
     Note *hnote = nullptr;
     if (gpnote->harmonic().type != GPNote::Harmonic::Type::NATURAL) {
-        hnote = mu::engraving::Factory::create_note(note->chord());
+        hnote = engrave::score::Factory::create_note(note->chord());
         hnote->set_track(note->track());
         hnote->set_string(note->string());
         hnote->set_pitch(note->pitch());
@@ -1820,7 +1823,7 @@ void GPConverter::add_accent(const GPNote *gpnote, Note *note) {
 
     for (loia::usize flag_idx = 0; flag_idx < gpnote->accents().size(); flag_idx++) {
         if (gpnote->accents()[flag_idx] && symbols_ids.find(accent_type(flag_idx)) == symbols_ids.end()) {
-            Articulation *art = mu::engraving::Factory::create_articulation(note->chord());
+            Articulation *art = engrave::score::Factory::create_articulation(note->chord());
             art->set_sym_id(accent_type(flag_idx));
             note->chord()->add(art);
         }
@@ -1882,7 +1885,7 @@ void GPConverter::collect_continuous_slide(const GPNote *gpnote, Note *note) {
 void GPConverter::add_pick_scrape(const GPNote *gpnote, Note *note) {
     if (gpnote->pick_scrape() != GPNote::PickScrape::NONE && current_gp_beat_) {
         if (engraving_configuration()->guitar_pro_import_experimental()) {
-            ChordLine *cl = mu::engraving::Factory::create_chord_line(note->chord());
+            ChordLine *cl = engrave::score::Factory::create_chord_line(note->chord());
             cl->set_chord_line_type(gpnote->pick_scrape() == GPNote::PickScrape::DOWN ? ChordLineType::FALL : ChordLineType::DOIT);
             cl->set_wavy(true);
             note->chord()->add(cl);
@@ -1899,8 +1902,8 @@ void GPConverter::collect_hammer_on(const GPNote *gpnote, Note *note) {
     }
 }
 
-static mu::engraving::PitchValues gp_bend_curve_to_pitch_values(const GPNote::Bend &b) {
-    using namespace mu::engraving;
+static engrave::score::PitchValues gp_bend_curve_to_pitch_values(const GPNote::Bend &b) {
+    using namespace engrave::score;
 
     auto gp_time_to_mu_time = [](float time) { return time * PitchValue::max_time / 100; };
 
@@ -1956,7 +1959,7 @@ void GPConverter::add_bend(const GPNote *gpnote, Note *note) {
         return;
     }
 
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     PitchValues pitch_values = gp_bend_curve_to_pitch_values(*gpnote->bend());
 
@@ -1991,7 +1994,7 @@ void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
         pitch = midi_pitch.octave * 12 + midi_pitch.tone;
     } else if (midi_pitch.variation != -1) {
         pitch = calculate_drum_pitch(midi_pitch.element, midi_pitch.variation, note->part()->short_name());
-    } else if (note->part()->midi_channel() == ::mu::iex::guitarpro::GPConverter::perc_channel) {
+    } else if (note->part()->midi_channel() == ::engrave::io::guitarpro::GPConverter::perc_channel) {
         //!@NOTE This is a case, when part of the note is a
         //       single drum instrument. It seems, that GP
         //       sets to -1 all midi parameters for the note,
@@ -2118,7 +2121,7 @@ void GPConverter::add_tie(const GPNote *gpnote, Note *note, TieMap &ties) {
             if (start_pitch == end_note->pitch() && start_note->string() == end_note->string()) {
                 tie->set_end_note(end_note);
                 end_note->set_tie_back(tie);
-                muse::remove(ties_on_track, tie);
+                engrave::base::remove(ties_on_track, tie);
 
                 /// adding tremolos to tied note
                 Chord *start_chord = to_chord(start_note->parent());
@@ -2129,7 +2132,7 @@ void GPConverter::add_tie(const GPNote *gpnote, Note *note, TieMap &ties) {
                     TremoloSingleChord *t = Factory::create_tremolo_single_chord(end_chord);
                     t->set_tremolo_type(type);
                     end_chord->add(t);
-                    muse::remove(tremolos_in_chords_, start_chord);
+                    engrave::base::remove(tremolos_in_chords_, start_chord);
                     tremolos_in_chords_[end_chord] = type;
                 }
 
@@ -2213,7 +2216,7 @@ void GPConverter::add_ottava(const GPBeat *gpb, ChordRest *cr) {
         return;
     }
 
-    for (mu::engraving::Note *note : chord->notes()) {
+    for (engrave::score::Note *note : chord->notes()) {
         int pitch = note->pitch();
         set_pitch_by_ottava_type(note, mu_ottava_type);
 
@@ -2303,7 +2306,7 @@ void GPConverter::add_harmonic_mark(const GPBeat *gpbeat, ChordRest *cr) {
 }
 
 void GPConverter::add_fret_diagram(const GPBeat *gpnote, ChordRest *cr, const Context &ctx, bool as_harmony) {
-    int gp_track_idx = static_cast<int>(muse::index_of(score_value->parts(), cr->part()));
+    int gp_track_idx = static_cast<int>(engrave::base::index_of(score_value->parts(), cr->part()));
     int dia_id = gpnote->diagram_idx(gp_track_idx, ctx.master_bar_index);
 
     if (last_diagram_idx == dia_id) {
@@ -2338,7 +2341,7 @@ void GPConverter::add_fret_diagram(const GPBeat *gpnote, ChordRest *cr, const Co
         return;
     }
 
-    FretDiagram *fret_diagram = mu::engraving::Factory::create_fret_diagram(cr->segment());
+    FretDiagram *fret_diagram = engrave::score::Factory::create_fret_diagram(cr->segment());
     fret_diagram->set_track(cr->track());
     fret_diagram->set_strings(diagram.string_count);
     fret_diagram->set_fret_offset(diagram.base_fret);
@@ -2366,7 +2369,8 @@ void GPConverter::add_tapping(const GPBeat *beat, ChordRest *cr) {
     Chord *chord = to_chord(cr);
     Tapping *tapping = Factory::create_tapping(chord);
     tapping->set_track(chord->track());
-    tapping->set_hand(beat->tapping_hand() == GPBeat::TappingHand::LEFT ? engraving::TappingHand::LEFT : engraving::TappingHand::RIGHT);
+    tapping->set_hand(beat->tapping_hand() == GPBeat::TappingHand::LEFT ? engrave::score::TappingHand::LEFT :
+                                                                          engrave::score::TappingHand::RIGHT);
     chord->add(tapping);
 }
 
@@ -2375,7 +2379,7 @@ void GPConverter::add_slapped(const GPBeat *beat, ChordRest *cr) {
         return;
     }
 
-    Articulation *art = mu::engraving::Factory::create_articulation(cr);
+    Articulation *art = engrave::score::Factory::create_articulation(cr);
     art->set_text_type(ArticulationTextType::SLAP);
     cr->add(art);
 }
@@ -2385,7 +2389,7 @@ void GPConverter::add_popped(const GPBeat *beat, ChordRest *cr) {
         return;
     }
 
-    Articulation *art = mu::engraving::Factory::create_articulation(cr);
+    Articulation *art = engrave::score::Factory::create_articulation(cr);
     art->set_text_type(ArticulationTextType::POP);
     cr->add(art);
 }
@@ -2403,7 +2407,7 @@ void GPConverter::add_brush(const GPBeat *beat, ChordRest *cr) {
         }
     };
 
-    Arpeggio *arp = mu::engraving::Factory::create_arpeggio(score_value->dummy());
+    Arpeggio *arp = engrave::score::Factory::create_arpeggio(score_value->dummy());
     arp->set_arpeggio_type(brush_type(beat->brush()));
     arp->set_stretch(beat->arpeggio_stretch());
 
@@ -2423,7 +2427,7 @@ void GPConverter::add_arpeggio(const GPBeat *beat, ChordRest *cr) {
         }
     };
 
-    Arpeggio *arp = mu::engraving::Factory::create_arpeggio(score_value->dummy());
+    Arpeggio *arp = engrave::score::Factory::create_arpeggio(score_value->dummy());
     arp->set_arpeggio_type(arpeggio_type(beat->arpeggio()));
     arp->set_stretch(beat->arpeggio_stretch());
     cr->add(arp);
@@ -2438,8 +2442,8 @@ void GPConverter::add_timer(const GPBeat *beat, ChordRest *cr) {
     int minutes = time / 60;
     int seconds = time % 60;
     StaffText *st = Factory::create_staff_text(cr->segment());
-    st->set_plain_text(muse::text_ops::number(minutes) + ':' +
-                       (seconds < 10 ? '0' + muse::text_ops::number(seconds) : muse::text_ops::number(seconds)));
+    st->set_plain_text(engrave::base::text_ops::number(minutes) + ':' +
+                       (seconds < 10 ? '0' + engrave::base::text_ops::number(seconds) : engrave::base::text_ops::number(seconds)));
     st->set_track(cr->track());
     cr->segment()->add(st);
 }
@@ -2560,7 +2564,7 @@ void GPConverter::add_fadding(const GPBeat *beat, ChordRest *cr) {
         }
     };
 
-    Articulation *art = mu::engraving::Factory::create_articulation(score_value->dummy());
+    Articulation *art = engrave::score::Factory::create_articulation(score_value->dummy());
     art->set_sym_id(score_fadding(beat->fadding()));
     if (!EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art)) {
         delete art;
@@ -2588,7 +2592,7 @@ void GPConverter::add_pick_stroke(const GPBeat *beat, ChordRest *cr) {
         }
     };
 
-    Articulation *art = mu::engraving::Factory::create_articulation(score_value->dummy());
+    Articulation *art = engrave::score::Factory::create_articulation(score_value->dummy());
     art->set_sym_id(score_pick_stroke(beat->pick_stroke()));
     if (!EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art)) {
         delete art;
@@ -2697,7 +2701,7 @@ void GPConverter::add_barre(const GPBeat *beat, ChordRest *cr) {
         }
     }
 
-    add_text_to_note(muse::text_ops::from_utf8(barre_type(beat->barre()) + barre_fret), to_chord(cr)->up_note());
+    add_text_to_note(engrave::base::text_ops::from_utf8(barre_type(beat->barre()) + barre_fret), to_chord(cr)->up_note());
 }
 
 void GPConverter::add_lyrics(const GPBeat *beat, ChordRest *cr, const Context &ctx) {
@@ -2712,9 +2716,9 @@ void GPConverter::add_lyrics(const GPBeat *beat, ChordRest *cr, const Context &c
 
     if (lyr_str.back() == '-') {
         lyr->set_syllabic(LyricsSyllabic::MIDDLE);
-        lyr->set_plain_text(muse::text_ops::from_utf8(lyr_str.view().substr(0, lyr_str.size() - 1)));
+        lyr->set_plain_text(engrave::base::text_ops::from_utf8(lyr_str.view().substr(0, lyr_str.size() - 1)));
     } else {
-        lyr->set_plain_text(muse::text_ops::from_utf8(lyr_str));
+        lyr->set_plain_text(engrave::base::text_ops::from_utf8(lyr_str));
     }
     cr->add(lyr);
 }
@@ -2763,7 +2767,7 @@ void GPConverter::add_text_to_note(loia::String string, Note *note) {
     if (!string.empty()) {
         bool use_harmony = string[string.size() - 1] == '\\';
         if (use_harmony) {
-            muse::text_ops::chop(string, 1);
+            engrave::base::text_ops::chop(string, 1);
         }
     }
     text->set_plain_text(string);
@@ -2787,7 +2791,7 @@ void GPConverter::clear_defected_spanner() {
     }
 }
 
-int GPConverter::get_string_number_for(mu::engraving::Note *p_note, int pitch) const {
+int GPConverter::get_string_number_for(engrave::score::Note *p_note, int pitch) const {
     const auto &string_table = p_note->part()->instrument()->string_data()->string_list();
 
     const loia::usize string_table_size = string_table.size();
@@ -2905,7 +2909,7 @@ void GPConverter::add_capos() {
         const auto &it = capo_params_.find(staff->part()->id().to_uint64());
 
         if (it != capo_params_.end() && it->second > 0) {
-            loia::usize track = i * ::mu::iex::guitarpro::GPConverter::voices;
+            loia::usize track = i * ::engrave::io::guitarpro::GPConverter::voices;
 
             CapoParams params;
             params.active = true;
@@ -2921,4 +2925,4 @@ void GPConverter::add_capos() {
         }
     }
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

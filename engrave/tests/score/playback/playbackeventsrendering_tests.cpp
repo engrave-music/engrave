@@ -32,9 +32,9 @@ import engrave.engraving.playback;
 import engrave.engraving.test_utils;
 import muse.mpe.test_utils;
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 namespace {
 const loia::String k_data_dir("playback/playbackeventsrenderer_data/");

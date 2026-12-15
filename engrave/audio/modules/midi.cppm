@@ -8,7 +8,7 @@ export module muse.audio:midi;
 import loia;
 import muse.global;
 
-export namespace muse::midi {
+export namespace engrave::base::midi {
 using channel_t = loia::u8;
 using tuning_t = float;
 
@@ -591,9 +591,9 @@ private:
 
     loia::Array<loia::u32, 4> data_ = {{0, 0, 0, 0}};
 };
-} // namespace muse::midi
+} // namespace engrave::base::midi
 
-export namespace muse::midi {
+export namespace engrave::base::midi {
 using track_t = loia::i32;
 using program_t = loia::i32;
 using bank_t = loia::i32;
@@ -654,4 +654,4 @@ struct MidiMapping {
         return division == other.division && tempo == other.tempo && programms == other.programms;
     }
 };
-} // namespace muse::midi
+} // namespace engrave::base::midi

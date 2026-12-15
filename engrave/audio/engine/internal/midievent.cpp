@@ -4,7 +4,7 @@ module muse.audio;
 import loia;
 import muse.global;
 
-namespace muse::midi {
+namespace engrave::base::midi {
 
 loia::StrView Event::opcode_string() const {
     static const auto m = [] {
@@ -28,7 +28,7 @@ loia::StrView Event::opcode_string() const {
         };
         return Map::from_span(entries);
     }();
-    return muse::value(m, opcode());
+    return engrave::base::value(m, opcode());
 }
 
 loia::String Event::to_string() const {
@@ -120,4 +120,4 @@ loia::String Event::to_string() const {
     return str;
 }
 
-} // namespace muse::midi
+} // namespace engrave::base::midi

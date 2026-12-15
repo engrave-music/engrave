@@ -33,8 +33,8 @@ import :read_internal;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::read;
+using namespace engrave::score;
+using namespace engrave::score::read;
 
 ConnectorInfoReader::ConnectorInfoReader(XmlReader &e, ReadContext *ctx, EngravingItem *current, int track)
     : ConnectorInfo(current, track), reader_(&e), ctx_(ctx), connector_(nullptr), connector_receiver_(current) {}

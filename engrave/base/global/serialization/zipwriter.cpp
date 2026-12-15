@@ -24,16 +24,16 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
+using namespace engrave::base;
 
 struct ZipWriter::Impl {
-    explicit Impl(io::IODevice *device) : zip(loia::make_box<ZipContainer>(device)) {}
+    explicit Impl(engrave::base::io::IODevice *device) : zip(loia::make_box<ZipContainer>(device)) {}
 
     loia::Box<ZipContainer> zip;
     bool is_closed = false;
 };
 
-ZipWriter::ZipWriter(io::IODevice *device, Compression compression) : impl_(loia::make_box<Impl>(device)), device_(device) {
+ZipWriter::ZipWriter(engrave::base::io::IODevice *device, Compression compression) : impl_(loia::make_box<Impl>(device)), device_(device) {
     if (compression == Compression::STORE) impl_->zip->set_compression_policy(ZipContainer::NEVER_COMPRESS);
 }
 

@@ -30,8 +30,8 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::compat;
+using namespace engrave::score;
+using namespace engrave::score::compat;
 
 const loia::FlatMap<Sid, Sid> CompatUtils::align_vals_to_convert = [] {
     static constexpr loia::Pair<Sid, Sid> entries[] = {
@@ -112,13 +112,13 @@ void CompatUtils::do_compatibility_conversions(MasterScore *master_score) {
 }
 
 Sid CompatUtils::position_style_from_align(Sid align) {
-    return muse::value(::mu::engraving::compat::CompatUtils::align_vals_to_convert, align, Sid::NOSTYLE);
+    return engrave::base::value(::engrave::score::compat::CompatUtils::align_vals_to_convert, align, Sid::NOSTYLE);
 }
 
 void CompatUtils::set_position_styles_from_align(MStyle *style, loia::Vec<Sid> ignore_sids) {
     // Make sure new position styles are initially the same as align values
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
-        if (muse::contains(ignore_sids, st.sid)) {
+        if (engrave::base::contains(ignore_sids, st.sid)) {
             continue;
         }
         Sid position_sid = CompatUtils::position_style_from_align(st.sid);
@@ -157,7 +157,7 @@ void CompatUtils::set_music_symbol_size470(MStyle &style) {
         Sid music_symbol_size_sid = Sid::NOSTYLE;
         Sid font_size_sid = Sid::NOSTYLE;
 
-        for (loia::usize i = 0; i < ::mu::engraving::text_style_size; ++i) {
+        for (loia::usize i = 0; i < ::engrave::score::text_style_size; ++i) {
             if (ts->at(i).pid == Pid::MUSIC_SYMBOL_SIZE) {
                 music_symbol_size_sid = ts->at(i).sid;
             }
@@ -206,13 +206,13 @@ static constexpr double pre_470_dpi = 360;
 
 Spatium CompatUtils::convert_pre470_frame_radius(double frame_radius) {
     // The frame radius used to be expressed in raster units and divided by 2 at drawing. Since 4.7 it is expressed in spatium.
-    return Spatium(frame_radius * (::mu::engraving::dpi / ::pre_470_dpi) / DefaultStyle::base_style().value(Sid::SPATIUM).to_double()) / 2;
+    return Spatium(frame_radius * (::engrave::score::dpi / ::pre_470_dpi) / DefaultStyle::base_style().value(Sid::SPATIUM).to_double()) / 2;
 }
 
 void CompatUtils::convert_pre470_image_size(Image *image) {
     if (image->size().is_null() && image->score()->msc_version() < 470) {
         image->init();
-        image->set_size(image->size() * (::mu::engraving::dpi / ::pre_470_dpi));
+        image->set_size(image->size() * (::engrave::score::dpi / ::pre_470_dpi));
     }
 }
 

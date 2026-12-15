@@ -18,13 +18,13 @@ import :measure;
 import :chord_note;
 import :slurs;
 
-namespace mu::engraving {
+namespace engrave::score {
 PartialTie::PartialTie(DummyParentOr<Note> parent) : Tie(ElementType::PARTIAL_TIE, parent) {}
 
 PartialTie::PartialTie(const PartialTie &pt)
     : Tie(ElementType::PARTIAL_TIE, pt), partial_spanner_direction_value(pt.partial_spanner_direction_value) {}
 
-mu::engraving::PropertyValue mu::engraving::PartialTie::get_property_impl(Pid property_id) const {
+engrave::score::PropertyValue engrave::score::PartialTie::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: return partial_spanner_direction();
         default: return Tie::get_property_impl(property_id);
@@ -89,4 +89,4 @@ Note *PartialTie::start_note_impl() const {
     }
     return start_tie() ? start_tie()->start_note() : nullptr;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

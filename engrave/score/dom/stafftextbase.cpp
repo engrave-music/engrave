@@ -47,7 +47,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 StaffTextBase::StaffTextBase(const ElementType &type, DummyParentOr<Segment> parent, TextStyleType tid, ElementFlags flags)
     : TextBase(type, parent, tid, flags) {
@@ -66,7 +66,7 @@ StaffTextBase::StaffTextBase(ElementType type, const StaffTextBase &st)
 }
 
 void StaffTextBase::clear() {
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         channel_names_[voice].clear();
     }
     clear_aeolus_stops();

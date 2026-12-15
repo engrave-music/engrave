@@ -38,10 +38,9 @@ import :lines;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle whammy_bar_style = ElementStyle::of(
     StyledProperty{Sid::WHAMMY_BAR_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::WHAMMY_BAR_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::WHAMMY_BAR_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::WHAMMY_BAR_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -66,7 +65,7 @@ static const ElementStyle whammy_bar_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 WhammyBar::WhammyBar(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::WHAMMY_BAR, parent) {
-    init_element_style(&::mu::engraving::whammy_bar_style);
+    init_element_style(&::engrave::score::whammy_bar_style);
     reset_property(Pid::LINE_VISIBLE);
 
     reset_property(Pid::BEGIN_TEXT_PLACE);
@@ -139,4 +138,4 @@ Sid WhammyBar::get_property_style_impl(Pid id) const {
     }
     return TextLineBase::get_property_style_impl(id);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

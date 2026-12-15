@@ -30,7 +30,7 @@ module muse.global;
 
 import loia;
 
-namespace muse::logger {
+namespace engrave::base::logger {
 namespace {
 loia::Atomic<Level> threshold{Level::Normal};
 loia::Mutex<void> sink_mutex;
@@ -107,10 +107,10 @@ Stream &Stream::operator<<(loia::StrView value) {
     buf_.append(value);
     return *this;
 }
-} // namespace muse::logger
+} // namespace engrave::base::logger
 
-namespace muse::diagnostics {
-bool assertion_diagnostics_enabled() { return muse::logger::enabled(muse::logger::Level::Normal); }
+namespace engrave::base::diagnostics {
+bool assertion_diagnostics_enabled() { return engrave::base::logger::enabled(engrave::base::logger::Level::Normal); }
 
 void assertion_failure(loia::StrView msg, const char *file, int line) {
     if (!assertion_diagnostics_enabled()) {
@@ -118,4 +118,4 @@ void assertion_failure(loia::StrView msg, const char *file, int line) {
     }
     fprintf(stderr, "ASSERT FAILED: %.*s    %s:%d\n", int(msg.size()), msg.data(), file, line);
 }
-} // namespace muse::diagnostics
+} // namespace engrave::base::diagnostics

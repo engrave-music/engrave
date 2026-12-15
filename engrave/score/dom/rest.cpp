@@ -31,10 +31,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 Rest::Rest(DummyParentOr<Segment> parent) : Rest(ElementType::REST, parent) {}
 
 Rest::Rest(const ElementType &type, DummyParentOr<Segment> parent) : ChordRest(type, parent) { beam_mode_ = BeamMode::NONE; }
@@ -356,4 +355,4 @@ bool Rest::should_not_be_drawn() const {
 }
 
 Sid Rest::get_property_style_impl(Pid pid) const { return ChordRest::get_property_style_impl(pid); }
-} // namespace mu::engraving
+} // namespace engrave::score

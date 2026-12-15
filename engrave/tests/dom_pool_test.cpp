@@ -16,7 +16,7 @@ import engrave.engraving.rendering;
 import engrave.test_core;
 
 using namespace read_test;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 

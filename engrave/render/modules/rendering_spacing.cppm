@@ -8,7 +8,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :api;
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 struct AlignmentLayout {
     static void align_items_with_their_snapping_chain(const loia::Vec<SnapNode> &elements, const System *system);
     static void align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system);
@@ -39,7 +39,7 @@ struct Autoplace {
     }
 
     static void autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
-                                          Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx = muse::nidx,
+                                          Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx = engrave::base::nidx,
                                           loia::u32 seg_idx = SnapNode::no_segment);
 
     static double distance_to_move_item(const EngravingItem *item, const SkylineLine &staff_skyline, const Shape &shape, bool above,
@@ -231,4 +231,4 @@ struct VerticalGapDataList : loia::Vec<VerticalGapData *> {
     double sum_stretch_factor() const;
     double smallest(double limit = -1.0) const;
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

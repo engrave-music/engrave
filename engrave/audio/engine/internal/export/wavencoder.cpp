@@ -31,10 +31,10 @@ import :encoders;
 import loia;
 import muse.global;
 
-namespace muse::audio::encode {
+namespace engrave::base::audio::encode {
 namespace {
 template <typename T>
-bool write_tag_data(io::IODevice &out_dev, const T value, loia::usize offset = 0) {
+bool write_tag_data(engrave::base::io::IODevice &out_dev, const T value, loia::usize offset = 0) {
     if (offset != 0 && !out_dev.seek(offset)) {
         return false;
     }
@@ -51,7 +51,7 @@ struct WavHeader {
     loia::u16 code = 0;
     loia::u32 sample_rate = 0;
 
-    void write(io::IODevice &out_dev) {
+    void write(engrave::base::io::IODevice &out_dev) {
         const loia::u32 bytes_per_sample = bits_per_sample / 8;
         const loia::u32 sample_data_length = audio_channels_number * samples_per_channel * bytes_per_sample;
         const loia::u32 header_length = 20 + chunk_size + 8;
@@ -85,7 +85,8 @@ struct WavHeader {
 };
 } // namespace
 
-WavEncoder::WavEncoder(const SoundTrackFormat &format, io::IODevice &dst_device) : format_(format), dst_device_{&dst_device} {
+WavEncoder::WavEncoder(const SoundTrackFormat &format, engrave::base::io::IODevice &dst_device)
+    : format_(format), dst_device_{&dst_device} {
     DO_ASSERT(dst_device_);
 }
 
@@ -183,4 +184,4 @@ loia::Expected<void, loia::String> WavEncoder::end() {
     if (header_written_ && !patch_header_sizes()) return loia::Unexpected(loia::String("WAV header finalization failed"));
     return {};
 }
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode

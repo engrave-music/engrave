@@ -28,8 +28,8 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
-using namespace muse::io;
+using namespace engrave::base;
+using namespace engrave::base::io;
 
 bool IODevice::open(IODevice::OpenMode mode) {
     if (is_open()) {

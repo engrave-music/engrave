@@ -32,33 +32,33 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro::utils {
+namespace engrave::io::guitarpro::utils {
 int harmonic_overtone(Note *note, float harmonic_value, int harmonic_type) {
     int result{0};
 
-    if (muse::real_is_equal(harmonic_value, 12.0f)) {
+    if (engrave::base::real_is_equal(harmonic_value, 12.0f)) {
         result = 12;
-    } else if (muse::real_is_equal(harmonic_value, 7.0f) || muse::real_is_equal(harmonic_value, 19.0f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 7.0f) || engrave::base::real_is_equal(harmonic_value, 19.0f)) {
         result = 19;
-    } else if (muse::real_is_equal(harmonic_value, 5.0f) || muse::real_is_equal(harmonic_value, 24.0f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 5.0f) || engrave::base::real_is_equal(harmonic_value, 24.0f)) {
         result = 24;
-    } else if (muse::real_is_equal(harmonic_value, 3.9f) || muse::real_is_equal(harmonic_value, 4.0f) ||
-               muse::real_is_equal(harmonic_value, 9.0f) || muse::real_is_equal(harmonic_value, 16.0f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 3.9f) || engrave::base::real_is_equal(harmonic_value, 4.0f) ||
+               engrave::base::real_is_equal(harmonic_value, 9.0f) || engrave::base::real_is_equal(harmonic_value, 16.0f)) {
         result = 28;
-    } else if (muse::real_is_equal(harmonic_value, 3.2f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 3.2f)) {
         result = 31;
-    } else if (muse::real_is_equal(harmonic_value, 2.7f) || muse::real_is_equal(harmonic_value, 5.8f) ||
-               muse::real_is_equal(harmonic_value, 9.6f) || muse::real_is_equal(harmonic_value, 14.7f) ||
-               muse::real_is_equal(harmonic_value, 21.7f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 2.7f) || engrave::base::real_is_equal(harmonic_value, 5.8f) ||
+               engrave::base::real_is_equal(harmonic_value, 9.6f) || engrave::base::real_is_equal(harmonic_value, 14.7f) ||
+               engrave::base::real_is_equal(harmonic_value, 21.7f)) {
         result = 34;
-    } else if (muse::real_is_equal(harmonic_value, 2.3f) || muse::real_is_equal(harmonic_value, 2.4f) ||
-               muse::real_is_equal(harmonic_value, 8.2f) || muse::real_is_equal(harmonic_value, 17.0f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 2.3f) || engrave::base::real_is_equal(harmonic_value, 2.4f) ||
+               engrave::base::real_is_equal(harmonic_value, 8.2f) || engrave::base::real_is_equal(harmonic_value, 17.0f)) {
         result = 36;
-    } else if (muse::real_is_equal(harmonic_value, 2.0f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 2.0f)) {
         result = 38;
-    } else if (muse::real_is_equal(harmonic_value, 1.8f)) {
+    } else if (engrave::base::real_is_equal(harmonic_value, 1.8f)) {
         result = 40;
     }
 
@@ -124,7 +124,7 @@ bool is_standard_tuning(int midi_program, const loia::Vec<int> &tuning) {
     return true;
 }
 
-Chord *get_located_chord(mu::engraving::Score *score, Fraction tick_fr, track_idx_t track) {
+Chord *get_located_chord(engrave::score::Score *score, Fraction tick_fr, track_idx_t track) {
     const Measure *measure = score->tick2measure(tick_fr);
     if (!measure) {
         LOGE() << "bend import error: no valid measure for track " << track << ", tick " << tick_fr.ticks();
@@ -188,4 +188,4 @@ void add_play_count_texts(Score *score) {
         score->add_element(pct);
     }
 }
-} // namespace mu::iex::guitarpro::utils
+} // namespace engrave::io::guitarpro::utils

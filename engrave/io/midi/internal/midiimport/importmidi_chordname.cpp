@@ -27,13 +27,14 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.engraving.types;
 import engrave.engraving.dom;
 
 // From XF Format Specifications V 2.01 (January 13, 1999, YAMAHA CORPORATION)
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiChordName {
+namespace engrave::io::midi { namespace MidiChordName {
 int read_first_half(uchar byte) { return (byte >> 4) & 0xf; }
 
 int read_second_half(uchar byte) { return byte & 0xf; }
@@ -208,13 +209,13 @@ void set_chord_names(loia::Vec<MTrack> &tracks) {
 
             Measure *measure = score->tick2measure(on_time.fraction());
             Segment *seg = measure->get_segment(SegmentType::CHORD_REST, on_time.fraction());
-            const track_idx_t t = staff->idx() * ::mu::engraving::voices;
+            const track_idx_t t = staff->idx() * ::engrave::score::voices;
 
-            Harmony *h = mu::engraving::Factory::create_harmony(seg);
+            Harmony *h = engrave::score::Factory::create_harmony(seg);
             h->set_harmony(chord_name);
             h->set_track(t);
             seg->add(h);
         }
     }
 }
-}} // namespace mu::iex::midi::MidiChordName
+}} // namespace engrave::io::midi::MidiChordName

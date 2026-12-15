@@ -24,8 +24,8 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
-using namespace muse::io;
+using namespace engrave::base;
+using namespace engrave::base::io;
 
 struct ZipReader::Impl {
     // owned_device precedes zip so zip tears down before an owned Buffer closes.
@@ -41,7 +41,7 @@ struct ZipReader::Impl {
     static loia::Box<Buffer> load_buffer(loia::StrView file_path) {
         loia::Vec<loia::u8> bytes;
         bool loaded = false;
-        if (auto *fs = muse::io::file_system()) {
+        if (auto *fs = engrave::base::io::file_system()) {
             if (auto data = fs->read_file(file_path)) {
                 bytes = loia::move(*data);
                 loaded = true;
@@ -67,7 +67,7 @@ ZipReader::~ZipReader() { close(); }
 
 bool ZipReader::exists() const {
     if (!file_path_.empty()) {
-        auto *fs = muse::io::file_system();
+        auto *fs = engrave::base::io::file_system();
         return fs && fs->exists(file_path_);
     }
 

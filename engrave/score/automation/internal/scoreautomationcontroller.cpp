@@ -33,7 +33,7 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static constexpr real_t dynamic_step = real_t::make(0.05);
 
@@ -43,11 +43,11 @@ static constexpr real_t natural_normalized_dynamic = real_t::make(0.5);
 // Dynamics, measure repeats, fermatas, and tempo texts can only appear on these segment types
 static constexpr SegmentType relevant_segment_types = SegmentType::CHORD_REST | SegmentType::TIME_TICK;
 
-static BeatsPerSecond round_tempo(const BeatsPerSecond &bps) { return muse::real_round(bps.val, Constants::tempo_precision); }
+static BeatsPerSecond round_tempo(const BeatsPerSecond &bps) { return engrave::base::real_round(bps.val, Constants::tempo_precision); }
 
 static AutomationPoint make_tempo_point(real_t normalized_bps, loia::Optional<EID> item_id) {
     AutomationPoint point;
-    point.value.out_value = loia::clamp(normalized_bps, ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
+    point.value.out_value = loia::clamp(normalized_bps, ::engrave::score::min_normalized_tempo, ::engrave::score::max_normalized_tempo);
     point.item_id = item_id;
     point.generated = true;
     return point;
@@ -70,7 +70,7 @@ static loia::Optional<loia::usize> find_segment_index(const loia::Vec<RepeatSegm
 ScoreAutomationController::StaffRange::StaffRange(const Score *score, staff_idx_t staff_idx_from, staff_idx_t staff_idx_to) {
     const staff_idx_t last_staff_idx = score->nstaves() - 1;
 
-    if (staff_idx_from == muse::nidx) {
+    if (staff_idx_from == engrave::base::nidx) {
         from = 0;
         to = last_staff_idx;
     } else {
@@ -93,8 +93,8 @@ bool ScoreAutomationController::StaffRange::contains(staff_idx_t staff_idx) cons
     return is_full || (staff_idx >= from && staff_idx <= to);
 }
 
-bool ScoreAutomationController::StaffRange::contains(const muse::ID &staff_id) const {
-    return is_full || muse::contains(staff_ids, staff_id);
+bool ScoreAutomationController::StaffRange::contains(const engrave::base::ID &staff_id) const {
+    return is_full || engrave::base::contains(staff_ids, staff_id);
 }
 
 static loia::Optional<real_t> dynamic_value(DynamicType type, bool start_value) {
@@ -150,13 +150,13 @@ static const AutomationPoint *active_point(const AutomationCurveMap &curves, con
 
     const auto key_curve_it = curves.find(key);
     const AutomationCurve &key_curve = key_curve_it != curves.end() ? key_curve_it->second : no_curve;
-    const auto key_it = muse::find_less_or_equal(key_curve, tick);
+    const auto key_it = engrave::base::find_less_or_equal(key_curve, tick);
 
     if (key.voice_idx().has_value()) {
         const AutomationCurveKey shared_key = key.without_voice();
         const auto shared_curve_it = curves.find(shared_key);
         const AutomationCurve &shared_curve = shared_curve_it != curves.end() ? shared_curve_it->second : no_curve;
-        const auto shared_it = muse::find_less_or_equal(shared_curve, tick);
+        const auto shared_it = engrave::base::find_less_or_equal(shared_curve, tick);
 
         if (shared_it != shared_curve.cend()) {
             if (key_it == key_curve.cend() || shared_it->first > key_it->first) {
@@ -169,8 +169,8 @@ static const AutomationPoint *active_point(const AutomationCurveMap &curves, con
 }
 
 static real_t current_tempo_at(const AutomationCurve &tempo_curve, utick_t tick) {
-    const auto it = muse::find_less_or_equal(tempo_curve, tick);
-    return it != tempo_curve.cend() ? it->second.value.out_value : ::mu::engraving::default_normalized_tempo;
+    const auto it = engrave::base::find_less_or_equal(tempo_curve, tick);
+    return it != tempo_curve.cend() ? it->second.value.out_value : ::engrave::score::default_normalized_tempo;
 }
 
 struct ChangeRelevance {
@@ -182,7 +182,7 @@ static ChangeRelevance classify_changes(const ScoreChanges &changes) {
     ChangeRelevance result;
 
     // Changing the actual measure length moves every following playback marking.
-    if (muse::contains(changes.changed_property_id_set, Pid::TIMESIG_ACTUAL)) {
+    if (engrave::base::contains(changes.changed_property_id_set, Pid::TIMESIG_ACTUAL)) {
         return {true, true};
     }
 
@@ -212,7 +212,7 @@ static ChangeRelevance classify_changes(const ScoreChanges &changes) {
 
     // VoiceAssignment change shifts which staves a dynamic/hairpin covers,
     // so the old points on staves outside the new assignment must also be cleared
-    result.dynamics |= muse::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
+    result.dynamics |= engrave::base::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
 
     static constexpr Pid repeat_property_vals[] = {
         Pid::REPEAT_START,
@@ -224,7 +224,7 @@ static ChangeRelevance classify_changes(const ScoreChanges &changes) {
 
     bool repeat_property_changed = false;
     for (const Pid pid : repeat_properties) {
-        if (muse::contains(changes.changed_property_id_set, pid)) {
+        if (engrave::base::contains(changes.changed_property_id_set, pid)) {
             repeat_property_changed = true;
             break;
         }
@@ -274,7 +274,7 @@ void ScoreAutomationController::init(Score *score) {
 }
 
 void ScoreAutomationController::full_rebuild(const AutomationCurveMap &curves) {
-    const UpdateRequest request{0, muse::nidx, muse::nidx, true, true};
+    const UpdateRequest request{0, engrave::base::nidx, engrave::base::nidx, true, true};
     update(request, curves);
 }
 
@@ -355,7 +355,7 @@ void ScoreAutomationController::update(const ScoreChanges &changes) {
 
         // VoiceAssignment change shifts which staves a dynamic/hairpin covers,
         // so the old points on staves outside the new assignment must also be cleared
-        const bool voice_assignment_changed = muse::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
+        const bool voice_assignment_changed = engrave::base::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
         if (!voice_assignment_changed) {
             request.staff_idx_from = changes.staff_idx_from;
             request.staff_idx_to = changes.staff_idx_to;
@@ -389,7 +389,7 @@ void ScoreAutomationController::edit_points(const AutomationCurveKey &key, Autom
             }
         }
 
-        const UpdateRequest request{0, muse::nidx, muse::nidx, true, false};
+        const UpdateRequest request{0, engrave::base::nidx, engrave::base::nidx, true, false};
         update(request, (*automation_data_)->curves(), TempoOverride{key, tempo_curve});
         return;
     }
@@ -439,7 +439,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
     } else {
         // Read-only access for e.g. compound dynamics,
         // which need the current tempo even when this update doesn't rebuild it
-        const auto tempo_it = curves.find(::mu::engraving::tempo_key);
+        const auto tempo_it = curves.find(::engrave::score::tempo_key);
         ctx.existing_tempo = tempo_it != curves.end() ? &tempo_it->second : &empty_tempo_curve;
     }
 
@@ -629,7 +629,7 @@ void ScoreAutomationController::add_segment_points(const Segment *segment, int t
         }
     }
 
-    if (fermata && !muse::real_is_null(fermata_stretch) && !muse::real_is_equal(fermata_stretch, 1.0)) {
+    if (fermata && !engrave::base::real_is_null(fermata_stretch) && !engrave::base::real_is_equal(fermata_stretch, 1.0)) {
         add_fermata_stretch_points(fermata, tick_offset, fermata_stretch, ctx);
     }
 }
@@ -907,7 +907,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
 
     loia::HashMap<loia::u64, loia::Vec<AutomationCurve *>> curves_by_staff;
     for (auto &[key, curve] : ctx.curves) {
-        const loia::Optional<muse::ID> staff_id = key.staff_id();
+        const loia::Optional<engrave::base::ID> staff_id = key.staff_id();
         if (staff_id) {
             curves_by_staff[staff_id->to_uint64()].push_back(&curve);
         }
@@ -988,7 +988,7 @@ void ScoreAutomationController::collect_pauses(const Measure *measure, int tick_
                 length = loia::max(length, to_breath(e)->pause());
             }
         }
-        if (!muse::real_is_null(length)) {
+        if (!engrave::base::real_is_null(length)) {
             pauses[start_utick] = length;
             no_repeat_pauses[start_tick.ticks()] = length;
         }
@@ -1008,7 +1008,7 @@ void ScoreAutomationController::collect_pauses(const Measure *measure, int tick_
                 length = loia::max(length, to_breath(e)->pause());
             }
         }
-        if (!muse::real_is_null(length)) {
+        if (!engrave::base::real_is_null(length)) {
             pauses[tick.ticks() + tick_offset] = length;
             no_repeat_pauses[tick.ticks()] = length;
         }
@@ -1048,9 +1048,9 @@ void ScoreAutomationController::add_fermata_stretch_points(const Fermata *fermat
     const Segment *segment = fermata->segment();
     const utick_t tick = segment->tick().ticks() + tick_offset;
 
-    const auto before_it = muse::find_less_or_equal(ctx.tempo_curve(), tick);
+    const auto before_it = engrave::base::find_less_or_equal(ctx.tempo_curve(), tick);
     const bool has_before = before_it != ctx.tempo_curve().cend();
-    const real_t before = has_before ? before_it->second.value.out_value : ::mu::engraving::default_normalized_tempo;
+    const real_t before = has_before ? before_it->second.value.out_value : ::engrave::score::default_normalized_tempo;
 
     const auto previous_item_id = has_before ? before_it->second.item_id : loia::nullopt;
     EID item_id = fermata->eid();
@@ -1100,7 +1100,7 @@ void ScoreAutomationController::add_gradual_tempo_change_points(const GradualTem
     }
 
     const real_t normalized_target = loia::clamp(normalized_current * tempo_change->tempo_change_factor(),
-                                                 ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
+                                                 ::engrave::score::min_normalized_tempo, ::engrave::score::max_normalized_tempo);
     const AutomationPoint::ExplicitArrival arrival{normalized_target, change_method_to_ease(tempo_change->easing_method())};
 
     // Don't overwrite a tempo already set at tickTo (e.g. by a tempo marking) - just record the
@@ -1136,9 +1136,9 @@ void ScoreAutomationController::add_volta_tempo_reset_point(const Volta *volta, 
 
     // Changes noRepeatTempoCurve only, so later content (e.g. a seconda volta) sees the pre-volta tempo, not
     // the volta's own changes; findLessOrEqual so an earlier volta's own reset at this tick counts
-    const auto before_it = muse::find_less_or_equal(ctx.no_repeat_tempo_curve, start_measure->tick().ticks());
+    const auto before_it = engrave::base::find_less_or_equal(ctx.no_repeat_tempo_curve, start_measure->tick().ticks());
     const bool has_before = before_it != ctx.no_repeat_tempo_curve.end();
-    const real_t tempo_before_volta = has_before ? before_it->second.value.out_value : ::mu::engraving::default_normalized_tempo;
+    const real_t tempo_before_volta = has_before ? before_it->second.value.out_value : ::engrave::score::default_normalized_tempo;
 
     AutomationPoint point;
     point.value.out_value = tempo_before_volta;
@@ -1158,9 +1158,9 @@ void ScoreAutomationController::resolve_pending_tempo_resets(UpdateContext &ctx)
             continue; // this pass's own marking already sits exactly here - don't overwrite it
         }
 
-        const auto raw_it = muse::find_less_or_equal(ctx.no_repeat_tempo_curve, raw_tick);
+        const auto raw_it = engrave::base::find_less_or_equal(ctx.no_repeat_tempo_curve, raw_tick);
         const real_t tempo =
-            raw_it != ctx.no_repeat_tempo_curve.end() ? raw_it->second.value.out_value : ::mu::engraving::default_normalized_tempo;
+            raw_it != ctx.no_repeat_tempo_curve.end() ? raw_it->second.value.out_value : ::engrave::score::default_normalized_tempo;
 
         const real_t current_tempo = current_tempo_at(ctx.tempo_curve(), utick);
         if (real_is_equal(tempo, current_tempo)) {
@@ -1328,7 +1328,7 @@ void ScoreAutomationController::mirror_edits_to_repeats(const AutomationCurveKey
     // Measure repeats are staff-specific; global/instrument-scoped points (e.g. Tempo, Volume, Pan)
     // aren't tied to any staff, so they're mirrored to regular repeats only, not measure repeats
     loia::Optional<StaffRange> staff_range;
-    if (const loia::Optional<muse::ID> staff_id = key.staff_id()) {
+    if (const loia::Optional<engrave::base::ID> staff_id = key.staff_id()) {
         const Staff *staff = score_->staff_by_id(*staff_id);
         IF_ASSERT_FAILED(staff) { return; }
 

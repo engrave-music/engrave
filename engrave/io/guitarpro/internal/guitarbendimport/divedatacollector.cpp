@@ -25,9 +25,9 @@ module engrave.iex.guitarpro;
 import loia;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 void DiveDataCollector::collect_dive_data(const Chord *chord, const PitchValues &pitch_values) {
     if (pitch_values.size() < 2) {
         return;
@@ -53,7 +53,7 @@ void DiveDataCollector::collect_dive_data(const Chord *chord, const PitchValues 
             continue;
         }
 
-        const loia::usize note_idx = muse::index_of(chord->notes(), note);
+        const loia::usize note_idx = engrave::base::index_of(chord->notes(), note);
 
         const bool is_compound_pre_dive = (info.type == DiveType::PRE_DIVE);
 
@@ -83,4 +83,4 @@ void DiveDataCollector::collect_dive_data(const Chord *chord, const PitchValues 
         grace_info.data = loia::move(info.grace_dive_segments);
     }
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

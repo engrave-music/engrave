@@ -34,7 +34,7 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score::rendering::score;
 
 void MarkerLayout::layout_marker(Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
     do_layout_marker(item, ldata, ctx);

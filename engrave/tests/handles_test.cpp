@@ -70,10 +70,10 @@ TEST("Handles/H1Inventory") {
         // reason to forget what the walk was measured to do with a type.
         if (engrave::fs::is_regular_file(inventory_path)) {
             const loia::String old_text = read_text(inventory_path);
-            const auto old = music::parse_sorted_json(old_text.view());
+            const auto old = engrave::runtime::parse_sorted_json(old_text.view());
             if (old && old->contains("types")) {
                 int kept = 0;
-                for (const auto &[type, value] : music::json_at(*old, "types").members()) {
+                for (const auto &[type, value] : engrave::runtime::json_at(*old, "types").members()) {
                     types.set(type.view(), value);
                     if (!observed.contains(type)) ++kept;
                 }
@@ -81,14 +81,14 @@ TEST("Handles/H1Inventory") {
             }
         }
         for (const auto &[type, value] : observed) types.set(type.view(), value);
-        music::Json document = music::sorted_json_obj({
+        engrave::runtime::Json document = engrave::runtime::sorted_json_obj({
             {"note", "The id class of every element type the corpus shows or an operation can create. persisted: the "
                      "writer stores its id and a reload restores it; layout: created by layout, so the next pass hands "
                      "out a new id; address: reached through an Address instead; session: alive in memory but not "
                      "written. This test fails when a type is missing here or its class changed."},
-            {"types", music::Json(loia::move(types))},
+            {"types", engrave::runtime::Json(loia::move(types))},
         });
-        const loia::String dumped = music::dump_json(document, 2) + '\n';
+        const loia::String dumped = engrave::runtime::dump_json(document, 2) + '\n';
         REQUIRE(engrave::fs::write_file_string(inventory_path, dumped));
         loia::println("wrote {} types to {}", observed.size(), inventory_path);
         return;
@@ -96,12 +96,13 @@ TEST("Handles/H1Inventory") {
 
     REQUIRE(engrave::fs::is_regular_file(inventory_path), "no {}; run --update-inventory", inventory_path.c_str());
     const loia::String inventory_text = read_text(inventory_path);
-    const auto inventory = music::parse_sorted_json(inventory_text.view());
+    const auto inventory = engrave::runtime::parse_sorted_json(inventory_text.view());
     REQUIRE(inventory, "{} is not JSON", inventory_path.c_str());
-    const auto &declared = music::json_at(*inventory, "types");
+    const auto &declared = engrave::runtime::json_at(*inventory, "types");
     for (const auto &[type, value] : observed) {
         REQUIRE(declared.contains(type.view()), "{} is unclassified ({}); add it to {}", type, value, inventory_path.c_str());
-        CHECK(music::json_as<loia::String>(music::json_at(declared, type.view())) == value, "the class of {} changed", type);
+        CHECK(engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(declared, type.view())) == value, "the class of {} changed",
+              type);
     }
     for (const auto &[type, value] : declared.members()) {
         loia::ignore = value;
@@ -183,7 +184,7 @@ TEST("Handles/H5aLinksAcrossExcerpts") {
         if (!document) continue;
         INFO("{}", path.c_str());
         MasterScore &master = master_of(**document);
-        if (master.excerpts().empty()) REQUIRE(music::generate_score_excerpts(&master).has_value());
+        if (master.excerpts().empty()) REQUIRE(engrave::runtime::generate_score_excerpts(&master).has_value());
         if (master.excerpts().empty()) continue;
         engrave::assign_missing_ids(master);
 
@@ -196,8 +197,8 @@ TEST("Handles/H5aLinksAcrossExcerpts") {
             if (entry.object->score() != &master) continue; // the master's own note, not a clone
             for (EngravingObject *linked : entry.object->link_list()) {
                 if (!linked->is_note() || linked->score() == &master) continue;
-                master_note = mu::engraving::to_note(entry.object);
-                excerpt_note = mu::engraving::to_note(linked);
+                master_note = engrave::score::to_note(entry.object);
+                excerpt_note = engrave::score::to_note(linked);
                 break;
             }
         }
@@ -211,9 +212,10 @@ TEST("Handles/H5aLinksAcrossExcerpts") {
         CHECK(live(master, excerpt_id));
 
         // A property set on the master propagates to the excerpt clone.
-        const muse::draw::Color red(255, 0, 0);
-        commit(master,
-               [&](MasterScore &) { master_note->change_property(mu::engraving::Pid::COLOR, red, mu::engraving::PropertyFlags::NOSTYLE); });
+        const engrave::base::draw::Color red(255, 0, 0);
+        commit(master, [&](MasterScore &) {
+            master_note->change_property(engrave::score::Pid::COLOR, red, engrave::score::PropertyFlags::NOSTYLE);
+        });
         CHECK(excerpt_note->color() == red, "the property did not reach the linked element");
         CHECK(live(master, master_id), "a property edit lost the element's id");
 
@@ -237,7 +239,7 @@ TEST("Handles/H5bRemovingAPartLeavesNoId") {
     loia::HashSet<loia::String> seen;
     for (const engrave::LiveId &entry : engrave::live_ids(master)) seen.insert(engrave::to_string(entry.id));
 
-    const mu::engraving::InstrumentIndex index = mu::engraving::search_template_index_for_id(loia::String("piano"));
+    const engrave::score::InstrumentIndex index = engrave::score::search_template_index_for_id(loia::String("piano"));
     REQUIRE(index.instr_template != nullptr);
     for (int round = 0; round < 3; ++round) {
         master.append_part(index.instr_template);
@@ -259,10 +261,10 @@ TEST("Handles/H5bRemovingAPartLeavesNoId") {
     }
 
     // An excerpt is a score, not an element, and leaves no entry either.
-    if (master.excerpts().empty()) REQUIRE(music::generate_score_excerpts(&master).has_value());
+    if (master.excerpts().empty()) REQUIRE(engrave::runtime::generate_score_excerpts(&master).has_value());
     REQUIRE(!master.excerpts().empty());
     engrave::assign_missing_ids(master);
-    mu::engraving::Excerpt *excerpt = master.excerpts().front();
+    engrave::score::Excerpt *excerpt = master.excerpts().front();
     const ElementId excerpt_id = engine_id(*excerpt->excerpt_score());
     expect_inv(**document);
     master.remove_excerpt(excerpt);
@@ -301,7 +303,7 @@ TEST("Handles/H8ReplacedElementsLoseTheirId") {
 
     // A ChangeElement swaps the element for a new one: the old id goes, and a new one
     // takes its place at the same position.
-    EngravingItem *clef = mu::engraving::to_engraving_item(first_live(master, ElementType::CLEF));
+    EngravingItem *clef = engrave::score::to_engraving_item(first_live(master, ElementType::CLEF));
     REQUIRE(clef != nullptr);
     Measure *measure = master.tick2measure(clef->tick());
     REQUIRE(measure != nullptr);
@@ -313,10 +315,10 @@ TEST("Handles/H8ReplacedElementsLoseTheirId") {
     const ElementId clef_id = engine_id(*clef);
     const auto before = engrave::live_ids(master);
     commit(master, [&](MasterScore &) {
-        auto *replacement = mu::engraving::Factory::create_clef(clef_segment);
-        replacement->set_clef_type(mu::engraving::ClefType::F);
+        auto *replacement = engrave::score::Factory::create_clef(clef_segment);
+        replacement->set_clef_type(engrave::score::ClefType::F);
         replacement->set_track(clef->track());
-        mu::engraving::mutate_replace_element(clef, replacement);
+        engrave::score::mutate_replace_element(clef, replacement);
     });
     const engrave::IdDiff diff = engrave::diff_ids(before.as_span(), engrave::live_ids(master).as_span());
     CHECK(!diff.replaced.empty(), "the replaced clef kept its id");
@@ -330,11 +332,11 @@ TEST("Handles/H8ReplacedElementsLoseTheirId") {
     // A duration change keeps a chord whose new length fits where it is (the length is
     // a property then) and rebuilds it otherwise; either way the diff and the resolver
     // agree on whether the old id still names the chord.
-    mu::engraving::ChordRest *chord_rest = mu::engraving::to_chord_rest(first_live(master, ElementType::CHORD));
+    engrave::score::ChordRest *chord_rest = engrave::score::to_chord_rest(first_live(master, ElementType::CHORD));
     REQUIRE(chord_rest != nullptr, "the walk hands out no chord");
     const ElementId chord_id = engine_id(*chord_rest);
     const auto before_change = engrave::live_ids(master);
-    commit(master, [&](MasterScore &) { master.change_c_rlen(chord_rest, mu::engraving::Fraction(1, 2)); });
+    commit(master, [&](MasterScore &) { master.change_c_rlen(chord_rest, engrave::score::Fraction(1, 2)); });
     const engrave::IdDiff change = engrave::diff_ids(before_change.as_span(), engrave::live_ids(master).as_span());
     const bool dropped = loia::contains(change.replaced.as_span(), chord_id) || loia::contains(change.removed.as_span(), chord_id);
     CHECK(live(master, chord_id) != dropped, "the diff and the resolver disagree about the chord");
@@ -612,7 +614,7 @@ TEST("Handles/H12Addresses") {
     Note *note = first_note(master);
     REQUIRE(note != nullptr);
     commit(master, [&](MasterScore &) {
-        note->change_property(mu::engraving::Pid::COLOR, muse::draw::Color(0, 0, 255), mu::engraving::PropertyFlags::NOSTYLE);
+        note->change_property(engrave::score::Pid::COLOR, engrave::base::draw::Color(0, 0, 255), engrave::score::PropertyFlags::NOSTYLE);
     });
     const auto second = engrave::resolve(master, *address);
     REQUIRE(second, "{}", second.error().message.c_str());
@@ -716,15 +718,15 @@ TEST("Handles/SegmentTicksValidateBeforeResolvingOrEditing") {
     // absolute position is 2/1, not the wrapped numerator -4.
     const auto old_measure_tick = later_measure->tick();
     const auto old_relative_tick = later_segment->rtick();
-    later_measure->set_tick(mu::engraving::Fraction(static_cast<int>(high), static_cast<int>(high - 1)));
-    later_segment->set_rtick(mu::engraving::Fraction(static_cast<int>(high - 2), static_cast<int>(high - 1)));
+    later_measure->set_tick(engrave::score::Fraction(static_cast<int>(high), static_cast<int>(high - 1)));
+    later_segment->set_rtick(engrave::score::Fraction(static_cast<int>(high - 2), static_cast<int>(high - 1)));
     const auto wide_address = engrave::address_of(*later_segment);
     equivalent.tick = {2, 1};
     const auto wide_position = engrave::resolve(master, engrave::Address{equivalent});
     equivalent.tick = {-4, high - 1};
     const auto wrapped_position = engrave::resolve(master, engrave::Address{equivalent});
-    later_measure->set_tick(mu::engraving::Fraction(1, static_cast<int>(high - 1)));
-    later_segment->set_rtick(mu::engraving::Fraction(1, static_cast<int>(high)));
+    later_measure->set_tick(engrave::score::Fraction(1, static_cast<int>(high - 1)));
+    later_segment->set_rtick(engrave::score::Fraction(1, static_cast<int>(high)));
     const auto unrepresentable_address = engrave::address_of(*later_segment);
     later_measure->set_tick(old_measure_tick);
     later_segment->set_rtick(old_relative_tick);
@@ -815,7 +817,7 @@ TEST("Handles/H13IdsWithDeterministicEngine") {
     auto *carrier_note = first_note(carrier_master);
     REQUIRE(carrier_note != nullptr);
     CHECK(carrier_note->eid().to_string() == "C_C");
-    const auto *carrier = carrier_note->chord()->authored_overrides.carrier({mu::engraving::AuthoredChildRole::STEM});
+    const auto *carrier = carrier_note->chord()->authored_overrides.carrier({engrave::score::AuthoredChildRole::STEM});
     REQUIRE(carrier != nullptr);
     CHECK(carrier->legacy_eid.to_string() != "C_C");
     auto restored = reopen(**carrier_document);
@@ -870,7 +872,7 @@ TEST("Handles/RegistryHandlesAreDocumentScopedAndReadOnly") {
     invalid.id.slot = loia::max_value<loia::u32>();
     CHECK(a.item_from_handle(invalid) == nullptr);
     invalid = handle;
-    invalid.id = mu::engraving::DomId::make(handle.id.slot, handle.id.generation() + 1u, handle.id.type());
+    invalid.id = engrave::score::DomId::make(handle.id.slot, handle.id.generation() + 1u, handle.id.type());
     CHECK(a.item_from_handle(invalid) == nullptr);
     expect_inv(**first);
     expect_inv(**second);
@@ -937,7 +939,7 @@ TEST("Handles/BatchDiffRetainsDestroyedIdentityAcrossSlotReuse") {
     loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         auto *replacement = note->clone();
-        mu::engraving::mutate_remove_element(note);
+        engrave::score::mutate_remove_element(note);
         delete note;
         replacement->assign_new_eid();
         chord->add(replacement);
@@ -998,10 +1000,10 @@ TEST("Handles/RejectedAnnotationDoesNotBecomeSourceMember") {
     auto &master = master_of(**document);
     auto *measure = master.first_measure();
     auto *segment = measure->get_segment(SegmentType::END_BAR_LINE, measure->end_tick());
-    auto *first = mu::engraving::Factory::create_play_count_text(segment);
+    auto *first = engrave::score::Factory::create_play_count_text(segment);
     first->set_track(0);
     segment->add(first);
-    auto *rejected = mu::engraving::Factory::create_play_count_text(segment);
+    auto *rejected = engrave::score::Factory::create_play_count_text(segment);
     rejected->set_track(0);
     rejected->assign_new_eid();
     auto &registry = *master.eid_register();

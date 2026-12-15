@@ -27,9 +27,9 @@ import :smooth;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::engine;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::engine;
 
 void OfflineControl::set_playhead_position(const TimePosition *playhead_position) {
     playhead_position_ = playhead_position;
@@ -63,10 +63,10 @@ void OfflineControl::on_output_spec_changed(const OutputSpec &) { update_channel
 secs_t OfflineControl::current_pos() const { return playhead_position_ ? playhead_position_->time() : secs_t(0.0); }
 
 void OfflineControl::update_channel_gains(secs_t pos) {
-    const volume_db_t volume_db = volume_.evaluate_at(pos, ::muse::audio::volume_db_min, ::muse::audio::volume_db_max);
-    const balance_t pan_value = pan_.evaluate_at(pos, ::muse::audio::balance_min, ::muse::audio::balance_max);
+    const volume_db_t volume_db = volume_.evaluate_at(pos, ::engrave::base::audio::volume_db_min, ::engrave::base::audio::volume_db_max);
+    const balance_t pan_value = pan_.evaluate_at(pos, ::engrave::base::audio::balance_min, ::engrave::base::audio::balance_max);
 
-    const float volume = muse::db_to_linear(volume_db.raw());
+    const float volume = engrave::base::db_to_linear(volume_db.raw());
     const float pan = pan_value.raw();
 
     const audioch_t channels_count = output_spec_.audio_channel_count;

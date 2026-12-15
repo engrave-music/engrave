@@ -34,11 +34,11 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
+using namespace engrave::score;
+using namespace engrave::base;
 
 bool SpannersMetaParser::is_able_to_parse(const EngravingItem *spanner_item) {
-    static constexpr auto supported_types = mu::engraving::sorted_values<ElementType>({
+    static constexpr auto supported_types = engrave::score::sorted_values<ElementType>({
         ElementType::SLUR,
         ElementType::HAMMER_ON_PULL_OFF,
         ElementType::PEDAL,
@@ -50,7 +50,7 @@ bool SpannersMetaParser::is_able_to_parse(const EngravingItem *spanner_item) {
         ElementType::VIBRATO,
     });
 
-    return muse::contains(supported_types, spanner_item->type());
+    return engrave::base::contains(supported_types, spanner_item->type());
 }
 
 void SpannersMetaParser::do_parse(const EngravingItem *item, const RenderingContext &spanner_ctx, mpe::ArticulationMap &result) {

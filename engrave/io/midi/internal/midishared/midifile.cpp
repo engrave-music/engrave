@@ -28,11 +28,12 @@ module engrave.iex.midi;
 
 import loia;
 import muse.global;
+import engrave.engraving.types;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
-bool valid_meta_length(mu::iex::midi::uchar type, int length) {
+bool valid_meta_length(engrave::io::midi::uchar type, int length) {
     switch (type) {
         case META_EOT: return length == 0;
         case META_TEMPO: return length == 3;
@@ -45,7 +46,7 @@ bool valid_meta_length(mu::iex::midi::uchar type, int length) {
 }
 } // namespace
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 MidiFile::MidiFile() {
     fp = 0;
     division_value = 0;
@@ -166,7 +167,7 @@ bool MidiFile::write_track(const MidiTrack &t) {
     status = -1;
     int tick = 0;
     for (const auto &i : t.events()) {
-        if (auto *budget = muse::io::active_write_budget; budget && !budget->poll()) {
+        if (auto *budget = engrave::base::io::active_write_budget; budget && !budget->poll()) {
             write_error = true;
             return true;
         }
@@ -743,7 +744,7 @@ void MidiFile::separate_channel() {
         MidiTrack &midi_track = tracks_value[i]; // current track
         for (const auto &ie : midi_track.events()) {
             const MidiEvent &e = ie.second;
-            if (e.is_channel_event() && !muse::contains(channel, static_cast<int>(e.channel()))) {
+            if (e.is_channel_event() && !engrave::base::contains(channel, static_cast<int>(e.channel()))) {
                 channel.push_back(e.channel());
             }
         }
@@ -770,7 +771,7 @@ void MidiFile::separate_channel() {
             const MidiEvent &e = ie->second;
             if (e.is_channel_event()) {
                 int ch = e.channel();
-                loia::usize idx = muse::index_of(channel, ch);
+                loia::usize idx = engrave::base::index_of(channel, ch);
                 MidiTrack &t = tracks_value[i + idx];
                 if (&t != &actual_midi_track) {
                     t.insert(ie->first, e);
@@ -783,4 +784,4 @@ void MidiFile::separate_channel() {
         i += nn - 1;
     }
 }
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

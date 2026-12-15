@@ -43,10 +43,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   sectionBreakStyle
 //---------------------------------------------------------
@@ -65,7 +64,7 @@ LayoutBreak::LayoutBreak(DummyParentOr<MeasureBase> parent) : EngravingItem(Elem
     show_courtesy_ = false;
     layout_break_type_ = LayoutBreakType::PAGE;
 
-    init_element_style(&::mu::engraving::section_break_style);
+    init_element_style(&::engrave::score::section_break_style);
 
     reset_property(Pid::PAUSE);
     reset_property(Pid::START_WITH_LONG_NAMES);
@@ -90,7 +89,7 @@ void LayoutBreak::set_layout_break_type(LayoutBreakType val) {
     note_change(this);
     const bool section_changed = is_section_break() || val == LayoutBreakType::SECTION;
     auto *parent = measure();
-    const bool attached = parent && muse::contains(parent->el(), static_cast<EngravingItem *>(this));
+    const bool attached = parent && engrave::base::contains(parent->el(), static_cast<EngravingItem *>(this));
     if (attached) {
         loia::Vec<EngravingItem *> displaced;
         for (auto *item : parent->el()) {
@@ -167,4 +166,4 @@ PropertyValue LayoutBreak::property_default_impl(Pid id) const {
         default: return EngravingItem::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

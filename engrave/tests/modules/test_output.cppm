@@ -9,7 +9,7 @@ import engrave.fs;
 // and the SoundFonts, all created once in each binary's main() because a process
 // has one Engine.
 
-export namespace music::test {
+export namespace engrave::runtime::test {
 
 extern loia::Optional<loia::Box<engrave::Engine>> g_engine_storage;
 extern engrave::Engine *g_engine;
@@ -34,4 +34,4 @@ loia::String probe_binary();
 // Runs the probe beside this binary with these arguments and returns its exit code.
 int run_probe(const loia::Vec<loia::String> &arguments);
 
-} // namespace music::test
+} // namespace engrave::runtime::test

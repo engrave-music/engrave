@@ -31,7 +31,7 @@
 SSE2 simd types
 */
 
-namespace muse::audio::fx::simd {
+namespace engrave::base::audio::fx::simd {
 // this is jumping through some hoops to get the same level of support
 // for clang and msvc. With clang, the sse2 types are built-in and have
 // some arithmetic operators defined.
@@ -82,4 +82,4 @@ __finl FloatX4 __vecc operator+(FloatX4 a, FloatX4 b) { return _mm_add_ps(a.s, b
 __finl FloatX4 __vecc operator-(FloatX4 a, FloatX4 b) { return _mm_sub_ps(a.s, b.s); }
 
 __finl FloatX4 __vecc operator*(FloatX4 a, FloatX4 b) { return _mm_mul_ps(a.s, b.s); }
-} // namespace muse::audio::fx::simd
+} // namespace engrave::base::audio::fx::simd

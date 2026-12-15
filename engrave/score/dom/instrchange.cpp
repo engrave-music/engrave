@@ -28,22 +28,20 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle instrument_change_style =
     ElementStyle::of(StyledProperty{Sid::INSTRUMENT_CHANGE_PLACEMENT, Pid::PLACEMENT},
                      StyledProperty{Sid::INSTRUMENT_CHANGE_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 InstrumentChange::InstrumentChange(EngravingObject *parent)
     : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::instrument_change_style);
+    init_element_style(&::engrave::score::instrument_change_style);
     instrument_ = new Instrument();
 }
 
 InstrumentChange::InstrumentChange(const Instrument &i, EngravingObject *parent)
     : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::instrument_change_style);
+    init_element_style(&::engrave::score::instrument_change_style);
     instrument_ = new Instrument(i);
 }
 
@@ -64,10 +62,10 @@ loia::Vec<KeySig *> InstrumentChange::key_sigs(bool all) const {
     loia::Vec<KeySig *> keysigs;
     Segment *seg = segment()->prev1(SegmentType::KEY_SIG);
     if (seg) {
-        voice_idx_t start_voice = part()->staff(0)->idx() * ::mu::engraving::voices;
-        voice_idx_t end_voice = part()->staff(part()->nstaves() - 1)->idx() * ::mu::engraving::voices;
+        voice_idx_t start_voice = part()->staff(0)->idx() * ::engrave::score::voices;
+        voice_idx_t end_voice = part()->staff(part()->nstaves() - 1)->idx() * ::engrave::score::voices;
         Fraction t = tick();
-        for (voice_idx_t i = start_voice; i <= end_voice; i += ::mu::engraving::voices) {
+        for (voice_idx_t i = start_voice; i <= end_voice; i += ::engrave::score::voices) {
             KeySig *ks = to_key_sig(seg->element(i));
             if (ks && (all || ks->for_instrument_change()) && ks->tick() == t) {
                 keysigs.push_back(ks);
@@ -81,10 +79,10 @@ loia::Vec<Clef *> InstrumentChange::clefs() const {
     loia::Vec<Clef *> clefs;
     Segment *seg = segment()->prev1(SegmentType::CLEF);
     if (seg) {
-        voice_idx_t start_voice = part()->staff(0)->idx() * ::mu::engraving::voices;
-        voice_idx_t end_voice = part()->staff(part()->nstaves() - 1)->idx() * ::mu::engraving::voices;
+        voice_idx_t start_voice = part()->staff(0)->idx() * ::engrave::score::voices;
+        voice_idx_t end_voice = part()->staff(part()->nstaves() - 1)->idx() * ::engrave::score::voices;
         Fraction t = tick();
-        for (voice_idx_t i = start_voice; i <= end_voice; i += ::mu::engraving::voices) {
+        for (voice_idx_t i = start_voice; i <= end_voice; i += ::engrave::score::voices) {
             Clef *clef = to_clef(seg->element(i));
             if (clef && clef->for_instrument_change() && clef->tick() == t) {
                 clefs.push_back(clef);
@@ -94,10 +92,10 @@ loia::Vec<Clef *> InstrumentChange::clefs() const {
     return clefs;
 }
 
-engraving::PropertyValue InstrumentChange::property_default_impl(Pid property_id) const {
+engrave::score::PropertyValue InstrumentChange::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TEXT_STYLE: return TextStyleType::INSTRUMENT_CHANGE;
         default: return TextBase::property_default_impl(property_id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

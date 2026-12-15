@@ -8,9 +8,9 @@ import engrave.engraving.editing;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-void mu::engraving::normalize_measure_notes(Measure &value, bool include_hidden_staves) {
+void engrave::score::normalize_measure_notes(Measure &value, bool include_hidden_staves) {
     Measure *measure = &value;
     Score &dom = *measure->score();
     for (staff_idx_t staff_idx = 0; staff_idx < dom.nstaves(); ++staff_idx) {
@@ -43,7 +43,7 @@ void mu::engraving::normalize_measure_notes(Measure &value, bool include_hidden_
         }
 
         const TrackRange track_range = staff->part()->track_range();
-        track_idx_t main_track = staff_idx * ::mu::engraving::voices;
+        track_idx_t main_track = staff_idx * ::engrave::score::voices;
 
         for (const Segment &segment : measure->segments()) {
             if (segment.is_just_type(SegmentType::KEY_SIG)) {
@@ -66,8 +66,8 @@ void mu::engraving::normalize_measure_notes(Measure &value, bool include_hidden_
 
 static void normalize_grace_tracks(Measure *measure, const Score &dom) {
     for (staff_idx_t staff_idx = 0; staff_idx < dom.nstaves(); ++staff_idx) {
-        track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-        track_idx_t end_track = start_track + ::mu::engraving::voices;
+        track_idx_t start_track = staff_idx * ::engrave::score::voices;
+        track_idx_t end_track = start_track + ::engrave::score::voices;
 
         for (const Segment &segment : measure->segments()) {
             if (!segment.is_just_type(SegmentType::CHORD_REST)) {
@@ -313,7 +313,7 @@ static void normalize_segments(Measure *measure, Score &score) {
     }
 }
 
-int mu::engraving::normalize_measure_number(Measure &value, int measure_number) {
+int engrave::score::normalize_measure_number(Measure &value, int measure_number) {
     Measure *m = &value;
     measure_number += m->measure_number_offset();
     m->set_measure_number(measure_number);
@@ -329,7 +329,7 @@ int mu::engraving::normalize_measure_number(Measure &value, int measure_number) 
     return measure_number;
 }
 
-Fraction mu::engraving::normalize_lyric_ticks(Lyrics &lyrics) {
+Fraction engrave::score::normalize_lyric_ticks(Lyrics &lyrics) {
     // Cleanup must see the original melisma duration before tick repair can
     // clear it; it also converts BEGIN/MIDDLE syllables to SINGLE/END.
     if (lyrics.need_remove_invalid_segments()) lyrics.remove_invalid_segments();
@@ -373,7 +373,7 @@ Fraction mu::engraving::normalize_lyric_ticks(Lyrics &lyrics) {
             if (!end_segment || end_segment->tick() > end_chord->end_tick()) {
                 end_segment = end_chord_seg;
                 while (end_segment && end_segment->tick() < end_chord->end_tick()) {
-                    end_segment = end_segment->next_cr(muse::nidx, true);
+                    end_segment = end_segment->next_cr(engrave::base::nidx, true);
                 }
             }
         } else {
@@ -447,35 +447,35 @@ static void insert_span(loia::Vec<NormalizeSpan> &spans, const NormalizeSpan &sp
     spans.insert(spans.begin() + index, merged);
 }
 
-void mu::engraving::NormalizeState::mark_full(NormalizeDeps reason) {
+void engrave::score::NormalizeState::mark_full(NormalizeDeps reason) {
     ++generation;
     scope = Scope::FULL;
     spans.clear();
     deps |= reason;
 }
 
-void mu::engraving::NormalizeState::mark_span(const NormalizeSpan &span) {
+void engrave::score::NormalizeState::mark_span(const NormalizeSpan &span) {
     ++generation;
     if (scope == Scope::FULL) return;
     scope = Scope::MEASURES;
     insert_span(spans, span);
 }
 
-void mu::engraving::NormalizeState::mark_pending_full(NormalizeDeps reason) {
+void engrave::score::NormalizeState::mark_pending_full(NormalizeDeps reason) {
     ++generation;
     pending_scope = Scope::FULL;
     pending_spans.clear();
     pending_deps |= reason;
 }
 
-void mu::engraving::NormalizeState::mark_pending_span(const NormalizeSpan &span) {
+void engrave::score::NormalizeState::mark_pending_span(const NormalizeSpan &span) {
     ++generation;
     if (pending_scope == Scope::FULL) return;
     pending_scope = Scope::MEASURES;
     insert_span(pending_spans, span);
 }
 
-void mu::engraving::NormalizeState::clear_pending() noexcept {
+void engrave::score::NormalizeState::clear_pending() noexcept {
     pending_scope = Scope::CLEAN;
     pending_spans.clear();
     pending_deps = 0;
@@ -507,7 +507,7 @@ static void record_document_full(MasterScore &master, NormalizeDeps reason) {
     }
 }
 
-void mu::engraving::invalidate_normalization(Score &score, NormalizeDeps reason) {
+void engrave::score::invalidate_normalization(Score &score, NormalizeDeps reason) {
     auto &state = score.normalize_state;
     if (state.running || score.master_score()->cmd_state().locked()) return;
     state.mark_full(reason);
@@ -520,7 +520,7 @@ static void invalidate_document(MasterScore &master, NormalizeDeps reason) {
     }
 }
 
-void mu::engraving::invalidate_normalization_at(MasterScore &master, const Fraction &tick) {
+void engrave::score::invalidate_normalization_at(MasterScore &master, const Fraction &tick) {
     auto &tracking = master.normalize_tracking;
     if (!tracking.force_full) {
         // Inside a session every write of a normalization run is recorded per
@@ -622,7 +622,7 @@ static loia::Optional<NormalizeSpan> measure_local_span(const EngravingObject &o
     return NormalizeSpan{measure->tick(), measure->end_tick()};
 }
 
-void mu::engraving::record_normalize_change(EngravingObject &object) {
+void engrave::score::record_normalize_change(EngravingObject &object) {
     Score *score = object.score();
     if (!score) return;
     MasterScore &master = *score->master_score();
@@ -650,7 +650,7 @@ void mu::engraving::record_normalize_change(EngravingObject &object) {
         record_full(*score, reason);
 }
 
-void mu::engraving::begin_classified_edit(MasterScore &master) {
+void engrave::score::begin_classified_edit(MasterScore &master) {
     auto &tracking = master.normalize_tracking;
     if (tracking.force_full) return;
     tracking.classified_edit = true;
@@ -658,7 +658,7 @@ void mu::engraving::begin_classified_edit(MasterScore &master) {
     tracking.edit_spans.clear();
 }
 
-void mu::engraving::end_classified_edit(MasterScore &master) {
+void engrave::score::end_classified_edit(MasterScore &master) {
     auto &tracking = master.normalize_tracking;
     if (!tracking.classified_edit) return;
     tracking.classified_edit = false;
@@ -741,7 +741,7 @@ static void normalize_anchors(Score &score, bool include_hidden_staves) {
         if (!include_hidden_staves && spanner->staff() && !spanner->staff()->show()) continue;
         if (spanner->is_slur()) {
             Slur *slur = to_slur(spanner);
-            if (slur->track2() == muse::nidx) slur->set_track2(slur->track());
+            if (slur->track2() == engrave::base::nidx) slur->set_track2(slur->track());
             if (!slur->start_cr() || !slur->start_cr()->measure()) continue;
             if (slur->ticks().is_zero() && !slur->start_cr()->is_grace() && !(slur->end_cr() && slur->end_cr()->is_grace()) &&
                 !slur->is_incoming() && !slur->is_outgoing())
@@ -1106,16 +1106,16 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
     guard.committed = true;
 }
 
-void mu::engraving::normalize_document(MasterScore &master, NormalizeOptions options) {
+void engrave::score::normalize_document(MasterScore &master, NormalizeOptions options) {
     loia::Vec<Score *> scores;
     for (auto *score : master.score_list()) scores.push_back(score);
     normalize_scores(master, scores, options);
 }
 
-void mu::engraving::normalize_score(Score &score, NormalizeOptions options) {
+void engrave::score::normalize_score(Score &score, NormalizeOptions options) {
     loia::Vec<Score *> scores = loia::Vec<Score *>::of(score.master_score());
     if (!score.is_master()) scores.push_back(&score);
     normalize_scores(*score.master_score(), scores, options);
 }
 
-void mu::engraving::prepare_semantic_edit(Score &score) { normalize_document(*score.master_score(), {.include_hidden_staves = true}); }
+void engrave::score::prepare_semantic_edit(Score &score) { normalize_document(*score.master_score(), {.include_hidden_staves = true}); }

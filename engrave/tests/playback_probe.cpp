@@ -64,7 +64,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     if (argc < 5)
         return fail("playback_probe ASSETS FONT SCORE OUTDIR [--rate N] [--no-repeats] [--no-reverb] [--mute-part N] "
                     "[--excerpt N] [--measure] [--cancel-phase 1..5] [--cancel-poll N]");
-    using namespace muse::audio;
+    using namespace engrave::base::audio;
     const loia::String dir(argv[4]);
     if (!engrave::fs::create_directories(dir).is_ok()) return fail("cannot create output directory");
     const loia::String output_path = engrave::fs::join(dir, "audio.wav");
@@ -123,22 +123,22 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     if (!document) return fail(document.error().message.c_str());
     auto &context = engrave::DocAccess::context(**document);
     auto *master = engrave::DocAccess::master_score(**document);
-    const auto initialized =
-        music::initialize_engine_audio(context.audio(), music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate});
+    const auto initialized = engrave::runtime::initialize_engine_audio(
+        context.audio(), engrave::runtime::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate});
     if (!initialized) return fail(initialized.error().message.c_str());
     // Keep diagnostic projections complete, including muted tracks. Measurements exercise normal export.
-    music::AudioRenderDebugHooks hooks;
+    engrave::runtime::AudioRenderDebugHooks hooks;
     hooks.full_playback = !measure;
     hooks.remove_on_encoder_failure = false;
     if (excerpt_id >= 0) {
-        if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
+        if (auto res = engrave::runtime::generate_score_excerpts(master); !res.has_value()) {
             return fail(res.error().message.c_str());
         }
     }
-    auto tracks_res = music::engine_audio_tracks(master, excerpt_id);
+    auto tracks_res = engrave::runtime::engine_audio_tracks(master, excerpt_id);
     if (!tracks_res) return fail(tracks_res.error().message.c_str());
     const auto &tracks = *tracks_res;
-    loia::Vec<music::ResolvedTrackMix> track_mixes(tracks.size());
+    loia::Vec<engrave::runtime::ResolvedTrackMix> track_mixes(tracks.size());
     for (loia::usize i = 0; i < tracks.size(); ++i)
         if (static_cast<int>(tracks[i].part_index) == mute_part) track_mixes[i].mix.mute = true;
     test::PlaybackCapture::ids.clear();
@@ -149,20 +149,21 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         c.open(engrave::fs::join(dir, "C.txt"));
         a.write("legacy-mpe-v1\n");
         c.write("synth-input-v2\n");
-        music::FlatPlaybackCapture::dump_note = [](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
-                                                   const muse::mpe::ArticulationMap &articulations) {
+        engrave::runtime::FlatPlaybackCapture::dump_note = [](const engrave::base::mpe::TrackEvents &track,
+                                                              const engrave::base::mpe::NoteRecord &note,
+                                                              const engrave::base::mpe::ArticulationMap &articulations) {
             loia::StrBuf text;
-            music::test::LegacyDump{text}.note(track, note, articulations);
+            engrave::runtime::test::LegacyDump{text}.note(track, note, articulations);
             return text.take();
         };
         test::PlaybackCapture::track = [&](auto id, const auto &instrument, const auto &events) {
             loia::StrBuf text;
-            music::test::FlatDump{text}.track(id, instrument, events);
+            engrave::runtime::test::FlatDump{text}.track(id, instrument, events);
             a.write(text.view());
         };
         test::PlaybackCapture::synth = [&](loia::StrView text) { c.write(text); };
-        music::FlatPlaybackCapture::projection = [&](const mu::engraving::PlaybackScore &flat) {
-            music::test::FlatProjection projection;
+        engrave::runtime::FlatPlaybackCapture::projection = [&](const engrave::score::PlaybackScore &flat) {
+            engrave::runtime::test::FlatProjection projection;
             projection.score(flat);
             const loia::StrView text = projection.view();
             b.write(text);
@@ -201,13 +202,13 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
 #endif
     const auto start = Clock::now();
     const auto result =
-        music::export_score_audio(context.audio(), master, output_path, options, track_mixes.as_span(), excerpt_id, {}, hooks);
+        engrave::runtime::export_score_audio(context.audio(), master, output_path, options, track_mixes.as_span(), excerpt_id, {}, hooks);
     const auto returned = Clock::now();
     test::AllocationMetrics::enabled = false;
     test::PlaybackCapture::track = {};
     test::PlaybackCapture::synth = {};
-    music::FlatPlaybackCapture::projection = {};
-    music::FlatPlaybackCapture::dump_note = {};
+    engrave::runtime::FlatPlaybackCapture::projection = {};
+    engrave::runtime::FlatPlaybackCapture::dump_note = {};
     if (!measure) {
         a.close();
         b.close();

@@ -32,9 +32,10 @@ import engrave.engraving.dom;
 // Untyped header text is recognized from source font size, alignment and order,
 // without display positions.
 
-namespace music {
+using namespace engrave::score;
+
+namespace engrave::runtime {
 namespace {
-using namespace mu::engraving;
 
 bool should_try_recognize_text(const Text *text) {
     const TextStyleType type = text->text_style_type();
@@ -157,7 +158,7 @@ loia::String poet(const Score *score) {
 
 loia::String timesig(const Score *score) {
     loia::usize staves = score->nstaves();
-    loia::usize tracks = staves * ::mu::engraving::voices;
+    loia::usize tracks = staves * ::engrave::score::voices;
     const Segment *time_sig_segment = score->first_segment(SegmentType::TIME_SIG);
     if (!time_sig_segment) {
         return {};
@@ -181,7 +182,7 @@ loia::String timesig(const Score *score) {
 }
 } // namespace
 
-ScoreSummary score_summary(const mu::engraving::Score &score) {
+ScoreSummary score_summary(const engrave::score::Score &score) {
     return ScoreSummary{
         .title = title(&score),
         .subtitle = subtitle(&score),
@@ -195,4 +196,4 @@ ScoreSummary score_summary(const mu::engraving::Score &score) {
         .duration = score.duration(),
     };
 }
-} // namespace music
+} // namespace engrave::runtime

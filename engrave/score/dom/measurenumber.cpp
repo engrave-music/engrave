@@ -39,9 +39,7 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   measureNumberStyle
 //---------------------------------------------------------
@@ -56,7 +54,7 @@ static const ElementStyle measure_number_style = ElementStyle::of(StyledProperty
 
 MeasureNumber::MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid)
     : MeasureNumberBase(ElementType::MEASURE_NUMBER, parent, tid) {
-    init_element_style(&::mu::engraving::measure_number_style);
+    init_element_style(&::engrave::score::measure_number_style);
 }
 
 //---------------------------------------------------------
@@ -66,7 +64,7 @@ MeasureNumber::MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid)
 
 MeasureNumber::MeasureNumber(const MeasureNumber &other) : MeasureNumberBase(other) {
     if (!is_checkpoint_copy_active()) {
-        init_element_style(&::mu::engraving::measure_number_style);
+        init_element_style(&::engrave::score::measure_number_style);
     }
 }
 
@@ -74,4 +72,4 @@ bool MeasureNumber::is_system_object_below_bottom_staff_impl() const {
     return style().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>() == MeasureNumberPlacement::BELOW_SYSTEM ||
            EngravingItem::is_system_object_below_bottom_staff_impl();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

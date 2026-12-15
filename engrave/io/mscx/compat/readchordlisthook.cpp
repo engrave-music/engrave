@@ -33,8 +33,8 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::compat;
-using namespace mu::engraving;
+using namespace engrave::score::compat;
+using namespace engrave::score;
 
 ReadChordListHook::ReadChordListHook(Score *score) : score_(score) {
     if (score_) {

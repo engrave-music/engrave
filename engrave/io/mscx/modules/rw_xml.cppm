@@ -9,16 +9,16 @@ import engrave.engraving.dom;
 
 export extern "C++" {
 
-    namespace mu::engraving {
+    namespace engrave::score {
 
-    struct XmlReader : muse::XmlStreamReader {
+    struct XmlReader : engrave::base::XmlStreamReader {
         XmlReader() = default;
 
         inline XmlReader(loia::Span<const loia::u8> d) : XmlStreamReader(d) {}
 
         inline XmlReader(loia::StrView d) : XmlStreamReader(d) {}
 
-        inline XmlReader(muse::io::IODevice *d) : XmlStreamReader(d) {}
+        inline XmlReader(engrave::base::io::IODevice *d) : XmlStreamReader(d) {}
 
         XmlReader(const XmlReader &) = delete;
         XmlReader &operator=(const XmlReader &) = delete;
@@ -55,9 +55,9 @@ export extern "C++" {
         loia::i64 byte_offset_adjustment_ = 0;
     };
 
-    struct XmlWriter : muse::XmlStreamWriter {
+    struct XmlWriter : engrave::base::XmlStreamWriter {
         XmlWriter() = default;
-        XmlWriter(muse::io::IODevice *dev);
+        XmlWriter(engrave::base::io::IODevice *dev);
         ~XmlWriter();
 
         inline const loia::Vec<loia::Pair<const EngravingObject *, loia::StrView>> &elements() const { return elements_value; }
@@ -148,10 +148,10 @@ export extern "C++" {
     };
     } // namespace compat
 
-    } // namespace mu::engraving
+    } // namespace engrave::score
 } // extern "C++"
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct AutomationRW {
     static void read(AutomationData &data, loia::Span<const loia::u8> json);
@@ -209,4 +209,4 @@ struct HarmonyToDiagramReader {
 };
 } // namespace rw
 
-} // namespace mu::engraving
+} // namespace engrave::score

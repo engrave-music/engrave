@@ -13,13 +13,13 @@ import engrave;
 import engrave.engraving.types;
 import engrave.iex.effects;
 
-using namespace muse;
+using namespace engrave::base;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 
 static void report_gp_error(loia::StrView detail) {
-    if (loia::perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, detail}) ==
-        mu::iex::ImportRecovery::Abort) {
+    if (loia::perform<engrave::io::OnImportDiagnostic>(engrave::io::OnImportDiagnostic::Request{engrave::Severity::WARNING, detail}) ==
+        engrave::io::ImportRecovery::Abort) {
         loia::emit_diag(loia::String(detail));
     }
 }
@@ -43,7 +43,7 @@ GP67DomBuilder::BuildStatus GP67DomBuilder::build_from_gpif(const loia::Vec<loia
     loia::XmlDocument dom_doc;
     const auto parse_result = dom_doc.load(loia::Span<const loia::u8>(data.data(), data.size()));
     if (!parse_result) {
-        LOGE() << muse::text_ops::from_utf8(parse_result.error().message());
+        LOGE() << engrave::base::text_ops::from_utf8(parse_result.error().message());
         return BuildStatus::MALFORMED_XML;
     }
     const loia::XmlNode dom_elem = dom_doc.document_element();
@@ -141,7 +141,7 @@ void GP67DomBuilder::Impl::build_gp_score(loia::XmlNode score_node) {
             /// gp saves the value "1>" instead of "1"
             loia::String multi_voice_string = xml_text(current_node);
             if (!multi_voice_string.empty()) {
-                score->set_multi_voice(muse::text_ops::to_int(multi_voice_string.view().substr(0, 1)));
+                score->set_multi_voice(engrave::base::text_ops::to_int(multi_voice_string.view().substr(0, 1)));
             }
         } else if (s_unused_nodes.find(node_name) != s_unused_nodes.end()) {
             // Ignored nodes, which specify unused specifics (e.g. default layout, footers e.t.c.)
@@ -164,7 +164,7 @@ void GP67DomBuilder::Impl::build_gp_master_tracks(loia::XmlNode master_track) {
             //! TODO volume and pan(balance) of mixer are set here
         } else if (node_name == "Tracks") {
             loia::String tracks = xml_text(current_node);
-            loia::usize tracks_count = muse::text_ops::split(tracks, ' ').size();
+            loia::usize tracks_count = engrave::base::text_ops::split(tracks, ' ').size();
             master_tracks->set_tracks_count(tracks_count);
         }
 
@@ -309,11 +309,11 @@ loia::Vec<GPMasterTracks::Automation> GP67DomBuilder::Impl::read_tempo_map(loia:
                 GPMasterTracks::Automation tempo;
                 tempo.type = GPMasterTracks::Automation::Type::TEMPO;
                 loia::String str = xml_text(current_automation.child("Value"));
-                loia::Vec<loia::StrView> tempo_value = muse::text_ops::split(str, ' ');
-                tempo.value = tempo_value.empty() ? 0.0 : muse::text_ops::to_double(tempo_value[0]);
-                tempo.tempo_unit = tempo_value.size() > 1 ? static_cast<int>(muse::text_ops::to_double(tempo_value[1])) : 0;
-                tempo.bar = muse::text_ops::to_int(xml_text(current_automation.child("Bar")));
-                tempo.position = muse::text_ops::to_float(xml_text(current_automation.child("Position")));
+                loia::Vec<loia::StrView> tempo_value = engrave::base::text_ops::split(str, ' ');
+                tempo.value = tempo_value.empty() ? 0.0 : engrave::base::text_ops::to_double(tempo_value[0]);
+                tempo.tempo_unit = tempo_value.size() > 1 ? static_cast<int>(engrave::base::text_ops::to_double(tempo_value[1])) : 0;
+                tempo.bar = engrave::base::text_ops::to_int(xml_text(current_automation.child("Bar")));
+                tempo.position = engrave::base::text_ops::to_float(xml_text(current_automation.child("Position")));
                 tempo.linear = (xml_text(ln) == "true");
                 loia::XmlNode label_elem = current_automation.child("Text");
                 if (label_elem.first_child()) {
@@ -379,9 +379,9 @@ loia::Box<GPMasterBar> GP67DomBuilder::Impl::create_gp_master_bar(loia::XmlNode 
             master_bar->set_key_sig(read_key_sig(inner_node), read_use_flats(inner_node));
         } else if (node_name == "Bars") {
             const loia::String bars_element = xml_text(inner_node);
-            const loia::Vec<loia::StrView> bars = muse::text_ops::split(bars_element, ' ');
+            const loia::Vec<loia::StrView> bars = engrave::base::text_ops::split(bars_element, ' ');
             for (const loia::StrView bar_idx : bars) {
-                int idx = muse::text_ops::to_int(bar_idx);
+                int idx = engrave::base::text_ops::to_int(bar_idx);
                 if (auto *bar_ref = try_resolve_gpif_reference(bars_value, idx)) {
                     loia::Box<GPBar> bar = loia::move(*bar_ref);
                     bars_value.erase(idx);
@@ -455,7 +455,7 @@ loia::Pair<int, loia::Box<GPBar>> GP67DomBuilder::Impl::create_gp_bar(loia::XmlN
     loia::Box<GPBar> bar = loia::make_box<GPBar>();
 
     loia::XmlNode inner_node = bar_node.first_child();
-    int bar_idx = muse::text_ops::to_int(xml_attr(bar_node, "id"));
+    int bar_idx = engrave::base::text_ops::to_int(xml_attr(bar_node, "id"));
     bar->set_id(bar_idx);
 
     while (inner_node) {
@@ -469,11 +469,11 @@ loia::Pair<int, loia::Box<GPBar>> GP67DomBuilder::Impl::create_gp_bar(loia::XmlN
             bar->set_simile_mark(simile_mark_type(xml_text(inner_node)));
         } else if (node_name == "Voices") {
             loia::String voices_element = xml_text(inner_node);
-            loia::Vec<loia::StrView> voices = muse::text_ops::split(voices_element, ' ');
+            loia::Vec<loia::StrView> voices = engrave::base::text_ops::split(voices_element, ' ');
             int current_position = -1;
             for (const loia::StrView voice_idx : voices) {
                 current_position++;
-                int idx = muse::text_ops::to_int(voice_idx);
+                int idx = engrave::base::text_ops::to_int(voice_idx);
                 if (idx == -1) {
                     continue;
                 }
@@ -497,16 +497,16 @@ loia::Pair<int, loia::Box<GPVoice>> GP67DomBuilder::Impl::create_gp_voice(loia::
     loia::Box<GPVoice> voice = loia::make_box<GPVoice>();
 
     loia::XmlNode inner_node = voice_node.first_child();
-    int voice_idx = muse::text_ops::to_int(xml_attr(voice_node, "id"));
+    int voice_idx = engrave::base::text_ops::to_int(xml_attr(voice_node, "id"));
     voice->set_id(voice_idx);
 
     while (inner_node) {
         loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Beats") {
             loia::String beats_element = xml_text(inner_node);
-            loia::Vec<loia::StrView> beats = muse::text_ops::split(beats_element, ' ');
+            loia::Vec<loia::StrView> beats = engrave::base::text_ops::split(beats_element, ' ');
             for (const loia::StrView beat_idx : beats) {
-                int idx = muse::text_ops::to_int(beat_idx);
+                int idx = engrave::base::text_ops::to_int(beat_idx);
                 if (auto *beat_ref = try_resolve_gpif_reference(beats_value, idx)) {
                     voice->add_gp_beat(*beat_ref);
                 }
@@ -627,7 +627,7 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::Impl::create_gp_beat(loia::Xm
     loia::Arc<GPBeat> beat = loia::make_arc<GPBeat>();
 
     loia::XmlNode inner_node = beat_node.first_child();
-    int beat_idx = muse::text_ops::to_int(xml_attr(beat_node, "id"));
+    int beat_idx = engrave::base::text_ops::to_int(xml_attr(beat_node, "id"));
     beat->set_id(beat_idx);
     bool saw_rhythm = false;
 
@@ -644,15 +644,15 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::Impl::create_gp_beat(loia::Xm
             beat->set_legato_type(legato);
         } else if (node_name == "Rhythm") {
             saw_rhythm = true;
-            int r_idx = muse::text_ops::to_int(xml_attr(inner_node, "ref"));
+            int r_idx = engrave::base::text_ops::to_int(xml_attr(inner_node, "ref"));
             if (auto *rhythm_ref = try_resolve_gpif_reference(rhythms_value, r_idx)) {
                 beat->add_gp_rhythm(*rhythm_ref);
             }
         } else if (node_name == "Notes") {
             loia::String notes_str = xml_text(inner_node);
-            loia::Vec<loia::StrView> str_list = muse::text_ops::split(notes_str, ' ');
+            loia::Vec<loia::StrView> str_list = engrave::base::text_ops::split(notes_str, ' ');
             for (const auto str_idx : str_list) {
-                int idx = muse::text_ops::to_int(str_idx);
+                int idx = engrave::base::text_ops::to_int(str_idx);
                 if (auto *note_ref = try_resolve_gpif_reference(this->notes, idx)) {
                     beat->add_gp_note(*note_ref);
                 }
@@ -665,9 +665,9 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::Impl::create_gp_beat(loia::Xm
         } else if (node_name == "Properties") {
             read_beat_properties(inner_node, beat.get());
         } else if (node_name == "Chord") {
-            beat->set_diagram_idx(muse::text_ops::to_int(xml_text(inner_node)));
+            beat->set_diagram_idx(engrave::base::text_ops::to_int(xml_text(inner_node)));
         } else if (node_name == "Timer") {
-            beat->set_time(muse::text_ops::to_int(xml_text(inner_node)));
+            beat->set_time(engrave::base::text_ops::to_int(xml_text(inner_node)));
         } else if (node_name == "FreeText") {
             beat->set_free_text(xml_text(inner_node));
         } else if (node_name == "Fadding") {
@@ -677,14 +677,14 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::Impl::create_gp_beat(loia::Xm
         } else if (node_name == "Tremolo") {
             GPBeat::Tremolo tr;
             loia::String tr_str = xml_text(inner_node);
-            loia::Vec<loia::StrView> tr_list = muse::text_ops::split(tr_str, '/');
+            loia::Vec<loia::StrView> tr_list = engrave::base::text_ops::split(tr_str, '/');
             if (tr_list.size() < 2) {
                 report_gp_error("invalid GP tremolo");
             } else {
                 bool num_ok = false;
                 bool denom_ok = false;
-                tr.numerator = muse::text_ops::to_int(tr_list[0], &num_ok);
-                tr.denominator = muse::text_ops::to_int(tr_list[1], &denom_ok);
+                tr.numerator = engrave::base::text_ops::to_int(tr_list[0], &num_ok);
+                tr.denominator = engrave::base::text_ops::to_int(tr_list[1], &denom_ok);
                 if (!num_ok || !denom_ok || tr.denominator <= 0) {
                     report_gp_error("invalid GP tremolo");
                 } else {
@@ -761,7 +761,7 @@ loia::Pair<int, loia::Arc<GPNote>> GP67DomBuilder::Impl::create_gp_note(loia::Xm
     };
 
     auto note = loia::make_arc<GPNote>();
-    int note_idx = muse::text_ops::to_int(xml_attr(note_node, "id"));
+    int note_idx = engrave::base::text_ops::to_int(xml_attr(note_node, "id"));
     note->set_id(note_idx);
 
     loia::XmlNode inner_node = note_node.first_child();
@@ -799,7 +799,7 @@ loia::Pair<int, loia::Arc<GPNote>> GP67DomBuilder::Impl::create_gp_note(loia::Xm
         } else if (node_name == "AntiAccent") {
             note->set_ghost_note(xml_text(inner_node) == "Normal");
         } else if (node_name == "Accent") {
-            note->set_accent(muse::text_ops::to_u_int(xml_text(inner_node)));
+            note->set_accent(engrave::base::text_ops::to_u_int(xml_text(inner_node)));
         } else if (node_name == "LeftFingering") {
             loia::String finger = xml_text(inner_node);
             if (finger == "Open") {
@@ -817,11 +817,11 @@ loia::Pair<int, loia::Arc<GPNote>> GP67DomBuilder::Impl::create_gp_note(loia::Xm
             }
             note->set_left_fingering(finger);
         } else if (node_name == "RightFingering") {
-            note->set_right_fingering(muse::text_ops::to_lower(xml_text(inner_node)));
+            note->set_right_fingering(engrave::base::text_ops::to_lower(xml_text(inner_node)));
         } else if (node_name == "Vibrato") {
             note->set_vibrato_type(vibrato_type(xml_text(inner_node)));
         } else if (node_name == "Trill") {
-            note->set_trill_fret(muse::text_ops::to_int(xml_text(inner_node)));
+            note->set_trill_fret(engrave::base::text_ops::to_int(xml_text(inner_node)));
         } else if (node_name == "Ornament") {
             note->set_ornament(ornament_type(xml_text(inner_node)));
         }
@@ -854,7 +854,7 @@ loia::Pair<int, loia::Arc<GPRhythm>> GP67DomBuilder::Impl::create_gp_rhythm(loia
     loia::Arc<GPRhythm> rhythm = loia::make_arc<GPRhythm>();
 
     loia::XmlNode inner_node = rhythm_node.first_child();
-    int rhythm_idx = muse::text_ops::to_int(xml_attr(rhythm_node, "id"));
+    int rhythm_idx = engrave::base::text_ops::to_int(xml_attr(rhythm_node, "id"));
     while (inner_node) {
         loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "NoteValue") {
@@ -862,10 +862,10 @@ loia::Pair<int, loia::Arc<GPRhythm>> GP67DomBuilder::Impl::create_gp_rhythm(loia
             rhythm->set_rhytm(rh_type);
         }
         if (node_name == "AugmentationDot") {
-            rhythm->set_dot_count(muse::text_ops::to_int(xml_attr(inner_node, "count")));
+            rhythm->set_dot_count(engrave::base::text_ops::to_int(xml_attr(inner_node, "count")));
         } else if (node_name == "PrimaryTuplet") {
-            int num = muse::text_ops::to_int(xml_attr(inner_node, "num"));
-            int denom = muse::text_ops::to_int(xml_attr(inner_node, "den"));
+            int num = engrave::base::text_ops::to_int(xml_attr(inner_node, "num"));
+            int denom = engrave::base::text_ops::to_int(xml_attr(inner_node, "den"));
             rhythm->set_tuplet({num, denom});
         }
 
@@ -883,14 +883,14 @@ GPTrack::RSE GP67DomBuilder::Impl::read_track_rse(loia::XmlNode track_child_node
         inner_node = inner_node.child("Parameters");
         if (inner_node) {
             loia::String str = xml_text(inner_node);
-            loia::Vec<loia::StrView> str_list = muse::text_ops::split(str, ' ');
+            loia::Vec<loia::StrView> str_list = engrave::base::text_ops::split(str, ' ');
             if (str_list.size() <= 12) {
                 report_gp_error("invalid GP track RSE parameters");
                 return GPTrack::RSE();
             }
             GPTrack::RSE rse;
-            rse.pan = muse::text_ops::to_float(str_list[11]);
-            rse.volume = muse::text_ops::to_float(str_list[12]);
+            rse.pan = engrave::base::text_ops::to_float(str_list[11]);
+            rse.volume = engrave::base::text_ops::to_float(str_list[12]);
             return rse;
         }
     }
@@ -909,7 +909,7 @@ GPMasterBar::KeySig GP67DomBuilder::Impl::read_key_sig(loia::XmlNode key_node) c
         mode = GPMasterBar::KeySig::Mode::MINOR;
     }
 
-    int key_count = muse::text_ops::to_int(xml_text(accidental_count));
+    int key_count = engrave::base::text_ops::to_int(xml_text(accidental_count));
 
     return GPMasterBar::KeySig{GPMasterBar::KeySig::Accidentals(key_count), mode};
 }
@@ -924,15 +924,15 @@ bool GP67DomBuilder::Impl::read_use_flats(loia::XmlNode key_node) const {
 
 GPMasterBar::TimeSig GP67DomBuilder::Impl::read_time_sig(loia::XmlNode time_node) const {
     const loia::String time = xml_text(time_node);
-    const loia::Vec<loia::StrView> time_sig = muse::text_ops::split(time, '/');
+    const loia::Vec<loia::StrView> time_sig = engrave::base::text_ops::split(time, '/');
     if (time_sig.size() < 2) {
         report_gp_error("invalid GP time signature");
         return GPMasterBar::TimeSig{4, 4};
     }
     bool num_ok = false;
     bool denom_ok = false;
-    const int numerator = muse::text_ops::to_int(time_sig[0], &num_ok);
-    const int denominator = muse::text_ops::to_int(time_sig[1], &denom_ok);
+    const int numerator = engrave::base::text_ops::to_int(time_sig[0], &num_ok);
+    const int denominator = engrave::base::text_ops::to_int(time_sig[1], &denom_ok);
     if (!num_ok || !denom_ok || numerator <= 0 || denominator <= 0) {
         report_gp_error("invalid GP time signature");
         return GPMasterBar::TimeSig{4, 4};
@@ -944,10 +944,10 @@ void GP67DomBuilder::Impl::read_note_x_properties(loia::XmlNode properties_node,
     loia::XmlNode property_node = properties_node.first_child();
 
     while (property_node) {
-        int property_id = muse::text_ops::to_int(xml_attr(property_node, "id"));
+        int property_id = engrave::base::text_ops::to_int(xml_attr(property_node, "id"));
 
         if (property_id == 688062467) {
-            note->set_trill_speed(muse::text_ops::to_int(xml_text(property_node.first_child())));
+            note->set_trill_speed(engrave::base::text_ops::to_int(xml_text(property_node.first_child())));
         }
 
         property_node = property_node.next_sibling();
@@ -962,22 +962,22 @@ void GP67DomBuilder::Impl::read_note_properties(loia::XmlNode properties_node, G
         loia::String property_name = xml_attr(property_node, "name");
 
         if (property_name == "Midi") {
-            int midi = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int midi = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
             note->set_midi(midi);
         }
         if (property_name == "Variation") {
-            note->set_variation(muse::text_ops::to_int(xml_text(property_node.first_child())));
+            note->set_variation(engrave::base::text_ops::to_int(xml_text(property_node.first_child())));
         }
         if (property_name == "Element") {
-            note->set_element(muse::text_ops::to_int(xml_text(property_node.first_child())));
+            note->set_element(engrave::base::text_ops::to_int(xml_text(property_node.first_child())));
         } else if (property_name == "String") {
-            int string = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int string = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
             note->set_string(string);
         } else if (property_name == "Fret") {
-            int fret = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int fret = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
             note->set_fret(fret);
         } else if (property_name == "Octave") {
-            int octave = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int octave = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
             note->set_octave(octave);
         } else if (property_name == "ConcertPitch") {
             loia::XmlNode pitch_node = property_node.first_child();
@@ -1007,7 +1007,7 @@ void GP67DomBuilder::Impl::read_note_properties(loia::XmlNode properties_node, G
                 inner_node = inner_node.next_sibling();
             }
         } else if (property_name == "Tone") {
-            int tone = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int tone = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
             note->set_tone(tone);
         } else if (property_name == "Bended") {
             if (xml_node_name(property_node.first_child()) == "Enable") {
@@ -1025,7 +1025,7 @@ void GP67DomBuilder::Impl::read_note_properties(loia::XmlNode properties_node, G
                 note->set_mute(true);
             }
         } else if (property_name == "Slide") {
-            int slide_info = muse::text_ops::to_u_int(xml_text(property_node.first_child()));
+            int slide_info = engrave::base::text_ops::to_u_int(xml_text(property_node.first_child()));
             switch (slide_info) {
                 case 64: note->set_pick_scrape(GPNote::PickScrape::DOWN); break;
                 case 128: note->set_pick_scrape(GPNote::PickScrape::UP); break;
@@ -1059,14 +1059,14 @@ void GP67DomBuilder::Impl::read_beat_x_properties(loia::XmlNode properties_node,
     bool joined_beams = false;
 
     while (property_node) {
-        int property_id = muse::text_ops::to_int(xml_attr(property_node, "id"));
+        int property_id = engrave::base::text_ops::to_int(xml_attr(property_node, "id"));
 
         if (property_id == 687931393 || property_id == 687935489) {
             // arpeggio/brush ticks
-            beat->set_arpeggio_stretch(muse::text_ops::to_double(xml_text(property_node.first_child())) /
-                                       mu::engraving::Constants::division);
+            beat->set_arpeggio_stretch(engrave::base::text_ops::to_double(xml_text(property_node.first_child())) /
+                                       engrave::score::Constants::division);
         } else if (property_id == 1124204546) {
-            int beam_data = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int beam_data = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
 
             if (beam_data == 1) {
                 joined_beams = true;
@@ -1074,7 +1074,7 @@ void GP67DomBuilder::Impl::read_beat_x_properties(loia::XmlNode properties_node,
                 broken_beams = true;
             }
         } else if (property_id == 1124204552) {
-            int beam_data = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            int beam_data = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
             if (beam_data == 1) {
                 broken_secondary_beams = true;
             }
@@ -1094,13 +1094,13 @@ void GP67DomBuilder::Impl::read_beat_x_properties(loia::XmlNode properties_node,
 
 GPBeat::Whammy GP67DomBuilder::Impl::read_whammy(loia::XmlNode elem) const {
     GPBeat::Whammy whammy;
-    whammy.origin_value = muse::text_ops::to_float(xml_attr(elem, "originValue"));
-    whammy.destination_value = muse::text_ops::to_float(xml_attr(elem, "destinationValue"));
-    whammy.middle_value = muse::text_ops::to_float(xml_attr(elem, "middleValue"));
-    whammy.origin_offset = muse::text_ops::to_float(xml_attr(elem, "originOffset"));
-    whammy.middle_offset1 = muse::text_ops::to_float(xml_attr(elem, "middleOffset1"));
-    whammy.middle_offset2 = muse::text_ops::to_float(xml_attr(elem, "middleOffset2"));
-    whammy.destination_offset = muse::text_ops::to_float(xml_attr(elem, "destinationOffset"));
+    whammy.origin_value = engrave::base::text_ops::to_float(xml_attr(elem, "originValue"));
+    whammy.destination_value = engrave::base::text_ops::to_float(xml_attr(elem, "destinationValue"));
+    whammy.middle_value = engrave::base::text_ops::to_float(xml_attr(elem, "middleValue"));
+    whammy.origin_offset = engrave::base::text_ops::to_float(xml_attr(elem, "originOffset"));
+    whammy.middle_offset1 = engrave::base::text_ops::to_float(xml_attr(elem, "middleOffset1"));
+    whammy.middle_offset2 = engrave::base::text_ops::to_float(xml_attr(elem, "middleOffset2"));
+    whammy.destination_offset = engrave::base::text_ops::to_float(xml_attr(elem, "destinationOffset"));
     return whammy;
 }
 
@@ -1111,19 +1111,19 @@ loia::Box<GPNote::Bend> GP67DomBuilder::Impl::create_bend(loia::XmlNode property
     while (current_node) {
         loia::String property_name = xml_attr(current_node, "name");
         if (property_name == "BendDestinationOffset") {
-            bend->destination_offset = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->destination_offset = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         } else if (property_name == "BendDestinationValue") {
-            bend->destination_value = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->destination_value = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         } else if (property_name == "BendMiddleOffset1") {
-            bend->middle_offset1 = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->middle_offset1 = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         } else if (property_name == "BendMiddleOffset2") {
-            bend->middle_offset2 = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->middle_offset2 = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         } else if (property_name == "BendMiddleValue") {
-            bend->middle_value = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->middle_value = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         } else if (property_name == "BendOriginOffset") {
-            bend->origin_offset = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->origin_offset = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         } else if (property_name == "BendOriginValue") {
-            bend->origin_value = muse::text_ops::to_float(xml_text(current_node.first_child()));
+            bend->origin_value = engrave::base::text_ops::to_float(xml_text(current_node.first_child()));
         }
 
         current_node = current_node.next_sibling();
@@ -1151,7 +1151,7 @@ void GP67DomBuilder::Impl::read_harmonic(loia::XmlNode property_node, GPNote *no
 
     loia::String property_name = xml_attr(property_node, "name");
     if (property_name == "HarmonicFret") {
-        note->set_harmonic_fret(muse::text_ops::to_float(xml_text(property_node.first_child())));
+        note->set_harmonic_fret(engrave::base::text_ops::to_float(xml_text(property_node.first_child())));
     } else if (property_name == "HarmonicType") {
         note->set_harmonic_type(harmonic_type(xml_text(property_node.first_child())));
     }
@@ -1247,25 +1247,25 @@ void GP67DomBuilder::Impl::read_beat_properties(loia::XmlNode properties_node, G
         } else if (property_name == "PickStroke") {
             beat->set_pick_stroke(pick_stroke_type(xml_text(property_node.first_child())));
         } else if (property_name == "BarreFret") {
-            beat->set_barre_fret(muse::text_ops::to_int(xml_text(property_node.first_child())));
+            beat->set_barre_fret(engrave::base::text_ops::to_int(xml_text(property_node.first_child())));
         } else if (property_name == "BarreString") {
-            beat->set_barre_string(muse::text_ops::to_int(xml_text(property_node.first_child())));
+            beat->set_barre_string(engrave::base::text_ops::to_int(xml_text(property_node.first_child())));
         } else if (property_name == "WhammyBar") {
             has_whammy_marker = true;
         } else if (property_name == "WhammyBarOriginOffset") {
-            whammy_data.origin_offset = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.origin_offset = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         } else if (property_name == "WhammyBarOriginValue") {
-            whammy_data.origin_value = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.origin_value = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         } else if (property_name == "WhammyBarDestinationValue") {
-            whammy_data.destination_value = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.destination_value = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         } else if (property_name == "WhammyBarMiddleValue") {
-            whammy_data.middle_value = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.middle_value = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         } else if (property_name == "WhammyBarDestinationOffset") {
-            whammy_data.destination_offset = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.destination_offset = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         } else if (property_name == "WhammyBarMiddleOffset1") {
-            whammy_data.middle_offset1 = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.middle_offset1 = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         } else if (property_name == "WhammyBarMiddleOffset2") {
-            whammy_data.middle_offset2 = muse::text_ops::to_float(xml_text(property_node.first_child()));
+            whammy_data.middle_offset2 = engrave::base::text_ops::to_float(xml_text(property_node.first_child()));
         }
 
         property_node = property_node.next_sibling();
@@ -1286,15 +1286,15 @@ void GP67DomBuilder::Impl::read_track_properties(loia::XmlNode properties_node, 
         loia::String property_name = xml_attr(property_node, "name");
 
         if (property_name == "CapoFret") {
-            properties.capo_fret = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            properties.capo_fret = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
         } else if (property_name == "FretCount") {
-            properties.fret_count = muse::text_ops::to_int(xml_text(property_node.first_child()));
+            properties.fret_count = engrave::base::text_ops::to_int(xml_text(property_node.first_child()));
         } else if (property_name == "Tuning") {
             loia::String tuning_str = xml_text(property_node.child("Pitches"));
             loia::Vec<int> tunning;
             tunning.reserve(6);
-            for (const loia::StrView val : muse::text_ops::split(tuning_str, ' ')) {
-                tunning.push_back(muse::text_ops::to_int(val));
+            for (const loia::StrView val : engrave::base::text_ops::split(tuning_str, ' ')) {
+                tunning.push_back(engrave::base::text_ops::to_int(val));
             }
             properties.tuning.swap(tunning);
             properties.use_flats = static_cast<bool>(property_node.child("Flat"));
@@ -1316,19 +1316,19 @@ void GP67DomBuilder::Impl::read_diagram(loia::XmlNode items, GPTrack *track) con
     while (item) {
         GPTrack::Diagram diagram;
 
-        diagram.id = muse::text_ops::to_int(xml_attr(item, "id"));
+        diagram.id = engrave::base::text_ops::to_int(xml_attr(item, "id"));
         diagram.name = xml_attr(item, "name");
 
         loia::XmlNode diagram_node = item.first_child();
-        diagram.string_count = muse::text_ops::to_int(xml_attr(diagram_node, "stringCount"));
-        diagram.fret_count = muse::text_ops::to_int(xml_attr(diagram_node, "fretCount"));
-        diagram.base_fret = muse::text_ops::to_int(xml_attr(diagram_node, "baseFret"));
+        diagram.string_count = engrave::base::text_ops::to_int(xml_attr(diagram_node, "stringCount"));
+        diagram.fret_count = engrave::base::text_ops::to_int(xml_attr(diagram_node, "fretCount"));
+        diagram.base_fret = engrave::base::text_ops::to_int(xml_attr(diagram_node, "baseFret"));
 
         loia::XmlNode fret_node = diagram_node.first_child();
         while (fret_node) {
             if (xml_node_name(fret_node) == "Fret") {
-                int string = muse::text_ops::to_int(xml_attr(fret_node, "string"));
-                int fret = muse::text_ops::to_int(xml_attr(fret_node, "fret"));
+                int string = engrave::base::text_ops::to_int(xml_attr(fret_node, "string"));
+                int fret = engrave::base::text_ops::to_int(xml_attr(fret_node, "fret"));
                 diagram.frets[string] = fret;
             }
 
@@ -1353,18 +1353,18 @@ void GP67DomBuilder::Impl::read_lyrics(loia::XmlNode items, GPTrack *track) cons
 
         loia::XmlNode offset_node = line_node.child("Offset");
         if (offset_node) {
-            track->set_lyrics_offset(muse::text_ops::to_int(xml_text(offset_node)));
+            track->set_lyrics_offset(engrave::base::text_ops::to_int(xml_text(offset_node)));
         }
     }
 }
 
 loia::Vec<int> GP67DomBuilder::Impl::read_ending(loia::XmlNode end_node) const {
     loia::String str = xml_text(end_node);
-    loia::Vec<loia::StrView> str_list = muse::text_ops::split(str, ' ');
+    loia::Vec<loia::StrView> str_list = engrave::base::text_ops::split(str, ' ');
     loia::Vec<int> ending;
     ending.reserve(str_list.size());
     for (const loia::StrView val : str_list) {
-        ending.push_back(muse::text_ops::to_int(val));
+        ending.push_back(engrave::base::text_ops::to_int(val));
     }
 
     return ending;
@@ -1384,7 +1384,7 @@ GPMasterBar::Repeat GP67DomBuilder::Impl::read_repeat(loia::XmlNode repeat_node)
 
     loia::String start = xml_attr(repeat_node, "start");
     loia::String end = xml_attr(repeat_node, "end");
-    int count = muse::text_ops::to_int(xml_attr(repeat_node, "count"));
+    int count = engrave::base::text_ops::to_int(xml_attr(repeat_node, "count"));
 
     GPMasterBar::Repeat repeat{repeat_type(start, end), count};
     return repeat;
@@ -1434,14 +1434,14 @@ loia::Vec<GPMasterBar::Fermata> GP67DomBuilder::Impl::read_fermatas(loia::XmlNod
                 fermata.type = fermata_type(xml_text(fermata_property));
             } else if (node_name == "Offset") {
                 loia::String str = xml_text(fermata_property);
-                loia::Vec<loia::StrView> numbers = muse::text_ops::split(str, '/');
+                loia::Vec<loia::StrView> numbers = engrave::base::text_ops::split(str, '/');
                 if (numbers.size() != 2) {
                     report_gp_error("invalid GP fermata offset");
                 } else {
                     bool num_ok = false;
                     bool denom_ok = false;
-                    const int num = muse::text_ops::to_int(numbers[0], &num_ok);
-                    const int denom = muse::text_ops::to_int(numbers[1], &denom_ok);
+                    const int num = engrave::base::text_ops::to_int(numbers[0], &num_ok);
+                    const int denom = engrave::base::text_ops::to_int(numbers[1], &denom_ok);
                     if (!num_ok || !denom_ok || denom <= 0) {
                         report_gp_error("invalid GP fermata offset");
                     } else {
@@ -1450,7 +1450,7 @@ loia::Vec<GPMasterBar::Fermata> GP67DomBuilder::Impl::read_fermatas(loia::XmlNod
                     }
                 }
             } else if (node_name == "Length") {
-                fermata.length = muse::text_ops::to_float(xml_text(fermata_property));
+                fermata.length = engrave::base::text_ops::to_float(xml_text(fermata_property));
             }
 
             fermata_property = fermata_property.next_sibling();
@@ -1485,10 +1485,10 @@ loia::Vec<GPMasterBar::Direction> GP67DomBuilder::Impl::read_repeats_jumps(loia:
 
     return repeats_jumps;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp_track(loia::XmlNode track_node, loia::XmlNode version_node) {
     return version_ == Version::GP6 ? create_gp6_track(track_node, version_node) : create_gp7_track(track_node, version_node);
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

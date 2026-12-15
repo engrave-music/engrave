@@ -32,9 +32,9 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 static loia::Vec<Chord *> create_grace_chords(Chord *chord, const grace_segment_map_t &bend_info);
 static void reindex_grace_notes(Chord *chord);
 static void create_slight_bends(const BendDataContext &bend_data_ctx, Score *score);
@@ -58,12 +58,12 @@ void BendBuilder::add_elements_to_score(Score *score, const BendDataContext &ben
     }
 }
 
-static void create_slight_bends(const BendDataContext &bend_data_ctx, mu::engraving::Score *score) {
+static void create_slight_bends(const BendDataContext &bend_data_ctx, engrave::score::Score *score) {
     for (const auto &[track, track_info] : bend_data_ctx.slight_bend_data) {
         for (const auto &[tick, tick_info] : track_info) {
             Chord *chord = utils::get_located_chord(score, tick, track);
             for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
-                if (!muse::contains(tick_info, note_index)) {
+                if (!engrave::base::contains(tick_info, note_index)) {
                     continue;
                 }
 
@@ -82,12 +82,12 @@ static void create_slight_bends(const BendDataContext &bend_data_ctx, mu::engrav
     }
 }
 
-static void create_pre_bends(const BendDataContext &bend_data_ctx, mu::engraving::Score *score) {
+static void create_pre_bends(const BendDataContext &bend_data_ctx, engrave::score::Score *score) {
     for (const auto &[track, track_info] : bend_data_ctx.prebend_data) {
         for (const auto &[tick, tick_info] : track_info) {
             Chord *chord = utils::get_located_chord(score, tick, track);
             for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
-                if (!muse::contains(tick_info, note_index)) {
+                if (!engrave::base::contains(tick_info, note_index)) {
                     continue;
                 }
 
@@ -162,7 +162,7 @@ static Chord *create_grace_after_chord(Chord *parent) {
     grace_chord->set_beam_mode(BeamMode::NONE);
 
     TDuration dur;
-    dur.set_val(mu::engraving::Constants::division / 2);
+    dur.set_val(engrave::score::Constants::division / 2);
     grace_chord->set_duration_type(dur);
     grace_chord->set_ticks(dur.fraction());
     parent->add(grace_chord);
@@ -175,7 +175,7 @@ static loia::Vec<Chord *> create_grace_chords(Chord *chord, const grace_segment_
 
     loia::usize max_grace_amount = 0;
     for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
-        if (!muse::contains(bend_info, note_index)) {
+        if (!engrave::base::contains(bend_info, note_index)) {
             continue;
         }
         max_grace_amount = loia::max(max_grace_amount, bend_info.at(note_index).data.size());
@@ -195,7 +195,7 @@ static void create_grace_after_notes(const GraceAfterTrackMap &data, GuitarBendT
             loia::Vec<Chord *> grace_chords = create_grace_chords(chord, tick_entry);
 
             for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
-                if (!muse::contains(tick_entry, note_index)) {
+                if (!engrave::base::contains(tick_entry, note_index)) {
                     continue;
                 }
 
@@ -272,7 +272,7 @@ static void create_pre_dives(const DiveDataContext &dive_data_ctx, Score *score)
             }
 
             for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
-                if (!muse::contains(tick_info, note_index)) {
+                if (!engrave::base::contains(tick_info, note_index)) {
                     continue;
                 }
 
@@ -321,7 +321,7 @@ static void create_tied_spans(const TiedNotesTrackMap &data, GuitarBendType type
             }
 
             for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
-                if (!muse::contains(tick_entry, note_index)) {
+                if (!engrave::base::contains(tick_entry, note_index)) {
                     continue;
                 }
 
@@ -373,4 +373,4 @@ static void create_tied_spans(const TiedNotesTrackMap &data, GuitarBendType type
         }
     }
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

@@ -29,9 +29,9 @@ module engrave.engraving.test_utils;
 import loia;
 import muse.global;
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::io;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::io;
 
 struct Edit {
     enum class Type {
@@ -149,7 +149,7 @@ loia::Vec<loia::u8> ScoreComp::canonical_ids(loia::Span<const loia::u8> xml) {
         const auto value = source.substr(start, *end - start);
         matches.push_back({start, *end});
         if (*tag == "eid") {
-            ids.try_emplace(value, muse::nidx);
+            ids.try_emplace(value, engrave::base::nidx);
         }
         opening = *end + tag->size() + 2;
     }
@@ -166,7 +166,7 @@ loia::Vec<loia::u8> ScoreComp::canonical_ids(loia::Span<const loia::u8> xml) {
         if (id == ids.end()) {
             continue;
         }
-        if (id->second == muse::nidx) {
+        if (id->second == engrave::base::nidx) {
             id->second = next_id++;
         }
         result.append(source.substr(cursor, match.start - cursor));
@@ -186,13 +186,13 @@ bool ScoreComp::save_compare_score(Score *score, const loia::String &save_name, 
 
 bool ScoreComp::compare_files(const loia::String &full_path1, const loia::String &full_path2) {
 
-    const auto rv1 = muse::io::file_system()->read_file(full_path1);
+    const auto rv1 = engrave::base::io::file_system()->read_file(full_path1);
     if (!rv1) {
         LOGE() << "Failed to read: " << full_path1 << ", err: " << rv1.error().message;
         return false;
     }
 
-    const auto rv2 = muse::io::file_system()->read_file(full_path2);
+    const auto rv2 = engrave::base::io::file_system()->read_file(full_path2);
     if (!rv2) {
         LOGE() << "Failed to read: " << full_path2 << ", err: " << rv2.error().message;
         return false;

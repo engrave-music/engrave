@@ -27,14 +27,14 @@ import muse.global;
 import muse.mpe;
 import engrave.engraving.types.core;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct AutomationPoint {
-    using Ease = muse::mpe::AutomationPoint::Ease;
-    using ArrivalFromPrevious = muse::mpe::AutomationPoint::ArrivalFromPrevious;
-    using ExplicitArrival = muse::mpe::AutomationPoint::ExplicitArrival;
-    using InValue = muse::mpe::AutomationPoint::InValue;
+    using Ease = engrave::base::mpe::AutomationPoint::Ease;
+    using ArrivalFromPrevious = engrave::base::mpe::AutomationPoint::ArrivalFromPrevious;
+    using ExplicitArrival = engrave::base::mpe::AutomationPoint::ExplicitArrival;
+    using InValue = engrave::base::mpe::AutomationPoint::InValue;
 
-    muse::mpe::AutomationPoint value;
+    engrave::base::mpe::AutomationPoint value;
     loia::Optional<EID> item_id; // valid if it was created from an engraving item (e.g., Dynamic)
     bool generated = false;      // true if the point was generated automatically and hasn't been edited by the user
 
@@ -46,16 +46,16 @@ struct AutomationPoint {
 using utick_t = int;
 using AutomationCurve = loia::BTreeMap<utick_t, AutomationPoint>;
 
-inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept { return muse::mpe::ease(point.value); }
+inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept { return engrave::base::mpe::ease(point.value); }
 
-inline muse::real_t resolve_in_value(const AutomationCurve &curve, AutomationCurve::const_iterator it) {
-    loia::Optional<muse::real_t> prev_out_value;
+inline engrave::base::real_t resolve_in_value(const AutomationCurve &curve, AutomationCurve::const_iterator it) {
+    loia::Optional<engrave::base::real_t> prev_out_value;
     if (it != curve.begin()) {
         auto prev = it;
         --prev;
         prev_out_value = prev->second.value.out_value;
     }
-    return muse::mpe::resolve_in_value(it->second.value, prev_out_value);
+    return engrave::base::mpe::resolve_in_value(it->second.value, prev_out_value);
 }
 
 enum class AutomationType : unsigned char {
@@ -80,7 +80,7 @@ struct AutomationCurveKey {
 
     //! NOTE: applies to a specific staff (and optionally voice) (e.g. Dynamics)
     struct StaffVoice {
-        muse::ID staff_id;
+        engrave::base::ID staff_id;
         loia::Optional<loia::usize> voice_idx;
 
         inline bool is_valid() const { return staff_id.is_valid(); }
@@ -113,7 +113,7 @@ struct AutomationCurveKey {
         return key;
     }
 
-    static inline AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id,
+    static inline AutomationCurveKey staff(AutomationType type, const engrave::base::ID &staff_id,
                                            loia::Optional<loia::usize> voice_idx = loia::nullopt) {
         AutomationCurveKey key;
         key.type = type;
@@ -145,7 +145,7 @@ struct AutomationCurveKey {
         return instrument ? loia::Optional(instrument->track_id) : loia::nullopt;
     }
 
-    inline loia::Optional<muse::ID> staff_id() const {
+    inline loia::Optional<engrave::base::ID> staff_id() const {
         const StaffVoice *staff_voice = loia::get_if<StaffVoice>(&scope);
         return staff_voice ? loia::Optional(staff_voice->staff_id) : loia::nullopt;
     }
@@ -263,4 +263,4 @@ private:
 
 using AutomationDataPtr = loia::Optional<loia::Arc<AutomationData>>;
 using AutomationDataConstPtr = loia::Optional<loia::Arc<const AutomationData>>;
-} // namespace mu::engraving
+} // namespace engrave::score

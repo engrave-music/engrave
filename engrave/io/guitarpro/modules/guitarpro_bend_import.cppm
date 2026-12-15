@@ -29,7 +29,7 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 inline constexpr int gp_pitch_per_quartertone = 25;
 
 // ---- shared types ----
@@ -55,14 +55,14 @@ using segment_data_map_t = loia::BTreeMap<loia::usize, SegmentData>;
 using grace_segment_map_t =
     loia::BTreeMap<loia::usize /* idx in chord */, GraceNotesImportInfo>; // each note can have multiple grace notes connected
 
-using GraceAfterTrackMap = loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, grace_segment_map_t>>;
+using GraceAfterTrackMap = loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, grace_segment_map_t>>;
 
-using TiedNotesTrackMap = loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, segment_data_map_t>>;
+using TiedNotesTrackMap = loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, segment_data_map_t>>;
 
 // ---- bend types ----
 
 struct BendChordData {
-    mu::engraving::Fraction start_tick;
+    engrave::score::Fraction start_tick;
     segment_data_map_t note_data_by_idx;
 };
 
@@ -85,7 +85,7 @@ enum class ConnectionToNextNoteType {
 };
 
 struct ImportedBendInfo {
-    const mu::engraving::Note *note = nullptr;
+    const engrave::score::Note *note = nullptr;
     loia::Vec<BendSegment> segments;
     BendType type = BendType::NORMAL_BEND;
     int time_offset_from_start = 0;
@@ -95,11 +95,11 @@ struct ImportedBendInfo {
 };
 
 struct ChordImportedBendData {
-    const mu::engraving::Chord *chord = nullptr;
-    loia::HashMap<const mu::engraving::Note *, ImportedBendInfo> data_by_note;
+    const engrave::score::Chord *chord = nullptr;
+    loia::HashMap<const engrave::score::Note *, ImportedBendInfo> data_by_note;
 };
 
-using tied_chords_bend_data_chunk_t = loia::BTreeMap<mu::engraving::Fraction, ChordImportedBendData>;
+using tied_chords_bend_data_chunk_t = loia::BTreeMap<engrave::score::Fraction, ChordImportedBendData>;
 
 // ---- dive types ----
 
@@ -110,7 +110,7 @@ enum class DiveType {
 };
 
 struct ImportedDiveInfo {
-    const mu::engraving::Note *note = nullptr;
+    const engrave::score::Note *note = nullptr;
     DiveType type = DiveType::NONE;
     int quarter_tones = 0;
     double start_factor = 0.0;
@@ -121,74 +121,74 @@ struct ImportedDiveInfo {
 // ---- data contexts ----
 
 struct BendDataContextSplitChord {
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, BendChordData>> bend_data_by_end_tick;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, loia::Vec<mu::engraving::Fraction>>> bend_chord_durations;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeSet<mu::engraving::Fraction>> reduntant_chord_ticks;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeSet<mu::engraving::Fraction>> chord_ticks_for_tie_back;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<int, BendChordData>> bend_data_by_end_tick;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<int, loia::Vec<engrave::score::Fraction>>> bend_chord_durations;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeSet<engrave::score::Fraction>> reduntant_chord_ticks;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeSet<engrave::score::Fraction>> chord_ticks_for_tie_back;
 };
 
 struct BendDataContext {
     GraceAfterTrackMap grace_after_bend_data;
     TiedNotesTrackMap tied_notes_bends_data;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, segment_data_map_t>> prebend_data;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, segment_data_map_t>> slight_bend_data;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, segment_data_map_t>> prebend_data;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, segment_data_map_t>> slight_bend_data;
     loia::Optional<loia::Box<BendDataContextSplitChord>> split_chord_ctx;
 };
 
 struct DiveDataContext {
     GraceAfterTrackMap grace_after_dive_data;
     TiedNotesTrackMap tied_notes_dives_data;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, segment_data_map_t>> pre_dive_data;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, segment_data_map_t>> pre_dive_data;
 };
 
 struct BendInfoConverter {
-    static ImportedBendInfo fill_bend_info(const mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values);
+    static ImportedBendInfo fill_bend_info(const engrave::score::Note *note, const engrave::score::PitchValues &pitch_values);
 };
 
 struct DiveDataCollector {
     DiveDataCollector() = default;
 
-    void collect_dive_data(const mu::engraving::Chord *chord, const mu::engraving::PitchValues &pitch_values);
+    void collect_dive_data(const engrave::score::Chord *chord, const engrave::score::PitchValues &pitch_values);
 
     inline DiveDataContext &context() { return ctx_; }
 
 private:
     struct PrevWhammy {
         int dest_pitch = 0;
-        mu::engraving::Fraction end_tick;
+        engrave::score::Fraction end_tick;
     };
 
     DiveDataContext ctx_;
-    loia::HashMap<mu::engraving::track_idx_t, PrevWhammy> last_whammy_by_track_;
+    loia::HashMap<engrave::score::track_idx_t, PrevWhammy> last_whammy_by_track_;
 };
 
 int gp_pitch_to_quarter_tones(int gp_pitch);
 
 struct DiveInfoConverter {
-    static ImportedDiveInfo fill_dive_info(const mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values,
+    static ImportedDiveInfo fill_dive_info(const engrave::score::Note *note, const engrave::score::PitchValues &pitch_values,
                                            bool is_continued_whammy = false);
 
-    static ImportedDiveInfo from_pitch_values(const mu::engraving::PitchValues &pitch_values, bool is_continued_whammy = false);
+    static ImportedDiveInfo from_pitch_values(const engrave::score::PitchValues &pitch_values, bool is_continued_whammy = false);
 };
 
 struct BendChordDurationSplitter {
-    static loia::Vec<mu::engraving::Fraction> find_valid_note_split(const mu::engraving::Fraction &total_duration,
-                                                                    const loia::Vec<mu::engraving::Fraction> &proportions,
-                                                                    int max_denominator);
+    static loia::Vec<engrave::score::Fraction> find_valid_note_split(const engrave::score::Fraction &total_duration,
+                                                                     const loia::Vec<engrave::score::Fraction> &proportions,
+                                                                     int max_denominator);
 };
 
 struct BendDataCollectorSplitChord {
 
-    void store_bend_data(const mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values);
+    void store_bend_data(const engrave::score::Note *note, const engrave::score::PitchValues &pitch_values);
     BendDataContextSplitChord collect_bend_data_context();
 
 private:
     struct ChordBends {
         loia::Vec<ImportedBendInfo> bends;
-        loia::HashMap<const mu::engraving::Note *, loia::usize> index_by_note;
+        loia::HashMap<const engrave::score::Note *, loia::usize> index_by_note;
     };
 
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, ChordBends>> bend_info_for_note_;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, ChordBends>> bend_info_for_note_;
 
     void fill_bends_durations(BendDataContextSplitChord &bend_data_ctx);
     void fill_bend_data(BendDataContextSplitChord &bend_data_ctx);
@@ -196,17 +196,17 @@ private:
 
 struct BendDataCollector {
 
-    BendDataCollector(mu::engraving::Score *score);
-    void store_bend_data(const mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values);
+    BendDataCollector(engrave::score::Score *score);
+    void store_bend_data(const engrave::score::Note *note, const engrave::score::PitchValues &pitch_values);
     BendDataContext collect_bend_data_context();
 
 private:
-    mu::engraving::Score *score_ = nullptr;
-    loia::BTreeMap<mu::engraving::track_idx_t,
-                   loia::BTreeMap<mu::engraving::Fraction, loia::HashMap<const mu::engraving::Note *, ImportedBendInfo>>>
+    engrave::score::Score *score_ = nullptr;
+    loia::BTreeMap<engrave::score::track_idx_t,
+                   loia::BTreeMap<engrave::score::Fraction, loia::HashMap<const engrave::score::Note *, ImportedBendInfo>>>
         bend_info_for_note_;
 
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, tied_chords_bend_data_chunk_t>>
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<engrave::score::Fraction, tied_chords_bend_data_chunk_t>>
         regrouped_data_by_tied_chords_;
 
     loia::Optional<loia::Box<BendDataCollectorSplitChord>> bend_data_collector_split_chord_;
@@ -222,15 +222,15 @@ private:
 };
 
 struct BendDataProcessorSplitChord {
-    BendDataProcessorSplitChord(mu::engraving::Score *score);
+    BendDataProcessorSplitChord(engrave::score::Score *score);
     void process_bends(const BendDataContextSplitChord &bend_data_ctx);
 
 private:
-    mu::engraving::Score *score_ = nullptr;
+    engrave::score::Score *score_ = nullptr;
 };
 
 struct BendBuilder {
-    void add_elements_to_score(mu::engraving::Score *score, const BendDataContext &bend_ctx, const DiveDataContext &dive_ctx);
+    void add_elements_to_score(engrave::score::Score *score, const BendDataContext &bend_ctx, const DiveDataContext &dive_ctx);
 
 private:
     loia::Optional<loia::Box<BendDataProcessorSplitChord>> bend_data_processor_split_chord_;
@@ -238,10 +238,10 @@ private:
 
 struct GuitarBendImporter {
 
-    GuitarBendImporter(mu::engraving::Score *score);
+    GuitarBendImporter(engrave::score::Score *score);
 
-    void collect_bend(mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values);
-    void collect_dive(const mu::engraving::Chord *chord, const mu::engraving::PitchValues &pitch_values);
+    void collect_bend(engrave::score::Note *note, const engrave::score::PitchValues &pitch_values);
+    void collect_dive(const engrave::score::Chord *chord, const engrave::score::PitchValues &pitch_values);
     void add_elements_to_score();
 
 private:
@@ -249,6 +249,6 @@ private:
     BendDataCollector bend_collector_;
     DiveDataCollector dive_collector_;
     BendBuilder bend_builder_;
-    mu::engraving::Score *score_ = nullptr;
+    engrave::score::Score *score_ = nullptr;
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

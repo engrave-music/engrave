@@ -31,7 +31,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 Slur *Score::add_slur(ChordRest *first_chord_rest, ChordRest *second_chord_rest, const Slur *slur_template) {
     if (!second_chord_rest) {
@@ -448,7 +448,7 @@ void Score::reset_partial_slur(Slur *slur, bool undo) {
 }
 
 void Score::remove_stale_tie_jump_points(bool undo) {
-    loia::usize tracks = nstaves() * ::mu::engraving::voices;
+    loia::usize tracks = nstaves() * ::engrave::score::voices;
     Measure *m = first_measure();
     if (!m) {
         return;
@@ -524,4 +524,4 @@ void Score::remove_stale_tie_jump_points(bool undo) {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

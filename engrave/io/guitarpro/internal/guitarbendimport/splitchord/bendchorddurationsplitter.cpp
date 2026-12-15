@@ -25,9 +25,9 @@ module engrave.iex.guitarpro;
 import loia;
 import muse.global;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 constexpr int max_denominator_constant = 64;
 constexpr Fraction one_dot_duration_multiplier(3, 2);
 constexpr Fraction two_dots_duration_multiplier(7, 4);
@@ -146,10 +146,10 @@ static loia::Vec<Fraction> brute_force_split_in_three(const Fraction &target, co
 
 static loia::Vec<Fraction> generate_durations(int input_max_denominator) {
     loia::Vec<Fraction> durations;
-    for (int denom = 1; denom <= loia::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant); denom *= 2) {
+    for (int denom = 1; denom <= loia::min(input_max_denominator, ::engrave::io::guitarpro::max_denominator_constant); denom *= 2) {
         durations.emplace_back(1, denom);
-        durations.emplace_back(::mu::iex::guitarpro::one_dot_duration_multiplier * denom);
-        durations.emplace_back(::mu::iex::guitarpro::two_dots_duration_multiplier * denom);
+        durations.emplace_back(::engrave::io::guitarpro::one_dot_duration_multiplier * denom);
+        durations.emplace_back(::engrave::io::guitarpro::two_dots_duration_multiplier * denom);
     }
     return durations;
 }
@@ -191,10 +191,10 @@ static Fraction find_closest_displayable_duration(const Fraction &total_duration
 
 static bool can_be_represented_as_dotted_note(const Fraction &duration, int input_max_denominator) {
     int denom = 1;
-    while (denom <= loia::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant)) {
+    while (denom <= loia::min(input_max_denominator, ::engrave::io::guitarpro::max_denominator_constant)) {
         Fraction base(1, denom);
-        if (duration == base || duration == base * ::mu::iex::guitarpro::one_dot_duration_multiplier ||
-            duration == base * ::mu::iex::guitarpro::two_dots_duration_multiplier) {
+        if (duration == base || duration == base * ::engrave::io::guitarpro::one_dot_duration_multiplier ||
+            duration == base * ::engrave::io::guitarpro::two_dots_duration_multiplier) {
             return true;
         }
 
@@ -203,4 +203,4 @@ static bool can_be_represented_as_dotted_note(const Fraction &duration, int inpu
 
     return false;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

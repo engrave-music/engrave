@@ -12,11 +12,11 @@ import engrave.internal;
 
 namespace engrave::harness {
 namespace {
-using mu::engraving::EngravingObject;
-using mu::engraving::MasterScore;
-using mu::engraving::Measure;
-using mu::engraving::Score;
-using mu::engraving::Segment;
+using engrave::score::EngravingObject;
+using engrave::score::MasterScore;
+using engrave::score::Measure;
+using engrave::score::Score;
+using engrave::score::Segment;
 
 loia::String inv(Document &document) {
     MasterScore &master = master_of(document);
@@ -47,7 +47,7 @@ Fingerprint fingerprint(Document &document) {
     MasterScore &master = master_of(document);
     Fingerprint print;
     for (Score *score : master.score_list()) score->ensure_layout();
-    print.semantic = music::dump_json(music::semantic_dump(&master), 1);
+    print.semantic = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1);
     for (const LiveId &entry : live_ids(master)) {
         print.ids.push_back(loia::format("{} {} {}/{}/{}", to_string(entry.id), entry.object->type_name(), entry.placement.score,
                                          entry.placement.tick, entry.placement.track));
@@ -117,9 +117,9 @@ EngravingObject &element(Document &document, const ElementId &id) {
 }
 
 Value property(Document &document, const ElementId &id, loia::StrView name) {
-    const mu::engraving::Pid pid = api::pid_of(name);
-    if (pid == mu::engraving::Pid::END) loia::panic(loia::format("no property '{}'", name));
-    return api::to_value(mu::engraving::property_type(pid), element(document, id).get_property(pid));
+    const engrave::score::Pid pid = api::pid_of(name);
+    if (pid == engrave::score::Pid::END) loia::panic(loia::format("no property '{}'", name));
+    return api::to_value(engrave::score::property_type(pid), element(document, id).get_property(pid));
 }
 
 ScoreSel excerpt(Document &document, loia::usize index) {
@@ -130,8 +130,8 @@ ScoreSel excerpt(Document &document, loia::usize index) {
 
 SegmentAddress address_in(Score &score, loia::usize index, loia::i32 staff, loia::i32 voice, Fraction offset) {
     const Measure &measure = measure_of(score, index);
-    const mu::engraving::Fraction tick =
-        measure.tick() + mu::engraving::Fraction(static_cast<int>(offset.num), static_cast<int>(offset.den));
+    const engrave::score::Fraction tick =
+        measure.tick() + engrave::score::Fraction(static_cast<int>(offset.num), static_cast<int>(offset.den));
     return {.measure = from_engine(measure.eid()),
             .staff = staff,
             .voice = voice,
@@ -142,7 +142,7 @@ SegmentAddress address_in(Score &score, loia::usize index, loia::i32 staff, loia
 Segment &segment_of(Document &document, const SegmentAddress &address) {
     const Result<Resolved> found = resolve(master_of(document), Address{address});
     if (!found) loia::panic(found.error().message);
-    return *mu::engraving::to_segment(found->object);
+    return *engrave::score::to_segment(found->object);
 }
 
 loia::Optional<loia::Box<Document>> open_golden(loia::StrView name) {

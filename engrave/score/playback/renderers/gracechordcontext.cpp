@@ -30,9 +30,9 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static duration_t grace_notes_total_duration(const loia::Vec<Chord *> &grace_chords, const BeatsPerSecond &bps) {
     duration_t result = 0;
@@ -50,7 +50,7 @@ static duration_t grace_notes_max_available_duration(const ArticulationType type
     const duration_t two_thirds_duration = (2 * ctx.nominal_duration) / 3;
 
     if ((type == ArticulationType::POST_APPOGGIATURA || (type == ArticulationType::PRE_APPOGGIATURA && grace_notes_count == 1))) {
-        if (ctx.time_signature_fraction.is_compound() && ctx.nominal_duration_ticks > ::mu::engraving::quaver_ticks) {
+        if (ctx.time_signature_fraction.is_compound() && ctx.nominal_duration_ticks > ::engrave::score::quaver_ticks) {
             return two_thirds_duration;
         } else {
             return halved_duration;
@@ -58,7 +58,7 @@ static duration_t grace_notes_max_available_duration(const ArticulationType type
     }
 
     const duration_t min_acciacatura_duration =
-        duration_from_tempo_and_ticks(ctx.beats_per_second.val, ::mu::engraving::demisemiquaver_ticks / 2);
+        duration_from_tempo_and_ticks(ctx.beats_per_second.val, ::engrave::score::demisemiquaver_ticks / 2);
     return loia::min(min_acciacatura_duration * static_cast<duration_t>(grace_notes_count), halved_duration);
 }
 
@@ -99,7 +99,7 @@ static void append_grace_chord_ctxs(const loia::Vec<Chord *> &grace_chords, cons
     for (const Chord *grace_chord : grace_chords) {
         const int duration_ticks = grace_chord->duration_type_ticks().ticks();
         const duration_t duration =
-            muse::real_round(duration_factor * duration_from_tempo_and_ticks(ctx.beats_per_second.val, duration_ticks), 0);
+            engrave::base::real_round(duration_factor * duration_from_tempo_and_ticks(ctx.beats_per_second.val, duration_ticks), 0);
 
         RenderingContext grace_note_ctx = build_grace_rendering_ctx(ctx, timestamp, duration);
         result.push_back({grace_chord, grace_note_ctx});
@@ -139,7 +139,7 @@ static void append_grace_group_ctxs(const loia::Vec<Chord *> &grace_chords, cons
     duration_t boundary = 0;
     for (const Chord *grace_chord : grace_chords) {
         notated_so_far += duration_from_tempo_and_ticks(ctx.beats_per_second.val, grace_chord->duration_type_ticks().ticks());
-        const duration_t next_boundary = muse::real_round(static_cast<double>(budget) * notated_so_far / notated, 0);
+        const duration_t next_boundary = engrave::base::real_round(static_cast<double>(budget) * notated_so_far / notated, 0);
 
         RenderingContext grace_note_ctx = build_grace_rendering_ctx(ctx, start + boundary, next_boundary - boundary);
         erase_grace_types(grace_note_ctx.common_articulations, grace_type_of(grace_chord));
@@ -162,7 +162,8 @@ static GraceChordCtx build_grouped_ctx(const Chord *chord, const ArticulationTyp
 
     const duration_t halved_duration = 0.5 * ctx.nominal_duration;
     if (!after_chords.empty() && before_duration + after_duration > halved_duration) {
-        before_duration = muse::real_round(static_cast<double>(before_duration) * halved_duration / (before_duration + after_duration), 0);
+        before_duration =
+            engrave::base::real_round(static_cast<double>(before_duration) * halved_duration / (before_duration + after_duration), 0);
         after_duration = halved_duration - before_duration;
     }
 

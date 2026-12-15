@@ -27,7 +27,7 @@ import :score;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
 auto entry_position(auto &entries, AuthoredChildKey key, Pid pid) {
     return loia::lower_bound(entries.begin(), entries.end(), loia::Pair(key, pid), [](const auto &entry, const auto &value) noexcept {
@@ -83,7 +83,7 @@ bool fixed_spatium_property(Pid pid) {
 
 double unit_scale(const EngravingItem &item, const AuthoredOverrideEntry &entry) {
     return entry.unit == AuthoredOverrideUnit::SPATIUM    ? item.style().spatium() :
-           entry.unit == AuthoredOverrideUnit::MILLIMETRE ? ::mu::engraving::dpmm :
+           entry.unit == AuthoredOverrideUnit::MILLIMETRE ? ::engrave::score::dpmm :
                                                             1.0;
 }
 
@@ -925,4 +925,4 @@ void clone_authored_overrides(AuthoredOverrideTable &destination, const Authored
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

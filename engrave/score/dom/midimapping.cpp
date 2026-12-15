@@ -49,9 +49,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 Part *MidiMapping::part() noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
 
 const Part *MidiMapping::part() const noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
@@ -131,14 +129,14 @@ int MasterScore::get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_ch
         return p * 16 + ch;
     } else if (ch != -1 && p == -1) {
         for (int port = 0;; port++) {
-            if (!muse::contains(occupied_midi_channels, port * 16 + ch)) {
+            if (!engrave::base::contains(occupied_midi_channels, port * 16 + ch)) {
                 occupied_midi_channels.insert(port * 16 + ch);
                 return port * 16 + ch;
             }
         }
     } else if (ch == -1 && p != -1) {
         for (int channel = 0; channel < 16; channel++) {
-            if (channel != 9 && !muse::contains(occupied_midi_channels, p * 16 + channel)) {
+            if (channel != 9 && !engrave::base::contains(occupied_midi_channels, p * 16 + channel)) {
                 occupied_midi_channels.insert(p * 16 + channel);
                 return p * 16 + channel;
             }
@@ -146,7 +144,7 @@ int MasterScore::get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_ch
     }
 
     for (;; search_midi_mapping_from++) {
-        if (search_midi_mapping_from % 16 != 9 && !muse::contains(occupied_midi_channels, int(search_midi_mapping_from))) {
+        if (search_midi_mapping_from % 16 != 9 && !engrave::base::contains(occupied_midi_channels, int(search_midi_mapping_from))) {
             occupied_midi_channels.insert(search_midi_mapping_from);
             return search_midi_mapping_from;
         }
@@ -159,7 +157,7 @@ int MasterScore::get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_ch
 
 int MasterScore::get_next_free_drum_midi_mapping(loia::HashSet<int> &occupied_midi_channels) {
     for (int i = 0;; i++) {
-        if (!muse::contains(occupied_midi_channels, i * 16 + 9)) {
+        if (!engrave::base::contains(occupied_midi_channels, i * 16 + 9)) {
             occupied_midi_channels.insert(i * 16 + 9);
             return i * 16 + 9;
         }
@@ -236,7 +234,7 @@ void MasterScore::remove_deleted_midi_mapping() {
     int mapping_size = int(midi_mapping_.size());
     for (int index = 0; index < mapping_size; index++) {
         Part *part = midi_mapping(index)->part();
-        if (!part || !muse::contains(parts(), part)) {
+        if (!part || !engrave::base::contains(parts(), part)) {
             remove_offset++;
             continue;
         }
@@ -245,7 +243,7 @@ void MasterScore::remove_deleted_midi_mapping() {
         for (const auto &pair : part->instruments()) {
             const Instrument *instr = pair.second;
             channel_exists = (midi_mapping_[index].articulation()->channel() != -1 &&
-                              muse::contains(instr->channel(), midi_mapping_[index].link_.bound_channel()) &&
+                              engrave::base::contains(instr->channel(), midi_mapping_[index].link_.bound_channel()) &&
                               !(midi_mapping_[index].port() == -1 && midi_mapping_[index].channel() == -1));
             if (channel_exists) {
                 break;
@@ -396,4 +394,4 @@ void MasterScore::update_midi_mapping(InstrChannel *channel, Part *part, int mid
         mm.part_ = EngravingObject::dom_handle(part->master_part());
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

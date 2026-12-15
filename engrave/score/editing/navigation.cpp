@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 //    return next Chord or Rest
 
 ChordRest *Navigation::next_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options) {
@@ -201,8 +201,8 @@ ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavig
 
 Lyrics *Navigation::last_lyrics_in_measure(const Segment *seg, const staff_idx_t staff_idx, const int no, const PlacementV &placement) {
     while (seg) {
-        const track_idx_t strack = staff_idx * ::mu::engraving::voices;
-        const track_idx_t etrack = strack + ::mu::engraving::voices;
+        const track_idx_t strack = staff_idx * ::engrave::score::voices;
+        const track_idx_t etrack = strack + ::engrave::score::voices;
         for (track_idx_t track = strack; track < etrack; ++track) {
             EngravingItem *el = seg->element(track);
             Lyrics *prev_lyrics = el && el->is_chord() ? to_chord_rest(el)->lyrics(no, placement) : nullptr;
@@ -210,7 +210,7 @@ Lyrics *Navigation::last_lyrics_in_measure(const Segment *seg, const staff_idx_t
                 return prev_lyrics;
             }
         }
-        seg = seg->prev1(mu::engraving::SegmentType::CHORD_REST);
+        seg = seg->prev1(engrave::score::SegmentType::CHORD_REST);
     }
     return nullptr;
 }
@@ -220,9 +220,9 @@ Lyrics *Navigation::prev_lyrics(const Lyrics *lyrics) {
     if (!seg) {
         return nullptr;
     }
-    while ((seg = seg->prev1(mu::engraving::SegmentType::CHORD_REST))) {
-        const track_idx_t strack = lyrics->staff_idx() * ::mu::engraving::voices;
-        const track_idx_t etrack = strack + ::mu::engraving::voices;
+    while ((seg = seg->prev1(engrave::score::SegmentType::CHORD_REST))) {
+        const track_idx_t strack = lyrics->staff_idx() * ::engrave::score::voices;
+        const track_idx_t etrack = strack + ::engrave::score::voices;
         for (track_idx_t track = strack; track < etrack; ++track) {
             EngravingItem *el = seg->element(track);
             Lyrics *prev_lyrics = el && el->is_chord() ? to_chord_rest(el)->lyrics(lyrics->verse(), lyrics->placement()) : nullptr;
@@ -240,9 +240,9 @@ Lyrics *Navigation::next_lyrics(const Lyrics *lyrics) {
         return nullptr;
     }
     Segment *next_segment = seg;
-    while ((next_segment = next_segment->next1(mu::engraving::SegmentType::CHORD_REST))) {
-        const track_idx_t strack = lyrics->staff_idx() * ::mu::engraving::voices;
-        const track_idx_t etrack = strack + ::mu::engraving::voices;
+    while ((next_segment = next_segment->next1(engrave::score::SegmentType::CHORD_REST))) {
+        const track_idx_t strack = lyrics->staff_idx() * ::engrave::score::voices;
+        const track_idx_t etrack = strack + ::engrave::score::voices;
         for (track_idx_t track = strack; track < etrack; ++track) {
             EngravingItem *el = next_segment->element(track);
             Lyrics *next_lyrics = el && el->is_chord() ? to_chord_rest(el)->lyrics(lyrics->verse(), lyrics->placement()) : nullptr;
@@ -253,4 +253,4 @@ Lyrics *Navigation::next_lyrics(const Lyrics *lyrics) {
     }
     return nullptr;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

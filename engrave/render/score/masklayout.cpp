@@ -29,8 +29,8 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
 
@@ -305,7 +305,7 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
     double padding = ctx.conf().style_absolute(Sid::TAB_FRET_PADDING);
 
     track_idx_t start_track = staff2track(staff_idx);
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
 
     Shape mask;
 
@@ -403,7 +403,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &s
         }
         for (staff_idx_t staff_idx = start_staff_idx; staff_idx <= end_staff_idx; ++staff_idx) {
             if (EngravingItem *item = seg->effective_element(
-                    staff_idx * ::mu::engraving::voices)) { // Key/Time/Clef-type segments never have elements in any voice other than 0
+                    staff_idx * ::engrave::score::voices)) { // Key/Time/Clef-type segments never have elements in any voice other than 0
                 items_to_mask_over.push_back(item);
             }
         }

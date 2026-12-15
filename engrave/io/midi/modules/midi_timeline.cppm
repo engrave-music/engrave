@@ -8,7 +8,7 @@ export module engrave.iex.midi:timeline;
 import loia;
 import :fraction;
 
-export namespace mu::iex::midi {
+export namespace engrave::io::midi {
 
 struct MidiEventId {
     loia::u32 index = invalid_index;
@@ -369,13 +369,13 @@ private:
     loia::usize size_ = 0;
 };
 
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi
 
 export template <>
-struct loia::Hash<mu::iex::midi::MidiEventId> {
+struct loia::Hash<engrave::io::midi::MidiEventId> {
     using is_avalanching = void;
 
-    [[nodiscard]] constexpr loia::u64 operator()(const mu::iex::midi::MidiEventId &id) const noexcept {
+    [[nodiscard]] constexpr loia::u64 operator()(const engrave::io::midi::MidiEventId &id) const noexcept {
         const loia::u64 packed = (static_cast<loia::u64>(id.generation) << 32) | static_cast<loia::u64>(id.index);
         return loia::Hash<loia::u64>{}(packed);
     }

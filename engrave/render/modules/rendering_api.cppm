@@ -9,14 +9,14 @@ import engrave.engraving.dom;
 
 export extern "C++" {
 
-    namespace mu::engraving {
+    namespace engrave::score {
 
     template <typename T>
-    struct PaddingVector : loia::Array<T, ::mu::engraving::tot_element_types> {
-        T &operator[](loia::usize i) { return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](i); }
+    struct PaddingVector : loia::Array<T, ::engrave::score::tot_element_types> {
+        T &operator[](loia::usize i) { return loia::Array<T, ::engrave::score::tot_element_types>::operator[](i); }
 
         T &operator[](ElementType et) {
-            return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<loia::usize>(et));
+            return loia::Array<T, ::engrave::score::tot_element_types>::operator[](static_cast<loia::usize>(et));
         }
 
         const T &at(ElementType et) const {
@@ -24,7 +24,7 @@ export extern "C++" {
             if (idx >= this->size()) {
                 loia::panic("PaddingVector::at");
             }
-            return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](idx);
+            return loia::Array<T, ::engrave::score::tot_element_types>::operator[](idx);
         }
     };
 
@@ -98,10 +98,10 @@ export extern "C++" {
         PaddingTable horizontal_padding_table_;
         ParenPaddingTables paren_padding_tables_;
     };
-    } // namespace mu::engraving
+    } // namespace engrave::score
 } // extern "C++"
 
-export namespace mu::engraving::rendering::score {
+export namespace engrave::score::rendering::score {
 struct LayoutContext;
 
 struct LayoutConfiguration {
@@ -152,9 +152,9 @@ struct LayoutConfiguration {
 
     inline double mag_s(double mag) const { return mag * (spatium() / default_spatium()); }
 
-    inline double lo_width() const { return style_d(Sid::PAGE_WIDTH) * ::mu::engraving::dpi; }
+    inline double lo_width() const { return style_d(Sid::PAGE_WIDTH) * ::engrave::score::dpi; }
 
-    inline double lo_height() const { return style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::dpi; }
+    inline double lo_height() const { return style_d(Sid::PAGE_HEIGHT) * ::engrave::score::dpi; }
 
     inline bool first_system_indent() const { return style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM); }
 
@@ -516,11 +516,11 @@ using LayoutDataTypes = LayoutDataDispatch<
 >;
 
 const ItemLayoutData &empty_layout_data(ElementType type);
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 
 export extern "C++" {
 
-    namespace mu::engraving::rendering::score {
+    namespace engrave::score::rendering::score {
 
     struct ScoreRenderer {
         ScoreRenderer();
@@ -554,7 +554,7 @@ export extern "C++" {
         void layout_headers_footers(Score *score) const;
 
         SizeF page_size_inch(const Score *score) const;
-        void paint_score(muse::draw::Painter *painter, Score *score, const ScorePaintOptions &opt) const;
+        void paint_score(engrave::base::draw::Painter *painter, Score *score, const ScorePaintOptions &opt) const;
 
         //! TODO Investigation is required, probably these functions or their calls should not be.
         // Other
@@ -581,18 +581,18 @@ export extern "C++" {
         // Layout Single Item
         void do_layout_item(EngravingItem *item);
     };
-    } // namespace mu::engraving::rendering::score
+    } // namespace engrave::score::rendering::score
 } // extern "C++"
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 enum class SlopeConstraint : char {
     NO_CONSTRAINT,
     FLAT,
     SMALL_SLOPE,
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 
-export namespace mu::engraving::rendering::score {
+export namespace engrave::score::rendering::score {
 struct BeamTremoloLayout {
 
     static void setup_l_data(const BeamBase *item, BeamBase::LayoutData *ldata, const LayoutContext &ctx);
@@ -753,7 +753,7 @@ private:
     static void place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<Note *> &notes, LayoutContext &ctx);
 
     static void set_dot_relative_line(Note *note, int dot_move, LayoutContext &ctx);
-    static void set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<double, 3 * ::mu::engraving::voices> &dot_pos,
+    static void set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<double, 3 * ::engrave::score::voices> &dot_pos,
                           const Staff *staff, const double up_dot_pos_x, const double down_dot_pos_x);
 
     static void skip_accidentals(Segment *segment, track_idx_t start_track, track_idx_t end_track);
@@ -1050,4 +1050,4 @@ private:
 
     static void layout_group_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf);
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

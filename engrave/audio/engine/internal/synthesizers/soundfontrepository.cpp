@@ -29,9 +29,9 @@ module muse.audio;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::synth;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::synth;
 
 bool SoundFontRepository::is_sound_font_loaded(loia::StrView name) const {
     for (const auto &p : sound_fonts_) {

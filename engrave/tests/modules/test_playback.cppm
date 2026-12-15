@@ -10,7 +10,7 @@ import engrave.engraving.playback;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace music::test {
+export namespace engrave::runtime::test {
 struct LegacyDump {
     loia::StrBuf &out;
 
@@ -20,7 +20,7 @@ struct LegacyDump {
 
     void text(const loia::String &value) {
         // Dump UTF-16 code units, including embedded NULs, without locale conversion.
-        const loia::Vec<char16_t> u16 = muse::text_ops::to_u16_vec(value);
+        const loia::Vec<char16_t> u16 = engrave::base::text_ops::to_u16_vec(value);
         loia::format_to(out, " {}:", u16.size());
         for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
@@ -41,14 +41,15 @@ struct LegacyDump {
         out.push_back('\n');
     }
 
-    void segment(const muse::mpe::ArticulationPatternSegment &value) {
+    void segment(const engrave::base::mpe::ArticulationPatternSegment &value) {
         loia::format_to(out, "segment {} {}\n", value.arrangement_pattern.duration_factor_value,
                         value.arrangement_pattern.timestamp_offset_value);
         curve(value.pitch_pattern.pitch_offset_map);
         curve(value.expression_pattern.dynamic_offset_map);
     }
 
-    void note(const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &n, const muse::mpe::ArticulationMap &articulations) {
+    void note(const engrave::base::mpe::TrackEvents &track, const engrave::base::mpe::NoteRecord &n,
+              const engrave::base::mpe::ArticulationMap &articulations) {
         loia::format_to(out, "event 1\narrangement {} {} {} {} {} {}", n.nominal_timestamp, n.actual_timestamp, n.nominal_duration,
                         n.actual_duration, +n.voice_layer, +n.staff_layer);
         bits(n.bps);
@@ -61,13 +62,13 @@ struct LegacyDump {
         articulation_data(articulations);
     }
 
-    void articulation_data(const muse::mpe::ArticulationMap &arts) {
+    void articulation_data(const engrave::base::mpe::ArticulationMap &arts) {
         loia::format_to(out, "articulations {}\n", arts.size());
         for (const auto &[key, data] : arts) {
             const auto &m = data.meta;
             loia::format_to(out, "art {} {} {} {} {} {}\n", +static_cast<int>(key), static_cast<int>(m.type), m.timestamp,
                             m.overall_duration, m.overall_pitch_changes_range, m.overall_dynamic_changes_range);
-            const auto &pattern = muse::mpe::pattern_or_empty(m.pattern);
+            const auto &pattern = engrave::base::mpe::pattern_or_empty(m.pattern);
             loia::format_to(out, "pattern {}\n", pattern.size());
             for (const auto &[at, part] : pattern) {
                 loia::format_to(out, "at {}\n", at);
@@ -84,15 +85,15 @@ struct LegacyDump {
     }
 
     // These IDs are part of Dump A's format.
-    void cold_event(const muse::mpe::TextArticulationEvent &event) { text_event(2, event); }
+    void cold_event(const engrave::base::mpe::TextArticulationEvent &event) { text_event(2, event); }
 
-    void cold_event(const muse::mpe::SoundPresetChangeEvent &event) {
+    void cold_event(const engrave::base::mpe::SoundPresetChangeEvent &event) {
         loia::format_to(out, "event 3\npreset {}", +event.layer_idx);
         text(event.code);
         out.push_back('\n');
     }
 
-    void cold_event(const muse::mpe::SyllableEvent &event) { text_event(4, event); }
+    void cold_event(const engrave::base::mpe::SyllableEvent &event) { text_event(4, event); }
 
     template <class Event>
     void text_event(const int id, const Event &event) {
@@ -101,7 +102,7 @@ struct LegacyDump {
         out.push_back('\n');
     }
 
-    void track_header(loia::u64 id, const loia::String &instrument, const muse::mpe::PlaybackSetupData &s) {
+    void track_header(loia::u64 id, const loia::String &instrument, const engrave::base::mpe::PlaybackSetupData &s) {
         loia::format_to(out, "track {}", id);
         text(instrument);
         loia::format_to(out, "\nsetup {} {}", static_cast<int>(s.category), s.supports_single_note_dynamics ? 1 : 0);
@@ -121,10 +122,10 @@ struct LegacyDump {
         out.push_back('\n');
     }
 
-    void dynamics_point(muse::mpe::timestamp_t at, const muse::mpe::AutomationPoint &point) {
+    void dynamics_point(engrave::base::mpe::timestamp_t at, const engrave::base::mpe::AutomationPoint &point) {
         loia::format_to(out, "point {} {}", at, point.in_value.index());
         bits(point.out_value.raw());
-        if (const auto *v = loia::get_if<muse::mpe::AutomationPoint::ExplicitArrival>(&point.in_value)) {
+        if (const auto *v = loia::get_if<engrave::base::mpe::AutomationPoint::ExplicitArrival>(&point.in_value)) {
             bits(v->value.raw());
             bits(v->ease.t.raw());
             bits(v->ease.value.raw());
@@ -137,8 +138,8 @@ struct LegacyDump {
 struct FlatDump {
     loia::StrBuf &out;
 
-    void track(loia::u64 id, const loia::String &instrument, const muse::mpe::TrackEvents &track) {
-        using namespace muse::mpe;
+    void track(loia::u64 id, const loia::String &instrument, const engrave::base::mpe::TrackEvents &track) {
+        using namespace engrave::base::mpe;
         if (track.note_dumps.size() != track.notes.size()) loia::panic("dump A: a frozen note has no serialization");
         LegacyDump dump{out};
         dump.track_header(id, instrument, track.setup);
@@ -190,20 +191,20 @@ struct FlatDump {
         }
     }
 };
-} // namespace music::test
+} // namespace engrave::runtime::test
 
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Dump B reconstructs groups from the records' (group key, emission ordinal)
 // pairs and the empty-group marks.
 
-export namespace music::test {
+export namespace engrave::runtime::test {
 struct FlatProjection {
     loia::StrBuf out;
 
     void units(const loia::String &text) {
         // Dump UTF-16 code units to keep Dump B identical across UTF-16/UTF-8 String representations.
-        const loia::Vec<char16_t> u16 = muse::text_ops::to_u16_vec(text);
+        const loia::Vec<char16_t> u16 = engrave::base::text_ops::to_u16_vec(text);
         loia::format_to(out, " {}:", u16.size());
         for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
@@ -218,14 +219,14 @@ struct FlatProjection {
         for (const unsigned char c : *text) loia::format_to(out, "{:02x}", static_cast<unsigned>(c));
     }
 
-    void points(const char *label, loia::Span<const muse::mpe::CurvePoint> curve) {
+    void points(const char *label, loia::Span<const engrave::base::mpe::CurvePoint> curve) {
         loia::format_to(out, "{} {}", label, curve.size());
-        for (const muse::mpe::CurvePoint &point : curve)
+        for (const engrave::base::mpe::CurvePoint &point : curve)
             loia::format_to(out, " {}:{}", static_cast<long long>(point.at), static_cast<long long>(point.value));
         out.push_back('\n');
     }
 
-    void note(const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &n) {
+    void note(const engrave::base::mpe::TrackEvents &track, const engrave::base::mpe::NoteRecord &n) {
         loia::format_to(out, "note {} {} {} {} {:016x} {} {} ", n.nominal_timestamp, n.actual_timestamp, n.nominal_duration,
                         n.actual_duration, loia::bit_cast<loia::u64>(n.bps), static_cast<long long>(n.nominal_pitch_level),
                         static_cast<long long>(n.nominal_dynamic_level));
@@ -236,15 +237,15 @@ struct FlatProjection {
         loia::format_to(out, " {} {}\n", static_cast<unsigned long long>(n.staff_layer), static_cast<unsigned long long>(n.voice_layer));
         const auto articulations = track.note_articulations(n).value();
         loia::format_to(out, "arts {}", articulations.size());
-        for (const muse::mpe::ArticulationRecord &a : articulations)
+        for (const engrave::base::mpe::ArticulationRecord &a : articulations)
             loia::format_to(out, " {}:{}:{}", static_cast<int>(a.type), a.timestamp, a.overall_duration);
         out.push_back('\n');
         points("pitch", track.pitch_curve(n).value());
         points("expression", track.expression_curve(n).value());
     }
 
-    void cold(const muse::mpe::ColdEvent &c) {
-        using namespace muse::mpe;
+    void cold(const engrave::base::mpe::ColdEvent &c) {
+        using namespace engrave::base::mpe;
         switch (c.event.index()) {
             case 0: {
                 const auto &t = loia::get<TextArticulationEvent>(c.event);
@@ -268,11 +269,11 @@ struct FlatProjection {
         out.push_back('\n');
     }
 
-    void track(const mu::engraving::InstrumentTrackId &id, const muse::mpe::TrackEvents &track) {
+    void track(const engrave::score::InstrumentTrackId &id, const engrave::base::mpe::TrackEvents &track) {
         loia::format_to(out, "track {}", id.part_id.to_uint64());
         units(id.instrument_id);
         out.push_back('\n');
-        const muse::mpe::PlaybackSetupData &setup = track.setup;
+        const engrave::base::mpe::PlaybackSetupData &setup = track.setup;
         loia::format_to(out, "setup {} {}", static_cast<int>(setup.category), setup.supports_single_note_dynamics ? 1 : 0);
         units(setup.id);
         loia::format_to(out, " {}", setup.sub_categories.size());
@@ -282,10 +283,10 @@ struct FlatProjection {
         out.push_back('\n');
 
         loia::format_to(out, "dynamics {}\n", track.dynamic_layers.size());
-        for (const muse::mpe::DynamicLayer &layer : track.dynamic_layers) {
+        for (const engrave::base::mpe::DynamicLayer &layer : track.dynamic_layers) {
             const auto layer_points = track.layer_points(layer).value();
             loia::format_to(out, "layer {} {}\n", static_cast<unsigned long long>(layer.layer), layer_points.size());
-            for (const muse::mpe::DynamicPoint &p : layer_points) {
+            for (const engrave::base::mpe::DynamicPoint &p : layer_points) {
                 loia::format_to(out, "point {} {} {:016x}", p.at, p.point.in_value.index(),
                                 loia::bit_cast<loia::u64>(p.point.out_value.raw()));
                 if (p.point.in_value.index() == 1) {
@@ -300,7 +301,7 @@ struct FlatProjection {
         }
 
         // (group, seq, kind, index); kind 0 note, 1 cold, 2 empty mark
-        loia::Vec<loia::Tuple<muse::mpe::timestamp_t, loia::u32, int, loia::usize>> order;
+        loia::Vec<loia::Tuple<engrave::base::mpe::timestamp_t, loia::u32, int, loia::usize>> order;
         for (loia::usize i = 0; i < track.notes.size(); ++i) order.emplace_back(track.notes[i].group_timestamp, track.notes[i].seq, 0, i);
         for (loia::usize i = 0; i < track.cold.size(); ++i) order.emplace_back(track.cold[i].group_timestamp, track.cold[i].seq, 1, i);
         for (loia::usize i = 0; i < track.empty_groups.size(); ++i)
@@ -330,7 +331,7 @@ struct FlatProjection {
         }
     }
 
-    void score(const mu::engraving::PlaybackScore &score) {
+    void score(const engrave::score::PlaybackScore &score) {
         out.append("projection-v2\n");
         for (const auto &[id, events] : score.tracks) track(id, events);
         // The terminator lets a reader reject a truncated projection
@@ -341,4 +342,4 @@ struct FlatProjection {
 
     loia::String str() const { return loia::String(out.view()); }
 };
-} // namespace music::test
+} // namespace engrave::runtime::test

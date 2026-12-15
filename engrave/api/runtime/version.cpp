@@ -4,6 +4,6 @@ module;
 
 module engrave.internal;
 
-namespace music {
+namespace engrave::runtime {
 const char *engine_version() { return MUSE_APP_VERSION; }
-} // namespace music
+} // namespace engrave::runtime

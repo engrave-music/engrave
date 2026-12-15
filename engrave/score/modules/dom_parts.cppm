@@ -42,7 +42,7 @@ import :object;
 import :item_bases;
 import :measure;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   NamedEventList
@@ -328,9 +328,9 @@ struct Instrument {
         max_pitch_p_ = b;
     }
 
-    inline InstrChannel *channel(int idx) { return muse::value(channel_, idx); }
+    inline InstrChannel *channel(int idx) { return engrave::base::value(channel_, idx); }
 
-    inline const InstrChannel *channel(int idx) const { return muse::value(channel_, idx); }
+    inline const InstrChannel *channel(int idx) const { return engrave::base::value(channel_, idx); }
 
     InstrChannel *playback_channel(int idx, MasterScore *);
     const InstrChannel *playback_channel(int idx, const MasterScore *) const;
@@ -474,9 +474,9 @@ private:
 
     static Instrument default_instrument;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct InstrumentChange final : TextBase {
 private:
@@ -524,9 +524,9 @@ inline const InstrumentChange *to_instrument_change(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_instrument_change());
     return static_cast<const InstrumentChange *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   InstrumentGenre
@@ -598,12 +598,12 @@ struct InstrumentTemplate {
     loia::Vec<const InstrumentGenre *> genres; //; list of genres this instrument belongs to
     const InstrumentFamily *family = nullptr;  //; family the instrument belongs to
 
-    ClefTypeList clef_types[::mu::engraving::max_staves];
-    int staff_lines[::mu::engraving::max_staves];
-    BracketType bracket[::mu::engraving::max_staves]; // bracket type (NO_BRACKET)
-    int bracket_span[::mu::engraving::max_staves];
-    loia::Array<bool, ::mu::engraving::max_staves> barline_span{};
-    bool small_staff[::mu::engraving::max_staves];
+    ClefTypeList clef_types[::engrave::score::max_staves];
+    int staff_lines[::engrave::score::max_staves];
+    BracketType bracket[::engrave::score::max_staves]; // bracket type (NO_BRACKET)
+    int bracket_span[::engrave::score::max_staves];
+    loia::Array<bool, ::engrave::score::max_staves> barline_span{};
+    bool small_staff[::engrave::score::max_staves];
 
     bool extended = false; // belongs to extended instrument set if true
     bool single_note_dynamics = false;
@@ -683,13 +683,13 @@ extern const InstrumentGenre *search_instrument_genre(const loia::String &id);
 extern void add_template_to_group(const InstrumentTemplate *templ, const loia::String &group_id);
 
 extern ClefType default_clef(int patch);
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TrackRange {
-    track_idx_t start_track = muse::nidx;
-    track_idx_t end_track = muse::nidx;
+    track_idx_t start_track = engrave::base::nidx;
+    track_idx_t end_track = engrave::base::nidx;
 };
 
 //---------------------------------------------------------
@@ -742,8 +742,8 @@ public:
 
     void init_from_instr_template(const InstrumentTemplate *);
 
-    const muse::ID &id() const;
-    void set_id(const muse::ID &id);
+    const engrave::base::ID &id() const;
+    void set_id(const engrave::base::ID &id);
 
     loia::usize nstaves() const;
     loia::usize visible_staves_count() const;
@@ -889,9 +889,9 @@ private:
     // Timed entries borrow from score annotations and follow their add/remove operations.
     InstrumentList instruments_;
     loia::Vec<StaffId> staves_;
-    muse::ID id_ = ::mu::engraving::invalid_id; ///< used for MusicXML import
-    bool show_ = false;                         ///< show part in partitur if true
-    bool soloist_ = false;                      ///< used in score ordering
+    engrave::base::ID id_ = ::engrave::score::invalid_id; ///< used for MusicXML import
+    bool show_ = false;                                   ///< show part in partitur if true
+    bool soloist_ = false;                                ///< used in score ordering
 
     /// Hide staves in this part when empty
     AutoOnOff hide_when_empty_ = AutoOnOff::AUTO;
@@ -916,9 +916,9 @@ inline const Part *to_part(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_part());
     return static_cast<const Part *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 loia::String dump(const SharedTrackMap &map);
 
 struct AuthoredStaveSharingState {
@@ -945,7 +945,7 @@ public:
         Part::clear_dom_links_for_rollback();
     }
 
-    void add_origin_part(Part *p, loia::usize position = muse::nidx);
+    void add_origin_part(Part *p, loia::usize position = engrave::base::nidx);
     void remove_origin_part(Part *p);
 
     loia::Vec<Part *> origin_parts() const;
@@ -1001,9 +1001,9 @@ inline const SharedPart *to_shared_part(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_shared_part());
     return static_cast<const SharedPart *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class StaffStateType : char { INSTRUMENT, TYPE, VISIBLE, INVISIBLE };
 
 //---------------------------------------------------------
@@ -1036,7 +1036,7 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
         double lw = 0.0;
-        muse::draw::PainterPath path;
+        engrave::base::draw::PainterPath path;
     };
     DECLARE_LAYOUTDATA_METHODS(StaffState)
 
@@ -1062,4 +1062,4 @@ inline const StaffState *to_staff_state(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_staff_state());
     return static_cast<const StaffState *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

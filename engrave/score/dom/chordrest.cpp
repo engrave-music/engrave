@@ -34,10 +34,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 Segment *ChordRest::segment() const noexcept {
     const ObjectId p = parent_id();
@@ -109,7 +108,7 @@ void ChordRest::add_el(EngravingItem *e) {
 }
 
 bool ChordRest::remove_el(EngravingItem *e) {
-    if (!e || e->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(e))) {
+    if (!e || e->dom_id().is_null() || !engrave::base::remove(el_, EngravingObject::dom_handle(e))) {
         return false;
     }
     source_child_removed(*this, e);
@@ -605,4 +604,4 @@ bool ChordRest::has_preceding_jump_item() const {
 
     return !preceding_repeat_measures.empty();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

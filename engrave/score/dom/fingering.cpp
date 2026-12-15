@@ -43,9 +43,7 @@ import :parts;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   fingeringStyle
 //---------------------------------------------------------
@@ -60,7 +58,7 @@ static const ElementStyle fingering_style = ElementStyle::of(StyledProperty{Sid:
 
 Fingering::Fingering(DummyParentOr<Note> parent, TextStyleType tid, ElementFlags ef) : TextBase(ElementType::FINGERING, parent, tid, ef) {
     set_placement(PlacementV::ABOVE);
-    init_element_style(&::mu::engraving::fingering_style);
+    init_element_style(&::engrave::score::fingering_style);
 }
 
 Fingering::Fingering(DummyParentOr<Note> parent, ElementFlags ef) : Fingering(parent, TextStyleType::FINGERING, ef) {}
@@ -106,11 +104,11 @@ bool Fingering::is_on_cross_beam_side() const {
            place_above() == chord->up();
 }
 
-engraving::PropertyValue Fingering::property_default_impl(Pid id) const {
+engrave::score::PropertyValue Fingering::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PLACEMENT: return style().style_v(Sid::FINGERING_PLACEMENT);
         case Pid::TEXT_STYLE: return TextStyleType::FINGERING;
         default: return TextBase::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

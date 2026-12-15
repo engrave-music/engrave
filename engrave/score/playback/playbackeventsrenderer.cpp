@@ -34,12 +34,16 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+using namespace engrave::base;
+using namespace engrave::base::mpe;
+
+namespace engrave::score {
 namespace {
-muse::mpe::ArticulationMap make_standard_articulation_map(const muse::mpe::ArticulationsProfilePtr profile,
-                                                          muse::mpe::timestamp_t timestamp, muse::mpe::duration_t duration) {
-    using namespace muse;
-    using namespace muse::mpe;
+engrave::base::mpe::ArticulationMap make_standard_articulation_map(const engrave::base::mpe::ArticulationsProfilePtr profile,
+                                                                   engrave::base::mpe::timestamp_t timestamp,
+                                                                   engrave::base::mpe::duration_t duration) {
+    using namespace engrave::base;
+    using namespace engrave::base::mpe;
 
     IF_ASSERT_FAILED(profile) { return {}; }
 
@@ -52,10 +56,11 @@ muse::mpe::ArticulationMap make_standard_articulation_map(const muse::mpe::Artic
     return articulations;
 }
 
-void emit_metronome(const TimeSigFrac &time_sig, const double bps, const BeatType beat_type, const muse::mpe::timestamp_t actual_timestamp,
-                    const muse::mpe::ArticulationsProfilePtr profile, muse::mpe::TrackEvents &track, muse::mpe::FreezeProgress &progress) {
-    using namespace muse;
-    using namespace muse::mpe;
+void emit_metronome(const TimeSigFrac &time_sig, const double bps, const BeatType beat_type,
+                    const engrave::base::mpe::timestamp_t actual_timestamp, const engrave::base::mpe::ArticulationsProfilePtr profile,
+                    engrave::base::mpe::TrackEvents &track, engrave::base::mpe::FreezeProgress &progress) {
+    using namespace engrave::base;
+    using namespace engrave::base::mpe;
 
     int ticks_per_beat = time_sig.ticks() / time_sig.numerator();
     duration_t duration = duration_from_tempo_and_ticks(bps, ticks_per_beat);
@@ -69,19 +74,20 @@ void emit_metronome(const TimeSigFrac &time_sig, const double bps, const BeatTyp
 } // namespace
 
 void PlaybackEventsRenderer::render(const EngravingItem *item, const int tick_position_offset,
-                                    const muse::mpe::ArticulationsProfilePtr profile, const PlaybackContextPtr playback_ctx,
-                                    muse::mpe::TrackEvents &track, muse::mpe::FreezeProgress &progress) const {
+                                    const engrave::base::mpe::ArticulationsProfilePtr profile, const PlaybackContextPtr playback_ctx,
+                                    engrave::base::mpe::TrackEvents &track, engrave::base::mpe::FreezeProgress &progress) const {
     IF_ASSERT_FAILED(item->is_chord()) { return; }
 
     render_note_events(to_chord(item), tick_position_offset, profile, playback_ctx, track, progress);
 }
 
-void PlaybackEventsRenderer::render(const EngravingItem *item, const muse::mpe::timestamp_t actual_timestamp,
-                                    const muse::mpe::duration_t actual_duration, const muse::mpe::dynamic_level_t actual_dynamic_level,
-                                    const PlaybackContextPtr playback_ctx, const muse::mpe::ArticulationsProfilePtr profile,
-                                    muse::mpe::TrackEvents &track, muse::mpe::FreezeProgress &progress) const {
-    using namespace muse;
-    using namespace muse::mpe;
+void PlaybackEventsRenderer::render(const EngravingItem *item, const engrave::base::mpe::timestamp_t actual_timestamp,
+                                    const engrave::base::mpe::duration_t actual_duration,
+                                    const engrave::base::mpe::dynamic_level_t actual_dynamic_level, const PlaybackContextPtr playback_ctx,
+                                    const engrave::base::mpe::ArticulationsProfilePtr profile, engrave::base::mpe::TrackEvents &track,
+                                    engrave::base::mpe::FreezeProgress &progress) const {
+    using namespace engrave::base;
+    using namespace engrave::base::mpe;
 
     if (item->is_chord()) {
         const Chord *chord = to_chord(item);
@@ -101,10 +107,11 @@ void PlaybackEventsRenderer::render(const EngravingItem *item, const muse::mpe::
 }
 
 void PlaybackEventsRenderer::render_chord_symbol(const Harmony *chord_symbol, const int ticks_position_offset,
-                                                 const muse::mpe::ArticulationsProfilePtr profile, const PlaybackContextPtr playback_ctx,
-                                                 muse::mpe::TrackEvents &track, muse::mpe::FreezeProgress &progress) const {
-    using namespace muse;
-    using namespace muse::mpe;
+                                                 const engrave::base::mpe::ArticulationsProfilePtr profile,
+                                                 const PlaybackContextPtr playback_ctx, engrave::base::mpe::TrackEvents &track,
+                                                 engrave::base::mpe::FreezeProgress &progress) const {
+    using namespace engrave::base;
+    using namespace engrave::base::mpe;
 
     if (!chord_symbol->is_realizable()) {
         return;
@@ -148,10 +155,10 @@ void PlaybackEventsRenderer::render_chord_symbol(const Harmony *chord_symbol, co
 }
 
 void PlaybackEventsRenderer::render_metronome(const Score *score, const Measure *measure, const int ticks_position_offset,
-                                              const muse::mpe::ArticulationsProfilePtr profile, muse::mpe::TrackEvents &track,
-                                              muse::mpe::FreezeProgress &progress) const {
-    using namespace muse;
-    using namespace muse::mpe;
+                                              const engrave::base::mpe::ArticulationsProfilePtr profile,
+                                              engrave::base::mpe::TrackEvents &track, engrave::base::mpe::FreezeProgress &progress) const {
+    using namespace engrave::base;
+    using namespace engrave::base::mpe;
 
     IF_ASSERT_FAILED(score) { return; }
 
@@ -185,14 +192,15 @@ void PlaybackEventsRenderer::render_metronome(const Score *score, const Measure 
 }
 
 void PlaybackEventsRenderer::render_note_events(const Chord *chord, const int tick_position_offset,
-                                                const muse::mpe::ArticulationsProfilePtr profile, const PlaybackContextPtr playback_ctx,
-                                                muse::mpe::TrackEvents &track, muse::mpe::FreezeProgress &progress) const {
-    using namespace muse;
-    using namespace muse::mpe;
+                                                const engrave::base::mpe::ArticulationsProfilePtr profile,
+                                                const PlaybackContextPtr playback_ctx, engrave::base::mpe::TrackEvents &track,
+                                                engrave::base::mpe::FreezeProgress &progress) const {
+    using namespace engrave::base;
+    using namespace engrave::base::mpe;
 
     IF_ASSERT_FAILED(chord) { return; }
 
-    RenderingContext ctx = engraving::build_rendering_ctx(chord, tick_position_offset, profile, playback_ctx);
+    RenderingContext ctx = engrave::score::build_rendering_ctx(chord, tick_position_offset, profile, playback_ctx);
 
     if (!ChordFilter::is_item_playable(chord, ctx)) {
         return;
@@ -202,9 +210,6 @@ void PlaybackEventsRenderer::render_note_events(const Chord *chord, const int ti
 
     ChordArticulationsRenderer::render(chord, ArticulationType::LAST, ctx, NoteEmitter{track, ctx.nominal_timestamp, progress});
 }
-
-using namespace muse;
-using namespace muse::mpe;
 
 void PlaybackEventsRenderer::render_fixed_note_event(const Note *note, const mpe::timestamp_t actual_timestamp,
                                                      const mpe::duration_t actual_duration, const mpe::dynamic_level_t actual_dynamic_level,
@@ -246,4 +251,4 @@ void PlaybackEventsRenderer::render_fixed_note_event(const Note *note, const mpe
     emitter.emit(NominalNoteCtx{note, ctx});
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

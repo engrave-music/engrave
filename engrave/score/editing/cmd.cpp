@@ -39,10 +39,10 @@ import engrave.engraving.rw;
  Handling of several GUI commands.
 */
 
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 void CmdState::reset() {
     changes.clear();
     mutation_count = 0;
@@ -54,8 +54,8 @@ void CmdState::reset() {
     start_tick_ = Fraction(-1, 1);
     end_tick_ = Fraction(-1, 1);
 
-    start_staff_ = muse::nidx;
-    end_staff_ = muse::nidx;
+    start_staff_ = engrave::base::nidx;
+    end_staff_ = engrave::base::nidx;
     el_ = nullptr;
     one_element_ = true;
     mb_ = nullptr;
@@ -78,14 +78,14 @@ void CmdState::set_tick(const Fraction &t) {
 }
 
 void CmdState::set_staff(staff_idx_t st) {
-    if (locked_ || st == muse::nidx) {
+    if (locked_ || st == engrave::base::nidx) {
         return;
     }
 
-    if (start_staff_ == muse::nidx || st < start_staff_) {
+    if (start_staff_ == engrave::base::nidx || st < start_staff_) {
         start_staff_ = st;
     }
-    if (end_staff_ == muse::nidx || st > end_staff_) {
+    if (end_staff_ == engrave::base::nidx || st > end_staff_) {
         end_staff_ = st;
     }
 }
@@ -173,7 +173,7 @@ void MasterScore::update(bool reset_cmd_state, NormalizeMode mode) {
 //    from previous cr (or beginning of measure) to next cr (or end of measure)
 
 void Score::expand_voice(Segment *s, track_idx_t track) {
-    if (!s || track == muse::nidx) {
+    if (!s || track == engrave::base::nidx) {
         LOGD("expand voice: no segment or invalid track");
         return;
     }
@@ -449,7 +449,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
     bool lyrics_preserved = false;
 
     for (;;) {
-        if (track % ::mu::engraving::voices) {
+        if (track % ::engrave::score::voices) {
             expand_voice(segment, track);
         }
         if (target_is_rest && !cr->is_rest()) {
@@ -569,7 +569,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
         // if the cr was too big for the tuplet, get the next tuplet so we can spill into that one
         tuplet = cr && cr->tuplet() ? cr->tuplet() : nullptr;
         if (!cr) {
-            if (track % ::mu::engraving::voices) {
+            if (track % ::engrave::score::voices) {
                 cr = add_rest(segment, track, TDuration(DurationType::V_MEASURE), 0);
             } else {
                 LOGD("no rest in voice 0");
@@ -1018,4 +1018,4 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
     connect_ties();
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -35,12 +35,11 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu;
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 namespace {
 constexpr int gpx_max_depth = 4;
 constexpr int gpx_max_file_bytes = 64 * 1024 * 1024;
@@ -401,7 +400,7 @@ loia::Expected<void, loia::String> GuitarPro6::read_gpx(loia::Vec<loia::u8> *buf
     if (!buffer || buffer->size() < sizeof(int)) {
         return loia::Unexpected(loia::String("Unexpected end of Guitar Pro data"));
     }
-    if (depth >= ::mu::iex::guitarpro::gpx_max_depth) {
+    if (depth >= ::engrave::io::guitarpro::gpx_max_depth) {
         return loia::Unexpected(loia::String("Guitar Pro data is nested too deeply"));
     }
 
@@ -417,7 +416,7 @@ loia::Expected<void, loia::String> GuitarPro6::read_gpx(loia::Vec<loia::u8> *buf
             return loia::Unexpected(loia::String("Unexpected end of compressed Guitar Pro data"));
         }
         LOIA_TRY_LET(const int length, read_integer(buffer, position / bits_in_byte));
-        if (length <= 0 || length > ::mu::iex::guitarpro::gpx_max_decompressed_bytes) {
+        if (length <= 0 || length > ::engrave::io::guitarpro::gpx_max_decompressed_bytes) {
             return loia::Unexpected(loia::String("Invalid compressed Guitar Pro data length"));
         }
 
@@ -454,7 +453,7 @@ loia::Expected<void, loia::String> GuitarPro6::read_gpx(loia::Vec<loia::u8> *buf
                 if (*offs < 0 || *offs > static_cast<int>(bcfs_buffer.size()) || (*size > 0 && *offs == 0)) {
                     return loia::Unexpected(loia::String("Invalid back-reference in compressed Guitar Pro data"));
                 }
-                if (bcfs_buffer.size() + static_cast<loia::usize>(*size) > ::mu::iex::guitarpro::gpx_max_decompressed_bytes) {
+                if (bcfs_buffer.size() + static_cast<loia::usize>(*size) > ::engrave::io::guitarpro::gpx_max_decompressed_bytes) {
                     return loia::Unexpected(loia::String("Decompressed Guitar Pro data is too large"));
                 }
                 // A back-reference may overlap what it writes (size > offs): the
@@ -471,7 +470,8 @@ loia::Expected<void, loia::String> GuitarPro6::read_gpx(loia::Vec<loia::u8> *buf
                     if (read_error_) return loia::Unexpected(*read_error_);
                     break;
                 }
-                if (*size < 0 || bcfs_buffer.size() + static_cast<loia::usize>(*size) > ::mu::iex::guitarpro::gpx_max_decompressed_bytes) {
+                if (*size < 0 ||
+                    bcfs_buffer.size() + static_cast<loia::usize>(*size) > ::engrave::io::guitarpro::gpx_max_decompressed_bytes) {
                     return loia::Unexpected(loia::String("Decompressed Guitar Pro data is too large"));
                 }
                 for (int i = 0; i < *size; i++) {
@@ -515,13 +515,13 @@ loia::Expected<void, loia::String> GuitarPro6::read_gpx(loia::Vec<loia::u8> *buf
                     }
                     LOIA_TRY_LET(auto chunk, get_bytes(buffer, block * static_cast<int>(sector_size), static_cast<int>(sector_size)));
                     file_bytes.append_range(chunk);
-                    if (file_bytes.size() > static_cast<loia::usize>(::mu::iex::guitarpro::gpx_max_file_bytes)) {
+                    if (file_bytes.size() > static_cast<loia::usize>(::engrave::io::guitarpro::gpx_max_file_bytes)) {
                         return loia::Unexpected(loia::String("Guitar Pro file is too large"));
                     }
                 }
                 // get file information and read the file
                 LOIA_TRY_LET(const int file_size, read_integer(buffer, index_file_size));
-                if (file_size < 0 || file_size > ::mu::iex::guitarpro::gpx_max_file_bytes) {
+                if (file_size < 0 || file_size > ::engrave::io::guitarpro::gpx_max_file_bytes) {
                     return loia::Unexpected(loia::String("Invalid Guitar Pro file size"));
                 }
                 if (file_bytes.size() >= static_cast<loia::usize>(file_size)) {
@@ -560,4 +560,4 @@ bool GuitarPro6::read(IODevice *io) {
 
     return gpif_read_ && !read_error_;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

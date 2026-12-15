@@ -45,9 +45,7 @@ import :staff;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   NoteGroup
 //---------------------------------------------------------
@@ -217,7 +215,7 @@ BeamMode Groups::actual_beam_mode(const ChordRest *cr, const ChordRest *prev) {
                     continue;
                 }
                 int beat = (mcr->rtick() * stretch).ticks() / Constants::division;
-                if (muse::contains(beat_subdivision, beat)) {
+                if (engrave::base::contains(beat_subdivision, beat)) {
                     beat_subdivision[beat] = loia::min(beat_subdivision[beat], mcr->duration_type());
                 } else {
                     beat_subdivision[beat] = mcr->duration_type();
@@ -405,4 +403,4 @@ void Groups::dump(const char *m) const {
         LOGD("  group tick %d action 0x%02x", n.pos * 60, n.action);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

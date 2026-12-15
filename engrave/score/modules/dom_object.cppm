@@ -38,7 +38,7 @@ import :infra_id;
 import :infra_geom;
 import :infra_pool;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct CheckpointCopyTag {};
 
@@ -776,9 +776,9 @@ template <typename T>
 T *DummyParentOr<ParentTypes...>::as() const {
     return parent_ && !parent_->is_type(ElementType::DUMMY) ? static_cast<T *>(parent_) : nullptr;
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //! The parent an object has while it is not attached to anything. It is not part of
 //! the score and nothing is laid out in it - it is not even an item; it only keeps
@@ -808,13 +808,13 @@ private:
 
     loia::Vec<ObjectId> owned_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving::rendering::score {
+export namespace engrave::score::rendering::score {
 struct LayoutDataStore;
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 template <typename T>
 inline void dump(const ld_field<T> &f, loia::String &out) {
@@ -858,7 +858,7 @@ enum class ElementFlag {
     LAYOUT_COPY = 0x20000000,
 };
 
-typedef muse::Flags<ElementFlag> ElementFlags;
+typedef engrave::base::Flags<ElementFlag> ElementFlags;
 DECLARE_OPERATORS_FOR_FLAGS(ElementFlags)
 
 enum class KerningType : unsigned char {
@@ -1324,7 +1324,7 @@ public:
     void set_voice(voice_idx_t v);
     Staff *staff() const noexcept;
 
-    inline bool has_staff() const noexcept { return track_ != muse::nidx; }
+    inline bool has_staff() const noexcept { return track_ != engrave::base::nidx; }
 
     const StaffType *staff_type() const;
     bool on_tab_staff() const;
@@ -1429,9 +1429,9 @@ public:
 
     bool custom(Pid) const;
 
-    void draw_symbol(SymId id, muse::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;
-    void draw_symbols(const SymIdList &, muse::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;
-    void draw_symbols(const SymIdList &, muse::draw::Painter *p, const PointF &o, const SizeF &scale) const;
+    void draw_symbol(SymId id, engrave::base::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;
+    void draw_symbols(const SymIdList &, engrave::base::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;
+    void draw_symbols(const SymIdList &, engrave::base::draw::Painter *p, const PointF &o, const SizeF &scale) const;
     double sym_height(SymId id) const;
     double sym_width(SymId id) const;
     double sym_width(const SymIdList &) const;
@@ -1601,7 +1601,7 @@ private:
     mutable ElementFlags flags_;
 
 protected:
-    track_idx_t track_ = muse::nidx; // staffIdx * VOICES + voice
+    track_idx_t track_ = engrave::base::nidx; // staffIdx * VOICES + voice
 
     static bool element_applies_to_track(const track_idx_t element_track, const track_idx_t ref_track,
                                          const VoiceAssignment voice_assignment, const Part *part);
@@ -1667,20 +1667,20 @@ public:
 };
 
 extern bool element_less_than(const EngravingItem *const, const EngravingItem *const);
-} // namespace mu::engraving
+} // namespace engrave::score
 
 export namespace loia {
 template <>
-struct Hash<mu::engraving::SnapNode> {
+struct Hash<engrave::score::SnapNode> {
     using is_avalanching = void;
 
-    [[nodiscard]] inline u64 operator()(const mu::engraving::SnapNode &node) const noexcept {
+    [[nodiscard]] inline u64 operator()(const engrave::score::SnapNode &node) const noexcept {
         return hash_combine(hash_u64(reinterpret_cast<uptr>(node.item)), hash_u64(node.seg_idx));
     }
 };
 } // namespace loia
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //! Retained as the RootItem type in the public property catalogue.
 struct RootItem : EngravingItem {
@@ -1691,14 +1691,14 @@ public:
 
     inline bool set_property_impl(Pid, const PropertyValue &) { return false; }
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct ScoreChanges {
     int tick_from = -1;
     int tick_to = -1;
-    staff_idx_t staff_idx_from = muse::nidx;
-    staff_idx_t staff_idx_to = muse::nidx;
+    staff_idx_t staff_idx_from = engrave::base::nidx;
+    staff_idx_t staff_idx_to = engrave::base::nidx;
 
     bool is_text_editing = false;
 
@@ -1708,7 +1708,7 @@ struct ScoreChanges {
 
     inline bool is_valid_boundary() const {
         bool tick_range_valid = (tick_from != -1 && tick_to != -1);
-        bool staff_range_valid = (staff_idx_from != muse::nidx && staff_idx_to != muse::nidx);
+        bool staff_range_valid = (staff_idx_from != engrave::base::nidx && staff_idx_to != engrave::base::nidx);
 
         return tick_range_valid && staff_range_valid;
     }
@@ -1781,8 +1781,8 @@ private:
     UpdateMode update_mode_ = UpdateMode::DO_NOTHING;
     Fraction start_tick_{-1, 1}; // start tick for mode LayoutTick
     Fraction end_tick_{-1, 1};   // end tick for mode LayoutTick
-    staff_idx_t start_staff_ = muse::nidx;
-    staff_idx_t end_staff_ = muse::nidx;
+    staff_idx_t start_staff_ = engrave::base::nidx;
+    staff_idx_t end_staff_ = engrave::base::nidx;
     const EngravingItem *el_ = nullptr;
     const MeasureBase *mb_ = nullptr;
     bool one_element_ = true;
@@ -1791,4 +1791,4 @@ private:
 
     bool locked_ = false;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -29,7 +29,7 @@ import :score;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct MutationDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -310,4 +310,4 @@ void MutationDispatch::set_color(EngravingItem &item, const Color &c) {
     Impl::table[static_cast<unsigned char>(item.type())].set_color(item, c);
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

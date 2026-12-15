@@ -33,9 +33,9 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiTuplet {
+namespace engrave::io::midi { namespace MidiTuplet {
 void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const ReducedFraction &len, DurationElement *el,
                            MidiTimeline<TupletData> &tuplets) {
     const auto found_tuplets = find_tuplets_for_time_range(voice, on_time, len, tuplets, true);
@@ -55,7 +55,7 @@ void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const Redu
 
 void create_tuplet_notes(Staff *staff, const MidiTimeline<TupletData> &tuplets) {
     Score *score = staff->score();
-    const track_idx_t track = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t track = staff->idx() * ::engrave::score::voices;
 
     for (const auto entry : tuplets.entries()) {
         const auto &tuplet_data = entry.event;
@@ -90,9 +90,9 @@ static void print_invalid_tuplet_location(int measure_index, staff_idx_t staff_i
 }
 
 bool have_tuplets_enough_elements(const Staff *staff) {
-    const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t strack = staff->idx() * ::engrave::score::voices;
 
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         for (Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
             if (seg->segment_type() == SegmentType::CHORD_REST) {
                 const ChordRest *cr = to_chord_rest(seg->element(strack + voice));
@@ -124,4 +124,4 @@ bool have_tuplets_enough_elements(const Staff *staff) {
 }
 
 #endif
-}} // namespace mu::iex::midi::MidiTuplet
+}} // namespace engrave::io::midi::MidiTuplet

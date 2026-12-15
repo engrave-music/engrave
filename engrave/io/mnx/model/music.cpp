@@ -5,7 +5,7 @@ import loia;
 
 #include "../thirdparty/music_theory/music_theory.hpp"
 
-namespace mu::iex::mnxio::model {
+namespace engrave::io::mnx::model {
 
 namespace {
 
@@ -139,4 +139,4 @@ SpelledPitch written_pitch(const Note &note, const loia::Optional<PartTransposit
     return {from_theory(music_theory::noteNames[name]), octaves + 4, transposer.alteration()};
 }
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

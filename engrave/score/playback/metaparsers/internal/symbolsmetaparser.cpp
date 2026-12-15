@@ -33,8 +33,8 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
+using namespace engrave::score;
+using namespace engrave::base;
 
 static mpe::ArticulationType text_type_to_articulation_type(ArticulationTextType text_type) {
     switch (text_type) {

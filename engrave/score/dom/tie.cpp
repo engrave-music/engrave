@@ -31,10 +31,9 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 double Tie::min_shoulder_height() const { return style().style_absolute(Sid::TIE_MIN_SHOULDER_HEIGHT); }
 
 double Tie::max_shoulder_height() const { return style().style_absolute(Sid::TIE_MAX_SHOULDER_HEIGHT); }
@@ -379,4 +378,4 @@ void Tie::update_start_tie_on_removal() {
 }
 
 Tie *Tie::start_tie() const { return start_tie_jump_points() ? start_tie_jump_points()->start_tie() : nullptr; }
-} // namespace mu::engraving
+} // namespace engrave::score

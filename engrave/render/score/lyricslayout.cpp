@@ -34,9 +34,8 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
     if (!item->ownership_parent()) { // palette & clone trick
@@ -64,8 +63,8 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
     if (ctx.conf().style_b(Sid::LYRICS_ALIGN_VERSE_NUMBER)) {
         loia::usize leading_idx = 0;
         for (loia::usize pos = 0; pos < text.size();) {
-            const auto step = muse::text_ops::decode_at(text, pos);
-            if (muse::text_ops::is_unicode_letter(step.cp)) {
+            const auto step = engrave::base::text_ops::decode_at(text, pos);
+            if (engrave::base::text_ops::is_unicode_letter(step.cp)) {
                 leading_idx = step.pos;
                 break;
             }
@@ -73,13 +72,13 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
         }
 
         if (leading_idx != 0) {
-            leading = muse::text_ops::mid(text, 0, leading_idx);
+            leading = engrave::base::text_ops::mid(text, 0, leading_idx);
         }
 
         loia::usize trailing_end = text.size();
         for (loia::usize end = text.size(); end > 0;) {
-            const auto step = muse::text_ops::decode_before(text, end);
-            if (muse::text_ops::is_unicode_letter(step.cp)) {
+            const auto step = engrave::base::text_ops::decode_before(text, end);
+            if (engrave::base::text_ops::is_unicode_letter(step.cp)) {
                 trailing_end = step.pos + step.len;
                 break;
             }
@@ -87,10 +86,10 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
         }
 
         if (trailing_end < text.size()) {
-            trailing = muse::text_ops::mid(text, trailing_end);
+            trailing = engrave::base::text_ops::mid(text, trailing_end);
         }
 
-        if (!leading.empty() && muse::text_ops::is_unicode_digit(muse::text_ops::first_codepoint(leading))) {
+        if (!leading.empty() && engrave::base::text_ops::is_unicode_digit(engrave::base::text_ops::first_codepoint(leading))) {
             has_number = true;
         }
     }
@@ -137,8 +136,9 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
         if (!ldata->blocks.empty() && (!leading.empty() || !trailing.empty())) {
             const TextBlock &tb = ldata->blocks[0];
 
-            const double leading_width = tb.xpos(muse::text_ops::codepoint_count(leading), item) - tb.bounding_rect().x();
-            const loia::usize trailing_pos = muse::text_ops::codepoint_count(text) - muse::text_ops::codepoint_count(trailing);
+            const double leading_width = tb.xpos(engrave::base::text_ops::codepoint_count(leading), item) - tb.bounding_rect().x();
+            const loia::usize trailing_pos =
+                engrave::base::text_ops::codepoint_count(text) - engrave::base::text_ops::codepoint_count(trailing);
             const double trailing_width = tb.bounding_rect().right() - tb.xpos(trailing_pos, item);
 
             left_adjust = leading_width;
@@ -387,7 +387,7 @@ static Fraction lyrics_line_duration(const Lyrics &item) {
     end = last_chord->rendered_next_cr(item.track(), false);
     if (!end || end->tick() > chord->end_tick()) {
         end = last_chord;
-        while (end && end->tick() < chord->end_tick()) end = end->rendered_next_cr(muse::nidx, true);
+        while (end && end->tick() < chord->end_tick()) end = end->rendered_next_cr(engrave::base::nidx, true);
     }
     return (end ? end->tick() : item.score()->end_tick()) - start->tick();
 }
@@ -453,8 +453,8 @@ void LyricsLayout::compute_vertical_positions(staff_idx_t staff_idx, System *sys
 
 void LyricsLayout::collect_lyrics_verses(staff_idx_t staff_idx, System *system, LyricsVersesMap &lyrics_verses_above,
                                          LyricsVersesMap &lyrics_verses_below) {
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
 
     for (MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
@@ -487,7 +487,7 @@ void LyricsLayout::collect_lyrics_verses(staff_idx_t staff_idx, System *system, 
         }
         LyricsLine *lyrics_line = to_lyrics_line(ref.spanner);
         const LyricsLineSegmentData *seg = lyrics_line->lyrics_segment_at(ref.seg_idx);
-        if (!seg || seg->system != system || seg->staff_idx() != staff_idx || muse::real_is_null(seg->pos2().x())) {
+        if (!seg || seg->system != system || seg->staff_idx() != staff_idx || engrave::base::real_is_null(seg->pos2().x())) {
             continue;
         }
         int verse = lyrics_line->verse();

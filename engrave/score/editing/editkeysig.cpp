@@ -31,9 +31,9 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-void mu::engraving::apply_change_key_sig(KeySig *keysig, KeySigEvent ks, bool show_courtesy, bool evt_in_staff) {
+void engrave::score::apply_change_key_sig(KeySig *keysig, KeySigEvent ks, bool show_courtesy, bool evt_in_staff) {
     Segment *segment = keysig->segment();
     Fraction tick = segment->tick();
     Staff *staff = keysig->staff();
@@ -90,7 +90,7 @@ void EditKeySig::change_key_sig(Score *score, Staff *ostaff, const Fraction &tic
         Segment *s = measure->ensure_segment(SegmentType::KEY_SIG, tick);
 
         staff_idx_t staff_idx = staff->idx();
-        track_idx_t track = staff_idx * ::mu::engraving::voices;
+        track_idx_t track = staff_idx * ::engrave::score::voices;
         KeySig *ks = to_key_sig(s->element(track));
 
         Interval interval = staff->part()->instrument(tick)->transpose();

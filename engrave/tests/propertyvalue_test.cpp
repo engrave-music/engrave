@@ -11,7 +11,7 @@ import engrave.engraving.dom;
 import engrave.engraving.rw;
 import engrave.iex.musicxml;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 TEST("PropertyValue/ConversionsAndEquality") {
     CHECK(!PropertyValue{}.is_valid());
@@ -142,7 +142,7 @@ TEST("TextBlockFragments/NothrowMoveAndMultiFragmentEditing") {
 }
 
 namespace {
-namespace mx = mu::iex::musicxml;
+namespace mx = engrave::io::musicxml;
 
 template <loia::usize N>
 loia::String utf16_bytes(const char16_t (&units)[N], bool little_endian, bool bom = false) {
@@ -175,7 +175,7 @@ TEST("Utf8Text/XmlReaderDecodesUtf16LeAndBe") {
         for (const bool bom : {false, true}) {
             INFO("{}", loia::format("little_endian={} bom={}", little_endian, bom).c_str());
             const loia::String bytes = utf16_bytes(document, little_endian, bom);
-            muse::XmlStreamReader reader(view_of(bytes));
+            engrave::base::XmlStreamReader reader(view_of(bytes));
             REQUIRE(reader.read_next_start_element(), "{}", reader.error_string().c_str());
             CHECK(reader.name() == "r");
             CHECK(reader.attribute("a") == "日\u266D\U0001D11E");
@@ -183,7 +183,7 @@ TEST("Utf8Text/XmlReaderDecodesUtf16LeAndBe") {
             CHECK(!reader.is_error());
 
             const loia::String broken_bytes = utf16_bytes(broken, little_endian, bom);
-            muse::XmlStreamReader broken_reader(view_of(broken_bytes));
+            engrave::base::XmlStreamReader broken_reader(view_of(broken_bytes));
             REQUIRE(broken_reader.read_next_start_element());
             CHECK(broken_reader.read_text() == "a\uFFFDb");
         }
@@ -191,7 +191,7 @@ TEST("Utf8Text/XmlReaderDecodesUtf16LeAndBe") {
 }
 
 TEST("Utf8Text/XmlWriterEscapesScalarsAndRepairsInvalidBytes") {
-    using muse::XmlStreamWriter;
+    using engrave::base::XmlStreamWriter;
     CHECK(XmlStreamWriter::escape_string("日<\U0001D11E>&\"é\u00A0") == "日&lt;\U0001D11E&gt;&amp;&quot;é\u00A0");
     CHECK(XmlStreamWriter::escape_string("日 <é", true) == "日 &lt;é");
     // One U+FFFD per maximal ill-formed subpart (Unicode 3.9, U+FFFD substitution).
@@ -202,7 +202,7 @@ TEST("Utf8Text/XmlWriterEscapesScalarsAndRepairsInvalidBytes") {
     CHECK(XmlStreamWriter::escape_string("\xF4\x90\x80\x80") == "\uFFFD\uFFFD\uFFFD\uFFFD");
 
     loia::Vec<loia::u8> out;
-    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &out);
+    auto buffer = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &out);
     {
         XmlStreamWriter xml(&buffer);
         xml.element("t", {{"a", loia::String("日\"\U0001D11E")}}, loia::String("<é\xFF>"));
@@ -214,7 +214,7 @@ TEST("XmlWriter/BoolPropertiesWriteZeroOrOne") {
     // A BOOL property is written as 0 or 1 from its bool value; every producer stores a bool
     // (the old BOOL-holding-INT fallback is gone), and a value equal to the default is skipped.
     loia::Vec<loia::u8> out;
-    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &out);
+    auto buffer = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &out);
     {
         XmlWriter xml(&buffer);
         xml.tag_property(Pid::VISIBLE, PropertyValue(false), PropertyValue(true));
@@ -395,9 +395,9 @@ TEST("Utf8Text/NashvilleFunction2TpcHandlesAsciiAndUnicodeAccidentals") {
         loia::usize idx = 99u;
         CHECK(function2_tpc(input, Key::C, idx) == c.expected_tpc);
         CHECK(idx == c.expected_idx);
-        const loia::String tail(muse::text_ops::mid(input, idx));
+        const loia::String tail(engrave::base::text_ops::mid(input, idx));
         CHECK(loia::utf8::is_valid(tail.view()));
-        CHECK(!muse::text_ops::contains_char(tail, muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
+        CHECK(!engrave::base::text_ops::contains_char(tail, engrave::base::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
         CHECK(tail == c.expected_tail);
     }
 }

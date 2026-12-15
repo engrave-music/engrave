@@ -7,15 +7,15 @@
 // Zero-include companion macro header for `engrave.engraving.*` modules.
 // Include inside `module;` GMF (or before `import engrave.engraving.*;`).
 
-#define DECLARE_CLASSOF(Type)                                                                                \
-public:                                                                                                      \
-    constexpr ::mu::engraving::ElementType declared_item_type() const noexcept { return Type; }              \
-    static constexpr bool classof(const ::mu::engraving::ElementType type) noexcept { return type == Type; } \
-    static inline bool classof(const ::mu::engraving::EngravingObject *item) noexcept { return item->type() == Type; }
+#define DECLARE_CLASSOF(Type)                                                                                 \
+public:                                                                                                       \
+    constexpr ::engrave::score::ElementType declared_item_type() const noexcept { return Type; }              \
+    static constexpr bool classof(const ::engrave::score::ElementType type) noexcept { return type == Type; } \
+    static inline bool classof(const ::engrave::score::EngravingObject *item) noexcept { return item->type() == Type; }
 
-#define DECLARE_LAYOUTDATA_METHODS(Class)                                                                                              \
-    inline const LayoutData *ldata() const { return static_cast<const Class::LayoutData *>(::mu::engraving::EngravingItem::ldata()); } \
-    inline LayoutData *mutldata() { return static_cast<Class::LayoutData *>(::mu::engraving::EngravingItem::mutldata()); }
+#define DECLARE_LAYOUTDATA_METHODS(Class)                                                                                               \
+    inline const LayoutData *ldata() const { return static_cast<const Class::LayoutData *>(::engrave::score::EngravingItem::ldata()); } \
+    inline LayoutData *mutldata() { return static_cast<Class::LayoutData *>(::engrave::score::EngravingItem::mutldata()); }
 
 #define M_PROPERTY(a, b, c)                          \
     a b##_value{};                                   \
@@ -46,6 +46,6 @@ private:
 #define LAYOUT_CALL_BEGIN(name, info)
 #define LAYOUT_CALL_END()
 #define LAYOUT_CALL() \
-    if (0) ::muse::logger::Stream()
+    if (0) ::engrave::base::logger::Stream()
 #define LAYOUT_ITEM_INFO(item) ""
 #define LAYOUT_CALL_PRINT()

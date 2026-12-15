@@ -5,11 +5,11 @@ import muse.mpe;
 import engrave.test_playback;
 
 int main() {
-    using namespace muse::mpe;
+    using namespace engrave::base::mpe;
     TrackEvents track;
     auto dump_note = [](const TrackEvents &events, const NoteRecord &note, const ArticulationMap &articulations) {
         loia::StrBuf out;
-        music::test::LegacyDump{out}.note(events, note, articulations);
+        engrave::runtime::test::LegacyDump{out}.note(events, note, articulations);
         return out.take();
     };
     FreezeProgress progress{.dump_note = dump_note};
@@ -24,7 +24,7 @@ int main() {
     emit_empty_group(track, 17, progress);
 
     loia::StrBuf out;
-    music::test::FlatDump{out}.track(1, loia::String("test"), track);
+    engrave::runtime::test::FlatDump{out}.track(1, loia::String("test"), track);
     const auto value = out.view();
     if (!value.contains("groups 2\ngroup 17 0\ngroup 18 4\nevent 2\ntext 0 0 3:0061000a0062\nevent 3\npreset 0 0:\n"
                         "event 4\ntext 0 0 0:\nevent 1\narrangement 20 20 1000 1000 0 0 f64:4000000000000000\n"

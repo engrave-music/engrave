@@ -13,7 +13,7 @@ import engrave.internal;
 import engrave.test_core;
 
 using namespace handles_test;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 
@@ -294,7 +294,7 @@ TEST("Jianpu/LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads") {
 
     const StaffType *type = master.staff(0)->staff_type(Fraction(0, 1));
     CHECK(type->group() == StaffGroup::JIANPU);
-    CHECK(type->jianpu_font().family() == muse::draw::Font::FontFamily("FreeSans"));
+    CHECK(type->jianpu_font().family() == engrave::base::draw::Font::FontFamily("FreeSans"));
     CHECK(type->jianpu_box_h() > 0.0);
 
     int chords = 0, rests = 0, lined = 0, dotted = 0, beamed = 0;
@@ -308,7 +308,7 @@ TEST("Jianpu/LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads") {
                 CHECK_NEAR(r->ldata()->bbox().height(), type->jianpu_box_h() * r->mag_s(), 1e-9);
                 const loia::usize lines = r->duration_type().type() == DurationType::V_HALF ? 1 : 0;
                 REQUIRE(r->jianpu_duration_lines().size() == lines);
-                const double zero_width = muse::draw::FontMetrics(type->jianpu_font()).width(loia::String("0"));
+                const double zero_width = engrave::base::draw::FontMetrics(type->jianpu_font()).width(loia::String("0"));
                 CHECK_NEAR(r->ldata()->jianpu_digit_box.width(), zero_width, 1e-9);
                 for (const ChordRest::JianpuDurationLineData &line : r->jianpu_duration_lines()) {
                     ++lined;
@@ -467,7 +467,7 @@ TEST("Jianpu/RenderingLeavesTheSourceHandlesAndQueriesUntouched") {
     expect_no_layout(master);
     const auto cold_native = native_captures(**document);
     const auto cold_source = source_native(master);
-    const auto cold_semantic = music::dump_json(music::semantic_dump(&master));
+    const auto cold_semantic = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master));
     const auto cold_objects = engrave::document_objects(master);
     const auto cold_handles = master.eid_register()->size();
     const auto cold_outline = (*document)->outline();
@@ -492,7 +492,7 @@ TEST("Jianpu/RenderingLeavesTheSourceHandlesAndQueriesUntouched") {
         CHECK(engrave::document_objects(master) == cold_objects);
         CHECK(master.eid_register()->size() == cold_handles);
         CHECK(source_native(master) == cold_source);
-        CHECK(music::dump_json(music::semantic_dump(&master)) == cold_semantic);
+        CHECK(engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master)) == cold_semantic);
         CHECK(native_captures(**document) == cold_native);
 
         master.layout_data_store()->clear();
@@ -512,12 +512,12 @@ TEST("Jianpu/SvgDrawsTheFreeSansDigitsAndRests") {
     auto document = open_path(jianpu_fixture());
     REQUIRE(document);
     const auto &fonts = engrave::DocAccess::context(**document).fonts_database();
-    CHECK(fonts.actual_font(muse::draw::FontDataKey("FreeSans"), muse::draw::Font::Type::TABLATURE).family() ==
-          muse::draw::Font::FontFamily("FreeSans"));
+    CHECK(fonts.actual_font(engrave::base::draw::FontDataKey("FreeSans"), engrave::base::draw::Font::Type::TABLATURE).family() ==
+          engrave::base::draw::Font::FontFamily("FreeSans"));
     const auto *type = master_of(**document).staff(0)->staff_type(Fraction(0, 1));
-    muse::draw::Font serif(type->jianpu_font());
-    serif.set_family("FreeSerif", muse::draw::Font::Type::TABLATURE);
-    CHECK(muse::draw::FontMetrics(serif).tight_bounding_rect("01234567").height() != type->jianpu_box_h());
+    engrave::base::draw::Font serif(type->jianpu_font());
+    serif.set_family("FreeSerif", engrave::base::draw::Font::Type::TABLATURE);
+    CHECK(engrave::base::draw::FontMetrics(serif).tight_bounding_rect("01234567").height() != type->jianpu_box_h());
 
     const auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
     REQUIRE(svg, "{}", svg.error().message.c_str());

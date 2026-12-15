@@ -7,10 +7,10 @@ import engrave.test_core;
 
 namespace engrave::harness { namespace {
 
-using mu::engraving::Chord;
-using mu::engraving::EngravingItem;
-using mu::engraving::EngravingObject;
-using mu::engraving::Note;
+using engrave::score::Chord;
+using engrave::score::EngravingItem;
+using engrave::score::EngravingObject;
+using engrave::score::Note;
 
 using Matcher = loia::UniqueFn<bool(const EngravingObject &) const>;
 
@@ -28,7 +28,7 @@ struct Removal {
 
 bool same(Fraction left, Fraction right) { return left.num * right.den == right.num * left.den; }
 
-SegmentAddress address_of(const mu::engraving::ChordRest &cr) {
+SegmentAddress address_of(const engrave::score::ChordRest &cr) {
     return {.measure = from_engine(cr.measure()->eid()),
             .staff = static_cast<loia::i32>(cr.staff_idx()),
             .voice = static_cast<loia::i32>(cr.voice()),
@@ -37,7 +37,7 @@ SegmentAddress address_of(const mu::engraving::ChordRest &cr) {
 }
 
 EngravingItem *item_at(Document &document, const SegmentAddress &address) {
-    return segment_of(document, address).element(mu::engraving::staff2track(address.staff, address.voice));
+    return segment_of(document, address).element(engrave::score::staff2track(address.staff, address.voice));
 }
 
 EngravingObject *find(Document &document, const Ref &ref) {
@@ -47,14 +47,14 @@ EngravingObject *find(Document &document, const Ref &ref) {
 }
 
 Fraction length_of(const EngravingItem &item) {
-    const mu::engraving::Fraction ticks = mu::engraving::to_chord_rest(&item)->ticks();
+    const engrave::score::Fraction ticks = engrave::score::to_chord_rest(&item)->ticks();
     return {ticks.numerator(), ticks.denominator()};
 }
 
 loia::Vec<int> pitches_of(const EngravingItem &item) {
     loia::Vec<int> pitches;
     if (!item.is_chord()) return pitches;
-    for (const Note *note : mu::engraving::to_chord(&item)->notes()) pitches.push_back(note->pitch());
+    for (const Note *note : engrave::score::to_chord(&item)->notes()) pitches.push_back(note->pitch());
     loia::sort(pitches.begin(), pitches.end());
     return pitches;
 }
@@ -99,7 +99,7 @@ OpCase pitch_case(loia::String name, loia::String fixture, int pitch, loia::Opti
         .make =
             [shared, match = loia::move(match), pitch, tpc](Document &document) {
                 shared->note = find_id(document, "Note", matcher_ref(match));
-                const Note &note = *mu::engraving::to_note(&element(document, shared->note));
+                const Note &note = *engrave::score::to_note(&element(document, shared->note));
                 shared->others = pitches_of(*note.chord());
                 loia::ignore = shared->others.erase_if([&note](int p) { return p == note.pitch(); });
                 return make_batch(SetPitch{shared->note, pitch, tpc});
@@ -108,7 +108,7 @@ OpCase pitch_case(loia::String name, loia::String fixture, int pitch, loia::Opti
             EngravingObject *object = find(document, shared->note);
             if (!object) return "the note is gone";
             if (!object->is_note()) return "the id no longer names a note";
-            Note &note = *mu::engraving::to_note(object);
+            Note &note = *engrave::score::to_note(object);
             if (note.pitch() != pitch) return loia::format("the pitch is {} and not {}", note.pitch(), pitch);
             if (note.tpc1() != (tpc ? *tpc : note.tpc1default(pitch))) return "the concert spelling is another one";
             if (note.staff()->transpose(note.chord()->tick()).is_zero() && note.tpc2() != note.tpc1())
@@ -118,7 +118,7 @@ OpCase pitch_case(loia::String name, loia::String fixture, int pitch, loia::Opti
                 if (!loia::contains(loia::Span<const int>(chord_pitches.data(), chord_pitches.size()), other))
                     return loia::format("the chord lost its pitch {}", other);
             for (const EngravingObject *linked : note.link_list())
-                if (linked != &note && linked->is_note() && mu::engraving::to_note(linked)->pitch() != pitch)
+                if (linked != &note && linked->is_note() && engrave::score::to_note(linked)->pitch() != pitch)
                     return "a linked note kept its pitch";
             return {};
         },
@@ -138,14 +138,14 @@ OpCase duration_case(loia::String name, loia::String fixture, loia::String type,
         .make =
             [shared, type, duration](Document &document) {
                 shared->chord_rest = find_id(document, type);
-                shared->at = address_of(*mu::engraving::to_chord_rest(&element(document, shared->chord_rest)));
+                shared->at = address_of(*engrave::score::to_chord_rest(&element(document, shared->chord_rest)));
                 return make_batch(SetDuration{shared->chord_rest, duration});
             },
         .expect = [shared, duration](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             EngravingObject *object = find(document, shared->chord_rest);
             if (!object) return "the chord or rest is gone";
             if (item_at(document, shared->at) != object) return "the segment holds another element";
-            return same(length_of(*mu::engraving::to_engraving_item(object)), duration) ? loia::String{} : "it has another length";
+            return same(length_of(*engrave::score::to_engraving_item(object)), duration) ? loia::String{} : "it has another length";
         },
     };
 }
@@ -164,12 +164,12 @@ OpCase remove_case(loia::String name, loia::String fixture, loia::String type, M
                 for (const EngravingObject *linked : object.link_list())
                     if (linked != &object && takes_id(*linked) && linked->eid().is_valid())
                         removal->linked.push_back(from_engine(linked->eid()));
-                if (object.is_engraving_item() && mu::engraving::to_engraving_item(&object)->is_chord_rest()) {
-                    EngravingItem &item = *mu::engraving::to_engraving_item(&object);
-                    removal->at = address_of(*mu::engraving::to_chord_rest(&item));
+                if (object.is_engraving_item() && engrave::score::to_engraving_item(&object)->is_chord_rest()) {
+                    EngravingItem &item = *engrave::score::to_engraving_item(&object);
+                    removal->at = address_of(*engrave::score::to_chord_rest(&item));
                     removal->length = length_of(item);
                 } else if (object.is_note()) {
-                    Note &note = *mu::engraving::to_note(&object);
+                    Note &note = *engrave::score::to_note(&object);
                     removal->at = address_of(*note.chord());
                     removal->remaining = pitches_of(*note.chord());
                     loia::ignore = removal->remaining.erase_if([&note](int p) { return p == note.pitch(); });
@@ -210,7 +210,7 @@ const bool registered = register_cases({
                [](Document &document, const SegmentAddress &at) -> loia::String {
                    if (loia::String problem = expect_entered(document, at, {1, 4}, loia::Vec<int>::of(65)); !problem.empty())
                        return problem;
-                   const Note &note = *mu::engraving::to_chord(item_at(document, at))->notes().front();
+                   const Note &note = *engrave::score::to_chord(item_at(document, at))->notes().front();
                    if (!note.tie_for()) return "the tie to the next bar is missing";
                    const Note *next = note.tie_for()->end_note();
                    if (!next || next->pitch() != 65) return "the tie ends on another pitch";
@@ -219,7 +219,7 @@ const bool registered = register_cases({
 
     pitch_case("SetPitch with a spelling", "chordline_path.mscx", 63, 11),
     pitch_case("SetPitch note of a chord", "layout_elements.mscx", 53, loia::nullopt,
-               [](const EngravingObject &object) { return mu::engraving::to_note(&object)->pitch() == 52; }),
+               [](const EngravingObject &object) { return engrave::score::to_note(&object)->pitch() == 52; }),
     pitch_case("SetPitch linked part", "linked_parts.mscx", 74, loia::nullopt),
 
     duration_case("SetDuration shorter", "chordline_path.mscx", "Chord", {1, 8}),
@@ -230,7 +230,7 @@ const bool registered = register_cases({
     remove_case(
         "Remove a note of a chord", "layout_elements.mscx", "Note",
         [](const EngravingObject &object) {
-            const Chord *chord = mu::engraving::to_note(&object)->chord();
+            const Chord *chord = engrave::score::to_note(&object)->chord();
             return chord && chord->notes().size() == 3;
         },
         expect_removed_note),

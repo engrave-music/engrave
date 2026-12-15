@@ -29,29 +29,30 @@ module engrave.iex.midi;
 import loia;
 import muse.global;
 import muse.mpe;
+import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.playback;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 namespace {
 
 constexpr int k_pitch_bend_center = 8192;
 constexpr int k_pitch_bend_max = 16383;
 constexpr double k_pitch_bend_range_rpn_semitones = 12.0;
 constexpr double k_pitch_bend_range_default_semitones = 2.0;
-constexpr muse::mpe::timestamp_t k_dynamic_step_us = 30000;
+constexpr engrave::base::mpe::timestamp_t k_dynamic_step_us = 30000;
 
 bool check_budget(loia::u64 bytes = 0) {
-    if (auto *budget = muse::io::active_write_budget) {
+    if (auto *budget = engrave::base::io::active_write_budget) {
         return bytes ? budget->charge(bytes) : budget->poll();
     }
     return true;
 }
 
-bool is_bend_articulation(muse::mpe::ArticulationType type) {
-    using AT = muse::mpe::ArticulationType;
+bool is_bend_articulation(engrave::base::mpe::ArticulationType type) {
+    using AT = engrave::base::mpe::ArticulationType;
     switch (type) {
         case AT::BRASS_BEND:
         case AT::MULTIBEND:
@@ -69,10 +70,10 @@ bool is_bend_articulation(muse::mpe::ArticulationType type) {
     }
 }
 
-int expression_level(muse::mpe::dynamic_level_t dynamic_level) {
-    using namespace muse::mpe;
-    static constexpr dynamic_level_t k_min_level = dynamic_level_from_type(muse::mpe::DynamicType::PPP);
-    static constexpr dynamic_level_t k_max_level = dynamic_level_from_type(muse::mpe::DynamicType::FFF);
+int expression_level(engrave::base::mpe::dynamic_level_t dynamic_level) {
+    using namespace engrave::base::mpe;
+    static constexpr dynamic_level_t k_min_level = dynamic_level_from_type(engrave::base::mpe::DynamicType::PPP);
+    static constexpr dynamic_level_t k_max_level = dynamic_level_from_type(engrave::base::mpe::DynamicType::FFF);
     static constexpr int k_min_volume = 16;
     static constexpr int k_max_volume = 127;
     static constexpr int k_volume_step = 16;
@@ -81,37 +82,37 @@ int expression_level(muse::mpe::dynamic_level_t dynamic_level) {
     if (dynamic_level >= k_max_level) return k_max_volume;
 
     float step_count = static_cast<float>(dynamic_level - k_min_level) / static_cast<float>(dynamic_level_step);
-    if (dynamic_level == dynamic_level_from_type(muse::mpe::DynamicType::NATURAL)) {
+    if (dynamic_level == dynamic_level_from_type(engrave::base::mpe::DynamicType::NATURAL)) {
         step_count -= 0.5f;
     }
     const int result = static_cast<int>(loia::lround(k_min_volume + step_count * k_volume_step));
     return loia::clamp(result, k_min_volume, k_max_volume);
 }
 
-int note_velocity(const muse::mpe::NoteRecord &note, loia::Span<const muse::mpe::CurvePoint> expression_curve,
+int note_velocity(const engrave::base::mpe::NoteRecord &note, loia::Span<const engrave::base::mpe::CurvePoint> expression_curve,
                   bool supports_single_note_dynamics) {
     if (note.velocity_override.has_value()) {
         return loia::clamp(static_cast<int>(loia::lround(*note.velocity_override * 127.0f)), 1, 127);
     }
     if (supports_single_note_dynamics) {
-        const float fraction = expression_curve.empty() ? 0.5f : muse::mpe::velocity_fraction(expression_curve);
+        const float fraction = expression_curve.empty() ? 0.5f : engrave::base::mpe::velocity_fraction(expression_curve);
         return loia::clamp(static_cast<int>(loia::lround(fraction * 127.0f * note.velocity_scale)), 1, 127);
     }
-    const muse::mpe::dynamic_level_t level =
-        expression_curve.empty() ? note.nominal_dynamic_level : muse::mpe::max_amplitude_level(expression_curve);
+    const engrave::base::mpe::dynamic_level_t level =
+        expression_curve.empty() ? note.nominal_dynamic_level : engrave::base::mpe::max_amplitude_level(expression_curve);
     return loia::clamp(static_cast<int>(loia::lround(expression_level(level) * note.velocity_scale)), 1, 127);
 }
 
-loia::u8 note_pitch_index(muse::mpe::pitch_level_t pitch_level) {
-    const float steps =
-        muse::mpe::zero_pitch_level_midi_equivalent + static_cast<float>(pitch_level) / static_cast<float>(muse::mpe::pitch_level_step);
+loia::u8 note_pitch_index(engrave::base::mpe::pitch_level_t pitch_level) {
+    const float steps = engrave::base::mpe::zero_pitch_level_midi_equivalent +
+                        static_cast<float>(pitch_level) / static_cast<float>(engrave::base::mpe::pitch_level_step);
     return static_cast<loia::u8>(loia::clamp(loia::floor(steps + 0.5f), 0.0f, 127.0f));
 }
 
-double note_tuning_semitones(muse::mpe::pitch_level_t pitch_level, loia::u8 midi_pitch) {
-    const int semitones = static_cast<int>(midi_pitch) - muse::mpe::zero_pitch_level_midi_equivalent;
-    const muse::mpe::pitch_level_t delta = pitch_level - semitones * muse::mpe::pitch_level_step;
-    return static_cast<double>(delta) / static_cast<double>(muse::mpe::pitch_level_step);
+double note_tuning_semitones(engrave::base::mpe::pitch_level_t pitch_level, loia::u8 midi_pitch) {
+    const int semitones = static_cast<int>(midi_pitch) - engrave::base::mpe::zero_pitch_level_midi_equivalent;
+    const engrave::base::mpe::pitch_level_t delta = pitch_level - semitones * engrave::base::mpe::pitch_level_step;
+    return static_cast<double>(delta) / static_cast<double>(engrave::base::mpe::pitch_level_step);
 }
 
 int pitch_bend_from_semitones(double semitones, double range_semitones) {
@@ -119,8 +120,8 @@ int pitch_bend_from_semitones(double semitones, double range_semitones) {
     return loia::clamp(k_pitch_bend_center + static_cast<int>(offset), 0, k_pitch_bend_max);
 }
 
-int pitch_bend_from_level(muse::mpe::pitch_level_t pitch_level, double range_semitones) {
-    const double semitones = static_cast<double>(pitch_level) / static_cast<double>(muse::mpe::pitch_level_step);
+int pitch_bend_from_level(engrave::base::mpe::pitch_level_t pitch_level, double range_semitones) {
+    const double semitones = static_cast<double>(pitch_level) / static_cast<double>(engrave::base::mpe::pitch_level_step);
     return pitch_bend_from_semitones(semitones, range_semitones);
 }
 
@@ -182,7 +183,7 @@ struct MidiTimeMap {
 
     int utick_to_smf(int utick) const { return loia::max(0, utick + offset_at_utick(utick)); }
 
-    int timestamp_to_smf(muse::mpe::timestamp_t us, bool prefer_before_pause = false) const {
+    int timestamp_to_smf(engrave::base::mpe::timestamp_t us, bool prefer_before_pause = false) const {
         const double secs = static_cast<double>(us) / 1'000'000.0;
         const int utick = timeline.utime2utick(secs);
         if (pauses.empty()) return loia::max(0, utick);
@@ -237,15 +238,15 @@ struct LoweredNote {
     bool has_end = false;
     bool has_non_center_bend = false;
     bool use_snd = false;
-    muse::mpe::timestamp_t actual_timestamp = 0;
-    muse::mpe::duration_t actual_duration = 0;
-    loia::Span<const muse::mpe::DynamicPoint> dynamic_curve;
+    engrave::base::mpe::timestamp_t actual_timestamp = 0;
+    engrave::base::mpe::duration_t actual_duration = 0;
+    loia::Span<const engrave::base::mpe::DynamicPoint> dynamic_curve;
     loia::Vec<BendPoint> bend_points;
     loia::Optional<int> bend_reset_tick;
 };
 
 const InstrChannel *resolve_track_channel(const MasterScore *master, const Instrument *instr,
-                                          loia::Span<const muse::mpe::ArticulationRecord> articulations) {
+                                          loia::Span<const engrave::base::mpe::ArticulationRecord> articulations) {
     if (!instr || instr->channel().empty()) return nullptr;
     auto find_named = [&](const char *name) -> const InstrChannel * {
         for (const InstrChannel *ch : instr->channel()) {
@@ -255,8 +256,8 @@ const InstrChannel *resolve_track_channel(const MasterScore *master, const Instr
         }
         return nullptr;
     };
-    for (const muse::mpe::ArticulationRecord &art : articulations) {
-        using AT = muse::mpe::ArticulationType;
+    for (const engrave::base::mpe::ArticulationRecord &art : articulations) {
+        using AT = engrave::base::mpe::ArticulationType;
         if (art.type == AT::PIZZICATO || art.type == AT::SNAP_PIZZICATO) {
             if (const InstrChannel *ch = find_named("pizzicato")) return ch;
         } else if (art.type == AT::MUTE) {
@@ -400,8 +401,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     master->update_swing();
 
     const auto fail_store_limit = [] {
-        if (auto *budget = muse::io::active_write_budget) {
-            budget->fail(muse::io::WriteBudget::Failure::LIMIT);
+        if (auto *budget = engrave::base::io::active_write_budget) {
+            budget->fail(engrave::base::io::WriteBudget::Failure::LIMIT);
         }
         return false;
     };
@@ -411,7 +412,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     PlaybackScore playback;
     const auto release_playback = loia::make_defer([&] { loia::ignore = playback.release(); });
     {
-        muse::mpe::ArticulationProfileBundle profiles;
+        engrave::base::mpe::ArticulationProfileBundle profiles;
         profiles.repository = profiles_;
         PlaybackScoreBuilder builder{loia::move(profiles)};
         builder.play_repeats = midi_expand_repeats;
@@ -419,7 +420,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         auto check_cb = [] { return !check_budget(); };
         auto charge_working = [](loia::u64 bytes) { return check_budget(bytes); };
         const loia::Optional<loia::FnRef<bool(loia::u64)>> charge_ref =
-            muse::io::active_write_budget ? loia::Optional<loia::FnRef<bool(loia::u64)>>(charge_working) : loia::nullopt;
+            engrave::base::io::active_write_budget ? loia::Optional<loia::FnRef<bool(loia::u64)>>(charge_working) : loia::nullopt;
         auto built = builder.build(master, loia::FnRef<bool()>(check_cb), charge_ref);
         if (!built) {
             if (built.error().kind == PlaybackBuildError::Kind::StoreLimit) {
@@ -758,9 +759,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
         const bool use_snd = events.setup.supports_single_note_dynamics;
 
-        loia::FlatMap<muse::mpe::layer_idx_t, loia::Span<const muse::mpe::DynamicPoint>> layer_curves;
+        loia::FlatMap<engrave::base::mpe::layer_idx_t, loia::Span<const engrave::base::mpe::DynamicPoint>> layer_curves;
         if (use_snd) {
-            for (const muse::mpe::DynamicLayer &layer : events.dynamic_layers) {
+            for (const engrave::base::mpe::DynamicLayer &layer : events.dynamic_layers) {
                 const auto pts = events.layer_points(layer);
                 if (!pts) return fail_store_limit();
                 layer_curves.emplace(layer.layer, *pts);
@@ -804,16 +805,16 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         loia::FlatSet<PedalKey> emitted_sustain;
 
         struct SostenutoSpan {
-            muse::mpe::timestamp_t start = 0;
-            muse::mpe::duration_t duration = 0;
+            engrave::base::mpe::timestamp_t start = 0;
+            engrave::base::mpe::duration_t duration = 0;
         };
 
         loia::FlatMap<loia::Pair<loia::usize, loia::u8>, loia::Vec<SostenutoSpan>> sostenuto_spans;
-        loia::FlatMap<muse::mpe::layer_idx_t, loia::FlatSet<loia::Pair<loia::usize, loia::u8>>> dynamic_layer_targets;
+        loia::FlatMap<engrave::base::mpe::layer_idx_t, loia::FlatSet<loia::Pair<loia::usize, loia::u8>>> dynamic_layer_targets;
 
         for (loia::usize idx = 0; idx < total_notes; ++idx) {
             if (!check_budget()) return false;
-            const muse::mpe::NoteRecord &note = events.notes[ascending ? idx : order[idx]];
+            const engrave::base::mpe::NoteRecord &note = events.notes[ascending ? idx : order[idx]];
             const auto staff_it = master_to_local_staff.find(static_cast<staff_idx_t>(note.staff_layer));
             if (staff_it == master_to_local_staff.end()) {
                 continue; // Excerpt excludes this staff.
@@ -825,9 +826,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             if (!pitch_curve_res) return fail_store_limit();
             const auto expr_curve_res = events.expression_curve(note);
             if (!expr_curve_res) return fail_store_limit();
-            const loia::Span<const muse::mpe::ArticulationRecord> articulations = *articulations_res;
-            const loia::Span<const muse::mpe::CurvePoint> pitch_curve = *pitch_curve_res;
-            const loia::Span<const muse::mpe::CurvePoint> expr_curve = *expr_curve_res;
+            const loia::Span<const engrave::base::mpe::ArticulationRecord> articulations = *articulations_res;
+            const loia::Span<const engrave::base::mpe::CurvePoint> pitch_curve = *pitch_curve_res;
+            const loia::Span<const engrave::base::mpe::CurvePoint> expr_curve = *expr_curve_res;
 
             const InstrChannel *ch = resolve_track_channel(master, instr, articulations);
             if (!ch) continue;
@@ -837,8 +838,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             if (!target_track_opt) return false;
             const loia::usize target_track = *target_track_opt;
 
-            const muse::mpe::layer_idx_t layer =
-                muse::mpe::make_layer_idx(static_cast<muse::mpe::staff_layer_idx_t>(note.staff_layer), note.voice_layer);
+            const engrave::base::mpe::layer_idx_t layer =
+                engrave::base::mpe::make_layer_idx(static_cast<engrave::base::mpe::staff_layer_idx_t>(note.staff_layer), note.voice_layer);
             dynamic_layer_targets[layer].emplace(target_track, channel);
 
             const loia::u8 midi_pitch = note_pitch_index(note.nominal_pitch_level);
@@ -846,7 +847,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             const loia::u8 velocity = static_cast<loia::u8>(note_velocity(note, expr_curve, use_snd));
 
             const bool has_start = note.actual_duration > 0;
-            const bool has_end = note.actual_duration != muse::mpe::infinite_duration;
+            const bool has_end = note.actual_duration != engrave::base::mpe::infinite_duration;
             const int start_tick = time_map.timestamp_to_smf(note.actual_timestamp, false);
             int end_tick = has_end ? time_map.timestamp_to_smf(note.actual_timestamp + note.actual_duration, true) : start_tick;
             if (has_start && has_end && end_tick <= start_tick) {
@@ -876,13 +877,13 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             }
 
             bool emitted_bend = false;
-            for (const muse::mpe::ArticulationRecord &meta : articulations) {
-                if (meta.type == muse::mpe::ArticulationType::STANDARD) continue;
+            for (const engrave::base::mpe::ArticulationRecord &meta : articulations) {
+                if (meta.type == engrave::base::mpe::ArticulationType::STANDARD) continue;
 
                 if (!pitch_curve.empty() && is_bend_articulation(meta.type)) {
                     emitted_bend = true;
-                    const muse::mpe::timestamp_t note_end_us = note.actual_timestamp + note.actual_duration;
-                    const muse::mpe::timestamp_t bend_end_us = loia::min(meta.timestamp + meta.overall_duration, note_end_us);
+                    const engrave::base::mpe::timestamp_t note_end_us = note.actual_timestamp + note.actual_duration;
+                    const engrave::base::mpe::timestamp_t bend_end_us = loia::min(meta.timestamp + meta.overall_duration, note_end_us);
                     const int raw_bend_end_tick = time_map.timestamp_to_smf(bend_end_us, true);
                     const int bend_end_tick = has_end ? loia::max(raw_bend_end_tick, start_tick + 1) : raw_bend_end_tick;
 
@@ -892,22 +893,22 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         const auto &next = pitch_curve[p + 1];
                         const int curr_val = pitch_bend_from_level(curr.value, pitch_bend_range_semitones);
                         const int next_val = pitch_bend_from_level(next.value, pitch_bend_range_semitones);
-                        const muse::mpe::timestamp_t curr_us =
-                            meta.timestamp +
-                            static_cast<muse::mpe::timestamp_t>(meta.overall_duration * muse::mpe::percentage_to_factor(curr.at));
-                        const muse::mpe::timestamp_t next_us =
-                            meta.timestamp +
-                            static_cast<muse::mpe::timestamp_t>(meta.overall_duration * muse::mpe::percentage_to_factor(next.at));
+                        const engrave::base::mpe::timestamp_t curr_us =
+                            meta.timestamp + static_cast<engrave::base::mpe::timestamp_t>(
+                                                 meta.overall_duration * engrave::base::mpe::percentage_to_factor(curr.at));
+                        const engrave::base::mpe::timestamp_t next_us =
+                            meta.timestamp + static_cast<engrave::base::mpe::timestamp_t>(
+                                                 meta.overall_duration * engrave::base::mpe::percentage_to_factor(next.at));
 
-                        constexpr muse::mpe::pitch_level_t k_point_weight = muse::mpe::pitch_level_step / 25;
+                        constexpr engrave::base::mpe::pitch_level_t k_point_weight = engrave::base::mpe::pitch_level_step / 25;
                         const loia::usize point_count =
                             loia::max<loia::usize>(1, static_cast<loia::usize>(loia::abs(next.value - curr.value) / k_point_weight));
-                        const auto points = muse::interpolation::lerp(
-                            muse::interpolation::Point{static_cast<double>(curr_us), static_cast<double>(curr_val)},
-                            muse::interpolation::Point{static_cast<double>(next_us), static_cast<double>(next_val)}, point_count);
+                        const auto points = engrave::base::interpolation::lerp(
+                            engrave::base::interpolation::Point{static_cast<double>(curr_us), static_cast<double>(curr_val)},
+                            engrave::base::interpolation::Point{static_cast<double>(next_us), static_cast<double>(next_val)}, point_count);
 
                         for (const auto &pt : points) {
-                            const auto pt_us = static_cast<muse::mpe::timestamp_t>(loia::llround(pt.x));
+                            const auto pt_us = static_cast<engrave::base::mpe::timestamp_t>(loia::llround(pt.x));
                             const int bend_val = loia::clamp(static_cast<int>(loia::lround(pt.y)), 0, k_pitch_bend_max);
                             const int pt_tick = time_map.timestamp_to_smf(pt_us, false);
                             if (pt_us < bend_end_us && pt_tick < bend_end_tick && bend_val != prev_bend) {
@@ -924,7 +925,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     continue;
                 }
 
-                if (meta.type == muse::mpe::ArticulationType::PEDAL) {
+                if (meta.type == engrave::base::mpe::ArticulationType::PEDAL) {
                     if (use_snd && meta.has_start() && !meta.has_end()) continue;
                     if (meta.has_start()) {
                         const int t = time_map.timestamp_to_smf(meta.timestamp, false);
@@ -943,9 +944,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     continue;
                 }
 
-                if (meta.type == muse::mpe::ArticulationType::LAISSEZ_VIBRER) {
-                    const muse::mpe::timestamp_t ts =
-                        note.actual_timestamp + static_cast<muse::mpe::timestamp_t>(note.actual_duration * 0.1);
+                if (meta.type == engrave::base::mpe::ArticulationType::LAISSEZ_VIBRER) {
+                    const engrave::base::mpe::timestamp_t ts =
+                        note.actual_timestamp + static_cast<engrave::base::mpe::timestamp_t>(note.actual_duration * 0.1);
                     sostenuto_spans[{target_track, channel}].push_back(SostenutoSpan{ts, meta.overall_duration});
                     continue;
                 }
@@ -974,11 +975,11 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 if (a.start != b.start) return a.start < b.start;
                 return a.duration < b.duration;
             });
-            muse::mpe::timestamp_t cur_start = spans[0].start;
-            muse::mpe::timestamp_t cur_end = spans[0].start + spans[0].duration;
+            engrave::base::mpe::timestamp_t cur_start = spans[0].start;
+            engrave::base::mpe::timestamp_t cur_end = spans[0].start + spans[0].duration;
             for (loia::usize i = 1; i < spans.size(); ++i) {
-                const muse::mpe::timestamp_t s = spans[i].start;
-                const muse::mpe::timestamp_t e = s + spans[i].duration;
+                const engrave::base::mpe::timestamp_t s = spans[i].start;
+                const engrave::base::mpe::timestamp_t e = s + spans[i].duration;
                 if (s < cur_end || s == cur_start) {
                     cur_end = loia::max(cur_end, e);
                 } else {
@@ -1006,31 +1007,32 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
         // Emit CC11 expression curves across every (track, channel) target used by each layer.
         if (use_snd && !dynamic_layer_targets.empty()) {
-            for (const muse::mpe::DynamicLayer &layer : events.dynamic_layers) {
+            for (const engrave::base::mpe::DynamicLayer &layer : events.dynamic_layers) {
                 if (!check_budget()) return false;
                 const auto target_it = dynamic_layer_targets.find(layer.layer);
                 if (target_it == dynamic_layer_targets.end()) continue;
                 const auto curve_res = events.layer_points(layer);
                 if (!curve_res) return fail_store_limit();
-                const loia::Span<const muse::mpe::DynamicPoint> curve = *curve_res;
+                const loia::Span<const engrave::base::mpe::DynamicPoint> curve = *curve_res;
                 if (curve.empty()) continue;
 
                 loia::Optional<int> last_level;
                 bool emit_ok = true;
-                muse::mpe::resample_curve(curve, k_dynamic_step_us, [&](muse::mpe::timestamp_t t, muse::real_t normalized) -> bool {
-                    const int level = expression_level(muse::mpe::dynamic_level_from_normalized(normalized));
-                    if (last_level == level) return true;
-                    last_level = level;
-                    const int tick = time_map.timestamp_to_smf(t, false);
-                    for (const auto &[target_track, channel] : target_it->second) {
-                        if (!emit(target_track, tick, EventOrder::CONTROL,
-                                  MidiEvent(ME_CONTROLLER, channel, CTRL_EXPRESSION, static_cast<uchar>(level)))) {
-                            emit_ok = false;
-                            return false;
+                engrave::base::mpe::resample_curve(
+                    curve, k_dynamic_step_us, [&](engrave::base::mpe::timestamp_t t, engrave::base::real_t normalized) -> bool {
+                        const int level = expression_level(engrave::base::mpe::dynamic_level_from_normalized(normalized));
+                        if (last_level == level) return true;
+                        last_level = level;
+                        const int tick = time_map.timestamp_to_smf(t, false);
+                        for (const auto &[target_track, channel] : target_it->second) {
+                            if (!emit(target_track, tick, EventOrder::CONTROL,
+                                      MidiEvent(ME_CONTROLLER, channel, CTRL_EXPRESSION, static_cast<uchar>(level)))) {
+                                emit_ok = false;
+                                return false;
+                            }
                         }
-                    }
-                    return true;
-                });
+                        return true;
+                    });
                 if (!emit_ok) return false;
             }
         }
@@ -1129,21 +1131,22 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             }
 
             if (n.use_snd && !n.dynamic_curve.empty()) {
-                const int init_level = expression_level(
-                    muse::mpe::dynamic_level_from_normalized(muse::mpe::evaluate_curve_at(n.dynamic_curve, n.actual_timestamp)));
+                const int init_level = expression_level(engrave::base::mpe::dynamic_level_from_normalized(
+                    engrave::base::mpe::evaluate_curve_at(n.dynamic_curve, n.actual_timestamp)));
                 if (!emit(n.track_idx, n.start_tick, EventOrder::CONTROL,
                           MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(init_level)))) {
                     return false;
                 }
                 if (n.has_end && n.actual_duration > 0) {
-                    const muse::mpe::timestamp_t end_us = n.actual_timestamp + n.actual_duration;
+                    const engrave::base::mpe::timestamp_t end_us = n.actual_timestamp + n.actual_duration;
                     int last_level = init_level;
                     bool emit_ok = true;
-                    muse::mpe::resample_curve(
-                        n.dynamic_curve, k_dynamic_step_us, [&](muse::mpe::timestamp_t t, muse::real_t normalized) -> bool {
+                    engrave::base::mpe::resample_curve(
+                        n.dynamic_curve, k_dynamic_step_us,
+                        [&](engrave::base::mpe::timestamp_t t, engrave::base::real_t normalized) -> bool {
                             if (t <= n.actual_timestamp) return true;
                             if (t >= end_us) return false;
-                            const int level = expression_level(muse::mpe::dynamic_level_from_normalized(normalized));
+                            const int level = expression_level(engrave::base::mpe::dynamic_level_from_normalized(normalized));
                             if (level != last_level) {
                                 last_level = level;
                                 if (!emit(n.track_idx, time_map.timestamp_to_smf(t, false), EventOrder::CONTROL,
@@ -1201,11 +1204,11 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 }
 
 bool ExportMidi::write(loia::StrView name, bool midi_expand_repeats, bool export_rp_ns) {
-    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY);
+    auto buffer = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY);
     if (!write(&buffer, midi_expand_repeats, export_rp_ns) || buffer.has_error()) {
         return false;
     }
     const loia::Vec<loia::u8> &bytes = buffer.data();
-    return muse::io::file_system()->write_file(name, bytes.as_span()).has_value();
+    return engrave::base::io::file_system()->write_file(name, bytes.as_span()).has_value();
 }
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

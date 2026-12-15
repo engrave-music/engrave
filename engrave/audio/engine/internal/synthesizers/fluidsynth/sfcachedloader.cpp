@@ -12,7 +12,7 @@ module muse.audio;
 import :internal_synth;
 import loia;
 
-namespace muse::audio::synth {
+namespace engrave::base::audio::synth {
 
 struct SoundFontData {
     fluid_sfont_t *sound_font_ptr = nullptr;
@@ -189,4 +189,4 @@ void install_cached_sfloader(void *synth, void *settings, SoundFontCache *cache)
     fluid_synth_add_sfloader(static_cast<fluid_synth_t *>(synth), sfloader);
 }
 
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth

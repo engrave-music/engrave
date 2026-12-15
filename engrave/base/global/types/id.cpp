@@ -24,7 +24,7 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
+using namespace engrave::base;
 
 ID::ID(loia::StrView id) {
     if (!id.empty()) {

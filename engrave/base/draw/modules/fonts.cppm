@@ -28,7 +28,7 @@ import muse.global;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 using f26dot6_t = long; // A signed 26.6 fixed-point type used for vectorial pixel coordinates.
 
 inline long to_f26d6(float v) { return static_cast<long>(v * 64); }
@@ -43,7 +43,7 @@ struct ShapedGlyph {
     loia::u32 cluster = 0;
 };
 
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === fontfaceft ===
 /*
@@ -68,7 +68,7 @@ struct ShapedGlyph {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct FData;
 struct GlyphMetrics;
 struct SymbolMetrics;
@@ -109,7 +109,7 @@ private:
     bool is_symbol_mode_ = false;
     loia::Box<FData> data_;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === fontregistry ===
 /*
@@ -134,7 +134,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct ParsedFontMeta {
     loia::String family;
     bool bold = false;
@@ -151,7 +151,7 @@ struct FontRegistry {
     void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names);
 
     int add_font(const FontDataKey &key, loia::StrView path);
-    int add_font(const FontDataKey &key, io::IODevice &device);
+    int add_font(const FontDataKey &key, engrave::base::io::IODevice &device);
     void remove_font(const FontDataKey &key);
 
     // Inserts or replaces the runtime override for exact `key` and bumps `revision_`.
@@ -199,7 +199,7 @@ private:
     loia::u64 revision_ = 0;
     int font_id_ = -1;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === fontengine ===
 /*
@@ -224,7 +224,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct FontFaceFT;
 
 struct FontEngine {
@@ -235,7 +235,7 @@ struct FontEngine {
     FontEngine &operator=(const FontEngine &) = delete;
 
     int add_symbol_font(loia::StrView family, loia::StrView path);
-    int add_symbol_font(loia::StrView family, io::IODevice &device);
+    int add_symbol_font(loia::StrView family, engrave::base::io::IODevice &device);
     void clear_loaded_faces();
 
     double line_spacing(const Font &f) const;
@@ -300,7 +300,7 @@ private:
     mutable loia::Vec<loia::Box<FontFaceFT>> loaded_faces_;
     mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === fontmetrics ===
 /*
@@ -325,7 +325,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct FontMetrics {
     FontMetrics(const Font &font);
 
@@ -370,10 +370,10 @@ private:
 
     Font font_;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === cairo_font_cache ===
-export namespace muse::draw {
+export namespace engrave::base::draw {
 
 // Used by painters on the runtime's owner thread.
 struct CairoFontCache {
@@ -389,7 +389,7 @@ private:
     loia::Box<Impl> impl_;
 };
 
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === painter ===
 /*
@@ -419,7 +419,7 @@ export extern "C" {
     typedef struct _cairo cairo_t;
 }
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct CairoFontCache;
 
 struct PainterError {
@@ -569,4 +569,4 @@ inline void Painter::draw_polygon(const PolygonF &polygon, FillRule fill_rule) {
 inline void Painter::draw_convex_polygon(const PolygonF &poly) { draw_convex_polygon(poly.data(), poly.size()); }
 
 inline void Painter::draw_text(double x, double y, loia::StrView text) { draw_text(PointF(x, y), text); }
-} // namespace muse::draw
+} // namespace engrave::base::draw

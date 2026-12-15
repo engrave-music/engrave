@@ -5,7 +5,7 @@ import :types;
 import loia;
 import muse.global;
 
-namespace muse::audio::dsp {
+namespace engrave::base::audio::dsp {
 inline float balance_gain(const balance_t balance, const int audio_channel_number) {
     return (audio_channel_number * 2 - 1) * balance + 1.f;
 }
@@ -38,18 +38,18 @@ constexpr T convert_float_samples(const float value, const int bits) {
     const float scaled_value = clamped_value * max_val;
     return static_cast<T>(loia::round(scaled_value));
 }
-} // namespace muse::audio::dsp
+} // namespace engrave::base::audio::dsp
 
-namespace muse::audio::dsp {
+namespace engrave::base::audio::dsp {
 struct EnvelopeFilterConfig {
     inline explicit EnvelopeFilterConfig(
-        const unsigned int sample_rate, const float ratio = ::muse::audio::dsp::EnvelopeFilterConfig::default_ratio,
-        const volume_db_t logarithmic_threshold = ::muse::audio::dsp::EnvelopeFilterConfig::default_threshold_db,
-        const volume_db_t knee_width = ::muse::audio::dsp::EnvelopeFilterConfig::default_knee_width,
-        const float attack_time = ::muse::audio::dsp::EnvelopeFilterConfig::default_attack_time,
-        const float release_time = ::muse::audio::dsp::EnvelopeFilterConfig::default_release_time,
-        const volume_db_t minimum_operable_level = ::muse::audio::dsp::EnvelopeFilterConfig::default_minimum_operable_level,
-        const volume_db_t make_up_gain = ::muse::audio::dsp::EnvelopeFilterConfig::default_make_up_gain) {
+        const unsigned int sample_rate, const float ratio = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_ratio,
+        const volume_db_t logarithmic_threshold = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_threshold_db,
+        const volume_db_t knee_width = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_knee_width,
+        const float attack_time = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_attack_time,
+        const float release_time = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_release_time,
+        const volume_db_t minimum_operable_level = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_minimum_operable_level,
+        const volume_db_t make_up_gain = ::engrave::base::audio::dsp::EnvelopeFilterConfig::default_make_up_gain) {
         sample_rate_ = sample_rate;
         ratio_ = ratio;
         knee_width_ = knee_width;
@@ -114,9 +114,9 @@ private:
     volume_db_t soft_threshold_lower_ = 0.f;
     volume_db_t make_up_gain_ = 0.f;
 };
-} // namespace muse::audio::dsp
+} // namespace engrave::base::audio::dsp
 
-namespace muse::audio::dsp {
+namespace engrave::base::audio::dsp {
 struct Compressor {
     Compressor(const unsigned int sample_rate);
 
@@ -144,9 +144,9 @@ private:
 };
 
 using CompressorPtr = loia::Box<Compressor>;
-} // namespace muse::audio::dsp
+} // namespace engrave::base::audio::dsp
 
-namespace muse::audio::dsp {
+namespace engrave::base::audio::dsp {
 struct Limiter {
     Limiter(const unsigned int sample_rate);
 
@@ -167,9 +167,9 @@ private:
 };
 
 using LimiterPtr = loia::Box<Limiter>;
-} // namespace muse::audio::dsp
+} // namespace engrave::base::audio::dsp
 
-namespace muse::audio::engine {
+namespace engrave::base::audio::engine {
 struct SampleRateConvertor {
     enum Method { SINC, FIR };
 
@@ -216,8 +216,8 @@ private:
     unsigned int sample_rate_out_ = 0;
     Method method_ = FIR;
 };
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-namespace muse::audio::codec {
+namespace engrave::base::audio::codec {
 int decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels, unsigned int *sample_rate);
-} // namespace muse::audio::codec
+} // namespace engrave::base::audio::codec

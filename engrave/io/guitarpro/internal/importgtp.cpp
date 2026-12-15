@@ -37,11 +37,11 @@ import engrave.engraving.dom;
 import engrave.engraving.editing;
 import engrave.engraving.rw;
 
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 //---------------------------------------------------------
 //   errmsg
 //---------------------------------------------------------
@@ -120,7 +120,7 @@ bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
         pitch.push_back(tuning[i]);
         k |= (loia::u64) tuning[i] << 8 * i;
     }
-    if (auto preset = ::mu::iex::guitarpro::flat_presets.find(k); preset != ::mu::iex::guitarpro::flat_presets.end()) {
+    if (auto preset = ::engrave::io::guitarpro::flat_presets.find(k); preset != ::engrave::io::guitarpro::flat_presets.end()) {
         tunings.push_back(preset->second);
         use_flats = true;
         return use_flats;
@@ -140,14 +140,14 @@ bool GuitarPro::init_dynamics(loia::usize staves_num) {
         measures = 0;
         return false;
     }
-    if (staves_num == 0 || staves_num > ::mu::iex::guitarpro::gp_max_track_number * 2) {
+    if (staves_num == 0 || staves_num > ::engrave::io::guitarpro::gp_max_track_number * 2) {
         set_read_error("Invalid Guitar Pro staff count");
         staves = 0;
         measures = 0;
         return false;
     }
-    previous_dynamic_by_track.resize(staves_num * mu::engraving::voices);
-    loia::fill(previous_dynamic_by_track.begin(), previous_dynamic_by_track.end(), ::mu::iex::guitarpro::GuitarPro::invalid_dynamic);
+    previous_dynamic_by_track.resize(staves_num * engrave::score::voices);
+    loia::fill(previous_dynamic_by_track.begin(), previous_dynamic_by_track.end(), ::engrave::io::guitarpro::GuitarPro::invalid_dynamic);
     return true;
 }
 
@@ -474,7 +474,7 @@ void GuitarPro::add_text_articulation(Note *note, ArticulationTextType type) {
     }
 
     if (Chord *ch = to_chord(note->parent())) {
-        Articulation *art = mu::engraving::Factory::create_articulation(ch);
+        Articulation *art = engrave::score::Factory::create_articulation(ch);
         art->set_text_type(type);
         ch->add(art);
     }
@@ -491,7 +491,7 @@ void GuitarPro::add_text_to_note(loia::String string, Note *note) {
     if (!string.empty()) {
         bool use_harmony = string[string.size() - 1] == '\\';
         if (use_harmony) {
-            muse::text_ops::chop(string, 1);
+            engrave::base::text_ops::chop(string, 1);
         }
     }
     text->set_plain_text(string);
@@ -536,7 +536,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
         case 11: tuplet->set_ratio(Fraction(11, 8)); break;
         case 12: tuplet->set_ratio(Fraction(12, 8)); break;
         case 13: tuplet->set_ratio(Fraction(13, 8)); break;
-        default: ASSERT_X(muse::text_ops::arg("unsupported tuplet %d\n", tuple));
+        default: ASSERT_X(engrave::base::text_ops::arg("unsupported tuplet %d\n", tuple));
     }
 }
 
@@ -561,8 +561,8 @@ void GuitarPro::add_dynamic(Note *note, int d) {
     } else {
         s = note->chord()->segment();
     }
-    if (!s->find_annotation(ElementType::DYNAMIC, note->staff_idx() * ::mu::engraving::voices,
-                            note->staff_idx() * ::mu::engraving::voices + ::mu::engraving::voices - 1)) {
+    if (!s->find_annotation(ElementType::DYNAMIC, note->staff_idx() * ::engrave::score::voices,
+                            note->staff_idx() * ::engrave::score::voices + ::engrave::score::voices - 1)) {
         Dynamic *dyn = Factory::create_dynamic(s);
         dyn->set_dynamic_type(map_dyn[d]);
         dyn->set_track(note->track());
@@ -582,7 +582,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
      * represents 1,3,5 etc. */
     if (gp_volta->volta_info.size() != 0) {
         // we have volta information - set up a volta
-        mu::engraving::Volta *volta = Factory::create_volta(score->dummy());
+        engrave::score::Volta *volta = Factory::create_volta(score->dummy());
         volta->endings().clear();
         loia::String volta_text_string = "";
         // initialise count to 1 as the first bit processed with represent first time volta
@@ -592,20 +592,20 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
         auto iter = gp_volta->volta_info.begin();
         while (iter != gp_volta->volta_info.end()) {
             switch (gp_volta->volta_type) {
-                case ::mu::iex::guitarpro::gp_volta_flags:
+                case ::engrave::io::guitarpro::gp_volta_flags:
                     count++;
                     if (*iter == 1) { // we want this number to be displayed in the volta
                         if (volta_text_string.empty()) {
-                            volta_text_string += muse::text_ops::number(count);
+                            volta_text_string += engrave::base::text_ops::number(count);
                         } else {
-                            volta_text_string += ',' + muse::text_ops::number(count);
+                            volta_text_string += ',' + engrave::base::text_ops::number(count);
                         }
                         // add the decimal number to the endings field of voltas as well as the text
                         volta->endings().push_back(count);
                     }
                     ++iter;
                     break;
-                case ::mu::iex::guitarpro::gp_volta_binary:
+                case ::engrave::io::guitarpro::gp_volta_binary:
                     // find the binary number in decimal
                     if (*iter == 1) {
                         binary_number += loia::pow(2, count);
@@ -615,9 +615,9 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                         // display all numbers in the volta from voltaSequence to the decimal
                         while (volta_sequence <= binary_number) {
                             if (volta_text_string.empty()) {
-                                volta_text_string = muse::text_ops::number(volta_sequence);
+                                volta_text_string = engrave::base::text_ops::number(volta_sequence);
                             } else {
-                                volta_text_string += ',' + muse::text_ops::number(volta_sequence);
+                                volta_text_string += ',' + engrave::base::text_ops::number(volta_sequence);
                             }
                             volta->endings().push_back(volta_sequence);
                             volta_sequence++;
@@ -704,9 +704,9 @@ void GuitarPro::read_lyrics() {
     gp_lyrics.beat_counter_value = 0;
 
     loia::String lyrics = read_word_pascal_string();
-    muse::text_ops::replace_char(lyrics, '\n', ' ');
-    muse::text_ops::replace_char(lyrics, '\r', ' ');
-    auto sl = muse::text_ops::split_strings(lyrics, ' ', false);
+    engrave::base::text_ops::replace_char(lyrics, '\n', ' ');
+    engrave::base::text_ops::replace_char(lyrics, '\r', ' ');
+    auto sl = engrave::base::text_ops::split_strings(lyrics, ' ', false);
     for (auto &str : sl) {
         gp_lyrics.lyrics.push_back(loia::move(str));
     }
@@ -723,7 +723,7 @@ void GuitarPro::read_lyrics() {
 
 void GuitarPro::create_slide(int sl, ChordRest *cr, int staff_idx, [[maybe_unused]] Note *note) {
     // shift / legato slide
-    if (sl == ::mu::iex::guitarpro::GuitarPro::shift_slide || sl == ::mu::iex::guitarpro::GuitarPro::legato_slide) {
+    if (sl == ::engrave::io::guitarpro::GuitarPro::shift_slide || sl == ::engrave::io::guitarpro::GuitarPro::legato_slide) {
         Segment *seg = cr ? cr->segment() : nullptr;
         Segment *prev_seg = seg ? seg->prev1_with_elems_on_track(cr->track(), SegmentType::CHORD_REST) : nullptr;
         EngravingItem *prev_elem = prev_seg ? prev_seg->element(cr->track()) : nullptr;
@@ -737,7 +737,7 @@ void GuitarPro::create_slide(int sl, ChordRest *cr, int staff_idx, [[maybe_unuse
             Note *start_note = prev_chord->notes().empty() ? nullptr : prev_chord->up_note();
             Note *end_note = chord->notes().empty() ? nullptr : chord->up_note();
             if (start_note && end_note) {
-                Glissando *s = mu::engraving::Factory::create_glissando(start_note);
+                Glissando *s = engrave::score::Factory::create_glissando(start_note);
                 s->set_start_element(start_note);
                 s->set_tick(prev_seg->tick());
                 s->set_track(start_note->track());
@@ -746,11 +746,11 @@ void GuitarPro::create_slide(int sl, ChordRest *cr, int staff_idx, [[maybe_unuse
                 s->set_track2(end_note->track());
                 s->set_text("");
                 s->set_glissando_type(GlissandoType::STRAIGHT);
-                s->set_glissando_shift(sl == ::mu::iex::guitarpro::GuitarPro::shift_slide);
+                s->set_glissando_shift(sl == ::engrave::io::guitarpro::GuitarPro::shift_slide);
                 s->set_glissando_style(s->part()->instrument(s->tick())->glissando_style());
                 score->add_element(s);
 
-                if (sl == ::mu::iex::guitarpro::GuitarPro::legato_slide) {
+                if (sl == ::engrave::io::guitarpro::GuitarPro::legato_slide) {
                     create_slur(true, staff_idx, prev_chord);
                     create_slur(false, staff_idx, cr);
                 }
@@ -758,26 +758,26 @@ void GuitarPro::create_slide(int sl, ChordRest *cr, int staff_idx, [[maybe_unuse
         }
     }
     // slide out downwards (fall)
-    if (sl & ::mu::iex::guitarpro::GuitarPro::slide_out_down) {
-        ChordLine *sld = Factory::create_chord_line(mu::engraving::to_chord(cr));
+    if (sl & ::engrave::io::guitarpro::GuitarPro::slide_out_down) {
+        ChordLine *sld = Factory::create_chord_line(engrave::score::to_chord(cr));
         sld->set_chord_line_type(ChordLineType::FALL);
         cr->add(sld);
     }
     // slide out upwards (doit)
-    if (sl & ::mu::iex::guitarpro::GuitarPro::slide_out_up) {
-        ChordLine *slu = Factory::create_chord_line(mu::engraving::to_chord(cr));
+    if (sl & ::engrave::io::guitarpro::GuitarPro::slide_out_up) {
+        ChordLine *slu = Factory::create_chord_line(engrave::score::to_chord(cr));
         slu->set_chord_line_type(ChordLineType::DOIT);
         cr->add(slu);
     }
     // slide in from below (plop)
-    if (sl & ::mu::iex::guitarpro::GuitarPro::slide_in_below) {
-        ChordLine *slb = Factory::create_chord_line(mu::engraving::to_chord(cr));
+    if (sl & ::engrave::io::guitarpro::GuitarPro::slide_in_below) {
+        ChordLine *slb = Factory::create_chord_line(engrave::score::to_chord(cr));
         slb->set_chord_line_type(ChordLineType::PLOP);
         cr->add(slb);
     }
     // slide in from above (scoop)
-    if (sl & ::mu::iex::guitarpro::GuitarPro::slide_in_above) {
-        ChordLine *sla = Factory::create_chord_line(mu::engraving::to_chord(cr));
+    if (sl & ::engrave::io::guitarpro::GuitarPro::slide_in_above) {
+        ChordLine *sla = Factory::create_chord_line(engrave::score::to_chord(cr));
         sla->set_chord_line_type(ChordLineType::SCOOP);
         cr->add(sla);
     }
@@ -806,7 +806,7 @@ Note *GuitarPro::slide_end_note(const Note &start, loia::usize max_chords) {
 //---------------------------------------------------------
 
 void GuitarPro::read_channels() {
-    for (int i = 0; i < ::mu::iex::guitarpro::gp_max_track_number * 2; ++i) {
+    for (int i = 0; i < ::engrave::io::guitarpro::gp_max_track_number * 2; ++i) {
         channel_defaults[i].patch = read_int();
         channel_defaults[i].volume = read_u_int8() * 8 - 1;
         channel_defaults[i].pan = read_u_int8() * 8 - 1;
@@ -931,42 +931,42 @@ void GuitarPro::create_measures() {
                 if (staff_type->gen_timesig()) {
                     Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                     TimeSig *t = Factory::create_time_sig(s);
-                    t->set_track(staff_idx * ::mu::engraving::voices);
+                    t->set_track(staff_idx * ::engrave::score::voices);
                     t->set_sig(nts);
                     s->add(t);
                 }
             }
         }
-        if (i == 0 || (bars[i].keysig != ::mu::iex::guitarpro::gp_invalid_keysig)) {
+        if (i == 0 || (bars[i].keysig != ::engrave::io::guitarpro::gp_invalid_keysig)) {
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
-                int keysig = bars[i].keysig != ::mu::iex::guitarpro::gp_invalid_keysig ? bars[i].keysig : key;
+                int keysig = bars[i].keysig != ::engrave::io::guitarpro::gp_invalid_keysig ? bars[i].keysig : key;
                 if (tick.is_zero() || (int) score->staff(staff_idx)->key(tick) != (int) Key(keysig)) {
                     Segment *s = m->get_segment(SegmentType::KEY_SIG, tick);
                     KeySig *t = Factory::create_key_sig(s);
                     t->set_key(Key(keysig));
-                    t->set_track(staff_idx * ::mu::engraving::voices);
+                    t->set_track(staff_idx * ::engrave::score::voices);
                     s->add(t);
                 }
             }
         }
         read_volta(&bars[i].volta, m);
-        m->set_repeat_end(bars[i].repeat_flags == mu::engraving::Repeat::END);
-        m->set_repeat_start(bars[i].repeat_flags == mu::engraving::Repeat::START);
-        m->set_repeat_jump(bars[i].repeat_flags == mu::engraving::Repeat::JUMP);
+        m->set_repeat_end(bars[i].repeat_flags == engrave::score::Repeat::END);
+        m->set_repeat_start(bars[i].repeat_flags == engrave::score::Repeat::START);
+        m->set_repeat_jump(bars[i].repeat_flags == engrave::score::Repeat::JUMP);
         //            m->setRepeatFlags(bars[i].repeatFlags);
         m->set_repeat_count(bars[i].repeats); // supported in gp5
 
-        if (bars[i].repeat_flags == (mu::engraving::Repeat::START | mu::engraving::Repeat::END)) {
+        if (bars[i].repeat_flags == (engrave::score::Repeat::START | engrave::score::Repeat::END)) {
             m->set_repeat_end(true);
             m->set_repeat_start(true);
             volta_sequence = 1;
         }
         // reset the volta sequence if we have an opening repeat
-        if (bars[i].repeat_flags == mu::engraving::Repeat::START) {
+        if (bars[i].repeat_flags == engrave::score::Repeat::START) {
             volta_sequence = 1;
         }
         // otherwise, if we see an end repeat symbol, only reset if the bar after it does not contain a volta
-        else if (bars[i].repeat_flags == mu::engraving::Repeat::END && i < bars.size() - 1) {
+        else if (bars[i].repeat_flags == engrave::score::Repeat::END && i < bars.size() - 1) {
             if (bars[i + 1].volta.volta_info.size() == 0) {
                 volta_sequence = 1; // reset  the volta count
             }
@@ -1062,10 +1062,10 @@ bool GuitarPro1::read(IODevice *io) {
     }
 
     for (loia::usize i = 0; i < staves; ++i) {
-        int tuning[::mu::iex::guitarpro::gp_max_string_number];
+        int tuning[::engrave::io::guitarpro::gp_max_string_number];
 
         int strings = version > 101 ? read_int() : 6;
-        if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
+        if (strings <= 0 || strings > ::engrave::io::guitarpro::gp_max_string_number) {
             return false;
         }
 
@@ -1104,7 +1104,7 @@ bool GuitarPro1::read(IODevice *io) {
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                 TimeSig *t = Factory::create_time_sig(s);
-                t->set_track(staff_idx * ::mu::engraving::voices);
+                t->set_track(staff_idx * ::engrave::score::voices);
                 t->set_sig(nts);
                 s->add(t);
             }
@@ -1127,7 +1127,7 @@ bool GuitarPro1::read(IODevice *io) {
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = Factory::create_rehearsal_mark(segment);
-            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
+            s->set_plain_text(loia::String(engrave::base::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -1138,24 +1138,24 @@ bool GuitarPro1::read(IODevice *io) {
 
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             Fraction measure_len = {0, 1};
-            track_idx_t track = staff_idx * ::mu::engraving::voices;
+            track_idx_t track = staff_idx * ::engrave::score::voices;
             Fraction fraction = measure->tick();
             int beats = read_int();
             for (int beat = 0; beat < beats; ++beat) {
                 //                        int pause = 0;
                 loia::u8 beat_bits = read_u_int8();
-                bool dotted = beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_pause) {
+                bool dotted = beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_dotted;
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_pause) {
                     /*pause =*/
                     read_u_int8();
                 }
                 int len = read_char();
                 int tuple = 0;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_tuplet) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_tuplet) {
                     tuple = read_int();
                 }
                 Segment *segment = measure->get_segment(SegmentType::CHORD_REST, fraction);
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_chord) {
                     int num_strings = static_cast<int>(score->staff(staff_idx)->part()->instrument()->string_data()->strings());
                     int header = read_u_int8();
                     loia::String name;
@@ -1170,15 +1170,15 @@ bool GuitarPro1::read(IODevice *io) {
                     }
                 }
                 Lyrics *lyrics = 0;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_lyrics) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_lyrics) {
                     lyrics = Factory::create_lyrics(score->dummy());
                     lyrics->set_plain_text(read_delphi_string());
                 }
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_effects_value) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_effects_value) {
                     read_beat_effects(static_cast<int>(track), segment);
                 }
 
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_mix_change) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_mix_change) {
                     read_mix_change(measure);
                     mix_change = true;
                 }
@@ -1274,7 +1274,7 @@ void GuitarPro::set_tempo(int new_tempo, Measure *measure) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         TempoText *tt = Factory::create_tempo_text(segment);
         tt->set_tempo(BeatsPerSecond::from_bpm(new_tempo));
-        tt->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", new_tempo));
+        tt->set_xml_text(engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", new_tempo));
         tt->set_track(0);
         segment->add(tt);
         tempo = new_tempo;
@@ -1433,7 +1433,7 @@ bool GuitarPro2::read(IODevice *io) {
     // int octave = 0;
     /*int key =*/read_int(); // key
 
-    for (int i = 0; i < ::mu::iex::guitarpro::gp_max_track_number * 2; ++i) {
+    for (int i = 0; i < ::engrave::io::guitarpro::gp_max_track_number * 2; ++i) {
         channel_defaults[i].patch = read_int();
         channel_defaults[i].volume = read_u_int8() * 8 - 1;
         channel_defaults[i].pan = read_u_int8() * 8 - 1;
@@ -1458,37 +1458,37 @@ bool GuitarPro2::read(IODevice *io) {
     for (loia::usize i = 0; i < measures; ++i) {
         GpBar bar;
         loia::u8 bar_bits = read_u_int8();
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_timesig_numerator) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_timesig_numerator) {
             tnumerator = read_u_int8();
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_timesig_denominator) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_timesig_denominator) {
             tdenominator = read_u_int8();
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_repeat_start) {
-            bar.repeat_flags = bar.repeat_flags | mu::engraving::Repeat::START;
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_repeat_start) {
+            bar.repeat_flags = bar.repeat_flags | engrave::score::Repeat::START;
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_repeat_end) {
-            bar.repeat_flags = bar.repeat_flags | mu::engraving::Repeat::END;
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_repeat_end) {
+            bar.repeat_flags = bar.repeat_flags | engrave::score::Repeat::END;
             bar.repeats = read_u_int8() + 1;
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_volta) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_volta) {
             loia::u8 volta_number = read_u_int8();
             while (volta_number > 0) {
                 // volta information is represented as a binary number
-                bar.volta.volta_type = ::mu::iex::guitarpro::gp_volta_binary;
+                bar.volta.volta_type = ::engrave::io::guitarpro::gp_volta_binary;
                 bar.volta.volta_info.push_back(volta_number & 1);
                 volta_number >>= 1;
             }
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_marker) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_marker) {
             bar.marker = read_delphi_string(); // new section?
             /*int color =*/read_int();         // color?
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_keysig) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_keysig) {
             bar.keysig = read_u_int8();
             /*uint8_t c    =*/read_u_int8(); // minor
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_double_bar) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_double_bar) {
             bar.bar_line = BarLineType::DOUBLE;
         }
         bar.timesig = Fraction(tnumerator, tdenominator);
@@ -1519,7 +1519,7 @@ bool GuitarPro2::read(IODevice *io) {
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                 TimeSig *t = Factory::create_time_sig(s);
-                t->set_track(staff_idx * ::mu::engraving::voices);
+                t->set_track(staff_idx * ::engrave::score::voices);
                 t->set_sig(nts);
                 s->add(t);
             }
@@ -1531,7 +1531,7 @@ bool GuitarPro2::read(IODevice *io) {
     }
 
     for (loia::usize i = 0; i < staves; ++i) {
-        int tuning[::mu::iex::guitarpro::gp_max_string_number];
+        int tuning[::engrave::io::guitarpro::gp_max_string_number];
 
         loia::u8 c = read_u_int8(); // simulations bitmask
         if (c & 0x2) {              // 12 stringed guitar
@@ -1540,13 +1540,13 @@ bool GuitarPro2::read(IODevice *io) {
         }
         loia::String name = read_pascal_string(40);
         int strings = read_int();
-        if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
+        if (strings <= 0 || strings > ::engrave::io::guitarpro::gp_max_string_number) {
             return false;
         }
         for (int j = 0; j < strings; ++j) {
             tuning[j] = read_int();
         }
-        for (int j = strings; j < ::mu::iex::guitarpro::gp_max_string_number; ++j) {
+        for (int j = strings; j < ::engrave::io::guitarpro::gp_max_string_number; ++j) {
             read_int();
         }
         /*int midiPort     =*/read_int(); //  - 1;
@@ -1579,7 +1579,7 @@ bool GuitarPro2::read(IODevice *io) {
         Staff *staff = score->staff(i);
         int patch = channel_defaults[midi_channel].patch;
         ClefType clef_id = ClefType::G;
-        if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
+        if (midi_channel == ::engrave::io::guitarpro::gp_default_percussion_channel) {
             clef_id = ClefType::PERC;
             StaffTypes type = StaffTypes::PERC_DEFAULT;
             if (auto it = drumset::perc_staff_lines_from_instrument.find(name.view());
@@ -1604,12 +1604,12 @@ bool GuitarPro2::read(IODevice *io) {
         Segment *segment = measure->get_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
         Clef *clef = Factory::create_clef(segment);
         clef->set_clef_type(clef_id);
-        clef->set_track(i * ::mu::engraving::voices);
+        clef->set_track(i * ::engrave::score::voices);
         segment->add(clef);
 
         if (capo > 0 && !engraving_configuration()->guitar_pro_import_experimental()) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            const loia::usize track = i * ::mu::engraving::voices;
+            const loia::usize track = i * ::engrave::score::voices;
 
             CapoParams params;
             params.active = true;
@@ -1651,7 +1651,7 @@ bool GuitarPro2::read(IODevice *io) {
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = Factory::create_rehearsal_mark(segment);
-            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
+            s->set_plain_text(loia::String(engrave::base::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -1664,24 +1664,24 @@ bool GuitarPro2::read(IODevice *io) {
 
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             Fraction measure_len = {0, 1};
-            track_idx_t track = staff_idx * ::mu::engraving::voices;
+            track_idx_t track = staff_idx * ::engrave::score::voices;
             Fraction fraction = measure->tick();
             int beats = read_int();
             for (int beat = 0; beat < beats; ++beat) {
                 //                        int pause = 0;
                 loia::u8 beat_bits = read_u_int8();
-                bool dotted = beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_pause) {
+                bool dotted = beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_dotted;
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_pause) {
                     /*pause =*/
                     read_u_int8();
                 }
                 int len = read_char();
                 int tuple = 0;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_tuplet) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_tuplet) {
                     tuple = read_int();
                 }
                 Segment *segment = measure->get_segment(SegmentType::CHORD_REST, fraction);
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_chord) {
                     int num_strings = static_cast<int>(score->staff(staff_idx)->part()->instrument()->string_data()->strings());
                     int header = read_u_int8();
                     loia::String name;
@@ -1696,16 +1696,16 @@ bool GuitarPro2::read(IODevice *io) {
                     }
                 }
                 Lyrics *lyrics = 0;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_lyrics) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_lyrics) {
                     loia::String txt = read_delphi_string();
                     lyrics = Factory::create_lyrics(score->dummy());
                     lyrics->set_plain_text(txt);
                 }
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_effects_value) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_effects_value) {
                     read_beat_effects(static_cast<int>(track), segment);
                 }
 
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_mix_change) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_mix_change) {
                     read_mix_change(measure);
                     mix_change = true;
                 }
@@ -1793,7 +1793,7 @@ bool GuitarPro2::read(IODevice *io) {
 GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
     ReadNoteResult read_result;
     loia::u8 note_bits = read_u_int8();
-    if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_ghost) {
+    if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_ghost) {
         if (version == 300) {
             note->set_ghost(true);
         } else {
@@ -1804,7 +1804,7 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
 
     bool tie_note = false;
     loia::u8 variant = 1;
-    if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_dead) {
+    if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_dead) {
         variant = read_u_int8();
         if (variant == 1) { // normal note
         } else if (variant == 2) {
@@ -1840,37 +1840,37 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
     int &previous_dynamic = previous_dynamic_by_track[note->track()];
 
     // set dynamic information on note if different from previous note
-    if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_dynamic) {
+    if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_dynamic) {
         int d = read_char();
         if (previous_dynamic != d) {
             previous_dynamic = d;
             add_dynamic(note, d);
         }
-    } else if (previous_dynamic != ::mu::iex::guitarpro::GuitarPro::default_dynamic) {
-        previous_dynamic = ::mu::iex::guitarpro::GuitarPro::default_dynamic;
+    } else if (previous_dynamic != ::engrave::io::guitarpro::GuitarPro::default_dynamic) {
+        previous_dynamic = ::engrave::io::guitarpro::GuitarPro::default_dynamic;
         add_dynamic(note, previous_dynamic);
     }
 
     int fret_number = -1;
-    if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_fret) {
+    if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_fret) {
         fret_number = read_u_int8();
     }
 
-    if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_fingering) { // fingering
+    if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_fingering) { // fingering
         int a = read_u_int8();
         int b = read_u_int8();
         LOGD("Fingering=========%d %d", a, b);
     }
-    if (note_bits & ::mu::iex::guitarpro::GuitarPro::beat_effects_value) {
+    if (note_bits & ::engrave::io::guitarpro::GuitarPro::beat_effects_value) {
         loia::u8 mod_mask1 = read_u_int8();
         loia::u8 mod_mask2 = 0;
         if (version >= 400) {
             mod_mask2 = read_u_int8();
         }
-        if (mod_mask1 & ::mu::iex::guitarpro::GuitarPro::effect_bend) {
+        if (mod_mask1 & ::engrave::io::guitarpro::GuitarPro::effect_bend) {
             read_bend(note);
         }
-        if (mod_mask1 & ::mu::iex::guitarpro::GuitarPro::effect_grace) {
+        if (mod_mask1 & ::engrave::io::guitarpro::GuitarPro::effect_grace) {
             // GP3 grace note
             int fret = read_u_int8();       // grace fret
             int dynamic = read_u_int8();    // grace dynamic
@@ -1967,31 +1967,31 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
                 score->add_element(slur1);
             }
         }
-        if (mod_mask1 & ::mu::iex::guitarpro::GuitarPro::effect_hammer) { // hammer on / pull off
+        if (mod_mask1 & ::engrave::io::guitarpro::GuitarPro::effect_hammer) { // hammer on / pull off
             read_result.slur = true;
         }
-        if (mod_mask1 & ::mu::iex::guitarpro::GuitarPro::effect_let_ring) { // let ring
+        if (mod_mask1 & ::engrave::io::guitarpro::GuitarPro::effect_let_ring) { // let ring
             read_result.let_ring = true;
         }
-        if (mod_mask1 & ::mu::iex::guitarpro::GuitarPro::effect_slide_old) {
+        if (mod_mask1 & ::engrave::io::guitarpro::GuitarPro::effect_slide_old) {
             slide_list.push_back(note);
         }
 
         if (version >= 400) {
-            if (mod_mask2 & ::mu::iex::guitarpro::GuitarPro::effect_staccato) {}
-            if (mod_mask2 & ::mu::iex::guitarpro::GuitarPro::effect_palm_mute) {
+            if (mod_mask2 & ::engrave::io::guitarpro::GuitarPro::effect_staccato) {}
+            if (mod_mask2 & ::engrave::io::guitarpro::GuitarPro::effect_palm_mute) {
                 read_result.palm_mute = true;
             }
-            if (mod_mask2 & ::mu::iex::guitarpro::GuitarPro::effect_tremolo) {
+            if (mod_mask2 & ::engrave::io::guitarpro::GuitarPro::effect_tremolo) {
                 read_u_int8();
             }
-            if (mod_mask2 & ::mu::iex::guitarpro::GuitarPro::effect_artificial_harmonic) {
+            if (mod_mask2 & ::engrave::io::guitarpro::GuitarPro::effect_artificial_harmonic) {
                 /*int type =*/
                 read_u_int8();
                 //TODO-ws           if (type == 1 || type == 4 || type == 5)
                 //                    note->setHarmonic(true);
             }
-            if (mod_mask2 & ::mu::iex::guitarpro::GuitarPro::effect_trill) {
+            if (mod_mask2 & ::engrave::io::guitarpro::GuitarPro::effect_trill) {
                 //TODO-ws                        note->setTrillFret(readUInt8());      // trill fret
                 read_u_int8(); // trill length
             }
@@ -2017,9 +2017,9 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
     comes from tuxguitar. Just set to maximum pitch. GP6 actually
     sets the fret number to 0 also, so that's what I've opted to do
     here. */
-    if (pitch > ::mu::iex::guitarpro::GuitarPro::max_pitch) {
+    if (pitch > ::engrave::io::guitarpro::GuitarPro::max_pitch) {
         fret_number = 0;
-        pitch = ::mu::iex::guitarpro::GuitarPro::max_pitch;
+        pitch = ::engrave::io::guitarpro::GuitarPro::max_pitch;
     }
 
     note->set_fret(fret_number);
@@ -2092,7 +2092,7 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
 
 int GuitarPro1::read_beat_effects(int, Segment *) {
     loia::u8 fx_bits1 = read_u_int8();
-    if (fx_bits1 & ::mu::iex::guitarpro::GuitarPro::beat_effect) {
+    if (fx_bits1 & ::engrave::io::guitarpro::GuitarPro::beat_effect) {
         loia::u8 num = read_u_int8();
         switch (num) {
             case 0: // tremolo bar
@@ -2101,7 +2101,7 @@ int GuitarPro1::read_beat_effects(int, Segment *) {
             default: read_int(); break;
         }
     }
-    if (fx_bits1 & ::mu::iex::guitarpro::GuitarPro::beat_arpeggio) {
+    if (fx_bits1 & ::engrave::io::guitarpro::GuitarPro::beat_arpeggio) {
         read_u_int8(); // down stroke length
         read_u_int8(); // up stroke length
     }
@@ -2159,7 +2159,7 @@ bool GuitarPro3::read(IODevice *io) {
     // int octave = 0;
     key = read_int(); // key
 
-    for (int i = 0; i < ::mu::iex::guitarpro::gp_max_track_number * 2; ++i) {
+    for (int i = 0; i < ::engrave::io::guitarpro::gp_max_track_number * 2; ++i) {
         channel_defaults[i].patch = read_int();
         channel_defaults[i].volume = read_u_int8() * 8 - 1;
         channel_defaults[i].pan = read_u_int8() * 8 - 1;
@@ -2186,33 +2186,33 @@ bool GuitarPro3::read(IODevice *io) {
     for (loia::usize i = 0; i < measures; ++i) {
         GpBar bar;
         loia::u8 bar_bits = read_u_int8();
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_timesig_numerator) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_timesig_numerator) {
             tnumerator = read_u_int8();
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_timesig_denominator) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_timesig_denominator) {
             tdenominator = read_u_int8();
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_repeat_start) {
-            bar.repeat_flags = bar.repeat_flags | mu::engraving::Repeat::START;
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_repeat_start) {
+            bar.repeat_flags = bar.repeat_flags | engrave::score::Repeat::START;
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_repeat_end) { // number of repeats
-            bar.repeat_flags = bar.repeat_flags | mu::engraving::Repeat::END;
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_repeat_end) { // number of repeats
+            bar.repeat_flags = bar.repeat_flags | engrave::score::Repeat::END;
             bar.repeats = read_u_int8() + 1;
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_volta) { // a volta
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_volta) { // a volta
             loia::u8 volta_number = read_u_int8();
             // voltas are represented as a binary number
-            bar.volta.volta_type = ::mu::iex::guitarpro::gp_volta_binary;
+            bar.volta.volta_type = ::engrave::io::guitarpro::gp_volta_binary;
             while (volta_number > 0) {
                 bar.volta.volta_info.push_back(volta_number & 1);
                 volta_number >>= 1;
             }
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_marker) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_marker) {
             bar.marker = read_delphi_string(); // new section?
             /*int color =*/read_int();         // color?
         }
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_keysig) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_keysig) {
             int current_key = read_u_int8();
             /* key signatures are specified as
              * 1# = 1, 2# = 2, ..., 7# = 7
@@ -2221,7 +2221,7 @@ bool GuitarPro3::read(IODevice *io) {
             read_u_int8(); // specifies major/minor mode
         }
 
-        if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_double_bar) {
+        if (bar_bits & ::engrave::io::guitarpro::GuitarPro::score_double_bar) {
             bar.bar_line = BarLineType::DOUBLE;
         }
         bar.timesig = Fraction(tnumerator, tdenominator);
@@ -2252,7 +2252,7 @@ bool GuitarPro3::read(IODevice *io) {
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                 TimeSig *t = Factory::create_time_sig(s);
-                t->set_track(staff_idx * ::mu::engraving::voices);
+                t->set_track(staff_idx * ::engrave::score::voices);
                 t->set_sig(nts);
                 s->add(t);
             }
@@ -2262,24 +2262,24 @@ bool GuitarPro3::read(IODevice *io) {
                 Segment *s = m->get_segment(SegmentType::KEY_SIG, tick);
                 KeySig *t = Factory::create_key_sig(s);
                 t->set_key(Key(key));
-                t->set_track(staff_idx * ::mu::engraving::voices);
+                t->set_track(staff_idx * ::engrave::score::voices);
                 s->add(t);
             }
         }
 
         read_volta(&bars[i].volta, m);
-        m->set_repeat_end(bars[i].repeat_flags == mu::engraving::Repeat::END);
-        m->set_repeat_start(bars[i].repeat_flags == mu::engraving::Repeat::START);
-        m->set_repeat_jump(bars[i].repeat_flags == mu::engraving::Repeat::JUMP);
+        m->set_repeat_end(bars[i].repeat_flags == engrave::score::Repeat::END);
+        m->set_repeat_start(bars[i].repeat_flags == engrave::score::Repeat::START);
+        m->set_repeat_jump(bars[i].repeat_flags == engrave::score::Repeat::JUMP);
         //            m->setRepeatFlags(bars[i].repeatFlags);
         m->set_repeat_count(bars[i].repeats);
 
         // reset the volta sequence if we have an opening repeat
-        if (bars[i].repeat_flags == mu::engraving::Repeat::START) {
+        if (bars[i].repeat_flags == engrave::score::Repeat::START) {
             volta_sequence = 1;
         }
         // otherwise, if we see an end repeat symbol, only reset if the bar after it does not contain a volta
-        else if (bars[i].repeat_flags == mu::engraving::Repeat::END && i < bars.size() - 1) {
+        else if (bars[i].repeat_flags == engrave::score::Repeat::END && i < bars.size() - 1) {
             if (bars[i + 1].volta.volta_info.size() == 0) {
                 volta_sequence = 1;
             }
@@ -2291,7 +2291,7 @@ bool GuitarPro3::read(IODevice *io) {
     }
 
     for (loia::usize i = 0; i < staves; ++i) {
-        int tuning[::mu::iex::guitarpro::gp_max_string_number];
+        int tuning[::engrave::io::guitarpro::gp_max_string_number];
 
         loia::u8 c = read_u_int8(); // simulations bitmask
         if (c & 0x2) {              // 12 stringed guitar
@@ -2300,13 +2300,13 @@ bool GuitarPro3::read(IODevice *io) {
         }
         loia::String name = read_pascal_string(40);
         int strings = read_int();
-        if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
+        if (strings <= 0 || strings > ::engrave::io::guitarpro::gp_max_string_number) {
             return false;
         }
         for (int j = 0; j < strings; ++j) {
             tuning[j] = read_int();
         }
-        for (int j = strings; j < ::mu::iex::guitarpro::gp_max_string_number; ++j) {
+        for (int j = strings; j < ::engrave::io::guitarpro::gp_max_string_number; ++j) {
             read_int();
         }
         int midi_port = read_int() - 1;
@@ -2338,7 +2338,7 @@ bool GuitarPro3::read(IODevice *io) {
         Staff *staff = score->staff(i);
         int patch = channel_defaults[midi_channel].patch;
         ClefType clef_id = ClefType::G;
-        if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
+        if (midi_channel == ::engrave::io::guitarpro::gp_default_percussion_channel) {
             clef_id = ClefType::PERC;
             StaffTypes type = StaffTypes::PERC_DEFAULT;
             if (auto it = drumset::perc_staff_lines_from_instrument.find(name.view());
@@ -2363,12 +2363,12 @@ bool GuitarPro3::read(IODevice *io) {
         Segment *segment = measure->get_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
         Clef *clef = Factory::create_clef(segment);
         clef->set_clef_type(clef_id);
-        clef->set_track(i * ::mu::engraving::voices);
+        clef->set_track(i * ::engrave::score::voices);
         segment->add(clef);
 
         if (capo > 0) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            const loia::usize track = i * ::mu::engraving::voices;
+            const loia::usize track = i * ::engrave::score::voices;
 
             CapoParams params;
             params.active = true;
@@ -2384,7 +2384,7 @@ bool GuitarPro3::read(IODevice *io) {
         }
 
         InstrChannel *ch = instr->channel(0);
-        if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
+        if (midi_channel == ::engrave::io::guitarpro::gp_default_percussion_channel) {
             ch->set_program(0);
             ch->set_bank(128);
         } else {
@@ -2411,7 +2411,7 @@ bool GuitarPro3::read(IODevice *io) {
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = Factory::create_rehearsal_mark(segment);
-            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
+            s->set_plain_text(loia::String(engrave::base::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -2423,7 +2423,7 @@ bool GuitarPro3::read(IODevice *io) {
 
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             Fraction measure_len = {0, 1};
-            track_idx_t track = staff_idx * ::mu::engraving::voices;
+            track_idx_t track = staff_idx * ::engrave::score::voices;
             Fraction fraction = measure->tick();
             int beats = read_int();
             if (beats > 200) {
@@ -2438,25 +2438,25 @@ bool GuitarPro3::read(IODevice *io) {
 
                 //                        int pause = 0;
                 loia::u8 beat_bits = read_u_int8();
-                bool dotted = beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_pause) {
+                bool dotted = beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_dotted;
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_pause) {
                     /*pause =*/
                     read_u_int8();
                 }
 
                 slide = -1;
-                if (muse::contains(slides, static_cast<int>(track))) {
-                    slide = muse::take(slides, static_cast<int>(track));
+                if (engrave::base::contains(slides, static_cast<int>(track))) {
+                    slide = engrave::base::take(slides, static_cast<int>(track));
                 }
 
                 int len = read_char();
                 int tuple = 0;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_tuplet) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_tuplet) {
                     tuple = read_int();
                 }
 
                 Segment *segment = measure->get_segment(SegmentType::CHORD_REST, fraction);
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_chord) {
                     int num_strings = static_cast<int>(score->staff(staff_idx)->part()->instrument()->string_data()->strings());
                     int header = read_u_int8();
                     loia::String name;
@@ -2471,19 +2471,19 @@ bool GuitarPro3::read(IODevice *io) {
                     }
                 }
                 Lyrics *lyrics = 0;
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_lyrics) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_lyrics) {
                     loia::String txt = read_delphi_string();
                     Lyrics *lyrics2 = Factory::create_lyrics(score->dummy());
                     lyrics2->set_plain_text(txt);
                 }
                 int beat_effects = 0;
 
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_effects_value) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_effects_value) {
                     beat_effects = read_beat_effects(static_cast<int>(track), segment);
                 }
                 bool vibrato = beat_effects & 0x1 || beat_effects & 0x2;
 
-                if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_mix_change) {
+                if (beat_bits & ::engrave::io::guitarpro::GuitarPro::beat_mix_change) {
                     read_mix_change(measure);
                     mix_change = true;
                 }
@@ -2672,7 +2672,7 @@ bool GuitarPro3::read(IODevice *io) {
             if (!crest) {
                 continue;
             }
-            if (crest->type() == mu::engraving::ElementType::REST) {
+            if (crest->type() == engrave::score::ElementType::REST) {
                 break;
             }
             auto cr = to_chord(crest);
@@ -2718,12 +2718,12 @@ int GuitarPro3::read_beat_effects(int track, Segment *segment) {
     int effects = 0;
     loia::u8 fx_bits = read_u_int8();
 
-    if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_effect) {
+    if (fx_bits & ::engrave::io::guitarpro::GuitarPro::beat_effect) {
         effects = read_u_int8(); // effect 1-tapping, 2-slapping, 3-popping
         read_int();              // we don't need this integer
     }
 
-    if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_arpeggio) {
+    if (fx_bits & ::engrave::io::guitarpro::GuitarPro::beat_arpeggio) {
         int strokeup = read_u_int8();   // up stroke length
         int strokedown = read_u_int8(); // down stroke length
 
@@ -2744,12 +2744,12 @@ int GuitarPro3::read_beat_effects(int track, Segment *segment) {
             segment->add(cr);
         }
     }
-    if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_tremolo) {}
-    if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_fade) {
+    if (fx_bits & ::engrave::io::guitarpro::GuitarPro::beat_tremolo) {}
+    if (fx_bits & ::engrave::io::guitarpro::GuitarPro::beat_fade) {
         effects += 200;
     }
-    if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted) {}
-    if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {}
+    if (fx_bits & ::engrave::io::guitarpro::GuitarPro::beat_dotted) {}
+    if (fx_bits & ::engrave::io::guitarpro::GuitarPro::beat_chord) {}
     if (effects == 0) {
         return fx_bits;
     }
@@ -2881,7 +2881,7 @@ static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) 
     if (!gp->poet.empty() || experimental) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
         if (!gp->poet.empty()) {
-            s->set_plain_text(muse::text_ops::arg("Words by %1", gp->poet));
+            s->set_plain_text(engrave::base::text_ops::arg("Words by %1", gp->poet));
         }
 
         m->add(s);
@@ -2892,7 +2892,7 @@ static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) 
 //   importGTP
 //---------------------------------------------------------
 
-Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
+Err import_gtp(MasterScore *score, engrave::base::io::IODevice *io, bool experimental) {
     if (!score || !io) {
         return Err::FILE_BAD_FORMAT;
     }
@@ -2989,17 +2989,17 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
             return Err::FILE_BAD_FORMAT;
         }
         ss[l] = 0;
-        loia::String s = muse::text_ops::from_utf8(ss);
+        loia::String s = engrave::base::text_ops::from_utf8(ss);
         if (s.starts_with("FICHIER GUITAR PRO ")) {
-            s = loia::String(muse::text_ops::mid(s, 20));
+            s = loia::String(engrave::base::text_ops::mid(s, 20));
         } else if (s.starts_with("FICHIER GUITARE PRO ")) {
-            s = loia::String(muse::text_ops::mid(s, 21));
+            s = loia::String(engrave::base::text_ops::mid(s, 21));
         } else {
             LOGD("unknown gtp format <%s>", ss);
             return Err::FILE_BAD_FORMAT;
         }
-        int a = muse::text_ops::to_int(muse::text_ops::left(s, 1));
-        int b = muse::text_ops::to_int(muse::text_ops::mid(s, 2));
+        int a = engrave::base::text_ops::to_int(engrave::base::text_ops::left(s, 1));
+        int b = engrave::base::text_ops::to_int(engrave::base::text_ops::mid(s, 2));
         int version = a * 100 + b;
         if (a == 1) {
             GuitarPro1 gp(score, version);
@@ -3026,4 +3026,4 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
     }
     return Err::FILE_BAD_FORMAT;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

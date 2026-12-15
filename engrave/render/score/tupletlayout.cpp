@@ -36,8 +36,8 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
     Tuplet::LayoutData *ldata = item->mutldata();
@@ -162,16 +162,16 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     const MStyle &style = ctx.conf().style();
 
     loia::String number_string = (item->number_type() == TupletNumberType::SHOW_NUMBER) ?
-                                     muse::text_ops::arg("%1", item->ratio().numerator()) :
-                                     muse::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
+                                     engrave::base::text_ops::arg("%1", item->ratio().numerator()) :
+                                     engrave::base::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
     if (style.style_b(Sid::TUPLET_USE_SYMBOLS)) {
         loia::String smufl_num;
         for (const auto step : loia::utf8::codepoints(number_string.view())) {
             smufl_num.append("<sym>tuplet");
-            muse::text_ops::append_char(smufl_num, step.cp);
+            engrave::base::text_ops::append_char(smufl_num, step.cp);
             smufl_num.append("</sym>");
         }
-        muse::text_ops::replace_in_place(smufl_num, ":", "Colon");
+        engrave::base::text_ops::replace_in_place(smufl_num, ":", "Colon");
         num.xml_text = loia::move(smufl_num);
     } else {
         num.xml_text = loia::move(number_string);
@@ -748,7 +748,7 @@ void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_
     x_result = loia::min(x_result, next_seg->page_pos().x() - padding);
 
     track_idx_t start_track = staff2track(end_cr->v_staff_idx());
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
     if (next_seg->is_chord_rest_type()) {
         for (track_idx_t track = start_track; track < end_track; ++track) {
             if (ChordRest *chord_rest = to_chord_rest(next_seg->effective_element(track))) {

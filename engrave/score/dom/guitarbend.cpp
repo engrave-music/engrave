@@ -31,7 +31,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 /****************************************
  *              GuitarBend
  * **************************************/
@@ -232,7 +232,7 @@ Note *GuitarBend::end_note() const {
 }
 
 void GuitarBend::change_bend_amount(int end_bend_amount, int start_bend_amount) {
-    if (end_bend_amount == ::mu::engraving::GuitarBend::slack_bend_amount) {
+    if (end_bend_amount == ::engrave::score::GuitarBend::slack_bend_amount) {
         change_property(Pid::GUITAR_DIVE_IS_SLACK, true);
         if (end_note()) {
             end_note()->change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_CROSS);
@@ -521,7 +521,7 @@ void GuitarBend::compute_bend_amount(bool display) {
         if (GuitarBend *prev_bend = find_preceding_bend()) {
             prev_amount = prev_bend->tot_bend_amount_including_preceding_bends();
         }
-        set_bend_amount_in_quarter_tones(::mu::engraving::GuitarBend::slack_bend_amount - prev_amount);
+        set_bend_amount_in_quarter_tones(::engrave::score::GuitarBend::slack_bend_amount - prev_amount);
         if (display) compute_bend_text();
         return;
     }
@@ -565,7 +565,7 @@ void GuitarBend::compute_bend_amount(bool display) {
     pitch_diff_in_quarter_tones += end_off_in_quarter_tones - start_off_in_quarter_tones;
 
     if (prev_slack) {
-        pitch_diff_in_quarter_tones -= ::mu::engraving::GuitarBend::slack_bend_amount;
+        pitch_diff_in_quarter_tones -= ::engrave::score::GuitarBend::slack_bend_amount;
     }
 
     GuitarBend *overlapping_dive = overlapping_bend_or_dive();
@@ -626,9 +626,9 @@ void GuitarBend::compute_bend_text() {
 
     if (is_dive()) {
         if (quarters > 0) {
-            muse::text_ops::prepend(string, "+");
+            engrave::base::text_ops::prepend(string, "+");
         } else if (quarters < 0 && fulls == 0) {
-            muse::text_ops::prepend(string, "-");
+            engrave::base::text_ops::prepend(string, "-");
         }
     }
 
@@ -905,7 +905,7 @@ void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {
 
     staff_idx_t staff_idx = staff->idx();
     track_idx_t start_track = staff2track(staff_idx);
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
     for (Segment *segment = staff->score()->first_segment(SegmentType::CHORD_REST); segment; segment = segment->next1()) {
         if (!segment->is_chord_rest_type()) {
             continue;
@@ -934,8 +934,8 @@ void GuitarBend::set_bend_type(GuitarBendType t) {
 }
 
 void GuitarBend::set_target_time_factor(float f) {
-    IF_ASSERT_FAILED(muse::real_is_equal_or_less(f, end_time_factor())) { return; }
+    IF_ASSERT_FAILED(engrave::base::real_is_equal_or_less(f, end_time_factor())) { return; }
 
     target_time_factor_ = f;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

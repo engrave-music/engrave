@@ -9,7 +9,7 @@ import loia.compare;
 // JSON codecs live privately in engrave.mnx.model.codecs so non-codec MNX TUs
 // do not import loia.reflect.
 
-export namespace mu::iex::mnxio::model {
+export namespace engrave::io::mnx::model {
 
 // An MNX fraction, written as [numerator, denominator].
 struct Fraction {
@@ -472,4 +472,4 @@ struct Rational {
     constexpr bool is_bounded() const { return numerator > -bound && numerator < bound && denominator < bound; }
 };
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

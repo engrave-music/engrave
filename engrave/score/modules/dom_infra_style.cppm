@@ -33,7 +33,7 @@ import :fwd;
 import :infra_id;
 import :infra_geom;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   ImageStoreItem
@@ -105,9 +105,9 @@ private:
 };
 
 ImageStore &image_store();
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //! NOTE The main format is MuseScore, is a zip archive with a specific structure
 inline constexpr loia::StrView mscz = "mscz";
 
@@ -129,18 +129,18 @@ inline constexpr loia::StrView mscx = "mscx";
 inline constexpr loia::StrView mscs = "mscs";
 
 inline bool is_muse_score_file(loia::StrView suffix) {
-    return suffix == ::mu::engraving::mscz || suffix == ::mu::engraving::mscx || suffix == ::mu::engraving::mscs ||
-           suffix == ::mu::engraving::mscz_backup;
+    return suffix == ::engrave::score::mscz || suffix == ::engrave::score::mscx || suffix == ::engrave::score::mscs ||
+           suffix == ::engrave::score::mscz_backup;
 }
 
 enum class MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE };
 
 inline MscIoMode msc_io_mode_by_suffix(loia::StrView suffix) {
-    if (suffix == ::mu::engraving::mscz || suffix == ::mu::engraving::mscz_backup) {
+    if (suffix == ::engrave::score::mscz || suffix == ::engrave::score::mscz_backup) {
         return MscIoMode::ZIP;
-    } else if (suffix == ::mu::engraving::mscx) {
+    } else if (suffix == ::engrave::score::mscx) {
         return MscIoMode::DIR;
-    } else if (suffix == ::mu::engraving::mscs) {
+    } else if (suffix == ::engrave::score::mscs) {
         return MscIoMode::XML_FILE;
     }
     return MscIoMode::UNKNOWN;
@@ -162,9 +162,9 @@ inline loia::String container_path(loia::StrView path) {
     if (!absolute) return {};
     return loia::String(loia::path::parent(loia::path::lexically_normal(*absolute)));
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Smufl {
 
     static bool init();
@@ -185,9 +185,9 @@ private:
 
     static loia::Array<Code, loia::usize(SymId::LAST_SYM) + 1> s_sym_id_codes;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 const loia::Vec<Sid> &page_styles();
 
 struct PageSizeGetAccessor {
@@ -237,9 +237,9 @@ struct PageSizeSetAccessor {
 private:
     MStyle &style_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct MStyle {
     inline MStyle() : revision_(next_content_revision()) {}
@@ -295,13 +295,13 @@ struct MStyle {
     void set_default_style_version(const int defaults_version);
     int default_style_version() const;
 
-    bool read(muse::io::IODevice *device, bool ign = false);
+    bool read(engrave::base::io::IODevice *device, bool ign = false);
     void read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook, int msc_version);
-    bool write(muse::io::IODevice *device, bool transaction_snapshot = false);
+    bool write(engrave::base::io::IODevice *device, bool transaction_snapshot = false);
     void save(XmlWriter &xml, bool optimize);
     void save_470(XmlWriter &xml, const write::Write470Features &features, bool force_show_one_instrument,
                   loia::Optional<loia::FnRef<void(XmlWriter &)>> write_inline_chord_list = loia::nullopt) const;
-    static bool is_valid(muse::io::IODevice *device);
+    static bool is_valid(engrave::base::io::IODevice *device);
 
     void precompute_values();
 
@@ -320,11 +320,11 @@ private:
 };
 
 loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features);
-} // namespace mu::engraving
+} // namespace engrave::score
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class Style470Disposition : loia::u8 {
     LEGACY,
@@ -504,9 +504,9 @@ bool style_sid_is_470_compatible(const MStyle &style, Sid sid, const write::Writ
 bool is_style_470_compatible(const MStyle &style, const write::Write470Features &features);
 loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features);
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct OffsetSids {
     Sid above = Sid::NOSTYLE;
@@ -543,7 +543,7 @@ struct TextStyleProperty {
 inline constexpr loia::usize text_style_size = 16;
 
 struct TextStyle {
-    loia::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
+    loia::Array<TextStyleProperty, ::engrave::score::text_style_size> properties;
     OffsetSids offset_sids;
 
     inline auto begin() { return properties.begin(); }
@@ -579,13 +579,13 @@ const TextStyle *text_style(TextStyleType);
 const loia::Vec<TextStyleType> &all_text_styles();
 const loia::Vec<TextStyleType> &editable_text_styles();
 const loia::Vec<TextStyleType> &primary_text_styles();
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct MscReader {
 
     struct Params {
-        muse::io::IODevice *device = nullptr;
+        engrave::base::io::IODevice *device = nullptr;
         loia::String file_path;
         loia::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
@@ -622,7 +622,7 @@ private:
 
     struct ZipFileReader {
         ~ZipFileReader();
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
+        EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -631,13 +631,13 @@ private:
         bool file_exists(const loia::String &file_name) const;
         loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
-        muse::io::IODevice *device_ = nullptr;
-        loia::Optional<loia::Box<muse::io::Buffer>> owned_device_;
-        muse::ZipReader *zip_ = nullptr;
+        engrave::base::io::IODevice *device_ = nullptr;
+        loia::Optional<loia::Box<engrave::base::io::Buffer>> owned_device_;
+        engrave::base::ZipReader *zip_ = nullptr;
     };
 
     struct DirReader {
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
+        EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -649,7 +649,7 @@ private:
     };
 
     struct XmlFileReader {
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
+        EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -657,15 +657,15 @@ private:
         bool file_exists(const loia::String &file_name) const;
         loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
-        muse::io::IODevice *device_ = nullptr;
-        loia::Optional<loia::Box<muse::io::Buffer>> owned_device_;
+        engrave::base::io::IODevice *device_ = nullptr;
+        loia::Optional<loia::Box<engrave::base::io::Buffer>> owned_device_;
     };
 
     struct Reader {
         template <typename T, typename... Args>
         explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
 
-        inline EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
+        inline EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path) {
             return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);
         }
 
@@ -705,13 +705,13 @@ private:
     Params params_;
     mutable Reader *reader_ = nullptr;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct MscWriter {
 
     struct Params {
-        muse::io::IODevice *device = nullptr;
+        engrave::base::io::IODevice *device = nullptr;
         loia::String file_path;
         loia::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
@@ -745,20 +745,20 @@ private:
         inline explicit ZipFileWriter(bool compress) : compress_(compress) {}
 
         ~ZipFileWriter();
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
+        EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
         bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data);
 
     private:
-        muse::io::IODevice *device_ = nullptr;
-        muse::ZipWriter *zip_ = nullptr;
+        engrave::base::io::IODevice *device_ = nullptr;
+        engrave::base::ZipWriter *zip_ = nullptr;
         bool compress_;
     };
 
     struct DirWriter {
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
+        EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
@@ -770,14 +770,14 @@ private:
 
     struct XmlFileWriter {
         ~XmlFileWriter();
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
+        EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
         bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data);
     private:
-        muse::io::IODevice *device_ = nullptr;
-        muse::TextStream *stream_ = nullptr;
+        engrave::base::io::IODevice *device_ = nullptr;
+        engrave::base::TextStream *stream_ = nullptr;
     };
 
     struct Meta {
@@ -792,7 +792,7 @@ private:
         template <typename T, typename... Args>
         explicit Writer(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
 
-        inline EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
+        inline EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path) {
             return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);
         }
 
@@ -829,14 +829,14 @@ private:
     Meta meta_;
     bool had_error_ = false;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 using EngravingFontPtr = EngravingFont *;
 
 struct EngravingFont {
 
-    EngravingFont(muse::draw::FontEngine &font_engine, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+    EngravingFont(engrave::base::draw::FontEngine &font_engine, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
                   loia::StrView family, loia::StrView file_path, loia::StrView metadata_path);
     EngravingFont(const EngravingFont &other);
 
@@ -869,11 +869,11 @@ struct EngravingFont {
     PointF smufl_anchor(SymId sym_id, SmuflAnchorId anchor_id, double mag) const;
 
     // Draw
-    void draw(SymId id, muse::draw::Painter *p, double mag, const PointF &pos, const double angle = 0) const;
-    void draw(SymId id, muse::draw::Painter *p, const SizeF &mag, const PointF &pos, const double angle = 0) const;
+    void draw(SymId id, engrave::base::draw::Painter *p, double mag, const PointF &pos, const double angle = 0) const;
+    void draw(SymId id, engrave::base::draw::Painter *p, const SizeF &mag, const PointF &pos, const double angle = 0) const;
 
-    void draw(const SymIdList &ids, muse::draw::Painter *p, double mag, const PointF &pos, const double angle = 0) const;
-    void draw(const SymIdList &ids, muse::draw::Painter *p, const SizeF &mag, const PointF &pos, const double angle = 0) const;
+    void draw(const SymIdList &ids, engrave::base::draw::Painter *p, double mag, const PointF &pos, const double angle = 0) const;
+    void draw(const SymIdList &ids, engrave::base::draw::Painter *p, const SizeF &mag, const PointF &pos, const double angle = 0) const;
 
     void ensure_load();
 
@@ -909,15 +909,15 @@ private:
 
     bool use_fallback_font(SymId id) const;
 
-    inline muse::draw::FontEngine *font_engine() const { return font_engine_; }
+    inline engrave::base::draw::FontEngine *font_engine() const { return font_engine_; }
 
     inline const EngravingFontsProvider *engraving_fonts() const { return engraving_fonts_; }
 
-    muse::draw::FontEngine *font_engine_ = nullptr;
+    engrave::base::draw::FontEngine *font_engine_ = nullptr;
     const EngravingFontsProvider *engraving_fonts_ = nullptr;
     bool loaded_ = false;
     loia::Vec<Sym> symbols_;
-    mutable muse::draw::Font font_;
+    mutable engrave::base::draw::Font font_;
 
     loia::String name_;
     loia::String family_;
@@ -927,9 +927,9 @@ private:
     loia::HashMap<Sid, PropertyValue> engraving_defaults_;
     double text_enclosure_thickness_ = 0;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct DefaultStyle {
     static DefaultStyle *instance();
 
@@ -961,13 +961,13 @@ private:
     LegacyStyleCache legacy_v2_;
     LegacyStyleCache legacy_v1_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct EngravingFontsProvider {
 
-    inline explicit EngravingFontsProvider(muse::draw::FontEngine &font_engine) : font_engine_(font_engine) {}
+    inline explicit EngravingFontsProvider(engrave::base::draw::FontEngine &font_engine) : font_engine_(font_engine) {}
 
     void deinit();
 
@@ -993,9 +993,9 @@ private:
         EngravingFont *font = nullptr;
     };
 
-    muse::draw::FontEngine &font_engine_;
+    engrave::base::draw::FontEngine &font_engine_;
     mutable Fallback fallback_;
     loia::Vec<loia::Arc<EngravingFont>> symbol_fonts_;
     loia::HashMap<loia::String, loia::Arc<EngravingFont>> external_symbol_fonts_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

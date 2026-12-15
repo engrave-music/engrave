@@ -41,10 +41,9 @@ import :notation;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   tremoloBarStyle
 //---------------------------------------------------------
@@ -68,7 +67,7 @@ static const PitchValues release_down_curve = PitchValues::of(PitchValue(0, 150)
 //---------------------------------------------------------
 
 TremoloBar::TremoloBar(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::TREMOLOBAR, parent, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::tremolo_bar_style);
+    init_element_style(&::engrave::score::tremolo_bar_style);
 }
 
 //---------------------------------------------------------
@@ -112,7 +111,7 @@ PropertyValue TremoloBar::property_default_impl(Pid pid) const {
         case Pid::MAG: return 1.0;
         case Pid::PLAY: return true;
         case Pid::TREMOLOBAR_TYPE: return static_cast<int>(TremoloBarType::DIP);
-        case Pid::TREMOLOBAR_CURVE: return ::mu::engraving::dip_curve;
+        case Pid::TREMOLOBAR_CURVE: return ::engrave::score::dip_curve;
         default:
             for (const StyledProperty &p : *styled_properties()) {
                 if (p.pid == pid) {
@@ -127,17 +126,17 @@ PropertyValue TremoloBar::property_default_impl(Pid pid) const {
 }
 
 TremoloBarType TremoloBar::parse_tremolo_bar_type_from_curve(const PitchValues &curve) const {
-    if (curve == ::mu::engraving::dip_curve) {
+    if (curve == ::engrave::score::dip_curve) {
         return TremoloBarType::DIP;
-    } else if (curve == ::mu::engraving::dive_curve) {
+    } else if (curve == ::engrave::score::dive_curve) {
         return TremoloBarType::DIVE;
-    } else if (curve == ::mu::engraving::release_up_curve) {
+    } else if (curve == ::engrave::score::release_up_curve) {
         return TremoloBarType::RELEASE_UP;
-    } else if (curve == ::mu::engraving::inverted_dip_curve) {
+    } else if (curve == ::engrave::score::inverted_dip_curve) {
         return TremoloBarType::INVERTED_DIP;
-    } else if (curve == ::mu::engraving::return_curve) {
+    } else if (curve == ::engrave::score::return_curve) {
         return TremoloBarType::RETURN;
-    } else if (curve == ::mu::engraving::release_down_curve) {
+    } else if (curve == ::engrave::score::release_down_curve) {
         return TremoloBarType::RELEASE_DOWN;
     }
 
@@ -146,13 +145,13 @@ TremoloBarType TremoloBar::parse_tremolo_bar_type_from_curve(const PitchValues &
 
 void TremoloBar::update_points_by_tremolo_bar_type(const TremoloBarType type) {
     switch (type) {
-        case TremoloBarType::DIP: points_ = ::mu::engraving::dip_curve; break;
-        case TremoloBarType::DIVE: points_ = ::mu::engraving::dive_curve; break;
-        case TremoloBarType::RELEASE_UP: points_ = ::mu::engraving::release_up_curve; break;
-        case TremoloBarType::INVERTED_DIP: points_ = ::mu::engraving::inverted_dip_curve; break;
-        case TremoloBarType::RETURN: points_ = ::mu::engraving::return_curve; break;
-        case TremoloBarType::RELEASE_DOWN: points_ = ::mu::engraving::release_down_curve; break;
+        case TremoloBarType::DIP: points_ = ::engrave::score::dip_curve; break;
+        case TremoloBarType::DIVE: points_ = ::engrave::score::dive_curve; break;
+        case TremoloBarType::RELEASE_UP: points_ = ::engrave::score::release_up_curve; break;
+        case TremoloBarType::INVERTED_DIP: points_ = ::engrave::score::inverted_dip_curve; break;
+        case TremoloBarType::RETURN: points_ = ::engrave::score::return_curve; break;
+        case TremoloBarType::RELEASE_DOWN: points_ = ::engrave::score::release_down_curve; break;
         case TremoloBarType::CUSTOM: break;
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

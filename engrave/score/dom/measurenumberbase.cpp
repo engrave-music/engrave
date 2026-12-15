@@ -39,10 +39,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   MeasureNumberBase
 //---------------------------------------------------------
@@ -56,4 +55,4 @@ MeasureNumberBase::MeasureNumberBase(const ElementType &type, DummyParentOr<Meas
 //---------------------------------------------------------
 
 MeasureNumberBase::MeasureNumberBase(const MeasureNumberBase &other) : TextBase(other) { set_flag(ElementFlag::ON_STAFF, true); }
-} // namespace mu::engraving
+} // namespace engrave::score

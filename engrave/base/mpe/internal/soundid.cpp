@@ -5,7 +5,7 @@ module muse.mpe;
 import loia;
 import muse.global;
 
-namespace muse::mpe {
+namespace engrave::base::mpe {
 namespace {
 
 const loia::HashMap<SoundId, loia::String> &id_strings() {
@@ -503,4 +503,4 @@ SoundSubCategory sound_sub_category_from_string(loia::StrView str) {
     return search->first;
 }
 
-} // namespace muse::mpe
+} // namespace engrave::base::mpe

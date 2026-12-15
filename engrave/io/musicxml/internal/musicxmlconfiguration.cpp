@@ -22,7 +22,7 @@
 
 module engrave.iex.musicxml;
 
-using namespace mu::iex::musicxml;
+using namespace engrave::io::musicxml;
 
 bool MusicXmlConfiguration::import_breaks() const { return import_breaks_; }
 

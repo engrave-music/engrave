@@ -31,7 +31,7 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 loia::String dump(const SharedTrackMap &map) {
     loia::String out;
     loia::format_to(out, "SharedTrackMap size: {} {{", map.size());
@@ -60,12 +60,12 @@ loia::Vec<Part *> SharedPart::origin_parts() const {
 
 void SharedPart::add_origin_part(Part *p, loia::usize position) {
     const PartId p_id = EngravingObject::dom_handle(p);
-    DO_ASSERT(p && p->type() == ElementType::PART && !muse::contains(origin_parts_, p_id));
+    DO_ASSERT(p && p->type() == ElementType::PART && !engrave::base::contains(origin_parts_, p_id));
 
     const auto &part_ids = score()->part_ids();
-    if (position != muse::nidx) {
+    if (position != engrave::base::nidx) {
         origin_parts_.insert(origin_parts_.begin() + loia::min(position, origin_parts_.size()), p_id);
-    } else if (muse::contains(part_ids, p_id)) {
+    } else if (engrave::base::contains(part_ids, p_id)) {
         loia::HashMap<PartId, loia::usize> order;
         for (loia::usize i = 0; i < part_ids.size(); ++i) {
             order[part_ids[i]] = i;
@@ -74,8 +74,8 @@ void SharedPart::add_origin_part(Part *p, loia::usize position) {
         auto it = loia::lower_bound(origin_parts_.begin(), origin_parts_.end(), p_id, [&order](PartId part1, PartId part2) noexcept {
             const auto it1 = order.find(part1);
             const auto it2 = order.find(part2);
-            const loia::usize o1 = it1 != order.end() ? it1->second : muse::nidx;
-            const loia::usize o2 = it2 != order.end() ? it2->second : muse::nidx;
+            const loia::usize o1 = it1 != order.end() ? it1->second : engrave::base::nidx;
+            const loia::usize o2 = it2 != order.end() ? it2->second : engrave::base::nidx;
             return o1 < o2;
         });
 
@@ -91,7 +91,7 @@ void SharedPart::add_origin_part(Part *p, loia::usize position) {
 }
 
 void SharedPart::remove_origin_part(Part *p) {
-    DO_ASSERT(muse::remove(origin_parts_, EngravingObject::dom_handle(p)));
+    DO_ASSERT(engrave::base::remove(origin_parts_, EngravingObject::dom_handle(p)));
 
     p->set_shared_part(nullptr);
 
@@ -101,14 +101,14 @@ void SharedPart::remove_origin_part(Part *p) {
 Part *SharedPart::mapped_origin_part(track_idx_t shared_track, const Fraction &tick) const {
     const SharedTrackMap &track_map = track_map_at_tick(tick.negative() ? Fraction(0, 1) : tick);
 
-    track_idx_t origin_track = muse::key(track_map, shared_track, muse::nidx);
+    track_idx_t origin_track = engrave::base::key(track_map, shared_track, engrave::base::nidx);
 
-    const Staff *origin_staff = origin_track != muse::nidx ? score()->staff(track2staff(origin_track)) : nullptr;
+    const Staff *origin_staff = origin_track != engrave::base::nidx ? score()->staff(track2staff(origin_track)) : nullptr;
     return origin_staff ? origin_staff->part() : nullptr;
 }
 
 const Part *SharedPart::origin_part_impl(track_idx_t shared_track, const Fraction &tick) const {
-    if (shared_track != muse::nidx) {
+    if (shared_track != engrave::base::nidx) {
         if (const Part *p = mapped_origin_part(shared_track, tick)) {
             return p;
         }
@@ -230,7 +230,7 @@ loia::String SharedPart::part_name_impl() const {
         return full_name;
     }
 
-    full_name += " " + muse::text_ops::number(first_number) + "-" + muse::text_ops::number(last_number);
+    full_name += " " + engrave::base::text_ops::number(first_number) + "-" + engrave::base::text_ops::number(last_number);
 
     return full_name;
 }
@@ -262,4 +262,4 @@ bool SharedPart::set_property_impl(Pid pid, const PropertyValue &v) {
 bool SharedPart::enabled() const { return enabled_ && style().style_b(Sid::ENABLE_STAVE_SHARING); }
 
 bool SharedPart::show_impl() const { return show_ && enabled(); }
-} // namespace mu::engraving
+} // namespace engrave::score

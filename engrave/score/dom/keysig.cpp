@@ -28,10 +28,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 KeySig::KeySig(DummyParentOr<Segment> s) : EngravingItem(ElementType::KEYSIG, s, ElementFlag::ON_STAFF) {
     show_courtesy_ = true;
     hide_naturals_ = false;
@@ -249,4 +248,4 @@ PropertyValue KeySig::property_default_impl(Pid id) const {
         default: return EngravingItem::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

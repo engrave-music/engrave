@@ -29,7 +29,7 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::iex::guitarpro::drumset {
+namespace engrave::io::guitarpro::drumset {
 enum class DrumSetType : loia::u16 {
     DRUMS = 0,
     AGOGO,
@@ -89,30 +89,30 @@ inline const auto perc_staff_lines_from_instrument = [] {
     return Map::from_span(entries);
 }();
 
-inline mu::engraving::Drumset *gp_drumset = nullptr;
-inline mu::engraving::Drumset *gp_agogo_set = nullptr;
-inline mu::engraving::Drumset *gp_hand_clap_set = nullptr;
-inline mu::engraving::Drumset *gp_tambourine_set = nullptr;
-inline mu::engraving::Drumset *gp_cowbell_set = nullptr;
-inline mu::engraving::Drumset *gp_vibraslap_set = nullptr;
-inline mu::engraving::Drumset *gp_bongos_set = nullptr;
-inline mu::engraving::Drumset *gp_congas_set = nullptr;
-inline mu::engraving::Drumset *gp_timbales_set = nullptr;
-inline mu::engraving::Drumset *gp_cabasa_set = nullptr;
-inline mu::engraving::Drumset *gp_maracas_set = nullptr;
-inline mu::engraving::Drumset *gp_whistle_set = nullptr;
-inline mu::engraving::Drumset *gp_guiro_set = nullptr;
-inline mu::engraving::Drumset *gp_claves_set = nullptr;
-inline mu::engraving::Drumset *gp_woodblock_set = nullptr;
-inline mu::engraving::Drumset *gp_cuica_set = nullptr;
-inline mu::engraving::Drumset *gp_triangle_set = nullptr;
-inline mu::engraving::Drumset *gp_shaker_set = nullptr;
-inline mu::engraving::Drumset *gp_jingle_bell_set = nullptr;
-inline mu::engraving::Drumset *gp_bell_tree_set = nullptr;
-inline mu::engraving::Drumset *gp_castanets_set = nullptr;
-inline mu::engraving::Drumset *gp_surdo_set = nullptr;
+inline engrave::score::Drumset *gp_drumset = nullptr;
+inline engrave::score::Drumset *gp_agogo_set = nullptr;
+inline engrave::score::Drumset *gp_hand_clap_set = nullptr;
+inline engrave::score::Drumset *gp_tambourine_set = nullptr;
+inline engrave::score::Drumset *gp_cowbell_set = nullptr;
+inline engrave::score::Drumset *gp_vibraslap_set = nullptr;
+inline engrave::score::Drumset *gp_bongos_set = nullptr;
+inline engrave::score::Drumset *gp_congas_set = nullptr;
+inline engrave::score::Drumset *gp_timbales_set = nullptr;
+inline engrave::score::Drumset *gp_cabasa_set = nullptr;
+inline engrave::score::Drumset *gp_maracas_set = nullptr;
+inline engrave::score::Drumset *gp_whistle_set = nullptr;
+inline engrave::score::Drumset *gp_guiro_set = nullptr;
+inline engrave::score::Drumset *gp_claves_set = nullptr;
+inline engrave::score::Drumset *gp_woodblock_set = nullptr;
+inline engrave::score::Drumset *gp_cuica_set = nullptr;
+inline engrave::score::Drumset *gp_triangle_set = nullptr;
+inline engrave::score::Drumset *gp_shaker_set = nullptr;
+inline engrave::score::Drumset *gp_jingle_bell_set = nullptr;
+inline engrave::score::Drumset *gp_bell_tree_set = nullptr;
+inline engrave::score::Drumset *gp_castanets_set = nullptr;
+inline engrave::score::Drumset *gp_surdo_set = nullptr;
 
 void init_guitar_pro_drumset();
 void init_guitar_pro_percussion_set(const GpDrumSet &ds);
-void set_instrument_drumset(mu::engraving::Instrument *instrument, const GpDrumSet &ds);
-} // namespace mu::iex::guitarpro::drumset
+void set_instrument_drumset(engrave::score::Instrument *instrument, const GpDrumSet &ds);
+} // namespace engrave::io::guitarpro::drumset

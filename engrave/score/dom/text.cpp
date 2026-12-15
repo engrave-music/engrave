@@ -28,10 +28,9 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   defaultStyle
 //---------------------------------------------------------
@@ -39,7 +38,7 @@ namespace mu::engraving {
 static const ElementStyle default_style = ElementStyle::of(StyledProperty{Sid::DEFAULT_SYSTEM_FLAG, Pid::SYSTEM_FLAG});
 
 Text::Text(DummyParentOr<EngravingItem> parent, TextStyleType tid) : TextBase(ElementType::TEXT, parent, tid, ElementFlag::NOTHING) {
-    init_element_style(&::mu::engraving::default_style);
+    init_element_style(&::engrave::score::default_style);
 }
 
 EngravingObject *Text::property_delegate_impl(Pid) const { return nullptr; }
@@ -48,7 +47,7 @@ EngravingObject *Text::property_delegate_impl(Pid) const { return nullptr; }
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Text::property_default_impl(Pid id) const {
+engrave::score::PropertyValue Text::property_default_impl(Pid id) const {
     if (EngravingObject *item = property_delegate(id)) {
         return item->property_default(id);
     }
@@ -78,5 +77,5 @@ loia::String Text::read_xml_text(XmlReader &xml, Score *score) {
 
 bool Text::has_voice_assignment_properties_impl() const { return false; }
 
-bool mu::engraving::Text::collect_for_drawing_impl() const { return true; }
-} // namespace mu::engraving
+bool engrave::score::Text::collect_for_drawing_impl() const { return true; }
+} // namespace engrave::score

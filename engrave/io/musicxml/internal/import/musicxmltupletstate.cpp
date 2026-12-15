@@ -32,8 +32,8 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
-using namespace mu::iex::musicxml;
+using namespace engrave::score;
+using namespace engrave::io::musicxml;
 
 //---------------------------------------------------------
 //   determineTupletFractionAndFullDuration

@@ -49,9 +49,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 
 Spanner *SpannerMap::resolve_spanner(const Score *score, SpannerId id) noexcept { return score ? score->resolve(id) : nullptr; }
 
@@ -236,4 +234,4 @@ void SpannerMap::dump() const {
 }
 
 #endif
-} // namespace mu::engraving
+} // namespace engrave::score

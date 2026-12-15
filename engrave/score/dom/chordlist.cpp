@@ -32,11 +32,10 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::io;
+using namespace engrave::base;
+using namespace engrave::base::io;
 
-namespace mu::engraving {
+namespace engrave::score {
 ChordDescriptions::ChordDescriptions(const ChordDescriptions &other) {
     for (const auto &[id, description] : other) {
         emplace(id, loia::make_box<ChordDescription>(*description));
@@ -53,7 +52,7 @@ HChord::HChord(const loia::String &str) {
     static const char *const scale_names[2][12] = {{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
                                                    {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"}};
     keys_ = 0;
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(str, ' ', true);
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(str, ' ', true);
     for (const loia::StrView s : sl) {
         for (int i = 0; i < 12; ++i) {
             if (s == scale_names[0][i] || s == scale_names[1][i]) {
@@ -332,23 +331,23 @@ void HChord::add(const loia::Vec<HDegree> &degree_list) {
 
 static void read_render_list(loia::StrView val, loia::Vec<RenderAction> &render_list) {
     render_list.clear();
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(val, ' ', true);
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(val, ' ', true);
     for (const loia::StrView s : sl) {
         if (s.starts_with("m:")) {
-            loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
+            loia::Vec<loia::StrView> ssl = engrave::base::text_ops::split(s, ':', true);
             if (ssl.size() == 3) {
                 // m:x:y
-                double movex = muse::text_ops::to_double(ssl[1]);
-                double movey = muse::text_ops::to_double(ssl[2]);
+                double movex = engrave::base::text_ops::to_double(ssl[1]);
+                double movey = engrave::base::text_ops::to_double(ssl[2]);
 
                 render_list.push_back(RenderAction::move(movex, movey));
             }
         } else if (s.starts_with("ms:")) {
-            loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
+            loia::Vec<loia::StrView> ssl = engrave::base::text_ops::split(s, ':', true);
             if (ssl.size() == 3) {
                 // ms:x:y
-                double movex = muse::text_ops::to_double(ssl[1]);
-                double movey = muse::text_ops::to_double(ssl[2]);
+                double movex = engrave::base::text_ops::to_double(ssl[1]);
+                double movey = engrave::base::text_ops::to_double(ssl[2]);
 
                 render_list.push_back(RenderAction::move_scaled(movex, movey));
             }
@@ -357,9 +356,9 @@ static void read_render_list(loia::StrView val, loia::Vec<RenderAction> &render_
         } else if (s == ":mxs") {
             render_list.push_back(RenderAction::move_x_height_scaled(true));
         } else if (s.starts_with("sc:")) {
-            loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
+            loia::Vec<loia::StrView> ssl = engrave::base::text_ops::split(s, ':', true);
             if (ssl.size() == 2) {
-                double scale = muse::text_ops::to_double(ssl[1]);
+                double scale = engrave::base::text_ops::to_double(ssl[1]);
                 render_list.push_back(RenderAction::scale(scale));
             }
         } else if (s == ":push") {
@@ -406,18 +405,18 @@ static loia::String render_program(const loia::Vec<RenderAction> &al) {
                         [&](const RenderActionMove &move) {
                             if (!real_is_null(move.x()) || !real_is_null(move.y())) {
                                 const char *scaled = move.scaled() ? "s" : "";
-                                s += muse::text_ops::arg("m%1:%2:%3", scaled, move.x(), move.y());
+                                s += engrave::base::text_ops::arg("m%1:%2:%3", scaled, move.x(), move.y());
                             }
                         },
                         [&](const RenderActionMoveXHeight &movex) {
                             const char *scaled = movex.scaled() ? "s" : "";
-                            s += muse::text_ops::arg(":mx%1", scaled);
+                            s += engrave::base::text_ops::arg(":mx%1", scaled);
                         },
-                        [&](const RenderActionScale &scale) { s += muse::text_ops::arg("sc:%1", scale.scale()); },
+                        [&](const RenderActionScale &scale) { s += engrave::base::text_ops::arg("sc:%1", scale.scale()); },
                         [&](const RenderActionPush &) { s += ":push"; },
                         [&](const RenderActionPop &pop) {
                             const char *coord = pop.pop_x() && pop.pop_y() ? "" : (pop.pop_x() ? "x" : "y");
-                            s += muse::text_ops::arg(":pop%1", coord);
+                            s += engrave::base::text_ops::arg(":pop%1", coord);
                         },
                         [&](const RenderActionNote &) { s += ":n"; },
                         [&](const RenderActionAccidental &) { s += ":a"; },
@@ -520,8 +519,8 @@ static loia::String without_digits(loia::StrView text) {
     loia::String result;
     result.reserve(text.size());
     for (const auto step : loia::utf8::codepoints(text)) {
-        if (!muse::text_ops::is_unicode_digit(step.cp)) {
-            muse::text_ops::append_char(result, step.cp);
+        if (!engrave::base::text_ops::is_unicode_digit(step.cp)) {
+            engrave::base::text_ops::append_char(result, step.cp);
         }
     }
     return result;
@@ -531,7 +530,7 @@ void ParsedChord::correct_xml_text(const loia::String &s) {
     loia::String xml_text = without_digits(xml_text_);
     if (!s.empty()) {
         const loia::usize pos = xml_text.rfind(')').value_or(xml_text.size());
-        muse::text_ops::insert_at(xml_text, pos, s);
+        engrave::base::text_ops::insert_at(xml_text, pos, s);
     }
     xml_text_ = xml_text;
 }
@@ -567,37 +566,37 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     const loia::usize quality_start = i;
     loia::usize initial_end = i;
     for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
-        const auto step = muse::text_ops::decode_at(s, i);
+        const auto step = engrave::base::text_ops::decode_at(s, i);
         const char32_t ch = step.cp;
         // up to first (non-zero) digit, paren, or comma
-        if (muse::text_ops::contains_char(extension_digits, ch) || muse::text_ops::contains_char(special, ch)) {
+        if (engrave::base::text_ops::contains_char(extension_digits, ch) || engrave::base::text_ops::contains_char(special, ch)) {
             break;
         }
-        muse::text_ops::append_char(tok1, ch);
-        muse::text_ops::append_char(tok1_l, muse::text_ops::to_lower_char(ch));
+        engrave::base::text_ops::append_char(tok1, ch);
+        engrave::base::text_ops::append_char(tok1_l, engrave::base::text_ops::to_lower_char(ch));
         i += step.len;
-        if (tok1_l == "m" || muse::contains(major_, tok1_l) || muse::contains(minor_, tok1_l) || muse::contains(diminished_, tok1_l) ||
-            muse::contains(augmented_, tok1_l)) {
+        if (tok1_l == "m" || engrave::base::contains(major_, tok1_l) || engrave::base::contains(minor_, tok1_l) ||
+            engrave::base::contains(diminished_, tok1_l) || engrave::base::contains(augmented_, tok1_l)) {
             initial = tok1;
             initial_end = i;
         }
     }
     // special case for "madd", which needs to parse as m,add rather than ma,dd
     if (tok1_l.starts_with("madd")) {
-        initial = muse::text_ops::from_ucs4(muse::text_ops::first_codepoint(tok1));
-        initial_end = quality_start + muse::text_ops::decode_at(s, quality_start).len;
+        initial = engrave::base::text_ops::from_ucs4(engrave::base::text_ops::first_codepoint(tok1));
+        initial_end = quality_start + engrave::base::text_ops::decode_at(s, quality_start).len;
     }
     // quality and first modifier ran together with no separation - eg, mima7, augadd
     // keep quality portion, reset index to read modifier portion later
     // Prevent greedy capture of first character as chord quality in the following cases
     static const loia::Array<loia::String, 3> modifiers_starting_with_quality_characters{"tristan", "omit", "type"};
-    if (!initial.empty() && initial != tok1 && !muse::contains(modifiers_starting_with_quality_characters, tok1_l)) {
+    if (!initial.empty() && initial != tok1 && !engrave::base::contains(modifiers_starting_with_quality_characters, tok1_l)) {
         i = initial_end;
         tok1 = initial;
-        tok1_l = muse::text_ops::to_lower(initial);
+        tok1_l = engrave::base::text_ops::to_lower(initial);
     }
     // determine quality
-    if (tok1 == "M" || muse::contains(major_, tok1_l)) {
+    if (tok1 == "M" || engrave::base::contains(major_, tok1_l)) {
         quality_ = "major";
         take6 = true;
         take7 = true;
@@ -607,7 +606,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         if (!syntax_only) {
             chord_ = HChord("C E G");
         }
-    } else if (tok1 == "m" || muse::contains(minor_, tok1_l)) {
+    } else if (tok1 == "m" || engrave::base::contains(minor_, tok1_l)) {
         quality_ = "minor";
         take6 = true;
         take7 = true;
@@ -617,13 +616,13 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         if (!syntax_only) {
             chord_ = HChord("C Eb G");
         }
-    } else if (muse::contains(diminished_, tok1_l)) {
+    } else if (engrave::base::contains(diminished_, tok1_l)) {
         quality_ = "diminished";
         take7 = true;
         if (!syntax_only) {
             chord_ = HChord("C Eb Gb");
         }
-    } else if (muse::contains(augmented_, tok1_l)) {
+    } else if (engrave::base::contains(augmented_, tok1_l)) {
         quality_ = "augmented";
         take7 = true;
         if (!syntax_only) {
@@ -664,7 +663,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     if (!syntax_only) {
         xml_kind_ = quality_;
         xml_parens_ = "no";
-        if (muse::contains(symbols_, tok1)) {
+        if (engrave::base::contains(symbols_, tok1)) {
             xml_symbols_ = "yes";
             xml_text_ = "";
         } else {
@@ -674,12 +673,12 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     }
     // eat trailing parens and commas
     while (i < len) {
-        const auto step = muse::text_ops::decode_at(s, i);
+        const auto step = engrave::base::text_ops::decode_at(s, i);
         const char32_t ch = step.cp;
-        if (!muse::text_ops::contains_char(trailing, ch)) {
+        if (!engrave::base::text_ops::contains_char(trailing, ch)) {
             break;
         }
-        add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::QUALITY);
+        add_token(engrave::base::text_ops::from_ucs4(ch), ChordTokenClass::QUALITY);
         i += step.len;
     }
 
@@ -688,12 +687,12 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     // Get type - either "typen" or "III"
     // Eat up to first number
     for (tok1 = ""; i < len;) {
-        const auto step = muse::text_ops::decode_at(s, i);
+        const auto step = engrave::base::text_ops::decode_at(s, i);
         const char32_t ch = step.cp;
-        if (muse::text_ops::is_unicode_digit(ch)) {
+        if (engrave::base::text_ops::is_unicode_digit(ch)) {
             break;
         }
-        muse::text_ops::append_char(tok1, ch);
+        engrave::base::text_ops::append_char(tok1, ch);
         i += step.len;
     }
 
@@ -701,18 +700,18 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         add_token(tok1, ChordTokenClass::TYPE);
         // Read number
         for (tok1 = ""; i < len;) {
-            const auto step = muse::text_ops::decode_at(s, i);
+            const auto step = engrave::base::text_ops::decode_at(s, i);
             const char32_t ch = step.cp;
-            if (!muse::text_ops::is_unicode_digit(ch)) {
+            if (!engrave::base::text_ops::is_unicode_digit(ch)) {
                 break;
             }
-            add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::TYPE);
+            add_token(engrave::base::text_ops::from_ucs4(ch), ChordTokenClass::TYPE);
             i += step.len;
         }
     } else if (tok1.contains('I') || tok1.contains('V') || tok1.contains('X')) {
         // Get roman numerals
         for (const auto step : loia::utf8::codepoints(tok1.view())) {
-            add_token(muse::text_ops::from_ucs4(step.cp), ChordTokenClass::TYPE);
+            add_token(engrave::base::text_ops::from_ucs4(step.cp), ChordTokenClass::TYPE);
         }
     } else {
         i = prev_idx;
@@ -721,12 +720,12 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     last_leading_token = token_list_.size();
     // get extension - up to first non-digit other than comma or slash
     for (tok1 = ""; i < len;) {
-        const auto step = muse::text_ops::decode_at(s, i);
+        const auto step = engrave::base::text_ops::decode_at(s, i);
         const char32_t ch = step.cp;
-        if (!muse::text_ops::is_unicode_digit(ch) && ch != U',' && ch != U'/') {
+        if (!engrave::base::text_ops::is_unicode_digit(ch) && ch != U',' && ch != U'/') {
             break;
         }
-        muse::text_ops::append_char(tok1, ch);
+        engrave::base::text_ops::append_char(tok1, ch);
         i += step.len;
     }
     extension_ = tok1;
@@ -773,12 +772,12 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         if (tok1 == "2") {
             loia::String d = "add" + tok1;
             xml_degrees_.push_back(d);
-            muse::text_ops::remove_all(xml_text_, tok1);
+            engrave::base::text_ops::remove_all(xml_text_, tok1);
             chord_ += 2;
         } else if (tok1 == "4") {
             loia::String d = "add" + tok1;
             xml_degrees_.push_back(d);
-            muse::text_ops::remove_all(xml_text_, tok1);
+            engrave::base::text_ops::remove_all(xml_text_, tok1);
             chord_ += 5;
         } else if (tok1 == "5") {
             xml_kind_ = "power";
@@ -884,12 +883,12 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     }
     // eat trailing parens and commas
     while (i < len) {
-        const auto step = muse::text_ops::decode_at(s, i);
+        const auto step = engrave::base::text_ops::decode_at(s, i);
         const char32_t ch = step.cp;
-        if (!muse::text_ops::contains_char(trailing, ch)) {
+        if (!engrave::base::text_ops::contains_char(trailing, ch)) {
             break;
         }
-        add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::EXTENSION);
+        add_token(engrave::base::text_ops::from_ucs4(ch), ChordTokenClass::EXTENSION);
         i += step.len;
     }
 
@@ -900,27 +899,27 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     while (i < len) {
         // eat leading parens
         while (i < len) {
-            const auto step = muse::text_ops::decode_at(s, i);
+            const auto step = engrave::base::text_ops::decode_at(s, i);
             const char32_t ch = step.cp;
-            if (!muse::text_ops::contains_char(leading, ch)) {
+            if (!engrave::base::text_ops::contains_char(leading, ch)) {
                 break;
             }
-            add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::MODIFIER);
+            add_token(engrave::base::text_ops::from_ucs4(ch), ChordTokenClass::MODIFIER);
             xml_parens_ = "yes";
             i += step.len;
         }
         // get first token - up to first digit, paren, or comma
         loia::usize mod_initial_end = i;
         for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
-            const auto step = muse::text_ops::decode_at(s, i);
+            const auto step = engrave::base::text_ops::decode_at(s, i);
             const char32_t ch = step.cp;
-            if (muse::text_ops::is_unicode_digit(ch) || muse::text_ops::contains_char(special, ch)) {
+            if (engrave::base::text_ops::is_unicode_digit(ch) || engrave::base::text_ops::contains_char(special, ch)) {
                 break;
             }
-            muse::text_ops::append_char(tok1, ch);
-            muse::text_ops::append_char(tok1_l, muse::text_ops::to_lower_char(ch));
+            engrave::base::text_ops::append_char(tok1, ch);
+            engrave::base::text_ops::append_char(tok1_l, engrave::base::text_ops::to_lower_char(ch));
             i += step.len;
-            if (muse::contains(mod_, tok1_l)) {
+            if (engrave::base::contains(mod_, tok1_l)) {
                 initial = tok1;
                 mod_initial_end = i;
             }
@@ -935,7 +934,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             // keep first, reset index to read second later
             i = mod_initial_end;
             tok1 = initial;
-            tok1_l = muse::text_ops::to_lower(initial);
+            tok1_l = engrave::base::text_ops::to_lower(initial);
         }
         // for "add" and "sus", just add the token and then read argument as a separate modifier
         // this allows the argument to itself be a two-part string
@@ -953,7 +952,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         }
         // eat spaces
         while (i < len) {
-            const auto step = muse::text_ops::decode_at(s, i);
+            const auto step = engrave::base::text_ops::decode_at(s, i);
             if (step.cp != U' ') {
                 break;
             }
@@ -961,20 +960,20 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         }
         // get second token - a number <= 13
         for (tok2 = ""; i < len;) {
-            const auto step = muse::text_ops::decode_at(s, i);
+            const auto step = engrave::base::text_ops::decode_at(s, i);
             const char32_t ch = step.cp;
-            if (!muse::text_ops::is_unicode_digit(ch)) {
+            if (!engrave::base::text_ops::is_unicode_digit(ch)) {
                 break;
             }
-            if (tok2.size() == 1 && (muse::text_ops::first_codepoint(tok2) != U'1' || ch > U'3')) {
+            if (tok2.size() == 1 && (engrave::base::text_ops::first_codepoint(tok2) != U'1' || ch > U'3')) {
                 break;
             }
-            muse::text_ops::append_char(tok2, ch);
+            engrave::base::text_ops::append_char(tok2, ch);
             i += step.len;
         }
         // check suffix - 'st', 'nd', 'rd', 'th'
         loia::String suffix;
-        const loia::StrView rest = muse::text_ops::mid(s, i);
+        const loia::StrView rest = engrave::base::text_ops::mid(s, i);
         if (rest.starts_with("st")) {
             suffix = "st";
             i += suffix.size();
@@ -989,14 +988,14 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             i += suffix.size();
         }
 
-        tok2_l = muse::text_ops::to_lower(tok2);
+        tok2_l = engrave::base::text_ops::to_lower(tok2);
         // re-attach "add"
         if (add_pending) {
-            if (muse::contains(raise_, tok1_l)) {
+            if (engrave::base::contains(raise_, tok1_l)) {
                 tok1_l = "#";
-            } else if (muse::contains(lower_, tok1_l)) {
+            } else if (engrave::base::contains(lower_, tok1_l)) {
                 tok1_l = "b";
-            } else if (tok1 == "M" || muse::contains(major_, tok1_l)) {
+            } else if (tok1 == "M" || engrave::base::contains(major_, tok1_l)) {
                 tok1_l = "major";
             }
             tok2_l = tok1_l + tok2_l;
@@ -1004,24 +1003,24 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         }
         // re-attach "sus"
         if (sus_pending) {
-            if (muse::contains(raise_, tok1_l)) {
+            if (engrave::base::contains(raise_, tok1_l)) {
                 tok1_l = "#";
-            } else if (muse::contains(lower_, tok1_l)) {
+            } else if (engrave::base::contains(lower_, tok1_l)) {
                 tok1_l = "b";
-            } else if (tok1 == "M" || muse::contains(major_, tok1_l)) {
+            } else if (tok1 == "M" || engrave::base::contains(major_, tok1_l)) {
                 tok1_l = "major";
             }
             tok2_l = tok1_l + tok2_l;
             tok1_l = "sus";
         }
         // standardize spelling
-        if (tok1 == "M" || muse::contains(major_, tok1_l)) {
+        if (tok1 == "M" || engrave::base::contains(major_, tok1_l)) {
             tok1_l = "major";
         } else if (tok1_l == "omit") {
             tok1_l = "no";
         } else if (tok1_l == "sus" && tok2_l.empty()) {
             tok2_l = "4";
-        } else if (muse::contains(augmented_, tok1_l) && tok2_l.empty()) {
+        } else if (engrave::base::contains(augmented_, tok1_l) && tok2_l.empty()) {
             if (quality_ == "dominant" && extension_ == "7") {
                 quality_ = "augmented";
                 if (!syntax_only) {
@@ -1035,7 +1034,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
                 tok1_l = "#";
                 tok2_l = "5";
             }
-        } else if (muse::contains(diminished_, tok1)) {
+        } else if (engrave::base::contains(diminished_, tok1)) {
             quality_ = "diminished";
             if (!syntax_only) {
                 xml_kind_ = "diminished";
@@ -1046,13 +1045,13 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
                 chord_ += 6;
             }
             tok1_l = "";
-        } else if ((muse::contains(lower_, tok1_l) || muse::contains(raise_, tok1_l)) && tok2_l.empty()) {
+        } else if ((engrave::base::contains(lower_, tok1_l) || engrave::base::contains(raise_, tok1_l)) && tok2_l.empty()) {
             // trailing alteration - treat as applying to extension (and convert to modifier)
             // this handles C5b, C9#, etc
             tok2_l = extension_;
             if (!syntax_only) {
                 xml_kind_ = (quality_ == "dominant") ? "major" : quality_;
-                muse::text_ops::remove_all(xml_text_, extension_);
+                engrave::base::text_ops::remove_all(xml_text_, extension_);
                 if (extension_ == "5") {
                     chord_ += third_key;
                 } else {
@@ -1063,14 +1062,14 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
                 quality_ = "major";
             }
             extension_ = "";
-            if (muse::contains(lower_, tok1_l)) {
+            if (engrave::base::contains(lower_, tok1_l)) {
                 tok1_l = "b";
             } else {
                 tok1_l = "#";
             }
-        } else if (muse::contains(lower_, tok1_l)) {
+        } else if (engrave::base::contains(lower_, tok1_l)) {
             tok1_l = "b";
-        } else if (muse::contains(raise_, tok1_l)) {
+        } else if (engrave::base::contains(raise_, tok1_l)) {
             tok1_l = "#";
         }
         loia::String m = tok1_l + tok2_l + suffix;
@@ -1091,7 +1090,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             if (tok2_l.empty()) {
                 d = 0;
             } else {
-                d = muse::text_ops::to_int(tok2_l);
+                d = engrave::base::text_ops::to_int(tok2_l);
             }
             if (d > 13) {
                 d = 13;
@@ -1104,15 +1103,16 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
                 } else if (!tok2_l.empty()) {
                     // this was result of addPending
                     // alteration; tok1 = alter, tok2 = value
-                    d = muse::text_ops::to_int(tok2);
-                    if (muse::contains(raise_, tok1) || tok1 == "M" || muse::contains(major_, muse::text_ops::to_lower(tok1))) {
+                    d = engrave::base::text_ops::to_int(tok2);
+                    if (engrave::base::contains(raise_, tok1) || tok1 == "M" ||
+                        engrave::base::contains(major_, engrave::base::text_ops::to_lower(tok1))) {
                         if (d == 7) {
                             chord_ += 11;
                             tok2_l = "#7";
-                        } else if (muse::contains(raise_, tok1)) {
+                        } else if (engrave::base::contains(raise_, tok1)) {
                             hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
                         }
-                    } else if (muse::contains(lower_, tok1)) {
+                    } else if (engrave::base::contains(lower_, tok1)) {
                         if (d == 7) {
                             chord_ += 10;
                         } else {
@@ -1229,18 +1229,18 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
                 chord_ = HChord("C F# A# D#");
             } else if (add_pending) {
                 degree = "add" + tok1_l + tok2_l;
-                if (muse::contains(raise_, tok1_l)) {
+                if (engrave::base::contains(raise_, tok1_l)) {
                     hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
-                } else if (muse::contains(lower_, tok1_l)) {
+                } else if (engrave::base::contains(lower_, tok1_l)) {
                     hdl.push_back(HDegree(d, -1, HDegreeType::ADD));
                 } else {
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                 }
             } else if (sus_pending) {
                 degree = "sus" + tok1_l + tok2_l;
-                if (muse::contains(raise_, tok1_l)) {
+                if (engrave::base::contains(raise_, tok1_l)) {
                     hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
-                } else if (muse::contains(lower_, tok1_l)) {
+                } else if (engrave::base::contains(lower_, tok1_l)) {
                     hdl.push_back(HDegree(d, -1, HDegreeType::ADD));
                 } else {
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
@@ -1248,10 +1248,10 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             } else if (tok1_l.empty() && !tok2_l.empty()) {
                 degree = "add" + tok2_l;
                 hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
-            } else if (muse::contains(lower_, tok1_l)) {
+            } else if (engrave::base::contains(lower_, tok1_l)) {
                 tok1_l = "b";
                 alter = true;
-            } else if (muse::contains(raise_, tok1_l)) {
+            } else if (engrave::base::contains(raise_, tok1_l)) {
                 tok1_l = "#";
                 alter = true;
             } else if (tok1_l.empty()) {
@@ -1300,12 +1300,12 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         }
         // eat trailing parens and commas
         while (i < len) {
-            const auto step = muse::text_ops::decode_at(s, i);
+            const auto step = engrave::base::text_ops::decode_at(s, i);
             const char32_t ch = step.cp;
-            if (!muse::text_ops::contains_char(trailing, ch)) {
+            if (!engrave::base::text_ops::contains_char(trailing, ch)) {
                 break;
             }
-            add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::MODIFIER);
+            add_token(engrave::base::text_ops::from_ucs4(ch), ChordTokenClass::MODIFIER);
             i += step.len;
         }
         add_pending = false;
@@ -1323,13 +1323,13 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         }
         for (const loia::String &d : alt_list) {
             loia::String unalt(d);
-            muse::text_ops::replace_in_place(unalt, "altb", "add");
-            muse::text_ops::replace_in_place(unalt, "alt#", "add");
-            if (muse::remove(xml_degrees_, unalt)) {
+            engrave::base::text_ops::replace_in_place(unalt, "altb", "add");
+            engrave::base::text_ops::replace_in_place(unalt, "alt#", "add");
+            if (engrave::base::remove(xml_degrees_, unalt)) {
                 loia::String alt(d);
-                muse::text_ops::replace_in_place(alt, "alt", "add");
-                loia::usize i1 = muse::index_of(xml_degrees_, d);
-                if (i1 != muse::nidx) {
+                engrave::base::text_ops::replace_in_place(alt, "alt", "add");
+                loia::usize i1 = engrave::base::index_of(xml_degrees_, d);
+                if (i1 != engrave::base::nidx) {
                     xml_degrees_[i1] = alt;
                 }
             }
@@ -1340,7 +1340,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     if (!modifier_list_.empty()) {
         loia::Vec<loia::String> sorted_modifiers = modifier_list_;
         loia::sort(sorted_modifiers.begin(), sorted_modifiers.end());
-        modifiers_ = "<" + muse::text_ops::join(sorted_modifiers, loia::StrView("><")) + ">";
+        modifiers_ = "<" + engrave::base::text_ops::join(sorted_modifiers, loia::StrView("><")) + ">";
     }
     handle_ = "<" + quality_ + "><" + extension_ + ">" + modifiers_;
 
@@ -1356,7 +1356,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             LOGD("parse: HChord = <%s> (%d)", chord_.voicing().c_str(), chord_.get_keys());
             LOGD("parse: xmlKind = <%s>, text = <%s>", xml_kind_.c_str(), xml_text_.c_str());
             LOGD("parse: xmlSymbols = %s, xmlParens = %s", xml_symbols_.c_str(), xml_parens_.c_str());
-            LOGD("parse: xmlDegrees = <%s>", muse::text_ops::join(xml_degrees_, loia::StrView(",")).c_str());
+            LOGD("parse: xmlDegrees = <%s>", engrave::base::text_ops::join(xml_degrees_, loia::StrView(",")).c_str());
         }
     }
     return parseable_;
@@ -1461,7 +1461,7 @@ loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::Str
             case HDegreeType::UNDEF:
             default: break;
         }
-        mod += muse::text_ops::number(v);
+        mod += engrave::base::text_ops::number(v);
         if (mod == "add7" && kind.contains("suspended")) {
             quality_ = "dominant";
             implied = true;
@@ -1496,15 +1496,15 @@ loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::Str
         }
     }
     // convert no3,add[42] into sus[42]
-    loia::usize no3 = muse::index_of(modifier_list_, loia::String("no3"));
-    if (no3 != muse::nidx) {
-        loia::usize addn = muse::index_of(modifier_list_, loia::String("add4"));
-        if (addn == muse::nidx) {
-            addn = muse::index_of(modifier_list_, loia::String("add2"));
+    loia::usize no3 = engrave::base::index_of(modifier_list_, loia::String("no3"));
+    if (no3 != engrave::base::nidx) {
+        loia::usize addn = engrave::base::index_of(modifier_list_, loia::String("add4"));
+        if (addn == engrave::base::nidx) {
+            addn = engrave::base::index_of(modifier_list_, loia::String("add2"));
         }
-        if (addn != muse::nidx) {
+        if (addn != engrave::base::nidx) {
             loia::String &s = modifier_list_[addn];
-            muse::text_ops::replace_in_place(s, "add", "sus");
+            engrave::base::text_ops::replace_in_place(s, "add", "sus");
             modifier_list_.erase(modifier_list_.begin() + no3);
         }
     }
@@ -1522,7 +1522,7 @@ loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::Str
 
     // record extension
     if (extension) {
-        extension_ = muse::text_ops::number(extension);
+        extension_ = engrave::base::text_ops::number(extension);
     }
 
     // validate kindText
@@ -1567,7 +1567,7 @@ loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::Str
         name_ += "(";
     }
     for (loia::String mod : modifier_list_) {
-        muse::text_ops::replace_in_place(mod, "major", "maj");
+        engrave::base::text_ops::replace_in_place(mod, "major", "maj");
         if (!kind_text.empty() && kind.contains("suspended") && mod.starts_with("sus")) {
             continue;
         } else if (!kind_text.empty() && kind == "major-minor" && mod.starts_with("maj")) {
@@ -1685,12 +1685,12 @@ const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, boo
             loia::String degrees;
             degrees.reserve(cur_mod.size());
             for (loia::usize i = 0; i < cur_mod.size();) {
-                const loia::StrView tail = muse::text_ops::mid(cur_mod, i);
+                const loia::StrView tail = engrave::base::text_ops::mid(cur_mod, i);
                 if (tail.starts_with("sus") || tail.starts_with("add")) {
                     i += 3;
                 } else {
-                    const auto step = muse::text_ops::decode_at(cur_mod, i);
-                    muse::text_ops::append_char(degrees, step.cp);
+                    const auto step = engrave::base::text_ops::decode_at(cur_mod, i);
+                    engrave::base::text_ops::append_char(degrees, step.cp);
                     i += step.len;
                 }
             }
@@ -1947,7 +1947,7 @@ void ChordDescription::complete(ParsedChord *pc, const ChordList *cl) {
 
 void ChordDescription::read(XmlReader &e) {
     int ni = 0;
-    id = muse::text_ops::to_int(e.attribute("id"));
+    id = engrave::base::text_ops::to_int(e.attribute("id"));
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "name") {
@@ -2044,16 +2044,16 @@ void ChordList::read(XmlReader &e) {
                     loia::String sym_class = e.attribute("class");
                     if (!code.empty()) {
                         bool ok = true;
-                        char32_t val = muse::text_ops::to_u_int(code, &ok, 0);
+                        char32_t val = engrave::base::text_ops::to_u_int(code, &ok, 0);
                         if (!ok) {
                             cs.code = 0;
                             cs.value = code;
                         } else if (val >= 0x10000) {
                             cs.code = 0;
-                            cs.value = muse::text_ops::from_ucs4(val);
+                            cs.value = engrave::base::text_ops::from_ucs4(val);
                         } else {
                             cs.code = val;
-                            cs.value = muse::text_ops::from_ucs4(cs.code);
+                            cs.value = engrave::base::text_ops::from_ucs4(cs.code);
                         }
                     } else {
                         cs.code = 0;
@@ -2082,11 +2082,11 @@ void ChordList::read(XmlReader &e) {
         } else if (tag == "autoAdjust") {
             loia::String nmag = e.attribute("mag");
             if (!nmag.empty()) {
-                nmag_ = muse::text_ops::to_double(nmag);
+                nmag_ = engrave::base::text_ops::to_double(nmag);
             }
             loia::String nadjust = e.attribute("adjust");
             if (!nadjust.empty()) {
-                nadjust_ = muse::text_ops::to_double(nadjust);
+                nadjust_ = engrave::base::text_ops::to_double(nadjust);
             }
             auto_adjust_ = e.read_bool();
         } else if (tag == "token") {
@@ -2158,7 +2158,7 @@ void ChordList::write(XmlWriter &xml) const {
             if (s.code == 0) {
                 xml.tag("sym", {{"name", s.name}, {"value", s.value}});
             } else {
-                xml.tag("sym", {{"name", s.name}, {"code", "0x" + muse::text_ops::number(static_cast<int>(s.code), 16)}});
+                xml.tag("sym", {{"name", s.name}, {"code", "0x" + engrave::base::text_ops::number(static_cast<int>(s.code), 16)}});
             }
         }
         xml.end_element();
@@ -2208,11 +2208,11 @@ bool ChordList::read(const loia::String &name) {
     }
 
     // default to chords_std.xml
-    if (!muse::io::file_system()->exists(path)) {
+    if (!engrave::base::io::file_system()->exists(path)) {
         path = ":/engraving/styles/chords_std.xml";
     }
 
-    auto data = muse::io::file_system()->read_file(path);
+    auto data = engrave::base::io::file_system()->read_file(path);
     if (!data) {
         LOGE() << "Cannot open chord description: " << path << ": " << data.error().message;
         return false;
@@ -2252,7 +2252,7 @@ bool ChordList::write(const loia::String &name) const {
     out_buf.close();
 
     const loia::Vec<loia::u8> &bytes = out_buf.data();
-    auto res = muse::io::file_system()->write_file(path, bytes);
+    auto res = engrave::base::io::file_system()->write_file(path, bytes);
     if (!res) {
         LOGE() << "failed to write chord list: " << res.error().message;
         return false;
@@ -2466,7 +2466,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
             for (loia::usize stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
                 if (!poll_write_budget()) return false;
                 const ChordToken &stock = preset.chord_token_list[stock_idx];
-                if (!muse::contains(stock.names, name)) continue;
+                if (!engrave::base::contains(stock.names, name)) continue;
                 const bool same = same_written_token(*token, stock);
                 if (active_write_budget && active_write_budget->failed()) return false;
                 if (!same) {
@@ -2543,7 +2543,8 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
             if (symbol->code == 0) {
                 xml.tag("sym", {{"name", symbol->name}, {"value", symbol->value}});
             } else {
-                xml.tag("sym", {{"name", symbol->name}, {"code", "0x" + muse::text_ops::number(static_cast<int>(symbol->code), 16)}});
+                xml.tag("sym",
+                        {{"name", symbol->name}, {"code", "0x" + engrave::base::text_ops::number(static_cast<int>(symbol->code), 16)}});
             }
         }
         xml.end_element();
@@ -2612,11 +2613,11 @@ const ChordDescription *ChordList::description(int id) const {
     return it->second.get();
 }
 
-ChordSymbol ChordList::symbol(const loia::String &s) const { return muse::value(symbols_, s); }
+ChordSymbol ChordList::symbol(const loia::String &s) const { return engrave::base::value(symbols_, s); }
 
 ChordToken ChordList::token(const loia::String &s, ChordTokenClass type) const {
     for (const ChordToken &tok : chord_token_list) {
-        if (tok.token_class != type || !muse::contains(tok.names, s)) {
+        if (tok.token_class != type || !engrave::base::contains(tok.names, s)) {
             continue;
         }
 
@@ -2660,23 +2661,24 @@ void RenderAction::print(RenderActionType type, const loia::String &info) {
 
 void RenderAction::print() const {
     const RenderActionType type = action_type();
-    loia::visit(loia::Overloaded{
-                    [type](const RenderActionSet &a) { print(type, muse::text_ops::arg("<%1>", a.text())); },
-                    [type](const RenderActionMove &a) {
-                        if (a.scaled()) {
-                            print(type, muse::text_ops::arg("SCALED %1 %2", a.x(), a.y()));
-                        } else {
-                            print(type, muse::text_ops::arg("%1 %2", a.x(), a.y()));
-                        }
-                    },
-                    [type](const RenderActionMoveXHeight &a) { print(type, muse::text_ops::arg("up: %1", a.up())); },
-                    [type](const RenderActionPop &a) { print(type, muse::text_ops::arg("pop x: %1 pop y: %2", a.pop_x(), a.pop_y())); },
-                    [type](const RenderActionScale &a) { print(type, muse::text_ops::arg("%1", a.scale())); },
-                    [type](const RenderActionParen &a) {
-                        print(type, muse::text_ops::arg("direction: %1", a.direction() == DirectionH::LEFT ? "left" : "right"));
-                    },
-                    [type](const auto &) { print(type, ""); },
-                },
-                payload_);
+    loia::visit(
+        loia::Overloaded{
+            [type](const RenderActionSet &a) { print(type, engrave::base::text_ops::arg("<%1>", a.text())); },
+            [type](const RenderActionMove &a) {
+                if (a.scaled()) {
+                    print(type, engrave::base::text_ops::arg("SCALED %1 %2", a.x(), a.y()));
+                } else {
+                    print(type, engrave::base::text_ops::arg("%1 %2", a.x(), a.y()));
+                }
+            },
+            [type](const RenderActionMoveXHeight &a) { print(type, engrave::base::text_ops::arg("up: %1", a.up())); },
+            [type](const RenderActionPop &a) { print(type, engrave::base::text_ops::arg("pop x: %1 pop y: %2", a.pop_x(), a.pop_y())); },
+            [type](const RenderActionScale &a) { print(type, engrave::base::text_ops::arg("%1", a.scale())); },
+            [type](const RenderActionParen &a) {
+                print(type, engrave::base::text_ops::arg("direction: %1", a.direction() == DirectionH::LEFT ? "left" : "right"));
+            },
+            [type](const auto &) { print(type, ""); },
+        },
+        payload_);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

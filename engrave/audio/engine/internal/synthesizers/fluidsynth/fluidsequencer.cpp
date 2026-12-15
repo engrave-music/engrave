@@ -30,11 +30,11 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::synth;
-using namespace muse::midi;
-using namespace muse::mpe;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::synth;
+using namespace engrave::base::midi;
+using namespace engrave::base::mpe;
 
 static constexpr loia::u32 ctrl_on = 127;
 static constexpr loia::u32 ctrl_off = 0;
@@ -539,7 +539,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_dynamic_events(engine::Midi
 
         loia::Optional<int> last_level;
 
-        mpe::resample_curve(*curve, step_interval_us, [&](mpe::timestamp_t t, muse::real_t normalized) -> bool {
+        mpe::resample_curve(*curve, step_interval_us, [&](mpe::timestamp_t t, engrave::base::real_t normalized) -> bool {
             if (++sample_steps >= k_poll_stride) {
                 sample_steps = 0;
                 if (OfflineCancellation::requested()) {
@@ -641,7 +641,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_note_event(engine::MidiTime
             continue;
         }
 
-        if (!pitch_curve.empty() && muse::contains(::muse::audio::synth::bend_supported_types, meta.type)) {
+        if (!pitch_curve.empty() && engrave::base::contains(::engrave::base::audio::synth::bend_supported_types, meta.type)) {
             LOIA_TRY_LET(const bool pitch_ok, add_pitch_curve(destination, note, pitch_curve, meta, channel_idx));
             if (!pitch_ok) {
                 return false;
@@ -649,12 +649,12 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_note_event(engine::MidiTime
             continue;
         }
 
-        if (muse::contains(::muse::audio::synth::sustain_pedal_cc_supported_types, meta.type)) {
+        if (engrave::base::contains(::engrave::base::audio::synth::sustain_pedal_cc_supported_types, meta.type)) {
             LOIA_TRY_VOID(add_pedal_event(destination, meta, channel_idx));
             continue;
         }
 
-        if (muse::contains(::muse::audio::synth::sostenuto_pedal_cc_supported_types, meta.type)) {
+        if (engrave::base::contains(::engrave::base::audio::synth::sostenuto_pedal_cc_supported_types, meta.type)) {
             if (channel_idx >= k_fluid_channel_count) {
                 loia::panic("ChannelMap channel exceeds FluidSynth channel limit");
             }
@@ -729,7 +729,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_pitch_curve(engine::MidiTim
         const timestamp_t curr_time = art_meta.timestamp + art_meta.overall_duration * percentage_to_factor(curr_it->at);
         const timestamp_t next_time = art_meta.timestamp + art_meta.overall_duration * percentage_to_factor(next_it->at);
 
-        using namespace muse::interpolation;
+        using namespace engrave::base::interpolation;
         const Point curr_point{static_cast<double>(curr_time), static_cast<double>(curr_value)};
         const Point next_point{static_cast<double>(next_time), static_cast<double>(next_value)};
 

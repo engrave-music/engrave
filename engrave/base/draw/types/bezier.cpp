@@ -25,8 +25,8 @@ module muse.draw;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::draw;
+using namespace engrave::base;
+using namespace engrave::base::draw;
 
 Bezier::Bezier(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4)
     : x1_(x1), y1_(y1), x2_(x2), y2_(y2), x3_(x3), y3_(y3), x4_(x4), y4_(y4) {}

@@ -49,10 +49,9 @@ import :page_layout;
 //! NOTE The current implementation resolves files by extension.
 //! This will probably be changed in the future.
 
-using namespace muse;
-using namespace muse::io;
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 MscReader::MscReader(const Params &params) : params_(params) {}
 
@@ -211,7 +210,7 @@ loia::Vec<loia::u8> MscReader::read_automation_json_file() const {
 
 static EngravingResult<void> open_read_device(IODevice *&device, loia::Optional<loia::Box<Buffer>> &owned_device, loia::StrView file_path) {
     if (!device) {
-        auto bytes = muse::io::file_system()->read_file(file_path);
+        auto bytes = engrave::base::io::file_system()->read_file(file_path);
         if (!bytes) {
             const auto code = bytes.error().code == loia::IoErrorCode::NotFound ? Err::FILE_NOT_FOUND : Err::FILE_OPEN_ERROR;
             return make_error(code, file_path);
@@ -292,7 +291,7 @@ EngravingResult<void> MscReader::DirReader::open(IODevice *device, loia::StrView
         return make_error(Err::FILE_OPEN_ERROR, file_path);
     }
 
-    if (!muse::io::file_system()->exists(file_path)) {
+    if (!engrave::base::io::file_system()->exists(file_path)) {
         LOGE() << "path does not exist: " << file_path;
         return make_error(Err::FILE_NOT_FOUND, file_path);
     }
@@ -307,16 +306,16 @@ void MscReader::DirReader::close() {
     // noop
 }
 
-bool MscReader::DirReader::is_opened() const { return !root_path_.empty() && muse::io::file_system()->exists(root_path_); }
+bool MscReader::DirReader::is_opened() const { return !root_path_.empty() && engrave::base::io::file_system()->exists(root_path_); }
 
 bool MscReader::DirReader::is_container() const {
     //! NOTE We will assume that if there is `/META-INF/container.xml` in the root directory,
     //! then we read from the container (a directory with a certain structure)
-    return muse::io::file_system()->exists(loia::path::join(root_path_, "META-INF/container.xml"));
+    return engrave::base::io::file_system()->exists(loia::path::join(root_path_, "META-INF/container.xml"));
 }
 
 loia::Vec<loia::String> MscReader::DirReader::file_list() const {
-    auto paths = muse::io::file_system()->scan_files(root_path_);
+    auto paths = engrave::base::io::file_system()->scan_files(root_path_);
     if (!paths) {
         LOGE() << "failed scan dir: " << root_path_ << ", err: " << paths.error().message;
         return {};
@@ -329,12 +328,12 @@ loia::Vec<loia::String> MscReader::DirReader::file_list() const {
 }
 
 bool MscReader::DirReader::file_exists(const loia::String &file_name) const {
-    return muse::io::file_system()->exists(root_path_ + "/" + file_name);
+    return engrave::base::io::file_system()->exists(root_path_ + "/" + file_name);
 }
 
 loia::Vec<loia::u8> MscReader::DirReader::file_data(const loia::String &file_name) const {
     const auto path = root_path_ + "/" + file_name;
-    auto bytes = muse::io::file_system()->read_file(path);
+    auto bytes = engrave::base::io::file_system()->read_file(path);
     if (!bytes) {
         LOGE() << "failed to read " << path << ": " << bytes.error().message;
         return {};

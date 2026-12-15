@@ -26,7 +26,7 @@ import muse.mpe;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe::tests {
+export namespace engrave::base::mpe::tests {
 template <class Curve>
 bool curve_matches(loia::Span<const CurvePoint> actual, const Curve &expected) {
     return loia::equal(
@@ -46,7 +46,8 @@ inline PitchPattern create_simple_pitch_pattern(const pitch_level_t increment_di
     PitchPattern result;
 
     for (loia::usize i = 0; i < ArticulationMap::expected_size; ++i) {
-        result.pitch_offset_map.insert_or_assign(static_cast<int>(i) * ::muse::mpe::ten_percent, static_cast<int>(i) * increment_diff);
+        result.pitch_offset_map.insert_or_assign(static_cast<int>(i) * ::engrave::base::mpe::ten_percent,
+                                                 static_cast<int>(i) * increment_diff);
     }
 
     return result;
@@ -58,15 +59,15 @@ inline ExpressionPattern create_simple_expression_pattern(const dynamic_level_t 
     double amplitude_sqrt = loia::sqrt(amplitude_level);
 
     for (loia::usize i = 0; i < ArticulationMap::expected_size; ++i) {
-        duration_percentage_t current_pos = static_cast<int>(i) * ::muse::mpe::ten_percent;
+        duration_percentage_t current_pos = static_cast<int>(i) * ::engrave::base::mpe::ten_percent;
         dynamic_level_t value =
             amplitude_level -
-            static_cast<dynamic_level_t>(
-                loia::pow((2 * (amplitude_sqrt / static_cast<float>(::muse::mpe::hundred_percent)) * current_pos) - amplitude_sqrt, 2));
+            static_cast<dynamic_level_t>(loia::pow(
+                (2 * (amplitude_sqrt / static_cast<float>(::engrave::base::mpe::hundred_percent)) * current_pos) - amplitude_sqrt, 2));
 
         result.dynamic_offset_map.insert_or_assign(current_pos, value);
     }
 
     return result;
 }
-} // namespace muse::mpe::tests
+} // namespace engrave::base::mpe::tests

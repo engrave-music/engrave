@@ -28,7 +28,7 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
+using namespace engrave::base;
 
 namespace {
 loia::usize utf8_chunk_size(loia::StrView text) {
@@ -55,7 +55,7 @@ struct XmlStreamWriter::Impl {
 
 XmlStreamWriter::XmlStreamWriter() : impl_(loia::make_box<Impl>()) {}
 
-XmlStreamWriter::XmlStreamWriter(io::IODevice *dev) : impl_(loia::make_box<Impl>()) { impl_->stream.set_device(dev); }
+XmlStreamWriter::XmlStreamWriter(engrave::base::io::IODevice *dev) : impl_(loia::make_box<Impl>()) { impl_->stream.set_device(dev); }
 
 XmlStreamWriter::~XmlStreamWriter() {
     if (!has_error()) {
@@ -71,7 +71,7 @@ void XmlStreamWriter::set_round_trip_doubles(bool round_trip_doubles) { impl_->s
 
 bool XmlStreamWriter::round_trip_doubles() const { return impl_->stream.round_trip_doubles(); }
 
-void XmlStreamWriter::set_device(io::IODevice *dev) { impl_->stream.set_device(dev); }
+void XmlStreamWriter::set_device(engrave::base::io::IODevice *dev) { impl_->stream.set_device(dev); }
 
 void XmlStreamWriter::flush() { impl_->stream.flush(); }
 
@@ -111,7 +111,7 @@ loia::String XmlStreamWriter::escape_code_point(const char32_t c) {
 loia::String XmlStreamWriter::escape_string(const loia::StrView str, bool compact) {
     // XML escaping can expand one input byte to six output bytes. Account for
     // each 4 KiB chunk before escaping it, and poll cooperatively.
-    auto *budget = io::active_write_budget;
+    auto *budget = engrave::base::io::active_write_budget;
     if (budget && budget->failed()) return {};
     loia::String escaped;
     loia::usize next_poll = 0;
@@ -144,7 +144,7 @@ void XmlStreamWriter::write_escaped(loia::StrView value) {
     if (has_error()) [[unlikely]]
         return;
     const bool compact = !impl_->indent;
-    if (const auto *budget = io::active_write_budget; budget && budget->archive_entry) {
+    if (const auto *budget = engrave::base::io::active_write_budget; budget && budget->archive_entry) {
         while (value.size() > 4096) {
             const loia::usize length = utf8_chunk_size(value);
             const loia::String escaped = escape_string(value.substr(0, length), compact);

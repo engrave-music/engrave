@@ -79,8 +79,8 @@ loia::String percussion_score(loia::StrView first_staff, loia::StrView drums_xml
 
 loia::HashMap<loia::String, loia::String> zip_entries(loia::Span<const loia::u8> archive) {
     auto bytes = loia::Vec<loia::u8>::from_span(archive);
-    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
-    muse::ZipReader zip(&buffer);
+    auto buffer = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::READ_ONLY, &bytes);
+    engrave::base::ZipReader zip(&buffer);
     loia::HashMap<loia::String, loia::String> result;
     for (const auto &entry : zip.file_info_list()) {
         const loia::String name(entry.file_path.data(), entry.file_path.size());
@@ -117,7 +117,7 @@ engrave::Result<engrave::ExportOutput> export_470_parsed(engrave::Document &doc,
 void expect_470_refused(engrave::Document &doc, loia::StrView detail, const char *code = "B470_UNSUPPORTED_FEATURE",
                         loia::StrView object_id = {}, bool check_plan = false, bool require_single = true) {
     if (check_plan) {
-        const auto plan = mu::engraving::write::build_write470_plan(master_of(doc));
+        const auto plan = engrave::score::write::build_write470_plan(master_of(doc));
         REQUIRE(plan.refusal, "{}", detail);
         CHECK(plan.refusal->code == ErrorCode::UNSUPPORTED, "{}", detail);
         if (require_single) {
@@ -151,17 +151,17 @@ TEST("Export470Plan/PlansBothTieReceiversAndPollsBeforePublishing") {
     auto doc = open_path(write470_sibling("ties.mscx"));
     REQUIRE(doc);
     auto &score = master_of(**doc);
-    using namespace mu::engraving::write;
+    using namespace engrave::score::write;
     using Progress = engrave::ExportProgress;
-    muse::io::WriteBudget budget;
+    engrave::base::io::WriteBudget budget;
     budget.cancelled.emplace([] {
         auto p = engrave::export_progress();
         return p.stage == Progress::Stage::CONVERTING && p.units >= 2;
     });
     {
-        muse::io::WriteBudgetScope scope(budget);
+        engrave::base::io::WriteBudgetScope scope(budget);
         loia::ignore = build_write470_plan(score);
-        CHECK(budget.failure == muse::io::WriteBudget::Failure::CANCELLED);
+        CHECK(budget.failure == engrave::base::io::WriteBudget::Failure::CANCELLED);
     }
     CHECK(engrave::export_progress().stage == Progress::Stage::NONE);
     const auto plan = build_write470_plan(score);
@@ -174,14 +174,14 @@ TEST("Export470Plan/PlansBothTieReceiversAndPollsBeforePublishing") {
         REQUIRE(connectors.size() == 1u);
         const auto &ev = connectors.front();
         CHECK(ev.start == (note->tie_for_non_partial() != nullptr));
-        CHECK(ev.relative_destination.frac() == (mu::engraving::Fraction(ev.start ? 1 : -1, 2)));
+        CHECK(ev.relative_destination.frac() == (engrave::score::Fraction(ev.start ? 1 : -1, 2)));
         CHECK(ev.relative_destination.note() == 0);
         CHECK(ev.relative_destination.track() == 0);
     }
 }
 
 TEST("Export470Plan/UsesTheFirstEmittedSpannerOfEachType") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     write::WriteContext ctx(nullptr);
     const auto first = EID::from_parts(1, 1), next = EID::from_parts(2, 2);
     CHECK(!ctx.is_470());
@@ -200,7 +200,8 @@ TEST("Export470/SelectedExcerptIsStandaloneAndBounded") {
     const auto outline = (*doc)->outline();
     REQUIRE((outline && !outline->excerpts.empty()));
     const engrave::ScoreSel selection{outline->excerpts.front().id};
-    const auto expected = music::json_at(music::json_at(music::semantic_dump(&master_of(**doc)), "excerpts")[0], "score");
+    const auto expected =
+        engrave::runtime::json_at(engrave::runtime::json_at(engrave::runtime::semantic_dump(&master_of(**doc)), "excerpts")[0], "score");
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         auto def_bytes = (*doc)->export_score({.format = format, .score = selection});
         auto exp_bytes = (*doc)->export_score({.format = format, .score = selection, .native_version = "5.00"});
@@ -215,10 +216,11 @@ TEST("Export470/SelectedExcerptIsStandaloneAndBounded") {
         CHECK(result->warnings.empty());
         auto reopened = g_engine->open(result->bytes, {.format = format});
         REQUIRE(reopened, "{}", reopened.error().message.c_str());
-        const auto actual = music::semantic_dump(&master_of(**reopened));
+        const auto actual = engrave::runtime::semantic_dump(&master_of(**reopened));
         for (const char *key : {"parts", "measures", "events"})
-            CHECK(music::json_equal(music::json_at(actual, key), music::json_at(expected, key)), "{}", key);
-        CHECK(music::json_at(actual, "excerpts").empty());
+            CHECK(engrave::runtime::json_equal(engrave::runtime::json_at(actual, key), engrave::runtime::json_at(expected, key)), "{}",
+                  key);
+        CHECK(engrave::runtime::json_at(actual, "excerpts").empty());
         opts.capture.max_bytes = result->bytes.size() - 1;
         expect_code((*doc)->export_score_with_warnings(opts), ErrorCode::RESOURCE_LIMIT, "excerpt 4.70 limit");
     }
@@ -348,8 +350,8 @@ TEST("Export470/ReopenedFiveScoreWithSlurAndTieDropsOnlyMaskStyles") {
     auto doc = open_path(write470_sibling("ties.mscx"));
     REQUIRE(doc);
     auto &master = master_of(**doc);
-    master.style().set(mu::engraving::Sid::MASK_SLURS, true);
-    master.style().set(mu::engraving::Sid::MASK_TIES, true);
+    master.style().set(engrave::score::Sid::MASK_SLURS, true);
+    master.style().set(engrave::score::Sid::MASK_TIES, true);
     const auto edit = (*doc)->edit({loia::Vec<engrave::Op>::of(
         engrave::AddSpanner{"Slur", *engrave::element_id_from_string("F_F"), *engrave::element_id_from_string("I_I"), {}})});
     REQUIRE((edit && !edit->rejection));
@@ -378,7 +380,7 @@ TEST("Export470/LyricStackingIsAVisualLossOnly") {
     auto doc = g_engine->open(as_bytes(src));
     REQUIRE(doc);
     auto &master = master_of(**doc);
-    constexpr auto sid = mu::engraving::Sid::LYRICS_STACKING_ORDER;
+    constexpr auto sid = engrave::score::Sid::LYRICS_STACKING_ORDER;
     const auto out = export_470(**doc);
     REQUIRE(out, "{}", out.error().message);
     REQUIRE(out->warnings.size() == 1u);
@@ -410,7 +412,7 @@ TEST("Export470/LyricStackingIsAVisualLossOnly") {
 }
 
 TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // Preserved legacy style fields + inactive MASK_TIES stripped.
     {
         auto doc = open_path(write470_fixture());
@@ -519,7 +521,7 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
 }
 
 TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto tremolo_xml = [](loia::StrView subtype) {
         auto src = five_00_text(write470_sibling("ties.mscx"));
         const loia::String tag = subtype[0] == 'r' ? "TremoloSingleChord" : "TremoloTwoChord";
@@ -690,7 +692,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
 }
 
 TEST("Export470/JianpuDowngradeAndRefusalRules") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto plain = five_00_text(write470_fixture());
 
     // Inactive Jianpu styles & inactive KeySig tonic produce byte-identical 4.70 output.
@@ -812,7 +814,7 @@ TEST("Export470/JianpuDowngradeAndRefusalRules") {
 }
 
 TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // Page locks emit stable id..id warnings repeatedly without mutating source locks.
     {
         auto doc = g_engine->open(as_bytes(duplicate_first_measure(read_text(write470_fixture()))));
@@ -963,7 +965,7 @@ TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
 }
 
 TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // Malformed warning identities fail with INVALID_ARGUMENT and never publish bytes.
     {
         auto doc = open_path(write470_fixture());
@@ -1132,7 +1134,7 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
 }
 
 TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto eid = [](loia::StrView id) { return EID::from_std_string(id); };
 
     // Duplicate ghost-note groups merge & rebase both linked parenthesis EIDs.
@@ -1301,11 +1303,11 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
 }
 
 TEST("Export470/CustomChordListAndArchiveSidecar") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto read_sidecar = [](const engrave::ExportOutput &archive) {
         auto bytes = archive.bytes;
-        auto buf = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
-        return muse::ZipReader(&buf).file_data("chordlist.xml");
+        auto buf = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::READ_ONLY, &bytes);
+        return engrave::base::ZipReader(&buf).file_data("chordlist.xml");
     };
 
     // 5.00 sidecar + 4.70 inline MSCX and MSCZ sidecar roundtrip + preset collision.
@@ -1393,7 +1395,7 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
             const auto node = find_preset(xml, kind);
             REQUIRE(node.parent().remove_child(node));
             auto bytes = as_bytes(save_xml(xml));
-            auto buf = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
+            auto buf = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::READ_ONLY, &bytes);
             auto &list = *master_of(**doc).chord_list();
             list.unload();
             REQUIRE(list.read(&buf));
@@ -1413,7 +1415,7 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
         REQUIRE(doc);
         auto &list = *master_of(**doc).chord_list();
         const auto tok = loia::find_if(list.chord_token_list.begin(), list.chord_token_list.end(), [](const auto &e) {
-            return e.token_class == ChordTokenClass::ACCIDENTAL && muse::contains(e.names, loia::String("#"));
+            return e.token_class == ChordTokenClass::ACCIDENTAL && engrave::base::contains(e.names, loia::String("#"));
         });
         REQUIRE(tok != list.chord_token_list.end());
         tok->render_list = loia::Vec<RenderAction>::of(RenderAction::set("diamond"));
@@ -1451,7 +1453,7 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
 }
 
 TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // Blank grand staff Piano template preserves brace, bass clef, and semantic dump.
     {
         auto doc = g_engine->create_document({.template_id = "Piano"});
@@ -1465,9 +1467,9 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
         REQUIRE(re);
         CHECK(master_of(**re).staff(0)->default_clef_type().concert_clef == ClefType::G);
         CHECK(master_of(**re).staff(1)->default_clef_type().concert_clef == ClefType::F);
-        const auto exp = music::semantic_dump(&master_of(**doc)), act = music::semantic_dump(&master_of(**re));
+        const auto exp = engrave::runtime::semantic_dump(&master_of(**doc)), act = engrave::runtime::semantic_dump(&master_of(**re));
         for (const char *k : {"parts", "measures", "events"})
-            CHECK(music::json_equal(music::json_at(act, k), music::json_at(exp, k)), "{}", k);
+            CHECK(engrave::runtime::json_equal(engrave::runtime::json_at(act, k), engrave::runtime::json_at(exp, k)), "{}", k);
     }
 
     // Common notation & Harmony rootCase/bassCase cases.
@@ -1577,7 +1579,7 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
 }
 
 TEST("Export470/ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto doc = g_engine->open(as_bytes(connector_score(
         R"(<Measure><voice><Chord><eid>D_D</eid><acciaccatura/><durationType>eighth</durationType><Note><eid>E_E</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <Chord><eid>F_F</eid><durationType>whole</durationType><Note><eid>G_G</eid><pitch>62</pitch><tpc>16</tpc></Note></Chord></voice></Measure>
@@ -1623,7 +1625,7 @@ TEST("Export470/ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints") {
 }
 
 TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // Initial non-tab staff type across StaffTypeChange governs legacy note ordinals.
     {
         auto doc = open_path(write470_sibling("staff_type_change_tie.mscx"));
@@ -1671,7 +1673,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         partial->set_end_element(anchor);
         const AuthoredChildKey seg{AuthoredChildRole::SPANNER_SEGMENT};
         partial->authored_overrides.set_carrier({seg, ElementType::SLUR_SEGMENT});
-        partial->authored_overrides.set({seg, Pid::SLUR_UOFF1, muse::PointF(0.5, -1)});
+        partial->authored_overrides.set({seg, Pid::SLUR_UOFF1, engrave::base::PointF(0.5, -1)});
         master.add_spanner(partial, false);
         loia::XmlDocument xml;
         const auto legacy = export_470_parsed(**doc, xml);
@@ -1693,8 +1695,8 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         CHECK(slur.child("Slur").child("SlurSegment").attribute("no"));
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
-        CHECK(music::json_equal(music::json_at(music::semantic_dump(&master_of(**re)), "events"),
-                                music::json_at(music::semantic_dump(&master), "events")));
+        CHECK(engrave::runtime::json_equal(engrave::runtime::json_at(engrave::runtime::semantic_dump(&master_of(**re)), "events"),
+                                           engrave::runtime::json_at(engrave::runtime::semantic_dump(&master), "events")));
     }
 
     // MeasureRepeat advances 4.70 cursor for spanner locations.
@@ -1730,7 +1732,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
 }
 
 TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // GuitarBend tokens 0..7 translate; 8 (unknown) is refused.
     {
         auto doc = open_path(golden_file("bend.gp"));
@@ -1847,10 +1849,10 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
             CHECK(!pedal->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT, 0}, Pid::OFFSET));
             const auto *off = pedal->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT, 2}, Pid::OFFSET);
             REQUIRE(off);
-            CHECK(off->value == PropertyValue(muse::PointF(1.25, -0.5)));
+            CHECK(off->value == PropertyValue(engrave::base::PointF(1.25, -0.5)));
             score.do_layout();
             REQUIRE(to_text_line_base(pedal)->text_line_segments().size() == 3u);
-            CHECK(to_text_line_base(pedal)->text_line_segments()[2].offset == muse::PointF(1.25, -0.5) * score.style().spatium());
+            CHECK(to_text_line_base(pedal)->text_line_segments()[2].offset == engrave::base::PointF(1.25, -0.5) * score.style().spatium());
         }
     }
 

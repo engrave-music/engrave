@@ -29,8 +29,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 // Rendering counterpart of the geometry-free edit helper. Preserve hook/stem
 // preparation and the remaining beam's geometry only during a layout run.
@@ -209,7 +209,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     double mag = 0.0;
 
     item->note_positions().clear();
-    staff_idx_t staff_idx = muse::nidx;
+    staff_idx_t staff_idx = engrave::base::nidx;
     for (ChordRest *cr : item->rendered_elements()) {
         double m = cr->is_small() ? ctx.conf().style_d(Sid::SMALL_NOTE_MAG) : 1.0;
         mag = loia::max(mag, m);
@@ -665,7 +665,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                     continue;
                 }
                 int beat = (mcr->rtick() * stretch).ticks() / Constants::division;
-                if (muse::contains(beat_subdivision, beat)) {
+                if (engrave::base::contains(beat_subdivision, beat)) {
                     beat_subdivision[beat] = loia::min(beat_subdivision[beat], mcr->duration_type());
                 } else {
                     beat_subdivision[beat] = mcr->duration_type();
@@ -1223,7 +1223,7 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
         const int extra_beam_adjust = overall_up ? beams_above : beams_below;
         const double vertical_offset = item->beam_dist() * (level - extra_beam_adjust) * up_value;
 
-        if (muse::real_is_equal(item->grow_left(), item->grow_right())) {
+        if (engrave::base::real_is_equal(item->grow_left(), item->grow_right())) {
             start_y -= vertical_offset * item->grow_left();
             end_y -= vertical_offset * item->grow_left();
         } else {
@@ -1278,7 +1278,7 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
                 compute_stem_length_adjustment_steps(cr, is_start_or_end, b.above, french_style_beams, level, beams_above, beams_below);
             if (visual_stem_length_adjustment_steps != 0) {
                 double grow = item->grow_left();
-                if (!muse::real_is_equal(item->grow_left(), item->grow_right())) {
+                if (!engrave::base::real_is_equal(item->grow_left(), item->grow_right())) {
                     double anchor_x = BeamTremoloLayout::chord_beam_anchor_x(item->ldata(), chord, ChordBeamAnchorType::MIDDLE);
                     double proportion_along_x = (anchor_x - item->start_anchor().x()) / (item->end_anchor().x() - item->start_anchor().x());
                     grow = proportion_along_x * (item->grow_right() - item->grow_left()) + item->grow_left();
@@ -1339,7 +1339,7 @@ void BeamLayout::create_beamlet_segment(Beam *item, const LayoutContext &ctx, Ch
     const int up_value = cr->up() ? -1 : 1;
     const double vertical_offset = item->beam_dist() * (level - extra_beam_adjust) * up_value;
 
-    if (muse::real_is_equal(item->grow_left(), item->grow_right())) {
+    if (engrave::base::real_is_equal(item->grow_left(), item->grow_right())) {
         start_y -= vertical_offset * item->grow_left();
         end_y -= vertical_offset * item->grow_left();
     } else {

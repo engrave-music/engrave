@@ -45,11 +45,10 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 Spacer::Spacer(DummyParentOr<Measure> parent) : EngravingItem(ElementType::SPACER, parent) {
     spacer_type_ = SpacerType::UP;
     gap_ = 0.0_sp;
@@ -141,4 +140,4 @@ void Spacer::trigger_layout_impl() const {
 
     s->set_layout(start_tick, end_tick, 0, s->nstaves() - 1, this);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -4,7 +4,7 @@ module muse.audio;
 import loia;
 import muse.global;
 
-namespace muse::audio {
+namespace engrave::base::audio {
 
 loia::String OutputSpec::dump() const {
     return loia::format("sampleRate: {}, samplesPerChannel: {}, audioChannelCount: {}", sample_rate, samples_per_channel,
@@ -16,9 +16,9 @@ const loia::HashMap<AudioResourceType, loia::String> &resource_type_names_table(
     static const auto table = [] {
         using Map = loia::HashMap<AudioResourceType, loia::String>;
         const Map::value_type entries[] = {
-            {AudioResourceType::FLUID_SOUNDFONT, loia::String(::muse::audio::fluid_soundfont_type_name)},
+            {AudioResourceType::FLUID_SOUNDFONT, loia::String(::engrave::base::audio::fluid_soundfont_type_name)},
             {AudioResourceType::VST_PLUGIN, "VstPlugin"},
-            {AudioResourceType::NATIVE_EFFECT, loia::String(::muse::audio::native_effect_type_name)},
+            {AudioResourceType::NATIVE_EFFECT, loia::String(::engrave::base::audio::native_effect_type_name)},
             {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, "MuseSamplerSoundPack"},
         };
         return Map::from_span(entries);
@@ -98,14 +98,14 @@ loia::String to_string(ProcessMode mode) {
 
 AudioResourceMeta make_reverb_meta() {
     AudioResourceMeta meta;
-    meta.id = ::muse::audio::muse_reverb_id;
-    meta.type = ::muse::audio::native_effect_type_name;
+    meta.id = ::engrave::base::audio::muse_reverb_id;
+    meta.type = ::engrave::base::audio::native_effect_type_name;
     meta.vendor = "Muse";
-    meta.attributes.emplace(::muse::audio::has_native_editor_support_attribute, "true");
+    meta.attributes.emplace(::engrave::base::audio::has_native_editor_support_attribute, "true");
     return meta;
 }
 
-loia::String audio_resource_type_to_string(const muse::audioplugins::PluginType &meta_type) {
+loia::String audio_resource_type_to_string(const engrave::base::audioplugins::PluginType &meta_type) {
     AudioResourceType type = resource_type_from_string(meta_type);
     const auto &table = resource_type_map_table();
     auto search = table.find(type);
@@ -164,15 +164,15 @@ AudioFxCategories audio_fx_categories_from_string(loia::StrView str) {
     AudioFxCategories result;
     const auto &table = audio_fx_category_to_string_table();
     for (const loia::StrView name : list) {
-        result.insert(muse::key(table, name, AudioFxCategory::FX_OTHER));
+        result.insert(engrave::base::key(table, name, AudioFxCategory::FX_OTHER));
     }
 
     return result;
 }
 
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
-namespace muse::audio::synth {
+namespace engrave::base::audio::synth {
 
 bool is_sound_font(loia::StrView file_path) {
     loia::StrView ext = loia::path::extension(file_path);
@@ -246,4 +246,4 @@ loia::String soundfont_uri_to_local_file(loia::StrView uri) {
     return decoded;
 }
 
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth

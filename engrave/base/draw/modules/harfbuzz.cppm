@@ -5,7 +5,7 @@ module;
 
 export module muse.draw.harfbuzz;
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 
 using ::hb_buffer_add_utf32;
 using ::hb_buffer_add_utf8;
@@ -45,4 +45,4 @@ constexpr hb_feature_t global_feature(char a, char b, char c, char d) noexcept {
 inline constexpr hb_segment_properties_t default_segment_properties = HB_SEGMENT_PROPERTIES_DEFAULT;
 
 } // namespace hb
-} // namespace muse::draw
+} // namespace engrave::base::draw

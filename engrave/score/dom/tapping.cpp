@@ -45,7 +45,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 Tapping::Tapping(DummyParentOr<ChordRest> parent) : Articulation(parent, ElementType::TAPPING) {}
 
 Tapping::Tapping(const Tapping &other) : Articulation(ElementType::TAPPING, other) {
@@ -96,4 +96,4 @@ Color TappingText::cur_color_impl() const {
 
     return EngravingItem::cur_color_impl();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

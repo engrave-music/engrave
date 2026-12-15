@@ -43,11 +43,11 @@ import :slurs;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle laissez_vib_style = ElementStyle::of(StyledProperty{Sid::MIN_LAISSEZ_VIB_LENGTH, Pid::MIN_LENGTH});
 
 LaissezVib::LaissezVib(DummyParentOr<Note> parent) : Tie(ElementType::LAISSEZ_VIB, parent) {
-    init_element_style(&::mu::engraving::laissez_vib_style);
+    init_element_style(&::engrave::score::laissez_vib_style);
 }
 
 LaissezVib::LaissezVib(const LaissezVib &lv) : Tie(ElementType::LAISSEZ_VIB, lv), min_length_(lv.min_length_) {}
@@ -80,4 +80,4 @@ SymId LaissezVib::sym_id() const { return up() ? SymId::ARTIC_LAISSEZ_VIBRER_ABO
 void LaissezVib::set_end_note_impl(Note *note) { set_end_element(note); }
 
 void LaissezVib::set_end_element_impl([[maybe_unused]] EngravingItem *e) { ASSERT_X("Laissez vibrer ties do not have an end note"); }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -44,9 +44,7 @@ import :chord_note;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 // transposition table for microtonal accidentals
 const SymId acc_table[] = {
     SymId::NO_SYM,
@@ -255,7 +253,7 @@ void KeySigEvent::init_from_subtype(int st) {
 //---------------------------------------------------------
 
 AccidentalVal AccidentalState::accidental_val(int line, bool &error) const {
-    if (line < ::mu::engraving::min_acc_state || line >= ::mu::engraving::max_acc_state) {
+    if (line < ::engrave::score::min_acc_state || line >= ::engrave::score::max_acc_state) {
         error = true;
         return AccidentalVal::NATURAL;
     }
@@ -272,7 +270,7 @@ static const int acc_state_flat = int(AccidentalVal::FLAT) - int(AccidentalVal::
 static const int acc_state_sharp = int(AccidentalVal::SHARP) - int(AccidentalVal::MIN);
 
 void AccidentalState::init(Key key) {
-    loia::mem_set(state_, ::mu::engraving::acc_state_natural, ::mu::engraving::max_acc_state);
+    loia::mem_set(state_, ::engrave::score::acc_state_natural, ::engrave::score::max_acc_state);
     // The numerical value of key tells us the number of sharps (or flats, if negative) in the key signature
     if (key > 0 && key <= Key::MAX) {
         for (int i = 0; i < int(key); ++i) {
@@ -280,10 +278,10 @@ void AccidentalState::init(Key key) {
             int idx = tpc2step(Tpc::TPC_F_S + i);
             for (int octave = 0; octave < (11 * 7); octave += 7) {
                 int j = idx + octave;
-                if (j >= ::mu::engraving::max_acc_state) {
+                if (j >= ::engrave::score::max_acc_state) {
                     break;
                 }
-                state_[j] = ::mu::engraving::acc_state_sharp;
+                state_[j] = ::engrave::score::acc_state_sharp;
             }
         }
     } else if (key < 0 && key >= Key::MIN) {
@@ -292,10 +290,10 @@ void AccidentalState::init(Key key) {
             int idx = tpc2step(Tpc::TPC_B_B + i);
             for (int octave = 0; octave < (11 * 7); octave += 7) {
                 int j = idx + octave;
-                if (j >= ::mu::engraving::max_acc_state) {
+                if (j >= ::engrave::score::max_acc_state) {
                     break;
                 }
-                state_[j] = ::mu::engraving::acc_state_flat;
+                state_[j] = ::engrave::score::acc_state_flat;
             }
         }
     }
@@ -314,7 +312,7 @@ void AccidentalState::init(const KeySigEvent &key_sig) {
             AccidentalVal a = sym2accidental_val(sym);
             for (int octave = 0; octave < (11 * 7); octave += 7) {
                 int i = degree + octave;
-                if (i >= ::mu::engraving::max_acc_state) {
+                if (i >= ::engrave::score::max_acc_state) {
                     break;
                 }
                 state_[i] = static_cast<loia::u8>(int(a) - int(AccidentalVal::MIN));
@@ -329,12 +327,12 @@ void AccidentalState::init(const KeySigEvent &key_sig) {
 //---------------------------------------------------------
 
 AccidentalVal AccidentalState::accidental_val(int line) const {
-    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::engrave::score::min_acc_state && line < ::engrave::score::max_acc_state);
     return AccidentalVal((state_[line] & 0x0f) + int(AccidentalVal::MIN));
 }
 
 bool AccidentalState::force_restate_accidental(int line) const {
-    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::engrave::score::min_acc_state && line < ::engrave::score::max_acc_state);
     return force_restate_accidental_[line];
 }
 
@@ -343,8 +341,8 @@ bool AccidentalState::force_restate_accidental(int line) const {
 //---------------------------------------------------------
 
 bool AccidentalState::tie_context(int line) const {
-    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
-    return state_[line] & ::mu::engraving::tie_context_constant;
+    LOIA_DEBUG_ASSERT(line >= ::engrave::score::min_acc_state && line < ::engrave::score::max_acc_state);
+    return state_[line] & ::engrave::score::tie_context_constant;
 }
 
 //---------------------------------------------------------
@@ -352,14 +350,14 @@ bool AccidentalState::tie_context(int line) const {
 //---------------------------------------------------------
 
 void AccidentalState::set_accidental_val(int line, AccidentalVal val, bool tie_context) {
-    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::engrave::score::min_acc_state && line < ::engrave::score::max_acc_state);
     // casts needed to work around a bug in Xcode 4.2 on Mac, see #25910
     LOIA_DEBUG_ASSERT(int(val) >= int(AccidentalVal::MIN) && int(val) <= int(AccidentalVal::MAX));
-    state_[line] = (int(val) - int(AccidentalVal::MIN)) | (tie_context ? ::mu::engraving::tie_context_constant : 0);
+    state_[line] = (int(val) - int(AccidentalVal::MIN)) | (tie_context ? ::engrave::score::tie_context_constant : 0);
 }
 
 void AccidentalState::set_force_restate_accidental(int line, bool force_restate) {
-    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::engrave::score::min_acc_state && line < ::engrave::score::max_acc_state);
     force_restate_accidental_[line] = force_restate;
 }
 
@@ -378,8 +376,8 @@ int KeySigEvent::deg_in_key(int degree) const { return (degree + ((static_cast<i
 SymId KeySigEvent::sym_in_key(SymId sym, int degree) const {
     degree = deg_in_key(degree);
     int keyval = static_cast<int>(key());
-    constexpr int kAccTableSize = static_cast<int>(sizeof(::mu::engraving::acc_table) / sizeof(::mu::engraving::acc_table[0]));
-    const SymId *acc_begin = ::mu::engraving::acc_table;
+    constexpr int kAccTableSize = static_cast<int>(sizeof(::engrave::score::acc_table) / sizeof(::engrave::score::acc_table[0]));
+    const SymId *acc_begin = ::engrave::score::acc_table;
     const SymId *acc_end = acc_begin + kAccTableSize;
     int acc_index = static_cast<int>(loia::find(acc_begin, acc_end, sym) - acc_begin);
 
@@ -398,6 +396,6 @@ SymId KeySigEvent::sym_in_key(SymId sym, int degree) const {
             acc_index += keyval < 0 ? -1 : 1;
         }
     }
-    return ::mu::engraving::acc_table[acc_index];
+    return ::engrave::score::acc_table[acc_index];
 }
-} // namespace mu::engraving
+} // namespace engrave::score

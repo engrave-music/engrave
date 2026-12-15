@@ -4,7 +4,7 @@ module engrave.mnx.model;
 
 import loia;
 
-namespace mu::iex::mnxio::model {
+namespace engrave::io::mnx::model {
 
 loia::Optional<loia::Vec<StaffKey>> staff_keys(const Staff &staff) {
     if (staff.sources.empty()) return loia::nullopt;
@@ -195,4 +195,4 @@ const SystemLayout *full_score_layout(const Root &root) {
     return nullptr;
 }
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

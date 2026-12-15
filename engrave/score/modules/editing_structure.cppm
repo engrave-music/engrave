@@ -6,7 +6,7 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 void apply_change_clef_type(Clef *, ClefType cl, ClefType tc);
 
@@ -106,4 +106,4 @@ struct EditSystemLocks {
     static void remove_system_locks_containing_mm_rests(Score *score);
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score

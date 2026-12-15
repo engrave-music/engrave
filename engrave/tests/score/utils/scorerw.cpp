@@ -33,9 +33,8 @@ import engrave.engraving.dom;
 import engrave.engraving.rw;
 import engrave.internal;
 
-using namespace mu;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 loia::String ScoreRW::root_path_;
 const EngravingServices *ScoreRW::services_ = nullptr;
@@ -155,5 +154,5 @@ bool ScoreRW::save_source_score(Score *score, const loia::String &name) {
     output.close();
 
     const auto &data = output.data();
-    return muse::io::file_system()->write_file(path, data).has_value();
+    return engrave::base::io::file_system()->write_file(path, data).has_value();
 }

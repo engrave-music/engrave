@@ -33,8 +33,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 //---------------------------------------------------------
 //   MeasureBase
@@ -87,7 +86,7 @@ void MeasureBase::add_layout_element(EngravingItem *e) {
 }
 
 bool MeasureBase::remove_layout_element(EngravingItem *e) {
-    return e && !e->dom_id().is_null() && muse::remove(el_, EngravingObject::dom_handle(e));
+    return e && !e->dom_id().is_null() && engrave::base::remove(el_, EngravingObject::dom_handle(e));
 }
 
 //---------------------------------------------------------
@@ -229,7 +228,7 @@ void MeasureBase::add_impl(EngravingItem *e) {
 //---------------------------------------------------------
 
 void MeasureBase::remove_impl(EngravingItem *el) {
-    if (!el || el->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(el))) {
+    if (!el || el->dom_id().is_null() || !engrave::base::remove(el_, EngravingObject::dom_handle(el))) {
         LOGD("MeasureBase(%p)::remove(%s,%p) not found", this, el->type_name(), el);
     } else {
         source_child_removed(*this, el);
@@ -435,7 +434,7 @@ void MeasureBase::trigger_layout_impl() const {
     const MeasureBase *mb = top();
     // avoid triggering layout before getting added to a score
     if (mb->prev() || mb->next()) {
-        score()->set_layout(mb->tick(), muse::nidx, mb);
+        score()->set_layout(mb->tick(), engrave::base::nidx, mb);
     }
 }
 
@@ -447,10 +446,10 @@ void MeasureBase::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (is_measure()) {
         for (EngravingItem *e : el()) {
             staff_idx_t staff_idx = e->staff_idx();
-            if (staff_idx != muse::nidx && staff_idx >= score()->staves().size()) {
+            if (staff_idx != engrave::base::nidx && staff_idx >= score()->staves().size()) {
                 LOGD("MeasureBase::scanElements: bad staffIdx %zu in element %s", staff_idx, e->type_name());
             }
-            if ((e->track() == muse::nidx) || e->system_flag() || to_measure(this)->visible(staff_idx)) {
+            if ((e->track() == engrave::base::nidx) || e->system_flag() || to_measure(this)->visible(staff_idx)) {
                 e->scan_elements(func);
             }
         }

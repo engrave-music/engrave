@@ -25,8 +25,8 @@ module muse.draw;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::draw;
+using namespace engrave::base;
+using namespace engrave::base::draw;
 
 static constexpr double near_clip = 0.000001;
 

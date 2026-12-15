@@ -32,9 +32,9 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void ScoreRenderer::layout_score(Score *score, const Fraction &st, const Fraction &et) const { ScoreLayout::layout_range(score, st, et); }
 

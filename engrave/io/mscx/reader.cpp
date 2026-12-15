@@ -34,9 +34,9 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::read;
-using namespace mu::engraving::rw;
+using namespace engrave::score;
+using namespace engrave::score::read;
+using namespace engrave::score::rw;
 
 EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *data) {
     ReadContext ctx(score, format_version_);
@@ -63,7 +63,7 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
             }
         } else if (tag == "Score") {
             if (!read_score_tag(score, e, ctx)) {
-                if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
+                if (e.error() == engrave::base::XmlStreamReader::CUSTOM_ERROR) {
                     return make_error(Err::FILE_CRITICALLY_CORRUPTED, e.error_string());
                 }
                 return make_error(Err::FILE_BAD_FORMAT, e.error_string());
@@ -90,7 +90,7 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
 bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
     loia::Vec<int> sys_staves;
     while (e.read_next_start_element()) {
-        ctx.set_track(muse::nidx);
+        ctx.set_track(engrave::base::nidx);
         const loia::StrView tag(e.name());
         if (tag == "eid") {
             TRead::read_item_eid(score, e, ctx);
@@ -147,7 +147,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             score->clear_system_object_staves();
             while (e.read_next_start_element()) {
                 if (e.name() == "Instance") {
-                    int staff_idx = muse::text_ops::to_int(e.attribute("staffId")) - 1;
+                    int staff_idx = engrave::base::text_ops::to_int(e.attribute("staffId")) - 1;
                     if (staff_idx > 0) {
                         sys_staves.push_back(staff_idx);
                     }
@@ -241,11 +241,12 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         ctx.set_mm_rest_end_measures();
         ctx.connect_note_anchored_spanners();
     }
-    if (e.error() != muse::XmlStreamReader::NO_ERROR) {
-        if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
+    if (e.error() != engrave::base::XmlStreamReader::NO_ERROR) {
+        if (e.error() == engrave::base::XmlStreamReader::CUSTOM_ERROR) {
             LOGE() << e.error_string();
         } else {
-            LOGE() << muse::text_ops::arg("XML read error at byte offset %1: %2", e.byte_offset(), muse::text_ops::from_ascii(e.name()));
+            LOGE() << engrave::base::text_ops::arg("XML read error at byte offset %1: %2", e.byte_offset(),
+                                                   engrave::base::text_ops::from_ascii(e.name()));
         }
         return false;
     }

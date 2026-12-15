@@ -52,9 +52,9 @@ loia::Optional<loia::Box<engrave::Document>> make_doc(loia::StrView tmpl = "Treb
 }
 
 loia::String native_source(engrave::Document &document) {
-    auto exported =
-        music::export_native_score(engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document),
-                                   engrave::Format::MSCX, music::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported = engrave::runtime::export_native_score(
+        engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document), engrave::Format::MSCX,
+        engrave::runtime::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
@@ -180,9 +180,9 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
         REQUIRE(document);
         auto &state = engrave::DocAccess::impl(**document);
         state.checkpoint_byte_limit = 64 * 1024;
-        mu::engraving::TempoValues tempo;
+        engrave::score::TempoValues tempo;
         for (int tick = 0; tick < 4096; ++tick) tempo.emplace_back(tick, 2.0 + (tick % 2));
-        mu::engraving::TempoTimeline timeline;
+        engrave::score::TempoTimeline timeline;
         timeline.rebuild(tempo, {});
         master_of(**document).set_tempo_timeline_override(loia::move(timeline));
         int polls = 0;
@@ -233,7 +233,7 @@ TEST("Checkpoint/PreservesWhitespaceRuntimeTempoSubToleranceOffsetAndInternalRes
         REQUIRE((added && !added->rejection));
         const auto harmony = engrave::resolve(master_of(**document), *added->ops[2].created.front());
         REQUIRE((harmony && harmony->object->is_harmony()));
-        auto *symbol = mu::engraving::to_harmony(harmony->object);
+        auto *symbol = engrave::score::to_harmony(harmony->object);
         REQUIRE(!symbol->chords().empty());
         symbol->chords().front()->set_text_name("  chord  one\nchord  two  ");
         const engrave::ExportOptions mscx{.format = engrave::Format::MSCX};
@@ -255,9 +255,9 @@ TEST("Checkpoint/PreservesWhitespaceRuntimeTempoSubToleranceOffsetAndInternalRes
         const auto note = find_id(**document, "Note");
         REQUIRE((*document)->edit(batch_of(SetProperty{note, "offset", engrave::Point{0.00005, -0.00003}})));
         auto &master = master_of(**document);
-        mu::engraving::TempoTimeline timeline;
-        timeline.rebuild(mu::engraving::TempoValues::of(loia::Pair{0, 3.0}), {});
-        timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
+        engrave::score::TempoTimeline timeline;
+        timeline.rebuild(engrave::score::TempoValues::of(loia::Pair{0, 3.0}), {});
+        timeline.set_tempo_multiplier(engrave::score::BeatsPerSecond(1.5));
         master.set_tempo_timeline_override(timeline);
 
         const auto before = native_source(**document);
@@ -312,14 +312,14 @@ TEST("Checkpoint/UnreadableExcerptLeavesTheLiveDocumentIntact") {
     auto &snapshot = engrave::DocAccess::impl(**document).checkpoints.front().snapshot;
     const auto before = native_source(**document);
     const auto revision = (*document)->revision();
-    auto original = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, loia::move(snapshot.bytes));
-    muse::ZipReader source(&original);
+    auto original = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::READ_ONLY, loia::move(snapshot.bytes));
+    engrave::base::ZipReader source(&original);
     const auto entries = source.file_info_list();
     for (bool corrupt : {false, true}) {
         INFO("{}", corrupt);
         loia::Vec<loia::u8> archive;
-        auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
-        muse::ZipWriter writer(&out, muse::ZipWriter::Compression::STORE);
+        auto out = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &archive);
+        engrave::base::ZipWriter writer(&out, engrave::base::ZipWriter::Compression::STORE);
         const loia::String marker = "damaged excerpt payload";
         bool replaced = false;
         for (const auto &entry : entries) {
@@ -358,8 +358,8 @@ TEST("EditAtomic/MasterReadLeavesTheExactAggregateZipBudgetAvailable") {
                                      reinterpret_cast<const loia::u8 *>(master_xml.data()) + master_xml.size());
     loia::Vec<loia::u8> archive;
     {
-        auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
-        muse::ZipWriter writer(&out);
+        auto out = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &archive);
+        engrave::base::ZipWriter writer(&out);
         writer.add_file("score.mscx", master);
         loia::Vec<loia::u8> padding(entry_limit);
         for (const auto *name : {"Pictures/one", "Pictures/two", "Pictures/three"}) writer.add_file(name, padding);
@@ -368,8 +368,8 @@ TEST("EditAtomic/MasterReadLeavesTheExactAggregateZipBudgetAvailable") {
         writer.close();
         REQUIRE(!writer.has_error());
     }
-    auto in = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &archive);
-    mu::engraving::MscReader reader({.device = &in});
+    auto in = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::READ_ONLY, &archive);
+    engrave::score::MscReader reader({.device = &in});
     REQUIRE(reader.open());
     CHECK(reader.read_score_file() == master);
     for (const auto *name : {"one", "two", "three"}) CHECK(reader.read_image_file(name).size() == entry_limit);
@@ -396,9 +396,9 @@ TEST("EditAtomic/PublicRollbackSmokeCancellationAndCommitThrow") {
         excerpt.set_mscore_version("4.7.0");
         excerpt.set_mscore_revision(195);
         master.restore_source_revisions(9, 4);
-        mu::engraving::TempoTimeline timeline;
-        timeline.rebuild(mu::engraving::TempoValues::of(loia::Pair{0, 3.0}), {});
-        timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
+        engrave::score::TempoTimeline timeline;
+        timeline.rebuild(engrave::score::TempoValues::of(loia::Pair{0, 3.0}), {});
+        timeline.set_tempo_multiplier(engrave::score::BeatsPerSecond(1.5));
         master.set_tempo_timeline_override(loia::move(timeline));
         REQUIRE((*document)->checkpoint("before"));
 
@@ -534,11 +534,11 @@ TEST("Edit/RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary") {
         REQUIRE(chord != nullptr);
         const auto cid = engrave::from_engine(chord->eid());
         REQUIRE((*document)->edit(batch_of(engrave::AddTuplet{cid, cid, 3, 2})));
-        auto *signature = measure->first(mu::engraving::SegmentType::TIME_SIG)->element(0);
+        auto *signature = measure->first(engrave::score::SegmentType::TIME_SIG)->element(0);
         if (at_end) {
             master.mutation_session()->begin();
             auto *previous = measure->prev_measure();
-            mu::engraving::mutate_reparent_segment(mu::engraving::to_time_sig(signature)->segment(), previous, previous->ticks());
+            engrave::score::mutate_reparent_segment(engrave::score::to_time_sig(signature)->segment(), previous, previous->ticks());
             master.mutation_session()->end();
         }
         const auto signature_id = engrave::from_engine(signature->eid());
@@ -558,9 +558,9 @@ TEST("Edit/SpannerMembershipUsesRegisteredTicksAcrossMovesAndDuplicateEntries") 
     auto document = make_doc();
     REQUIRE(document);
     auto &master = master_of(**document);
-    mu::engraving::OwnedPtr<mu::engraving::Slur> slur(mu::engraving::Factory::create_slur(master.dummy()));
+    engrave::score::OwnedPtr<engrave::score::Slur> slur(engrave::score::Factory::create_slur(master.dummy()));
     auto &map = master.spanner_map();
-    const mu::engraving::SpannerId id{slur->dom_id()};
+    const engrave::score::SpannerId id{slur->dom_id()};
     CHECK(!map.contains(id));
     slur->set_tick({1, 4});
     map.add_spanner(slur.get());
@@ -570,7 +570,7 @@ TEST("Edit/SpannerMembershipUsesRegisteredTicksAcrossMovesAndDuplicateEntries") 
     CHECK(map.registered_tick(id) == 0);
     slur->set_tick({2, 4});
     REQUIRE(map.remove_spanner(slur.get()));
-    CHECK(map.registered_tick(id) == mu::engraving::Fraction(1, 4).ticks());
+    CHECK(map.registered_tick(id) == engrave::score::Fraction(1, 4).ticks());
     REQUIRE(map.remove_spanner(slur.get()));
     CHECK(!map.contains(id));
     CHECK(engrave::id_class(*slur) == engrave::IdClass::SESSION);
@@ -595,7 +595,7 @@ TEST("Edit/SpannerCommitDiffMatchesFullIdTraversal") {
     const auto slur = engrave::resolve(master, *edit->ops[0].created.front());
     REQUIRE(slur);
     CHECK(engrave::id_class(*slur->object) == engrave::IdClass::PERSISTED);
-    CHECK(master.spanner_map().contains(mu::engraving::SpannerId{slur->object->dom_id()}));
+    CHECK(master.spanner_map().contains(engrave::score::SpannerId{slur->object->dom_id()}));
     const auto native = native_source(**document);
     engrave::assign_missing_ids(master); // Independent bootstrap walk outside a batch.
     CHECK(native_source(**document) == native);
@@ -631,7 +631,7 @@ TEST("Edit/NonrepresentableRewritePoisonsAndCheckpointRestoresExactBytes") {
     CHECK((*document)->export_score({.format = engrave::Format::MSCZ}).error().code == ErrorCode::POISONED);
     const auto surviving = engrave::resolve(master, *slur_id);
     REQUIRE(surviving);
-    CHECK(mu::engraving::to_spanner(surviving->object)->end_element() == nullptr);
+    CHECK(engrave::score::to_spanner(surviving->object)->end_element() == nullptr);
     CHECK((*document)->query({.types = loia::Vec<loia::String>::of("Slur")}));
     CHECK((*document)->page_count());
     REQUIRE((*document)->restore_checkpoint("before"));
@@ -728,11 +728,11 @@ TEST("Edit/SegmentAddressesResolveAfterEarlierNoteEntry") {
                                engrave::AddText{beat_two, "Staff", "second beat"}));
     REQUIRE((batch && !batch->rejection));
     REQUIRE(batch->applied == 3u);
-    for (const auto &[tick, pitch] : {loia::Pair{mu::engraving::Fraction{0, 1}, 60}, {{1, 4}, 62}}) {
+    for (const auto &[tick, pitch] : {loia::Pair{engrave::score::Fraction{0, 1}, 60}, {{1, 4}, 62}}) {
         const auto *entered = master.find_cr(tick, 0);
         REQUIRE((entered && entered->is_chord()));
-        CHECK(mu::engraving::to_chord(entered)->notes().front()->pitch() == pitch);
-        CHECK(entered->ticks() == (mu::engraving::Fraction{1, 4}));
+        CHECK(engrave::score::to_chord(entered)->notes().front()->pitch() == pitch);
+        CHECK(entered->ticks() == (engrave::score::Fraction{1, 4}));
     }
     const auto chords = document.query({.types = loia::Vec<loia::String>::of("Chord"), .measure_count = 1});
     REQUIRE((chords && chords->elements.size() == 2u));
@@ -764,10 +764,10 @@ TEST("Edit/RelativeNoteBatchPublishesFinalIdsAndNormalizesLikeSingleEntries") {
 
     auto &master = master_of(**batched);
     for (int beat = 0; beat < 4; ++beat) {
-        auto *rhythm = master.find_cr(mu::engraving::Fraction(beat, 4), 0);
+        auto *rhythm = master.find_cr(engrave::score::Fraction(beat, 4), 0);
         REQUIRE((rhythm && rhythm->is_chord()));
-        CHECK(rhythm->ticks() == (mu::engraving::Fraction{1, 4}));
-        const auto *note = mu::engraving::to_chord(rhythm)->notes().front();
+        CHECK(rhythm->ticks() == (engrave::score::Fraction{1, 4}));
+        const auto *note = engrave::score::to_chord(rhythm)->notes().front();
         CHECK(note->pitch() == pitches[beat]);
         const auto &made = result->ops[beat].created;
         REQUIRE(made.size() == 2u);
@@ -790,9 +790,9 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
         REQUIRE(input);
 
         struct DeterministicIds {
-            bool previous = loia::exchange(mu::engraving::MScore::deterministic_ids, true);
+            bool previous = loia::exchange(engrave::score::MScore::deterministic_ids, true);
 
-            ~DeterministicIds() { mu::engraving::MScore::deterministic_ids = previous; }
+            ~DeterministicIds() { engrave::score::MScore::deterministic_ids = previous; }
         } deterministic;
 
         auto batched = g_engine->open(input->as_span());
@@ -830,9 +830,9 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
         auto &master = master_of(document);
         REQUIRE(document.edit(batch_of(engrave::InsertMeasures{document.outline()->measures.front().id, 3})));
         const auto *second = master.first_measure()->next_measure();
-        auto *rest = mu::engraving::to_rest(master.find_cr(second->tick(), 0));
+        auto *rest = engrave::score::to_rest(master.find_cr(second->tick(), 0));
         REQUIRE((rest && rest->is_full_measure_rest()));
-        rest->add(mu::engraving::Factory::create_dead_slapped(rest));
+        rest->add(engrave::score::Factory::create_dead_slapped(rest));
         const auto entry = [](int m, int p) {
             return engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{m}, 0, 0, {0, 1}}, {1, 4}, pitches_of(p)};
         };
@@ -905,7 +905,7 @@ TEST("Edit/NonemptyPrefixEditPollsCancellationBeforeMutating") {
 }
 
 TEST("Edit/RestSplittingInVoicesMultiStaffPickupAndUnreducedFractions") {
-    using mu::engraving::Fraction;
+    using engrave::score::Fraction;
     // 1. Opens measure rest at beat 2 in voice 0 and voice 1.
     for (int voice : {0, 1}) {
         auto made = make_doc();
@@ -915,7 +915,7 @@ TEST("Edit/RestSplittingInVoicesMultiStaffPickupAndUnreducedFractions") {
         const auto res = (*made)->edit(batch_of(engrave::EnterNotes{at, {1, 4}, pitches_of(64)}));
         REQUIRE((res && !res->rejection));
         CHECK(master.find_cr({0, 1}, voice)->actual_ticks() == (Fraction{1, 4}));
-        CHECK(mu::engraving::to_chord(master.find_cr({1, 4}, voice))->notes().front()->pitch() == 64);
+        CHECK(engrave::score::to_chord(master.find_cr({1, 4}, voice))->notes().front()->pitch() == 64);
         CHECK(master.find_cr({1, 2}, voice)->actual_ticks() == (Fraction{1, 2}));
         if (voice == 1) CHECK(master.find_cr({0, 1}, 0)->is_full_measure_rest());
     }
@@ -929,13 +929,13 @@ TEST("Edit/RestSplittingInVoicesMultiStaffPickupAndUnreducedFractions") {
         REQUIRE(
             (*made)->edit(batch_of(engrave::EnterNotes{engrave::SegmentAddress{m0, 0, 0, {1, 4}, "ChordRest"}, {1, 4}, pitches_of(64)},
                                    engrave::EnterNotes{engrave::SegmentAddress{m0, 1, 0, {1, 8}, "ChordRest"}, {1, 8}, pitches_of(48)})));
-        const auto *lower = master.find_cr({1, 8}, mu::engraving::voices);
+        const auto *lower = master.find_cr({1, 8}, engrave::score::voices);
         REQUIRE(
             (*made)->edit(batch_of(engrave::EnterNotes{engrave::SegmentAddress{m0, 0, 0, {1, 8}, "ChordRest"}, {1, 16}, pitches_of(60)})));
         CHECK(master.find_cr({0, 1}, 0)->end_tick() == (Fraction{1, 8}));
         CHECK(master.find_cr({1, 8}, 0)->end_tick() == (Fraction{3, 16}));
         CHECK(master.find_cr({3, 16}, 0)->end_tick() == (Fraction{1, 4}));
-        CHECK(master.find_cr({1, 8}, mu::engraving::voices) == lower);
+        CHECK(master.find_cr({1, 8}, engrave::score::voices) == lower);
     }
 
     // 3. Splits ordinary rest inside an empty pickup bar.
@@ -967,7 +967,7 @@ TEST("Edit/RestSplittingInVoicesMultiStaffPickupAndUnreducedFractions") {
         const auto *note = master.find_cr({1, 4}, 0);
         REQUIRE((note && note->is_chord()));
         CHECK(note->actual_ticks() == (Fraction{1, 4}));
-        CHECK(mu::engraving::to_chord(note)->notes().front()->pitch() == 60);
+        CHECK(engrave::score::to_chord(note)->notes().front()->pitch() == 60);
     }
 }
 
@@ -1018,7 +1018,7 @@ TEST("Edit/InstrumentCatalogMatchesAddedParts") {
         REQUIRE(bass != entry->drums.end());
         CHECK(bass->name == (exp.id == "drumset" ? "Bass Drum 2" : "Acoustic Bass Drum"));
         loia::usize count = 0;
-        for (int key = 0; key < mu::engraving::drum_instruments; ++key) {
+        for (int key = 0; key < engrave::score::drum_instruments; ++key) {
             if (!kit->is_valid(key)) continue;
             REQUIRE(count < entry->drums.size());
             const auto &drum = entry->drums[count++];
@@ -1075,10 +1075,10 @@ TEST("Edit/PrefixRejectionAndTupletActualDurationEdgeCases") {
         REQUIRE((res && !res->rejection));
         const auto *entered = master.find_cr({5, 6}, 0);
         REQUIRE((entered && entered->is_chord()));
-        CHECK(entered->ticks() == (mu::engraving::Fraction{1, 4}));
-        CHECK(entered->actual_ticks() == (mu::engraving::Fraction{1, 6}));
+        CHECK(entered->ticks() == (engrave::score::Fraction{1, 4}));
+        CHECK(entered->actual_ticks() == (engrave::score::Fraction{1, 6}));
         loia::Vec<int> pitches;
-        for (const auto *n : mu::engraving::to_chord(entered)->notes()) {
+        for (const auto *n : engrave::score::to_chord(entered)->notes()) {
             pitches.push_back(n->pitch());
             CHECK(n->tie_for() == nullptr);
         }
@@ -1106,12 +1106,12 @@ TEST("Edit/PrefixRejectionAndTupletActualDurationEdgeCases") {
 // --- ChordLine PATH roundtrip & linked reset --------------------------------
 
 TEST("ChordLineEdit/PathRoundTripAndLinkedReset") {
-    using mu::engraving::ChordLine;
-    using mu::engraving::Pid;
-    using mu::engraving::PropertyValue;
-    using muse::draw::PainterPath;
+    using engrave::score::ChordLine;
+    using engrave::score::Pid;
+    using engrave::score::PropertyValue;
+    using engrave::base::draw::PainterPath;
     auto line_of = [](engrave::Document &doc) -> ChordLine & {
-        return *mu::engraving::to_chord_line(&engrave::harness::element(doc, find_id(doc, "ChordLine")));
+        return *engrave::score::to_chord_line(&engrave::harness::element(doc, find_id(doc, "ChordLine")));
     };
     auto run_step = [](engrave::Document &doc, engrave::api::Step step) {
         loia::Vec<engrave::api::Step> steps;
@@ -1171,7 +1171,7 @@ TEST("ChordLineEdit/PathRoundTripAndLinkedReset") {
         ChordLine *part_line = nullptr;
         for (auto *linked : master_line.link_list_for_property_propagation()) {
             if (linked->is_chord_line() && !linked->score()->is_master()) {
-                part_line = mu::engraving::to_chord_line(linked);
+                part_line = engrave::score::to_chord_line(linked);
                 break;
             }
         }

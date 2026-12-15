@@ -41,10 +41,9 @@ import :parts;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   StaffState
 //---------------------------------------------------------
@@ -97,4 +96,4 @@ loia::String StaffState::staff_state_type_name() const {
 //   drop
 //---------------------------------------------------------
 
-} // namespace mu::engraving
+} // namespace engrave::score

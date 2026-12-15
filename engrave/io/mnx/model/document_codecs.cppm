@@ -8,10 +8,10 @@ import loia.reflect;
 export namespace loia {
 
 template <>
-struct JsonCodec<mu::iex::mnxio::model::Fraction> {
+struct JsonCodec<engrave::io::mnx::model::Fraction> {
     static constexpr JsonKindMask json_kind_mask = JsonKindMask::Array;
 
-    static bool read(JsonReader &r, mu::iex::mnxio::model::Fraction &out, JsonDecodeError &err) {
+    static bool read(JsonReader &r, engrave::io::mnx::model::Fraction &out, JsonDecodeError &err) {
         if (r.has_error()) return false;
         r.skip_ws();
         const usize arr_start = r.offset();
@@ -49,7 +49,7 @@ struct JsonCodec<mu::iex::mnxio::model::Fraction> {
         return true;
     }
 
-    static void write(JsonWriter &w, const mu::iex::mnxio::model::Fraction &value) {
+    static void write(JsonWriter &w, const engrave::io::mnx::model::Fraction &value) {
         w.begin_array();
         w.write_int(value.numerator);
         w.write_int(value.denominator);
@@ -58,17 +58,17 @@ struct JsonCodec<mu::iex::mnxio::model::Fraction> {
 };
 
 template <>
-struct JsonCodec<mu::iex::mnxio::model::Id> {
+struct JsonCodec<engrave::io::mnx::model::Id> {
     static constexpr JsonKindMask json_kind_mask = JsonKindMask::String;
 
-    static bool read(JsonReader &r, mu::iex::mnxio::model::Id &out, JsonDecodeError &err) {
+    static bool read(JsonReader &r, engrave::io::mnx::model::Id &out, JsonDecodeError &err) {
         if (r.has_error()) return false;
         r.skip_ws();
         const usize start = r.offset();
         StrView raw{};
         String scratch;
         if (!r.read_string_view(raw, scratch)) return false;
-        if (!mu::iex::mnxio::model::is_valid_id(raw)) {
+        if (!engrave::io::mnx::model::is_valid_id(raw)) {
             err.code = JsonErrorCode::ConstraintViolated;
             err.offset = start;
             err.detail.assign("an id must be 1 to 256 printable ASCII characters without spaces");
@@ -78,21 +78,21 @@ struct JsonCodec<mu::iex::mnxio::model::Id> {
         return true;
     }
 
-    static void write(JsonWriter &w, const mu::iex::mnxio::model::Id &value) { w.write_string(value.view()); }
+    static void write(JsonWriter &w, const engrave::io::mnx::model::Id &value) { w.write_string(value.view()); }
 };
 
 template <>
-struct JsonCodec<mu::iex::mnxio::model::SimpleColor> {
+struct JsonCodec<engrave::io::mnx::model::SimpleColor> {
     static constexpr JsonKindMask json_kind_mask = JsonKindMask::String;
 
-    static bool read(JsonReader &r, mu::iex::mnxio::model::SimpleColor &out, JsonDecodeError &err) {
+    static bool read(JsonReader &r, engrave::io::mnx::model::SimpleColor &out, JsonDecodeError &err) {
         if (r.has_error()) return false;
         r.skip_ws();
         const usize start = r.offset();
         StrView raw{};
         String scratch;
         if (!r.read_string_view(raw, scratch)) return false;
-        if (!mu::iex::mnxio::model::is_valid_simple_color(raw)) {
+        if (!engrave::io::mnx::model::is_valid_simple_color(raw)) {
             err.code = JsonErrorCode::ConstraintViolated;
             err.offset = start;
             err.detail.assign("a color must be #rrggbb in lowercase hex");
@@ -102,14 +102,14 @@ struct JsonCodec<mu::iex::mnxio::model::SimpleColor> {
         return true;
     }
 
-    static void write(JsonWriter &w, const mu::iex::mnxio::model::SimpleColor &value) { w.write_string(value.view()); }
+    static void write(JsonWriter &w, const engrave::io::mnx::model::SimpleColor &value) { w.write_string(value.view()); }
 };
 
 template <class V>
-struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
+struct JsonCodec<engrave::io::mnx::model::OrderedMap<V>> {
     static constexpr JsonKindMask json_kind_mask = JsonKindMask::Object;
 
-    static bool read(JsonReader &r, mu::iex::mnxio::model::OrderedMap<V> &out, JsonDecodeError &err) {
+    static bool read(JsonReader &r, engrave::io::mnx::model::OrderedMap<V> &out, JsonDecodeError &err) {
         if (r.has_error()) return false;
         if (!r.begin_object()) return false;
         out.clear();
@@ -143,7 +143,7 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
         return !r.has_error();
     }
 
-    static void write(JsonWriter &w, const mu::iex::mnxio::model::OrderedMap<V> &value) {
+    static void write(JsonWriter &w, const engrave::io::mnx::model::OrderedMap<V> &value) {
         w.begin_object();
         for (const auto &[k, v] : value) {
             w.key(k.view());

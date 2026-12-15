@@ -39,11 +39,10 @@ import engrave.engraving.editing;
  Implementation of class Score (partial).
 */
 
-using namespace mu;
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
 // Trivial flag outlives non-local static destruction so global Documents torn
 // down at process exit never touch a destroyed registry set.
@@ -209,7 +208,7 @@ Score::~Score() {
 
     if (layout_data_store_) renderer()->release_layout_data_store(*this);
     auto owned = measures_.take_all();
-    muse::delete_all(owned);
+    engrave::base::delete_all(owned);
 
     spanner_.clear();
 
@@ -413,7 +412,7 @@ void Score::rebuild_time_sig_map(Measure *measure) {
             continue;
         }
         for (loia::usize staff_idx = 0; staff_idx < staves_.size(); ++staff_idx) {
-            TimeSig *ts = to_time_sig(segment.element(staff_idx * ::mu::engraving::voices));
+            TimeSig *ts = to_time_sig(segment.element(staff_idx * ::engrave::score::voices));
             if (ts) {
                 staff(staff_idx)->add_time_sig(ts);
             }
@@ -663,11 +662,11 @@ void Score::remove_element(EngravingItem *element) {
         if (element->is_box() && system->measures().empty()) {
             Page *page = system->page();
             if (page) {
-                muse::remove(page->systems(), system);
+                engrave::base::remove(page->systems(), system);
                 system->set_page(nullptr);
             }
 
-            muse::remove(systems(), system);
+            engrave::base::remove(systems(), system);
             system->delete_later();
 
             if (page && page->systems().empty()) {
@@ -881,11 +880,11 @@ Text *Score::get_text(TextStyleType tid) const {
 }
 
 loia::String Score::meta_tag(const loia::String &s) const {
-    if (muse::contains(*meta_tags_, s)) {
+    if (engrave::base::contains(*meta_tags_, s)) {
         return meta_tags_->at(s);
     }
 
-    return muse::value(*master_score_->meta_tags_, s);
+    return engrave::base::value(*master_score_->meta_tags_, s);
 }
 
 void Score::set_meta_tag(const loia::String &tag, const loia::String &val) { meta_tags().insert_or_assign(tag, val); }
@@ -904,7 +903,7 @@ void Score::cmd_remove_part(Part *part) {
         cmd_remove_staff(sidx);
     }
 
-    remove_part_tracked(part, muse::index_of(parts_, EngravingObject::dom_handle(part)));
+    remove_part_tracked(part, engrave::base::index_of(parts_, EngravingObject::dom_handle(part)));
 
     if (!has_shared_parts()) {
         change_style_val(Sid::ENABLE_STAVE_SHARING, false);
@@ -947,9 +946,9 @@ void Score::append_part(Part *part) {
 }
 
 void Score::remove_part(Part *part) {
-    part_idx_t index = muse::index_of(parts_, EngravingObject::dom_handle(part));
+    part_idx_t index = engrave::base::index_of(parts_, EngravingObject::dom_handle(part));
 
-    if (index == muse::nidx) {
+    if (index == engrave::base::nidx) {
         for (loia::usize i = 0; i < parts_.size(); ++i) {
             if (resolve(parts_[i])->id() == part->id()) {
                 index = i;
@@ -982,8 +981,8 @@ static void rebase_stave_sharing_tracks(Score &score, loia::usize old_staff_coun
     bool changed = false;
     const auto remap = [&](track_idx_t track) {
         const auto old_staff = track2staff(track);
-        const auto new_staff = old_staff < old_staff_count ? new_staff_index(old_staff) : muse::nidx;
-        return new_staff == muse::nidx ? muse::nidx : staff2track(new_staff, track2voice(track));
+        const auto new_staff = old_staff < old_staff_count ? new_staff_index(old_staff) : engrave::base::nidx;
+        return new_staff == engrave::base::nidx ? engrave::base::nidx : staff2track(new_staff, track2voice(track));
     };
     for (auto *part : score.shared_parts()) {
         for (const auto &[tick, state] : part->authored_states()) {
@@ -991,7 +990,7 @@ static void rebase_stave_sharing_tracks(Score &score, loia::usize old_staff_coun
             for (const auto &[origin, shared] : state.user_track_map) {
                 const auto new_origin = remap(origin);
                 const auto new_shared = remap(shared);
-                if (new_origin != muse::nidx && new_shared != muse::nidx) map.emplace(new_origin, new_shared);
+                if (new_origin != engrave::base::nidx && new_shared != engrave::base::nidx) map.emplace(new_origin, new_shared);
             }
             if (map == state.user_track_map) continue;
 
@@ -1031,7 +1030,7 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
             continue;
         }
         if (s->staff_idx() >= idx) {
-            track_idx_t t = s->track() + ::mu::engraving::voices;
+            track_idx_t t = s->track() + ::engrave::score::voices;
             if (t >= ntracks()) {
                 t = ntracks() - 1;
             }
@@ -1049,8 +1048,8 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
                     line->value_line_segment_at(seg_i)->track = t;
                 }
             }
-            if (s->track2() != muse::nidx) {
-                t = s->track2() + ::mu::engraving::voices;
+            if (s->track2() != engrave::base::nidx) {
+                t = s->track2() + ::engrave::score::voices;
                 s->set_track2(t < ntracks() ? t : s->track());
             }
         }
@@ -1074,13 +1073,13 @@ void Score::append_staff(Staff *staff) {
 }
 
 void Score::assign_id_if_need(Staff &staff) const {
-    if (staff.id() == ::mu::engraving::invalid_id) {
+    if (staff.id() == ::engrave::score::invalid_id) {
         staff.set_id(new_staff_id());
     }
 }
 
 void Score::assign_id_if_need(Part &part) const {
-    if (part.id() == ::mu::engraving::invalid_id) {
+    if (part.id() == ::engrave::score::invalid_id) {
         part.set_id(new_part_id());
     }
 }
@@ -1117,11 +1116,12 @@ ID Score::new_part_id() const {
 
 void Score::remove_staff(Staff *staff) {
     staff_idx_t idx = staff->idx();
-    rebase_stave_sharing_tracks(*this, staves_.size(), [idx](staff_idx_t old) { return old == idx ? muse::nidx : old - (old > idx); });
+    rebase_stave_sharing_tracks(*this, staves_.size(),
+                                [idx](staff_idx_t old) { return old == idx ? engrave::base::nidx : old - (old > idx); });
     for (auto i = staff->score()->spanner().cbegin(); i != staff->score()->spanner().cend(); ++i) {
         Spanner *s = i->second;
         if (s->staff_idx() > idx) {
-            track_idx_t t = s->track() >= ::mu::engraving::voices ? s->track() - ::mu::engraving::voices : 0;
+            track_idx_t t = s->track() >= ::engrave::score::voices ? s->track() - ::engrave::score::voices : 0;
             s->set_track(t);
             if (s->is_slur_tie()) {
                 if (s->is_layout_data_current()) {
@@ -1136,14 +1136,14 @@ void Score::remove_staff(Staff *staff) {
                     line->value_line_segment_at(seg_i)->track = t;
                 }
             }
-            if (s->track2() != muse::nidx) {
-                t = s->track2() - ::mu::engraving::voices;
-                s->set_track2((t != muse::nidx) ? t : s->track());
+            if (s->track2() != engrave::base::nidx) {
+                t = s->track2() - ::engrave::score::voices;
+                s->set_track2((t != engrave::base::nidx) ? t : s->track());
             }
         }
     }
 
-    muse::remove(staves_, EngravingObject::dom_handle(staff));
+    engrave::base::remove(staves_, EngravingObject::dom_handle(staff));
 
     loia::Vec<BracketItemId> removed_brackets = loia::move(brackets_[idx]);
     brackets_.erase(brackets_.begin() + idx);
@@ -1160,7 +1160,7 @@ void Score::remove_staff(Staff *staff) {
     staff->part()->remove_staff(staff);
 
     if (staff->is_system_object_staff()) {
-        muse::remove(system_object_staves_, EngravingObject::dom_handle(staff));
+        engrave::base::remove(system_object_staves_, EngravingObject::dom_handle(staff));
     }
 
     update_staves_number_for_systems();
@@ -1188,7 +1188,7 @@ void Score::adjust_key_sigs(track_idx_t sidx, track_idx_t eidx, KeyList km) {
 
             Segment *s = measure->get_segment(SegmentType::KEY_SIG, tick);
             KeySig *keysig = Factory::create_key_sig(s);
-            keysig->set_track(staff_idx * ::mu::engraving::voices);
+            keysig->set_track(staff_idx * ::engrave::score::voices);
             keysig->set_key_sig_event(key);
             add_element_tracked(keysig);
         }
@@ -1292,10 +1292,10 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
     for (const StaffId staff_id : system_object_staves_) {
         const Staff *staff = resolve(staff_id);
         staff_idx_t old_staff_idx = staff->idx();
-        staff_idx_t new_staff_ifx = old_staff_idx < dst.size() ? dst[old_staff_idx] : muse::nidx;
+        staff_idx_t new_staff_ifx = old_staff_idx < dst.size() ? dst[old_staff_idx] : engrave::base::nidx;
 
-        if (muse::contains(move_to, new_staff_ifx)) {
-            new_staff_ifx = muse::nidx;
+        if (engrave::base::contains(move_to, new_staff_ifx)) {
+            new_staff_ifx = engrave::base::nidx;
         }
 
         move_to.push_back(new_staff_ifx);
@@ -1317,7 +1317,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                 Measure *m = to_measure(mb);
                 for (EngravingItem *e : m->el().to_vec()) {
                     if ((e->is_jump() || e->is_marker()) && e->is_linked() && e->track() == staff2track(sys_staff_idx)) {
-                        if (move_to[i] == muse::nidx) {
+                        if (move_to[i] == engrave::base::nidx) {
                             // delete this clone
                             m->remove(e);
                             e->unlink();
@@ -1335,7 +1335,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                             if (e->is_rehearsal_mark() || e->is_system_text() || e->is_triplet_feel() || e->is_tempo_text() ||
                                 is_system_text_line(e)) {
                                 if (e->track() == staff2track(sys_staff_idx) && e->is_linked()) {
-                                    if (move_to[i] == muse::nidx) {
+                                    if (move_to[i] == engrave::base::nidx) {
                                         s->remove_annotation(e);
                                         e->unlink();
                                         delete e;
@@ -1350,7 +1350,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
             }
 
             // update systemObjectStaves with the correct staff
-            if (move_to[i] == muse::nidx) {
+            if (move_to[i] == engrave::base::nidx) {
                 system_object_staves_.erase(system_object_staves_.begin() + i);
                 move_to.erase(move_to.begin() + i);
             } else {
@@ -1364,7 +1364,7 @@ void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
     touch_source_subtree(*this);
     sort_system_objects(dst);
     layout_data_store_->clear();
-    loia::Vec<staff_idx_t> new_staff_indices = loia::Vec<staff_idx_t>::filled(staves_.size(), muse::nidx);
+    loia::Vec<staff_idx_t> new_staff_indices = loia::Vec<staff_idx_t>::filled(staves_.size(), engrave::base::nidx);
     for (staff_idx_t idx = 0; idx < dst.size(); ++idx) new_staff_indices[dst[idx]] = idx;
     rebase_stave_sharing_tracks(*this, staves_.size(), [&](staff_idx_t old) { return new_staff_indices[old]; });
     parts_.clear();
@@ -1393,11 +1393,11 @@ void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
         Spanner *sp = i.second;
         voice_idx_t voice = sp->voice();
         staff_idx_t staff_idx = sp->staff_idx();
-        staff_idx_t idx = muse::index_of(dst, staff_idx);
-        if (idx != muse::nidx && !sp->is_top_system_object()) {
-            sp->set_track(idx * ::mu::engraving::voices + voice);
-            if (sp->track2() != muse::nidx) {
-                sp->set_track2(idx * ::mu::engraving::voices + (sp->track2() % ::mu::engraving::voices)); // at least keep the voice...
+        staff_idx_t idx = engrave::base::index_of(dst, staff_idx);
+        if (idx != engrave::base::nidx && !sp->is_top_system_object()) {
+            sp->set_track(idx * ::engrave::score::voices + voice);
+            if (sp->track2() != engrave::base::nidx) {
+                sp->set_track2(idx * ::engrave::score::voices + (sp->track2() % ::engrave::score::voices)); // at least keep the voice...
             }
         }
     }
@@ -1426,8 +1426,8 @@ void Score::cmd_concert_pitch_changed(bool flag) {
         }
 
         staff_idx_t staff_idx = staff->idx();
-        track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-        track_idx_t end_track = start_track + ::mu::engraving::voices;
+        track_idx_t start_track = staff_idx * ::engrave::score::voices;
+        track_idx_t end_track = start_track + ::engrave::score::voices;
 
         Transpose::transpose_keys(this, staff_idx, staff_idx + 1, Fraction(0, 1), last_segment()->tick(), !flag);
 
@@ -1586,7 +1586,7 @@ void Score::remap_brackets_and_barlines() {
 }
 
 void Score::add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::String &txt) {
-    if (muse::text_ops::trim_unicode(txt).empty()) {
+    if (engrave::base::text_ops::trim_unicode(txt).empty()) {
         return;
     }
     Measure *measure = tick2measure(tick);
@@ -1597,8 +1597,8 @@ void Score::add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::
     }
 
     bool lyrics_added = false;
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-        track_idx_t track = staff_idx * ::mu::engraving::voices + voice;
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
+        track_idx_t track = staff_idx * ::engrave::score::voices + voice;
         ChordRest *cr = to_chord_rest(seg->element(track));
         if (cr) {
             Lyrics *l = Factory::create_lyrics(cr);
@@ -1751,14 +1751,14 @@ void Score::add_unmanaged_spanner(Spanner *s) {
     if (!s) return;
     LOIA_DEBUG_ASSERT(!s->dom_id().is_null());
     const SpannerId id{s->dom_id()};
-    if (!muse::contains(unmanaged_spanner_, id)) {
+    if (!engrave::base::contains(unmanaged_spanner_, id)) {
         unmanaged_spanner_.push_back(id);
     }
 }
 
 void Score::remove_unmanaged_spanner(Spanner *s) {
     if (!s || s->dom_id().is_null()) return;
-    muse::remove(unmanaged_spanner_, SpannerId{s->dom_id()});
+    engrave::base::remove(unmanaged_spanner_, SpannerId{s->dom_id()});
 }
 
 loia::Vec<staff_idx_t> Score::unique_staves() const {
@@ -1847,8 +1847,8 @@ ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fr
     }
 
     Segment *s = m->first(SegmentType::CHORD_REST);
-    track_idx_t strack = force_voice ? staff_idx * ::mu::engraving::voices + voice : staff_idx * ::mu::engraving::voices;
-    track_idx_t etrack = force_voice ? strack + 1 : strack + ::mu::engraving::voices;
+    track_idx_t strack = force_voice ? staff_idx * ::engrave::score::voices + voice : staff_idx * ::engrave::score::voices;
+    track_idx_t etrack = force_voice ? strack + 1 : strack + ::engrave::score::voices;
     track_idx_t actual_track = strack;
 
     Fraction last_tick = Fraction(-1, 1);
@@ -2068,7 +2068,7 @@ loia::String Score::extract_lyrics() const {
     loia::String result;
     loia::Vec<Lyrics *> list = lyrics();
     for (const Lyrics *l : list) {
-        loia::String lyric(muse::text_ops::trim_unicode(l->plain_text()));
+        loia::String lyric(engrave::base::text_ops::trim_unicode(l->plain_text()));
         LyricsSyllabic ls = l->syllabic();
         if (ls == LyricsSyllabic::SINGLE || ls == LyricsSyllabic::END) {
             result += lyric + " ";
@@ -2076,7 +2076,7 @@ loia::String Score::extract_lyrics() const {
             result += lyric;
         }
     }
-    return loia::String(muse::text_ops::trim_unicode(result));
+    return loia::String(engrave::base::text_ops::trim_unicode(result));
 }
 
 int Score::harmony_count() const {
@@ -2260,7 +2260,7 @@ void Score::add_system_object_staff(Staff *staff, loia::usize position) {
     system_object_staves_.insert(system_object_staves_.begin() + position, EngravingObject::dom_handle(staff));
 }
 
-void Score::remove_system_object_staff(Staff *staff) { muse::remove(system_object_staves_, EngravingObject::dom_handle(staff)); }
+void Score::remove_system_object_staff(Staff *staff) { engrave::base::remove(system_object_staves_, EngravingObject::dom_handle(staff)); }
 
 loia::Vec<Staff *> Score::system_object_staves() const {
     loia::Vec<Staff *> result;
@@ -2279,7 +2279,7 @@ const loia::Vec<Staff *> Score::system_object_staves_with_top_staff() const {
         result.push_back(top_staff);
     }
 
-    muse::join(result, system_object_staves());
+    engrave::base::join(result, system_object_staves());
 
     return result;
 }
@@ -2372,7 +2372,7 @@ void Score::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 ///   Rebuild tie connections.
 
 void Score::connect_ties(bool silent) {
-    loia::usize tracks = nstaves() * ::mu::engraving::voices;
+    loia::usize tracks = nstaves() * ::engrave::score::voices;
     Measure *m = first_measure();
     if (!m) {
         return;
@@ -2642,7 +2642,7 @@ void Score::update_capo(bool ignore_notation_update /* = false */) {
 
 void Score::update_channel() {
     for (Staff *s : staves()) {
-        for (voice_idx_t i = 0; i < ::mu::engraving::voices; ++i) {
+        for (voice_idx_t i = 0; i < ::engrave::score::voices; ++i) {
             s->clear_channel_list(i);
         }
     }
@@ -2654,7 +2654,7 @@ void Score::update_channel() {
         for (const EngravingItem *e : s->annotations()) {
             if (e->is_instrument_change()) {
                 for (Staff *staff : e->part()->staves()) {
-                    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+                    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
                         staff->insert_into_channel_list(voice, s->tick(), 0);
                     }
                 }
@@ -2664,7 +2664,7 @@ void Score::update_channel() {
                 continue;
             }
             const StaffTextBase *st = to_staff_text_base(e);
-            for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+            for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
                 loia::String an(st->channel_name(voice));
                 if (an.empty()) {
                     continue;
@@ -2690,8 +2690,8 @@ void Score::update_channel() {
 
     for (Segment *s = fm->first(SegmentType::CHORD_REST); s; s = s->next1(SegmentType::CHORD_REST)) {
         for (Staff *st : staves()) {
-            track_idx_t strack = st->idx() * ::mu::engraving::voices;
-            track_idx_t etrack = strack + ::mu::engraving::voices;
+            track_idx_t strack = st->idx() * ::engrave::score::voices;
+            track_idx_t etrack = strack + ::engrave::score::voices;
             for (track_idx_t track = strack; track < etrack; ++track) {
                 if (!s->element(track)) {
                     continue;
@@ -2824,4 +2824,4 @@ Fraction Score::loop_boundary_tick(LoopBoundaryType type) const { return master_
 void Score::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) { master_score_->set_loop_boundary_tick(type, tick); }
 
 Score *Score::resolve_score_slot(DomId id) const noexcept { return score_slots_ ? score_slots_->get(id) : nullptr; }
-} // namespace mu::engraving
+} // namespace engrave::score

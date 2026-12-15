@@ -28,9 +28,9 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-void mu::engraving::apply_change_tie_jump_point_active(TieJumpPointList *jump_point_list, loia::String id, bool active) {
+void engrave::score::apply_change_tie_jump_point_active(TieJumpPointList *jump_point_list, loia::String id, bool active) {
     note_change(jump_point_list->start_tie());
 
     TieJumpPoint *jump_point = jump_point_list->find_jump_point(id);

@@ -9,8 +9,9 @@ import engrave.engraving.dom;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-namespace mu::engraving {
-using namespace muse::mpe;
+using namespace engrave::base::mpe;
+
+namespace engrave::score {
 
 void NoteEmitter::emit(const NoteEmitInput &input, const ArticulationMap &articulations,
                        loia::Span<const CurvePoint> custom_pitch_curve) const {
@@ -31,4 +32,4 @@ void NoteEmitter::emit(const NominalNoteCtx &ctx, const bool clamp_negative_time
           ctx.pitch_level, ctx.dynamic_level, ctx.tempo.val, clamp_negative_timestamp, ctx.user_velocity_fraction, ctx.attack},
          ctx.articulations);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

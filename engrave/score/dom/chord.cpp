@@ -33,10 +33,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 NoteParenthesisInfo::NoteParenthesisInfo(loia::Vec<Note *> n_list, bool generated) : generated_(generated) {
     loia::sort(n_list.begin(), n_list.end(), note_is_before);
     notes_.reserve(n_list.size());
@@ -66,7 +65,7 @@ bool NoteParenthesisInfo::contains(const Note *note) const noexcept {
     if (!note || note->dom_id().is_null()) {
         return false;
     }
-    return muse::contains(notes_, NoteId{note->dom_id()});
+    return engrave::base::contains(notes_, NoteId{note->dom_id()});
 }
 
 void NoteParenthesisInfo::insert_note(Note *note) {
@@ -85,7 +84,7 @@ void NoteParenthesisInfo::insert_note(Note *note) {
 
 void NoteParenthesisInfo::remove_note(Note *note) {
     if (!note || note->dom_id().is_null()) return;
-    muse::remove(notes_, NoteId{note->dom_id()});
+    engrave::base::remove(notes_, NoteId{note->dom_id()});
 }
 
 Note *Chord::up_note() const {
@@ -274,7 +273,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     clone_authored_overrides(authored_overrides, c.authored_overrides, *master_score()->eid_register());
     // The legacy pair retained its source track when an excerpt remapped the chord.
     for (auto &carrier : authored_overrides.carriers)
-        if (carrier.child.subordinal == 1 && carrier.track == muse::nidx &&
+        if (carrier.child.subordinal == 1 && carrier.track == engrave::base::nidx &&
             (carrier.child.role == AuthoredChildRole::PAREN_LEFT || carrier.child.role == AuthoredChildRole::PAREN_RIGHT))
             carrier.track = c.track();
     if (link) {
@@ -384,7 +383,7 @@ void Chord::delete_all_notes() {
 
 bool Chord::detach_note(const Note *note) {
     if (!note || note->dom_id().is_null()) return false;
-    return muse::remove(notes_, EngravingObject::dom_handle(note));
+    return engrave::base::remove(notes_, EngravingObject::dom_handle(note));
 }
 
 void Chord::unlink_tracked_impl() {
@@ -750,7 +749,7 @@ void Chord::remove_impl(EngravingItem *e) {
         case ElementType::ORNAMENT:
         case ElementType::TAPPING: {
             Articulation *a = to_articulation(e);
-            if (!muse::remove(articulations_, EngravingObject::dom_handle(a))) {
+            if (!engrave::base::remove(articulations_, EngravingObject::dom_handle(a))) {
                 LOGD("Chord::remove(): articulation not found");
             }
         } break;
@@ -1568,7 +1567,7 @@ void Chord::set_slash(bool flag, bool stemless) {
     const StaffType *staff_type = this->staff_type();
 
     // voice-dependent attributes - line, size, offset, head
-    if (track() % ::mu::engraving::voices < 2) {
+    if (track() % ::engrave::score::voices < 2) {
         // use middle line
         line = staff_type->middle_line();
         change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::DOWN));
@@ -1648,7 +1647,7 @@ void Chord::remove_markings_impl(bool keep_tremolo) {
     // Detach before deleting: the source registry reads each grace chord it is told about.
     const loia::Vec<Chord *> graces = grace_notes().to_vec();
     remove_all_grace_notes();
-    muse::delete_all(graces);
+    engrave::base::delete_all(graces);
     {
         loia::Vec<ArticulationId> owned = loia::move(articulations_);
         articulations_.clear();
@@ -2051,4 +2050,4 @@ void GraceNotesGroup::add_to_shape() {
         }
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

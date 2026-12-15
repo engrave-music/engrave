@@ -31,9 +31,9 @@ import muse.global;
   * along with this program.  If not, see <https://www.gnu.org/licenses/>.
   */
 
-export namespace muse::draw {
-using Color = muse::Color;
-} // namespace muse::draw
+export namespace engrave::base::draw {
+using Color = engrave::base::Color;
+} // namespace engrave::base::draw
 
 // === drawtypes ===
 /*
@@ -58,7 +58,7 @@ using Color = muse::Color;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 enum class CompositionMode { SOURCE_OVER, HARD_LIGHT, SOURCE_IN };
 
 enum class PolygonMode { ODD_EVEN, WINDING, CONVEX, POLYLINE };
@@ -153,7 +153,7 @@ enum TextFlag {
 
 DECLARE_FLAGS(TextFlags, TextFlag)
 DECLARE_OPERATORS_FOR_FLAGS(TextFlags)
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === geometry ===
 /*
@@ -178,7 +178,7 @@ DECLARE_OPERATORS_FOR_FLAGS(TextFlags)
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 template <typename T>
 inline bool geometry_is_equal(T a1, T a2) noexcept {
     if constexpr (loia::is_same_v<T, double>) {
@@ -1009,17 +1009,17 @@ RectX<T> RectX<T>::normalized() const noexcept {
     }
     return r;
 }
-} // namespace muse
+} // namespace engrave::base
 
 export template <typename T>
-inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::RectX<T> &r) {
-    s << muse::dump(r);
+inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::base::RectX<T> &r) {
+    s << engrave::base::dump(r);
     return s;
 }
 
 export template <typename T>
-inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::PointX<T> &p) {
-    s << muse::dump(p);
+inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::base::PointX<T> &p) {
+    s << engrave::base::dump(p);
     return s;
 }
 
@@ -1046,7 +1046,7 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Poi
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct Bezier {
     Bezier() = default;
     Bezier(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4);
@@ -1072,7 +1072,7 @@ private:
 
     double x1_, y1_, x2_, y2_, x3_, y3_, x4_, y4_;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === matrix ===
 /*
@@ -1097,7 +1097,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct Matrix {
     inline Matrix() noexcept {}
 
@@ -1106,7 +1106,7 @@ struct Matrix {
 
     inline Matrix inverted(bool *invertible) const noexcept {
         double dtr = determinant();
-        if (muse::real_is_null(dtr)) {
+        if (engrave::base::real_is_null(dtr)) {
             if (invertible) {
                 *invertible = false;
             }
@@ -1151,7 +1151,7 @@ private:
     double dx_ = 0;
     double dy_ = 0;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === transform ===
 /*
@@ -1176,7 +1176,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct PainterPath;
 
 struct Transform {
@@ -1303,7 +1303,7 @@ inline Transform operator/(const Transform &a, double n) noexcept {
     t /= n;
     return t;
 }
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === brush ===
 /*
@@ -1328,7 +1328,7 @@ inline Transform operator/(const Transform &a, double n) noexcept {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct LinearGradient {
     struct ColorStop {
         double position = 0.0;
@@ -1416,7 +1416,7 @@ private:
     BrushStyle style_ = BrushStyle::SOLID_PATTERN;
     LinearGradient linear_gradient_;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === pen ===
 /*
@@ -1441,7 +1441,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct Pen {
 
     inline Pen(PenStyle style) : style_(style) {}
@@ -1523,7 +1523,7 @@ private:
     double miter_limit_ = 2.0;
     loia::Vec<double> dash_pattern_;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === pixmap ===
 /*
@@ -1548,7 +1548,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct Pixmap {
 
     Pixmap() = default;
@@ -1588,7 +1588,7 @@ private:
     loia::Vec<loia::u8> data_; //! usually png
     unsigned int key_ = 0;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === painterpath ===
 /*
@@ -1613,7 +1613,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct PainterPath {
     enum class ElementType { MOVE_TO_ELEMENT, LINE_TO_ELEMENT, CURVE_TO_ELEMENT, CURVE_TO_DATA_ELEMENT };
 
@@ -1731,30 +1731,30 @@ private:
 
 inline void dump(const PainterPath &p, loia::String &out) {
     out += "bbox: ";
-    muse::dump(p.bounding_rect(), out);
+    engrave::base::dump(p.bounding_rect(), out);
     out += "\nfillRule: ";
-    muse::detail::append_dump_number(out, int(p.fill_rule()));
+    engrave::base::detail::append_dump_number(out, int(p.fill_rule()));
     out += "\nelements: ";
-    muse::detail::append_dump_number(out, p.element_count());
+    engrave::base::detail::append_dump_number(out, p.element_count());
     out += "\n";
     for (loia::usize i = 0; i < p.element_count(); ++i) {
         PainterPath::Element e = p.element_at(i);
         out += " type: ";
-        muse::detail::append_dump_number(out, int(e.type));
+        engrave::base::detail::append_dump_number(out, int(e.type));
         out += ", x: ";
-        muse::detail::append_dump_number(out, e.x);
+        engrave::base::detail::append_dump_number(out, e.x);
         out += ", y: ";
-        muse::detail::append_dump_number(out, e.y);
+        engrave::base::detail::append_dump_number(out, e.y);
         out += "\n";
     }
 }
 
 inline loia::String dump(const PainterPath &p) {
     loia::String out;
-    muse::draw::dump(p, out);
+    engrave::base::draw::dump(p, out);
     return out;
 }
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === font ===
 /*
@@ -1779,7 +1779,7 @@ inline loia::String dump(const PainterPath &p) {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 struct Font {
     struct FontFamily {
         FontFamily() = default;
@@ -1864,10 +1864,10 @@ private:
     double point_size_f_ = -1.0;
     int pixel_size_ = -1;
     Weight weight_ = Weight::NORMAL;
-    muse::Flags<Style> style_{Style::NORMAL};
+    engrave::base::Flags<Style> style_{Style::NORMAL};
     Hinting hinting_ = Hinting::PREFER_DEFAULT_HINTING;
 };
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 // === fontstypes ===
 /*
@@ -1892,11 +1892,11 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::draw {
+export namespace engrave::base::draw {
 using glyph_idx_t = loia::u32;
 
 inline constexpr double dpi_f = 5.0;
-inline constexpr double dpi = 72.0 * ::muse::draw::dpi_f;
+inline constexpr double dpi = 72.0 * ::engrave::base::draw::dpi_f;
 
 struct FontDataKey {
     FontDataKey() = default;
@@ -1990,9 +1990,9 @@ inline int pixel_size_for_font(const Font &f) {
     if (f.pixel_size() > 0) {
         return f.pixel_size();
     } else {
-        return f.point_size_f() * ::muse::draw::dpi / 72.0;
+        return f.point_size_f() * ::engrave::base::draw::dpi / 72.0;
     }
 }
 
 inline FaceKey face_key_for_font(const Font &f) { return FaceKey(data_key_for_font(f), f.type(), pixel_size_for_font(f)); }
-} // namespace muse::draw
+} // namespace engrave::base::draw

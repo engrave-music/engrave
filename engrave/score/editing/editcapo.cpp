@@ -28,12 +28,12 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 // static
 void EditCapo::apply_capo_transpose(int start_tick, int end_tick, UpdateCtx &ctx) {
     staff_idx_t staff_idx = ctx.staff->idx();
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
 
     for (MeasureBase *mb = ctx.staff->score()->measures()->first(); mb; mb = mb->next()) {
         if (!mb->is_measure()) {
@@ -140,7 +140,7 @@ void EditCapo::update_notation_for_capo_change(const CapoParams &old_params, con
 
 // static
 void EditCapo::update(Note *note, const UpdateCtx &ctx) {
-    if (muse::contains(ctx.params.ignored_strings, (string_idx_t) note->string())) {
+    if (engrave::base::contains(ctx.params.ignored_strings, (string_idx_t) note->string())) {
         note->set_pitch(ctx.string_data->get_pitch(note->string(), note->fret(), ctx.staff));
     } else {
         const int pitch = note->pitch() + ctx.note_offset;
@@ -155,7 +155,7 @@ void EditCapo::update_string(Note *note, const UpdateCtx &ctx) {
     const int string = note->string();
     const int fret = note->fret();
     if (CapoParams::TransposeMode::PLAYBACK_ONLY != ctx.params.transpose_mode) {
-        if (muse::contains(ctx.params.ignored_strings, (string_idx_t) note->string())) {
+        if (engrave::base::contains(ctx.params.ignored_strings, (string_idx_t) note->string())) {
             // Already handled
             if (pitch == ctx.string_data->get_pitch(string, fret, 0)) {
                 return;
@@ -242,4 +242,4 @@ void EditCapo::handle_active_changed(const CapoParams &new_params, int start_tic
     }
     apply_capo_transpose(start_tick, end_tick, ctx);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -5,8 +5,8 @@ import engrave.mnx.model.codecs;
 import loia;
 import loia.reflect;
 
-namespace mu::iex::mnxio::model {
+namespace engrave::io::mnx::model {
 
 loia::String write_document(const Root &root) { return loia::to_json(root); }
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

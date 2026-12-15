@@ -31,8 +31,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static const ElementStyle string_tunings_style = ElementStyle::of(StyledProperty{Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
                                                                   StyledProperty{Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
@@ -181,14 +180,14 @@ loia::String StringTunings::generate_text() const {
         return "";
     }
 
-    auto guitar_string_symbol = [](int i) { return loia::String("<sym>guitarString") + muse::text_ops::number(i) + "</sym>"; };
+    auto guitar_string_symbol = [](int i) { return loia::String("<sym>guitarString") + engrave::base::text_ops::number(i) + "</sym>"; };
 
     const loia::Vec<InstrString> &string_list = string_data->string_list();
     loia::Vec<loia::String> visible_string_list;
     int num_of_strings = static_cast<int>(string_list.size());
     for (int i = 0; i < num_of_strings; ++i) {
         string_idx_t index = num_of_strings - i - 1;
-        if (muse::contains(visible_strings_, index)) {
+        if (engrave::base::contains(visible_strings_, index)) {
             const InstrString str = string_list[index];
             loia::String pitch_str = pitch2string(str.pitch, str.use_flat);
             if (pitch_str.empty()) {
@@ -196,18 +195,18 @@ loia::String StringTunings::generate_text() const {
                 continue;
             }
 
-            const auto step0 = muse::text_ops::decode_at(pitch_str, 0);
+            const auto step0 = engrave::base::text_ops::decode_at(pitch_str, 0);
             char32_t accidental = 0;
             if (step0.len < pitch_str.size()) {
-                const char32_t sym = muse::text_ops::decode_at(pitch_str, step0.len).cp;
-                if (!muse::text_ops::is_unicode_digit(sym)) {
+                const char32_t sym = engrave::base::text_ops::decode_at(pitch_str, step0.len).cp;
+                if (!engrave::base::text_ops::is_unicode_digit(sym)) {
                     accidental = sym;
                 }
             }
 
             visible_string_list.emplace_back(guitar_string_symbol(i + 1) + " \u2013 " +
-                                             muse::text_ops::to_upper(muse::text_ops::from_ucs4(step0.cp)) +
-                                             muse::text_ops::from_ucs4(accidental) + "  ");
+                                             engrave::base::text_ops::to_upper(engrave::base::text_ops::from_ucs4(step0.cp)) +
+                                             engrave::base::text_ops::from_ucs4(accidental) + "  ");
         }
     }
 

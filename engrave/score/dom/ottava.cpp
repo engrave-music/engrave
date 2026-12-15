@@ -44,7 +44,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static const ElementStyle ottava_style = ElementStyle::of(
     StyledProperty{Sid::OTTAVA_NUMBERS_ONLY, Pid::NUMBERS_ONLY}, StyledProperty{Sid::OTTAVA8_VA_PLACEMENT, Pid::PLACEMENT},
@@ -157,7 +157,7 @@ Ottava::Ottava(const Ottava &o) : TextLineBase(o) {
     numbers_only_ = o.numbers_only_;
 }
 
-int Ottava::pitch_shift() const { return ::mu::engraving::ottava_default[int(ottava_type_)].shift; }
+int Ottava::pitch_shift() const { return ::engrave::score::ottava_default[int(ottava_type_)].shift; }
 
 PropertyValue Ottava::get_property_impl(Pid property_id) const {
     switch (property_id) {
@@ -229,7 +229,7 @@ PropertyValue Ottava::property_default_impl(Pid pid) const {
     }
 }
 
-const char *Ottava::ottava_type_name(OttavaType type) { return ::mu::engraving::ottava_default[int(type)].name; }
+const char *Ottava::ottava_type_name(OttavaType type) { return ::engrave::score::ottava_default[int(type)].name; }
 
 PointF Ottava::line_pos_impl(Grip grip, System **system) const {
     if (grip == Grip::START) {

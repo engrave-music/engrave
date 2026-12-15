@@ -8,7 +8,7 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 // The checked uint32 buffer helpers are shared with the flat MPE store
 using mpe::Buf;
 using mpe::StoreLimit;
@@ -81,9 +81,9 @@ struct MidiTimeline {
     }
 };
 
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::synth {
+export namespace engrave::base::audio::synth {
 using engine::Buf;
 using engine::CcKey;
 using engine::CcKeyHash;
@@ -230,4 +230,4 @@ private:
     bool use_dynamic_events_ = false;
     int last_staff_ = -1;
 };
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth

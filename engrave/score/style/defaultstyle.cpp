@@ -35,9 +35,8 @@ import :infra_style;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 static const int legacy_msc_version_v450 = 450;
 static const int legacy_msc_version_v302 = 302;
@@ -104,7 +103,7 @@ void DefaultStyle::init(loia::StrView default_style_file_path, loia::StrView par
 }
 
 bool DefaultStyle::do_load_style(MStyle *style, loia::StrView file_path) {
-    auto data = muse::io::file_system()->read_file(file_path);
+    auto data = engrave::base::io::file_system()->read_file(file_path);
     if (!data) {
         LOGE() << "failed load style: " << file_path << ": " << data.error().message;
         return false;

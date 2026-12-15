@@ -8,9 +8,9 @@ import loia;
 import loia.xml;
 import muse.global;
 
-using namespace muse;
+using namespace engrave::base;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp7_track(loia::XmlNode track_node, loia::XmlNode version_node) {
     static const auto s_unused = [] {
         using Set = loia::HashSet<loia::StrView>;
@@ -31,7 +31,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp7_track(loia:
         return Set::from_span(entries);
     }();
 
-    int track_idx = muse::text_ops::to_int(xml_attr(track_node, "id"));
+    int track_idx = engrave::base::text_ops::to_int(xml_attr(track_node, "id"));
     auto track = loia::make_box<GPTrack>(track_idx);
     loia::XmlNode track_child_node = track_node.first_child();
     loia::String version = xml_text(version_node);
@@ -75,13 +75,13 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp7_track(loia:
         } else if (node_name == "NotationPatch") {
             loia::XmlNode inner_node = track_child_node.child("LineCount");
             if (inner_node) {
-                track->set_line_count(muse::text_ops::to_int(xml_text(inner_node)));
+                track->set_line_count(engrave::base::text_ops::to_int(xml_text(inner_node)));
             }
         } else if (node_name == "Transpose") {
             loia::XmlNode octave_node = track_child_node.child("Octave");
-            int octave = muse::text_ops::to_int(xml_text(octave_node));
+            int octave = engrave::base::text_ops::to_int(xml_text(octave_node));
             loia::XmlNode chromatic_node = track_child_node.child("Chromatic");
-            int chromatic = muse::text_ops::to_int(xml_text(chromatic_node));
+            int chromatic = engrave::base::text_ops::to_int(xml_text(chromatic_node));
             int transpose = 12 * octave + chromatic;
             track->set_transpose(transpose);
         } else if (node_name == "Lyrics") {
@@ -106,13 +106,13 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp7_track(loia:
 }
 
 int GP67DomBuilder::Impl::read_midi_channel(loia::XmlNode track_child_node) const {
-    int channel = muse::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
+    int channel = engrave::base::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
 
     return channel;
 }
 
 int GP67DomBuilder::Impl::read_midi_programm(loia::XmlNode track_child_node) const {
-    int programm = muse::text_ops::to_int(xml_text(track_child_node.first_child().child("MIDI").child("Program")));
+    int programm = engrave::base::text_ops::to_int(xml_text(track_child_node.first_child().child("MIDI").child("Program")));
 
     return programm;
 }
@@ -120,7 +120,7 @@ int GP67DomBuilder::Impl::read_midi_programm(loia::XmlNode track_child_node) con
 GPTrack::Sound GP67DomBuilder::Impl::read_sounds(loia::XmlNode sound_node) const {
     GPTrack::Sound result;
 
-    result.programm = muse::text_ops::to_int(xml_text(sound_node.child("MIDI").child("Program")));
+    result.programm = engrave::base::text_ops::to_int(xml_text(sound_node.child("MIDI").child("Program")));
     result.name = xml_text(sound_node.child("Name"));
     result.label = xml_text(sound_node.child("Label"));
     result.path = xml_text(sound_node.child("Path"));
@@ -139,10 +139,10 @@ GPTrack::SoundAutomation GP67DomBuilder::Impl::read_track_automation(loia::XmlNo
 
     result.type = type;
     result.linear = xml_text(automation_node.child("Linear")) == "true";
-    result.bar = muse::text_ops::to_int(xml_text(automation_node.child("Bar")));
+    result.bar = engrave::base::text_ops::to_int(xml_text(automation_node.child("Bar")));
     result.value = xml_text(automation_node.child("Value"));
-    result.position = muse::text_ops::to_float(xml_text(automation_node.child("Position")));
+    result.position = engrave::base::text_ops::to_float(xml_text(automation_node.child("Position")));
 
     return result;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

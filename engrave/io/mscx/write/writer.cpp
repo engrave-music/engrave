@@ -35,13 +35,13 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
-using namespace mu::engraving::write;
+using namespace engrave::base;
+using namespace engrave::score;
+using namespace engrave::score::write;
 
 Writer::Writer() {}
 
-bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData *inout) {
+bool Writer::write_score(Score *score, engrave::base::io::IODevice *device, rw::WriteInOutData *inout) {
 
     XmlWriter xml(device);
     WriteContext ctx(score);
@@ -58,8 +58,8 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     xml.start_element("museScore", {{"version", ctx.is_470() ? "4.70" : Constants::msc_version_str}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", muse::text_ops::from_ascii(MUSE_APP_VERSION));
-        xml.tag("programRevision", muse::text_ops::from_ascii(engrave_app_revision()));
+        xml.tag("programVersion", engrave::base::text_ops::from_ascii(MUSE_APP_VERSION));
+        xml.tag("programRevision", engrave::base::text_ops::from_ascii(engrave_app_revision()));
     }
 
     write(score, xml, ctx, ctx.inline_style());
@@ -74,7 +74,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     return !xml.has_error();
 }
 
-bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
+bool Writer::write_score_470(Score *score, engrave::base::io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
                              const rw::WriteInOutData *inout) {
     XmlWriter xml(device);
     WriteContext ctx(score);
@@ -106,8 +106,8 @@ bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470P
     xml.start_element("museScore", {{"version", "4.70"}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", muse::text_ops::from_ascii(MUSE_APP_VERSION));
-        xml.tag("programRevision", muse::text_ops::from_ascii(engrave_app_revision()));
+        xml.tag("programVersion", engrave::base::text_ops::from_ascii(MUSE_APP_VERSION));
+        xml.tag("programRevision", engrave::base::text_ops::from_ascii(engrave_app_revision()));
     }
 
     write(score, xml, ctx, inline_master_chord_list);
@@ -144,7 +144,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
                 }
             } else {
                 const TracksMap &tracks = e->tracks_mapping();
-                if (!(tracks.size() == e->nstaves() * ::mu::engraving::voices) && !tracks.empty()) {
+                if (!(tracks.size() == e->nstaves() * ::engrave::score::voices) && !tracks.empty()) {
                     for (auto it = tracks.begin(); it != tracks.end(); ++it) {
                         xml.tag("Tracklist", {{"sTrack", it->first}, {"dstTrack", it->second}});
                     }
@@ -172,7 +172,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
         xml.tag("page-offset", score->page_number_offset());
     }
     xml.tag("Division", Constants::division);
-    ctx.set_cur_track(muse::nidx);
+    ctx.set_cur_track(engrave::base::nidx);
 
     if (sp) {
         const bool force_show_one = sp->features.force_names && score->visible_part_count() == 1;
@@ -211,7 +211,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     for (const auto &t : ctx.metadata_override ? *ctx.metadata_override : score->meta_tags()) {
         // do not output "platform" and "creationDate" in test and save template mode
         if ((!MScore::test_mode && !MScore::save_template_mode) || (t.first != "platform" && t.first != "creationDate")) {
-            xml.tag("metaTag", {{"name", muse::text_ops::xml_escape(t.first)}}, t.second);
+            xml.tag("metaTag", {{"name", engrave::base::text_ops::xml_escape(t.first)}}, t.second);
         }
     }
 
@@ -241,7 +241,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
         const loia::Vec<Staff *> system_object_staves = score->system_object_staves();
         bool save_sys_obj_staves = false;
         for (const Staff *s : system_object_staves) {
-            IF_ASSERT_FAILED(s->idx() != muse::nidx) { continue; }
+            IF_ASSERT_FAILED(s->idx() != engrave::base::nidx) { continue; }
             save_sys_obj_staves = true;
             break;
         }
@@ -250,7 +250,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
             xml.start_element("SystemObjects");
             for (const Staff *s : system_object_staves) {
                 const staff_idx_t idx = s->idx();
-                IF_ASSERT_FAILED(idx != muse::nidx) { continue; }
+                IF_ASSERT_FAILED(idx != engrave::base::nidx) { continue; }
 
                 if (ctx.should_write_range()) {
                     if (idx < staff_start || idx >= staff_end) {
@@ -286,7 +286,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     }
 
     ctx.set_cur_track(0);
-    ctx.set_track_diff(-static_cast<int>(staff_start * ::mu::engraving::voices));
+    ctx.set_track_diff(-static_cast<int>(staff_start * ::engrave::score::voices));
     if (measure_start) {
         for (staff_idx_t staff_idx = staff_start; staff_idx < staff_end; ++staff_idx) {
             if (xml.has_error()) return;
@@ -294,7 +294,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
             StaffWrite::write_staff(st, xml, ctx, measure_start, measure_end, staff_start, staff_idx);
         }
     }
-    ctx.set_cur_track(muse::nidx);
+    ctx.set_cur_track(engrave::base::nidx);
 
     if (!ctx.is_470()) {
         TWrite::write_score_spanners(score, xml, ctx);

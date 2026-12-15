@@ -44,6 +44,6 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 RootItem::RootItem(Score *score) : EngravingItem(ElementType::ROOT_ITEM, score) {}

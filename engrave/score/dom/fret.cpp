@@ -33,11 +33,10 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //    parent() is Segment or Box
 //
 
@@ -80,8 +79,8 @@ static constexpr loia::StrView harmony_to_diagram_file_path = ":/data/harmony_to
 
 static int canonical_enharmonic_tpc(int tpc) {
     // Normalize to one canonical TPC per pitch class
-    int mod = (tpc - Tpc::TPC_G_B) % ::mu::engraving::tpc_delta_enharmonic;
-    return Tpc::TPC_G_B + (mod < 0 ? mod + ::mu::engraving::tpc_delta_enharmonic : mod);
+    int mod = (tpc - Tpc::TPC_G_B) % ::engrave::score::tpc_delta_enharmonic;
+    return Tpc::TPC_G_B + (mod < 0 ? mod + ::engrave::score::tpc_delta_enharmonic : mod);
 }
 
 static HarmonyMapKey create_harmony_map_key(const loia::String &harmony, const NoteSpellingType &spelling_type, const ChordList *cl) {
@@ -92,8 +91,8 @@ static HarmonyMapKey create_harmony_map_key(const loia::String &harmony, const N
 
     int bass_tpc = Tpc::TPC_INVALID;
     if (const auto slash = s.rfind('/')) {
-        loia::String bs(muse::text_ops::mid(s, *slash + 1));
-        s = loia::String(muse::text_ops::mid(s, idx, *slash - idx));
+        loia::String bs(engrave::base::text_ops::mid(s, *slash + 1));
+        s = loia::String(engrave::base::text_ops::mid(s, idx, *slash - idx));
         loia::usize idx2 = 0;
         bass_tpc = convert_note(bs, spelling_type, note_case, idx2);
 
@@ -103,7 +102,7 @@ static HarmonyMapKey create_harmony_map_key(const loia::String &harmony, const N
             s = s + "/" + bs;
         }
     } else {
-        s = loia::String(muse::text_ops::mid(s, idx));
+        s = loia::String(engrave::base::text_ops::mid(s, idx));
     }
 
     ParsedChord chord;
@@ -138,7 +137,7 @@ static DiagramInfo resolve_diagram(const loia::Vec<DiagramInfo> &diagrams) {
 FretDiagram::FretDiagram(DummyParentOr<Segment> parent) : EngravingItem(ElementType::FRET_DIAGRAM, parent, ElementFlag::ON_STAFF) {
     init_default_values();
 
-    init_element_style(&::mu::engraving::fret_style);
+    init_element_style(&::engrave::score::fret_style);
 }
 
 FretDiagram::FretDiagram(const FretDiagram &f) : EngravingItem(f) {
@@ -512,16 +511,16 @@ loia::String FretDiagram::pattern_from_diagram() const {
                     default: break;
                 }
 
-                dot_descriptions.push_back(muse::text_ops::number(actual_fret) + '-' + type_char);
+                dot_descriptions.push_back(engrave::base::text_ops::number(actual_fret) + '-' + type_char);
             }
 
-            pattern_parts.push_back('[' + muse::text_ops::join(dot_descriptions, loia::StrView(",")) + ']');
+            pattern_parts.push_back('[' + engrave::base::text_ops::join(dot_descriptions, loia::StrView(",")) + ']');
         } else {
             pattern_parts.push_back("-");
         }
     }
 
-    loia::String pattern = muse::text_ops::join(pattern_parts, loia::StrView(""));
+    loia::String pattern = engrave::base::text_ops::join(pattern_parts, loia::StrView(""));
 
     const BarreMap &barres_value = barres();
     loia::Vec<loia::String> barre_parts;
@@ -534,12 +533,12 @@ loia::String FretDiagram::pattern_from_diagram() const {
         int start = b.start_string;
         int end = (b.end_string != -1) ? b.end_string : diagram_strings - 1;
 
-        barre_parts.push_back('B' + muse::text_ops::number(adjusted_fret) + '[' + muse::text_ops::number(start) + '-' +
-                              muse::text_ops::number(end) + ']');
+        barre_parts.push_back('B' + engrave::base::text_ops::number(adjusted_fret) + '[' + engrave::base::text_ops::number(start) + '-' +
+                              engrave::base::text_ops::number(end) + ']');
     }
 
     if (!barre_parts.empty()) {
-        pattern += ';' + muse::text_ops::join(barre_parts, loia::StrView(";"));
+        pattern += ';' + engrave::base::text_ops::join(barre_parts, loia::StrView(";"));
     }
 
     return pattern;
@@ -547,14 +546,14 @@ loia::String FretDiagram::pattern_from_diagram() const {
 
 loia::Vec<loia::String> FretDiagram::harmonies_from_pattern(const loia::String &pattern) const {
     if (s_diagram_pattern_to_harmonies_map.empty()) {
-        read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
+        read_harmony_to_diagram_file(::engrave::score::harmony_to_diagram_file_path);
     }
-    return muse::value(s_diagram_pattern_to_harmonies_map, pattern);
+    return engrave::base::value(s_diagram_pattern_to_harmonies_map, pattern);
 }
 
 loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const loia::String &harmony_name) {
     if (s_harmony_to_diagram_map.empty()) {
-        read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
+        read_harmony_to_diagram_file(::engrave::score::harmony_to_diagram_file_path);
     }
 
     NoteSpellingType spelling_type = style().style_v(Sid::CHORD_SYMBOL_SPELLING).value<NoteSpellingType>();
@@ -567,7 +566,7 @@ loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const loia::String &ha
         key.bass_tpc = canonical_enharmonic_tpc(key.bass_tpc);
     }
 
-    return muse::value(s_harmony_to_diagram_map, key);
+    return engrave::base::value(s_harmony_to_diagram_map, key);
 }
 
 void FretDiagram::clear() {
@@ -670,12 +669,12 @@ void FretDiagram::add_impl(EngravingItem *e) {
 
         if (h->harmony_name().empty()) {
             if (s_diagram_pattern_to_harmonies_map.empty()) {
-                read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
+                read_harmony_to_diagram_file(::engrave::score::harmony_to_diagram_file_path);
             }
 
             loia::String pattern = pattern_from_diagram();
             if (!pattern.empty()) {
-                loia::Vec<loia::String> matched_harmonies = muse::value(s_diagram_pattern_to_harmonies_map, pattern);
+                loia::Vec<loia::String> matched_harmonies = engrave::base::value(s_diagram_pattern_to_harmonies_map, pattern);
                 if (!matched_harmonies.empty()) {
                     h->set_harmony(matched_harmonies.front());
                 }
@@ -857,7 +856,7 @@ bool FretDiagram::is_custom(const loia::String &harmony_name_for_compare) const 
     }
 
     if (s_harmony_to_diagram_map.empty()) {
-        read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
+        read_harmony_to_diagram_file(::engrave::score::harmony_to_diagram_file_path);
     }
 
     NoteSpellingType spelling_type = style().style_v(Sid::CHORD_SYMBOL_SPELLING).value<NoteSpellingType>();
@@ -870,7 +869,7 @@ bool FretDiagram::is_custom(const loia::String &harmony_name_for_compare) const 
         key.bass_tpc = canonical_enharmonic_tpc(key.bass_tpc);
     }
 
-    loia::Vec<DiagramInfo> available_diagrams = muse::value(s_harmony_to_diagram_map, key);
+    loia::Vec<DiagramInfo> available_diagrams = engrave::base::value(s_harmony_to_diagram_map, key);
     if (available_diagrams.empty()) {
         return true;
     }
@@ -887,7 +886,7 @@ bool FretDiagram::is_custom(const loia::String &harmony_name_for_compare) const 
 }
 
 void FretDiagram::read_harmony_to_diagram_file(loia::StrView file_path) const {
-    auto data = muse::io::file_system()->read_file(file_path);
+    auto data = engrave::base::io::file_system()->read_file(file_path);
     if (!data) {
         LOGE() << data.error().message;
         return;
@@ -936,7 +935,7 @@ const loia::Vec<FretItem::MarkerTypeNameItem> FretItem::marker_type_name_map = l
 loia::String FretItem::marker_type_to_name(FretMarkerType t) {
     for (auto i : FretItem::marker_type_name_map) {
         if (i.mtype == t) {
-            return muse::text_ops::from_ascii(i.name);
+            return engrave::base::text_ops::from_ascii(i.name);
         }
     }
 
@@ -961,7 +960,7 @@ const loia::Vec<FretItem::DotTypeNameItem> FretItem::dot_type_name_map = loia::V
 loia::String FretItem::dot_type_to_name(FretDotType t) {
     for (auto i : FretItem::dot_type_name_map) {
         if (i.dtype == t) {
-            return muse::text_ops::from_ascii(i.name);
+            return engrave::base::text_ops::from_ascii(i.name);
         }
     }
 
@@ -978,4 +977,4 @@ FretDotType FretItem::name_to_dot_type(loia::String n) {
     LOGW("Unrecognised dot name!");
     return FretDotType::NORMAL; // default
 }
-} // namespace mu::engraving
+} // namespace engrave::score

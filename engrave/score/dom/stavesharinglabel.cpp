@@ -39,13 +39,13 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle stave_sharing_label_element_style =
     ElementStyle::of(StyledProperty{Sid::STAVE_SHARING_LABEL_PLACEMENT, Pid::PLACEMENT},
                      StyledProperty{Sid::STAVE_SHARING_LABEL_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 StaveSharingLabel::StaveSharingLabel(DummyParentOr<Segment> parent, TextStyleType tid)
     : StaffTextBase(ElementType::STAVE_SHARING_LABEL, parent, tid, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::stave_sharing_label_element_style);
+    init_element_style(&::engrave::score::stave_sharing_label_element_style);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

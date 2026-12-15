@@ -41,9 +41,7 @@ import :object;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   ticks_beat
 //---------------------------------------------------------
@@ -51,7 +49,7 @@ namespace mu::engraving {
 int ticks_beat(int n) {
     int m = (Constants::division * 4) / n;
     if ((Constants::division * 4) % n) {
-        ASSERT_X(muse::text_ops::arg("Mscore: ticks_beat(): bad divisor %1", n));
+        ASSERT_X(engrave::base::text_ops::arg("Mscore: ticks_beat(): bad divisor %1", n));
     }
     return m;
 }
@@ -294,7 +292,7 @@ void TimeSigMap::normalize() {
 //---------------------------------------------------------
 
 const SigEvent &TimeSigMap::timesig(int tick) const {
-    static const SigEvent ev(::mu::engraving::TimeSigMap::default_time_signature);
+    static const SigEvent ev(::engrave::score::TimeSigMap::default_time_signature);
     if (empty()) {
         return ev;
     }
@@ -323,7 +321,7 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
         return;
     }
     auto e = upper_bound(t);
-    IF_ASSERT_FAILED_X(e != begin(), muse::text_ops::arg("tickValue(0x%1) not found", t)) {
+    IF_ASSERT_FAILED_X(e != begin(), engrave::base::text_ops::arg("tickValue(0x%1) not found", t)) {
         *bar = 0;
         *beat = 0;
         *tick = 0;
@@ -355,7 +353,7 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
 loia::String TimeSigMap::pos(int t) const {
     int bar, beat, tick;
     tick_values(t, &bar, &beat, &tick);
-    return muse::text_ops::arg("%1:%2:%3", bar + 1, beat, tick);
+    return engrave::base::text_ops::arg("%1:%2:%3", bar + 1, beat, tick);
 }
 
 //---------------------------------------------------------
@@ -481,4 +479,4 @@ void TimeSigMap::dump() const {
 //---------------------------------------------------------
 
 int TimeSigFrac::d_unit_ticks() const { return (4 * Constants::division) / denominator(); }
-} // namespace mu::engraving
+} // namespace engrave::score

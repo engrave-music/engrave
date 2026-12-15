@@ -28,11 +28,10 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 TremoloSingleChord::TremoloSingleChord(DummyParentOr<Chord> parent)
     : EngravingItem(ElementType::TREMOLO_SINGLECHORD, parent, ElementFlag::ON_STAFF) {}
 
@@ -239,4 +238,4 @@ void TremoloSingleChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> f
     }
     EngravingItem::scan_elements_impl(func);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

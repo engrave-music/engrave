@@ -31,8 +31,8 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
 //    remember clefs at the end of previous measure
 
@@ -53,7 +53,7 @@ static loia::Vec<Clef *> get_courtesy_clefs(Score *score, MeasureBase *prev_mb) 
     return start_clefs;
 }
 
-void mu::engraving::insert_measure_chain(Score *score, MeasureBase *before, loia::Span<MeasureBase *const> chain, bool move_stc_value) {
+void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loia::Span<MeasureBase *const> chain, bool move_stc_value) {
     if (chain.empty()) return;
     MeasureBase *fm = chain.front();
     MeasureBase *lm = chain.back();
@@ -77,7 +77,7 @@ void mu::engraving::insert_measure_chain(Score *score, MeasureBase *before, loia
                 if (!(s->segment_type() & (SegmentType::CLEF | SegmentType::HEADER_CLEF | SegmentType::KEY_SIG))) {
                     continue;
                 }
-                for (track_idx_t track = 0; track < score->ntracks(); track += ::mu::engraving::voices) {
+                for (track_idx_t track = 0; track < score->ntracks(); track += ::engrave::score::voices) {
                     EngravingItem *e = s->element(track);
                     if (!e || e->generated()) {
                         continue;
@@ -142,7 +142,7 @@ void mu::engraving::insert_measure_chain(Score *score, MeasureBase *before, loia
                 staff->move_staff_type(tick, tick_new);
 
                 for (EngravingItem *el : measure->el()) {
-                    if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::mu::engraving::voices) {
+                    if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::engrave::score::voices) {
                         StaffTypeChange *stc = to_staff_type_change(el);
                         stc->set_staff_type(staff->staff_type(tick_new), false);
                         st_icon = true;
@@ -192,7 +192,7 @@ void mu::engraving::insert_measure_chain(Score *score, MeasureBase *before, loia
     }
 }
 
-void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool move_stc_value) {
+void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool move_stc_value) {
     Score *score = fm->score();
 
     Fraction tick1 = fm->tick();
@@ -259,7 +259,7 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
                 staff->move_staff_type(tick, new_tick);
 
                 for (EngravingItem *el : measure->el()) {
-                    if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::mu::engraving::voices) {
+                    if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::engrave::score::voices) {
                         StaffTypeChange *stc = to_staff_type_change(el);
                         stc->set_staff_type(staff->staff_type(new_tick), false);
                         st_icon = true;
@@ -329,8 +329,8 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
     score->set_layout_all();
 }
 
-void mu::engraving::apply_change_mmrest(Measure *m, Measure *mmrest) { m->set_mm_rest(mmrest); }
+void engrave::score::apply_change_mmrest(Measure *m, Measure *mmrest) { m->set_mm_rest(mmrest); }
 
-void mu::engraving::apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
+void engrave::score::apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
     measure->set_measure_repeat_count(count, staff);
 }

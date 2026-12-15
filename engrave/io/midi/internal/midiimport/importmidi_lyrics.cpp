@@ -32,17 +32,18 @@ import :passes;
 
 import loia;
 import muse.global;
+import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiLyrics {
+namespace engrave::io::midi { namespace MidiLyrics {
 constexpr loia::StrView meta_prefix = "@";
 constexpr loia::StrView text_prefix = "@T";
 
-bool is_meta_text(loia::StrView text) { return text.starts_with(::mu::iex::midi::MidiLyrics::meta_prefix); }
+bool is_meta_text(loia::StrView text) { return text.starts_with(::engrave::io::midi::MidiLyrics::meta_prefix); }
 
-bool is_lyric_text(loia::StrView text) { return !is_meta_text(text) || text.starts_with(::mu::iex::midi::MidiLyrics::text_prefix); }
+bool is_lyric_text(loia::StrView text) { return !is_meta_text(text) || text.starts_with(::engrave::io::midi::MidiLyrics::text_prefix); }
 
 bool is_lyric_event(const MidiEvent &e) { return e.type() == ME_META && (e.meta_type() == META_TEXT || e.meta_type() == META_LYRIC); }
 
@@ -136,7 +137,7 @@ BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMult
     return best_track;
 }
 
-bool is_title_prefix(loia::StrView text) { return text.starts_with(::mu::iex::midi::MidiLyrics::text_prefix); }
+bool is_title_prefix(loia::StrView text) { return text.starts_with(::engrave::io::midi::MidiLyrics::text_prefix); }
 
 void add_title_to_score(Score *score, const loia::String &string, int text_counter) {
     TextStyleType ssid = TextStyleType::DEFAULT;
@@ -147,11 +148,11 @@ void add_title_to_score(Score *score, const loia::String &string, int text_count
     }
 
     MeasureBase *measure = score->first();
-    Text *text = mu::engraving::Factory::create_text(measure, ssid);
-    text->set_plain_text(loia::String(muse::text_ops::mid(string, ::mu::iex::midi::MidiLyrics::text_prefix.size())));
+    Text *text = engrave::score::Factory::create_text(measure, ssid);
+    text->set_plain_text(loia::String(engrave::base::text_ops::mid(string, ::engrave::io::midi::MidiLyrics::text_prefix.size())));
 
     if (!measure->is_v_box()) {
-        measure = mu::engraving::Factory::create_v_box(score);
+        measure = engrave::score::Factory::create_v_box(score);
         measure->set_tick(Fraction(0, 1));
         score->measures()->push_front(measure);
     }
@@ -201,7 +202,7 @@ void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String
 
         loia::String text = MidiCharset::convert_to_charset(it->second);
         if (original_time != ReducedFraction(0, 1) || !is_title_prefix(text)) { // not title
-            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), muse::text_ops::xml_escape(remove_slashes(text)));
+            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), engrave::base::text_ops::xml_escape(remove_slashes(text)));
         }
     }
 }
@@ -309,4 +310,4 @@ loia::Vec<loia::String> make_lyrics_list_for_ui() {
     }
     return list;
 }
-}} // namespace mu::iex::midi::MidiLyrics
+}} // namespace engrave::io::midi::MidiLyrics

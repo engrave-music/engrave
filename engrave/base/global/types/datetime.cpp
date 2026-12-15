@@ -30,7 +30,7 @@ module muse.global;
 
 import loia;
 
-namespace muse {
+namespace engrave::base {
 namespace {
 bool parse_digits(loia::StrView &sv, loia::usize max_digits, int &out) {
     if (sv.empty() || sv.front() < '0' || sv.front() > '9') {
@@ -95,4 +95,4 @@ Date Date::from_string_iso_format(loia::StrView sv) {
     }
     return Date(year, month, day);
 }
-} // namespace muse
+} // namespace engrave::base

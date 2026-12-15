@@ -28,9 +28,8 @@ import engrave.engraving.dom;
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
 Note *NoteInput::add_note_to_chord(Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental,
                                    const loia::FlatSet<SymId> &articulation_ids) {

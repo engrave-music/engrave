@@ -5,7 +5,7 @@ module muse.mpe;
 import loia;
 import muse.global;
 
-namespace muse::mpe {
+namespace engrave::base::mpe {
 namespace {
 loia::Expected<loia::u32, StoreLimit> take_seq(TrackEvents &track) noexcept {
     const loia::u32 seq = track.next_seq;
@@ -375,4 +375,4 @@ void freeze_dynamics(TrackEvents &track, const DynamicAutomationLayers &dynamics
     }
 }
 
-} // namespace muse::mpe
+} // namespace engrave::base::mpe

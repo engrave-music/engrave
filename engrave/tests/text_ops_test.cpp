@@ -6,7 +6,7 @@ import loia;
 import loia.test;
 import muse.global;
 
-namespace text_ops = muse::text_ops;
+namespace text_ops = engrave::base::text_ops;
 
 static_assert(text_ops::equals_ignore_case("MuseJazz", "musejazz"));
 static_assert(!text_ops::equals_ignore_case("MuseJazz", "Muse"));
@@ -204,7 +204,7 @@ TEST("TextOps/XmlEscapeEntitiesControlCharsAndUtf8") {
 }
 
 TEST("TextOps/ScalarClassificationCaseAndSurrogates") {
-    static_assert(text_ops::npos == muse::nidx);
+    static_assert(text_ops::npos == engrave::base::nidx);
     static_assert(loia::SameAs<loia::i64, loia::i64>);
     static_assert(loia::SameAs<loia::usize, loia::usize>);
     static_assert(text_ops::is_ascii(U'A'));

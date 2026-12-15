@@ -42,10 +42,9 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 Segment *Fermata::segment() const { return to_segment(ownership_parent()); }
 
@@ -63,7 +62,7 @@ Fermata::Fermata(EngravingObject *parent) : EngravingItem(ElementType::FERMATA, 
     set_placement(PlacementV::ABOVE);
     sym_id_ = SymId::NO_SYM;
     set_play(true);
-    init_element_style(&::mu::engraving::fermata_style);
+    init_element_style(&::engrave::score::fermata_style);
 }
 
 //---------------------------------------------------------
@@ -215,4 +214,4 @@ FermataType Fermata::fermata_type() const {
 
     return FermataType::UNDEFINED;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

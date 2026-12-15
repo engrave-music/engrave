@@ -5,7 +5,7 @@ export module engrave.iex.musicxml:config;
 
 import loia;
 
-export namespace mu::iex::musicxml {
+export namespace engrave::io::musicxml {
 struct MusicXmlConfiguration {
     enum class MusicXmlExportBreaksType { ALL, MANUAL, NO };
 
@@ -31,4 +31,4 @@ private:
     bool infer_text_type_ = false;
     loia::Optional<bool> infer_text_type_override_;
 };
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

@@ -30,7 +30,7 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 //    create one Rest at tick with duration d
 //    create segment if necessary
@@ -52,7 +52,7 @@ Rest *Score::add_rest(const Fraction &tick, track_idx_t track, TDuration d, Tupl
 Rest *Score::add_rest(Segment *s, track_idx_t track, TDuration d, Tuplet *tuplet) {
     Rest *rest = Factory::create_rest(s, d);
     if (d.type() == DurationType::V_MEASURE) {
-        rest->set_ticks(s->measure()->stretched_len(staff(track / ::mu::engraving::voices)));
+        rest->set_ticks(s->measure()->stretched_len(staff(track / ::engrave::score::voices)));
     } else {
         rest->set_ticks(d.fraction());
     }
@@ -127,7 +127,7 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
     if (newcr->is_chord()) {
         const loia::Vec<Chord *> graces = to_chord(newcr)->grace_notes().to_vec();
         to_chord(newcr)->remove_all_grace_notes();
-        muse::delete_all(graces);
+        engrave::base::delete_all(graces);
     }
 
     add_cr(newcr, cr->measure(), tick);
@@ -152,7 +152,7 @@ loia::Vec<Rest *> Score::set_rests(const Fraction &input_tick, track_idx_t track
     Fraction tick = input_tick;
     Measure *measure = tick2measure(tick);
     loia::Vec<Rest *> rests;
-    Staff *staff = Score::staff(track / ::mu::engraving::voices);
+    Staff *staff = Score::staff(track / ::engrave::score::voices);
 
     while (!l.is_zero()) {
         //
@@ -286,4 +286,4 @@ void Score::change_chord_rest_len(ChordRest *cr, const TDuration &d) {
     cr->change_property(Pid::DURATION, d.fraction());
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

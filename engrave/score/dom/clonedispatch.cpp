@@ -7,7 +7,7 @@ import engrave.engraving.types;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct CloneDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -224,4 +224,4 @@ constinit const loia::Array<CloneDispatch::Impl::Fn, 256> CloneDispatch::Impl::t
 
 EngravingItem *CloneDispatch::clone(const EngravingItem &item) { return Impl::table[static_cast<unsigned char>(item.type())](item); }
 
-} // namespace mu::engraving
+} // namespace engrave::score

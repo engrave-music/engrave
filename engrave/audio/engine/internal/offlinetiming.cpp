@@ -3,7 +3,7 @@ module muse.audio;
 
 import loia;
 
-namespace muse::audio {
+namespace engrave::base::audio {
 
 OfflineTimingReport::~OfflineTimingReport() {
     if (!OfflineTiming::enabled()) return;
@@ -18,4 +18,4 @@ OfflineTimingReport::~OfflineTimingReport() {
     loia::eprintln("offline_audio_synth threads={} tracks={}", t.synth_threads, t.synth_tracks);
 }
 
-} // namespace muse::audio
+} // namespace engrave::base::audio

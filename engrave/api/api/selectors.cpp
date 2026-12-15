@@ -6,8 +6,8 @@ import engrave.engraving.types;
 
 namespace engrave::api {
 namespace {
-using mu::engraving::ElementType;
-using mu::engraving::EngravingItem;
+using engrave::score::ElementType;
+using engrave::score::EngravingItem;
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
@@ -47,7 +47,7 @@ bool matches(const EngravingItem &item, loia::StrView type) {
 }
 } // namespace
 
-Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const ElementAt &at, PitchDomain mode) {
+Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const ElementAt &at, PitchDomain mode) {
     const auto &notes = chord.notes();
     if (at.note_index) {
         if (static_cast<loia::usize>(*at.note_index) >= notes.size())
@@ -61,7 +61,7 @@ Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const E
         auto pitch = entry_pitch(*at.pitch, staff, tick, mode, 0, false);
         if (!pitch) return loia::Unexpected(pitch.error());
         const bool apply_linked = !staff.is_drum_staff(tick) && (mode == PitchDomain::Concert || !at.pitch->spelled);
-        mu::engraving::Note *found = nullptr;
+        engrave::score::Note *found = nullptr;
         for (auto *note : notes) {
             const int target_midi = pitch->pitch - (apply_linked ? note->linked_ottava_pitch_offset() : 0);
             if (note->pitch() != target_midi || (pitch->tpc && note->tpc1() != *pitch->tpc)) continue;
@@ -84,11 +84,11 @@ Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const E
                            {SelectorError::Kind::NOTE_REQUIRED});
 }
 
-Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &measure, const ElementAt &ref, Selector selector,
-                                                    PitchDomain mode) {
+Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &measure, const ElementAt &ref, Selector selector,
+                                                     PitchDomain mode) {
     const auto &at = ref.at;
     auto &score = *measure.score();
-    if (static_cast<loia::usize>(at.staff) >= score.nstaves() || static_cast<loia::usize>(at.voice) >= mu::engraving::voices)
+    if (static_cast<loia::usize>(at.staff) >= score.nstaves() || static_cast<loia::usize>(at.voice) >= engrave::score::voices)
         return rejected("staff or voice is outside the score");
     auto offset = *to_reduced_engine_fraction(at.offset);
     const bool barline = ref.type && (*ref.type == "barline" || *ref.type == "BarLine");
@@ -96,11 +96,11 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
     if (barline && !ref.offset_explicit) offset = measure.ticks();
     if (offset.numerator64() < 0 || offset > measure.ticks() || (!boundary && offset == measure.ticks()))
         return rejected("offset is outside the measure");
-    const auto track = mu::engraving::staff2track(at.staff, at.voice);
-    auto *segment = measure.find_segment_r(mu::engraving::SegmentType::CHORD_REST, offset);
+    const auto track = engrave::score::staff2track(at.staff, at.voice);
+    auto *segment = measure.find_segment_r(engrave::score::SegmentType::CHORD_REST, offset);
     auto *item = segment ? segment->element(track) : nullptr;
-    auto *cr = item && item->is_chord_rest() ? mu::engraving::to_chord_rest(item) : nullptr;
-    auto *chord = cr && cr->is_chord() ? mu::engraving::to_chord(cr) : nullptr;
+    auto *cr = item && item->is_chord_rest() ? engrave::score::to_chord_rest(item) : nullptr;
+    auto *chord = cr && cr->is_chord() ? engrave::score::to_chord(cr) : nullptr;
     if (selector == Selector::NOTE || ref.note_index || ref.pitch || (ref.type && (*ref.type == "note" || *ref.type == "Note"))) {
         if (!chord) return rejected("a note requires a chord at the exact onset");
         auto note = selected_note(*chord, ref, mode);
@@ -122,10 +122,10 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
     // attachments. Within a scope the stable order is the order in the DOM.
     for (auto &part : measure.segments()) {
         if (part.rtick() != offset) continue;
-        if (!part.is_chord_rest_type()) collect(part.element(mu::engraving::staff2track(at.staff)));
+        if (!part.is_chord_rest_type()) collect(part.element(engrave::score::staff2track(at.staff)));
         for (auto *annotation : part.annotations()) {
             if (!annotation || annotation->generated()) continue;
-            if (annotation->is_fret_diagram()) annotation = mu::engraving::to_fret_diagram(annotation)->harmony();
+            if (annotation->is_fret_diagram()) annotation = engrave::score::to_fret_diagram(annotation)->harmony();
             if (!annotation || !matches(*annotation, *ref.type)) continue;
             const auto scope = annotation_scope(*annotation);
             // Specific system aliases remain addressable from any staff. A generic
@@ -149,10 +149,10 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
         if (left == MarkScope::VOICE && a->voice() != b->voice()) return a->voice() < b->voice();
         return text_kind(a->type()) < text_kind(b->type());
     });
-    auto attachments = [&](mu::engraving::ChordRest *event) {
+    auto attachments = [&](engrave::score::ChordRest *event) {
         for (auto *lyric : event->lyrics()) collect(lyric);
         if (!event->is_chord()) return;
-        auto *source = mu::engraving::to_chord(event);
+        auto *source = engrave::score::to_chord(event);
         for (auto *art : source->articulations()) collect(art);
         collect(source->arpeggio());
         collect(source->tremolo_single_chord());
@@ -168,7 +168,7 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
     }
     if (*ref.type == "lyric" || *ref.type == "Lyrics")
         loia::stable_sort(found.begin(), found.end(), [](const auto *a, const auto *b) noexcept {
-            return mu::engraving::to_lyrics(a)->verse() < mu::engraving::to_lyrics(b)->verse();
+            return engrave::score::to_lyrics(a)->verse() < engrave::score::to_lyrics(b)->verse();
         });
     const auto sum = measure.tick() + offset;
     const auto onset = to_reduced_engine_fraction({sum.numerator64(), sum.denominator64()});

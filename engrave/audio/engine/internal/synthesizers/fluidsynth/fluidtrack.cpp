@@ -34,11 +34,11 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-using namespace muse;
-using namespace muse::midi;
-using namespace muse::audio;
-using namespace muse::audio::synth;
-using namespace muse::mpe;
+using namespace engrave::base;
+using namespace engrave::base::midi;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::synth;
+using namespace engrave::base::mpe;
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 // Process-wide: a prepared render creates its tracks on the owner thread and may tear them down on another.
@@ -61,7 +61,7 @@ static constexpr unsigned int fluid_audio_channels_count = ::fluid_audio_channel
 
 static constexpr bool staff_to_midiout_channel = true;
 
-struct muse::audio::synth::Fluid {
+struct engrave::base::audio::synth::Fluid {
     fluid_settings_t *settings = nullptr;
     fluid_synth_t *synth = nullptr;
 
@@ -81,7 +81,7 @@ FluidTrack::FluidTrack(const AudioSourceParams &params, const engine::OfflineRen
 
 bool FluidTrack::is_valid() const { return fluid_->synth != nullptr; }
 
-void muse::audio::synth::initialize_fluid_globals() {
+void engrave::base::audio::synth::initialize_fluid_globals() {
     static loia::OnceFlag once;
     loia::call_once(once, [] {
         // The pinned default sink writes to stdout, which corrupts a JSON CLI's output.
@@ -191,20 +191,23 @@ void FluidTrack::do_flush_sound() {
             upper_bound = min(channel_count, static_cast<int>(k_fluid_channel_count));
         }
         for (int i = lower_bound; i < upper_bound; i++) {
-            muse::midi::Event e(muse::midi::Event::Opcode::CONTROL_CHANGE, muse::midi::Event::MessageType::CHANNEL_VOICE20);
+            engrave::base::midi::Event e(engrave::base::midi::Event::Opcode::CONTROL_CHANGE,
+                                         engrave::base::midi::Event::MessageType::CHANNEL_VOICE20);
             e.set_channel(i);
             e.set_index(123); // CC#123 = All notes off
             (*midi_event_sink_)(e);
         }
         for (int i = lower_bound; i < upper_bound; i++) {
-            muse::midi::Event e(muse::midi::Event::Opcode::CONTROL_CHANGE, muse::midi::Event::MessageType::CHANNEL_VOICE20);
+            engrave::base::midi::Event e(engrave::base::midi::Event::Opcode::CONTROL_CHANGE,
+                                         engrave::base::midi::Event::MessageType::CHANNEL_VOICE20);
             e.set_channel(i);
             e.set_index(midi::sustain_pedal_controller);
             e.set_data(0);
             (*midi_event_sink_)(e);
         }
         for (int i = lower_bound; i < upper_bound; i++) {
-            muse::midi::Event e(muse::midi::Event::Opcode::PITCH_BEND, muse::midi::Event::MessageType::CHANNEL_VOICE20);
+            engrave::base::midi::Event e(engrave::base::midi::Event::Opcode::PITCH_BEND,
+                                         engrave::base::midi::Event::MessageType::CHANNEL_VOICE20);
             e.set_channel(i);
             e.set_data(0x80000000);
             (*midi_event_sink_)(e);
@@ -343,7 +346,7 @@ void FluidTrack::setup_sound(const PlaybackSetupData &setup_data) {
         FLUID_SETUP(fluid_synth_bank_select, channel_idx, program.bank);
         FLUID_SETUP(fluid_synth_program_change, channel_idx, program.program);
         FLUID_SETUP(fluid_synth_cc, channel_idx, 7, ::default_midi_volume);
-        FLUID_SETUP(fluid_synth_cc, channel_idx, muse::midi::expression_controller, sequencer_.natural_expression_level());
+        FLUID_SETUP(fluid_synth_cc, channel_idx, engrave::base::midi::expression_controller, sequencer_.natural_expression_level());
         FLUID_SETUP(fluid_synth_cc, channel_idx, 74, 0);
         FLUID_SETUP(fluid_synth_set_portamento_mode, channel_idx, FLUID_CHANNEL_PORTAMENTO_MODE_EACH_NOTE);
         FLUID_SETUP(fluid_synth_set_legato_mode, channel_idx, FLUID_CHANNEL_LEGATO_MODE_RETRIGGER);
@@ -373,7 +376,7 @@ void FluidTrack::flush_sound() {
 }
 
 TimePosition FluidTrack::playback_position() const {
-    return TimePosition::from_time(muse::usecs_to_secs(sequencer_.playback_position().raw()), output_spec_.sample_rate);
+    return TimePosition::from_time(engrave::base::usecs_to_secs(sequencer_.playback_position().raw()), output_spec_.sample_rate);
 }
 
 void FluidTrack::set_playback_position(const TimePosition &position) {
@@ -381,7 +384,7 @@ void FluidTrack::set_playback_position(const TimePosition &position) {
 
     //! NOTE Don't trust that msecs_t is used everywhere here,
     // in fact, usecs_t (microseconds) is stored there.
-    const usecs_t usecs = muse::secs_to_usecs(position.time());
+    const usecs_t usecs = engrave::base::secs_to_usecs(position.time());
     sequencer_.set_playback_position(msecs_t(usecs.raw()));
 
     if (sequencer_.is_active()) {
@@ -491,7 +494,7 @@ void FluidTrack::update_expression_levels() {
 
     if (levels.empty()) {
         for (midi::channel_t i = 0; i < channel_count; ++i) {
-            fluid_synth_cc(fluid_->synth, i, muse::midi::expression_controller, natural_level);
+            fluid_synth_cc(fluid_->synth, i, engrave::base::midi::expression_controller, natural_level);
         }
         return;
     }
@@ -499,7 +502,7 @@ void FluidTrack::update_expression_levels() {
     auto covered = loia::Vec<bool>::filled(channel_count, false);
 
     for (const FluidSequencer::ChannelExpressionLevel &expression_level : levels) {
-        fluid_synth_cc(fluid_->synth, expression_level.channel, muse::midi::expression_controller, expression_level.level);
+        fluid_synth_cc(fluid_->synth, expression_level.channel, engrave::base::midi::expression_controller, expression_level.level);
         if (expression_level.channel < channel_count) {
             covered[expression_level.channel] = true;
         }
@@ -507,7 +510,7 @@ void FluidTrack::update_expression_levels() {
 
     for (midi::channel_t i = 0; i < channel_count; ++i) {
         if (!covered[i]) {
-            fluid_synth_cc(fluid_->synth, i, muse::midi::expression_controller, natural_level);
+            fluid_synth_cc(fluid_->synth, i, engrave::base::midi::expression_controller, natural_level);
         }
     }
 }

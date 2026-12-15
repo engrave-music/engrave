@@ -35,16 +35,16 @@ import :passes;
 import loia;
 import muse.global;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 MidiOperations::Data midi_import_operations;
 
 namespace MidiOperations {
-static int read_bool_from_xml(muse::XmlStreamReader &xml) {
+static int read_bool_from_xml(engrave::base::XmlStreamReader &xml) {
     int value = -1;
     const loia::StrView name = xml.name();
     xml.read_next();
 
-    if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
+    if (xml.token_type() == engrave::base::XmlStreamReader::CHARACTERS) {
         if (xml.text() == "true") {
             value = 1;
         } else if (xml.text() == "false") {
@@ -63,21 +63,21 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
         return;
     }
 
-    const auto data = muse::io::file_system()->read_file(file_name);
+    const auto data = engrave::base::io::file_system()->read_file(file_name);
     if (!data) {
         LOGD("Load MIDI import operations from file: cannot open input file");
         return;
     }
 
-    muse::XmlStreamReader xml(*data);
+    engrave::base::XmlStreamReader xml(*data);
 
     while (!xml.at_end() && !xml.is_error()) {
         const auto token = xml.read_next();
 
-        if (token == muse::XmlStreamReader::START_DOCUMENT) {
+        if (token == engrave::base::XmlStreamReader::START_DOCUMENT) {
             continue;
         }
-        if (token != muse::XmlStreamReader::START_ELEMENT) { // like <elem>
+        if (token != engrave::base::XmlStreamReader::START_ELEMENT) { // like <elem>
             continue;
         }
         if (xml.name() == "MidiOptions") {
@@ -86,9 +86,9 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
 
         if (xml.name() == "QuantValue") {
             xml.read_next();
-            if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
+            if (xml.token_type() == engrave::base::XmlStreamReader::CHARACTERS) {
                 bool ok = false;
-                const int index = muse::text_ops::to_int(muse::text_ops::trim_unicode(xml.text()), &ok);
+                const int index = engrave::base::text_ops::to_int(engrave::base::text_ops::trim_unicode(xml.text()), &ok);
                 if (ok) {
                     switch (index) {
                         case 0: opers.quant_value.set_default_value(QuantValue::Q_4, false); break;
@@ -109,9 +109,9 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
             }
         } else if (xml.name() == "VoiceCount") {
             xml.read_next();
-            if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
+            if (xml.token_type() == engrave::base::XmlStreamReader::CHARACTERS) {
                 bool ok = false;
-                const int index = muse::text_ops::to_int(muse::text_ops::trim_unicode(xml.text()), &ok);
+                const int index = engrave::base::text_ops::to_int(engrave::base::text_ops::trim_unicode(xml.text()), &ok);
                 if (ok) {
                     switch (index) {
                         case 0: opers.max_voice_count.set_default_value(VoiceCount::V_1, false); break;
@@ -197,9 +197,9 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
             }
         } else if (xml.name() == "Swing") {
             xml.read_next();
-            if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
+            if (xml.token_type() == engrave::base::XmlStreamReader::CHARACTERS) {
                 bool ok = false;
-                const int index = muse::text_ops::to_int(muse::text_ops::trim_unicode(xml.text()), &ok);
+                const int index = engrave::base::text_ops::to_int(engrave::base::text_ops::trim_unicode(xml.text()), &ok);
                 if (ok) {
                     switch (index) {
                         case 0: opers.swing.set_default_value(Swing::NONE, false); break;
@@ -275,9 +275,9 @@ int Data::current_track() const {
 }
 
 void Data::set_operations_file(const loia::String &file_name) {
-    if (muse::io::file_system()->exists(file_name)) {
+    if (engrave::base::io::file_system()->exists(file_name)) {
         midi_operations_file = file_name;
     }
 }
 } // namespace MidiOperations
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

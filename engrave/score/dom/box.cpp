@@ -33,11 +33,10 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
-using namespace muse::draw;
+using namespace engrave::score;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle box_style =
     ElementStyle::of(StyledProperty{Sid::SYSTEM_FRAME_DISTANCE, Pid::TOP_GAP}, StyledProperty{Sid::FRAME_SYSTEM_DISTANCE, Pid::BOTTOM_GAP},
                      StyledProperty{Sid::PADDING_TO_NOTATION_ABOVE, Pid::PADDING_TO_NOTATION_ABOVE},
@@ -152,7 +151,7 @@ void Box::copy_values(Box *origin) {
 }
 
 HBox::HBox(Score *parent) : Box(ElementType::HBOX, parent) {
-    init_element_style(&::mu::engraving::h_box_style);
+    init_element_style(&::engrave::score::h_box_style);
     reset_property(Pid::BOX_WIDTH);
 }
 
@@ -265,7 +264,7 @@ PropertyValue HBox::property_default_impl(Pid id) const {
 }
 
 VBox::VBox(const ElementType &type, Score *parent) : Box(type, parent) {
-    init_element_style_as<VBox>(&::mu::engraving::box_style);
+    init_element_style_as<VBox>(&::engrave::score::box_style);
 
     reset_property_as<VBox>(Pid::BOX_HEIGHT);
 
@@ -363,8 +362,8 @@ void FBox::init() {
 
     loia::Vec<loia::String> diagrams_names_in_score;
     loia::Vec<EngravingItem *> harmony_or_diagrams_in_score;
-    for (mu::engraving::Segment *segment = score()->first_segment(mu::engraving::SegmentType::CHORD_REST); segment;
-         segment = segment->next1(mu::engraving::SegmentType::CHORD_REST)) {
+    for (engrave::score::Segment *segment = score()->first_segment(engrave::score::SegmentType::CHORD_REST); segment;
+         segment = segment->next1(engrave::score::SegmentType::CHORD_REST)) {
         for (EngravingItem *item : segment->annotations()) {
             if (!item || !item->part()) {
                 continue;
@@ -382,7 +381,7 @@ void FBox::init() {
                                         item->is_fret_diagram() ? to_fret_diagram(item)->harmony_display_text() :
                                                                   loia::String();
             if (harmony_name.empty()) return;
-            if (muse::contains(diagrams_names_in_score, harmony_name)) {
+            if (engrave::base::contains(diagrams_names_in_score, harmony_name)) {
                 continue;
             }
 
@@ -395,7 +394,7 @@ void FBox::init() {
 
     for (loia::usize i = 0; i < old_diagrams_names.size(); ++i) {
         loia::String old_name = old_diagrams_names[i];
-        if (!muse::contains(diagrams_names_in_score, old_name)) {
+        if (!engrave::base::contains(diagrams_names_in_score, old_name)) {
             note_change(old_diagrams[i]);
             defer_root(*old_diagrams[i], master_score()->eid_register()->enroll(*old_diagrams[i]));
             remove(old_diagrams[i]);
@@ -404,7 +403,7 @@ void FBox::init() {
 
     for (loia::usize i = 0; i < diagrams_names_in_score.size(); ++i) {
         loia::String new_name = diagrams_names_in_score[i];
-        if (!muse::contains(old_diagrams_names, new_name)) {
+        if (!engrave::base::contains(old_diagrams_names, new_name)) {
             FretDiagram *new_diagram = FretDiagram::make_from_harmony_or_fret_diagram(harmony_or_diagrams_in_score[i]);
             new_diagram->set_ownership_parent(this);
             loia::String name_of_diagram_before_this = i > 0 ? diagrams_names_in_score[i - 1] : loia::String();
@@ -418,7 +417,7 @@ void FBox::init() {
 void FBox::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     if (e->is_fret_diagram()) {
-        add_at_idx(to_fret_diagram(e), muse::nidx);
+        add_at_idx(to_fret_diagram(e), engrave::base::nidx);
     } else {
         LOGD("FBox::add: element not allowed");
         return;
@@ -426,11 +425,11 @@ void FBox::add_impl(EngravingItem *e) {
 }
 
 void FBox::add_at_idx(FretDiagram *fret_diagram, loia::usize idx) {
-    fret_diagram->set_track(muse::nidx);
+    fret_diagram->set_track(engrave::base::nidx);
     fret_diagram->set_flag(ElementFlag::ON_STAFF, false);
 
     Harmony *harmony = fret_diagram->harmony();
-    harmony->set_track(muse::nidx);
+    harmony->set_track(engrave::base::nidx);
     harmony->set_flag(ElementFlag::ON_STAFF, false);
 
     LOIA_DEBUG_ASSERT(!fret_diagram->dom_id().is_null());
@@ -457,7 +456,7 @@ loia::usize FBox::compute_insertion_idx(const loia::String &name_of_diagram_befo
         }
     }
 
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 PropertyValue FBox::get_property_impl(Pid property_id) const {
@@ -470,7 +469,8 @@ PropertyValue FBox::get_property_impl(Pid property_id) const {
         case Pid::FRET_FRAME_H_ALIGN: return static_cast<int>(content_alignment_h_);
         case Pid::LEFT_MARGIN: return content_alignment_h_ == AlignH::LEFT ? VBox::get_property_impl(property_id) : PropertyValue();
         case Pid::RIGHT_MARGIN: return content_alignment_h_ == AlignH::RIGHT ? VBox::get_property_impl(property_id) : PropertyValue();
-        case Pid::FRET_FRAME_DIAGRAMS_ORDER: return muse::text_ops::join(diagrams_order(), ::mu::engraving::fret_box_diagrams_separator);
+        case Pid::FRET_FRAME_DIAGRAMS_ORDER:
+            return engrave::base::text_ops::join(diagrams_order(), ::engrave::score::fret_box_diagrams_separator);
         default: return VBox::get_property_impl(property_id);
     }
 }
@@ -488,7 +488,8 @@ bool FBox::set_property_impl(Pid property_id, const PropertyValue &val) {
             reset_property(Pid::RIGHT_MARGIN);
             break;
         case Pid::FRET_FRAME_DIAGRAMS_ORDER:
-            reorder_elements(muse::text_ops::split_strings(val.value<loia::String>(), ::mu::engraving::fret_box_diagrams_separator));
+            reorder_elements(
+                engrave::base::text_ops::split_strings(val.value<loia::String>(), ::engrave::score::fret_box_diagrams_separator));
             break;
         default: return VBox::set_property_impl(property_id, val);
     }
@@ -506,7 +507,7 @@ PropertyValue FBox::property_default_impl(Pid property_id) const {
         case Pid::FRET_FRAME_CHORDS_PER_ROW: return 8;
         case Pid::FRET_FRAME_H_ALIGN: return static_cast<int>(AlignH::HCENTER);
         case Pid::FRET_FRAME_DIAGRAMS_ORDER:
-            return muse::text_ops::join(diagrams_order_in_score_, ::mu::engraving::fret_box_diagrams_separator);
+            return engrave::base::text_ops::join(diagrams_order_in_score_, ::engrave::score::fret_box_diagrams_separator);
         case Pid::EXCLUDE_FROM_OTHER_PARTS: return true;
         case Pid::APPEARANCE_LINKED_TO_MASTER:
         case Pid::POSITION_LINKED_TO_MASTER: return false;
@@ -614,4 +615,4 @@ PropertyValue TBox::property_default_impl(Pid id) const {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

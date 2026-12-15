@@ -31,7 +31,7 @@ import :infra_style;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 const loia::Vec<Sid> &page_styles() {
     static const loia::Vec<Sid> styles =
         loia::Vec<Sid>::of(Sid::PAGE_WIDTH, Sid::PAGE_HEIGHT, Sid::PAGE_PRINTABLE_WIDTH, Sid::PAGE_EVEN_TOP_MARGIN,
@@ -106,4 +106,4 @@ void PageSizeSetAccessor::set_odd_left_margin(double v) { style_.set(Sid::PAGE_O
 void PageSizeSetAccessor::set_twosided(double v) { style_.set(Sid::PAGE_TWOSIDED, v); }
 
 void PageSizeSetAccessor::set_spatium(double v) { style_.set(Sid::SPATIUM, v); }
-} // namespace mu::engraving
+} // namespace engrave::score

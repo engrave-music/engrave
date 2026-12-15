@@ -33,8 +33,8 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
+using namespace engrave::score;
+using namespace engrave::base;
 
 void GraceNotesMetaParser::do_parse(const EngravingItem *item, const RenderingContext &ctx, mpe::ArticulationMap &result) {
     IF_ASSERT_FAILED(item->is_chord()) { return; }

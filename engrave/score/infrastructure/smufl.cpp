@@ -40,10 +40,9 @@ import :object;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 loia::Array<Smufl::Code, loia::usize(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
 
@@ -67,7 +66,7 @@ bool Smufl::init() { return load_glyph_names_json(); }
 
 bool Smufl::load_glyph_names_json() {
     s_sym_id_codes.fill({});
-    const auto bytes = muse::io::file_system()->read_file(":/fonts/smufl/glyphnames.json");
+    const auto bytes = engrave::base::io::file_system()->read_file(":/fonts/smufl/glyphnames.json");
     if (!bytes) {
         LOGE() << "could not open glyph names JSON file.";
         return false;

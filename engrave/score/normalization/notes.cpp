@@ -25,9 +25,9 @@ import :score;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-bool mu::engraving::normalize_cross_measure(Chord &value, bool on) {
+bool engrave::score::normalize_cross_measure(Chord &value, bool on) {
     Chord *chord = &value;
     bool refresh_stem = false;
     if (!on) {

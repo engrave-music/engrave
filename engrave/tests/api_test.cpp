@@ -214,8 +214,8 @@ TEST("Open/StandaloneMscxMatchesSingleEntryArchive") {
     auto xml = (*source)->export_score({.format = Format::MSCX});
     REQUIRE(xml);
     loia::Vec<loia::u8> archive;
-    auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
-    muse::ZipWriter writer(&out, muse::ZipWriter::Compression::STORE);
+    auto out = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &archive);
+    engrave::base::ZipWriter writer(&out, engrave::base::ZipWriter::Compression::STORE);
     writer.add_file("score.mscx", *xml);
     writer.close();
     REQUIRE(!writer.has_error());
@@ -450,7 +450,7 @@ TEST("Open/LargerUncompressedXmlMusicXmlAndUtf16FromFileOnly") {
     // 3. Large native XML supports both UTF-16 LE and UTF-16 BE BOMs.
     auto utf16_src = exported(**original, Format::MSCX);
     utf16_src = " \t\r\n" + utf16_src.substr(*utf16_src.find("?>") + 2);
-    auto u16 = muse::text_ops::to_u16_vec(muse::text_ops::from_utf8(utf16_src));
+    auto u16 = engrave::base::text_ops::to_u16_vec(engrave::base::text_ops::from_utf8(utf16_src));
     const loia::usize target_len = engrave::max_input_bytes / 2 + 1;
     u16.reserve(target_len);
     while (u16.size() < target_len) u16.push_back(u' ');
@@ -568,8 +568,8 @@ TEST("EngineLifecycle/FontFailureReleasesInitializedRuntime") {
         engrave::Engine::create({.resources = g_resources, .fonts = loia::Vec<loia::String>::of(bad_font), .deterministic_ids = true});
     REQUIRE(!failed);
     CHECK(failed.error().code == ErrorCode::INVALID_INPUT);
-    CHECK(!mu::engraving::MScore::deterministic_ids);
-    CHECK(!mu::engraving::MScore::test_mode);
+    CHECK(!engrave::score::MScore::deterministic_ids);
+    CHECK(!engrave::score::MScore::test_mode);
 
     const auto retried = engrave::Engine::create({.resources = g_resources});
     REQUIRE(retried, "{}", retried.error().message.c_str());
@@ -582,8 +582,8 @@ TEST("EngineLifecycle/DeterministicIdsChangeOnlyIds") {
     const EngineLifecycle lifecycle;
     auto engine = engrave::Engine::create({.resources = g_resources, .deterministic_ids = true});
     REQUIRE(engine, "{}", engine.error().message.c_str());
-    CHECK(mu::engraving::MScore::deterministic_ids);
-    CHECK(!mu::engraving::MScore::test_mode);
+    CHECK(engrave::score::MScore::deterministic_ids);
+    CHECK(!engrave::score::MScore::test_mode);
 
     auto created = (*engine)->create_document({.template_id = "Treble_Clef"});
     REQUIRE(created, "{}", created.error().message.c_str());
@@ -728,20 +728,20 @@ TEST("EngineLifecycle/CairoFontsRefreshAcrossResourceDirectories") {
 
 TEST("EngineLifecycle/CairoContextKeepsItsFontUsableAfterEngineTeardown") {
     const EngineLifecycle lifecycle;
-    using namespace muse::draw;
+    using namespace engrave::base::draw;
     cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 200, 80);
     const auto destroy_surface = loia::make_defer([&]() noexcept { cairo_surface_destroy(surface); });
     cairo_t *cr = cairo_create(surface);
     const auto destroy_cr = loia::make_defer([&]() noexcept { cairo_destroy(cr); });
     {
-        auto context_res = music::EngineContext::create(g_resources);
+        auto context_res = engrave::runtime::EngineContext::create(g_resources);
         REQUIRE(context_res, "{}", context_res.error().message.c_str());
-        const music::EngineContext &context = **context_res;
+        const engrave::runtime::EngineContext &context = **context_res;
         Painter painter(cr, context.assets().cairo_fonts(), 72);
         Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);
         painter.set_font(font);
-        painter.draw_text(muse::PointF(4, 20), loia::String("A"));
+        painter.draw_text(engrave::base::PointF(4, 20), loia::String("A"));
     }
     cairo_text_extents_t extent{};
     cairo_text_extents(cr, "W", &extent);
@@ -751,8 +751,8 @@ TEST("EngineLifecycle/CairoContextKeepsItsFontUsableAfterEngineTeardown") {
 
 TEST("EngineLifecycle/LastDocumentReleasesRuntimeForAnotherEngine") {
     const EngineLifecycle lifecycle;
-    using mu::engraving::MScore;
-    using mu::engraving::sm_drumset;
+    using engrave::score::MScore;
+    using engrave::score::sm_drumset;
 
     auto first_res = engrave::Engine::create({.resources = g_resources});
     REQUIRE(first_res, "{}", first_res.error().message.c_str());
@@ -843,13 +843,13 @@ TEST("LiveEdit/InsertionShiftsOrdinalsAndSpannerEndpoints") {
     const auto *shifted = score.find_cr({2, 1}, 0);
     REQUIRE((inserted && inserted->is_chord()));
     REQUIRE((shifted && shifted->is_chord()));
-    CHECK(mu::engraving::to_chord(inserted)->notes().front()->pitch() == 62);
-    CHECK(mu::engraving::to_chord(shifted)->notes().front()->pitch() == 64);
+    CHECK(engrave::score::to_chord(inserted)->notes().front()->pitch() == 62);
+    CHECK(engrave::score::to_chord(shifted)->notes().front()->pitch() == 64);
     const auto lines = score.spanner_list();
     REQUIRE(lines.size() == 1u);
     CHECK(lines.front()->is_hairpin());
-    CHECK(lines.front()->tick() == mu::engraving::Fraction(1, 1));
-    CHECK(lines.front()->tick2() == mu::engraving::Fraction(2, 1));
+    CHECK(lines.front()->tick() == engrave::score::Fraction(1, 1));
+    CHECK(lines.front()->tick2() == engrave::score::Fraction(2, 1));
 }
 
 TEST("LiveEdit/DeletingOrdinalRangeRetargetsTheFollowingEntry") {
@@ -867,7 +867,7 @@ TEST("LiveEdit/DeletingOrdinalRangeRetargetsTheFollowingEntry") {
     CHECK(from_engine(score.last_measure()->eid()) == original_last);
     const auto *entered = score.find_cr({5, 4}, 0);
     REQUIRE((entered && entered->is_chord()));
-    CHECK(mu::engraving::to_chord(entered)->notes().front()->pitch() == 67);
+    CHECK(engrave::score::to_chord(entered)->notes().front()->pitch() == 67);
 }
 
 TEST("LiveEdit/ExpandingMeterMakesNewOffsetsWritable") {
@@ -879,10 +879,10 @@ TEST("LiveEdit/ExpandingMeterMakesNewOffsetsWritable") {
     REQUIRE(edited, "{}", edited.error().message.c_str());
     REQUIRE(!edited->rejection, "{}", edited->rejection->error.message.c_str());
     auto &score = harness::master_of(**document);
-    CHECK(score.first_measure()->ticks() == mu::engraving::Fraction(5, 4));
+    CHECK(score.first_measure()->ticks() == engrave::score::Fraction(5, 4));
     const auto *entered = score.find_cr({1, 1}, 0);
     REQUIRE((entered && entered->is_chord()));
-    CHECK(mu::engraving::to_chord(entered)->notes().front()->pitch() == 70);
+    CHECK(engrave::score::to_chord(entered)->notes().front()->pitch() == 70);
 }
 
 TEST("LiveEdit/ShrinkingMeterRejectsAFormerOnsetWithAtomicAndPrefixSemantics") {
@@ -906,14 +906,14 @@ TEST("LiveEdit/ShrinkingMeterRejectsAFormerOnsetWithAtomicAndPrefixSemantics") {
         CHECK(edited->applied == (prefix ? 1u : 0u));
         CHECK((*document)->revision() == revision + prefix);
         auto &score = harness::master_of(**document);
-        CHECK(score.first_measure()->ticks() == (prefix ? mu::engraving::Fraction(3, 4) : mu::engraving::Fraction(1, 1)));
+        CHECK(score.first_measure()->ticks() == (prefix ? engrave::score::Fraction(3, 4) : engrave::score::Fraction(1, 1)));
         const auto retry =
             (*document)->edit(make_batch(EnterNotes{RelativePosition{{0}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}));
         REQUIRE(retry, "{}", retry.error().message.c_str());
         CHECK(!retry->rejection);
         const auto *entered = score.find_cr({1, 4}, 0);
         REQUIRE((entered && entered->is_chord()));
-        CHECK(mu::engraving::to_chord(entered)->notes().front()->pitch() == 65);
+        CHECK(engrave::score::to_chord(entered)->notes().front()->pitch() == 65);
     }
 }
 
@@ -937,7 +937,7 @@ TEST("LiveEdit/AddingPartsAndStavesMovesStaffOrdinalsBeforeEntry") {
     for (const auto [track, pitch] : {loia::Pair{4, 72}, {8, 68}}) {
         const auto *entered = score.find_cr({0, 1}, track);
         REQUIRE((entered && entered->is_chord()));
-        CHECK(mu::engraving::to_chord(entered)->notes().front()->pitch() == pitch);
+        CHECK(engrave::score::to_chord(entered)->notes().front()->pitch() == pitch);
     }
     const auto removed = (*document)->edit(make_batch(RemoveStaff{StaffIndex{1}}));
     REQUIRE(removed, "{}", removed.error().message.c_str());
@@ -949,7 +949,7 @@ TEST("LiveEdit/AddingPartsAndStavesMovesStaffOrdinalsBeforeEntry") {
 struct ExcerptFixture {
     loia::Box<engrave::Document> doc;
     engrave::ScoreSel scope;
-    mu::engraving::Score *excerpt = nullptr;
+    engrave::score::Score *excerpt = nullptr;
 };
 
 loia::Optional<ExcerptFixture> score_with_excerpt(int bars, bool add_violin = true) {
@@ -970,7 +970,7 @@ loia::Optional<ExcerptFixture> score_with_excerpt(int bars, bool add_violin = tr
 
 TEST("LiveEdit/ExcerptScopeUsesLocalStaffAndRejectsForeignOperands") {
     using namespace engrave;
-    using mu::engraving::Sid;
+    using engrave::score::Sid;
     auto fx = score_with_excerpt(2);
     REQUIRE((fx && fx->scope.excerpt));
     auto &doc = *fx->doc;
@@ -987,7 +987,7 @@ TEST("LiveEdit/ExcerptScopeUsesLocalStaffAndRejectsForeignOperands") {
     REQUIRE((edited && !edited->rejection));
     for (const auto *chord : {excerpt->find_cr({0, 1}, 0), master.find_cr({0, 1}, 4)}) {
         REQUIRE((chord && chord->is_chord()));
-        CHECK(mu::engraving::to_chord(chord)->notes().front()->pitch() == 69);
+        CHECK(engrave::score::to_chord(chord)->notes().front()->pitch() == 69);
     }
     CHECK(master.find_cr({0, 1}, 0)->is_rest());
     CHECK(excerpt->style().style_d(Sid::PAGE_WIDTH) == 9.0);
@@ -1024,13 +1024,13 @@ TEST("LiveEdit/ExcerptScopeUsesLocalStaffAndRejectsForeignOperands") {
 
 TEST("LiveEdit/ForeignInsertBeforeAndExcerptMeterRepeatChangesRejectCleanly") {
     using namespace engrave;
-    using mu::engraving::Sid;
+    using engrave::score::Sid;
     auto fx = score_with_excerpt(3);
     REQUIRE((fx && fx->scope.excerpt));
     auto &doc = *fx->doc;
     auto &master = harness::master_of(doc);
     const auto *excerpt = fx->excerpt;
-    const auto score_shape = [](const mu::engraving::Score &s) {
+    const auto score_shape = [](const engrave::score::Score &s) {
         loia::Vec<ElementId> bars;
         loia::usize frames = 0;
         for (const auto *b = s.first(); b; b = b->next()) b->is_measure() ? bars.push_back(from_engine(b->eid())) : void(++frames);
@@ -1059,9 +1059,9 @@ TEST("LiveEdit/ForeignInsertBeforeAndExcerptMeterRepeatChangesRejectCleanly") {
             CHECK(res.error().op_index == 1u);
             CHECK(doc.revision() == rev);
             CHECK(excerpt->style().style_d(Sid::PAGE_WIDTH) == width);
-            for (const auto *s : {static_cast<const mu::engraving::Score *>(&master), excerpt}) {
+            for (const auto *s : {static_cast<const engrave::score::Score *>(&master), excerpt}) {
                 const auto *bar = s->first_measure()->next_measure();
-                CHECK(bar->timesig() == mu::engraving::Fraction(4, 4));
+                CHECK(bar->timesig() == engrave::score::Fraction(4, 4));
                 CHECK(!bar->repeat_start());
             }
         }
@@ -1102,7 +1102,7 @@ TEST("LiveEdit/ExcerptStaffEditsStayLocalAndKeepTheMasterSaveGuard") {
 
 TEST("LiveEdit/MeasureOrdinalsSkipFramesAndUseAuthoredBarsInsideMultiMeasureRests") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     constexpr loia::StrView source = R"(<museScore version="4.70"><Score><Division>480</Division>
 <Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
 <Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part><Staff id="1">
@@ -1133,11 +1133,11 @@ TEST("LiveEdit/MeasureOrdinalsSkipFramesAndUseAuthoredBarsInsideMultiMeasureRest
     const auto *second = first->next_measure();
     const auto *third = second->next_measure();
     REQUIRE(third->tick() == Tick(2, 1));
-    const auto *segment = third->find_segment_r(mu::engraving::SegmentType::CHORD_REST, {1, 4});
+    const auto *segment = third->find_segment_r(engrave::score::SegmentType::CHORD_REST, {1, 4});
     REQUIRE(segment != nullptr);
     REQUIRE((segment->element(0) && segment->element(0)->is_chord()));
-    CHECK(mu::engraving::to_chord(segment->element(0))->notes().front()->pitch() == 67);
-    CHECK(second->first(mu::engraving::SegmentType::CHORD_REST)->element(0)->is_rest());
+    CHECK(engrave::score::to_chord(segment->element(0))->notes().front()->pitch() == 67);
+    CHECK(second->first(engrave::score::SegmentType::CHORD_REST)->element(0)->is_rest());
     CHECK(score.last_measure()->tick() == Tick(3, 1));
     CHECK(score.last_measure()->line_break());
     CHECK(!third->line_break());
@@ -1166,7 +1166,7 @@ TEST("LiveEdit/MarkingsAndLinesUseTheRequestedOnsetAndTrack") {
     REQUIRE(edited, "{}", edited.error().message.c_str());
     REQUIRE(!edited->rejection, "{} {}", edited->rejection->op_index, edited->rejection->error.message.c_str());
     auto &score = harness::master_of(**document);
-    const auto *chord = mu::engraving::to_chord(score.find_cr({0, 1}, 0));
+    const auto *chord = engrave::score::to_chord(score.find_cr({0, 1}, 0));
     CHECK(chord->articulations().size() == 1u);
     const auto *segment = chord->segment();
     CHECK(segment->element(1) == nullptr);
@@ -1179,15 +1179,15 @@ TEST("LiveEdit/MarkingsAndLinesUseTheRequestedOnsetAndTrack") {
     const auto lines = score.spanner_list();
     REQUIRE(lines.size() == 4u);
     for (const auto *line : lines) {
-        CHECK(line->tick() == mu::engraving::Fraction(0, 1));
-        CHECK(line->tick2() == (line->is_slur() || line->is_hairpin() ? mu::engraving::Fraction(1, 4) : mu::engraving::Fraction(2, 1)));
+        CHECK(line->tick() == engrave::score::Fraction(0, 1));
+        CHECK(line->tick2() == (line->is_slur() || line->is_hairpin() ? engrave::score::Fraction(1, 4) : engrave::score::Fraction(2, 1)));
         CHECK(line->track() == (line->is_hairpin() || line->is_text_line() ? 1u : 0u));
     }
 }
 
 TEST("LiveEdit/ExplicitSegmentAnchorsWorkWithOtherReferenceTypes") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(2);
     REQUIRE(document);
     const RelativePosition first{{0}, 0, 1, {0, 1}};
@@ -1213,7 +1213,7 @@ TEST("LiveEdit/ExplicitSegmentAnchorsWorkWithOtherReferenceTypes") {
     REQUIRE(!edited->rejection, "{} {}", edited->rejection->op_index, edited->rejection->error.message.c_str());
     const auto *first_chord = score.find_cr({0, 1}, 1);
     REQUIRE((first_chord && first_chord->is_chord()));
-    CHECK(mu::engraving::to_chord(first_chord)->articulations().size() == 1u);
+    CHECK(engrave::score::to_chord(first_chord)->articulations().size() == 1u);
     const auto &annotations = first_chord->segment()->annotations();
     const auto dynamic = loia::find_if(annotations.begin(), annotations.end(), [](const auto *item) { return item->is_dynamic(); });
     REQUIRE(dynamic != annotations.end());
@@ -1270,7 +1270,7 @@ TEST("NotationEdits/ReversedSlursRejectWithoutMutation") {
 
 TEST("LiveEdit/FailedAnchorLookupsLeaveTheSegmentListIntact") {
     using namespace engrave;
-    using mu::engraving::SegmentType;
+    using engrave::score::SegmentType;
     auto document = notation_score(2);
     REQUIRE(document);
     const auto revision = (*document)->revision();
@@ -1297,7 +1297,7 @@ TEST("LiveEdit/FailedAnchorLookupsLeaveTheSegmentListIntact") {
     }
 
     // Two ChordRest segments can share an onset. The edit must not choose by list order.
-    auto *duplicate = mu::engraving::Factory::create_segment(first_bar, SegmentType::CHORD_REST, {0, 1});
+    auto *duplicate = engrave::score::Factory::create_segment(first_bar, SegmentType::CHORD_REST, {0, 1});
     first_bar->add(duplicate);
     const auto edited = (*document)->edit(make_batch(Add{first, "StaffText", make_props(Prop{"text", loia::String("ambiguous")})}));
     REQUIRE(edited, "{}", edited.error().message.c_str());
@@ -1309,7 +1309,7 @@ TEST("LiveEdit/FailedAnchorLookupsLeaveTheSegmentListIntact") {
 
 TEST("LiveEdit/AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch") {
     using namespace engrave;
-    using mu::engraving::SegmentType;
+    using engrave::score::SegmentType;
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
         const auto ops = loia::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}, 0}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}),
                                            Op(EnterDrums{RelativePosition{{0}, 1}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{38})}));
@@ -1325,7 +1325,7 @@ TEST("LiveEdit/AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch") {
             REQUIRE((original->element(4) && original->element(4)->is_rest()));
             const auto note_rest = original->element(0)->eid();
             const auto drum_rest = original->element(4)->eid();
-            auto *duplicate = mu::engraving::Factory::create_segment(bar, SegmentType::CHORD_REST, {0, 1});
+            auto *duplicate = engrave::score::Factory::create_segment(bar, SegmentType::CHORD_REST, {0, 1});
             bar->add(duplicate);
             const auto revision = (*document)->revision();
             const auto result = (*document)->edit(make_batch(op), {.mode = mode});
@@ -1344,7 +1344,7 @@ TEST("LiveEdit/AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch") {
                 const auto *rest = score.find_cr({0, 1}, track);
                 REQUIRE((rest && rest->is_rest()));
                 CHECK(rest->eid() == id);
-                CHECK(rest->ticks() == mu::engraving::Fraction(1, 1));
+                CHECK(rest->ticks() == engrave::score::Fraction(1, 1));
             }
             if (mode == EditMode::Prefix) {
                 CHECK(duplicate->element(0) == nullptr);
@@ -1357,7 +1357,7 @@ TEST("LiveEdit/AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch") {
             REQUIRE(!retry->rejection, "{}", retry->rejection->error.message.c_str());
             const auto *chord = score.find_cr({5, 4}, 0);
             REQUIRE((chord && chord->is_chord()));
-            CHECK(mu::engraving::to_chord(chord)->notes().front()->pitch() == 65);
+            CHECK(engrave::score::to_chord(chord)->notes().front()->pitch() == 65);
         }
     }
 }
@@ -1417,7 +1417,7 @@ TEST("LiveEdit/DrumEntryUsesTheNewPercussionStaffAtAMeasureOffset") {
     REQUIRE(score.nstaves() == 2u);
     const auto *entered = score.find_cr({3, 2}, 4);
     REQUIRE((entered && entered->is_chord()));
-    CHECK(mu::engraving::to_chord(entered)->notes().front()->pitch() == 38);
+    CHECK(engrave::score::to_chord(entered)->notes().front()->pitch() == 38);
 }
 
 TEST("LiveEdit/StaticSelectorErrorsDoNotStartABatch") {
@@ -1480,19 +1480,19 @@ TEST("LiveEdit/MasterOnlyDeletionAndChordRestAnchorsRejectInvalidTargets") {
 
 TEST("NotationEdits/SegmentLinesReachPickupAndFinalBarlines") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(2, true);
     REQUIRE(document);
     auto &score = harness::master_of(**document);
     const auto pickup = harness::find_id(**document, "Measure");
     const auto final = harness::find_id(**document, "Measure",
-                                        [](const auto &object) { return mu::engraving::to_measure(&object)->tick() == Tick(1, 4); });
+                                        [](const auto &object) { return engrave::score::to_measure(&object)->tick() == Tick(1, 4); });
     const auto result = (*document)->edit(
         make_batch(EnterNotes{SegmentAddress{pickup, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
                    AddSpannerToBarEnd{"HairPin", OpRef{0, 0}, {final}, {}}, AddSpannerToBarEnd{"TextLine", OpRef{0, 0}, {pickup}, {}}));
     REQUIRE(result, "{}", result.error().message.c_str());
     REQUIRE(!result->rejection, "{}", result->rejection->error.message.c_str());
-    auto check = [](mu::engraving::Score &score) {
+    auto check = [](engrave::score::Score &score) {
         const auto lines = score.spanner_list();
         REQUIRE(lines.size() == 2u);
         for (const auto *line : lines) {
@@ -1525,7 +1525,7 @@ TEST("NotationEdits/SegmentLinesReachPickupAndFinalBarlines") {
 
 TEST("NotationEdits/MixedLineEndpointsKeepBothTracksOnTheStartStaffInLinkedScores") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(2);
     REQUIRE(document);
     const RelativePosition lead{{0}, 1};
@@ -1539,7 +1539,7 @@ TEST("NotationEdits/MixedLineEndpointsKeepBothTracksOnTheStartStaffInLinkedScore
         AddSpanner{"HairPin", OpRef{1, 0}, other_staff, {}}, AddSpanner{"TextLine", second_voice, OpRef{4, 0}, {}}));
     REQUIRE(edited, "{}", edited.error().message.c_str());
     REQUIRE(!edited->rejection, "{} {}", edited->rejection->op_index, edited->rejection->error.message.c_str());
-    auto check = [](mu::engraving::MasterScore &master) {
+    auto check = [](engrave::score::MasterScore &master) {
         const auto scores = master.score_list();
         REQUIRE(scores.size() == 2u);
         REQUIRE(master.nstaves() == 2u);
@@ -1598,7 +1598,7 @@ TEST("NotationEdits/LyricsLineRequiresAnOwnerForEitherSpannerOperation") {
 
 TEST("NotationEdits/PositionalAnchorsUsePrincipalChordsAtGraceOnsets") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(1);
     REQUIRE(document);
     const RelativePosition first{{0}};
@@ -1616,8 +1616,8 @@ TEST("NotationEdits/PositionalAnchorsUsePrincipalChordsAtGraceOnsets") {
     auto *to = score.find_cr(Tick(1, 4), 0);
     REQUIRE((from && from->is_chord()));
     REQUIRE((to && to->is_chord()));
-    const auto *from_chord = mu::engraving::to_chord(from);
-    const auto *to_chord = mu::engraving::to_chord(to);
+    const auto *from_chord = engrave::score::to_chord(from);
+    const auto *to_chord = engrave::score::to_chord(to);
     const auto before = from_chord->grace_notes_before();
     const auto after = to_chord->grace_notes_after();
     REQUIRE(before.size() == 1u);
@@ -1672,7 +1672,7 @@ TEST("NotationEdits/UnsupportedSpannerPropertiesRejectTheBatchBeforeMutation") {
 
 TEST("NotationEdits/ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffLinks") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(2);
     REQUIRE(document);
     auto &master = harness::master_of(**document);
@@ -1683,10 +1683,10 @@ TEST("NotationEdits/ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
     const auto scores = master.score_list();
     REQUIRE(scores.size() == 2u);
     auto *excerpt = scores.back();
-    const auto bar = [&](mu::engraving::Score *score) {
+    const auto bar = [&](engrave::score::Score *score) {
         return harness::find_id(**document, "Measure", [&](const auto &object) { return &object == score->last_measure(); });
     };
-    const auto rest = [&](mu::engraving::Score *score) {
+    const auto rest = [&](engrave::score::Score *score) {
         return harness::find_id(**document, "Rest", [&](const auto &object) { return &object == score->find_cr({1, 1}, 0); });
     };
     const auto result = (*document)->edit(make_batch(AddVolta{bar(excerpt), bar(excerpt), loia::Vec<int>::of(1)},
@@ -1706,7 +1706,7 @@ TEST("NotationEdits/ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
         REQUIRE(result->ops[i].created.front());
         auto &object = harness::element(**document, *result->ops[i].created.front());
         REQUIRE(object.type_name() == types[i]);
-        const auto *line = mu::engraving::to_spanner(&object);
+        const auto *line = engrave::score::to_spanner(&object);
         auto *origin = i < 2 ? excerpt : &master;
         auto *other = i < 2 ? &master : excerpt;
         const auto originals = origin->spanner_list();
@@ -1727,7 +1727,7 @@ TEST("NotationEdits/ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
 
 TEST("NotationEdits/ShortEntryPreservesBothSidesOfAColoredInvisibleRest") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(1);
     REQUIRE(document);
     auto &score = harness::master_of(**document);
@@ -1754,20 +1754,20 @@ TEST("NotationEdits/ShortEntryPreservesBothSidesOfAColoredInvisibleRest") {
     }
 }
 
-void expect_tied_chain(const mu::engraving::Score &score, const loia::Vec<mu::engraving::Fraction> &ticks,
-                       mu::engraving::Fraction final_end, const loia::Vec<int> &pitches) {
-    loia::Vec<mu::engraving::Chord *> chords;
+void expect_tied_chain(const engrave::score::Score &score, const loia::Vec<engrave::score::Fraction> &ticks,
+                       engrave::score::Fraction final_end, const loia::Vec<int> &pitches) {
+    loia::Vec<engrave::score::Chord *> chords;
     for (const auto &tick : ticks) {
         auto *piece = score.find_cr(tick, 0);
         REQUIRE((piece && piece->is_chord()));
         REQUIRE(piece->tick() == tick);
-        auto *chord = mu::engraving::to_chord(piece);
+        auto *chord = engrave::score::to_chord(piece);
         REQUIRE(chord->notes().size() == pitches.size());
         chords.push_back(chord);
     }
     CHECK(chords.back()->end_tick() == final_end);
     for (int pitch : pitches) {
-        mu::engraving::Note *prev = nullptr;
+        engrave::score::Note *prev = nullptr;
         for (auto *chord : chords) {
             auto *note = chord->find_note(pitch);
             REQUIRE(note != nullptr);
@@ -1787,7 +1787,7 @@ void expect_tied_chain(const mu::engraving::Score &score, const loia::Vec<mu::en
 
 TEST("NotationEdits/ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     const auto pitches = pitches_of(67, 60, 64);
     for (const auto &[duration, piece_count] : {loia::Pair{F{1, 2}, 2u}, loia::Pair{F{23, 16}, 3u}}) {
         INFO("{}", piece_count);
@@ -1808,9 +1808,9 @@ TEST("NotationEdits/ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest") {
             if (i % 4 == 0)
                 CHECK(object.is_chord());
             else
-                CHECK(mu::engraving::to_note(&object)->pitch() == pitches[(i % 4) - 1].pitch);
+                CHECK(engrave::score::to_note(&object)->pitch() == pitches[(i % 4) - 1].pitch);
         }
-        auto check = [&](mu::engraving::MasterScore &master) {
+        auto check = [&](engrave::score::MasterScore &master) {
             REQUIRE(master.score_list().size() == 2u);
             auto ticks = loia::Vec<Tick>::of(Tick(3, 4), Tick(1, 1));
             if (piece_count == 3) ticks.emplace_back(2, 1);
@@ -1843,7 +1843,7 @@ TEST("NotationEdits/ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest") {
 
 TEST("NotationEdits/RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = notation_score(3);
     REQUIRE(document);
     auto &score = harness::master_of(**document);
@@ -1851,8 +1851,8 @@ TEST("NotationEdits/RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass") {
     loia::Vec<ElementId> bars;
     for (int b = 0; b < 3; ++b)
         bars.push_back(
-            harness::find_id(**document, "Measure", [b](const auto &o) { return mu::engraving::to_measure(&o)->tick() == Tick(b, 1); }));
-    const auto traversal = [](const mu::engraving::Score &s) {
+            harness::find_id(**document, "Measure", [b](const auto &o) { return engrave::score::to_measure(&o)->tick() == Tick(b, 1); }));
+    const auto traversal = [](const engrave::score::Score &s) {
         loia::Vec<int> order;
         for (const auto *seg : s.expanded_repeat_list())
             for (const auto *m : seg->measure_list()) order.push_back(m->tick().ticks() / Tick(1, 1).ticks());
@@ -1887,19 +1887,19 @@ TEST("NotationEdits/RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass") {
     apply(SetRepeatBarlines{.measure = bars[1], .start = false, .end = true}, SetRepeatBarlines{.measure = bars[0], .start = true});
     reject_crossing(AddVolta{bars[0], bars[2], loia::Vec<int>::of(1)});
     apply(AddVolta{bars[1], bars[1], loia::Vec<int>::of(1)}, AddVolta{bars[2], bars[2], loia::Vec<int>::of(2), false});
-    auto check = [&](mu::engraving::MasterScore &master) {
+    auto check = [&](engrave::score::MasterScore &master) {
         CHECK(traversal(master) == (loia::Vec<int>::of(0, 1, 0, 2)));
         for (auto *copy : master.score_list()) {
             const auto spans = copy->spanner_list();
             REQUIRE(spans.size() == 2u);
             for (loia::usize i = 0; i < spans.size(); ++i) {
-                auto *volta = mu::engraving::to_volta(spans[i]);
+                auto *volta = engrave::score::to_volta(spans[i]);
                 const int pass = static_cast<int>(i + 1);
                 CHECK(volta->tick() == Tick(pass, 1));
                 CHECK(volta->tick2() == Tick(pass + 1, 1));
                 CHECK(volta->endings() == (loia::Vec<int>::of(pass)));
                 CHECK(volta->text() == loia::format("{}.", pass));
-                CHECK(volta->volta_type() == (i == 0 ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN));
+                CHECK(volta->volta_type() == (i == 0 ? engrave::score::Volta::Type::CLOSED : engrave::score::Volta::Type::OPEN));
             }
         }
     };
@@ -1911,8 +1911,8 @@ TEST("NotationEdits/RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass") {
 
 TEST("NotationEdits/GraceChordsPreserveWrittenSpellingAndOrderOnBothSides") {
     using namespace engrave;
-    using namespace mu::engraving;
-    using Tick = mu::engraving::Fraction;
+    using namespace engrave::score;
+    using Tick = engrave::score::Fraction;
     constexpr auto clarinet = R"(<Part id="1"><Staff/><trackName>Clarinet</trackName><Instrument id="clarinet">
 <instrumentId>wind.reed.clarinet.bflat</instrumentId><transposeDiatonic>-1</transposeDiatonic><transposeChromatic>-2</transposeChromatic>
 <Channel><program value="71"/></Channel></Instrument></Part>)";
@@ -1991,7 +1991,7 @@ loia::Optional<loia::Box<engrave::Document>> drum_score(loia::StrView drums = {}
 
 TEST("NotationEdits/DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScore") {
     using namespace engrave;
-    using Tick = mu::engraving::Fraction;
+    using Tick = engrave::score::Fraction;
     auto document = drum_score();
     REQUIRE(document);
     auto &score = harness::master_of(**document);
@@ -2027,8 +2027,8 @@ TEST("NotationEdits/DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScor
 
 TEST("NotationEdits/DrumEntryUsesKitAndRequestedVoice") {
     using namespace engrave;
-    using namespace mu::engraving;
-    using Tick = mu::engraving::Fraction;
+    using namespace engrave::score;
+    using Tick = engrave::score::Fraction;
     auto document = drum_score();
     REQUIRE(document);
     auto &score = harness::master_of(**document);
@@ -2093,8 +2093,8 @@ TEST("NotationEdits/DrumEntryUsesKitAndRequestedVoice") {
 
 TEST("NotationEdits/CustomDrumkitMapsKeysAfterSaveAndReopen") {
     using namespace engrave;
-    using namespace mu::engraving;
-    using Tick = mu::engraving::Fraction;
+    using namespace engrave::score;
+    using Tick = engrave::score::Fraction;
     auto document =
         drum_score(R"(<Drum pitch="36"><name>High drum</name><head>diamond</head><line>-4</line><stem>1</stem><voice>0</voice></Drum>
 <Drum pitch="72"><name>Low drum</name><head>cross</head><line>10</line><stem>2</stem><voice>1</voice></Drum>)");
@@ -2161,7 +2161,7 @@ TEST("Open/UnicodeFilenameLyricsAndNonBmpRoundTrip") {
 }
 
 TEST("Export/LegacyBendPitchLabelsAndExtremeCurvesRenderAndExport") {
-    using mu::engraving::Bend;
+    using engrave::score::Bend;
     for (const auto &[cents, label] : {
              loia::Pair{0, ""},
              loia::Pair{12, ""},

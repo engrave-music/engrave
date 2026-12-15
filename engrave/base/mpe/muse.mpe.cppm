@@ -7,13 +7,13 @@ import muse.global;
 // === flatmap ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::mpe {
-using muse::Buf;
-using muse::StoreLimit;
-using muse::try_checked_grow;
-using muse::try_emplace_checked;
-using muse::try_reserve_checked;
-} // namespace muse::mpe
+export namespace engrave::base::mpe {
+using engrave::base::Buf;
+using engrave::base::StoreLimit;
+using engrave::base::try_checked_grow;
+using engrave::base::try_emplace_checked;
+using engrave::base::try_reserve_checked;
+} // namespace engrave::base::mpe
 
 // === soundid ===
 /*
@@ -38,7 +38,7 @@ using muse::try_reserve_checked;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 enum class SoundId {
     UNDEFINED = -1,
     UNKNOWN,
@@ -473,7 +473,7 @@ SoundCategory sound_category_from_string(loia::StrView str);
 
 const loia::String &sound_sub_category_to_string(const SoundSubCategory &sub_category);
 SoundSubCategory sound_sub_category_from_string(loia::StrView str);
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === mpetypes ===
 /*
@@ -502,21 +502,21 @@ SoundSubCategory sound_sub_category_from_string(loia::StrView str);
 #undef C
 #endif
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 // common
 using usecs_t = loia::i64; // microseconds
 using percentage_t = loia::i32;
 inline constexpr percentage_t one_percent = 100;
-inline constexpr percentage_t fifty_percent = ::muse::mpe::one_percent * 50;
-inline constexpr percentage_t hundred_percent = ::muse::mpe::one_percent * 100;
-inline constexpr percentage_t ten_percent = ::muse::mpe::one_percent * 10;
+inline constexpr percentage_t fifty_percent = ::engrave::base::mpe::one_percent * 50;
+inline constexpr percentage_t hundred_percent = ::engrave::base::mpe::one_percent * 100;
+inline constexpr percentage_t ten_percent = ::engrave::base::mpe::one_percent * 10;
 
 constexpr inline float percentage_to_factor(const percentage_t percents) {
-    return static_cast<float>(percents) / static_cast<float>(::muse::mpe::hundred_percent);
+    return static_cast<float>(percents) / static_cast<float>(::engrave::base::mpe::hundred_percent);
 }
 
 constexpr inline percentage_t percentage_from_factor(const float factor) {
-    return static_cast<percentage_t>(factor * ::muse::mpe::hundred_percent);
+    return static_cast<percentage_t>(factor * ::engrave::base::mpe::hundred_percent);
 }
 
 // Arrangement
@@ -537,7 +537,7 @@ struct TimestampAndDuration {
 inline constexpr voice_layer_idx_t max_voices = 4;
 
 constexpr inline layer_idx_t make_layer_idx(const staff_layer_idx_t staff_idx, const voice_layer_idx_t voice_idx) {
-    return staff_idx * ::muse::mpe::max_voices + voice_idx;
+    return staff_idx * ::engrave::base::mpe::max_voices + voice_idx;
 }
 
 constexpr inline duration_percentage_t occupied_percentage(const timestamp_t timestamp, const duration_t overall_duration) {
@@ -577,12 +577,12 @@ loia::Pair<duration_percentage_t, sorted_value_t<Curve>> amplitude_value_point(c
 
 template <typename Curve>
 sorted_value_t<Curve> max_amplitude_level(const Curve &curve) {
-    return ::muse::mpe::amplitude_value_point(curve).second;
+    return ::engrave::base::mpe::amplitude_value_point(curve).second;
 }
 
 template <typename Curve>
 float velocity_fraction(const Curve &curve) {
-    auto amplitude_point = ::muse::mpe::amplitude_value_point(curve);
+    auto amplitude_point = ::engrave::base::mpe::amplitude_value_point(curve);
     duration_percentage_t duration = amplitude_point.first;
 
     if (duration == 0) {
@@ -595,15 +595,15 @@ float velocity_fraction(const Curve &curve) {
 
 template <typename T>
 struct ValuesCurve : public loia::FlatMap<duration_percentage_t, T> {
-    loia::Pair<duration_percentage_t, T> amplitude_value_point() const { return ::muse::mpe::amplitude_value_point(*this); }
+    loia::Pair<duration_percentage_t, T> amplitude_value_point() const { return ::engrave::base::mpe::amplitude_value_point(*this); }
 
-    T max_amplitude_level() const { return ::muse::mpe::max_amplitude_level(*this); }
+    T max_amplitude_level() const { return ::engrave::base::mpe::max_amplitude_level(*this); }
 
     duration_percentage_t attack_phase_duration() const { return amplitude_value_point().first; }
 
     duration_percentage_t release_phase_duration() const { return this->empty() ? 0 : this->back().first - amplitude_value_point().first; }
 
-    float velocity_fraction() const { return ::muse::mpe::velocity_fraction(*this); }
+    float velocity_fraction() const { return ::engrave::base::mpe::velocity_fraction(*this); }
 };
 
 // Pitch
@@ -630,13 +630,13 @@ using pitch_level_t = percentage_t;
 using PitchCurve = ValuesCurve<pitch_level_t>;
 
 inline constexpr pitch_level_t pitch_level_step = 50;
-inline constexpr pitch_level_t max_pitch_level = ::muse::mpe::hundred_percent;
+inline constexpr pitch_level_t max_pitch_level = ::engrave::base::mpe::hundred_percent;
 
 inline constexpr int zero_pitch_level_midi_equivalent = 12; // C0 in MIDI standard
 
 constexpr inline pitch_level_t pitch_level(const PitchClass pitch_class, const octave_t octave) {
-    return (::muse::mpe::pitch_level_step * ::muse::mpe::steps_per_octave * octave) +
-           (::muse::mpe::pitch_level_step * static_cast<int>(pitch_class));
+    return (::engrave::base::mpe::pitch_level_step * ::engrave::base::mpe::steps_per_octave * octave) +
+           (::engrave::base::mpe::pitch_level_step * static_cast<int>(pitch_class));
 }
 
 constexpr inline pitch_level_t pitch_level_diff(const PitchClass f_class, const octave_t f_octave, const PitchClass s_class,
@@ -646,7 +646,7 @@ constexpr inline pitch_level_t pitch_level_diff(const PitchClass f_class, const 
 
 constexpr inline loia::usize pitch_steps_count(const pitch_level_t pitch_range) {
     loia::usize range = pitch_range > 0 ? pitch_range : -pitch_range;
-    return range / ::muse::mpe::pitch_level_step;
+    return range / ::engrave::base::mpe::pitch_level_step;
 }
 
 // Expression
@@ -821,7 +821,7 @@ inline bool is_multi_note_articulation(const ArticulationType type) {
         ArticulationType::ARPEGGIO_STRAIGHT_DOWN,
     };
 
-    return muse::contains(multi_types, type);
+    return engrave::base::contains(multi_types, type);
 }
 
 inline bool is_single_note_articulation(const ArticulationType type) { return !is_multi_note_articulation(type); }
@@ -837,46 +837,46 @@ inline bool is_ranged_articulation(const ArticulationType type) {
 inline const loia::String ordinary_playing_technique_code("ordinary_technique");
 
 using dynamic_level_t = percentage_t;
-inline constexpr dynamic_level_t max_dynamic_level = ::muse::mpe::hundred_percent;
+inline constexpr dynamic_level_t max_dynamic_level = ::engrave::base::mpe::hundred_percent;
 inline constexpr dynamic_level_t min_dynamic_level = 0;
-inline constexpr dynamic_level_t dynamic_level_step = 5 * ::muse::mpe::one_percent;
+inline constexpr dynamic_level_t dynamic_level_step = 5 * ::engrave::base::mpe::one_percent;
 
 inline dynamic_level_t dynamic_level_from_normalized(const real_t normalized) {
-    return static_cast<dynamic_level_t>(loia::lround(normalized.raw() * ::muse::mpe::max_dynamic_level));
+    return static_cast<dynamic_level_t>(loia::lround(normalized.raw() * ::engrave::base::mpe::max_dynamic_level));
 }
 
 enum class DynamicType : percentage_t {
     UNDEFINED = -1,
-    PPPPPPPPP = ::muse::mpe::min_dynamic_level,
-    PPPPPPPP = static_cast<int>(7.5f * ::muse::mpe::one_percent),
-    PPPPPPP = static_cast<int>(12.5f * ::muse::mpe::one_percent),
-    PPPPPP = static_cast<int>(17.5f * ::muse::mpe::one_percent),
-    PPPPP = static_cast<int>(22.5f * ::muse::mpe::one_percent),
-    PPPP = static_cast<int>(27.5f * ::muse::mpe::one_percent),
-    PPP = static_cast<int>(32.5f * ::muse::mpe::one_percent),
-    PP = static_cast<int>(37.5f * ::muse::mpe::one_percent),
-    P = static_cast<int>(42.5f * ::muse::mpe::one_percent),
-    MP = static_cast<int>(47.5f * ::muse::mpe::one_percent),
-    NATURAL = 50 * ::muse::mpe::one_percent,
-    MF = static_cast<int>(52.5f * ::muse::mpe::one_percent),
-    F = static_cast<int>(57.5f * ::muse::mpe::one_percent),
-    FF = static_cast<int>(62.5f * ::muse::mpe::one_percent),
-    FFF = static_cast<int>(67.5f * ::muse::mpe::one_percent),
-    FFFF = static_cast<int>(72.5f * ::muse::mpe::one_percent),
-    FFFFF = static_cast<int>(77.5f * ::muse::mpe::one_percent),
-    FFFFFF = static_cast<int>(82.5f * ::muse::mpe::one_percent),
-    FFFFFFF = static_cast<int>(87.5f * ::muse::mpe::one_percent),
-    FFFFFFFF = static_cast<int>(92.5f * ::muse::mpe::one_percent),
-    FFFFFFFFF = ::muse::mpe::max_dynamic_level,
+    PPPPPPPPP = ::engrave::base::mpe::min_dynamic_level,
+    PPPPPPPP = static_cast<int>(7.5f * ::engrave::base::mpe::one_percent),
+    PPPPPPP = static_cast<int>(12.5f * ::engrave::base::mpe::one_percent),
+    PPPPPP = static_cast<int>(17.5f * ::engrave::base::mpe::one_percent),
+    PPPPP = static_cast<int>(22.5f * ::engrave::base::mpe::one_percent),
+    PPPP = static_cast<int>(27.5f * ::engrave::base::mpe::one_percent),
+    PPP = static_cast<int>(32.5f * ::engrave::base::mpe::one_percent),
+    PP = static_cast<int>(37.5f * ::engrave::base::mpe::one_percent),
+    P = static_cast<int>(42.5f * ::engrave::base::mpe::one_percent),
+    MP = static_cast<int>(47.5f * ::engrave::base::mpe::one_percent),
+    NATURAL = 50 * ::engrave::base::mpe::one_percent,
+    MF = static_cast<int>(52.5f * ::engrave::base::mpe::one_percent),
+    F = static_cast<int>(57.5f * ::engrave::base::mpe::one_percent),
+    FF = static_cast<int>(62.5f * ::engrave::base::mpe::one_percent),
+    FFF = static_cast<int>(67.5f * ::engrave::base::mpe::one_percent),
+    FFFF = static_cast<int>(72.5f * ::engrave::base::mpe::one_percent),
+    FFFFF = static_cast<int>(77.5f * ::engrave::base::mpe::one_percent),
+    FFFFFF = static_cast<int>(82.5f * ::engrave::base::mpe::one_percent),
+    FFFFFFF = static_cast<int>(87.5f * ::engrave::base::mpe::one_percent),
+    FFFFFFFF = static_cast<int>(92.5f * ::engrave::base::mpe::one_percent),
+    FFFFFFFFF = ::engrave::base::mpe::max_dynamic_level,
     LAST
 };
 
 inline DynamicType approximate_dynamic_type(const dynamic_level_t dynamic_level) {
-    if (dynamic_level < ::muse::mpe::min_dynamic_level) {
+    if (dynamic_level < ::engrave::base::mpe::min_dynamic_level) {
         return DynamicType::PPPPPPPPP;
     }
 
-    if (dynamic_level > ::muse::mpe::max_dynamic_level) {
+    if (dynamic_level > ::engrave::base::mpe::max_dynamic_level) {
         return DynamicType::FFFFFFFFF;
     }
 
@@ -885,7 +885,7 @@ inline DynamicType approximate_dynamic_type(const dynamic_level_t dynamic_level)
 
 constexpr inline dynamic_level_t dynamic_level_from_type(const DynamicType type) {
     if (type == DynamicType::UNDEFINED) {
-        return ::muse::mpe::min_dynamic_level;
+        return ::engrave::base::mpe::min_dynamic_level;
     }
 
     return static_cast<dynamic_level_t>(type);
@@ -1052,7 +1052,7 @@ struct ArticulationAppliedData {
     ArticulationMeta meta;
 
     duration_percentage_t occupied_from_value = 0;
-    duration_percentage_t occupied_to_value = ::muse::mpe::hundred_percent;
+    duration_percentage_t occupied_to_value = ::engrave::base::mpe::hundred_percent;
 
     pitch_level_t occupied_pitch_changes_range = 0;
     dynamic_level_t occupied_dynamic_changes_range = 0;
@@ -1087,7 +1087,7 @@ struct ArticulationAppliedData {
             return;
         }
 
-        if (occupied_from_value == 0 && occupied_to_value == ::muse::mpe::hundred_percent) {
+        if (occupied_from_value == 0 && occupied_to_value == ::engrave::base::mpe::hundred_percent) {
             segment_index_ = 0;
             occupied_pitch_changes_range = meta.overall_pitch_changes_range;
             occupied_dynamic_changes_range = meta.overall_dynamic_changes_range;
@@ -1116,7 +1116,7 @@ private:
 
 //! Ascending ArticulationType determines precedence for averaging fallbacks, per-note emission, and articulation selection.
 struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppliedData> {
-    static constexpr loia::usize expected_size = (::muse::mpe::hundred_percent / ::muse::mpe::ten_percent) + 1;
+    static constexpr loia::usize expected_size = (::engrave::base::mpe::hundred_percent / ::engrave::base::mpe::ten_percent) + 1;
 
     inline void update_occupied_range(const ArticulationType type, const duration_percentage_t input_occupied_from,
                                       const duration_percentage_t input_occupied_to) {
@@ -1127,7 +1127,7 @@ struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppl
         ArticulationAppliedData &data = at(type);
         data.update_occupied_range(input_occupied_from, input_occupied_to);
 
-        if (input_occupied_from == 0 && input_occupied_to == ::muse::mpe::hundred_percent) {
+        if (input_occupied_from == 0 && input_occupied_to == ::engrave::base::mpe::hundred_percent) {
             return;
         }
 
@@ -1290,7 +1290,7 @@ private:
 
             for (loia::usize i = 0; i < expected_size; ++i) {
                 average_dynamic_offset_map_.insert_or_assign(
-                    static_cast<int>(i) * ::muse::mpe::ten_percent,
+                    static_cast<int>(i) * ::engrave::base::mpe::ten_percent,
                     clamped_average<dynamic_level_t>(params_sum.dynamic_offset_map[i], dynamic_changes_count));
             }
         } else if (dynamic_changes_count == 0) {
@@ -1305,7 +1305,7 @@ private:
 
             for (loia::usize i = 0; i < expected_size; ++i) {
                 average_pitch_offset_map_.insert_or_assign(
-                    static_cast<int>(i) * ::muse::mpe::ten_percent,
+                    static_cast<int>(i) * ::engrave::base::mpe::ten_percent,
                     clamped_average<pitch_level_t>(params_sum.pitch_offset_map[i], pitch_changes_count));
             }
         } else if (pitch_changes_count == 0) {
@@ -1314,7 +1314,7 @@ private:
         }
     }
 
-    duration_percentage_t average_duration_factor_ = ::muse::mpe::hundred_percent;
+    duration_percentage_t average_duration_factor_ = ::engrave::base::mpe::hundred_percent;
     duration_percentage_t average_timestamp_offset_ = 0;
     pitch_level_t average_pitch_range_ = 0;
     dynamic_level_t average_max_amplitude_level_ = 0;
@@ -1351,7 +1351,7 @@ ArticulationType select_articulation(const Articulations &articulations, loia::S
 
     return best;
 }
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === automationpoint ===
 /*
@@ -1376,7 +1376,7 @@ ArticulationType select_articulation(const Articulations &articulations, loia::S
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 struct AutomationPoint {
     //! NOTE: eases the segment through point (t, value)
     struct Ease {
@@ -1534,7 +1534,7 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
 
         const real_t next_arrival = resolve_in_value(entry_value(*next), entry_value(*it).out_value);
         const loia::Optional<AutomationPoint::Ease> next_ease = ease(entry_value(*next));
-        const bool is_flat = (!next_ease || next_ease->is_none()) && muse::real_is_equal(next_arrival, entry_value(*it).out_value);
+        const bool is_flat = (!next_ease || next_ease->is_none()) && engrave::base::real_is_equal(next_arrival, entry_value(*it).out_value);
         if (is_flat) {
             continue;
         }
@@ -1551,7 +1551,7 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
         }
     }
 }
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === events ===
 /*
@@ -1576,7 +1576,7 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 struct TextArticulationEvent {
     enum FlagType : unsigned char {
         NO_FLAGS = 0,
@@ -1635,7 +1635,7 @@ struct DynamicAutomationLayers : loia::FlatMap<layer_idx_t, loia::Arc<const Dyna
     }
 };
 
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === playbacksetupdata ===
 /*
@@ -1660,7 +1660,7 @@ struct DynamicAutomationLayers : loia::FlatMap<layer_idx_t, loia::Arc<const Dyna
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 struct PlaybackSetupData {
     loia::String id;
     loia::Vec<loia::String> sub_categories;
@@ -1801,7 +1801,7 @@ inline const PlaybackSetupData &generic_setup_data() {
 }
 
 inline const loia::String generic_setup_data_string("last.last.last");
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === flatevents ===
 // SPDX-License-Identifier: GPL-3.0-only
@@ -1811,7 +1811,7 @@ inline const loia::String generic_setup_data_string("last.last.last");
 //! key (the renderer's group timestamp) and a per-track emission ordinal shared by notes, cold
 //! events and empty groups, so a stable order by (group, seq) is the legacy map order. Owner thread only
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 struct Span {
     loia::u32 first = 0;
     loia::u32 count = 0;
@@ -2039,7 +2039,7 @@ void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, loia::S
 //! Replaces the track's dynamics with a copy of the layers
 void freeze_dynamics(TrackEvents &track, const DynamicAutomationLayers &dynamics, FreezeProgress &progress);
 
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === articulationstringutils ===
 /*
@@ -2064,7 +2064,7 @@ void freeze_dynamics(TrackEvents &track, const DynamicAutomationLayers &dynamics
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 inline const loia::HashMap<ArticulationFamily, loia::StrView> articulation_family_names = [] {
     using Map = loia::HashMap<ArticulationFamily, loia::StrView>;
     const Map::value_type entries[] = {
@@ -2211,21 +2211,21 @@ inline const loia::HashMap<ArticulationType, loia::StrView> articulation_type_na
 }();
 
 inline ArticulationFamily articulation_family_from_string(loia::StrView str) {
-    return muse::key(::muse::mpe::articulation_family_names, str, ArticulationFamily::UNDEFINED);
+    return engrave::base::key(::engrave::base::mpe::articulation_family_names, str, ArticulationFamily::UNDEFINED);
 }
 
 inline loia::String articulation_family_to_string(const ArticulationFamily family) {
-    return loia::String(muse::value(::muse::mpe::articulation_family_names, family));
+    return loia::String(engrave::base::value(::engrave::base::mpe::articulation_family_names, family));
 }
 
 inline ArticulationType articulation_type_from_string(loia::StrView str) {
-    return muse::key(::muse::mpe::articulation_type_names, str, ArticulationType::UNDEFINED);
+    return engrave::base::key(::engrave::base::mpe::articulation_type_names, str, ArticulationType::UNDEFINED);
 }
 
 inline loia::String articulation_type_to_string(const ArticulationType type) {
-    return loia::String(muse::value(::muse::mpe::articulation_type_names, type));
+    return loia::String(engrave::base::value(::engrave::base::mpe::articulation_type_names, type));
 }
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === articulationprofilesrepository ===
 /*
@@ -2250,30 +2250,30 @@ inline loia::String articulation_type_to_string(const ArticulationType type) {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 struct ArticulationProfilesRepository {
     loia::Optional<ArticulationsProfilePtr> default_profile_override;
 
-    inline explicit ArticulationProfilesRepository(io::NativeFileSystem &file_system) : file_system_(file_system) {}
+    inline explicit ArticulationProfilesRepository(engrave::base::io::NativeFileSystem &file_system) : file_system_(file_system) {}
 
     ArticulationsProfilePtr create_new() const;
     ArticulationsProfilePtr default_profile(const ArticulationFamily family) const;
     ArticulationsProfilePtr load_profile(loia::StrView path) const;
 
 private:
-    inline io::NativeFileSystem *file_system() const { return &file_system_; }
+    inline engrave::base::io::NativeFileSystem *file_system() const { return &file_system_; }
 
     // optional preserves cached load failures (a cached nullopt is still a cache hit).
     mutable loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<loia::usize>(SoundCategory::LAST)> default_profiles_;
 
-    io::NativeFileSystem &file_system_;
+    engrave::base::io::NativeFileSystem &file_system_;
 };
-} // namespace muse::mpe
+} // namespace engrave::base::mpe
 
 // === articulationprofilebundle ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::mpe {
+export namespace engrave::base::mpe {
 // Owner-thread lookup at first use; direct population needs no repository.
 struct ArticulationProfileBundle {
     mutable loia::Array<ArticulationsProfilePtr, static_cast<loia::usize>(SoundCategory::LAST)> profiles;
@@ -2292,4 +2292,4 @@ struct ArticulationProfileBundle {
 private:
     mutable loia::Array<bool, static_cast<loia::usize>(SoundCategory::LAST)> resolved_{};
 };
-} // namespace muse::mpe
+} // namespace engrave::base::mpe

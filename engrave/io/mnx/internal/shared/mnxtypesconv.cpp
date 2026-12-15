@@ -33,9 +33,9 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 namespace {
 const auto articulation_anchor_table = [] {
     using Map = loia::HashMap<model::Orientation, ArticulationAnchor>;
@@ -49,11 +49,11 @@ const auto articulation_anchor_table = [] {
 } // namespace
 
 ArticulationAnchor to_muse_score_articulation_anchor(model::Orientation orient) {
-    return muse::value(::mu::iex::mnxio::articulation_anchor_table, orient, ArticulationAnchor::AUTO);
+    return engrave::base::value(::engrave::io::mnx::articulation_anchor_table, orient, ArticulationAnchor::AUTO);
 }
 
 model::Orientation to_mnx_orientation(ArticulationAnchor anchor) {
-    return muse::key(::mu::iex::mnxio::articulation_anchor_table, anchor, model::Orientation::AUTO);
+    return engrave::base::key(::engrave::io::mnx::articulation_anchor_table, anchor, model::Orientation::AUTO);
 }
 
 model::Orientation to_mnx_orientation(PlacementV placement) {
@@ -83,11 +83,11 @@ const auto bar_line_type_table = [] {
 } // namespace
 
 BarLineType to_muse_score_bar_line_type(model::BarlineType blt) {
-    return muse::value(::mu::iex::mnxio::bar_line_type_table, blt, BarLineType::NORMAL);
+    return engrave::base::value(::engrave::io::mnx::bar_line_type_table, blt, BarLineType::NORMAL);
 }
 
 model::BarlineType to_mnx_bar_line_type(BarLineType blt) {
-    return muse::key(::mu::iex::mnxio::bar_line_type_table, blt, model::BarlineType::REGULAR);
+    return engrave::base::key(::engrave::io::mnx::bar_line_type_table, blt, model::BarlineType::REGULAR);
 }
 
 loia::Optional<model::TimeSignatureDisplay> to_mnx_time_signature_display(TimeSigType type) {
@@ -127,7 +127,7 @@ loia::Optional<model::TimeSignatureUnit> to_mnx_time_signature_unit(int denomina
         };
         return Map::from_span(entries);
     }();
-    return muse::value(units, denominator, loia::nullopt);
+    return engrave::base::value(units, denominator, loia::nullopt);
 }
 
 loia::Optional<model::Clef> to_mnx_clef(ClefType clef_type) {
@@ -235,19 +235,19 @@ loia::Optional<model::Pitch> to_mnx_pitch(const Note *note) {
     // Use concert MIDI pitch as the base for octave computation.
     // (Applying instrument->transpose() here tends to double-count transposition.)
     const int base_pitch = note->pitch();
-    int octave = (base_pitch - alter) / ::mu::engraving::pitch_delta_octave - 1;
+    int octave = (base_pitch - alter) / ::engrave::score::pitch_delta_octave - 1;
 
     // Correct for ottava lines: ppitch - pitch in semitones.
     // Convert to octave units, clamp to [-3, +3] (8va/15ma/22ma).
     const int pitch_delta = note->ppitch() - note->pitch();
-    if ((pitch_delta % ::mu::engraving::pitch_delta_octave) == 0) {
-        int octave_shift = pitch_delta / ::mu::engraving::pitch_delta_octave;
+    if ((pitch_delta % ::engrave::score::pitch_delta_octave) == 0) {
+        int octave_shift = pitch_delta / ::engrave::score::pitch_delta_octave;
         octave_shift = loia::clamp(octave_shift, -3, 3);
         octave += octave_shift;
     } else {
         LOGW() << "Ignored non-octave playback displacement when computing MNX pitch: "
                << "tick=" << tick.ticks() << ", pitch=" << note->pitch() << ", ppitch=" << note->ppitch() << ", delta=" << pitch_delta
-               << " (not a multiple of " << ::mu::engraving::pitch_delta_octave << " semitones).";
+               << " (not a multiple of " << ::engrave::score::pitch_delta_octave << " semitones).";
     }
 
     model::Pitch pitch;
@@ -269,7 +269,7 @@ BeamMode to_muse_score_beam_mode(int lowest_beam_start) {
         };
         return Map::from_span(entries);
     }();
-    return muse::value(beam_mode_table, lowest_beam_start, BeamMode::MID);
+    return engrave::base::value(beam_mode_table, lowest_beam_start, BeamMode::MID);
 }
 
 namespace {
@@ -285,11 +285,11 @@ const auto layout_symbol_table = [] {
 } // namespace
 
 BracketType to_muse_score_bracket_type(model::StaffSymbol lys) {
-    return muse::value(::mu::iex::mnxio::layout_symbol_table, lys, BracketType::NO_BRACKET);
+    return engrave::base::value(::engrave::io::mnx::layout_symbol_table, lys, BracketType::NO_BRACKET);
 }
 
 model::StaffSymbol to_mnx_layout_symbol(BracketType bracket_type) {
-    return muse::key(::mu::iex::mnxio::layout_symbol_table, bracket_type, model::StaffSymbol::NO_SYMBOL);
+    return engrave::base::key(::engrave::io::mnx::layout_symbol_table, bracket_type, model::StaffSymbol::NO_SYMBOL);
 }
 
 namespace {
@@ -307,11 +307,12 @@ const auto breath_mark_table = [] {
 } // namespace
 
 SymId to_muse_score_breath_mark_sym(const loia::Optional<loia::String> &br_sym) {
-    return muse::value(::mu::iex::mnxio::breath_mark_table, br_sym ? br_sym->view() : loia::StrView("comma"), SymId::BREATH_MARK_COMMA);
+    return engrave::base::value(::engrave::io::mnx::breath_mark_table, br_sym ? br_sym->view() : loia::StrView("comma"),
+                                SymId::BREATH_MARK_COMMA);
 }
 
 loia::Optional<loia::String> to_mnx_breath_mark_sym(SymId sym) {
-    return muse::key(::mu::iex::mnxio::breath_mark_table, sym, loia::Optional<loia::String>{});
+    return engrave::base::key(::engrave::io::mnx::breath_mark_table, sym, loia::Optional<loia::String>{});
 }
 
 MnxDynamicMapping to_mnx_dynamic_type(DynamicType type) {
@@ -459,7 +460,7 @@ loia::Optional<MnxDynamicMapping> to_mnx_dynamic_from_letters(loia::StrView dyna
     return mapping;
 }
 
-loia::Optional<MnxDynamicMapping> to_mnx_dynamic_from_sym_ids(loia::Span<const engraving::SymId> sym_ids) {
+loia::Optional<MnxDynamicMapping> to_mnx_dynamic_from_sym_ids(loia::Span<const engrave::score::SymId> sym_ids) {
     if (sym_ids.empty()) {
         return loia::nullopt;
     }
@@ -514,7 +515,7 @@ loia::Vec<loia::String> to_muse_score_dynamic_glyph_names(model::DynamicValue va
 
     loia::Vec<loia::String> result;
     for (const char ch : model::enum_name(value)) {
-        const loia::String glyph_name = muse::value(glyph_names, ch, loia::String{});
+        const loia::String glyph_name = engrave::base::value(glyph_names, ch, loia::String{});
         IF_ASSERT_FAILED(!glyph_name.empty()) { continue; }
         result.push_back(glyph_name);
     }
@@ -555,18 +556,18 @@ const auto dura_type_table = [] {
 } // namespace
 
 DurationType to_muse_score_duration_type(model::NoteValueBase nvb) {
-    return muse::value(::mu::iex::mnxio::dura_type_table, nvb, DurationType::V_INVALID);
+    return engrave::base::value(::engrave::io::mnx::dura_type_table, nvb, DurationType::V_INVALID);
 }
 
 TDuration to_muse_score_duration(const model::NoteValue &nv) {
-    if (nv.dots_or_default() > ::mu::engraving::max_dots) {
+    if (nv.dots_or_default() > ::engrave::score::max_dots) {
         return TDuration(); // invalid
     }
     return TDuration(DurationTypeWithDots(to_muse_score_duration_type(nv.base), nv.dots_or_default()));
 }
 
 loia::Optional<model::NoteValue> to_mnx_note_value(const TDuration &duration) {
-    const auto base = muse::key(::mu::iex::mnxio::dura_type_table, duration.type(), loia::Optional<model::NoteValueBase>{});
+    const auto base = engrave::base::key(::engrave::io::mnx::dura_type_table, duration.type(), loia::Optional<model::NoteValueBase>{});
     if (!base) {
         return loia::nullopt;
     }
@@ -595,7 +596,7 @@ const auto sym_id_to_fermata_sym = [] {
 } // namespace
 
 SymId to_muse_score_fermata_sym_id(const model::FermataSymbol fermata_symbol) {
-    return muse::value(::mu::iex::mnxio::sym_id_to_fermata_sym, fermata_symbol, SymId::FERMATA_ABOVE);
+    return engrave::base::value(::engrave::io::mnx::sym_id_to_fermata_sym, fermata_symbol, SymId::FERMATA_ABOVE);
 }
 
 namespace {
@@ -612,7 +613,7 @@ const auto fermata_dura_table = [] {
 } // namespace
 
 model::FermataDuration to_mnx_fermata_duration(FermataType fermata_type) {
-    return muse::value(::mu::iex::mnxio::fermata_dura_table, fermata_type, model::FermataDuration::AUTO);
+    return engrave::base::value(::engrave::io::mnx::fermata_dura_table, fermata_type, model::FermataDuration::AUTO);
 }
 
 namespace {
@@ -646,7 +647,7 @@ const auto fermata_sym_to_sym_id = [] {
 } // namespace
 
 model::FermataSymbol to_mnx_fermata_symbol(SymId sym) {
-    return muse::value(::mu::iex::mnxio::fermata_sym_to_sym_id, sym, model::FermataSymbol::NORMAL);
+    return engrave::base::value(::engrave::io::mnx::fermata_sym_to_sym_id, sym, model::FermataSymbol::NORMAL);
 }
 
 /// @todo Grow these translations as MNX grows its jump types.
@@ -680,11 +681,11 @@ const auto line_type_table = [] {
 } // namespace
 
 LyricsSyllabic to_muse_score_lyrics_syllabic(model::EventLyricLineType llt) {
-    return muse::value(::mu::iex::mnxio::line_type_table, llt, LyricsSyllabic::SINGLE);
+    return engrave::base::value(::engrave::io::mnx::line_type_table, llt, LyricsSyllabic::SINGLE);
 }
 
 model::EventLyricLineType to_mnx_lyric_line_type(LyricsSyllabic ls) {
-    return muse::key(::mu::iex::mnxio::line_type_table, ls, model::EventLyricLineType::WHOLE);
+    return engrave::base::key(::engrave::io::mnx::line_type_table, ls, model::EventLyricLineType::WHOLE);
 }
 
 namespace {
@@ -703,11 +704,11 @@ const auto ottava_type_table = [] {
 } // namespace
 
 OttavaType to_muse_score_ottava_type(model::OttavaAmount ottava_amount) {
-    return muse::value(::mu::iex::mnxio::ottava_type_table, ottava_amount, OttavaType::OTTAVA_8VA);
+    return engrave::base::value(::engrave::io::mnx::ottava_type_table, ottava_amount, OttavaType::OTTAVA_8VA);
 }
 
 loia::Optional<model::OttavaAmount> to_mnx_ottava_amount(OttavaType ottava_type) {
-    return muse::key(::mu::iex::mnxio::ottava_type_table, ottava_type, loia::Optional<model::OttavaAmount>{});
+    return engrave::base::key(::engrave::io::mnx::ottava_type_table, ottava_type, loia::Optional<model::OttavaAmount>{});
 }
 
 // As written, unreduced (mnxdom kept 2/8 as 2/8).
@@ -729,11 +730,11 @@ const auto tremolo_type_table = [] {
 } // namespace
 
 TremoloType to_muse_score_tremolo_type(int number_of_beams) {
-    return muse::value(::mu::iex::mnxio::tremolo_type_table, number_of_beams, TremoloType::INVALID_TREMOLO);
+    return engrave::base::value(::engrave::io::mnx::tremolo_type_table, number_of_beams, TremoloType::INVALID_TREMOLO);
 }
 
 loia::Optional<int> to_mnx_tremolo_marks(TremoloType tt) {
-    return muse::key(::mu::iex::mnxio::tremolo_type_table, tt, loia::Optional<int>{});
+    return engrave::base::key(::engrave::io::mnx::tremolo_type_table, tt, loia::Optional<int>{});
 }
 
 namespace {
@@ -749,11 +750,11 @@ const auto slur_style_table = [] {
 } // namespace
 
 SlurStyleType to_muse_score_slur_style_type(model::LineType line_type) {
-    return muse::value(::mu::iex::mnxio::slur_style_table, line_type, SlurStyleType::SOLID);
+    return engrave::base::value(::engrave::io::mnx::slur_style_table, line_type, SlurStyleType::SOLID);
 }
 
 model::LineType to_mnx_slur_line_type(SlurStyleType sst) {
-    return muse::key(::mu::iex::mnxio::slur_style_table, sst, model::LineType::SOLID);
+    return engrave::base::key(::engrave::io::mnx::slur_style_table, sst, model::LineType::SOLID);
 }
 
 namespace {
@@ -769,11 +770,11 @@ const auto tuplet_bracket_type_table = [] {
 } // namespace
 
 TupletBracketType to_muse_score_tuplet_bracket_type(model::YesNoAuto bracket_option) {
-    return muse::value(::mu::iex::mnxio::tuplet_bracket_type_table, bracket_option, TupletBracketType::AUTO_BRACKET);
+    return engrave::base::value(::engrave::io::mnx::tuplet_bracket_type_table, bracket_option, TupletBracketType::AUTO_BRACKET);
 }
 
 model::YesNoAuto to_mnx_tuplet_bracket_type(TupletBracketType bracket_option) {
-    return muse::key(::mu::iex::mnxio::tuplet_bracket_type_table, bracket_option, model::YesNoAuto::AUTO);
+    return engrave::base::key(::engrave::io::mnx::tuplet_bracket_type_table, bracket_option, model::YesNoAuto::AUTO);
 }
 
 namespace {
@@ -789,18 +790,18 @@ const auto tuplet_number_type_table = [] {
 } // namespace
 
 TupletNumberType to_muse_score_tuplet_number_type(model::TupletDisplaySetting number_style) {
-    return muse::value(::mu::iex::mnxio::tuplet_number_type_table, number_style, TupletNumberType::SHOW_NUMBER);
+    return engrave::base::value(::engrave::io::mnx::tuplet_number_type_table, number_style, TupletNumberType::SHOW_NUMBER);
 }
 
 model::TupletDisplaySetting to_mnx_tuplet_number_type(TupletNumberType number_style) {
-    return muse::key(::mu::iex::mnxio::tuplet_number_type_table, number_style, model::TupletDisplaySetting::INNER);
+    return engrave::base::key(::engrave::io::mnx::tuplet_number_type_table, number_style, model::TupletDisplaySetting::INNER);
 }
 
 NoteVal to_muse_score_note_val(const model::SpelledPitch &pitch, Key key, int octave_shift) {
     int step = model::step_index(pitch.step);
     int alteration = pitch.alter;
     NoteVal nval;
-    nval.pitch = 60 /*middle C*/ + (octave_shift + pitch.octave - 4) * ::mu::engraving::pitch_delta_octave + step2pitch(step) + alteration;
+    nval.pitch = 60 /*middle C*/ + (octave_shift + pitch.octave - 4) * ::engrave::score::pitch_delta_octave + step2pitch(step) + alteration;
     if (alteration < int(AccidentalVal::MIN) || alteration > int(AccidentalVal::MAX) || !pitch_is_valid(nval.pitch)) {
         nval.pitch = clamp_pitch(nval.pitch);
         nval.tpc1 = pitch2tpc(nval.pitch, key, Prefer::NEAREST);
@@ -950,6 +951,6 @@ NoteType dura_type_to_grace_note_type(DurationType type, bool use_left) {
 // This is a convention used by the MNX import/export layer and is not defined
 // by the MNX specification itself.
 loia::String make_mnx_voice_id_from_track(int mnx_part_staff_num, track_idx_t cur_track_idx) {
-    return loia::format("s{}v{}", mnx_part_staff_num, cur_track_idx % ::mu::engraving::voices + 1);
+    return loia::format("s{}v{}", mnx_part_staff_num, cur_track_idx % ::engrave::score::voices + 1);
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

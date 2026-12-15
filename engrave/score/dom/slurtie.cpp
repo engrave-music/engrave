@@ -31,11 +31,10 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 bool SlurTieSegmentData::autoplace_enabled(const EngravingItem &owner) const {
     return owner.score() && owner.style().style_b(Sid::AUTOPLACE_ENABLED) && autoplace;
 }
@@ -45,7 +44,7 @@ PointF SlurTieSegmentData::page_pos() const {
     if (system) {
         p.rx() += system->page_x();
         const staff_idx_t idx = v_staff_idx();
-        if (idx != muse::nidx && idx < system->staves().size()) {
+        if (idx != engrave::base::nidx && idx < system->staves().size()) {
             p.ry() += system->staff_ypage(idx);
         }
     }
@@ -261,4 +260,4 @@ void SlurTie::reset_impl() {
     reset_property_linked(Pid::SLUR_STYLE_TYPE);
     reset_property_linked(Pid::MASK_SLURTIE);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

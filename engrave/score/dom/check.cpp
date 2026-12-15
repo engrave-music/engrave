@@ -30,11 +30,10 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   checkScore
 //---------------------------------------------------------
@@ -64,7 +63,7 @@ void Score::check_score() {
 
     ChordRest *lcr = 0;
     for (loia::usize staff_idx = 0; staff_idx < staves_.size(); ++staff_idx) {
-        loia::usize track = staff_idx * ::mu::engraving::voices;
+        loia::usize track = staff_idx * ::engrave::score::voices;
         Fraction tick = Fraction(0, 1);
         Staff *st = staff(staff_idx);
         for (Segment *s = first_measure()->first(SegmentType::CHORD_REST); s; s = s->next1(SegmentType::CHORD_REST)) {
@@ -134,7 +133,7 @@ EngravingResult<void> Score::sanity_check_local() {
             return loia::String("Full score");
         }
 
-        return muse::text_ops::arg("Part score: %1", name());
+        return engrave::base::text_ops::arg("Part score: %1", name());
     };
 
     for (Measure *m = first_measure(); m; m = m->next_measure()) {
@@ -143,13 +142,13 @@ EngravingResult<void> Score::sanity_check_local() {
 
         for (loia::usize staff_idx = 0; staff_idx < end_staff; ++staff_idx) {
             Rest *fmrest0 = nullptr; // full measure rest in voice 0
-            Fraction voices[::mu::engraving::voices];
+            Fraction voices[::engrave::score::voices];
 
             m->set_corrupted(staff_idx, false);
 
             for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
-                    EngravingItem *element = s->element(staff_idx * ::mu::engraving::voices + v);
+                for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
+                    EngravingItem *element = s->element(staff_idx * ::engrave::score::voices + v);
                     if (!element) {
                         continue;
                     }
@@ -173,14 +172,15 @@ EngravingResult<void> Score::sanity_check_local() {
             }
 
             if (!repeats_is_valid) {
-                errors.push_back(
-                    muse::text_ops::arg("<b>Corrupted measure</b>: %1, measure %2, staff %3.", excerpt_info(), m_number, staff_idx + 1));
+                errors.push_back(engrave::base::text_ops::arg("<b>Corrupted measure</b>: %1, measure %2, staff %3.", excerpt_info(),
+                                                              m_number, staff_idx + 1));
                 m->set_corrupted(staff_idx, true);
             }
 
             if (voices[0] != m_len) {
-                errors.push_back(muse::text_ops::arg("<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5.",
-                                                     excerpt_info(), m_number, staff_idx + 1, voices[0].to_string(), m_len.to_string()));
+                errors.push_back(
+                    engrave::base::text_ops::arg("<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5.",
+                                                 excerpt_info(), m_number, staff_idx + 1, voices[0].to_string(), m_len.to_string()));
                 m->set_corrupted(staff_idx, true);
                 // try to fix a bad full measure rest
                 if (fmrest0) {
@@ -189,11 +189,11 @@ EngravingResult<void> Score::sanity_check_local() {
                 }
             }
 
-            for (voice_idx_t v = 1; v < ::mu::engraving::voices; ++v) {
+            for (voice_idx_t v = 1; v < ::engrave::score::voices; ++v) {
                 if (voices[v] > m_len) {
-                    errors.push_back(
-                        muse::text_ops::arg("<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6.",
-                                            excerpt_info(), m_number, staff_idx + 1, v + 1, voices[v].to_string(), m_len.to_string()));
+                    errors.push_back(engrave::base::text_ops::arg(
+                        "<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6.", excerpt_info(), m_number,
+                        staff_idx + 1, v + 1, voices[v].to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
                 }
             }
@@ -201,7 +201,7 @@ EngravingResult<void> Score::sanity_check_local() {
             for (Segment *s = m->first(); s; s = s->next()) {
                 const Fraction rtick = s->rtick();
                 if ((rtick.negative() || rtick > m_len) && s->has_annotation_or_element(staff_idx)) {
-                    errors.push_back(muse::text_ops::arg(
+                    errors.push_back(engrave::base::text_ops::arg(
                         "<b>Element outside measure</b>: %1, measure %2, staff %3. Found at: %4. Expected between 0 and %5.",
                         excerpt_info(), m_number, staff_idx + 1, rtick.to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
@@ -217,7 +217,7 @@ EngravingResult<void> Score::sanity_check_local() {
         return {};
     }
 
-    return make_error(Err::FILE_CORRUPTED, muse::text_ops::join(errors, loia::StrView("\n")));
+    return make_error(Err::FILE_CORRUPTED, engrave::base::text_ops::join(errors, loia::StrView("\n")));
 }
 
 //---------------------------------------------------------
@@ -255,8 +255,8 @@ void Measure::check_measure(staff_idx_t staff_idx, bool use_gap_rests) {
         return;
     }
 
-    track_idx_t strack = staff_idx * ::mu::engraving::voices;
-    track_idx_t dtrack = strack + (has_voices(staff_idx) ? ::mu::engraving::voices : 1);
+    track_idx_t strack = staff_idx * ::engrave::score::voices;
+    track_idx_t dtrack = strack + (has_voices(staff_idx) ? ::engrave::score::voices : 1);
     Fraction stretch = score()->staff(staff_idx)->time_stretch(tick());
     Fraction f = ticks() * stretch;
 
@@ -305,4 +305,4 @@ void Measure::check_measure(staff_idx_t staff_idx, bool use_gap_rests) {
         }
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

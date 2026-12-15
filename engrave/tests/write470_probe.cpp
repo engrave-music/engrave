@@ -58,10 +58,11 @@ int main(int argc, char **argv) {
         loia::JsonObject value = loia::JsonObject::sorted();
         value.set("code", warning.code);
         value.set("message", warning.message);
-        if (warning.object) value.set("object", music::sorted_json_obj({{"kind", warning.object->kind}, {"id", warning.object->id}}));
+        if (warning.object)
+            value.set("object", engrave::runtime::sorted_json_obj({{"kind", warning.object->kind}, {"id", warning.object->id}}));
         json.push_back(loia::move(value));
     }
-    loia::println("{}", music::dump_json(music::Json(loia::move(json))));
+    loia::println("{}", engrave::runtime::dump_json(engrave::runtime::Json(loia::move(json))));
     if (!result) {
         loia::eprintln("{}: {}", engrave::to_string(result.error().code), result.error().message);
         return 2;

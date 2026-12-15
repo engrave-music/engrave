@@ -33,7 +33,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 //---------------------------------------------------------
 //   TieJumpPoint
@@ -43,7 +43,7 @@ TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note
     : note_(note ? NoteId{note->dom_id()} : NoteId{}), score_(note ? note->score() : nullptr), active_(active),
       following_note_(following_note) {
     LOIA_DEBUG_ASSERT(!note || !note->dom_id().is_null());
-    id_ = "jumpPoint" + muse::text_ops::number(idx);
+    id_ = "jumpPoint" + engrave::base::text_ops::number(idx);
     if (active && note && note->tie_back()) {
         note->tie_back()->set_jump_point(this);
     }
@@ -74,7 +74,7 @@ void TieJumpPoint::change_active(bool v) {
 //---------------------------------------------------------
 
 TieJumpPointList::~TieJumpPointList() {
-    muse::delete_all(jump_points_);
+    engrave::base::delete_all(jump_points_);
     jump_points_.clear();
 }
 
@@ -91,7 +91,7 @@ void TieJumpPointList::clear() {
         }
         end_tie->set_jump_point(nullptr);
     }
-    muse::delete_all(jump_points_);
+    engrave::base::delete_all(jump_points_);
     jump_points_.clear();
 }
 

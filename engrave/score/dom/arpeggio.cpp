@@ -43,8 +43,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 Arpeggio::Arpeggio(DummyParentOr<Chord> parent, ElementType type) : EngravingItem(type, parent, ElementFlag::NOTHING) {
     arpeggio_type_ = ArpeggioType::NORMAL;
@@ -230,7 +229,7 @@ void Arpeggio::reset_impl() {
     EngravingItem::reset_impl();
 }
 
-bool Arpeggio::cross_staff() const { return (track() + span() - 1) / ::mu::engraving::voices != v_staff_idx(); }
+bool Arpeggio::cross_staff() const { return (track() + span() - 1) / ::engrave::score::voices != v_staff_idx(); }
 
 staff_idx_t Arpeggio::v_staff_idx_impl() const { return chord() ? chord()->v_staff_idx() : EngravingItem::v_staff_idx_impl(); }
 
@@ -238,7 +237,7 @@ staff_idx_t Arpeggio::v_staff_idx_impl() const { return chord() ? chord()->v_sta
 //   getProperty
 //---------------------------------------------------------
 
-engraving::PropertyValue Arpeggio::get_property_impl(Pid property_id) const {
+engrave::score::PropertyValue Arpeggio::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ARPEGGIO_TYPE: return int(arpeggio_type_);
         case Pid::TIME_STRETCH: return stretch();
@@ -255,7 +254,7 @@ engraving::PropertyValue Arpeggio::get_property_impl(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Arpeggio::set_property_impl(Pid property_id, const engraving::PropertyValue &val) {
+bool Arpeggio::set_property_impl(Pid property_id, const engrave::score::PropertyValue &val) {
     switch (property_id) {
         case Pid::ARPEGGIO_TYPE: set_arpeggio_type(ArpeggioType(val.to_int())); break;
         case Pid::TIME_STRETCH: set_stretch(val.to_double()); break;
@@ -277,7 +276,7 @@ bool Arpeggio::set_property_impl(Pid property_id, const engraving::PropertyValue
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Arpeggio::property_default_impl(Pid property_id) const {
+engrave::score::PropertyValue Arpeggio::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ARP_USER_LEN1: return 0.0;
         case Pid::ARP_USER_LEN2: return 0.0;

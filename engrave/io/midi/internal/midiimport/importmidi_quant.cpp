@@ -36,9 +36,9 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace Quantize {
+namespace engrave::io::midi { namespace Quantize {
 ReducedFraction quant_value_to_fraction(MidiOperations::QuantValue quant_value) {
     const auto division = ReducedFraction::from_ticks(Constants::division);
     ReducedFraction fraction;
@@ -1265,4 +1265,4 @@ void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTup
 
     remove_useless_tuplet_references(chords, tuplets);
 }
-}} // namespace mu::iex::midi::Quantize
+}} // namespace engrave::io::midi::Quantize

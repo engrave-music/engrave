@@ -32,9 +32,9 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 
 Articulation *MnxImporter::add_articulation(ChordRest *cr, model::Orientation orient, SymId sym_id, const char *name) {
     if (!cr->is_chord()) {
@@ -163,7 +163,7 @@ void MnxImporter::import_tremolo(const model::TremoloSingle &tremolo, ChordRest 
     cr->add(tremolo_mark);
 }
 
-void MnxImporter::import_fermata(const model::Fermata &mnx_fermata, engraving::ChordRest *cr) {
+void MnxImporter::import_fermata(const model::Fermata &mnx_fermata, engrave::score::ChordRest *cr) {
     Segment *seg = cr->segment();
     IF_ASSERT_FAILED(seg) {
         LOGE() << "cr has no segment when importing fermata";
@@ -171,4 +171,4 @@ void MnxImporter::import_fermata(const model::Fermata &mnx_fermata, engraving::C
     }
     add_fermata(seg, mnx_fermata, cr->track());
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

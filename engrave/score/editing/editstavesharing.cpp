@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void EditStaveSharing::disconnect_shared_part(SharedPart *shared_part, Part *origin_part) {
     Score *score = origin_part->score();

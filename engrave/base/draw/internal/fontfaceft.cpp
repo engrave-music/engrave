@@ -38,7 +38,7 @@ import muse.global;
 
 #include "fontfaceutils.inc"
 
-using namespace muse::draw;
+using namespace engrave::base::draw;
 
 static constexpr loia::Array<hb_feature_t, 5> hb_features = {{
     hb::global_feature('k', 'e', 'r', 'n'), // kerning
@@ -73,12 +73,12 @@ static const DummyGlyph &dummy_glyph() {
     return g;
 }
 
-struct muse::draw::GlyphMetrics {
+struct engrave::base::draw::GlyphMetrics {
     FBBox bbox;
     FT_Fixed linear_advance = 0;
 };
 
-struct muse::draw::SymbolMetrics {
+struct engrave::base::draw::SymbolMetrics {
     glyph_idx_t idx = 0;
     FT_BBox bbox;
     FT_Fixed linear_advance = 0;
@@ -90,7 +90,7 @@ struct HeightMetrics {
     f26dot6_t leading = 0;
 };
 
-struct muse::draw::FData {
+struct engrave::base::draw::FData {
     loia::Span<const loia::u8> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
@@ -462,7 +462,8 @@ SymbolMetrics *FontFaceFT::symbol_metrics(glyph_idx_t idx) const {
     return &sm;
 }
 
-loia::Expected<ParsedFontMeta, loia::String> muse::draw::inspect_font_bytes(loia::Span<const loia::u8> bytes, loia::StrView source_path) {
+loia::Expected<ParsedFontMeta, loia::String> engrave::base::draw::inspect_font_bytes(loia::Span<const loia::u8> bytes,
+                                                                                     loia::StrView source_path) {
     struct FreeTypeLibraryGuard {
         FT_Library library = nullptr;
 

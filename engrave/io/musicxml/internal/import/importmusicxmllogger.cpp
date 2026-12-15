@@ -31,17 +31,17 @@ import :common;
 import loia;
 import muse.global;
 
-using namespace muse;
+using namespace engrave::base;
 
-namespace mu::iex::musicxml {
+namespace engrave::io::musicxml {
 //---------------------------------------------------------
 //   xmlLocation
 //---------------------------------------------------------
 
-static loia::String xml_location(const muse::XmlStreamReader *xmlreader) {
+static loia::String xml_location(const engrave::base::XmlStreamReader *xmlreader) {
     loia::String loc;
     if (xmlreader) {
-        loc = muse::text_ops::arg(" at byte offset %1", loia::usize(xmlreader->byte_offset()));
+        loc = engrave::base::text_ops::arg(" at byte offset %1", loia::usize(xmlreader->byte_offset()));
     }
     return loc;
 }
@@ -73,7 +73,7 @@ static void to_xml_log(MusicXmlLogger::Level level, const loia::String &text, co
  Log debug (function) trace.
  */
 
-void MusicXmlLogger::log_debug_trace(const loia::String &trace, const muse::XmlStreamReader *xmlreader) {
+void MusicXmlLogger::log_debug_trace(const loia::String &trace, const engrave::base::XmlStreamReader *xmlreader) {
     if (level_ <= Level::MXML_TRACE) {
         to_xml_log(Level::MXML_TRACE, trace, xmlreader);
     }
@@ -106,4 +106,4 @@ void MusicXmlLogger::log_error(const loia::String &error, const XmlStreamReader 
         to_xml_log(Level::MXML_ERROR, error, xmlreader);
     }
 }
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

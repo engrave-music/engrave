@@ -33,11 +33,10 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
-XmlWriter::XmlWriter(muse::io::IODevice *device) : XmlStreamWriter(device) {}
+namespace engrave::score {
+XmlWriter::XmlWriter(engrave::base::io::IODevice *device) : XmlStreamWriter(device) {}
 
 XmlWriter::~XmlWriter() {}
 
@@ -299,7 +298,7 @@ namespace {
 loia::String sanitize_xml_text(const loia::String &text, bool line_breaks) {
     loia::String s = text;
     // XML readers can strip newlines adjacent to formatting tags.
-    if (line_breaks) muse::text_ops::replace_in_place(s, "\n", "<br/>");
+    if (line_breaks) engrave::base::text_ops::replace_in_place(s, "\n", "<br/>");
     bool has_invalid_ctrl = false;
     for (const auto step : loia::utf8::codepoints(s.view())) {
         if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {
@@ -314,7 +313,7 @@ loia::String sanitize_xml_text(const loia::String &text, bool line_breaks) {
             if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {
                 sanitized += '?';
             } else {
-                muse::text_ops::append_char(sanitized, step.cp);
+                engrave::base::text_ops::append_char(sanitized, step.cp);
             }
         }
         s = loia::move(sanitized);
@@ -326,8 +325,8 @@ loia::String format_element_with_attrs(const loia::String &name, loia::Span<cons
                                        bool round_trip_doubles) {
     if (attrs.empty()) return name;
     loia::Vec<loia::u8> data;
-    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &data);
-    muse::TextStream stream(&buffer);
+    auto buffer = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &data);
+    engrave::base::TextStream stream(&buffer);
     stream.set_round_trip_doubles(round_trip_doubles);
     stream << name;
     for (const XmlWriter::Attribute &a : attrs) {
@@ -343,20 +342,20 @@ loia::String format_element_with_attrs(const loia::String &name, loia::Span<cons
             case 6: stream << loia::u64{loia::get<unsigned long long>(a.second)}; break;
             case 7: stream << loia::get<double>(a.second); break;
             case 8: {
-                const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);
+                const auto escaped = engrave::base::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);
                 if (stream.has_error()) return {};
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
             case 9: {
                 const auto v = loia::get<loia::StrView>(a.second);
-                const auto escaped = muse::XmlStreamWriter::escape_string(v, compact);
+                const auto escaped = engrave::base::XmlStreamWriter::escape_string(v, compact);
                 if (stream.has_error()) return {};
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
             case 10: {
-                const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<loia::String>(a.second).view(), compact);
+                const auto escaped = engrave::base::XmlStreamWriter::escape_string(loia::get<loia::String>(a.second).view(), compact);
                 if (stream.has_error()) return {};
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
@@ -375,7 +374,7 @@ loia::String format_element_with_attrs(const loia::String &name, loia::Span<cons
 void XmlWriter::write_xml(const loia::String &name, const loia::String &text, bool line_breaks) {
     if (has_error()) [[unlikely]]
         return;
-    if (const auto *budget = muse::io::active_write_budget; budget && budget->archive_entry) {
+    if (const auto *budget = engrave::base::io::active_write_budget; budget && budget->archive_entry) {
         element_text_raw(name, text.view(), line_breaks);
         return;
     }
@@ -407,6 +406,6 @@ void XmlWriter::fail(loia::String message) {
     set_error();
 }
 
-loia::String XmlWriter::xml_string(const loia::String &s) { return muse::text_ops::xml_escape(s); }
-} // namespace mu::engraving
+loia::String XmlWriter::xml_string(const loia::String &s) { return engrave::base::text_ops::xml_escape(s); }
+} // namespace engrave::score
 } // extern "C++"

@@ -33,9 +33,9 @@ import :passes;
 import loia;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace Simplify {
+namespace engrave::io::midi { namespace Simplify {
 bool has_complex_beamed_durations(const loia::Vec<loia::Pair<ReducedFraction, TDuration>> &list) {
     for (const auto &d : list) {
         if (d.second == DurationType::V_16TH || d.second == DurationType::V_32ND || d.second == DurationType::V_64TH ||
@@ -276,4 +276,4 @@ void simplify_durations_for_drums(loia::BTreeMultiMap<int, MTrack> &tracks, cons
 void simplify_durations_not_drums(loia::BTreeMultiMap<int, MTrack> &tracks, const TimeSigMap *sigmap) {
     simplify_durations(tracks, sigmap, false);
 }
-}} // namespace mu::iex::midi::Simplify
+}} // namespace engrave::io::midi::Simplify

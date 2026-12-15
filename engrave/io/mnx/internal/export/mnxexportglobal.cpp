@@ -31,9 +31,9 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 namespace {
 struct MeasureNumberState {
     MeasureNumberState() { init(); }
@@ -153,8 +153,8 @@ static void assign_barline(model::MeasureGlobal &mnx_measure, const Measure *mea
             const int span_from = barline->span_from();
             const int span_to = barline->span_to();
             const bool is_short =
-                (span_from == ::mu::engraving::barline_span_shor_t1_from && span_to == ::mu::engraving::barline_span_shor_t1_to) ||
-                (span_from == ::mu::engraving::barline_span_shor_t2_from && span_to == ::mu::engraving::barline_span_shor_t2_to);
+                (span_from == ::engrave::score::barline_span_shor_t1_from && span_to == ::engrave::score::barline_span_shor_t1_to) ||
+                (span_from == ::engrave::score::barline_span_shor_t2_from && span_to == ::engrave::score::barline_span_shor_t2_to);
             if (is_short) {
                 barline_type = model::BarlineType::SHORT;
             } else if (const Staff *staff = barline->staff()) {
@@ -162,15 +162,15 @@ static void assign_barline(model::MeasureGlobal &mnx_measure, const Measure *mea
                 const int lines = staff->lines(tick - Fraction::eps()) - 1;
                 const bool is_one_line = (lines <= 0);
                 if (is_one_line) {
-                    const int tick_from = ::mu::engraving::barline_span_tic_k1_from + ::mu::engraving::barline_span_1_linestaff_from;
-                    const int tick_to = ::mu::engraving::barline_span_1_linestaff_from + 1;
+                    const int tick_from = ::engrave::score::barline_span_tic_k1_from + ::engrave::score::barline_span_1_linestaff_from;
+                    const int tick_to = ::engrave::score::barline_span_1_linestaff_from + 1;
                     if (span_from == tick_from && span_to == tick_to) {
                         barline_type = model::BarlineType::TICK;
                     }
                 } else {
                     const bool is_tick =
-                        (span_from == ::mu::engraving::barline_span_tic_k1_from && span_to == ::mu::engraving::barline_span_tic_k1_to) ||
-                        (span_from == ::mu::engraving::barline_span_tic_k2_from && span_to == ::mu::engraving::barline_span_tic_k2_to);
+                        (span_from == ::engrave::score::barline_span_tic_k1_from && span_to == ::engrave::score::barline_span_tic_k1_to) ||
+                        (span_from == ::engrave::score::barline_span_tic_k2_from && span_to == ::engrave::score::barline_span_tic_k2_to);
                     if (is_tick) {
                         barline_type = model::BarlineType::TICK;
                     }
@@ -327,4 +327,4 @@ void MnxExporter::create_global() {
         ++measure_index;
     }
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

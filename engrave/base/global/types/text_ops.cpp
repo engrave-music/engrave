@@ -8,7 +8,7 @@ module muse.global;
 
 import loia;
 
-namespace muse::text_ops {
+namespace engrave::base::text_ops {
 
 namespace {
 
@@ -470,4 +470,4 @@ loia::String decode_xml_entities(loia::StrView src) noexcept {
     return result;
 }
 
-} // namespace muse::text_ops
+} // namespace engrave::base::text_ops

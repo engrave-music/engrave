@@ -43,9 +43,7 @@ import :lyrics_harmony;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------
 //   setVoicing
 ///   sets the voicing and dirty flag if the passed
@@ -104,7 +102,7 @@ const RealizedHarmony::PitchMap &RealizedHarmony::notes() const {
 const RealizedHarmony::PitchMap RealizedHarmony::generate_notes(int root_tpc, int bass_tpc, bool literal, Voicing voicing,
                                                                 int transpose_offset) const {
     //cut octaves from offset
-    transpose_offset %= ::mu::engraving::pitch_delta_octave;
+    transpose_offset %= ::engrave::score::pitch_delta_octave;
 
     //The octave which to generate the body of the harmony, this is static const for now
     //but may be user controlled in the future
@@ -115,16 +113,16 @@ const RealizedHarmony::PitchMap RealizedHarmony::generate_notes(int root_tpc, in
     //we need to treat this new pitch as a pitch between 0 and 11,
     //so that voicing remains consistent across transposition
     if (root_pitch < 0) {
-        root_pitch = (root_pitch % ::mu::engraving::pitch_delta_octave) + ::mu::engraving::pitch_delta_octave;
+        root_pitch = (root_pitch % ::engrave::score::pitch_delta_octave) + ::engrave::score::pitch_delta_octave;
     } else {
-        root_pitch %= ::mu::engraving::pitch_delta_octave;
+        root_pitch %= ::engrave::score::pitch_delta_octave;
     }
 
     //create root note or bass note in second octave below middle C
     if (bass_tpc != Tpc::TPC_INVALID && voicing != Voicing::ROOT_ONLY) {
-        notes.insert({tpc2pitch(bass_tpc) + transpose_offset + (default_octave - 2) * ::mu::engraving::pitch_delta_octave, bass_tpc});
+        notes.insert({tpc2pitch(bass_tpc) + transpose_offset + (default_octave - 2) * ::engrave::score::pitch_delta_octave, bass_tpc});
     } else {
-        notes.insert({root_pitch + (default_octave - 2) * ::mu::engraving::pitch_delta_octave, root_tpc});
+        notes.insert({root_pitch + (default_octave - 2) * ::engrave::score::pitch_delta_octave, root_tpc});
     }
 
     switch (voicing) {
@@ -138,13 +136,13 @@ const RealizedHarmony::PitchMap RealizedHarmony::generate_notes(int root_tpc, in
             [[fallthrough]];
         case Voicing::CLOSE: //Voices notes in close position in the first octave above middle C
         {
-            notes.insert({root_pitch + default_octave * ::mu::engraving::pitch_delta_octave, root_tpc});
+            notes.insert({root_pitch + default_octave * ::engrave::score::pitch_delta_octave, root_tpc});
             //ensure that notes fall under a specific range
             //for now this range is between 5*12 and 6*12
             PitchMap intervals = get_intervals(root_tpc, literal);
             for (const auto &p : intervals) {
-                notes.insert({(root_pitch + (p.first % 128)) % ::mu::engraving::pitch_delta_octave +
-                                  default_octave * ::mu::engraving::pitch_delta_octave,
+                notes.insert({(root_pitch + (p.first % 128)) % ::engrave::score::pitch_delta_octave +
+                                  default_octave * ::engrave::score::pitch_delta_octave,
                               p.second});
             }
         } break;
@@ -155,9 +153,9 @@ const RealizedHarmony::PitchMap RealizedHarmony::generate_notes(int root_tpc, in
             int counter = 0; //counter to drop the second note
             for (auto it = intervals.rbegin(); it != intervals.rend(); ++it) {
                 if (++counter == 2) {
-                    notes.insert({it->first + (default_octave - 1) * ::mu::engraving::pitch_delta_octave, it->second});
+                    notes.insert({it->first + (default_octave - 1) * ::engrave::score::pitch_delta_octave, it->second});
                 } else {
-                    notes.insert({it->first + default_octave * ::mu::engraving::pitch_delta_octave, it->second});
+                    notes.insert({it->first + default_octave * ::engrave::score::pitch_delta_octave, it->second});
                 }
             }
         } break;
@@ -165,10 +163,10 @@ const RealizedHarmony::PitchMap RealizedHarmony::generate_notes(int root_tpc, in
             //Insert 2 notes in the octave above middle C
             PitchMap intervals = normalize_note_map(get_intervals(root_tpc, literal), root_tpc, root_pitch, 2, true);
             auto it = intervals.begin();
-            notes.insert({it->first + default_octave * ::mu::engraving::pitch_delta_octave, it->second});
+            notes.insert({it->first + default_octave * ::engrave::score::pitch_delta_octave, it->second});
 
             ++it;
-            notes.insert({it->first + default_octave * ::mu::engraving::pitch_delta_octave, it->second});
+            notes.insert({it->first + default_octave * ::engrave::score::pitch_delta_octave, it->second});
         } break;
         case Voicing::FOUR_NOTE:
         case Voicing::SIX_NOTE:
@@ -186,9 +184,9 @@ const RealizedHarmony::PitchMap RealizedHarmony::generate_notes(int root_tpc, in
                 int counter = 0; //how many notes have been added
                 for (auto it = intervals.rbegin(); it != intervals.rend(); ++it) {
                     if (counter % 2) {
-                        notes.insert({it->first + (default_octave - 1) * ::mu::engraving::pitch_delta_octave, it->second});
+                        notes.insert({it->first + (default_octave - 1) * ::engrave::score::pitch_delta_octave, it->second});
                     } else {
-                        notes.insert({it->first + default_octave * ::mu::engraving::pitch_delta_octave, it->second});
+                        notes.insert({it->first + default_octave * ::engrave::score::pitch_delta_octave, it->second});
                     }
                     ++counter;
                 }
@@ -303,7 +301,7 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
 
     const ParsedChord *p = harmony_->parsed_form();
     loia::String quality = p->quality();
-    int ext = muse::text_ops::to_int(p->extension());
+    int ext = engrave::base::text_ops::to_int(p->extension());
     const loia::Vec<loia::String> &mod_list = p->modifier_list();
 
     int omit = 0;      //omit flags for which notes to omit (for notes that are altered
@@ -316,19 +314,19 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
         //find number, split up mods
         bool modded = false;
         for (const auto step : loia::utf8::codepoints(s.view())) {
-            if (muse::text_ops::is_unicode_digit(step.cp)) {
+            if (engrave::base::text_ops::is_unicode_digit(step.cp)) {
                 int alter = 0;
                 loia::usize cutoff = step.pos;
                 loia::String degree_string;
                 for (const auto digit_step : loia::utf8::codepoints(s.view())) {
-                    if (muse::text_ops::is_unicode_digit(digit_step.cp)) {
-                        muse::text_ops::append_char(degree_string, digit_step.cp);
+                    if (engrave::base::text_ops::is_unicode_digit(digit_step.cp)) {
+                        engrave::base::text_ops::append_char(degree_string, digit_step.cp);
                     }
                 }
-                int deg = muse::text_ops::to_int(degree_string);
+                int deg = engrave::base::text_ops::to_int(degree_string);
                 //account for if the flat/sharp is stuck to the end of add
                 if (step.pos > 0) {
-                    const auto prev = muse::text_ops::decode_before(s, step.pos);
+                    const auto prev = engrave::base::text_ops::decode_before(s, step.pos);
                     if (prev.cp == U'#') {
                         cutoff = prev.pos;
                         if (deg == 7) {
@@ -342,7 +340,7 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
                     }
                 }
 
-                loia::StrView ext_type = muse::text_ops::left(s, cutoff);
+                loia::StrView ext_type = engrave::base::text_ops::left(s, cutoff);
                 if (ext_type == "" || ext_type == "major") { //alteration
                     if (deg == 9) {
                         ret.insert({step2pitch_interval(deg, alter) + rank_mult * rank_9_th, tpc_interval(root_tpc, deg, alter)});
@@ -507,10 +505,10 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
         //add PITCH_DELTA_OCTAVE before modulo so that we can ensure arithmetic mod rather than computer mod
         //int keyTpc = int(next->staff()->key(next->tick())) + 14; //tpc of key (ex. F# major would be Tpc::F_S)
         //int keyTpcMinor = keyTpc + 3;
-        int pitch_between =
-            (tpc2pitch(next->root_tpc()) + ::mu::engraving::pitch_delta_octave - tpc2pitch(root_tpc)) % ::mu::engraving::pitch_delta_octave;
-        bool maj7 =
-            q_next == "major" && muse::text_ops::to_int(next->parsed_form()->extension()) >= 7; //whether or not the next chord has major 7
+        int pitch_between = (tpc2pitch(next->root_tpc()) + ::engrave::score::pitch_delta_octave - tpc2pitch(root_tpc)) %
+                            ::engrave::score::pitch_delta_octave;
+        bool maj7 = q_next == "major" &&
+                    engrave::base::text_ops::to_int(next->parsed_form()->extension()) >= 7; //whether or not the next chord has major 7
 
         //commented code: dont add 9 for diminished chords
         if (!(omit & (1 << 9))) { // && !(alt5 && (quality == "minor" || quality == "diminished" || quality == "half-diminished"))) {
@@ -526,7 +524,7 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
             if (quality == "dominant" && pitch_between == 5 && (q_next == "minor" || false)) {
                 //flat 13 for dominant to chord a P4 up
                 //only for minor chords for now
-                muse::remove(ret, fifth);
+                engrave::base::remove(ret, fifth);
                 ret.insert({8 + rank_mult * rank_add, tpc_interval(root_tpc, 13, -1)});
             }
             //major 13 considered, but too dependent on melody and voicing of other chord
@@ -552,7 +550,7 @@ RealizedHarmony::PitchMap RealizedHarmony::normalize_note_map(const PitchMap &in
         if (it == intervals.end()) {
             break;
         }
-        ret.insert({(it->first % 128 + root_pitch) % ::mu::engraving::pitch_delta_octave, it->second}); //128 is RANK_MULT
+        ret.insert({(it->first % 128 + root_pitch) % ::engrave::score::pitch_delta_octave, it->second}); //128 is RANK_MULT
         ++it;
     }
 
@@ -567,7 +565,7 @@ RealizedHarmony::PitchMap RealizedHarmony::normalize_note_map(const PitchMap &in
                 if (it == intervals.end()) {
                     break;
                 }
-                ret.insert({(it->first % 128 + root_pitch) % ::mu::engraving::pitch_delta_octave, it->second});
+                ret.insert({(it->first % 128 + root_pitch) % ::engrave::score::pitch_delta_octave, it->second});
                 ++it;
             }
         }
@@ -595,4 +593,4 @@ void RealizedHarmony::cascade_dirty(bool dirty) {
     }
     dirty_ = dirty;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

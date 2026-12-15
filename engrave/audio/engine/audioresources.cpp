@@ -12,20 +12,20 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::synth;
-using namespace muse::audio::engine;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::synth;
+using namespace engrave::base::audio::engine;
 
 static const AudioResourceVendor fluid_vendor_name = "Fluid";
 
 extern "C" {
 // Owner-thread cooperative hook. Never throws through the C sample loader.
-static int engrave_fluid_cancelled() { return muse::audio::OfflineCancellation::requested() ? 1 : 0; }
+static int engrave_fluid_cancelled() { return engrave::base::audio::OfflineCancellation::requested() ? 1 : 0; }
 
 static int engrave_fluid_vorbis_decode(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
                                        unsigned int *sample_rate) {
-    return muse::audio::codec::decode_vorbis_memory(mem, len, output, channels, sample_rate);
+    return engrave::base::audio::codec::decode_vorbis_memory(mem, len, output, channels, sample_rate);
 }
 } // extern "C"
 
@@ -77,7 +77,7 @@ bool AudioResources::evict_sound_font(loia::StrView path) {
     return true;
 }
 
-AudioResourceMetaList muse::audio::engine::audio_resource_list(const AudioResources &owner) {
+AudioResourceMetaList engrave::base::audio::engine::audio_resource_list(const AudioResources &owner) {
     AudioResourceMetaList result;
     result.reserve(owner.resources.size());
     for (const auto &entry : owner.resources) result.push_back(entry.second.meta);
@@ -86,7 +86,7 @@ AudioResourceMetaList muse::audio::engine::audio_resource_list(const AudioResour
 
 static loia::String make_id(loia::StrView name, int bank, int program) { return loia::format("{}\\{}\\{}", name, bank, program); }
 
-void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
+void engrave::base::audio::engine::refresh_audio_resources(AudioResources &owner) {
 
     owner.resources.clear();
 
@@ -98,10 +98,11 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
 
             AudioResourceMeta choose_automatic_meta;
             choose_automatic_meta.id = id;
-            choose_automatic_meta.type = ::muse::audio::fluid_soundfont_type_name;
+            choose_automatic_meta.type = ::engrave::base::audio::fluid_soundfont_type_name;
             choose_automatic_meta.vendor = ::fluid_vendor_name;
-            choose_automatic_meta.attributes.emplace(::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string);
-            choose_automatic_meta.attributes.emplace(::muse::audio::synth::soundfont_name_attribute, sound_font.name);
+            choose_automatic_meta.attributes.emplace(::engrave::base::audio::playback_setup_data_attribute,
+                                                     engrave::base::mpe::generic_setup_data_string);
+            choose_automatic_meta.attributes.emplace(::engrave::base::audio::synth::soundfont_name_attribute, sound_font.name);
 
             owner.resources.emplace(id,
                                     AudioResources::SoundFontResource{sound_font.path, loia::nullopt, loia::move(choose_automatic_meta)});
@@ -112,13 +113,13 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
 
             AudioResourceMeta meta;
             meta.id = id;
-            meta.type = ::muse::audio::fluid_soundfont_type_name;
+            meta.type = ::engrave::base::audio::fluid_soundfont_type_name;
             meta.vendor = ::fluid_vendor_name;
-            meta.attributes.emplace(::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string);
-            meta.attributes.emplace(::muse::audio::synth::soundfont_name_attribute, sound_font.name);
-            meta.attributes.emplace(::muse::audio::synth::preset_name_attribute, preset.name);
-            meta.attributes.emplace(::muse::audio::synth::preset_bank_attribute, text_ops::number(preset.program.bank));
-            meta.attributes.emplace(::muse::audio::synth::preset_program_attribute, text_ops::number(preset.program.program));
+            meta.attributes.emplace(::engrave::base::audio::playback_setup_data_attribute, engrave::base::mpe::generic_setup_data_string);
+            meta.attributes.emplace(::engrave::base::audio::synth::soundfont_name_attribute, sound_font.name);
+            meta.attributes.emplace(::engrave::base::audio::synth::preset_name_attribute, preset.name);
+            meta.attributes.emplace(::engrave::base::audio::synth::preset_bank_attribute, text_ops::number(preset.program.bank));
+            meta.attributes.emplace(::engrave::base::audio::synth::preset_program_attribute, text_ops::number(preset.program.program));
 
             owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, preset.program, loia::move(meta)});
         }

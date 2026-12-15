@@ -10,7 +10,7 @@ import engrave.engraving.editing;
 import engrave.internal;
 import engrave.test_core;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 using namespace read_test;
 
 namespace {
@@ -660,9 +660,9 @@ engrave::Op runtime_fail_op(loia::usize op_index = 0) {
 }
 
 loia::String native_source_bytes(engrave::Document &doc) {
-    auto exported =
-        music::export_native_score(engrave::DocAccess::context(doc), *engrave::DocAccess::master_score(doc), engrave::Format::MSCX,
-                                   music::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported = engrave::runtime::export_native_score(
+        engrave::DocAccess::context(doc), *engrave::DocAccess::master_score(doc), engrave::Format::MSCX,
+        engrave::runtime::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", (exported ? "" : exported.error().message.c_str()));
     return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
@@ -1246,7 +1246,7 @@ TEST("ScoreCheckpointTest/AtomicRollbackMatchesNamedCheckpointParity") {
     };
 
     const OracleState baseline = capture_oracle(**doc_cp);
-    const loia::String baseline_sem = music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1);
+    const loia::String baseline_sem = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master_of(**doc_cp)), 1);
     REQUIRE(native_source_bytes(**doc_named) == baseline.native_mscx);
 
     engrave::Batch cp_batch = make_multi_op(**doc_cp);
@@ -1257,7 +1257,7 @@ TEST("ScoreCheckpointTest/AtomicRollbackMatchesNamedCheckpointParity") {
     CHECK(cp_res->rejection->op_index == cp_batch.ops.size() - 1);
 
     const OracleState after_cp = capture_oracle(**doc_cp);
-    const loia::String cp_sem = music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1);
+    const loia::String cp_sem = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master_of(**doc_cp)), 1);
     expect_oracle_equal(baseline, after_cp, "AtomicMultiOp");
     CHECK(cp_sem == baseline_sem);
     REQUIRE(master_of(**doc_cp).sanity_check().has_value());
@@ -1270,7 +1270,7 @@ TEST("ScoreCheckpointTest/AtomicRollbackMatchesNamedCheckpointParity") {
     REQUIRE((*doc_named)->restore_checkpoint("pre"));
 
     const OracleState after_named = capture_oracle(**doc_named);
-    const loia::String named_sem = music::dump_json(music::semantic_dump(&master_of(**doc_named)), 1);
+    const loia::String named_sem = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master_of(**doc_named)), 1);
     CHECK(after_cp.native_mscx == after_named.native_mscx);
     CHECK(after_cp.score_mscx == after_named.score_mscx);
     CHECK(cp_sem == named_sem);

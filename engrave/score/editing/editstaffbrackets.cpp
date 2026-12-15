@@ -33,7 +33,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, loia::usize level, BracketType type, loia::usize span) {
     staff_idx_t start_staff_idx = staff->idx();
@@ -159,7 +159,7 @@ void EditStaffBrackets::change_bracket_column(Score *score, staff_idx_t staff_id
         loia::usize new_idx = i + step;
         score->resolve(staff_brackets[old_idx])->set_column(new_idx);
         score->resolve(staff_brackets[new_idx])->set_column(old_idx);
-        muse::swap_items_at(staff_brackets, old_idx, new_idx);
+        engrave::base::swap_items_at(staff_brackets, old_idx, new_idx);
     }
     clean_brackets(score, staff_idx);
 }

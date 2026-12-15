@@ -36,9 +36,9 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiClef {
+namespace engrave::io::midi { namespace MidiClef {
 struct AveragePitch {
     AveragePitch() : sum_pitch_(0), count_(0) {}
 
@@ -106,7 +106,7 @@ static void create_clef(ClefType clef_type, Staff *staff, int tick, bool is_smal
         Segment *seg = m->get_segment(SegmentType::CLEF, Fraction::from_ticks(tick));
         Clef *clef = Factory::create_clef(seg);
         clef->set_clef_type(clef_type);
-        const track_idx_t track = staff->idx() * ::mu::engraving::voices;
+        const track_idx_t track = staff->idx() * ::engrave::score::voices;
         clef->set_track(track);
         clef->set_generated(false);
         clef->mutldata()->set_mag(staff->staff_mag(Fraction::from_ticks(tick)));
@@ -117,7 +117,7 @@ static void create_clef(ClefType clef_type, Staff *staff, int tick, bool is_smal
 
 static AveragePitch find_average_seg_pitch(const Segment *seg, track_idx_t strack) {
     AveragePitch average_pitch;
-    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::engrave::score::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (cr && cr->is_chord()) {
             Chord *chord = to_chord(cr);
@@ -132,7 +132,7 @@ static AveragePitch find_average_seg_pitch(const Segment *seg, track_idx_t strac
 
 static MinMaxPitch find_min_max_seg_pitch(const Segment *seg, track_idx_t strack) {
     MinMaxPitch min_max_pitch;
-    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::engrave::score::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (cr && cr->is_chord()) {
             Chord *chord = to_chord(cr);
@@ -148,9 +148,9 @@ static MinMaxPitch find_min_max_seg_pitch(const Segment *seg, track_idx_t strack
 #ifndef NDEBUG
 
 static bool does_clef_break_tie(const Staff *staff) {
-    const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t strack = staff->idx() * ::engrave::score::voices;
 
-    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::engrave::score::voices; ++voice) {
         bool current_tie = false;
         for (Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
             if (seg->segment_type() == SegmentType::CHORD_REST) {
@@ -215,7 +215,7 @@ int find_pitch_penalty_for_clef(int pitch, int clef_index) {
 static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *seg, track_idx_t strack) {
     ElementType el_type = ElementType::INVALID;
     ReducedFraction new_rest_len(0, 1);
-    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::engrave::score::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (!cr) {
             continue;
@@ -245,7 +245,7 @@ int find_clef_change_penalty(int pos, int clef_index, const loia::Vec<loia::Vec<
     int j = pos;
     ReducedFraction total_rest_len(0, 1);
     int penalty = 0;
-    const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t strack = staff->idx() * ::engrave::score::voices;
     const auto bar_fraction = ReducedFraction(staff->score()->sigmap()->timesig(segment->tick()).timesig());
     const ReducedFraction beat_len = Meter::beat_length(bar_fraction);
 
@@ -408,7 +408,7 @@ void create_clefs(Staff *staff, int index_of_operation, bool is_drum_track) {
         return;
     }
 
-    const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t strack = staff->idx() * ::engrave::score::voices;
     bool main_clef_was_set = false;
     const bool can_change_clef = !has_instrument || has_g_fclefs(track_instr_list[ms_instr_index]);
 
@@ -452,4 +452,4 @@ void create_clefs(Staff *staff, int index_of_operation, bool is_drum_track) {
     LOIA_DEBUG_ASSERT(!does_clef_break_tie(staff));
 #endif
 }
-}} // namespace mu::iex::midi::MidiClef
+}} // namespace engrave::io::midi::MidiClef

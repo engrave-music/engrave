@@ -8,30 +8,30 @@ import engrave.engraving.dom;
 namespace engrave::api {
 namespace {
 
-using mu::engraving::ChordRest;
-using mu::engraving::ElementType;
-using mu::engraving::EngravingItem;
-using mu::engraving::EngravingObject;
-using mu::engraving::Note;
-using mu::engraving::Pid;
-using mu::engraving::Score;
-using mu::engraving::Segment;
-using mu::engraving::SegmentType;
-using mu::engraving::Spanner;
-using mu::engraving::Tie;
-using mu::engraving::Tuplet;
-using mu::engraving::TupletBracketType;
-using mu::engraving::TupletNumberType;
+using engrave::score::ChordRest;
+using engrave::score::ElementType;
+using engrave::score::EngravingItem;
+using engrave::score::EngravingObject;
+using engrave::score::Note;
+using engrave::score::Pid;
+using engrave::score::Score;
+using engrave::score::Segment;
+using engrave::score::SegmentType;
+using engrave::score::Spanner;
+using engrave::score::Tie;
+using engrave::score::Tuplet;
+using engrave::score::TupletBracketType;
+using engrave::score::TupletNumberType;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
-Result<mu::engraving::Measure *> measure_endpoint(const EditContext &context, const Target &target) {
+Result<engrave::score::Measure *> measure_endpoint(const EditContext &context, const Target &target) {
     auto object = context.object(target);
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_measure()) return invalid(loia::format("{}: a measure is required", target.field));
-    return mu::engraving::to_measure(*object);
+    return engrave::score::to_measure(*object);
 }
 
 Result<Note *> gliss_endpoint(const EditContext &context, const Target &target) {
@@ -39,12 +39,12 @@ Result<Note *> gliss_endpoint(const EditContext &context, const Target &target) 
         auto cr = context.chord_rest_at(target);
         if (!cr) return loia::Unexpected(cr.error());
         if (!(*cr)->is_chord()) return rejected("a glissando requires two notes");
-        return selected_note(*mu::engraving::to_chord(*cr), {});
+        return selected_note(*engrave::score::to_chord(*cr), {});
     }
     auto found = context.object(target);
     if (!found) return loia::Unexpected(found.error());
-    if ((*found)->is_note()) return mu::engraving::to_note(*found);
-    if ((*found)->is_chord()) return selected_note(*mu::engraving::to_chord(*found), {});
+    if ((*found)->is_note()) return engrave::score::to_note(*found);
+    if ((*found)->is_chord()) return selected_note(*engrave::score::to_chord(*found), {});
     return rejected("a glissando requires two notes");
 }
 
@@ -89,8 +89,8 @@ void set_line_properties(Spanner &spanner, const loia::Vec<Setting> &props) {
     }
 }
 
-void add_at_ticks(Spanner *spanner, mu::engraving::track_idx_t track, const mu::engraving::Fraction &start,
-                  const mu::engraving::Fraction &end) {
+void add_at_ticks(Spanner *spanner, engrave::score::track_idx_t track, const engrave::score::Fraction &start,
+                  const engrave::score::Fraction &end) {
     spanner->set_track(track);
     spanner->set_track2(track);
     spanner->set_tick(start);
@@ -101,7 +101,7 @@ void add_at_ticks(Spanner *spanner, mu::engraving::track_idx_t track, const mu::
 } // namespace
 
 Result<Step> prepare(EditContext &context, const AddSpanner &op) {
-    const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
+    const ElementType type = engrave::score::TConv::from_xml(op.type, ElementType::INVALID);
     const auto selector = [&](const Ref &ref) {
         return type == ElementType::GLISSANDO && loia::holds_alternative<ElementAt>(ref) ? Selector::NOTE : Selector::POSITION;
     };
@@ -111,7 +111,7 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
     if (!end) return loia::Unexpected(end.error());
     if (type != ElementType::SLUR && type != ElementType::GLISSANDO && !segment_line(type))
         return invalid(loia::format("'{}' is not an addable spanner type", op.type));
-    auto props = settings(op.props, mu::engraving::TConv::to_xml(type));
+    auto props = settings(op.props, engrave::score::TConv::to_xml(type));
     if (!props) return loia::Unexpected(props.error());
     return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         Spanner *spanner = nullptr;
@@ -122,7 +122,7 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
             if (!last) return loia::Unexpected(last.error());
             if ((*first)->score() != (*last)->score() || (*first)->tick() >= (*last)->tick())
                 return rejected("glissando notes must occur in order in one score");
-            auto *line = mu::engraving::Factory::create_glissando(*first);
+            auto *line = engrave::score::Factory::create_glissando(*first);
             line->set_note_span(*first, *last);
             // Glissando type is local once attached. Initialize it before copying
             // to the linked notes, then apply the remaining overrides normally.
@@ -150,12 +150,12 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
             const auto from = first->segment->tick();
             const auto to = last->segment->tick();
             if (to <= from) return rejected("end: the end onset must follow the start");
-            EngravingItem *created = mu::engraving::Factory::create_item(type, score->dummy());
+            EngravingItem *created = engrave::score::Factory::create_item(type, score->dummy());
             auto guard = loia::make_defer([created] { delete created; });
-            if (!created || !created->is_spanner() || mu::engraving::to_spanner(created)->anchor() != Spanner::Anchor::SEGMENT)
+            if (!created || !created->is_spanner() || engrave::score::to_spanner(created)->anchor() != Spanner::Anchor::SEGMENT)
                 return invalid("the spanner must be anchored to segments");
             guard.dismiss();
-            spanner = mu::engraving::to_spanner(created);
+            spanner = engrave::score::to_spanner(created);
             // The end operand supplies only a tick. Linked copies use the track delta in their own score.
             add_at_ticks(spanner, first->track, from, to);
         }
@@ -171,9 +171,9 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
     auto end = context.target(op.end.measure, "end", Selector::MEASURE);
     if (!end) return loia::Unexpected(end.error());
     if (end->object && !end->object->is_measure()) return invalid("end: a measure is required");
-    const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
+    const ElementType type = engrave::score::TConv::from_xml(op.type, ElementType::INVALID);
     if (!segment_line(type)) return invalid(loia::format("'{}' is not an addable segment spanner type", op.type));
-    auto props = settings(op.props, mu::engraving::TConv::to_xml(type));
+    auto props = settings(op.props, engrave::score::TConv::to_xml(type));
     if (!props) return loia::Unexpected(props.error());
     return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         auto first = line_endpoint(context, start);
@@ -186,13 +186,13 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
         const auto to = (*measure)->end_tick();
         if (to <= from) return invalid("end: the barline must follow the start of the spanner");
 
-        EngravingItem *item = mu::engraving::Factory::create_item(type, score->dummy());
+        EngravingItem *item = engrave::score::Factory::create_item(type, score->dummy());
         auto guard = loia::make_defer([item] { delete item; });
-        if (!item || !item->is_spanner() || mu::engraving::to_spanner(item)->anchor() != Spanner::Anchor::SEGMENT) {
+        if (!item || !item->is_spanner() || engrave::score::to_spanner(item)->anchor() != Spanner::Anchor::SEGMENT) {
             return invalid("a bar-end spanner must be anchored to segments");
         }
         guard.dismiss();
-        auto *spanner = mu::engraving::to_spanner(item);
+        auto *spanner = engrave::score::to_spanner(item);
         add_at_ticks(spanner, first->track, from, to);
         set_line_properties(*spanner, props);
         context.created(spanner);
@@ -237,10 +237,10 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
                 return invalid("a volta cannot cross a repeat barline");
             if (measure == *end) break;
         }
-        auto *volta = mu::engraving::Factory::create_volta(score->dummy());
+        auto *volta = engrave::score::Factory::create_volta(score->dummy());
         volta->set_endings(endings);
-        volta->set_text(muse::text_ops::from_utf8(text));
-        volta->set_volta_type(closed ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN);
+        volta->set_text(engrave::base::text_ops::from_utf8(text));
+        volta->set_volta_type(closed ? engrave::score::Volta::Type::CLOSED : engrave::score::Volta::Type::OPEN);
         add_at_ticks(volta, 0, (*start)->tick(), (*end)->end_tick());
         score->invalidate_repeat_list();
         context.created(volta);
@@ -261,13 +261,13 @@ Result<Step> prepare(EditContext &context, const AddTie &op) {
         auto object = context.object(target);
         if (!object) return loia::Unexpected(object.error());
         if (!(*object)->is_note()) return invalid(loia::format("{} is not a note", (*object)->type_name()));
-        Note *note = mu::engraving::to_note(*object);
+        Note *note = engrave::score::to_note(*object);
         Note *end = nullptr;
         if (end_target) {
             auto destination = context.object(*end_target);
             if (!destination) return loia::Unexpected(destination.error());
             if (!(*destination)->is_note()) return invalid("the tie destination must be a note");
-            end = mu::engraving::to_note(*destination);
+            end = engrave::score::to_note(*destination);
             const auto matches = [note](const Note *other) {
                 return other && other->score() == note->score() && other->track() == note->track() && other->pitch() == note->pitch() &&
                        other->chord() && !other->chord()->is_grace();
@@ -286,13 +286,13 @@ Result<Step> prepare(EditContext &context, const AddTie &op) {
         if (note->tie_for()) return rejected("the note already has a tie");
         Score *score = note->score();
         score->master_score()->update_repeat_list(false);
-        if (!end_target) end = mu::engraving::search_tie_note(note);
+        if (!end_target) end = engrave::score::search_tie_note(note);
         if (!end) return rejected("no note of the same pitch follows this one");
         if (end->tie_back()) return rejected("the note to tie to already has a tie");
 
         // What EditTie's createAndAddTie makes of a tie to a note that is free: the
         // engine sets both notes' tie pointers when Score::addElement adds the tie.
-        Tie *tie = mu::engraving::Factory::create_tie(note);
+        Tie *tie = engrave::score::Factory::create_tie(note);
         tie->set_start_note(note);
         tie->set_track(note->track());
         tie->set_tick(note->chord()->segment()->tick());
@@ -317,17 +317,17 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op) {
         auto last_rest = context.chord_rest_at(last);
         if (!last_rest) return loia::Unexpected(last_rest.error());
         Score *score = (*first_rest)->score();
-        const mu::engraving::track_idx_t track = (*first_rest)->track();
+        const engrave::score::track_idx_t track = (*first_rest)->track();
         if ((*last_rest)->score() != score || (*last_rest)->track() != track) {
             return invalid("a tuplet covers the chords and rests of one voice");
         }
-        const mu::engraving::Fraction from = (*first_rest)->tick();
-        const mu::engraving::Fraction to = (*last_rest)->tick();
+        const engrave::score::Fraction from = (*first_rest)->tick();
+        const engrave::score::Fraction to = (*last_rest)->tick();
         if (to < from) return invalid("the range ends before it starts");
 
         // The ticks are collected first: making a tuplet replaces the chord rest it
         // starts with, and its rests are not to be tupleted again.
-        loia::Vec<mu::engraving::Fraction> ticks;
+        loia::Vec<engrave::score::Fraction> ticks;
         for (Segment *segment = (*first_rest)->segment(); segment && segment->tick() <= to;
              segment = segment->next1(SegmentType::CHORD_REST)) {
             const EngravingItem *element = segment->element(track);
@@ -338,24 +338,24 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op) {
         // The tuplet is what the score's style makes of one; Score::addTuplet keeps
         // the number and bracket it is given, and marks them styled when they are the
         // style's.
-        const mu::engraving::Fraction ratio(actual, normal);
-        const TupletNumberType number_type = static_cast<TupletNumberType>(score->style().style_i(mu::engraving::Sid::TUPLET_NUMBER_TYPE));
+        const engrave::score::Fraction ratio(actual, normal);
+        const TupletNumberType number_type = static_cast<TupletNumberType>(score->style().style_i(engrave::score::Sid::TUPLET_NUMBER_TYPE));
         const TupletBracketType bracket_type =
-            static_cast<TupletBracketType>(score->style().style_i(mu::engraving::Sid::TUPLET_BRACKET_TYPE));
-        for (const mu::engraving::Fraction &tick : ticks) {
+            static_cast<TupletBracketType>(score->style().style_i(engrave::score::Sid::TUPLET_BRACKET_TYPE));
+        for (const engrave::score::Fraction &tick : ticks) {
             ChordRest *rest = score->find_cr(tick, track);
             if (!rest) return rejected(loia::format("the chord rest at tick {} went away", tick.to_string()));
             // Score::addTuplet's own ratio check: the base length is the chord rest's
             // reduced duration divided by the normal count.
-            const mu::engraving::Fraction base = rest->ticks().reduced() * mu::engraving::Fraction(1, normal);
-            if ((rest->duration_type() < mu::engraving::TDuration(mu::engraving::DurationType::V_512TH) &&
-                 rest->duration_type() != mu::engraving::TDuration(mu::engraving::DurationType::V_MEASURE)) ||
-                !mu::engraving::TDuration::is_valid(base) || !score->can_add_tuplet(rest, ratio, mu::engraving::TDuration(base))) {
+            const engrave::score::Fraction base = rest->ticks().reduced() * engrave::score::Fraction(1, normal);
+            if ((rest->duration_type() < engrave::score::TDuration(engrave::score::DurationType::V_512TH) &&
+                 rest->duration_type() != engrave::score::TDuration(engrave::score::DurationType::V_MEASURE)) ||
+                !engrave::score::TDuration::is_valid(base) || !score->can_add_tuplet(rest, ratio, engrave::score::TDuration(base))) {
                 return rejected(
                     loia::format("a {}:{} tuplet does not fit the {} at tick {}", actual, normal, rest->type_name(), tick.to_string()));
             }
         }
-        for (const mu::engraving::Fraction &tick : ticks) {
+        for (const engrave::score::Fraction &tick : ticks) {
             ChordRest *rest = score->find_cr(tick, track);
             if (!rest) return rejected("a checked tuplet target disappeared");
             Tuplet *tuplet = score->add_tuplet(rest, ratio, number_type, bracket_type);

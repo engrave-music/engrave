@@ -48,7 +48,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 RangeLock::RangeLock(MeasureBase *start, MeasureBase *end) {
     MeasureBase *s = start->is_measure() && to_measure(start)->is_mm_rest() ? to_measure(start)->mm_rest_first() : start;
     MeasureBase *e = end->is_measure() && to_measure(end)->is_mm_rest() ? to_measure(end)->mm_rest_last() : end;
@@ -233,4 +233,4 @@ void RangeLocks::dump() const {
 }
 
 #endif
-} // namespace mu::engraving
+} // namespace engrave::score

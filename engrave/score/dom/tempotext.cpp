@@ -41,10 +41,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //TODO: textChanged() needs to be called during/after editing
 
 //---------------------------------------------------------
@@ -61,7 +60,7 @@ static const ElementStyle tempo_style =
 
 TempoText::TempoText(DummyParentOr<Segment> parent)
     : TextBase(ElementType::TEMPO_TEXT, parent, TextStyleType::TEMPO, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::tempo_style);
+    init_element_style(&::engrave::score::tempo_style);
     tempo_text_type_ = TempoTextType::NORMAL;
     tempo_ = 2.0; // propertyDefault(P_TEMPO).toDouble();
     follow_text_ = false;
@@ -74,9 +73,9 @@ TempoText::TempoText(DummyParentOr<Segment> parent)
 void TempoText::set_tempo_text_type(TempoTextType ttt) { tempo_text_type_ = ttt; }
 
 static loia::StrView tempo_number(loia::StrView text) {
-    loia::usize size = muse::text_ops::digit_count(text);
+    loia::usize size = engrave::base::text_ops::digit_count(text);
     if (size != 0 && size < text.size() && text[size] == '.') {
-        size += 1 + muse::text_ops::digit_count(text.substr(size + 1));
+        size += 1 + engrave::base::text_ops::digit_count(text.substr(size + 1));
     }
     return text.substr(0, size);
 }
@@ -85,9 +84,9 @@ double TempoText::tempo_bpm() const {
     const loia::String xml = xml_text();
     const auto text = xml.view();
     for (auto eq = text.find('='); eq; eq = text.find('=', *eq + 1)) {
-        const auto number = tempo_number(muse::text_ops::trim_ascii_start(text.substr(*eq + 1)));
+        const auto number = tempo_number(engrave::base::text_ops::trim_ascii_start(text.substr(*eq + 1)));
         if (!number.empty()) {
-            return muse::text_ops::to_double(number);
+            return engrave::base::text_ops::to_double(number);
         }
     }
     return 0;
@@ -115,7 +114,7 @@ struct TempoPattern {
         auto tail = text;
         tail.remove_prefix(glyph.size());
         for (int i = 0; i < duration.dots(); ++i) {
-            tail = muse::text_ops::trim_ascii_start(tail);
+            tail = engrave::base::text_ops::trim_ascii_start(tail);
             if (!tail.starts_with(dot_glyph)) {
                 return 0;
             }
@@ -290,23 +289,23 @@ static loia::String tempo_xml(loia::StrView text) {
 
 loia::String TempoText::readable_text() const {
     auto text = plain_text();
-    for (const auto &note : metronome_notes) muse::text_ops::replace_in_place(text, note.glyph, note.unicode);
-    muse::text_ops::replace_in_place(text, TempoPattern::dot_glyph, ".");
+    for (const auto &note : metronome_notes) engrave::base::text_ops::replace_in_place(text, note.glyph, note.unicode);
+    engrave::base::text_ops::replace_in_place(text, TempoPattern::dot_glyph, ".");
     return text;
 }
 
 void TempoText::update_tempo() {
     loia::String s = plain_text();
     // Imported scores can still contain literal Unicode marks.
-    for (const auto &note : metronome_notes) muse::text_ops::replace_in_place(s, note.unicode, note.glyph);
-    muse::text_ops::replace_in_place(s, ",", ".");
-    muse::text_ops::replace_in_place(s, "<sym>space</sym>", " ");
-    muse::text_ops::replace_in_place(s, "≒", "=");
-    muse::text_ops::replace_in_place(s, "≈", "=");
-    muse::text_ops::replace_in_place(s, "~", "=");
-    muse::text_ops::replace_in_place(s, "ca.", "");
-    muse::text_ops::replace_in_place(s, "c.", "");
-    muse::text_ops::replace_in_place(s, "approx.", "");
+    for (const auto &note : metronome_notes) engrave::base::text_ops::replace_in_place(s, note.unicode, note.glyph);
+    engrave::base::text_ops::replace_in_place(s, ",", ".");
+    engrave::base::text_ops::replace_in_place(s, "<sym>space</sym>", " ");
+    engrave::base::text_ops::replace_in_place(s, "≒", "=");
+    engrave::base::text_ops::replace_in_place(s, "≈", "=");
+    engrave::base::text_ops::replace_in_place(s, "~", "=");
+    engrave::base::text_ops::replace_in_place(s, "ca.", "");
+    engrave::base::text_ops::replace_in_place(s, "c.", "");
+    engrave::base::text_ops::replace_in_place(s, "approx.", "");
     const auto text = s.view();
     const TempoPattern *patterns_begin = tempo_patterns;
     const TempoPattern *patterns_end = tempo_patterns + (sizeof(tempo_patterns) / sizeof(tempo_patterns[0]));
@@ -317,13 +316,13 @@ void TempoText::update_tempo() {
             if (length == 0) {
                 continue;
             }
-            auto right = muse::text_ops::trim_ascii_start(text.substr(*pos + length));
+            auto right = engrave::base::text_ops::trim_ascii_start(text.substr(*pos + length));
             if (right.empty() || right.front() != '=') {
                 continue;
             }
-            right = muse::text_ops::trim_ascii_start(right.substr(1));
+            right = engrave::base::text_ops::trim_ascii_start(right.substr(1));
             if (const auto number = tempo_number(right); !number.empty()) {
-                const BeatsPerSecond tempo(muse::text_ops::to_double(number) * left.factor);
+                const BeatsPerSecond tempo(engrave::base::text_ops::to_double(number) * left.factor);
                 if (is_relative_ || tempo != tempo_) {
                     change_property(Pid::TEMPO, PropertyValue(tempo), property_flags(Pid::TEMPO));
                     relative_ = 1.0;
@@ -411,4 +410,4 @@ PropertyValue TempoText::property_default_impl(Pid id) const {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

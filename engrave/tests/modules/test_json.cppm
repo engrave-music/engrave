@@ -5,7 +5,7 @@ import loia;
 
 // Test-only JSON DOM helpers, text serialization, and checked accessors
 // (abort via loia::panic instead of throwing).
-export namespace music {
+export namespace engrave::runtime {
 // Inline sub-namespace isolates engine-test JSON helpers from host
 // music::host_json helpers at the ABI/ODR level (both alias loia::Json).
 inline namespace engine_json {
@@ -182,4 +182,4 @@ template <class T>
 }
 
 } // namespace engine_json
-} // namespace music
+} // namespace engrave::runtime

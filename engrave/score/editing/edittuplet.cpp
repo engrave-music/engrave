@@ -30,7 +30,7 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, Fraction ratio, TupletNumberType number_type, TupletBracketType bracket_type) {
     if (destination_chord_rest->duration_type() < TDuration(DurationType::V_512TH) &&
@@ -222,4 +222,4 @@ void Score::cmd_delete_tuplet(Tuplet *tuplet, bool replace_with_rest) {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -32,7 +32,7 @@ import :passes;
 
 import loia;
 
-namespace mu::iex::midi { namespace LRHand {
+namespace engrave::io::midi { namespace LRHand {
 bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_program, bool is_drum_track) {
     if (is_drum_track || !MChord::is_grand_staff_program(midi_program)) {
         return false;
@@ -400,4 +400,4 @@ void split_into_left_right_hands(loia::BTreeMultiMap<int, MTrack> &tracks) {
         tracks.emplace(key, loia::move(track));
     }
 }
-}} // namespace mu::iex::midi::LRHand
+}} // namespace engrave::io::midi::LRHand

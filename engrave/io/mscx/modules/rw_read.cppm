@@ -7,16 +7,16 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :xml;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Audio;
 struct AuthoredChildReadState;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving::compat {
+export namespace engrave::score::compat {
 struct TremoloCompat;
-} // namespace mu::engraving::compat
+} // namespace engrave::score::compat
 
-export namespace mu::engraving::read {
+export namespace engrave::score::read {
 struct ConnectorInfoReader;
 
 struct TextStyleMap {
@@ -52,7 +52,7 @@ struct ReadContext {
 
     inline void set_properties_to_skip(const PropertyIdSet &properties_to_skip) { properties_to_skip_ = properties_to_skip; }
 
-    inline bool should_skip_property(Pid pid) const { return muse::contains(properties_to_skip_, pid); }
+    inline bool should_skip_property(Pid pid) const { return engrave::base::contains(properties_to_skip_, pid); }
 
     DummyParent *dummy() const;
 
@@ -398,11 +398,11 @@ private:
 
     static void read(BracketItem *b, XmlReader &xml, ReadContext &ctx);
 };
-} // namespace mu::engraving::read
+} // namespace engrave::score::read
 
 export extern "C++" {
 
-    namespace mu::engraving {
+    namespace engrave::score {
 
     namespace rw {
     struct ReadLinks {
@@ -467,5 +467,5 @@ export extern "C++" {
                                                 rw::ReadInOutData *out = nullptr);
     };
 
-    } // namespace mu::engraving
+    } // namespace engrave::score
 } // extern "C++"

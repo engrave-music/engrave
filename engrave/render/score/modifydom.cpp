@@ -30,7 +30,7 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score::rendering::score;
 
 void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
     const DomAccessor &dom = ctx.dom();
@@ -40,8 +40,8 @@ void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
             continue;
         }
 
-        track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-        track_idx_t end_track = start_track + ::mu::engraving::voices;
+        track_idx_t start_track = staff_idx * ::engrave::score::voices;
+        track_idx_t end_track = start_track + ::engrave::score::voices;
 
         for (const Segment &segment : measure->segments()) {
             if (!segment.is_just_type(SegmentType::CHORD_REST)) {

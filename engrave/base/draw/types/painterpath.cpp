@@ -31,7 +31,7 @@ module muse.draw;
 import loia;
 import muse.global;
 
-namespace muse::draw {
+namespace engrave::base::draw {
 static constexpr double pi = 3.14159265358979323846;
 static constexpr double path_kappa = 0.5522847498;
 
@@ -365,7 +365,7 @@ static void find_ellipse_coords(const RectF &r, double angle, double length, Poi
         }
         double a, b, c, d;
         Bezier::coefficients(t, a, b, c, d);
-        PointF p(a + b + c * ::muse::draw::path_kappa, d + c + b * ::muse::draw::path_kappa);
+        PointF p(a + b + c * ::engrave::base::draw::path_kappa, d + c + b * ::engrave::base::draw::path_kappa);
         // left quadrants
         if (quadrant == 1 || quadrant == 2) {
             p.rx() = -p.x();
@@ -394,10 +394,10 @@ static PointF curves_for_arc(const RectF &rect, double start_angle, double sweep
     double y = rect.y();
     double w = rect.width();
     double w2 = rect.width() / 2;
-    double w2k = w2 * ::muse::draw::path_kappa;
+    double w2k = w2 * ::engrave::base::draw::path_kappa;
     double h = rect.height();
     double h2 = rect.height() / 2;
-    double h2k = h2 * ::muse::draw::path_kappa;
+    double h2k = h2 * ::engrave::base::draw::path_kappa;
     PointF points[16] = {// start point
                          PointF(x + w, y + h2),
                          // 0 -> 270 degrees
@@ -505,20 +505,28 @@ static double angle_for_arc(double angle) {
     double tc = angle / 90;
     // do some iterations of newton's method to approximate cosAngle
     // finds the zero of the function b.pointAt(tc).x() - cosAngle
-    tc -= ((((2 - 3 * ::muse::draw::path_kappa) * tc + 3 * (::muse::draw::path_kappa - 1)) * tc) * tc + 1 - cos_angle) // value
-          / (((6 - 9 * ::muse::draw::path_kappa) * tc + 6 * (::muse::draw::path_kappa - 1)) * tc);                     // derivative
-    tc -= ((((2 - 3 * ::muse::draw::path_kappa) * tc + 3 * (::muse::draw::path_kappa - 1)) * tc) * tc + 1 - cos_angle) // value
-          / (((6 - 9 * ::muse::draw::path_kappa) * tc + 6 * (::muse::draw::path_kappa - 1)) * tc);                     // derivative
+    tc -= ((((2 - 3 * ::engrave::base::draw::path_kappa) * tc + 3 * (::engrave::base::draw::path_kappa - 1)) * tc) * tc + 1 -
+           cos_angle)                                                                                                // value
+          / (((6 - 9 * ::engrave::base::draw::path_kappa) * tc + 6 * (::engrave::base::draw::path_kappa - 1)) * tc); // derivative
+    tc -= ((((2 - 3 * ::engrave::base::draw::path_kappa) * tc + 3 * (::engrave::base::draw::path_kappa - 1)) * tc) * tc + 1 -
+           cos_angle)                                                                                                // value
+          / (((6 - 9 * ::engrave::base::draw::path_kappa) * tc + 6 * (::engrave::base::draw::path_kappa - 1)) * tc); // derivative
     // initial guess
     double ts = tc;
     // do some iterations of newton's method to approximate sinAngle
     // finds the zero of the function b.pointAt(tc).y() - sinAngle
-    ts -= ((((3 * ::muse::draw::path_kappa - 2) * ts - 6 * ::muse::draw::path_kappa + 3) * ts + 3 * ::muse::draw::path_kappa) * ts -
+    ts -= ((((3 * ::engrave::base::draw::path_kappa - 2) * ts - 6 * ::engrave::base::draw::path_kappa + 3) * ts +
+            3 * ::engrave::base::draw::path_kappa) *
+               ts -
            sin_angle) /
-          (((9 * ::muse::draw::path_kappa - 6) * ts + 12 * ::muse::draw::path_kappa - 6) * ts + 3 * ::muse::draw::path_kappa);
-    ts -= ((((3 * ::muse::draw::path_kappa - 2) * ts - 6 * ::muse::draw::path_kappa + 3) * ts + 3 * ::muse::draw::path_kappa) * ts -
+          (((9 * ::engrave::base::draw::path_kappa - 6) * ts + 12 * ::engrave::base::draw::path_kappa - 6) * ts +
+           3 * ::engrave::base::draw::path_kappa);
+    ts -= ((((3 * ::engrave::base::draw::path_kappa - 2) * ts - 6 * ::engrave::base::draw::path_kappa + 3) * ts +
+            3 * ::engrave::base::draw::path_kappa) *
+               ts -
            sin_angle) /
-          (((9 * ::muse::draw::path_kappa - 6) * ts + 12 * ::muse::draw::path_kappa - 6) * ts + 3 * ::muse::draw::path_kappa);
+          (((9 * ::engrave::base::draw::path_kappa - 6) * ts + 12 * ::engrave::base::draw::path_kappa - 6) * ts +
+           3 * ::engrave::base::draw::path_kappa);
     // use the average of the t that best approximates cosAngle
     // and the t that best approximates sinAngle
     double t = 0.5 * (tc + ts);
@@ -612,4 +620,4 @@ RectF PainterPath::painterpath_bezier_extrema(const Bezier &b) {
 }
 
 void PainterPath::set_dirty() { convex_ = false; }
-} // namespace muse::draw
+} // namespace engrave::base::draw

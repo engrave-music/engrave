@@ -56,10 +56,9 @@ import :score;
  Implementation of classes SysStaff and System.
 */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //   ~SysStaff
 
 SysStaff::~SysStaff() {
@@ -83,7 +82,7 @@ void SysStaff::restore_layout() {
 }
 
 InstrumentName *SysStaff::name(InstrumentNameRole role) const {
-    if (muse::contains(instrument_names_, role)) {
+    if (engrave::base::contains(instrument_names_, role)) {
         return instrument_names_.at(role);
     }
 
@@ -117,7 +116,7 @@ EngravingItem *System::layout_parent_impl() const { return page_; }
 
 System::~System() {
     if (page_) {
-        muse::remove(page_->systems(), this);
+        engrave::base::remove(page_->systems(), this);
     }
     for (const SpannerSegmentRef &ref : segment_refs_) {
         if (!ref.spanner || !ref.spanner->has_layout_data()) {
@@ -149,13 +148,13 @@ System::~System() {
             mb->set_system(nullptr);
         }
     }
-    muse::delete_all(staves_);
+    engrave::base::delete_all(staves_);
 }
 
 Fraction System::BracketData::tick() const { return measure ? measure->tick() : Fraction(0, 1); }
 
 double System::BracketData::spatium(const Score *score) const {
-    if (track != muse::nidx && !score->staves().empty()) {
+    if (track != engrave::base::nidx && !score->staves().empty()) {
         if (const Staff *s = score->staff(track2staff(track))) {
             return s->spatium(tick());
         }
@@ -246,7 +245,7 @@ void System::add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType se
         seg_type = spanner_segment_type(spanner->type());
     }
     const SpannerSegmentRef ref{spanner, seg_idx, seg_type};
-    if (!muse::contains(segment_refs_, ref)) {
+    if (!engrave::base::contains(segment_refs_, ref)) {
         segment_refs_.push_back(ref);
     }
 }
@@ -359,14 +358,14 @@ staff_idx_t System::first_visible_staff_from(staff_idx_t start_staff_idx) const 
         }
     }
 
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 staff_idx_t System::next_visible_staff(staff_idx_t staff_idx) const { return first_visible_staff_from(staff_idx + 1); }
 
 staff_idx_t System::prev_visible_staff(staff_idx_t start_staff_idx) const {
     if (start_staff_idx == 0 || staves_.empty()) {
-        return muse::nidx;
+        return engrave::base::nidx;
     }
     start_staff_idx = loia::min(start_staff_idx, static_cast<staff_idx_t>(staves_.size()));
 
@@ -383,13 +382,13 @@ staff_idx_t System::prev_visible_staff(staff_idx_t start_staff_idx) const {
         }
     }
 
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 staff_idx_t System::last_visible_staff() const {
     const loia::usize nstaves = loia::min(score()->nstaves(), staves_.size());
     if (nstaves < 1 || staves_.empty()) {
-        return muse::nidx;
+        return engrave::base::nidx;
     }
 
     for (staff_idx_t i = nstaves - 1;; --i) {
@@ -403,7 +402,7 @@ staff_idx_t System::last_visible_staff() const {
         }
     }
 
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 staff_idx_t System::first_visible_staff() const { return first_visible_staff_from(0); }
@@ -577,10 +576,10 @@ void System::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
                 }
             }
         } else {
-            if (InstrumentName *n = st->name(InstrumentNameRole::GROUP); n && n->effective_staff_idx() != muse::nidx) {
+            if (InstrumentName *n = st->name(InstrumentNameRole::GROUP); n && n->effective_staff_idx() != engrave::base::nidx) {
                 func(n);
             }
-            if (InstrumentName *n = st->name(InstrumentNameRole::PART); n && n->effective_staff_idx() != muse::nidx) {
+            if (InstrumentName *n = st->name(InstrumentNameRole::PART); n && n->effective_staff_idx() != engrave::base::nidx) {
                 func(n);
             }
         }
@@ -616,7 +615,7 @@ staff_idx_t System::first_visible_sys_staff() const {
             return i;
         }
     }
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 staff_idx_t System::last_visible_sys_staff() const {
@@ -626,14 +625,14 @@ staff_idx_t System::last_visible_sys_staff() const {
             return static_cast<staff_idx_t>(i);
         }
     }
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 //    Return the minimum top margin.
 
 double System::min_top() const {
     staff_idx_t si = first_visible_sys_staff();
-    SysStaff *s = si == muse::nidx ? nullptr : staff(si);
+    SysStaff *s = si == engrave::base::nidx ? nullptr : staff(si);
     if (s) {
         return -s->skyline().north().max();
     }
@@ -647,7 +646,7 @@ double System::min_bottom() const {
         return vb->absolute_from_spatium(vb->bottom_gap());
     }
     staff_idx_t si = last_visible_sys_staff();
-    SysStaff *s = si == muse::nidx ? nullptr : staff(si);
+    SysStaff *s = si == engrave::base::nidx ? nullptr : staff(si);
     if (s) {
         return s->skyline().south().max() - s->bbox().height();
     }
@@ -658,7 +657,7 @@ double System::min_bottom() const {
 
 double System::spacer_distance(bool up) const {
     staff_idx_t staff = up ? first_visible_sys_staff() : last_visible_sys_staff();
-    if (staff == muse::nidx) {
+    if (staff == engrave::base::nidx) {
         return 0.0;
     }
     double dist = 0.0;
@@ -683,7 +682,7 @@ double System::spacer_distance(bool up) const {
 //    be a downSpacer of the previous system.
 
 Spacer *System::up_spacer(staff_idx_t staff_idx, Spacer *prev_down_spacer) const {
-    if (staff_idx == muse::nidx) {
+    if (staff_idx == engrave::base::nidx) {
         return nullptr;
     }
 
@@ -710,7 +709,7 @@ Spacer *System::up_spacer(staff_idx_t staff_idx, Spacer *prev_down_spacer) const
 //    Return the largest downSpacer for this system.
 
 Spacer *System::down_spacer(staff_idx_t staff_idx) const {
-    if (staff_idx == muse::nidx) {
+    if (staff_idx == engrave::base::nidx) {
         return nullptr;
     }
 
@@ -803,13 +802,13 @@ staff_idx_t System::first_sys_staff_of_part(const Part *part) const {
         }
         staff_idx += p->nstaves();
     }
-    return muse::nidx; // Part not found.
+    return engrave::base::nidx; // Part not found.
 }
 
 staff_idx_t System::first_visible_sys_staff_of_part(const Part *part) const {
     staff_idx_t first_idx = first_sys_staff_of_part(part);
-    if (first_idx == muse::nidx) {
-        return muse::nidx;
+    if (first_idx == engrave::base::nidx) {
+        return engrave::base::nidx;
     }
 
     for (staff_idx_t idx = first_idx; idx < first_idx + part->nstaves(); ++idx) {
@@ -819,7 +818,7 @@ staff_idx_t System::first_visible_sys_staff_of_part(const Part *part) const {
         }
     }
 
-    return muse::nidx; // No visible staves on this part.
+    return engrave::base::nidx; // No visible staves on this part.
 }
 
 staff_idx_t System::first_visible_sys_staff_with_instrument(const loia::String &instrument_id, staff_idx_t start_from) {
@@ -828,34 +827,34 @@ staff_idx_t System::first_visible_sys_staff_with_instrument(const loia::String &
         Part *part = score()->staff(idx)->part();
         if (part->instrument(tick)->id() == instrument_id) {
             staff_idx_t first_vis_of_part = first_visible_sys_staff_of_part(part);
-            if (first_vis_of_part != muse::nidx) {
+            if (first_vis_of_part != engrave::base::nidx) {
                 return first_vis_of_part;
             }
         }
     }
 
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 staff_idx_t System::last_sys_staff_of_part(const Part *part) const {
     staff_idx_t first_idx = first_sys_staff_of_part(part);
-    if (first_idx == muse::nidx) {
-        return muse::nidx; // Part not found.
+    if (first_idx == engrave::base::nidx) {
+        return engrave::base::nidx; // Part not found.
     }
     return first_idx + part->nstaves() - 1;
 }
 
 staff_idx_t System::last_visible_sys_staff_of_part(const Part *part) const {
     staff_idx_t first_staff_idx = first_sys_staff_of_part(part);
-    if (first_staff_idx == muse::nidx) {
-        return muse::nidx;
+    if (first_staff_idx == engrave::base::nidx) {
+        return engrave::base::nidx;
     }
     for (int idx = static_cast<int>(last_sys_staff_of_part(part)); idx >= static_cast<int>(first_staff_idx); --idx) {
         if (staff(idx)->show()) {
             return idx;
         }
     }
-    return muse::nidx; // No visible staves on this part.
+    return engrave::base::nidx; // No visible staves on this part.
 }
 
 loia::Vec<staff_idx_t> System::visible_staves_of_part(const Part *part) const {
@@ -886,4 +885,4 @@ loia::Vec<Part *> System::visible_parts_of_group(staff_idx_t start, staff_idx_t 
 
     return result;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

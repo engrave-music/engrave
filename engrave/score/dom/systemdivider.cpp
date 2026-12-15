@@ -42,10 +42,9 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 System *SystemDivider::system() const {
     auto *parent = ownership_parent();
@@ -100,7 +99,7 @@ void SystemDivider::set_divider_type(SystemDividerType v) {
         set_sym(SymNames::sym_id_by_name(style().style_st(Sid::DIVIDER_RIGHT_SYM)));
     }
 
-    init_element_style(&::mu::engraving::divider_style);
+    init_element_style(&::engrave::score::divider_style);
 }
 
 void SystemDivider::style_changed_impl() {
@@ -143,4 +142,4 @@ PropertyValue SystemDivider::property_default_impl(Pid id) const {
         default: return Symbol::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

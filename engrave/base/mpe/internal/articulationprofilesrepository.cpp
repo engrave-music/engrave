@@ -29,8 +29,8 @@ module muse.mpe;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static const loia::FlatMap<ArticulationFamily, loia::StrView> default_articulation_profiles = [] {
     static constexpr loia::Pair<ArticulationFamily, loia::StrView> entries[] = {
@@ -45,7 +45,7 @@ static const loia::FlatMap<ArticulationFamily, loia::StrView> default_articulati
 
 namespace {
 
-int integer(loia::JsonRef object, loia::StrView key) { return muse::json::rounded_int(object[key]).value_or(0); }
+int integer(loia::JsonRef object, loia::StrView key) { return engrave::base::json::rounded_int(object[key]).value_or(0); }
 
 template <class Map>
 void read_offsets(Map &dest, loia::JsonRef source) {

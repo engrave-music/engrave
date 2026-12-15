@@ -33,9 +33,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
-using namespace mu::engraving;
-using namespace muse::draw;
+using namespace engrave::score::rendering::score;
+using namespace engrave::score;
+using namespace engrave::base::draw;
 
 void TextLayout::layout_base_text_base(const TextBase *item, TextBase::LayoutData *ldata) {
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
@@ -89,14 +89,14 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
             } else if (parent->is_box()) {
                 // consider inner margins of frame
                 const Box *b = to_box(parent);
-                yoff = b->top_margin() * ::mu::engraving::dpmm;
+                yoff = b->top_margin() * ::engrave::score::dpmm;
 
                 // MusicXML credits can be measured before their frame has dimensions.
                 const double height = b->ldata()->is_set_bbox() ? b->height() : 0.0;
                 if (height < bb.bottom()) {
                     h = height / 2 + bb.height();
                 } else {
-                    h = height - yoff - b->bottom_margin() * ::mu::engraving::dpmm;
+                    h = height - yoff - b->bottom_margin() * ::engrave::score::dpmm;
                 }
             } else if (parent->is_page()) {
                 const Page *p = to_page(parent);
@@ -137,7 +137,7 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
         compute_text_high_res_shape(item, ldata);
     }
 
-    if (!muse::real_is_null(item->text_angle())) {
+    if (!engrave::base::real_is_null(item->text_angle())) {
         Transform t;
         t.rotate(item->text_angle());
         ldata->set_shape(shape.transform(t));
@@ -185,11 +185,11 @@ void layout_value_text_block(TextBlock &block, const ValueTextFontParams &params
         TextLayout::substitute_music_font(font, f.calculated_font_size(params));
         FontMetrics fm(font);
         if (f.format.valign() != VerticalAlignment::ALIGN_NORMAL) {
-            double voffset = fm.x_height() / ::mu::engraving::subscript_size;
+            double voffset = fm.x_height() / ::engrave::score::subscript_size;
             if (f.format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT) {
-                voffset *= ::mu::engraving::subscript_offset;
+                voffset *= ::engrave::score::subscript_offset;
             } else {
-                voffset *= ::mu::engraving::superscript_offset;
+                voffset *= ::engrave::score::superscript_offset;
             }
             f.pos.set_y(voffset);
         } else {
@@ -204,11 +204,11 @@ void layout_value_text_block(TextBlock &block, const ValueTextFontParams &params
             Font fragment_font = f.font(params);
             FontMetrics fm(fragment_font);
             if (f.format.valign() != VerticalAlignment::ALIGN_NORMAL) {
-                double voffset = fm.x_height() / ::mu::engraving::subscript_size;
+                double voffset = fm.x_height() / ::engrave::score::subscript_size;
                 if (f.format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT) {
-                    voffset *= ::mu::engraving::subscript_offset;
+                    voffset *= ::engrave::score::subscript_offset;
                 } else {
-                    voffset *= ::mu::engraving::superscript_offset;
+                    voffset *= ::engrave::score::superscript_offset;
                 }
                 f.pos.set_y(voffset);
             } else {
@@ -239,8 +239,8 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
 
     text.pos = PointF();
     if (text.place_below()) {
-        const Staff *st =
-            (ctx_owner->score() && text.track != muse::nidx) ? ctx_owner->score()->staff(track2staff(text.track)) : ctx_owner->staff();
+        const Staff *st = (ctx_owner->score() && text.track != engrave::base::nidx) ? ctx_owner->score()->staff(track2staff(text.track)) :
+                                                                                      ctx_owner->staff();
         text.pos.set_y(st ? st->staff_height(ctx_owner->tick()) : 0.0);
     }
 
@@ -268,7 +268,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
         }
 
         double diff = max_block_width - block.bounding_rect().width();
-        if (!muse::real_is_null(diff)) {
+        if (!engrave::base::real_is_null(diff)) {
             if (text.align.horizontal == AlignH::HCENTER) {
                 x_adj += diff * 0.5;
             } else if (text.align.horizontal == AlignH::RIGHT) {
@@ -316,7 +316,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
         text.frame = RectF();
     }
 
-    if (!muse::real_is_null(text.text_angle)) {
+    if (!engrave::base::real_is_null(text.text_angle)) {
         Transform t;
         t.rotate(text.text_angle);
         text.shape.transform(t);
@@ -328,7 +328,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
         const Sid offset_sid = text.place_above() ? offsets.above : offsets.below;
         if (offset_sid != Sid::NOSTYLE) {
             PointF default_pos = ctx_owner->style().value(offset_sid).value<PointF>();
-            default_pos *= text.size_spatium_dependent ? spatium_value : ::mu::engraving::dpmm;
+            default_pos *= text.size_spatium_dependent ? spatium_value : ::engrave::score::dpmm;
             text.pos += default_pos;
         }
     }
@@ -346,7 +346,7 @@ void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::Lay
             double x = fragment.pos.x();
             const loia::usize text_size = fragment.text.size();
             for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
-                const loia::String text = muse::text_ops::from_ucs4(step.cp);
+                const loia::String text = engrave::base::text_ops::from_ucs4(step.cp);
                 RectF character_bounding_rect = font_metrics.tight_bounding_rect(text);
                 character_bounding_rect.translate(x, y);
                 shape.add(character_bounding_rect, item);
@@ -375,7 +375,7 @@ Shape TextLayout::compute_value_text_high_res_shape(const EngravingItem *ctx_own
             double x = fragment.pos.x();
             const loia::usize text_size = fragment.text.size();
             for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
-                const loia::String ch = muse::text_ops::from_ucs4(step.cp);
+                const loia::String ch = engrave::base::text_ops::from_ucs4(step.cp);
                 RectF character_bounding_rect = font_metrics.tight_bounding_rect(ch);
                 character_bounding_rect.translate(x, y);
                 shape.add(character_bounding_rect, ctx_owner, text.element_type, false, text.visible);
@@ -386,7 +386,7 @@ Shape TextLayout::compute_value_text_high_res_shape(const EngravingItem *ctx_own
         }
     }
 
-    if (!muse::real_is_null(text.text_angle)) {
+    if (!engrave::base::real_is_null(text.text_angle)) {
         Transform t;
         t.rotate(text.text_angle);
         shape.transform(t);
@@ -406,8 +406,8 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
             case ElementType::VBOX:
             case ElementType::TBOX: {
                 Box *b = to_box(parent);
-                layout_width -= ((b->left_margin() + b->right_margin()) * ::mu::engraving::dpmm);
-                left_margin = b->left_margin() * ::mu::engraving::dpmm;
+                layout_width -= ((b->left_margin() + b->right_margin()) * ::engrave::score::dpmm);
+                left_margin = b->left_margin() * ::engrave::score::dpmm;
             } break;
             case ElementType::PAGE: {
                 Page *p = to_page(parent);
@@ -437,7 +437,7 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
         }
 
         double diff = max_block_width - text_block.bounding_rect().width();
-        if (muse::real_is_null(diff)) {
+        if (engrave::base::real_is_null(diff)) {
             // This is the longest line, don't align
             for (TextFragment &f : text_block.fragments()) {
                 f.pos.rx() += x_adj;
@@ -480,8 +480,8 @@ void TextLayout::justify_line(const ValueTextFontParams &params, TextBlock *text
         loia::String current;
         FontMetrics fm(f.font(params));
         for (const auto step : loia::utf8::codepoints(f.text.view())) {
-            muse::text_ops::append_char(current, step.cp);
-            if (muse::text_ops::is_unicode_space(step.cp)) {
+            engrave::base::text_ops::append_char(current, step.cp);
+            if (engrave::base::text_ops::is_unicode_space(step.cp)) {
                 double w = fm.width(current);
                 subfrags.push_back({current, f.format, w});
                 current.clear();
@@ -534,11 +534,11 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
         substitute_music_font(font, f.calculated_font_size(t));
         FontMetrics fm(font);
         if (f.format.valign() != VerticalAlignment::ALIGN_NORMAL) {
-            double voffset = fm.x_height() / ::mu::engraving::subscript_size; // use original height
+            double voffset = fm.x_height() / ::engrave::score::subscript_size; // use original height
             if (f.format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT) {
-                voffset *= ::mu::engraving::subscript_offset;
+                voffset *= ::engrave::score::subscript_offset;
             } else {
-                voffset *= ::mu::engraving::superscript_offset;
+                voffset *= ::engrave::score::superscript_offset;
             }
 
             f.pos.set_y(voffset);
@@ -556,11 +556,11 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
             Font fragment_font = f.font(t);
             FontMetrics fm(fragment_font);
             if (f.format.valign() != VerticalAlignment::ALIGN_NORMAL) {
-                double voffset = fm.x_height() / ::mu::engraving::subscript_size; // use original height
+                double voffset = fm.x_height() / ::engrave::score::subscript_size; // use original height
                 if (f.format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT) {
-                    voffset *= ::mu::engraving::subscript_offset;
+                    voffset *= ::engrave::score::subscript_offset;
                 } else {
-                    voffset *= ::mu::engraving::superscript_offset;
+                    voffset *= ::engrave::score::superscript_offset;
                 }
                 f.pos.set_y(voffset);
             } else {

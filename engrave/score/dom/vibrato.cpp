@@ -43,10 +43,9 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle vibrato_style = ElementStyle::of(StyledProperty{Sid::VIBRATO_PLACEMENT, Pid::PLACEMENT});
 
 Vibrato::LayoutData::~LayoutData() noexcept {
@@ -78,7 +77,7 @@ const SymbolLineSegmentData *Vibrato::vibrato_segment_at(loia::usize idx) const 
 }
 
 Vibrato::Vibrato(DummyParentOr<EngravingItem> parent) : SLine(ElementType::VIBRATO, parent) {
-    init_element_style(&::mu::engraving::vibrato_style);
+    init_element_style(&::engrave::score::vibrato_style);
     vibrato_type_ = VibratoType::GUITAR_VIBRATO;
 }
 
@@ -127,4 +126,4 @@ PropertyValue Vibrato::property_default_impl(Pid property_id) const {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

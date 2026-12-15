@@ -29,11 +29,11 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 struct PowerTab {
 private:
-    muse::io::IODevice *file = nullptr;
-    mu::engraving::MasterScore *score = nullptr;
+    engrave::base::io::IODevice *file = nullptr;
+    engrave::score::MasterScore *score = nullptr;
 
     bool read_boolean();
     unsigned char read_u_int8();
@@ -261,8 +261,8 @@ private:
     int repeat_count{0};
     void add_to_score(PtSection &sec);
 
-    mu::engraving::Measure *create_measure(PtBar *bar, const mu::engraving::Fraction &tick);
-    void fill_measure(tBeatList &elist, mu::engraving::Measure *measure, int staff, loia::Vec<mu::engraving::Note *> &);
+    engrave::score::Measure *create_measure(PtBar *bar, const engrave::score::Fraction &tick);
+    void fill_measure(tBeatList &elist, engrave::score::Measure *measure, int staff, loia::Vec<engrave::score::Note *> &);
 
     int staves{0};
 
@@ -272,12 +272,12 @@ private:
 
     PtSection *cur_section;
 
-    loia::Vec<mu::engraving::PalmMute *> palm_mutes;
-    void add_palm_mute(mu::engraving::Chord *);
+    loia::Vec<engrave::score::PalmMute *> palm_mutes;
+    void add_palm_mute(engrave::score::Chord *);
 
 public:
-    inline PowerTab(muse::io::IODevice *f, mu::engraving::MasterScore *s) : file(f), score(s) {}
+    inline PowerTab(engrave::base::io::IODevice *f, engrave::score::MasterScore *s) : file(f), score(s) {}
 
-    mu::engraving::Err read();
+    engrave::score::Err read();
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

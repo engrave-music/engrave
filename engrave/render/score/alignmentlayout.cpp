@@ -33,7 +33,7 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system) {
     if (elements.empty()) {
         return;
@@ -113,7 +113,7 @@ void AlignmentLayout::align_hopo_letters(HammerOnPullOff *hopo, const System *sy
 
     for (HopoTextData &ht : hopo_segment->hopo_texts) {
         const double y_diff = outermost_y - ht.text.pos.y();
-        if (muse::real_is_null(y_diff)) {
+        if (engrave::base::real_is_null(y_diff)) {
             continue;
         }
         const Shape old_shape = ht.text.shape.translated(ht.text.pos);
@@ -156,7 +156,7 @@ void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<Snap
     };
 
     for (SnapNode node : elements) {
-        if (!node || muse::contains(aligned_items, node)) {
+        if (!node || engrave::base::contains(aligned_items, node)) {
             continue;
         }
         first_item = true;
@@ -224,7 +224,7 @@ double AlignmentLayout::y_optical_center(SnapNode node) {
     if (tl->is_hairpin() && to_hairpin(tl)->is_line_type()) {
         const ValueTextData *text = seg->begin_text ? &*seg->begin_text : (seg->end_text ? &*seg->end_text : nullptr);
         if (text) {
-            cur_y -= 0.5 * muse::draw::FontMetrics(text->base_font(tl)).x_height();
+            cur_y -= 0.5 * engrave::base::draw::FontMetrics(text->base_font(tl)).x_height();
         } else {
             cur_y -= 0.5 * tl->spatium();
         }
@@ -273,4 +273,4 @@ bool AlignmentLayout::is_above(const EngravingItem *item) {
 }
 
 bool AlignmentLayout::is_above(SnapNode node) { return node.is_segment() ? node.item->place_above() : is_above(node.item); }
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

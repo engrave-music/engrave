@@ -51,9 +51,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 RectF handle_rect(const PointF &pos) { return RectF(pos.x() - 4, pos.y() - 4, 8, 8); }
 
 Measure *Score::tick2measure(const Fraction &tick) const {
@@ -215,8 +213,8 @@ void Score::check_chord_list() { chord_list()->check_chord_list(style()); }
 
 Note *next_chord_note(Note *note) {
     track_idx_t track = note->track();
-    track_idx_t from_track = (track / ::mu::engraving::voices) * ::mu::engraving::voices;
-    track_idx_t to_track = from_track + ::mu::engraving::voices;
+    track_idx_t from_track = (track / ::engrave::score::voices) * ::engrave::score::voices;
+    track_idx_t to_track = from_track + ::engrave::score::voices;
     // TODO : limit to same instrument, not simply to same staff!
     Segment *seg = note->chord()->segment()->next_cr(track, true);
     while (seg) {
@@ -239,8 +237,8 @@ Note *next_chord_note(Note *note) {
 
 Note *prev_chord_note(Note *note) {
     track_idx_t track = note->track();
-    track_idx_t from_track = (track / ::mu::engraving::voices) * ::mu::engraving::voices;
-    track_idx_t to_track = from_track + ::mu::engraving::voices;
+    track_idx_t from_track = (track / ::engrave::score::voices) * ::engrave::score::voices;
+    track_idx_t to_track = from_track + ::engrave::score::voices;
     // TODO : limit to same instrument, not simply to same staff!
     Segment *seg = note->chord()->segment()->prev1();
     while (seg) {
@@ -299,10 +297,10 @@ int y2pitch(double y, ClefType clef, double spatium) {
 
 int line2pitch(int line, ClefType clef, Key key) {
     int l = loia::max(ClefInfo::pitch_offset(clef) - line, 0);
-    int octave = l / ::mu::engraving::step_delta_octave;
-    l %= ::mu::engraving::step_delta_octave;
+    int octave = l / ::engrave::score::step_delta_octave;
+    l %= ::engrave::score::step_delta_octave;
 
-    int pitch = pitch_key_adjust(l, key) + octave * ::mu::engraving::pitch_delta_octave;
+    int pitch = pitch_key_adjust(l, key) + octave * ::engrave::score::pitch_delta_octave;
     return clamp_pitch(pitch);
 }
 
@@ -325,13 +323,13 @@ loia::String pitch2string(int v, bool use_flats) {
     if (!pitch_is_valid(v)) {
         return loia::String("----");
     }
-    int octave = (v / ::mu::engraving::pitch_delta_octave) - 1;
-    loia::String o = muse::text_ops::number(octave);
-    int i = v % ::mu::engraving::pitch_delta_octave;
+    int octave = (v / ::engrave::score::pitch_delta_octave) - 1;
+    loia::String o = engrave::base::text_ops::number(octave);
+    int i = v % ::engrave::score::pitch_delta_octave;
 
     loia::String pitch_str = use_flats ? val_flat[i] : val_sharp[i];
     if (octave < 0) {
-        pitch_str = muse::text_ops::to_upper(pitch_str);
+        pitch_str = engrave::base::text_ops::to_upper(pitch_str);
     }
 
     return pitch_str + o;
@@ -348,16 +346,16 @@ loia::String pitch2string(int v, bool use_flats) {
  */
 int string2pitch(const loia::String &s) {
     if (s == "----") {
-        return ::mu::engraving::invalid_pitch;
+        return ::engrave::score::invalid_pitch;
     }
 
-    const auto last = muse::text_ops::decode_before(s, s.size());
-    if (last.len == 0 || !muse::text_ops::is_unicode_digit(last.cp)) {
+    const auto last = engrave::base::text_ops::decode_before(s, s.size());
+    if (last.len == 0 || !engrave::base::text_ops::is_unicode_digit(last.cp)) {
         return -1;
     }
 
     const bool negative = s.contains('-');
-    const int octave = muse::text_ops::digit_value(last.cp) * (negative ? -1 : 1);
+    const int octave = engrave::base::text_ops::digit_value(last.cp) * (negative ? -1 : 1);
     if (octave < -1 || octave > 9) {
         return -1;
     }
@@ -366,10 +364,10 @@ int string2pitch(const loia::String &s) {
     if (s.size() < suffix_len) {
         return -1;
     }
-    loia::String value = muse::text_ops::to_lower(muse::text_ops::mid(s, 0, s.size() - suffix_len));
+    loia::String value = engrave::base::text_ops::to_lower(engrave::base::text_ops::mid(s, 0, s.size() - suffix_len));
 
     int pitch_index = -1;
-    for (int i = 0; i < ::mu::engraving::pitch_delta_octave; ++i) {
+    for (int i = 0; i < ::engrave::score::pitch_delta_octave; ++i) {
         if (value == val_flat[i] || value == val_sharp[i]) {
             pitch_index = i;
             break;
@@ -380,7 +378,7 @@ int string2pitch(const loia::String &s) {
         return -1;
     }
 
-    return (octave + 1) * ::mu::engraving::pitch_delta_octave + pitch_index;
+    return (octave + 1) * ::engrave::score::pitch_delta_octave + pitch_index;
 }
 
 loia::String convert_pitch_string_flats_and_sharps_to_unicode(const loia::String &str) {
@@ -392,17 +390,17 @@ loia::String convert_pitch_string_flats_and_sharps_to_unicode(const loia::String
     bool first = true;
     for (const auto step : loia::utf8::codepoints(str.view())) {
         if (first) {
-            muse::text_ops::append_char(value, step.cp);
+            engrave::base::text_ops::append_char(value, step.cp);
             first = false;
             continue;
         }
-        const char32_t symbol = muse::text_ops::to_lower_char(step.cp);
+        const char32_t symbol = engrave::base::text_ops::to_lower_char(step.cp);
         if (symbol == U'b') {
-            muse::text_ops::append_char(value, U'♭');
+            engrave::base::text_ops::append_char(value, U'♭');
         } else if (symbol == U'#') {
-            muse::text_ops::append_char(value, U'♯');
+            engrave::base::text_ops::append_char(value, U'♯');
         } else {
-            muse::text_ops::append_char(value, symbol);
+            engrave::base::text_ops::append_char(value, symbol);
         }
     }
 
@@ -518,13 +516,13 @@ Note *search_tie_note(const Note *note, const Segment *next_segment, const bool 
 ///   C D E F G A B ....
 
 int abs_step(int tpc, int pitch) {
-    int line = tpc2step(tpc) + (pitch / ::mu::engraving::pitch_delta_octave) * ::mu::engraving::step_delta_octave;
+    int line = tpc2step(tpc) + (pitch / ::engrave::score::pitch_delta_octave) * ::engrave::score::step_delta_octave;
     int tpc_pitch = tpc2pitch(tpc);
 
-    if (tpc_pitch < ::mu::engraving::min_pitch) {
-        line += ::mu::engraving::step_delta_octave;
+    if (tpc_pitch < ::engrave::score::min_pitch) {
+        line += ::engrave::score::step_delta_octave;
     } else {
-        line -= (tpc_pitch / ::mu::engraving::pitch_delta_octave) * ::mu::engraving::step_delta_octave;
+        line -= (tpc_pitch / ::engrave::score::pitch_delta_octave) * ::engrave::score::step_delta_octave;
     }
     return line;
 }
@@ -566,10 +564,10 @@ int convert_line(int line_l2, ClefType clef_l, ClefType clef_r) {
     int line_r2 = line_l2;
     int goalpitch = line2pitch(line_l2, clef_l, Key::C);
     int p;
-    while ((p = line2pitch(line_r2, clef_r, Key::C)) > goalpitch && p < ::mu::engraving::max_pitch) {
+    while ((p = line2pitch(line_r2, clef_r, Key::C)) > goalpitch && p < ::engrave::score::max_pitch) {
         line_r2++;
     }
-    while ((p = line2pitch(line_r2, clef_r, Key::C)) < goalpitch && p > ::mu::engraving::min_pitch) {
+    while ((p = line2pitch(line_r2, clef_r, Key::C)) < goalpitch && p > ::engrave::score::min_pitch) {
         line_r2--;
     }
     return line_r2;
@@ -622,7 +620,7 @@ int chromatic_pitch_steps(const Note *note_l, const Note *note_r, const int nomi
     // line represents the ledger line of the staff.  0 is the top line, 1, is the space between the top 2 lines,
     //  ... 8 is the bottom line.
     int line_l = note_l->line();
-    if (line_l == ::mu::engraving::invalid_line) {
+    if (line_l == ::engrave::score::invalid_line) {
         int abs_line = abs_step(note_l->tpc(), note_l->epitch());
         ClefType clef = note_l->staff()->clef(note_l->tick());
         line_l = rel_step(abs_line, clef);
@@ -638,8 +636,8 @@ int chromatic_pitch_steps(const Note *note_l, const Note *note_r, const int nomi
     // if so, use its pitch exactly.
     int halfsteps = 0;
     staff_idx_t staff_idx = note_l->chord()->staff()->idx(); // cannot use staffL->idx() because of staffMove()
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
     bool done = false;
     for (track_idx_t track = start_track; track < end_track; ++track) {
         EngravingItem *e = segment->element(track);
@@ -677,8 +675,8 @@ static void note_val_to_effective_pitch_and_tpc(const NoteVal &nval, const Staff
     }
 
     tpc = nval.tpc(concert_pitch);
-    if (tpc == static_cast<int>(mu::engraving::Tpc::TPC_INVALID)) {
-        tpc = pitch2tpc(epitch, staff->key(tick), mu::engraving::Prefer::NEAREST);
+    if (tpc == static_cast<int>(engrave::score::Tpc::TPC_INVALID)) {
+        tpc = pitch2tpc(epitch, staff->key(tick), engrave::score::Prefer::NEAREST);
     }
 }
 
@@ -695,7 +693,7 @@ int note_val_to_line(const NoteVal &nval, const Staff *staff, const Fraction &ti
     }
 
     int epitch = nval.pitch;
-    int tpc = static_cast<int>(mu::engraving::Tpc::TPC_INVALID);
+    int tpc = static_cast<int>(engrave::score::Tpc::TPC_INVALID);
     note_val_to_effective_pitch_and_tpc(nval, staff, tick, epitch, tpc);
 
     return rel_step(epitch, tpc, staff->clef(tick));
@@ -711,7 +709,7 @@ AccidentalVal note_val_to_accidental_val(const NoteVal &nval, const Staff *staff
     }
 
     int epitch = nval.pitch;
-    int tpc = static_cast<int>(mu::engraving::Tpc::TPC_INVALID);
+    int tpc = static_cast<int>(engrave::score::Tpc::TPC_INVALID);
     note_val_to_effective_pitch_and_tpc(nval, staff, tick, epitch, tpc);
 
     return tpc2alter(tpc);
@@ -847,7 +845,7 @@ SymIdList time_sig_sym_ids_from_string(const loia::String &string, TimeSigStyle 
                                                                        dict;
     SymIdList list;
     for (const auto step : loia::utf8::codepoints(string.view())) {
-        SymId sym = muse::value(active_dict, step.cp, SymId::NO_SYM);
+        SymId sym = engrave::base::value(active_dict, step.cp, SymId::NO_SYM);
         if (sym != SymId::NO_SYM) {
             list.push_back(sym);
         }
@@ -891,7 +889,7 @@ double y_staff_difference(const System *system1, const System *system2, staff_id
 
 bool allow_remove_when_removing_staves(EngravingItem *item, staff_idx_t start_staff, staff_idx_t end_staff) {
     // Sanity checks
-    if (!item || item->staff_idx() == muse::nidx || start_staff == muse::nidx || end_staff == muse::nidx) {
+    if (!item || item->staff_idx() == engrave::base::nidx || start_staff == engrave::base::nidx || end_staff == engrave::base::nidx) {
         return false;
     }
 
@@ -920,7 +918,7 @@ bool allow_remove_when_removing_staves(EngravingItem *item, staff_idx_t start_st
 
 bool move_down_when_adding_staves(EngravingItem *item, staff_idx_t start_staff, staff_idx_t end_staff) {
     // Sanity checks
-    if (!item || item->staff_idx() == muse::nidx || start_staff == muse::nidx || end_staff == muse::nidx) {
+    if (!item || item->staff_idx() == engrave::base::nidx || start_staff == engrave::base::nidx || end_staff == engrave::base::nidx) {
         return false;
     }
 
@@ -947,8 +945,8 @@ void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, loia::Vec<
         return;
     }
 
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
 
     for (track_idx_t track = start_track; track < end_track; ++track) {
         EngravingItem *e = segment->effective_element(track);
@@ -967,8 +965,8 @@ void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, l
     // Check if previous segments contain chords in other voices
     // whose duration overlaps with rests on this segment
 
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
 
     loia::BTreeSet<track_idx_t> tracks_to_check;
     for (track_idx_t track = start_track; track < end_track; ++track) {
@@ -1013,7 +1011,7 @@ loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia
                 continue;
             }
             if (!staves.empty()) {
-                if (muse::contains(staves, measure_element->staff())) {
+                if (engrave::base::contains(staves, measure_element->staff())) {
                     result.push_back(measure_element);
                 }
             } else if (measure_element->is_top_system_object()) {
@@ -1029,7 +1027,7 @@ loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia
                     }
 
                     if (!staves.empty()) {
-                        if (muse::contains(staves, annotation->staff())) {
+                        if (engrave::base::contains(staves, annotation->staff())) {
                             result.push_back(annotation);
                         }
                     } else if (annotation->is_top_system_object()) {
@@ -1045,7 +1043,7 @@ loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia
                     }
 
                     if (!staves.empty()) {
-                        if (muse::contains(staves, item->staff())) {
+                        if (engrave::base::contains(staves, item->staff())) {
                             result.push_back(item);
                         }
                     } else if (item->staff_idx() == 0) {
@@ -1063,7 +1061,7 @@ loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia
         }
 
         if (!staves.empty()) {
-            if (muse::contains(staves, spanner->staff())) {
+            if (engrave::base::contains(staves, spanner->staff())) {
                 result.push_back(spanner);
             }
         } else if (spanner->is_top_system_object()) {
@@ -1181,8 +1179,8 @@ loia::String format_unique_excerpt_name(const loia::String &base_name, const loi
     loia::String result = base_name;
     int num = 0;
 
-    while (muse::contains(all_excerpt_lower_names, muse::text_ops::to_lower(result))) {
-        result = base_name + muse::text_ops::arg(" (%1)", ++num);
+    while (engrave::base::contains(all_excerpt_lower_names, engrave::base::text_ops::to_lower(result))) {
+        result = base_name + engrave::base::text_ops::arg(" (%1)", ++num);
     }
 
     return result;
@@ -1200,7 +1198,7 @@ bool is_first_system_key_sig(const KeySig *ks) {
 }
 
 loia::String bend_amount_to_string(int fulls, int quarts, bool use_fractions) {
-    loia::String string = fulls != 0 ? muse::text_ops::number(fulls) : loia::String();
+    loia::String string = fulls != 0 ? engrave::base::text_ops::number(fulls) : loia::String();
 
     if (use_fractions) {
         switch (loia::abs(quarts)) {
@@ -1519,8 +1517,8 @@ Lyrics *search_next_lyrics(Segment *s, staff_idx_t staff_idx, int verse, Placeme
             return nullptr;
         }
 
-        track_idx_t strack = staff_idx * ::mu::engraving::voices;
-        track_idx_t etrack = strack + ::mu::engraving::voices;
+        track_idx_t strack = staff_idx * ::engrave::score::voices;
+        track_idx_t etrack = strack + ::engrave::score::voices;
         // search through all tracks of current staff looking for a lyric in specified verse
         for (track_idx_t track = strack; track < etrack; ++track) {
             ChordRest *cr = to_chord_rest(s->element(track));
@@ -1591,9 +1589,9 @@ void update_percussion_notes(Chord *c, const Drumset *drumset) {
         }
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-namespace mu::engraving {
+namespace engrave::score {
 Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) const {
     Fraction tick(t);
     Measure *m;
@@ -1715,29 +1713,30 @@ loia::String escape_file_name(const loia::String &input_fn) {
     // of trouble, this replaces some of them common in german:
     //
     loia::String fn = input_fn;
-    muse::text_ops::replace_char(fn, U' ', U'_');
-    muse::text_ops::replace_char(fn, U'\n', U'_');
-    muse::text_ops::replace_in_place(fn, "\u00e4", "ae"); // &auml;
-    muse::text_ops::replace_in_place(fn, "\u00f6", "oe"); // &ouml;
-    muse::text_ops::replace_in_place(fn, "\u00fc", "ue"); // &uuml;
-    muse::text_ops::replace_in_place(fn, "\u00df", "ss"); // &szlig;
-    muse::text_ops::replace_in_place(fn, "\u00c4", "Ae"); // &Auml;
-    muse::text_ops::replace_in_place(fn, "\u00d6", "Oe"); // &Ouml;
-    muse::text_ops::replace_in_place(fn, "\u00dc", "Ue"); // &Uuml;
-    muse::text_ops::replace_in_place(fn, "\u266d",
-                                     "b"); // musical flat sign, happen in instrument names, so can happen in part (file) names
-    muse::text_ops::replace_in_place(fn, "\u266f", "#"); // musical sharp sign, can happen in titles, so can happen in score (file) names
+    engrave::base::text_ops::replace_char(fn, U' ', U'_');
+    engrave::base::text_ops::replace_char(fn, U'\n', U'_');
+    engrave::base::text_ops::replace_in_place(fn, "\u00e4", "ae"); // &auml;
+    engrave::base::text_ops::replace_in_place(fn, "\u00f6", "oe"); // &ouml;
+    engrave::base::text_ops::replace_in_place(fn, "\u00fc", "ue"); // &uuml;
+    engrave::base::text_ops::replace_in_place(fn, "\u00df", "ss"); // &szlig;
+    engrave::base::text_ops::replace_in_place(fn, "\u00c4", "Ae"); // &Auml;
+    engrave::base::text_ops::replace_in_place(fn, "\u00d6", "Oe"); // &Ouml;
+    engrave::base::text_ops::replace_in_place(fn, "\u00dc", "Ue"); // &Uuml;
+    engrave::base::text_ops::replace_in_place(fn, "\u266d",
+                                              "b"); // musical flat sign, happen in instrument names, so can happen in part (file) names
+    engrave::base::text_ops::replace_in_place(fn, "\u266f",
+                                              "#"); // musical sharp sign, can happen in titles, so can happen in score (file) names
     // FAT/NTFS special chars
-    muse::text_ops::replace_char(fn, U'<', U'_');
-    muse::text_ops::replace_char(fn, U'>', U'_');
-    muse::text_ops::replace_char(fn, U':', U'_');
-    muse::text_ops::replace_char(fn, U'"', U'_');
-    muse::text_ops::replace_char(fn, U'/', U'_');
-    muse::text_ops::replace_char(fn, U'\\', U'_');
-    muse::text_ops::replace_char(fn, U'|', U'_');
-    muse::text_ops::replace_char(fn, U'?', U'_');
-    muse::text_ops::replace_char(fn, U'*', U'_');
+    engrave::base::text_ops::replace_char(fn, U'<', U'_');
+    engrave::base::text_ops::replace_char(fn, U'>', U'_');
+    engrave::base::text_ops::replace_char(fn, U':', U'_');
+    engrave::base::text_ops::replace_char(fn, U'"', U'_');
+    engrave::base::text_ops::replace_char(fn, U'/', U'_');
+    engrave::base::text_ops::replace_char(fn, U'\\', U'_');
+    engrave::base::text_ops::replace_char(fn, U'|', U'_');
+    engrave::base::text_ops::replace_char(fn, U'?', U'_');
+    engrave::base::text_ops::replace_char(fn, U'*', U'_');
 
     return fn;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

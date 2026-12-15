@@ -31,7 +31,7 @@ import loia.compare;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 // default
 inline constexpr double default_compare_double_epsilon(1000000000.0);
 inline constexpr double default_compare_double_null(0.000000001);
@@ -39,10 +39,10 @@ inline constexpr float default_compare_float_epsilon(1000000.0);
 inline constexpr float default_compare_float_null(0.000001F);
 
 // use
-inline double compare_double_epsilon_value(::muse::default_compare_double_epsilon);
-inline double compare_double_null_value(::muse::default_compare_double_null);
-inline double compare_float_epsilon_value(::muse::default_compare_float_epsilon);
-inline double compare_float_null_value(::muse::default_compare_float_null);
+inline double compare_double_epsilon_value(::engrave::base::default_compare_double_epsilon);
+inline double compare_double_null_value(::engrave::base::default_compare_double_null);
+inline double compare_float_epsilon_value(::engrave::base::default_compare_float_epsilon);
+inline double compare_float_null_value(::engrave::base::default_compare_float_null);
 
 inline constexpr int pow10(int power) noexcept {
     int result = 1;
@@ -58,8 +58,8 @@ inline void set_compare_double_precision(int prec) {
 }
 
 inline void set_default_compare_double_precision() {
-    compare_double_epsilon_value = ::muse::default_compare_double_epsilon;
-    compare_double_null_value = ::muse::default_compare_double_null;
+    compare_double_epsilon_value = ::engrave::base::default_compare_double_epsilon;
+    compare_double_null_value = ::engrave::base::default_compare_double_null;
 }
 
 inline void set_compare_float_precision(int prec) {
@@ -68,8 +68,8 @@ inline void set_compare_float_precision(int prec) {
 }
 
 inline void set_default_compare_float_precision() {
-    compare_float_epsilon_value = ::muse::default_compare_float_epsilon;
-    compare_float_null_value = ::muse::default_compare_float_null;
+    compare_float_epsilon_value = ::engrave::base::default_compare_float_epsilon;
+    compare_float_null_value = ::engrave::base::default_compare_float_null;
 }
 
 // both double and float
@@ -144,7 +144,7 @@ inline double real_floor(double value, int prec) {
 }
 
 inline double real_floor(float value, int prec) { return real_round(static_cast<double>(value), prec); }
-} // namespace muse
+} // namespace engrave::base
 
 // === sortedrange ===
 // SPDX-License-Identifier: GPL-3.0-only
@@ -152,7 +152,7 @@ inline double real_floor(float value, int prec) { return real_round(static_cast<
 //! NOTE: element access for key-sorted ranges of (key, value) entries. An entry is a std::pair
 //! (associative containers) or any two-member aggregate (flat records); both destructure
 
-export namespace muse {
+export namespace engrave::base {
 template <typename Entry>
 constexpr const auto &entry_key(const Entry &entry) noexcept {
     [[maybe_unused]] const auto &[key, value] = entry;
@@ -185,12 +185,12 @@ using sorted_key_t = typename SortedKey<Range>::type;
 
 template <typename Range>
 using sorted_value_t = loia::remove_cvref_t<decltype(entry_value(loia::declval<const range_entry_t<Range> &>()))>;
-} // namespace muse
+} // namespace engrave::base
 
 // === checkedbuf ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse {
+export namespace engrave::base {
 //! Returned when a flat playback buffer or an offset in it would leave the uint32 format;
 //! the export maps it to RESOURCE_LIMIT. Release builds keep the check.
 struct StoreLimit {
@@ -239,7 +239,7 @@ T *try_emplace_checked(Buf<T> &buf, Args &&...args) noexcept {
     }
     return &buf.emplace_back(loia::forward<Args>(args)...);
 }
-} // namespace muse
+} // namespace engrave::base
 
 // === containers ===
 /*
@@ -264,7 +264,7 @@ T *try_emplace_checked(Buf<T> &buf, Args &&...args) noexcept {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 inline constexpr loia::usize nidx = static_cast<loia::usize>(-1);
 
 // loia::Vec
@@ -345,7 +345,7 @@ inline loia::usize index_of(const Container &c, const T &v) {
         if (it != c.cend()) {
             return static_cast<loia::usize>(it - c.cbegin());
         }
-        return muse::nidx;
+        return engrave::base::nidx;
     } else {
         loia::usize idx = 0;
         for (auto it = c.cbegin(); it != c.cend(); ++it, ++idx) {
@@ -353,7 +353,7 @@ inline loia::usize index_of(const Container &c, const T &v) {
                 return idx;
             }
         }
-        return muse::nidx;
+        return engrave::base::nidx;
     }
 }
 
@@ -534,7 +534,7 @@ template <typename Container>
 inline void delete_all(const Container &c) {
     delete_all(c.begin(), c.end());
 }
-} // namespace muse
+} // namespace engrave::base
 
 // === interpolation ===
 /*
@@ -559,7 +559,7 @@ inline void delete_all(const Container &c) {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::interpolation {
+export namespace engrave::base::interpolation {
 struct Point {
     double x = 0.0;
     double y = 0.0;
@@ -584,12 +584,12 @@ inline loia::Vec<Point> lerp(const Point &start, const Point &end, loia::usize s
 
     return result;
 }
-} // namespace muse::interpolation
+} // namespace engrave::base::interpolation
 
 // === pollwait ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse {
+export namespace engrave::base {
 // A coordinator's bounded wait for state guarded by an external mutex: it
 // returns after at most ~1 ms, or earlier once another thread calls signal().
 // The waiter re-checks its predicate under the lock, so a signal sent between
@@ -642,7 +642,7 @@ private:
 #endif
     loia::CondVar cv_;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === slab_pool ===
 /* SPDX-License-Identifier: GPL-3.0-only */
@@ -657,7 +657,7 @@ extern "C" void __asan_poison_memory_region(void const volatile *addr, loia::usi
 extern "C" void __asan_unpoison_memory_region(void const volatile *addr, loia::usize size);
 #endif
 
-export namespace muse {
+export namespace engrave::base {
 template <typename T, typename Owner, loia::usize ChunkSize>
 struct SlabPool {
     static_assert(ChunkSize > 0 && ChunkSize <= 64 && (ChunkSize & (ChunkSize - 1)) == 0);
@@ -868,7 +868,7 @@ private:
     loia::u32 next_fresh_ = 0;
     loia::u32 free_head_ = invalid_slot;
 };
-} // namespace muse
+} // namespace engrave::base
 
 #undef MUSE_SLAB_POOL_ASAN
 
@@ -895,7 +895,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::logger {
+export namespace engrave::base::logger {
 struct Stream {
     Stream() = default;
     ~Stream() = default;
@@ -933,7 +933,7 @@ struct Stream {
 private:
     loia::String buf_;
 };
-} // namespace muse::logger
+} // namespace engrave::base::logger
 
 // === logger ===
 /*
@@ -958,7 +958,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::logger {
+export namespace engrave::base::logger {
 enum class Level { Off, Normal, Debug, Full };
 
 bool enabled(Level level);
@@ -979,7 +979,7 @@ private:
 };
 
 void set_level(Level value);
-} // namespace muse::logger
+} // namespace engrave::base::logger
 
 // === asserts ===
 /*
@@ -1006,10 +1006,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-export namespace muse::diagnostics {
+export namespace engrave::base::diagnostics {
 bool assertion_diagnostics_enabled();
 void assertion_failure(loia::StrView, const char *, int);
-} // namespace muse::diagnostics
+} // namespace engrave::base::diagnostics
 
 // === flags ===
 /*
@@ -1034,7 +1034,7 @@ void assertion_failure(loia::StrView, const char *, int);
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 struct Flag {
     constexpr inline Flag(int value) noexcept : i(value) {}
 
@@ -1131,12 +1131,12 @@ public:
 private:
     Int i = 0;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === enumset ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse {
+export namespace engrave::base {
 // Enum values are indices starting at -1 (UNDEFINED); traversal is ascending enum order.
 template <class E, loia::usize N>
 struct EnumSet {
@@ -1248,7 +1248,7 @@ template <class E, loia::usize N>
 bool contains(const EnumSet<E, N> &set, E value) {
     return set.contains(value);
 }
-} // namespace muse
+} // namespace engrave::base
 
 // === rgba ===
 /*
@@ -1273,7 +1273,7 @@ bool contains(const EnumSet<E, N> &set, E value) {
   * along with this program.  If not, see <https://www.gnu.org/licenses/>.
   */
 
-export namespace muse {
+export namespace engrave::base {
 using Rgba = loia::u32;
 
 // masks RGB values
@@ -1304,10 +1304,10 @@ inline constexpr bool is_valid_comp(int num) noexcept { return (num >= 0) && (nu
 inline constexpr bool is_rgba_valid(int r, int g, int b, int a) noexcept {
     return is_valid_comp(r) && is_valid_comp(g) && is_valid_comp(b) && is_valid_comp(a);
 }
-} // namespace muse
+} // namespace engrave::base
 
 // === number ===
-export namespace muse {
+export namespace engrave::base {
 // default
 inline constexpr int compare_real_prec(7);
 
@@ -1320,14 +1320,14 @@ inline constexpr double pow_minus10(int prec) {
 }
 
 // use
-inline constexpr double compare_real_epsilon = pow_minus10(::muse::compare_real_prec);
+inline constexpr double compare_real_epsilon = pow_minus10(::engrave::base::compare_real_prec);
 
 template <typename T>
 inline constexpr bool is_zero(T v) noexcept {
     if constexpr (loia::Limits<T>::is_integer) {
         return v == 0;
     } else {
-        return loia::abs(v) <= ::muse::compare_real_epsilon;
+        return loia::abs(v) <= ::engrave::base::compare_real_epsilon;
     }
 }
 
@@ -1336,7 +1336,7 @@ inline constexpr bool is_equal(T v1, T v2) noexcept {
     if constexpr (loia::Limits<T>::is_integer) {
         return v1 == v2;
     } else {
-        return loia::abs(v1 - v2) <= loia::max(loia::abs(v1), loia::abs(v2)) * ::muse::compare_real_epsilon;
+        return loia::abs(v1 - v2) <= loia::max(loia::abs(v1), loia::abs(v2)) * ::engrave::base::compare_real_epsilon;
     }
 }
 
@@ -1361,7 +1361,7 @@ struct NumberT {
 
     constexpr NumberT() noexcept = default;
 
-    NumberT(T v) noexcept : val_(muse::check_valid(v)) {}
+    NumberT(T v) noexcept : val_(engrave::base::check_valid(v)) {}
 
     //! NOTE At the moment, not all compilers have std::is_nan is constexpr,
     //! so we can't make check_valid is constexpr,
@@ -1374,7 +1374,7 @@ struct NumberT {
     }
 
     NumberT<T> &operator=(T v) noexcept {
-        val_ = muse::check_valid(v);
+        val_ = engrave::base::check_valid(v);
         return *this;
     }
 
@@ -1393,15 +1393,15 @@ struct NumberT {
 
     inline NumberT<T> operator-() const noexcept { return NumberT<T>(-val_); }
 
-    inline bool is_zero() const noexcept { return muse::is_zero(val_); }
+    inline bool is_zero() const noexcept { return engrave::base::is_zero(val_); }
 
     inline bool is_negative() const noexcept { return val_ < static_cast<T>(0); }
 
     inline bool is_positive() const noexcept { return val_ > static_cast<T>(0); }
 
-    inline bool operator==(const NumberT<T> &n) const noexcept { return muse::is_equal(val_, n.val_); }
+    inline bool operator==(const NumberT<T> &n) const noexcept { return engrave::base::is_equal(val_, n.val_); }
 
-    inline bool operator==(T n) const noexcept { return muse::is_equal(val_, n); }
+    inline bool operator==(T n) const noexcept { return engrave::base::is_equal(val_, n); }
 
     inline bool operator>(const NumberT<T> &n) const noexcept { return val_ > n.val_; }
 
@@ -1411,13 +1411,13 @@ struct NumberT {
 
     inline bool operator<(T n) const noexcept { return val_ < n; }
 
-    inline bool operator>=(const NumberT<T> &n) const noexcept { return val_ > n.val_ || muse::is_equal(val_, n.val_); }
+    inline bool operator>=(const NumberT<T> &n) const noexcept { return val_ > n.val_ || engrave::base::is_equal(val_, n.val_); }
 
-    inline bool operator<=(const NumberT<T> &n) const noexcept { return val_ < n.val_ || muse::is_equal(val_, n.val_); }
+    inline bool operator<=(const NumberT<T> &n) const noexcept { return val_ < n.val_ || engrave::base::is_equal(val_, n.val_); }
 
-    inline bool operator>=(T n) const noexcept { return val_ > n || muse::is_equal(val_, n); }
+    inline bool operator>=(T n) const noexcept { return val_ > n || engrave::base::is_equal(val_, n); }
 
-    inline bool operator<=(T n) const noexcept { return val_ < n || muse::is_equal(val_, n); }
+    inline bool operator<=(T n) const noexcept { return val_ < n || engrave::base::is_equal(val_, n); }
 
     inline NumberT<T> operator+(const NumberT<T> &n) const noexcept { return NumberT<T>(val_ + n.val_); }
 
@@ -1428,22 +1428,22 @@ struct NumberT {
     inline NumberT<T> operator-(T n) const noexcept { return NumberT<T>(val_ - n); }
 
     inline NumberT<T> &operator+=(const NumberT<T> &n) noexcept {
-        val_ += muse::check_valid(n.val_);
+        val_ += engrave::base::check_valid(n.val_);
         return *this;
     }
 
     inline NumberT<T> &operator-=(const NumberT<T> &n) noexcept {
-        val_ -= muse::check_valid(n.val_);
+        val_ -= engrave::base::check_valid(n.val_);
         return *this;
     }
 
     inline NumberT<T> &operator+=(T n) noexcept {
-        val_ += muse::check_valid(n);
+        val_ += engrave::base::check_valid(n);
         return *this;
     }
 
     inline NumberT<T> &operator-=(T n) noexcept {
-        val_ -= muse::check_valid(n);
+        val_ -= engrave::base::check_valid(n);
         return *this;
     }
 
@@ -1456,22 +1456,22 @@ struct NumberT {
     inline NumberT<T> operator*(T n) const noexcept { return NumberT<T>(val_ * n); }
 
     inline NumberT<T> &operator/=(const NumberT<T> &n) noexcept {
-        val_ /= muse::check_valid(n.val_, T(1));
+        val_ /= engrave::base::check_valid(n.val_, T(1));
         return *this;
     }
 
     inline NumberT<T> &operator*=(const NumberT<T> &n) noexcept {
-        val_ *= muse::check_valid(n.val_);
+        val_ *= engrave::base::check_valid(n.val_);
         return *this;
     }
 
     inline NumberT<T> &operator/=(T n) noexcept {
-        val_ /= muse::check_valid(n, T(1));
+        val_ /= engrave::base::check_valid(n, T(1));
         return *this;
     }
 
     inline NumberT<T> &operator*=(T n) noexcept {
-        val_ *= muse::check_valid(n);
+        val_ *= engrave::base::check_valid(n);
         return *this;
     }
 
@@ -1541,10 +1541,10 @@ inline NumberT<T> divide(const NumberT<T> &dividend, const NumberT<T> &divisor, 
     }
     return dividend / divisor;
 }
-} // namespace muse
+} // namespace engrave::base
 
 export template <typename T>
-inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::NumberT<T> &n) {
+inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::base::NumberT<T> &n) {
     s << n.raw();
     return s;
 }
@@ -1572,12 +1572,12 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Num
   * along with this program.  If not, see <https://www.gnu.org/licenses/>.
   */
 
-export namespace muse {
+export namespace engrave::base {
 struct Color {
     Color() noexcept;
     Color(const Color &other) noexcept;
 
-    constexpr Color(int r, int g, int b, int a = ::muse::Color::default_alpha) noexcept
+    constexpr Color(int r, int g, int b, int a = ::engrave::base::Color::default_alpha) noexcept
         : rgba_(rgba(r, g, b, a)), is_valid_(is_rgba_valid(r, g, b, a)) {}
 
     Color(const char *color);
@@ -1626,7 +1626,7 @@ private:
     void set_rgba(int r, int g, int b, int a) noexcept;
     void set_rgba(Rgba rgb) noexcept;
 
-    Rgba rgba_ = rgba(0, 0, 0, ::muse::Color::default_alpha);
+    Rgba rgba_ = rgba(0, 0, 0, ::engrave::base::Color::default_alpha);
     bool is_valid_ = false;
 };
 
@@ -1664,7 +1664,7 @@ inline Color blend_colors(const Color &c1, const Color &c2, float alpha) noexcep
     return Color(r, g, b, 255);
 }
 
-} // namespace muse
+} // namespace engrave::base
 
 // === datetime ===
 /*
@@ -1689,7 +1689,7 @@ inline Color blend_colors(const Color &c1, const Color &c2, float alpha) noexcep
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 enum class DateFormat {
     ISO_DATE,
 };
@@ -1709,7 +1709,7 @@ private:
     int month_ = 0;
     int day_ = 0;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === id ===
 /*
@@ -1734,7 +1734,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 struct ID {
     constexpr ID() noexcept = default;
     constexpr ID(const ID &) noexcept = default;
@@ -1768,9 +1768,9 @@ private:
 using IDList = loia::Vec<ID>;
 
 inline bool contains_id(const IDList &list, const ID &id) { return loia::find(list.begin(), list.end(), id) != list.end(); }
-} // namespace muse
+} // namespace engrave::base
 
-export inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::ID &v) {
+export inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::base::ID &v) {
     s << v.to_uint64();
     return s;
 }
@@ -1798,14 +1798,14 @@ export inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const mu
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 [[nodiscard]] inline float db_to_linear(const float v) { return loia::pow(10.0f, v / 20.0f); }
 
 [[nodiscard]] inline float linear_to_db(const float v) { return 20.0f * loia::log10(loia::abs(v)); }
 
 //! NOTE logarithmic ratio (decibel)
 using db_t = NumberT<float>;
-} // namespace muse
+} // namespace engrave::base
 
 // === secs ===
 /*
@@ -1830,7 +1830,7 @@ using db_t = NumberT<float>;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 using secs_t = NumberT<double>;
 using msecs_t = NumberT<loia::i64>;
 using usecs_t = NumberT<loia::i64>;
@@ -1842,12 +1842,12 @@ inline msecs_t secs_to_msecs(secs_t secs) { return msecs_t(static_cast<loia::i64
 inline secs_t usecs_to_secs(usecs_t usecs) { return secs_t(usecs.raw() / 1000000.0); }
 
 inline usecs_t secs_to_usecs(secs_t secs) { return usecs_t(static_cast<loia::i64>(loia::llround(secs.raw() * 1000000.0))); }
-} // namespace muse
+} // namespace engrave::base
 
 // === text_ops ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::text_ops {
+export namespace engrave::base::text_ops {
 
 inline constexpr loia::usize npos = loia::max_value<loia::usize>();
 
@@ -2576,7 +2576,7 @@ template <class... Args>
 
 [[nodiscard]] loia::String decode_xml_entities(loia::StrView src) noexcept;
 
-} // namespace muse::text_ops
+} // namespace engrave::base::text_ops
 
 #ifdef MUSE_SLAB_POOL_ASAN
 #undef MUSE_SLAB_POOL_ASAN

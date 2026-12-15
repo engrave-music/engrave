@@ -37,9 +37,10 @@ import engrave.test_json;
 // Test-only JSON metadata builders adapted from
 // webmscore-4.7.5-1 src/converter/internal/compat/notationmeta.cpp.
 
-namespace music {
+using namespace engrave::score;
+
+namespace engrave::runtime {
 namespace {
-using namespace mu::engraving;
 
 loia::StrView bool_to_string(bool b) { return b ? "true" : "false"; }
 
@@ -203,7 +204,7 @@ Json parts_json_array(const Score *score) {
         loia::JsonObject json_part = loia::JsonObject::sorted();
         json_part.set("id", part->id().to_string());
         loia::String name = part->long_name();
-        muse::text_ops::replace_in_place(name, "\n", "");
+        engrave::base::text_ops::replace_in_place(name, "\n", "");
         json_part.set("name", name.view());
         int midi_program = part->midi_program();
         json_part.set("program", midi_program);
@@ -224,8 +225,8 @@ Json parts_json_array(const Score *score) {
 Json page_format_json(const MStyle &style) {
     loia::JsonObject format = loia::JsonObject::sorted();
     // The metadata schema reports whole points rounded from the style dimensions.
-    format.set("height", static_cast<int>(loia::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch)));
-    format.set("width", static_cast<int>(loia::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch)));
+    format.set("height", static_cast<int>(loia::round(style.style_d(Sid::PAGE_HEIGHT) * ::engrave::score::inch)));
+    format.set("width", static_cast<int>(loia::round(style.style_d(Sid::PAGE_WIDTH) * ::engrave::score::inch)));
     format.set("twosided", bool_to_string(style.style_b(Sid::PAGE_TWOSIDED)));
 
     return Json(loia::move(format));
@@ -353,14 +354,14 @@ Json make_score_metadata_json(Score *score, Json json_tracks) {
 }
 } // namespace
 
-Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataTrack> tracks) {
+Json score_metadata(engrave::score::Score *score, loia::Span<const ScoreMetadataTrack> tracks) {
     if (!score) {
         return make_sorted_object();
     }
     return make_score_metadata_json(score, metadata_tracks_json_array(tracks));
 }
 
-engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks) {
+engrave::Result<Json> score_metadata(engrave::score::Score *score, loia::Span<const MetadataTrack> tracks) {
     if (!score) {
         if (!tracks.empty()) {
             return loia::Unexpected(
@@ -375,7 +376,7 @@ engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<con
     return make_score_metadata_json(score, loia::move(json_tracks));
 }
 
-Json score_metadata(mu::engraving::Score *score) {
+Json score_metadata(engrave::score::Score *score) {
     if (!score) {
         return make_sorted_object();
     }
@@ -399,7 +400,7 @@ Json score_metadata(mu::engraving::Score *score) {
     return score_metadata(score, loia::Span<const ScoreMetadataTrack>(tracks));
 }
 
-loia::String score_title_filename_safe(const mu::engraving::Score *score) {
+loia::String score_title_filename_safe(const engrave::score::Score *score) {
     if (!score) {
         return loia::String();
     }
@@ -430,4 +431,4 @@ loia::String score_title_filename_safe(const mu::engraving::Score *score) {
 
     return output;
 }
-} // namespace music
+} // namespace engrave::runtime

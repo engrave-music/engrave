@@ -8,7 +8,7 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 using loia::String;
 
 TEST("StaticTables/LegacyAliasesAndCaseSensitivity") {
@@ -73,10 +73,10 @@ TEST("StaticTables/LabelsThatReachScoreOutput") {
     CHECK(TConv::user_name(PlayingTechniqueType::DETACHE) == loia::StrView("D\u00e9tach\u00e9"));
     CHECK(TConv::user_name(PlayingTechniqueType::UNDEFINED) == loia::StrView("Undefined"));
 
-    CHECK(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::X_N), 3) == String("x3"));
-    CHECK(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_X), 3) == String("3x"));
-    CHECK(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES), 3) == String("Play 3 times"));
-    CHECK(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS), 3) == String("3 repeats"));
+    CHECK(engrave::base::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::X_N), 3) == String("x3"));
+    CHECK(engrave::base::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_X), 3) == String("3x"));
+    CHECK(engrave::base::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES), 3) == String("Play 3 times"));
+    CHECK(engrave::base::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS), 3) == String("3 repeats"));
 
     CHECK(TConv::user_name(static_cast<DrumNum>(38)) == String("Acoustic Snare"));
     CHECK(TConv::user_name(static_cast<DrumNum>(73)) == String("Short G\u00fciro"));

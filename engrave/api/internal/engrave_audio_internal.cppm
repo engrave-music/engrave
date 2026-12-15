@@ -10,7 +10,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.playback;
 
-export namespace music {
+export namespace engrave::runtime {
 
 // True when an AudioMix uses neutral output parameters.
 inline bool is_neutral_audio_mix(const engrave::AudioMix &mix) noexcept {
@@ -22,9 +22,9 @@ struct ScoreAudioDefaultMix {
     loia::Vec<engrave::AudioMix> tracks;
 };
 
-} // namespace music
+} // namespace engrave::runtime
 
-export namespace music {
+export namespace engrave::runtime {
 
 // Encoded audio families and their hard cap. Audio renders grow with
 // duration: WAV Float32 stereo at 44100 Hz needs about 8 bytes per frame, so
@@ -52,9 +52,9 @@ inline loia::u64 projected_audio_bytes(engrave::AudioFormat format, double durat
     return 0;
 }
 
-} // namespace music
+} // namespace engrave::runtime
 
-export namespace music {
+export namespace engrave::runtime {
 
 // One MuseScore playback track (an InstrumentTrackId), in deterministic score
 // order: score parts in Score::parts() order, each part's instruments in
@@ -68,7 +68,7 @@ export namespace music {
 // the metronome pseudo track is not listed because it is not addressable
 // through a part/instrument identity.
 struct ScoreAudioTrackInfo {
-    mu::engraving::InstrumentTrackId id;
+    engrave::score::InstrumentTrackId id;
     loia::String part_id;
     loia::String instrument_id;
     loia::String part_name;
@@ -81,7 +81,7 @@ struct ScoreAudioTrackInfo {
 // Describes every instrument track of the selected score, including one entry
 // per instrument of a multi-instrument part and instrument change, and the
 // chord-symbol pseudo track. Panics for a null score.
-loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(mu::engraving::Score *score);
+loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(engrave::score::Score *score);
 
 struct TrackSoloMute {
     bool solo = false;
@@ -183,7 +183,7 @@ ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes);
 ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Span<const ScoreAudioTrackInfo> tracks,
                                              int excerpt_id = -1, loia::StrView excerpt_name = {});
 
-} // namespace music
+} // namespace engrave::runtime
 
 // Offline driver for the retained audio graph, synthesizers and encoders.
 // Services are initialized directly; no RPC channel or controller is installed.
@@ -197,13 +197,13 @@ ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioMixDefaults &defaul
 // runs on the thread of the step it belongs to. The native runtime must be
 // initialized before initialize_engine_audio().
 
-export namespace music {
+export namespace engrave::runtime {
 
 // The engine's audio services, SoundFonts and render state. EngineContext owns
 // the only instance and creates it idle; initialize_engine_audio() builds the
 // services on first use. profiles must outlive it.
 struct EngineAudio {
-    explicit EngineAudio(const muse::mpe::ArticulationProfilesRepository &profiles);
+    explicit EngineAudio(const engrave::base::mpe::ArticulationProfilesRepository &profiles);
     ~EngineAudio();
 
     EngineAudio(const EngineAudio &) = delete;
@@ -228,7 +228,7 @@ private:
 // that prepares (setup events) or runs the render; the hook must not re-enter
 // the engine and must not change while a render is active. While a hook is
 // installed, tracks are synthesized serially so events keep track order.
-using MidiEventCallback = void(const muse::midi::Event &, loia::u64);
+using MidiEventCallback = void(const engrave::base::midi::Event &, loia::u64);
 using EngineAudioMidiEventHook = loia::UniqueFn<MidiEventCallback>;
 void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHook hook);
 
@@ -242,14 +242,14 @@ struct SoundFontAsset {
 
 struct ParsedSoundFont {
     loia::u64 content_id;
-    loia::Arc<const muse::audio::synth::SoundFontMeta> meta;
+    loia::Arc<const engrave::base::audio::synth::SoundFontMeta> meta;
 };
 
 using SoundFontMetadataCache = loia::FlatMap<loia::u64, ParsedSoundFont>;
 
 struct ValidatedSoundFontSet {
     loia::Vec<SoundFontAsset> assets;
-    loia::Vec<loia::Arc<const muse::audio::synth::SoundFontMeta>> metadata;
+    loia::Vec<loia::Arc<const engrave::base::audio::synth::SoundFontMeta>> metadata;
     void remember(SoundFontMetadataCache &cache) const;
 };
 
@@ -313,7 +313,8 @@ struct ResolvedTrackMix {
     int soundfont = 0;
 };
 
-using EncoderFactory = muse::audio::encode::AudioEncoder(const muse::audio::SoundTrackFormat &, muse::io::IODevice &) const;
+using EncoderFactory = engrave::base::audio::encode::AudioEncoder(const engrave::base::audio::SoundTrackFormat &,
+                                                                  engrave::base::io::IODevice &) const;
 
 // Optional internal test/diagnostic seams for prepare_score_audio() and
 // run_prepared_audio(). Default-constructed hooks impose zero overhead.
@@ -322,7 +323,7 @@ struct AudioRenderDebugHooks {
     loia::UniqueFn<EncoderFactory> encoder_factory;
     // Internal diagnostics only. The full model still uses the same audible mix.
     bool full_playback = false;
-    loia::UniqueFn<void(const mu::engraving::PlaybackScore &) const> inspect_playback;
+    loia::UniqueFn<void(const engrave::score::PlaybackScore &) const> inspect_playback;
     bool remove_on_encoder_failure = true;
 };
 
@@ -333,7 +334,7 @@ struct OfflineRenderJob;
 // mix, every track's synth, SoundFont, preset and sample loads, and the aux
 // returns. options.cancelled is polled here only. Returns RESOURCE_LIMIT while
 // another render is active.
-engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
+engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, engrave::score::MasterScore *master,
                                                       const engrave::AudioOptions &options, loia::Span<const ResolvedTrackMix> tracks = {},
                                                       int excerpt_id = -1, const engrave::AudioMix &master_mix = {},
                                                       const AudioRenderDebugHooks &hooks = {});
@@ -371,18 +372,18 @@ struct OfflineRenderJob {
     double play_time_secs() const noexcept;
 
 private:
-    friend engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &, mu::engraving::MasterScore *, const engrave::AudioOptions &,
-                                                                 loia::Span<const ResolvedTrackMix>, int, const engrave::AudioMix &,
-                                                                 const AudioRenderDebugHooks &);
+    friend engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &, engrave::score::MasterScore *,
+                                                                 const engrave::AudioOptions &, loia::Span<const ResolvedTrackMix>, int,
+                                                                 const engrave::AudioMix &, const AudioRenderDebugHooks &);
     friend engrave::Result<engrave::AudioRenderResult>
     run_prepared_audio(OfflineRenderJob &, loia::StrView, loia::Optional<loia::FnRef<bool()>>, const AudioRenderDebugHooks &);
 
     EngineAudio::State *state_ = nullptr;
     bool owns_lane_ = false;
-    loia::Optional<loia::Box<muse::audio::engine::OfflineRenderSession>> session_;
+    loia::Optional<loia::Box<engrave::base::audio::engine::OfflineRenderSession>> session_;
     engrave::AudioFormat format_ = engrave::AudioFormat::WAV;
-    muse::audio::SoundTrackFormat soundtrack_format_;
-    muse::audio::secs_t render_secs_;
+    engrave::base::audio::SoundTrackFormat soundtrack_format_;
+    engrave::base::audio::secs_t render_secs_;
     loia::u64 total_frames_ = 0;
     double play_time_ = 0.0;
     double duration_secs_ = 0.0;
@@ -390,7 +391,7 @@ private:
     loia::Optional<loia::u64> max_write_bytes_;
     bool async_encode_ = false;
     // The preparing thread's setup timings, carried to the run's report.
-    muse::audio::OfflineTiming timing_;
+    engrave::base::audio::OfflineTiming timing_;
 };
 
 // Renders `master` with the engine and writes one audio file. The options
@@ -418,7 +419,7 @@ private:
 // are skipped as muted.
 //
 // prepare_score_audio() followed by run_prepared_audio() on the same thread.
-engrave::Result<engrave::AudioRenderResult> export_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
+engrave::Result<engrave::AudioRenderResult> export_score_audio(EngineAudio &audio, engrave::score::MasterScore *master,
                                                                loia::StrView output_path, const engrave::AudioOptions &options = {},
                                                                loia::Span<const ResolvedTrackMix> tracks = {}, int excerpt_id = -1,
                                                                const engrave::AudioMix &master_mix = {},
@@ -430,20 +431,21 @@ engrave::Result<engrave::AudioRenderResult> export_score_audio(EngineAudio &audi
 // trackId. excerpt_id == -1 lists the master score; a non-negative value lists
 // only the excerpt's parts, matching what export_score_audio() renders.
 // Returns INVALID_ARGUMENT / NOT_FOUND for a null master or invalid excerpt id.
-engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
+engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(engrave::score::MasterScore *master, int excerpt_id = -1);
 
-} // namespace music
+} // namespace engrave::runtime
 
 // Test-only capture around the flat MPE store of an export (playback DoD steps 4b-4c). This header and
 // every call site are absent from ordinary production builds.
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 
-export namespace music {
+export namespace engrave::runtime {
 struct FlatPlaybackCapture {
-    using DumpNote = loia::String(const muse::mpe::TrackEvents &, const muse::mpe::NoteRecord &, const muse::mpe::ArticulationMap &);
+    using DumpNote = loia::String(const engrave::base::mpe::TrackEvents &, const engrave::base::mpe::NoteRecord &,
+                                  const engrave::base::mpe::ArticulationMap &);
     inline static loia::UniqueFn<DumpNote> dump_note;
-    using Projection = void(const mu::engraving::PlaybackScore &);
+    using Projection = void(const engrave::score::PlaybackScore &);
     inline static loia::UniqueFn<Projection> projection;
 };
-} // namespace music
+} // namespace engrave::runtime
 #endif

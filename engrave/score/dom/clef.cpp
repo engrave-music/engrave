@@ -33,10 +33,9 @@ import engrave.engraving.editing;
  Implementation of classes Clef (partial) and ClefList (complete).
 */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 // table must be in sync with enum ClefType in types.h
 const ClefInfo ClefInfo::clef_table[] = {
     //                     line pOff|-lines for sharps---||---lines for flats--   |  symbol                | valid in staff group
@@ -234,7 +233,7 @@ void Clef::change_clef_to_barline_pos(ClefToBarlinePosition new_pos) {
 
     staff_idx_t n_staves = score()->nstaves();
     for (staff_idx_t staff_index = 0; staff_index < n_staves; ++staff_index) {
-        Clef *clef = to_clef(seg->element(staff_index * ::mu::engraving::voices));
+        Clef *clef = to_clef(seg->element(staff_index * ::engrave::score::voices));
         if (clef) {
             clef->clef_to_barline_position_ = new_pos;
         }
@@ -303,4 +302,4 @@ void Clef::clear() {
     ldata->clear_bbox();
     ldata->sym_id = SymId::NO_SYM;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -35,7 +35,7 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 MTrack::MTrack(const MTrack &other)
     : program(other.program), staff(other.staff), mtrack(other.mtrack), name(other.name), has_key(other.has_key),
       index_of_operation(other.index_of_operation), division(other.division), is_division_in_tps(other.is_division_in_tps),
@@ -269,7 +269,7 @@ loia::String from_uchar(const unsigned char *text) { return text ? loia::String(
 } // namespace MidiCharset
 
 namespace MidiBar {
-ReducedFraction find_bar_start(const ReducedFraction &time, const engraving::TimeSigMap *sigmap) {
+ReducedFraction find_bar_start(const ReducedFraction &time, const engrave::score::TimeSigMap *sigmap) {
     int bar_index, beat, tick;
     sigmap->tick_values(time.ticks(), &bar_index, &beat, &tick);
     return ReducedFraction::from_ticks(sigmap->bar2tick(bar_index, 0));
@@ -277,7 +277,7 @@ ReducedFraction find_bar_start(const ReducedFraction &time, const engraving::Tim
 } // namespace MidiBar
 
 namespace MidiDuration {
-double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> &durations) {
+double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> &durations) {
     double count = durations.size();
     for (const auto &d : durations) {
         if (d.second.dots()) {
@@ -287,4 +287,4 @@ double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engraving::TDu
     return count;
 }
 } // namespace MidiDuration
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

@@ -28,10 +28,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 Measure *DurationElement::measure() const {
     if (is_chord()) {
@@ -173,4 +172,4 @@ bool DurationElement::set_property_impl(Pid property_id, const PropertyValue &v)
     }
     return true;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

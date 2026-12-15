@@ -10,7 +10,7 @@ import loia.initializer_list;
 import muse.global;
 import muse.mpe;
 
-namespace muse::audio::synth {
+namespace engrave::base::audio::synth {
 
 const ProgramMapping &mapping_by_category(const mpe::SoundCategory category) {
     static const ProgramMapping keyboards_mappings = [] {
@@ -1117,4 +1117,4 @@ midi::channel_t ChannelMap::resolve_channel(const mpe::layer_idx_t layer_idx, co
     return channel_idx;
 }
 
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth

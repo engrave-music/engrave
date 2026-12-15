@@ -40,10 +40,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle jump_style = ElementStyle::of(StyledProperty{Sid::REPEAT_RIGHT_PLACEMENT, Pid::PLACEMENT},
                                                         StyledProperty{Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
@@ -64,12 +63,12 @@ const loia::Vec<JumpTypeTableItem> jump_type_table =
 
 Jump::Jump(DummyParentOr<Measure> parent)
     : TextBase(ElementType::JUMP, parent, TextStyleType::REPEAT_RIGHT, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::jump_style);
+    init_element_style(&::engrave::score::jump_style);
     play_repeats_ = false;
 }
 
 void Jump::set_jump_type(JumpType t) {
-    for (const JumpTypeTableItem &p : ::mu::engraving::jump_type_table) {
+    for (const JumpTypeTableItem &p : ::engrave::score::jump_type_table) {
         if (p.type == t) {
             set_xml_text(loia::String(p.text));
             set_jump_to(loia::String(p.jump_to));
@@ -82,7 +81,7 @@ void Jump::set_jump_type(JumpType t) {
 }
 
 JumpType Jump::jump_type() const {
-    for (const JumpTypeTableItem &t : ::mu::engraving::jump_type_table) {
+    for (const JumpTypeTableItem &t : ::engrave::score::jump_type_table) {
         if (jump_to_ == t.jump_to && play_until_ == t.play_until && continue_at_ == t.continue_at) {
             return t.type;
         }
@@ -129,4 +128,4 @@ PropertyValue Jump::property_default_impl(Pid property_id) const {
     }
     return TextBase::property_default_impl(property_id);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -31,7 +31,7 @@ import :fwd;
 import :infra_id;
 import :infra_rhythm;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   ScoreGroup
@@ -97,9 +97,9 @@ struct ScoreOrder {
 
     void update_instruments(const Score *score);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct StaffLabel {
     StaffLabel() = default;
 
@@ -231,9 +231,9 @@ inline bool InstrumentLabel::empty() const {
 
     return *this == empty_label;
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   StringData
@@ -309,9 +309,9 @@ private:
     static bool b_fretting;
     bool use_flats_ = false;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   IdValue
@@ -339,7 +339,8 @@ public:
 
     inline SynthesizerGroup() : loia::Vec<IdValue>() {}
 
-    inline SynthesizerGroup(const char *n, loia::Vec<IdValue> l) : loia::Vec<IdValue>(loia::move(l)), name_(muse::text_ops::from_utf8(n)) {}
+    inline SynthesizerGroup(const char *n, loia::Vec<IdValue> l)
+        : loia::Vec<IdValue>(loia::move(l)), name_(engrave::base::text_ops::from_utf8(n)) {}
 
 private:
     loia::String name_;
@@ -369,9 +370,9 @@ private:
 
     bool is_default_ = true;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Excerpt {
     inline Excerpt(MasterScore *master_score = nullptr) { master_score_ = master_score; }
@@ -404,7 +405,7 @@ struct Excerpt {
     bool has_file_name() const;
     const loia::String &file_name() const;
     void set_file_name(const loia::String &file_name);
-    void update_file_name(loia::usize index = muse::nidx);
+    void update_file_name(loia::usize index = engrave::base::nidx);
 
     loia::Vec<Part *> parts() const;
 
@@ -458,12 +459,12 @@ private:
     bool inited_ = false;
     ID initial_part_id_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct DrumInstrumentVariant {
-    int pitch = ::mu::engraving::invalid_pitch;
+    int pitch = ::engrave::score::invalid_pitch;
     TremoloType tremolo = TremoloType::INVALID_TREMOLO;
     loia::String articulation_name;
 
@@ -570,7 +571,7 @@ struct Drumset {
     static void init_drumset();
 
     inline bool operator==(const Drumset &other) const {
-        for (int pitch = 0; pitch < ::mu::engraving::drum_instruments; ++pitch) {
+        for (int pitch = 0; pitch < ::engrave::score::drum_instruments; ++pitch) {
             if (drums_[pitch] == other.drums_[pitch]) {
                 continue;
             }
@@ -580,14 +581,14 @@ struct Drumset {
     }
 
 private:
-    DrumInstrument drums_[::mu::engraving::drum_instruments];
+    DrumInstrument drums_[::engrave::score::drum_instruments];
     loia::usize percussion_panel_columns_ = 8;
 };
 
 extern Drumset *sm_drumset;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   TablatureFont
@@ -607,14 +608,14 @@ inline constexpr Spatium grid_stem_def_width = 0.125_sp;
 struct TablatureFretFont {
     TablatureFretFont();
 
-    loia::String family;                                                              // the family of the physical font to use
-    loia::String display_name;                                                        // the name to display to the user
-    double def_size = 9.0;                                                            // the default size of the font
-    double def_y_offset = 0.0;                                                        // the default Y displacement
-    char32_t x_char = U'X';                                                           // the char to use for 'x'
-    loia::Array<loia::String, ::mu::engraving::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
-    loia::Array<loia::String, ::mu::engraving::num_of_digitfrets> display_digit;      // the string to draw for digit frets
-    loia::Array<char32_t, ::mu::engraving::num_of_letterfrets> display_letter;        // the char to use for letter frets
+    loia::String family;                                                               // the family of the physical font to use
+    loia::String display_name;                                                         // the name to display to the user
+    double def_size = 9.0;                                                             // the default size of the font
+    double def_y_offset = 0.0;                                                         // the default Y displacement
+    char32_t x_char = U'X';                                                            // the char to use for 'x'
+    loia::Array<loia::String, ::engrave::score::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
+    loia::Array<loia::String, ::engrave::score::num_of_digitfrets> display_digit;      // the string to draw for digit frets
+    loia::Array<char32_t, ::engrave::score::num_of_letterfrets> display_letter;        // the char to use for letter frets
 };
 
 enum class TabVal : char {
@@ -650,13 +651,13 @@ enum class TablatureSymbolRepeat : char {
 struct TablatureDurationFont {
     TablatureDurationFont();
 
-    loia::String family;                                              // the family of the physical font to use
-    loia::String display_name;                                        // the name to display to the user
-    double def_size = 15.0;                                           // the default size of the font
-    double def_y_offset = 0.0;                                        // the default Y displacement
-    Spatium grid_beam_width = ::mu::engraving::grid_beam_def_width;   // the width of the 'grid'-style beam (in sp)
-    Spatium grid_stem_height = ::mu::engraving::grid_stem_def_height; // the height of the 'grid'-style stem (in sp)
-    Spatium grid_stem_width = ::mu::engraving::grid_stem_def_width;   // the width of the 'grid'-style stem (in sp)
+    loia::String family;                                               // the family of the physical font to use
+    loia::String display_name;                                         // the name to display to the user
+    double def_size = 15.0;                                            // the default size of the font
+    double def_y_offset = 0.0;                                         // the default Y displacement
+    Spatium grid_beam_width = ::engrave::score::grid_beam_def_width;   // the width of the 'grid'-style beam (in sp)
+    Spatium grid_stem_height = ::engrave::score::grid_stem_def_height; // the height of the 'grid'-style stem (in sp)
+    Spatium grid_stem_width = ::engrave::score::grid_stem_def_width;   // the width of the 'grid'-style stem (in sp)
     // the note value with no beaming in 'grid'-style beaming
     DurationType zero_beam_level = DurationType::V_QUARTER;
     char32_t display_dot = U'l';                 // the char to use to draw a dot
@@ -819,7 +820,7 @@ public:
     double duration_box_h() const;
     double duration_box_y() const;
 
-    inline const muse::draw::Font &duration_font() const { return duration_font_; }
+    inline const engrave::base::draw::Font &duration_font() const { return duration_font_; }
 
     inline const TablatureDurationFont &tab_duration_font() const { return duration_fonts_[duration_font_idx_]; }
 
@@ -844,7 +845,7 @@ public:
     double fret_mask_h() const;
     double fret_mask_y() const;
 
-    inline const muse::draw::Font &fret_font() const { return fret_font_; }
+    inline const engrave::base::draw::Font &fret_font() const { return fret_font_; }
 
     inline const loia::String fret_font_name() const { return fret_font_info_.display_name; }
 
@@ -930,7 +931,7 @@ public:
 
     inline TextStyleType jianpu_text_style() const { return jianpu_text_style_; }
 
-    inline const muse::draw::Font &jianpu_font() const { return jianpu_font_; }
+    inline const engrave::base::draw::Font &jianpu_font() const { return jianpu_font_; }
 
     inline double jianpu_font_size() const { return jianpu_font_size_; }
 
@@ -1019,12 +1020,12 @@ private:
     // Note: values in RASTER UNITS are independent from score scaling and
     //    must be multiplied by magS() to be used in contexts using sp units
     double duration_box_h_ = 0.0;
-    double duration_box_y_ = 0.0;       // the height and the y rect.coord. (relative to staff top line)
-                                        // of a box bounding all duration symbols (raster units) internally computed:
-                                        // depends upon _onString and the metrics of the duration font
-    muse::draw::Font duration_font_;    // font used to draw dur. symbols; cached for efficiency
-    loia::usize duration_font_idx_ = 0; // the index of current dur. font in dur. font array
-    double duration_y_offset_ = 0.0;    // the vertical offset to draw duration symbols with respect to the
+    double duration_box_y_ = 0.0;             // the height and the y rect.coord. (relative to staff top line)
+                                              // of a box bounding all duration symbols (raster units) internally computed:
+                                              // depends upon _onString and the metrics of the duration font
+    engrave::base::draw::Font duration_font_; // font used to draw dur. symbols; cached for efficiency
+    loia::usize duration_font_idx_ = 0;       // the index of current dur. font in dur. font array
+    double duration_y_offset_ = 0.0;          // the vertical offset to draw duration symbols with respect to the
     // string lines (raster units); internally computed: depends upon _onString and duration font
     double duration_grid_y_offset_ = 0.0; // the vertical offset to draw the bottom of duration grid with respect to the
     // string lines (raster units); internally computed: depends upon _onstring and duration font
@@ -1039,10 +1040,10 @@ private:
 
     // JIANPU: font and digit box height, derived from the text style once a score supplies the style.
     TextStyleType jianpu_text_style_ = TextStyleType::JIANPU_NUMBER;
-    muse::draw::Font jianpu_font_;
-    double jianpu_font_size_ = 9.0; // points
-    double jianpu_box_h_ = 0.0;     // raster units
-    muse::draw::Font fret_font_;    // font used to draw fret marks; cached for efficiency
+    engrave::base::draw::Font jianpu_font_;
+    double jianpu_font_size_ = 9.0;       // points
+    double jianpu_box_h_ = 0.0;           // raster units
+    engrave::base::draw::Font fret_font_; // font used to draw fret marks; cached for efficiency
     TablatureFretFont fret_font_info_;
     loia::usize fret_preset_idx_ = 0; // the index of current fret font in fret font array
     double fret_y_offset_ = 0.0;      // the vertical offset to draw fret marks with respect to the string lines;
@@ -1055,9 +1056,9 @@ private:
     static loia::Vec<TablatureDurationFont> duration_fonts_;
     static loia::Vec<StaffType> presets_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   StaffTypeList
 //    this list is instantiated for every staff
@@ -1090,4 +1091,4 @@ private:
     StaffType first_staff_type_; // staff type at tick 0
     loia::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

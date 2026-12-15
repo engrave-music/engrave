@@ -10,7 +10,7 @@ import :read_internal;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-namespace mu::engraving::rw {
+namespace engrave::score::rw {
 void restore_mm_rest_sources(Measure &source, Measure &legacy) {
     Measure *first = &source;
     Measure *display = &legacy;
@@ -67,4 +67,4 @@ void restore_mm_rest_sources(Measure &source, Measure &legacy) {
         }
     }
 }
-} // namespace mu::engraving::rw
+} // namespace engrave::score::rw

@@ -37,9 +37,9 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiTempo {
+namespace engrave::io::midi { namespace MidiTempo {
 ReducedFraction time2_tick(double time, double ticks_per_sec) { return ReducedFraction::from_ticks(int(ticks_per_sec * time)); }
 
 // tempo in beats per second
@@ -94,16 +94,16 @@ static void set_tempo_to_score(Score *score, int tick, double beats_per_second, 
     auto *data = midi_import_operations.data();
     const bool show_tempo_text = data->track_opers.show_tempo_text.value();
 
-    if (!show_tempo_text && tick == 0 && muse::real_is_equal(beats_per_second, Constants::default_tempo.val)) {
+    if (!show_tempo_text && tick == 0 && engrave::base::real_is_equal(beats_per_second, Constants::default_tempo.val)) {
         return;
     }
 
     const double tempo_in_bpm = round_tempo ? static_cast<int>(loia::lround(beats_per_second * 60.0)) : (beats_per_second * 60.0);
 
     Segment *segment = measure->get_chord_rest_or_time_tick_segment(f);
-    TempoText *tempo_text = mu::engraving::Factory::create_tempo_text(segment);
+    TempoText *tempo_text = engrave::score::Factory::create_tempo_text(segment);
     tempo_text->set_tempo(beats_per_second);
-    tempo_text->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", tempo_in_bpm));
+    tempo_text->set_xml_text(engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", tempo_in_bpm));
     tempo_text->set_track(0);
     tempo_text->set_visible(show_tempo_text);
     segment->add(tempo_text);
@@ -190,4 +190,4 @@ void set_tempo(const loia::BTreeMultiMap<int, MTrack> &tracks, Score *score) {
         set_tempo_to_score(score, 0, tempo, round_tempo, last_tempo);
     }
 }
-}} // namespace mu::iex::midi::MidiTempo
+}} // namespace engrave::io::midi::MidiTempo

@@ -27,7 +27,7 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static ElementStyle play_count_style = ElementStyle::of(StyledProperty{Sid::REPEAT_PLAY_COUNT_PLACEMENT, Pid::PLACEMENT},
                                                         StyledProperty{Sid::REPEAT_PLAY_COUNT_MIN_DISTANCE, Pid::MIN_DISTANCE});
@@ -54,7 +54,7 @@ bool PlayCountText::set_property_impl(Pid id, const PropertyValue &v) {
             play_count_text_setting_ = v.value<AutoCustomHide>();
             if (play_count_text_setting() == AutoCustomHide::CUSTOM && play_count_custom_text().empty()) {
                 int repeat_count = m ? m->repeat_count() : 2;
-                loia::String text = muse::text_ops::arg(
+                loia::String text = engrave::base::text_ops::arg(
                     TConv::translated_user_name(style().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()),
                     repeat_count);
                 change_property(Pid::PLAY_COUNT_TEXT, text);
@@ -75,14 +75,14 @@ PropertyValue PlayCountText::property_default_impl(Pid property_id) const {
         case Pid::PLAY_COUNT_TEXT_SETTING: return AutoCustomHide::AUTO;
         case Pid::PLAY_COUNT_TEXT: {
             int repeat_count = m ? m->repeat_count() : 2;
-            return muse::text_ops::arg(
+            return engrave::base::text_ops::arg(
                 TConv::translated_user_name(style().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()), repeat_count);
         }
         default: return TextBase::property_default_impl(property_id);
     }
 }
 
-mu::engraving::BarLine *mu::engraving::PlayCountText::barline() const {
+engrave::score::BarLine *engrave::score::PlayCountText::barline() const {
     Segment *seg = segment();
     EngravingItem *el = seg ? seg->element(track()) : nullptr;
 

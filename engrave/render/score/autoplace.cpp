@@ -33,9 +33,9 @@ import :spacing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void Autoplace::autoplace_segment_element(const EngravingItem *item, EngravingItem::LayoutData *ldata, bool above, bool add) {
     const Segment *segment = to_segment(item->find_ancestor(ElementType::SEGMENT));
@@ -79,8 +79,9 @@ void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *
         return;
     }
 
-    const staff_idx_t staff_idx = staff_idx_override != muse::nidx ? staff_idx_override : spanner->effective_staff_idx_on_system(system);
-    if (staff_idx == muse::nidx) {
+    const staff_idx_t staff_idx =
+        staff_idx_override != engrave::base::nidx ? staff_idx_override : spanner->effective_staff_idx_on_system(system);
+    if (staff_idx == engrave::base::nidx) {
         return;
     }
 
@@ -139,7 +140,7 @@ void Autoplace::do_autoplace_element(const EngravingItem *item, EngravingItem::L
     }
 
     const staff_idx_t staff_idx = item->effective_staff_idx();
-    if (staff_idx == muse::nidx) {
+    if (staff_idx == engrave::base::nidx) {
         return;
     }
 
@@ -205,7 +206,7 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
             return loia::FlatSet<ElementType>::from_span(entries);
         }();
         const bool is_text1 = type1 == item_to_autoplace->type() && item_to_autoplace->is_text_base();
-        return !is_text1 || muse::contains(text_based_types_which_ignore_each_other, type1);
+        return !is_text1 || engrave::base::contains(text_based_types_which_ignore_each_other, type1);
     }
 
     if ((type1 == ElementType::DYNAMIC || type1 == ElementType::EXPRESSION) &&

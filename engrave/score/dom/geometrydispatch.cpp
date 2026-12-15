@@ -28,7 +28,7 @@ import :page_layout;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct GeometryDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -54,7 +54,7 @@ struct GeometryDispatch::Impl {
         return {
             +[](const EngravingItem &) -> double { return 1.0; },
             +[](const EngravingItem &) {},
-            +[](const EngravingItem &) -> staff_idx_t { return muse::nidx; },
+            +[](const EngravingItem &) -> staff_idx_t { return engrave::base::nidx; },
             +[](const EngravingItem &) -> Fraction { return Fraction(0, 1); },
             +[](const EngravingItem &) -> Fraction { return Fraction(0, 1); },
             +[](const EngravingItem &) -> EngravingItem * { return nullptr; },
@@ -318,4 +318,4 @@ double GeometryDispatch::base_line(const EngravingItem &item) {
     return Impl::table[static_cast<unsigned char>(item.type())].base_line(item);
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -30,8 +30,8 @@ import :mapping;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base::mpe;
 
 PlaybackSetupData WindsSetupDataResolver::do_resolve(const Instrument *instrument) {
     static constexpr auto setup_data = sorted_setup_data({

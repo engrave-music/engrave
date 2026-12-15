@@ -32,11 +32,11 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::engine;
-using namespace muse::audio::synth;
-using namespace muse::mpe;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::engine;
+using namespace engrave::base::audio::synth;
+using namespace engrave::base::mpe;
 
 FluidTrackSource::FluidTrackSource(AudioResources &resources, const OfflineRenderSettings &config, const OutputSpec &spec,
                                    MidiEventSink sink, const mpe::TrackEvents &events)

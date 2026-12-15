@@ -33,7 +33,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool preserve_ties) {
     if (mb_end->is_measure()) {
@@ -59,8 +59,8 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
 
             if (sts) {
                 for (staff_idx_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
-                    if (!muse::contains(last_deleted_time_sigs, staff_idx)) {
-                        if (TimeSig *ts = to_time_sig(sts->element(staff_idx * ::mu::engraving::voices))) {
+                    if (!engrave::base::contains(last_deleted_time_sigs, staff_idx)) {
+                        if (TimeSig *ts = to_time_sig(sts->element(staff_idx * ::engrave::score::voices))) {
                             last_deleted_time_sigs.insert({staff_idx, ts});
                         }
                     }
@@ -99,11 +99,11 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
             Segment *s = m_after_sel->find_segment(SegmentType::TIME_SIG, m_after_sel->tick());
 
             for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
-                if (s && s->element(staff_idx * ::mu::engraving::voices)) {
+                if (s && s->element(staff_idx * ::engrave::score::voices)) {
                     continue;
                 }
 
-                TimeSig *last_deleted_for_this_staff = muse::value(last_deleted_time_sigs, staff_idx, nullptr);
+                TimeSig *last_deleted_for_this_staff = engrave::base::value(last_deleted_time_sigs, staff_idx, nullptr);
                 if (!last_deleted_for_this_staff) {
                     continue;
                 }
@@ -125,7 +125,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
                 }
 
                 TimeSig *nts = Factory::create_time_sig(s);
-                nts->set_track(staff_idx * ::mu::engraving::voices);
+                nts->set_track(staff_idx * ::engrave::score::voices);
                 nts->set_from(last_deleted_for_this_staff);
                 nts->set_stretch(nts->sig() / m_after_sel->timesig());
                 score->add_element_linked(nts);
@@ -170,7 +170,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
                 KeySig *nks = (KeySig *) s->element(staff2track(staff_idx));
                 if (!nks) {
                     nks = Factory::create_key_sig(s);
-                    nks->set_track(staff_idx * ::mu::engraving::voices);
+                    nks->set_track(staff_idx * ::engrave::score::voices);
                     nks->set_key_sig_event(nkse);
                     score->add_element_linked(nks);
                 } else {
@@ -290,7 +290,7 @@ void Score::restore_initial_key_sig_and_time_sig() {
         }
 
         KeySig *new_key_sig = Factory::create_key_sig(key_segment);
-        new_key_sig->set_track(staff->idx() * ::mu::engraving::voices);
+        new_key_sig->set_track(staff->idx() * ::engrave::score::voices);
         key_segment->add(new_key_sig);
         new_key_sig->set_key_sig_event(key_sig_event);
         add_element_linked(new_key_sig);
@@ -299,7 +299,7 @@ void Score::restore_initial_key_sig_and_time_sig() {
 
         Segment *time_segment = first_meas->ensure_segment(SegmentType::TIME_SIG, start_tick);
         TimeSig *new_time_sig = Factory::create_time_sig(time_segment);
-        new_time_sig->set_track(staff->idx() * ::mu::engraving::voices);
+        new_time_sig->set_track(staff->idx() * ::engrave::score::voices);
         new_time_sig->set_sig(Fraction(4, 4));
         time_segment->add(new_time_sig);
         add_element_linked(new_time_sig);
@@ -455,7 +455,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                     BarLine *sbl = to_bar_line(e);
                     for (Staff *lstaff : sbl->staff()->staff_list()) {
                         Score *lscore = lstaff->score();
-                        track_idx_t ltrack = lstaff->idx() * ::mu::engraving::voices;
+                        track_idx_t ltrack = lstaff->idx() * ::engrave::score::voices;
 
                         // handle mmrests:
                         // set the barline on the underlying measure
@@ -615,7 +615,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
             }
         }
         for (const Spanner *ss : spanners_to_adjust) {
-            if (muse::contains(ss->link_list(), static_cast<EngravingObject *>(s))) {
+            if (engrave::base::contains(ss->link_list(), static_cast<EngravingObject *>(s))) {
                 append = false;
                 break;
             }
@@ -841,4 +841,4 @@ void Score::change_measure_repeat_count(Measure *m, int new_count, staff_idx_t s
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

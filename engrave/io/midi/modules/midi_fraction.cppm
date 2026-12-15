@@ -6,13 +6,13 @@ export module engrave.iex.midi:fraction;
 import loia;
 import engrave.engraving.types;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 export struct ReducedFraction {
     ReducedFraction();
     ReducedFraction(int z, int n);
-    explicit ReducedFraction(const engraving::Fraction &);
+    explicit ReducedFraction(const engrave::score::Fraction &);
 
-    inline engraving::Fraction fraction() const { return engraving::Fraction(numerator_, denominator_); }
+    inline engrave::score::Fraction fraction() const { return engrave::score::Fraction(numerator_, denominator_); }
 
     inline int numerator() const { return numerator_; }
 
@@ -60,4 +60,4 @@ private:
 };
 
 ReducedFraction to_muse_score_ticks(int tick, int old_division, bool is_division_in_tps);
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

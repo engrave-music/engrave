@@ -39,9 +39,7 @@ import :object;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   staffType
 //---------------------------------------------------------
@@ -152,4 +150,4 @@ loia::Pair<int, int> StaffTypeList::staff_type_range(const Fraction &tick) const
 
     return {start, end};
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -33,8 +33,8 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick) {
     LAYOUT_CALL();
@@ -72,17 +72,17 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
 
     if (!state.is_layout_all() && m->system()) {
         System *system = m->system();
-        system_idx_t system_index = muse::index_of(score->systems(), system);
+        system_idx_t system_index = engrave::base::index_of(score->systems(), system);
 
         // set current system
         state.set_start_tick(system->measures().front()->tick());
         state.set_cur_system(system);
-        state.set_system_list(muse::mid(score->systems(), system_index));
+        state.set_system_list(engrave::base::mid(score->systems(), system_index));
 
         // set current page
         state.set_page(system->page());
         page_idx_t page_idx = score->page_idx(state.page());
-        if (page_idx == muse::nidx) {
+        if (page_idx == engrave::base::nidx) {
             page_idx = 0;
         }
         state.set_page_idx(page_idx);
@@ -128,7 +128,7 @@ void ScorePageViewLayout::prepare_score(Score *score, const LayoutContext &ctx) 
     LAYOUT_CALL();
 
     if (!ctx.state().is_layout_all() && ctx.state().cur_system()) {
-        system_idx_t system_index = muse::index_of(score->systems(), ctx.state().cur_system());
+        system_idx_t system_index = engrave::base::index_of(score->systems(), ctx.state().cur_system());
         score->systems().erase(score->systems().begin() + system_index, score->systems().end());
     } else {
         auto &store = *score->layout_data_store();
@@ -219,7 +219,7 @@ void ScorePageViewLayout::layout_finished(Score *score, LayoutContext &ctx) {
 
     if (!state.cur_system()) {
         // The end of the score. The remaining systems are not needed...
-        muse::delete_all(state.system_list());
+        engrave::base::delete_all(state.system_list());
         state.system_list().clear();
 
         // ...and the remaining pages too

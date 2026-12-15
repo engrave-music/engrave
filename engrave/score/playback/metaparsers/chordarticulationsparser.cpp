@@ -34,9 +34,9 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 void ChordArticulationsParser::build_chord_articulation_map(const Chord *chord, const RenderingContext &ctx, mpe::ArticulationMap &result) {
     if (!chord || !ctx.is_valid()) {

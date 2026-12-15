@@ -2,7 +2,7 @@ module muse.global;
 
 import loia;
 
-namespace muse {
+namespace engrave::base {
 static constexpr int from_hex(char c);
 static int hex2int(const char *s, int n);
 static bool get_hex_rgb(const char *name, loia::usize len, Rgba *rgba);
@@ -167,7 +167,7 @@ static bool get_hex_rgb(const char *name, loia::usize len, Rgba *rgba) {
         return false;
     }
 
-    *rgba = muse::rgba(r, g, b, a);
+    *rgba = engrave::base::rgba(r, g, b, a);
     return true;
 }
 
@@ -191,4 +191,4 @@ static loia::String rgb2hex(int r, int g, int b, int a) {
 }
 
 static loia::String rgb2hex(Rgba rgba) { return rgb2hex(get_red(rgba), get_green(rgba), get_blue(rgba), get_alpha(rgba)); }
-} // namespace muse
+} // namespace engrave::base

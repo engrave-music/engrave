@@ -39,10 +39,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   mmRestRangeStyle
 //---------------------------------------------------------
@@ -54,7 +53,7 @@ static const ElementStyle mm_rest_range_style = ElementStyle::of(
 
 MMRestRange::MMRestRange(DummyParentOr<Measure> parent)
     : MeasureNumberBase(ElementType::MMREST_RANGE, parent, TextStyleType::MMREST_RANGE) {
-    init_element_style(&::mu::engraving::mm_rest_range_style);
+    init_element_style(&::engrave::score::mm_rest_range_style);
 }
 
 //---------------------------------------------------------
@@ -66,7 +65,7 @@ MMRestRange::MMRestRange(const MMRestRange &other) : MeasureNumberBase(other) {
     if (is_checkpoint_copy_active()) {
         bracket_type_value = other.bracket_type_value;
     } else {
-        init_element_style(&::mu::engraving::mm_rest_range_style);
+        init_element_style(&::engrave::score::mm_rest_range_style);
     }
 }
 
@@ -101,4 +100,4 @@ void MMRestRange::set_xml_text_impl(const loia::String &s) {
         default: TextBase::set_xml_text_impl(s); break;
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

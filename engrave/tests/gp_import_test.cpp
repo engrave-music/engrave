@@ -60,17 +60,17 @@ loia::Vec<loia::String> score_files() {
 }
 
 // Chords without a note crash layout when reading first note.
-loia::usize chords_without_notes(mu::engraving::Score *score) {
+loia::usize chords_without_notes(engrave::score::Score *score) {
     loia::usize count = 0;
-    for (mu::engraving::Measure *measure = score->first_measure(); measure; measure = measure->next_measure())
-        for (mu::engraving::Segment *segment = measure->first(); segment; segment = segment->next())
-            for (mu::engraving::EngravingItem *element : segment->elist())
-                if (element && element->is_chord() && mu::engraving::to_chord(element)->notes().empty()) ++count;
+    for (engrave::score::Measure *measure = score->first_measure(); measure; measure = measure->next_measure())
+        for (engrave::score::Segment *segment = measure->first(); segment; segment = segment->next())
+            for (engrave::score::EngravingItem *element : segment->elist())
+                if (element && element->is_chord() && engrave::score::to_chord(element)->notes().empty()) ++count;
     return count;
 }
 
-mu::engraving::Chord *chord_at(mu::engraving::Measure *measure, const mu::engraving::Fraction &tick, mu::engraving::track_idx_t track) {
-    using namespace mu::engraving;
+engrave::score::Chord *chord_at(engrave::score::Measure *measure, const engrave::score::Fraction &tick, engrave::score::track_idx_t track) {
+    using namespace engrave::score;
     Segment *seg = measure->find_segment(SegmentType::CHORD_REST, tick);
     return (seg && seg->element(track) && seg->element(track)->is_chord()) ? to_chord(seg->element(track)) : nullptr;
 }
@@ -93,7 +93,7 @@ TEST("GuitarProImport/EveryTestDataFileOpensOrReturnsAnError") {
             continue;
         }
         ++opened;
-        mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**document);
+        engrave::score::MasterScore *master = engrave::DocAccess::master_score(**document);
         REQUIRE(master != nullptr, "a document without a score");
         CHECK(master->first_measure() != nullptr, "a score without a measure");
         CHECK(!master->parts().empty(), "a score without a part");
@@ -110,12 +110,12 @@ TEST("GuitarProImport/EveryTestDataFileOpensOrReturnsAnError") {
 }
 
 // Tracks of the "Free time" staff texts, in score order.
-loia::Vec<mu::engraving::track_idx_t> free_time_tracks(mu::engraving::Score *score) {
-    loia::Vec<mu::engraving::track_idx_t> tracks;
-    for (mu::engraving::Measure *measure = score->first_measure(); measure; measure = measure->next_measure())
-        for (mu::engraving::Segment *segment = measure->first(); segment; segment = segment->next())
-            for (mu::engraving::EngravingItem *item : segment->annotations())
-                if (item->is_staff_text() && mu::engraving::to_staff_text(item)->plain_text() == "Free time")
+loia::Vec<engrave::score::track_idx_t> free_time_tracks(engrave::score::Score *score) {
+    loia::Vec<engrave::score::track_idx_t> tracks;
+    for (engrave::score::Measure *measure = score->first_measure(); measure; measure = measure->next_measure())
+        for (engrave::score::Segment *segment = measure->first(); segment; segment = segment->next())
+            for (engrave::score::EngravingItem *item : segment->annotations())
+                if (item->is_staff_text() && engrave::score::to_staff_text(item)->plain_text() == "Free time")
                     tracks.push_back(item->track());
     loia::sort(tracks.begin(), tracks.end());
     return tracks;
@@ -128,7 +128,7 @@ TEST("GuitarProImport/FreeTimeStateDoesNotLeakIntoTheNextImport") {
         INFO("import {}", pass);
         auto document = g_engine->open(path);
         REQUIRE(document, "{}", document.error().message.c_str());
-        CHECK(free_time_tracks(engrave::DocAccess::master_score(**document)) == loia::Vec<mu::engraving::track_idx_t>::of(0u));
+        CHECK(free_time_tracks(engrave::DocAccess::master_score(**document)) == loia::Vec<engrave::score::track_idx_t>::of(0u));
     }
 }
 
@@ -136,11 +136,11 @@ TEST("GuitarProImport/FreeTimeMarksEveryStaff") {
     // Two staves, two free-time sections: each staff carries both marks.
     auto document = g_engine->open(engrave::fs::join(test_data(), "barline-last-measure.gp"));
     REQUIRE(document, "{}", document.error().message.c_str());
-    CHECK(free_time_tracks(engrave::DocAccess::master_score(**document)) == loia::Vec<mu::engraving::track_idx_t>::of(0u, 0u, 4u, 4u));
+    CHECK(free_time_tracks(engrave::DocAccess::master_score(**document)) == loia::Vec<engrave::score::track_idx_t>::of(0u, 0u, 4u, 4u));
 }
 
-struct SlideImporter : mu::iex::guitarpro::GuitarPro3 {
-    explicit SlideImporter(mu::engraving::MasterScore *s) : GuitarPro3(s, 300) { slurs.resize(s->nstaves(), nullptr); }
+struct SlideImporter : engrave::io::guitarpro::GuitarPro3 {
+    explicit SlideImporter(engrave::score::MasterScore *s) : GuitarPro3(s, 300) { slurs.resize(s->nstaves(), nullptr); }
 
     using GuitarPro::create_slide;
     using GuitarPro::create_slur;
@@ -149,7 +149,7 @@ struct SlideImporter : mu::iex::guitarpro::GuitarPro3 {
 };
 
 TEST("GuitarProImport/CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMissingStart") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="g1"><trackName>Guitar 1</trackName><instrumentId>pluck.guitar</instrumentId></Instrument></Part>
 <Part><Staff id="2"/><Instrument id="g2"><trackName>Guitar 2</trackName><instrumentId>pluck.guitar</instrumentId></Instrument></Part>
@@ -363,7 +363,7 @@ loia::Vec<loia::u8> slide_file(int ver, loia::StrView lyrics = {}) {
 }
 
 TEST("GuitarProImport/GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPartner") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     // Staff 1: beat 0 slide -> beat 1 across Staff 2's 1/8 note; beat 2 grace-note slide from fret 5; beat 3 unmatched slide.
     const auto gp3 = build_gp_file(3, {{{0, 0, 3, true}, {0, 0, 5}, {0, 0, 7, false, 5}, {0, 0, 8, true}}}, {{{1, 1, 1}, {1, 1, 3}}});
 
@@ -404,8 +404,8 @@ TEST("GuitarProImport/GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPa
     REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
-loia::Vec<loia::String> glissandi(mu::engraving::Score *score) {
-    using namespace mu::engraving;
+loia::Vec<loia::String> glissandi(engrave::score::Score *score) {
+    using namespace engrave::score;
     loia::Vec<loia::String> rows;
     for (Segment *seg = score->first_segment(SegmentType::CHORD_REST); seg; seg = seg->next1(SegmentType::CHORD_REST)) {
         for (EngravingItem *el : seg->elist()) {
@@ -426,8 +426,8 @@ loia::Vec<loia::String> glissandi(mu::engraving::Score *score) {
     return rows;
 }
 
-void expect_slide_layout(mu::engraving::MasterScore *master) {
-    using namespace mu::engraving;
+void expect_slide_layout(engrave::score::MasterScore *master) {
+    using namespace engrave::score;
     auto cr_at = [&](int ticks, track_idx_t track) -> ChordRest * {
         Segment *seg = master->tick2segment(Fraction::from_ticks(ticks), true, SegmentType::CHORD_REST);
         return seg ? seg->cr(track) : nullptr;
@@ -446,7 +446,7 @@ void expect_slide_layout(mu::engraving::MasterScore *master) {
 TEST("GuitarProImport/GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack") {
     auto opened = g_engine->open(slide_file(4));
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**opened);
+    engrave::score::MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
     expect_slide_layout(master);
     const loia::Vec<loia::String> expected =
@@ -458,7 +458,7 @@ TEST("GuitarProImport/GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack")
 TEST("GuitarProImport/GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack") {
     auto opened = g_engine->open(slide_file(5));
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**opened);
+    engrave::score::MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
     expect_slide_layout(master);
     const loia::Vec<loia::String> expected = loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7",
@@ -468,7 +468,7 @@ TEST("GuitarProImport/GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack") {
 }
 
 TEST("GuitarProImport/GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(slide_file(5, "foo\r\nbar  baz"));
     REQUIRE(opened, "{}", opened.error().message.c_str());
     MasterScore *master = engrave::DocAccess::master_score(**opened);
@@ -491,10 +491,10 @@ TEST("GuitarProImport/GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment") {
 }
 
 loia::Vec<loia::u8> make_gp7_archive(loia::StrView gpif) {
-    muse::io::Buffer buf;
-    buf.open(muse::io::IODevice::WRITE_ONLY);
+    engrave::base::io::Buffer buf;
+    buf.open(engrave::base::io::IODevice::WRITE_ONLY);
     {
-        muse::ZipWriter writer(&buf);
+        engrave::base::ZipWriter writer(&buf);
         constexpr loia::StrView version = "7.0";
         writer.add_file("VERSION", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(version.data()), version.size()));
         writer.add_file("Content/score.gpif", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(gpif.data()), gpif.size()));
@@ -604,7 +604,7 @@ TEST("GuitarProImport/GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly") 
         append_i32_le(bytes, 0);   // key
         bytes.push_back(0);        // octave
         // read_channels(): gp_max_track_number * 2 channels * 12 bytes
-        for (int i = 0; i < mu::iex::guitarpro::gp_max_track_number * 2 * 12; ++i) {
+        for (int i = 0; i < engrave::io::guitarpro::gp_max_track_number * 2 * 12; ++i) {
             bytes.push_back(0);
         }
         // articulations: 19 loia::u16 entries; set entry 0 to measure 1 to guard against null deref if control kept going
@@ -625,7 +625,7 @@ TEST("GuitarProImport/GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly") 
 }
 
 TEST("GuitarProImport/GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment") {
-    using namespace mu::iex;
+    using namespace engrave::io;
 
     const auto skip_handler = [](const OnImportDiagnostic::Request &) noexcept { return ImportRecovery::Skip; };
 
@@ -682,20 +682,20 @@ TEST("GuitarProImport/GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment")
     auto skip_two = g_engine->open(two_track_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
     REQUIRE(skip_two, "{}", skip_two.error().message.c_str());
 
-    mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**skip_two);
+    engrave::score::MasterScore *master = engrave::DocAccess::master_score(**skip_two);
     REQUIRE(master != nullptr);
     REQUIRE(master->nstaves() == 2u);
-    const mu::engraving::Measure *m = master->first_measure();
+    const engrave::score::Measure *m = master->first_measure();
     REQUIRE(m != nullptr);
 
     loia::usize staff0_chords = 0;
     loia::usize staff1_chords = 0;
-    for (mu::engraving::Segment *seg = m->first(mu::engraving::SegmentType::CHORD_REST); seg;
-         seg = seg->next(mu::engraving::SegmentType::CHORD_REST)) {
+    for (engrave::score::Segment *seg = m->first(engrave::score::SegmentType::CHORD_REST); seg;
+         seg = seg->next(engrave::score::SegmentType::CHORD_REST)) {
         if (auto *e0 = seg->element(0); e0 && e0->is_chord()) {
             ++staff0_chords;
         }
-        if (auto *e1 = seg->element(mu::engraving::voices); e1 && e1->is_chord()) {
+        if (auto *e1 = seg->element(engrave::score::voices); e1 && e1->is_chord()) {
             ++staff1_chords;
         }
     }

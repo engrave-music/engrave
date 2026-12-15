@@ -12,7 +12,7 @@ import muse.draw;
 import engrave.engraving.dom;
 import engrave.engraving.rendering;
 
-namespace music {
+namespace engrave::runtime {
 using engrave::RenderFormat;
 
 namespace {
@@ -57,16 +57,17 @@ engrave::Error cairo_error(cairo_status_t status) {
     return engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, loia::String(cairo_status_to_string(status))};
 }
 
-engrave::Error painter_error_to_engrave(const muse::draw::PainterError &err) {
+engrave::Error painter_error_to_engrave(const engrave::base::draw::PainterError &err) {
     switch (err.kind) {
-        case muse::draw::PainterError::Kind::InvalidArgument: return engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, err.message};
-        case muse::draw::PainterError::Kind::Cancelled:
+        case engrave::base::draw::PainterError::Kind::InvalidArgument:
+            return engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, err.message};
+        case engrave::base::draw::PainterError::Kind::Cancelled:
             return engrave::Error{engrave::ErrorCode::CANCELLED, err.message.empty() ? loia::String("render cancelled") : err.message};
-        case muse::draw::PainterError::Kind::Limit:
+        case engrave::base::draw::PainterError::Kind::Limit:
             return engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT,
                                   err.message.empty() ? loia::String("render exceeds output byte limit") : err.message};
-        case muse::draw::PainterError::Kind::Runtime:
-        case muse::draw::PainterError::Kind::None:
+        case engrave::base::draw::PainterError::Kind::Runtime:
+        case engrave::base::draw::PainterError::Kind::None:
             return engrave::Error{engrave::ErrorCode::ENGINE_FAILURE,
                                   err.message.empty() ? loia::String("Painter did not finish") : err.message};
     }
@@ -114,11 +115,11 @@ struct RasterOut {
     double seconds = 0;
 };
 
-engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, mu::engraving::Score *score, RenderFormat format,
+engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, engrave::score::Score *score, RenderFormat format,
                                                  const RenderRequest &options, RasterOut *raster) {
     const auto poll = [&] { return options.cancelled && options.cancelled(); };
     if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
-    using namespace mu::engraving;
+    using namespace engrave::score;
     if (!score || !score->npages()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Score has no pages"});
     const int npages = static_cast<int>(score->npages());
     if (options.page < 0 || (format != RenderFormat::PDF && options.page >= npages))
@@ -184,7 +185,7 @@ engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, mu
         }
     }
     {
-        muse::draw::Painter painter(context, engine.assets().cairo_fonts(), dpi);
+        engrave::base::draw::Painter painter(context, engine.assets().cairo_fonts(), dpi);
         if (painter.has_error()) {
             return loia::Unexpected(painter_error_to_engrave(painter.error()));
         }
@@ -287,12 +288,12 @@ engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, mu
 }
 } // namespace
 
-engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, RenderFormat format,
+engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, engrave::score::Score *score, RenderFormat format,
                                                   const RenderRequest &request) {
     return render_impl(engine, score, format, request, nullptr);
 }
 
-engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const RenderRequest &request) {
+engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, engrave::score::Score *score, const RenderRequest &request) {
     RasterOut out;
     auto drawn = render_impl(engine, score, RenderFormat::PNG, request, &out);
     if (!drawn) return loia::Unexpected(loia::move(drawn.error()));
@@ -355,4 +356,4 @@ engrave::Result<PngRaster::EncodedPage> PngRaster::encode(loia::Optional<loia::u
 }
 
 bool render_timing_enabled() { return RenderTiming::enabled(); }
-} // namespace music
+} // namespace engrave::runtime

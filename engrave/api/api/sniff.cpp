@@ -12,12 +12,12 @@ bool ends_with(loia::StrView text, loia::StrView suffix) {
 }
 
 loia::Optional<Format> sniff_zip(loia::StrView data) {
-    muse::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(data.data()), data.size()));
-    buffer.open(muse::io::IODevice::READ_ONLY);
-    muse::ZipReader zip(&buffer);
+    engrave::base::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(data.data()), data.size()));
+    buffer.open(engrave::base::io::IODevice::READ_ONLY);
+    engrave::base::ZipReader zip(&buffer);
     if (zip.has_error()) return loia::nullopt;
     if (zip.file_exists("META-INF/container.xml")) {
-        muse::XmlStreamReader xml(zip.file_data("META-INF/container.xml"));
+        engrave::base::XmlStreamReader xml(zip.file_data("META-INF/container.xml"));
         bool musicxml = false;
         while (!xml.at_end()) {
             xml.read_next();
@@ -34,7 +34,7 @@ loia::Optional<Format> sniff_zip(loia::StrView data) {
 
 loia::Optional<Format> sniff_xml(loia::StrView data) {
     if (!looks_like_xml(data)) return loia::nullopt;
-    muse::XmlStreamReader xml{data};
+    engrave::base::XmlStreamReader xml{data};
     while (!xml.at_end()) {
         xml.read_next();
         if (xml.is_start_element()) {

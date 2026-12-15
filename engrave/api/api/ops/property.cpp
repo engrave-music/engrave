@@ -7,9 +7,9 @@ import engrave.engraving.dom;
 namespace engrave::api {
 namespace {
 
-using mu::engraving::EngravingObject;
-using mu::engraving::Pid;
-using mu::engraving::PropertyFlags;
+using engrave::score::EngravingObject;
+using engrave::score::Pid;
+using engrave::score::PropertyFlags;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
@@ -58,10 +58,10 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         if (!object) return loia::Unexpected(object.error());
         if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
         if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure())
-            return resize_measure(*mu::engraving::to_measure(*object), value.value<mu::engraving::Fraction>(), false);
+            return resize_measure(*engrave::score::to_measure(*object), value.value<engrave::score::Fraction>(), false);
         if (pid == Pid::TIMESIG && (*object)->is_time_sig()) {
-            const auto *ts = mu::engraving::to_time_sig(*object);
-            const auto requested = value.value<mu::engraving::Fraction>().reduced();
+            const auto *ts = engrave::score::to_time_sig(*object);
+            const auto requested = value.value<engrave::score::Fraction>().reduced();
             if (requested.numerator64() <= 0 || requested.denominator64() <= 0)
                 return invalid("a time signature must be a positive fraction");
             if (const auto *bar = ts->measure(); bar && requested != bar->timesig().reduced())
@@ -91,7 +91,7 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
         if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure()) {
-            auto &bar = *mu::engraving::to_measure(*object);
+            auto &bar = *engrave::score::to_measure(*object);
             return resize_measure(bar, bar.timesig(), false);
         }
         (*object)->reset_property_linked(pid);
@@ -103,9 +103,9 @@ Result<Step> prepare(EditContext &context, const SetStyle &op) {
     auto selection = context.style_selection(op.score);
     if (!selection) return loia::Unexpected(selection.error());
     if (auto score = context.score(*selection); !score) return loia::Unexpected(score.error());
-    const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(muse::text_ops::from_utf8(op.style));
-    if (sid == mu::engraving::Sid::NOSTYLE) return invalid(loia::format("no style '{}'", op.style));
-    auto value = from_value(mu::engraving::MStyle::value_type(sid), op.value);
+    const engrave::score::Sid sid = engrave::score::MStyle::style_idx(engrave::base::text_ops::from_utf8(op.style));
+    if (sid == engrave::score::Sid::NOSTYLE) return invalid(loia::format("no style '{}'", op.style));
+    auto value = from_value(engrave::score::MStyle::value_type(sid), op.value);
     if (!value) return loia::Unexpected(value.error());
     // The score is looked up again when the step runs: an earlier operation may
     // have removed the excerpt.

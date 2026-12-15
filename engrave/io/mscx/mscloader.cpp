@@ -33,11 +33,10 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
-using namespace mu::engraving::rw;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
+using namespace engrave::score::rw;
 
 static EngravingResult<void> validate_reader_version(int version, bool ignore_version_error) {
     if (version < 460) {
@@ -130,7 +129,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, const MscReader
             if (reader->has_error()) return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP score data"));
             score_data = extracted;
         }
-        loia::String doc_name = muse::text_ops::from_utf8(loia::path::filename(master_score->file_path()));
+        loia::String doc_name = engrave::base::text_ops::from_utf8(loia::path::filename(master_score->file_path()));
 
         XmlReader xml(score_data);
         xml.set_doc_name(doc_name);
@@ -218,9 +217,9 @@ EngravingResult<void> MscLoader::read_master_score(MasterScore *score, XmlReader
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             const loia::String version = e.attribute("version");
-            const loia::Vec<loia::StrView> sl = muse::text_ops::split(version, '.');
+            const loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(version, '.');
             if (sl.size() < 2) return make_error(Err::FILE_BAD_FORMAT);
-            score->set_msc_version(muse::text_ops::to_int(sl[0]) * 100 + muse::text_ops::to_int(sl[1]));
+            score->set_msc_version(engrave::base::text_ops::to_int(sl[0]) * 100 + engrave::base::text_ops::to_int(sl[1]));
             if (score->msc_version() < 460) {
                 return make_error(Err::FILE_TOO_OLD,
                                   "written by MuseScore " + version + "; scores from before MuseScore 4.6 are not supported");

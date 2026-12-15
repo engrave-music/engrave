@@ -31,10 +31,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   lyricsElementStyle
 //---------------------------------------------------------
@@ -47,7 +46,7 @@ static const ElementStyle lyrics_element_style = ElementStyle::of(StyledProperty
 //---------------------------------------------------------
 
 Lyrics::Lyrics(DummyParentOr<ChordRest> parent) : TextBase(ElementType::LYRICS, parent, TextStyleType::LYRICS_ODD, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::lyrics_element_style);
+    init_element_style(&::engrave::score::lyrics_element_style);
     verse_ = 0;
     ticks_ = Fraction(0, 1);
     syllabic_ = LyricsSyllabic::SINGLE;
@@ -128,8 +127,8 @@ bool Lyrics::source_melisma() const {
         const ChordRest *cr = chord_rest();
         if (cr) {
             const Segment *s = cr->segment()->next1();
-            const track_idx_t strack = staff_idx() * ::mu::engraving::voices;
-            const track_idx_t etrack = strack + ::mu::engraving::voices;
+            const track_idx_t strack = staff_idx() * ::engrave::score::voices;
+            const track_idx_t etrack = strack + ::engrave::score::voices;
             const track_idx_t lyr_track = track();
             const ChordRest *lyr_voice_next_cr = s ? s->next_chord_rest(lyr_track) : nullptr;
             for (track_idx_t track = strack; track < etrack; ++track) {
@@ -414,4 +413,4 @@ void Lyrics::remove_invalid_segments() {
         set_position(property_default(Pid::POSITION).value<AlignH>());
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

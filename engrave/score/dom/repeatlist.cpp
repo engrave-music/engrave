@@ -50,9 +50,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   RepeatSegment
 //---------------------------------------------------------
@@ -137,7 +135,7 @@ bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept {
             return false;
         }
     }
-    return lhs.tick == rhs.tick && lhs.utick == rhs.utick && muse::real_is_equal(lhs.pause, rhs.pause) &&
+    return lhs.tick == rhs.tick && lhs.utick == rhs.utick && engrave::base::real_is_equal(lhs.pause, rhs.pause) &&
            lhs.playback_count == rhs.playback_count;
 }
 
@@ -217,7 +215,7 @@ int RepeatList::utick2tick(int tick) const {
         return tick - (segment->utick - segment->tick);
     }
 
-    ASSERT_X(muse::text_ops::arg("tick %1 not found in RepeatList", tick));
+    ASSERT_X(engrave::base::text_ops::arg("tick %1 not found in RepeatList", tick));
     return 0;
 }
 
@@ -401,7 +399,7 @@ void RepeatList::collect_repeat_list_elements() {
                 }
                 // Cross-section of the repeatList
                 loia::Vec<int> endings = remainder->endings();
-                muse::remove_if(endings, [&volta](const int &ending) { return !(volta->has_ending(ending)); });
+                engrave::base::remove_if(endings, [&volta](const int &ending) { return !(volta->has_ending(ending)); });
 
                 remainder->set_endings(endings);
                 // Split and merge done
@@ -1026,4 +1024,4 @@ void RepeatList::unwind() {
     update_uticks();
     expanded_ = true;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

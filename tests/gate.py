@@ -783,7 +783,7 @@ def main():
         return _compare_goldens(a, sources, platform, suffix, run, start)
 
     forbidden_tokens = re.compile(
-        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
+        r"\bengrave::(?:base|score|render|io|runtime)\b|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
     )
     include_directive = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
     import_directive = re.compile(r'^\s*(?:export\s+)?import\s+("[^"]+"|<[^>]+>|[^;\s]+)\s*;', re.MULTILINE)

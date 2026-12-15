@@ -28,9 +28,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   LyricsLine
 //---------------------------------------------------------
@@ -38,7 +36,7 @@ namespace mu::engraving {
 static const ElementStyle lyrics_line_element_style = ElementStyle::of(StyledProperty{Sid::LYRICS_DASH_LINE_THICKNESS, Pid::LINE_WIDTH});
 
 LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(ElementType::LYRICSLINE, parent) {
-    init_element_style_as<LyricsLine>(&::mu::engraving::lyrics_line_element_style);
+    init_element_style_as<LyricsLine>(&::engrave::score::lyrics_line_element_style);
 }
 
 LyricsLine::LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags f) : SLine(type, parent, f) {
@@ -156,7 +154,7 @@ bool LyricsLine::is_end_melisma() const {
 //   setProperty
 //---------------------------------------------------------
 
-bool LyricsLine::set_property_impl(Pid property_id, const engraving::PropertyValue &v) {
+bool LyricsLine::set_property_impl(Pid property_id, const engrave::score::PropertyValue &v) {
     switch (property_id) {
         case Pid::SPANNER_TICKS: {
             // if parent lyrics has a melisma, change its length too
@@ -213,7 +211,7 @@ static const ElementStyle partial_lyrics_line_element_style = ElementStyle::of(
 
 PartialLyricsLine::PartialLyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(ElementType::PARTIAL_LYRICSLINE, parent) {
     set_generated(false);
-    init_element_style(&::mu::engraving::partial_lyrics_line_element_style);
+    init_element_style(&::engrave::score::partial_lyrics_line_element_style);
 }
 
 PartialLyricsLine::PartialLyricsLine(const PartialLyricsLine &other) : LyricsLine(ElementType::PARTIAL_LYRICSLINE, other) {
@@ -327,4 +325,4 @@ Lyrics *PartialLyricsLine::find_adjacent_lyrics_or_default() const {
     dummy_lyr->set_text_style_type(TextStyleType::LYRICS_ODD);
     return dummy_lyr;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

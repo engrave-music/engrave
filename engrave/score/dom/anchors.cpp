@@ -31,9 +31,9 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score::rendering::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 /***************************************
  * EditTimeTickAnchors
  * ************************************/
@@ -173,7 +173,7 @@ void MoveElementAnchors::do_move_segment(FiguredBass *element, Segment *new_seg,
     do_move_segment(to_engraving_item(element), new_seg, tick_diff);
 
     track_idx_t start_track = staff2track(element->staff_idx());
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
 
     // Shorten this if needed
     if (new_seg->tick() > old_seg->tick()) {
@@ -267,4 +267,4 @@ TimeTickAnchor::TimeTickAnchor(DummyParentOr<Segment> parent)
     : EngravingItem(ElementType::TIME_TICK_ANCHOR, parent, ElementFlag::ON_STAFF | ElementFlag::GENERATED) {
     set_z(-loia::max_value<int>()); // Make sure it is behind everything
 }
-} // namespace mu::engraving
+} // namespace engrave::score

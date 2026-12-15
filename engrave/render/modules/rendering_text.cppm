@@ -8,7 +8,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :api;
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 struct DynamicsLayout {
     static void layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
 
@@ -186,11 +186,11 @@ struct TextLayout {
     static Shape compute_value_text_high_res_shape(const EngravingItem *ctx_owner, const ValueTextData &text);
     static void layout_text_block(TextBlock *item, const TextBase *t);
 
-    static void substitute_music_font(muse::draw::Font &font, double size);
+    static void substitute_music_font(engrave::base::draw::Font &font, double size);
 
 private:
     static void text_horizontal_layout(const TextBase *item, Shape &shape, double max_block_width, TextBase::LayoutData *ldata);
     static void justify_line(const ValueTextFontParams &params, TextBlock *text_block, double max_block_width);
     static double music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, loia::usize idx);
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

@@ -40,11 +40,10 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   ChordLine
 //---------------------------------------------------------
@@ -115,7 +114,7 @@ namespace {
 constexpr double chord_line_coordinate_limit = 1000000.0;
 
 loia::Expected<void, loia::StrView> check_chord_line_coordinate(double value) noexcept {
-    if (!loia::is_finite(value) || loia::abs(value) > ::mu::engraving::chord_line_coordinate_limit) {
+    if (!loia::is_finite(value) || loia::abs(value) > ::engrave::score::chord_line_coordinate_limit) {
         return loia::Unexpected(loia::StrView("ChordLine coordinate exceeds supported geometry range (+/-1000000 drawing units)"));
     }
     return {};
@@ -143,11 +142,11 @@ double clamp_chord_line_coordinate(double value) noexcept {
     if (!loia::is_finite(value)) {
         return 0.0;
     }
-    if (value > ::mu::engraving::chord_line_coordinate_limit) {
-        return ::mu::engraving::chord_line_coordinate_limit;
+    if (value > ::engrave::score::chord_line_coordinate_limit) {
+        return ::engrave::score::chord_line_coordinate_limit;
     }
-    if (value < -::mu::engraving::chord_line_coordinate_limit) {
-        return -::mu::engraving::chord_line_coordinate_limit;
+    if (value < -::engrave::score::chord_line_coordinate_limit) {
+        return -::engrave::score::chord_line_coordinate_limit;
     }
     return value;
 }
@@ -187,7 +186,7 @@ loia::Expected<void, loia::StrView> ChordLine::read_source_offsets(const loia::A
 }
 
 loia::Expected<loia::Array<PointF, 4>, loia::StrView> ChordLine::xml_source_offsets() const {
-    const double unit = offset_is_spatium_dependent() ? style().spatium() : ::mu::engraving::dpmm;
+    const double unit = offset_is_spatium_dependent() ? style().spatium() : ::engrave::score::dpmm;
     if (auto ok = check_chord_line_scale(unit); !ok) {
         return loia::Unexpected(ok.error());
     }
@@ -287,9 +286,9 @@ PropertyValue ChordLine::get_property_impl(Pid property_id) const {
 
 ChordLine::AppearanceState ChordLine::appearance_state() const {
     AppearanceState state;
-    for (loia::usize i = 0; i < ::mu::engraving::ChordLine::appearance_properties.size(); ++i) {
-        state.values[i] = get_property(::mu::engraving::ChordLine::appearance_properties[i]);
-        state.flags[i] = property_flags(::mu::engraving::ChordLine::appearance_properties[i]);
+    for (loia::usize i = 0; i < ::engrave::score::ChordLine::appearance_properties.size(); ++i) {
+        state.values[i] = get_property(::engrave::score::ChordLine::appearance_properties[i]);
+        state.flags[i] = property_flags(::engrave::score::ChordLine::appearance_properties[i]);
     }
     state.linked = is_appearance_linked_to_master();
     state.offsets = has_source_offsets_;
@@ -302,9 +301,9 @@ ChordLine::AppearanceState ChordLine::appearance_state() const {
 }
 
 void ChordLine::restore_appearance(const AppearanceState &state) {
-    for (loia::usize i = 0; i < ::mu::engraving::ChordLine::appearance_properties.size(); ++i) {
-        set_property(::mu::engraving::ChordLine::appearance_properties[i], state.values[i]);
-        set_property_flags(::mu::engraving::ChordLine::appearance_properties[i], state.flags[i]);
+    for (loia::usize i = 0; i < ::engrave::score::ChordLine::appearance_properties.size(); ++i) {
+        set_property(::engrave::score::ChordLine::appearance_properties[i], state.values[i]);
+        set_property_flags(::engrave::score::ChordLine::appearance_properties[i], state.flags[i]);
     }
     set_appearance_linked_to_master(state.linked);
     has_source_offsets_ = state.offsets;
@@ -370,4 +369,4 @@ PropertyValue ChordLine::property_default_impl(Pid pid) const {
     }
     return EngravingItem::property_default_impl(pid);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

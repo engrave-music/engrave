@@ -35,9 +35,9 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 loia::u32 SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext &ctx) {
     const double horizontal_tie_clearance = 0.35 * item->spatium();
@@ -382,7 +382,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
     const double beam_anchor_inset = 0.15;
     const double straight_stem_x_offset = 0.5; // how far down a straight stem a slur attaches (percent)
     const double min_offset = 0.2;
-    const loia::String font_name = muse::text_ops::to_lower_ascii(ctx.engraving_font()->name());
+    const loia::String font_name = engrave::base::text_ops::to_lower_ascii(ctx.engraving_font()->name());
     bool bulky_hook = font_name == "gonville" || font_name == "musejazz";
     const double fake_cutout_slope = bulky_hook ? 1.5 : 1.0;
 
@@ -1088,7 +1088,7 @@ Shape SlurTieLayout::get_segment_shape(Slur *slur, const SlurTieSegmentData &slu
         seg_shape.add(second_staff_shape);
     }
 
-    for (track_idx_t track = staff2track(start_staff_idx); track < staff2track(end_staff_idx, ::mu::engraving::voices); ++track) {
+    for (track_idx_t track = staff2track(start_staff_idx); track < staff2track(end_staff_idx, ::engrave::score::voices); ++track) {
         EngravingItem *e = seg->effective_element(track);
         if (!e || !e->is_chord_rest()) {
             continue;
@@ -1656,9 +1656,9 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
     const System *end_sys = end_cr->measure()->system();
 
     const loia::Vec<System *> &systems = ctx.dom().systems();
-    system_idx_t start_sys_idx = muse::index_of(systems, start_sys);
-    system_idx_t end_sys_idx = muse::index_of(systems, end_sys);
-    if (start_sys_idx == muse::nidx || end_sys_idx == muse::nidx) {
+    system_idx_t start_sys_idx = engrave::base::index_of(systems, start_sys);
+    system_idx_t end_sys_idx = engrave::base::index_of(systems, end_sys);
+    if (start_sys_idx == engrave::base::nidx || end_sys_idx == engrave::base::nidx) {
         return;
     }
 
@@ -2134,7 +2134,7 @@ void SlurTieLayout::adjust_x(Tie *tie, SlurTieSegmentData &tie_segment, SlurTieP
     }();
     shape.remove_if([&](ShapeElement &s) {
         const ElementType type = s.type();
-        if (muse::contains(ignored_types, type) || (type == ElementType::NOTEDOT && ignore_dot)) {
+        if (engrave::base::contains(ignored_types, type) || (type == ElementType::NOTEDOT && ignore_dot)) {
             return true;
         }
         bool remove = !s.item() || (type != ElementType::NOTEDOT && s.item() == note) ||
@@ -2519,12 +2519,12 @@ void SlurTieLayout::compute_up(Slur *slur, LayoutContext &ctx) {
 void SlurTieLayout::compute_bezier(Tie *tie, SlurTieSegmentData &tie_seg, PointF shoulder_offset) {
     const PointF tie_start = tie_seg.ups(Grip::START).p + tie_seg.ups(Grip::START).off;
     const PointF tie_end = tie_seg.ups(Grip::END).p + tie_seg.ups(Grip::END).off;
-    if (!muse::real_is_equal_or_more(tie_end.x(), tie_start.x())) {
+    if (!engrave::base::real_is_equal_or_more(tie_end.x(), tie_start.x())) {
         return;
     }
 
     PointF tie_end_normalized = tie_end - tie_start; // normalize to zero
-    if (muse::real_is_null(tie_end_normalized.x())) {
+    if (engrave::base::real_is_null(tie_end_normalized.x())) {
         return;
     }
 
@@ -3115,7 +3115,7 @@ void SlurTieLayout::compute_mid_thickness(const EngravingItem *owner, bool is_sl
     const double min_tie_thickness = mag * (0.15 * owner->spatium() - end_width);
     const double normal_thickness = mag * (mid_width - end_width);
 
-    bool invalid = muse::real_is_equal_or_more(min_tie_length, short_tie_limit);
+    bool invalid = engrave::base::real_is_equal_or_more(min_tie_length, short_tie_limit);
 
     double final_thickness;
     if (slur_tie_length_in_sp > short_tie_limit || invalid) {

@@ -32,9 +32,9 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 static void fill_bend_data_for_note(BendDataContext &bend_data_ctx, const ImportedBendInfo &imported_info, int note_index_in_chord,
                                     bool is_bend_single);
 
@@ -42,9 +42,9 @@ static void fill_slight_bend_data(BendDataContext &bend_data_ctx, const Imported
 static void fill_prebend_data(BendDataContext &bend_data_ctx, const ImportedBendInfo &imported_info, int note_index_in_chord);
 static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const ImportedBendInfo &imported_info);
 
-BendDataCollector::BendDataCollector(mu::engraving::Score *score) : score_(score) {}
+BendDataCollector::BendDataCollector(engrave::score::Score *score) : score_(score) {}
 
-void BendDataCollector::store_bend_data(const mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values) {
+void BendDataCollector::store_bend_data(const engrave::score::Note *note, const engrave::score::PitchValues &pitch_values) {
 #ifdef SPLIT_CHORD_DURATIONS
     {
         if (!bend_data_collector_split_chord_) {
@@ -121,7 +121,7 @@ static void fill_prebend_data(BendDataContext &bend_data_ctx, const ImportedBend
     segment_data_map_t &prebend_chord_data = bend_data_ctx.prebend_data[note->track()][tick];
 
     SegmentData prebend_note_data;
-    prebend_note_data.quarter_tones = imported_info.pitch_offset_from_start / ::mu::iex::guitarpro::gp_pitch_per_quartertone;
+    prebend_note_data.quarter_tones = imported_info.pitch_offset_from_start / ::engrave::io::guitarpro::gp_pitch_per_quartertone;
 
     prebend_chord_data[note_index_in_chord] = loia::move(prebend_note_data);
 }
@@ -141,7 +141,7 @@ static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const Imported
         const int offset_from_start = (i == 0) ? imported_info.time_offset_from_start : 0;
 
         SegmentData data;
-        data.quarter_tones = seg.end_pitch / ::mu::iex::guitarpro::gp_pitch_per_quartertone;
+        data.quarter_tones = seg.end_pitch / ::engrave::io::guitarpro::gp_pitch_per_quartertone;
 
         const int distance_to_bend_start = offset_from_start;
         const int bend_length = seg.middle_time - seg.start_time;
@@ -149,7 +149,7 @@ static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const Imported
 
         data.start_factor = (double) distance_to_bend_start / current_segment_length;
         data.end_factor = (double) (distance_to_bend_start + bend_length) / current_segment_length;
-        loia::usize note_idx = muse::index_of(note->chord()->notes(), note);
+        loia::usize note_idx = engrave::base::index_of(note->chord()->notes(), note);
 
         if (imported_info.connection_type == ConnectionToNextNoteType::MAIN_NOTE_CONNECTS) {
             bend_data_ctx.tied_notes_bends_data[track][tick][note_idx] = loia::move(data);
@@ -191,14 +191,14 @@ void BendDataCollector::regroup_bend_data_by_tied_chords() {
                         break;
                     }
 
-                    if (muse::contains(track_info, current_note->tick()) &&
-                        muse::contains(track_info.at(current_note->tick()), current_note)) {
+                    if (engrave::base::contains(track_info, current_note->tick()) &&
+                        engrave::base::contains(track_info.at(current_note->tick()), current_note)) {
                         auto &note_info = track_info.at(current_note->tick()).at(current_note);
                         if (note_info.type == BendType::PREBEND) {
                             note_info.type = BendType::HOLD;
                             // rewriting first note's info about should it connect to next or not
                             auto &first_chord_data = regrouped_data_by_tied_chords_[track][main_tick].begin()->second;
-                            loia::usize note_index = loia::min(muse::index_of(current_note->chord()->notes(), current_note),
+                            loia::usize note_index = loia::min(engrave::base::index_of(current_note->chord()->notes(), current_note),
                                                                first_chord_data.chord->notes().size() - 1);
                             first_chord_data.data_by_note[first_chord_data.chord->notes()[note_index]].connection_type =
                                 ConnectionToNextNoteType::MAIN_NOTE_CONNECTS;
@@ -234,15 +234,15 @@ void BendDataCollector::fill_bend_data_context(BendDataContext &bend_data_ctx) {
 
             for (loia::usize note_idx = 0; note_idx < first_chord->notes().size(); note_idx++) {
                 const Note *main_note = first_chord->notes()[note_idx];
-                if (muse::contains(first_chord_data.data_by_note, main_note)) {
+                if (engrave::base::contains(first_chord_data.data_by_note, main_note)) {
                     auto &data_for_first_note = first_chord_data.data_by_note.at(main_note);
                     if (tied_bend_notes_amount >= data_for_first_note.segments.size() && tied_bend_notes_amount > 1) {
                         move_segments_to_tied_notes(chunk, data_for_first_note, note_idx);
                     } else if (main_note->tie_for()) {
                         // last grace note should connect to next tied note instead of original note of chord
                         auto &last_chord_data = chunk.rbegin()->second;
-                        loia::usize note_index =
-                            loia::min(muse::index_of(main_note->chord()->notes(), main_note), last_chord_data.chord->notes().size() - 1);
+                        loia::usize note_index = loia::min(engrave::base::index_of(main_note->chord()->notes(), main_note),
+                                                           last_chord_data.chord->notes().size() - 1);
                         last_chord_data.data_by_note[last_chord_data.chord->notes()[note_index]].connection_type =
                             (data_for_first_note.segments.size() > 1 ? ConnectionToNextNoteType::LAST_GRACE_CONNECTS :
                                                                        ConnectionToNextNoteType::MAIN_NOTE_CONNECTS);
@@ -303,10 +303,10 @@ void BendDataCollector::move_segments_to_tied_notes(tied_chords_bend_data_chunk_
     if (diff == 0) {
         auto &next_chord_data = data_chunk.rbegin()->second;
         for (const Note *last_chord_note : next_chord_data.chord->notes()) {
-            if (muse::contains(next_chord_data.data_by_note, last_chord_note)) {
+            if (engrave::base::contains(next_chord_data.data_by_note, last_chord_note)) {
                 next_chord_data.data_by_note[last_chord_note].connection_type = ConnectionToNextNoteType::NONE;
             }
         }
     }
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

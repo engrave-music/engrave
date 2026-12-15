@@ -29,8 +29,8 @@ import :system;
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void HeaderFooterLayout::layout_header_footer(LayoutContext &ctx, Page *page) {
     const bool is_page_mode = ctx.conf().is_mode(LayoutMode::PAGE) || ctx.conf().is_mode(LayoutMode::FLOAT);
@@ -46,7 +46,7 @@ void HeaderFooterLayout::layout_header_footer(LayoutContext &ctx, Page *page) {
         create_update_header_text(ctx, page, 1, ctx.conf().style_st(odd ? Sid::ODD_HEADER_C : Sid::EVEN_HEADER_C));
         create_update_header_text(ctx, page, 2, ctx.conf().style_st(odd ? Sid::ODD_HEADER_R : Sid::EVEN_HEADER_R));
     } else {
-        for (int area = 0; area < ::mu::engraving::max_headers; ++area) {
+        for (int area = 0; area < ::engrave::score::max_headers; ++area) {
             remove_header_text(page, area);
         }
     }
@@ -57,7 +57,7 @@ void HeaderFooterLayout::layout_header_footer(LayoutContext &ctx, Page *page) {
         create_update_footer_text(ctx, page, 1, ctx.conf().style_st(odd ? Sid::ODD_FOOTER_C : Sid::EVEN_FOOTER_C));
         create_update_footer_text(ctx, page, 2, ctx.conf().style_st(odd ? Sid::ODD_FOOTER_R : Sid::EVEN_FOOTER_R));
     } else {
-        for (int area = 0; area < ::mu::engraving::max_footers; ++area) {
+        for (int area = 0; area < ::engrave::score::max_footers; ++area) {
             remove_footer_text(page, area);
         }
     }
@@ -152,20 +152,20 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
     // to avoid confusion with XML tags, but not if they are followed by a letter
     loia::String escaped;
     for (loia::usize pos = 0, n = s.size(); pos < n;) {
-        const auto step = muse::text_ops::decode_at(s, pos);
+        const auto step = engrave::base::text_ops::decode_at(s, pos);
         const char32_t c = step.cp;
         pos += step.len;
         if (c == U'&') {
             escaped += "&amp;";
             continue;
         } else if (c == U'<' && pos < n) {
-            const char32_t next = muse::text_ops::decode_at(s, pos).cp;
-            if (muse::text_ops::is_unicode_space(next) || muse::text_ops::is_unicode_digit(next)) {
+            const char32_t next = engrave::base::text_ops::decode_at(s, pos).cp;
+            if (engrave::base::text_ops::is_unicode_space(next) || engrave::base::text_ops::is_unicode_digit(next)) {
                 escaped += "&lt;";
                 continue;
             }
         }
-        muse::text_ops::append_char(escaped, c);
+        engrave::base::text_ops::append_char(escaped, c);
     }
 
     // first formatting pass - apply TextStyleType formatting and any manual XML formatting
@@ -263,14 +263,14 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
         }
 
         for (loia::usize pos = 0, n = s.size(); pos < n;) {
-            const auto step = muse::text_ops::decode_at(s, pos);
+            const auto step = engrave::base::text_ops::decode_at(s, pos);
             const char32_t c = step.cp;
             pos += step.len;
             if (c == U'$' && pos < n) {
-                const auto next_step = muse::text_ops::decode_at(s, pos);
+                const auto next_step = engrave::base::text_ops::decode_at(s, pos);
                 const char32_t nc = next_step.cp;
                 pos += next_step.len;
-                switch (muse::text_ops::to_ascii_char(nc)) {
+                switch (engrave::base::text_ops::to_ascii_char(nc)) {
                     case 'p': // not on first page of the project nor page number 1
                         if (!page->page_number() || page->get_display_page_number() <= 1) {
                             break;
@@ -286,7 +286,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     {
                         const int no = page->get_display_page_number();
                         if (no > 0) {
-                            const loia::String page_number_string = muse::text_ops::number(no);
+                            const loia::String page_number_string = engrave::base::text_ops::number(no);
                             const CharFormat page_number_format = format_for_macro(ctx, loia::String("$") + static_cast<char>(nc));
                             append_formatted_string(new_fragments, page_number_string, default_format, page_number_format);
                         }
@@ -294,7 +294,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     case 'n': {
                         ctx.mut_state().set_must_recompute_headers_footers(true);
                         const int no = static_cast<int>(page->score()->npages()) + page->score()->page_number_offset();
-                        const loia::String number_of_pages_string = muse::text_ops::number(no);
+                        const loia::String number_of_pages_string = engrave::base::text_ops::number(no);
                         const CharFormat page_number_format = format_for_macro(ctx, loia::String("$") + static_cast<char>(nc));
                         append_formatted_string(new_fragments, number_of_pages_string, default_format, page_number_format);
                     } break;
@@ -306,25 +306,27 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     case 'I': new_fragments.back().text += page->score()->meta_tag("partName"); break;
                     case 'f':
                         new_fragments.back().text +=
-                            muse::text_ops::from_utf8(loia::path::stem(page->score()->master_score()->file_path()));
+                            engrave::base::text_ops::from_utf8(loia::path::stem(page->score()->master_score()->file_path()));
                         break;
                     case 'F': {
                         const loia::String &fp = page->score()->master_score()->file_path();
                         if (!fp.empty()) {
                             auto abs = loia::fs::absolute(fp);
                             const loia::String normalized = loia::path::lexically_normal(abs ? loia::StrView(*abs) : loia::StrView(fp));
-                            new_fragments.back().text += muse::text_ops::from_utf8(loia::path::parent(normalized));
+                            new_fragments.back().text += engrave::base::text_ops::from_utf8(loia::path::parent(normalized));
                         }
                     } break;
-                    case 'd': new_fragments.back().text += muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE); break;
+                    case 'd':
+                        new_fragments.back().text += engrave::base::Date::current_date().to_string(engrave::base::DateFormat::ISO_DATE);
+                        break;
                     case 'D': {
                         loia::String creation_date = page->score()->meta_tag("creationDate");
                         if (creation_date.empty()) {
                             // Keep creation date unset for deterministic cross-platform header/footer rendering.
-                            new_fragments.back().text += muse::Date().to_string(muse::DateFormat::ISO_DATE);
+                            new_fragments.back().text += engrave::base::Date().to_string(engrave::base::DateFormat::ISO_DATE);
                         } else {
                             new_fragments.back().text +=
-                                muse::Date::from_string_iso_format(creation_date).to_string(muse::DateFormat::ISO_DATE);
+                                engrave::base::Date::from_string_iso_format(creation_date).to_string(engrave::base::DateFormat::ISO_DATE);
                         }
                     } break;
                     case 'm': new_fragments.back().text += "HH:mm:ss"; break;
@@ -343,12 +345,12 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     case 'v': new_fragments.back().text += page->score()->mscore_version(); break;
                     case 'r': {
                         const int rev = page->score()->mscore_revision();
-                        new_fragments.back().text += muse::text_ops::number(rev, rev > 99999 ? 16 : 10);
+                        new_fragments.back().text += engrave::base::text_ops::number(rev, rev > 99999 ? 16 : 10);
                     } break;
                     case '$': new_fragments.back().text += '$'; break;
                     case ':': {
                         if (const auto colon_pos = s.find(':', pos)) { // found ':' ?
-                            const loia::String tag(muse::text_ops::mid(s, pos, *colon_pos - pos));
+                            const loia::String tag(engrave::base::text_ops::mid(s, pos, *colon_pos - pos));
                             if (tag == "copyright") {
                                 const loia::String copyright_string = page->score()->meta_tag(tag);
                                 const CharFormat copyright_format = format_for_macro(ctx, "$:" + tag + ":");
@@ -361,11 +363,11 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     } break;
                     default:
                         new_fragments.back().text += '$';
-                        muse::text_ops::append_char(new_fragments.back().text, nc);
+                        engrave::base::text_ops::append_char(new_fragments.back().text, nc);
                         break;
                 }
             } else {
-                muse::text_ops::append_char(new_fragments.back().text, c);
+                engrave::base::text_ops::append_char(new_fragments.back().text, c);
             }
         }
     }
@@ -411,7 +413,7 @@ double HeaderFooterLayout::header_extension(const LayoutContext &ctx, const Page
 
     if (must_show_headers_for_page(ctx, page)) {
         double max_height = 0.0;
-        for (int area = 0; area < ::mu::engraving::max_headers; ++area) {
+        for (int area = 0; area < ::engrave::score::max_headers; ++area) {
             if (Text *text = page->header_text(area)) {
                 double h = text->height();
                 if (h > max_height) {
@@ -419,7 +421,7 @@ double HeaderFooterLayout::header_extension(const LayoutContext &ctx, const Page
                 }
             }
         }
-        const double offset = ctx.conf().style_v(Sid::HEADER_OFFSET).value<PointF>().y() * ::mu::engraving::dpmm;
+        const double offset = ctx.conf().style_v(Sid::HEADER_OFFSET).value<PointF>().y() * ::engrave::score::dpmm;
         return loia::max(0.0, max_height - offset);
     }
 
@@ -434,7 +436,7 @@ double HeaderFooterLayout::footer_extension(const LayoutContext &ctx, const Page
 
     if (must_show_footers_for_page(ctx, page)) {
         double max_height = 0.0;
-        for (int area = 0; area < ::mu::engraving::max_footers; ++area) {
+        for (int area = 0; area < ::engrave::score::max_footers; ++area) {
             if (Text *text = page->footer_text(area)) {
                 double h = text->height();
                 if (h > max_height) {
@@ -442,7 +444,7 @@ double HeaderFooterLayout::footer_extension(const LayoutContext &ctx, const Page
                 }
             }
         }
-        const double offset = ctx.conf().style_v(Sid::FOOTER_OFFSET).value<PointF>().y() * ::mu::engraving::dpmm;
+        const double offset = ctx.conf().style_v(Sid::FOOTER_OFFSET).value<PointF>().y() * ::engrave::score::dpmm;
         return loia::max(0.0, max_height - offset);
     }
     return 0.0;

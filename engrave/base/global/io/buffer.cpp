@@ -28,8 +28,8 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
-using namespace muse::io;
+using namespace engrave::base;
+using namespace engrave::base::io;
 
 Buffer Buffer::opened(const OpenMode mode, loia::Vec<loia::u8> *ba) {
     Buffer buf(ba);

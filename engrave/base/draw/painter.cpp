@@ -37,7 +37,7 @@ import muse.global;
 
 #include "internal/fontfaceutils.inc"
 
-namespace muse::draw {
+namespace engrave::base::draw {
 namespace {
 
 bool is_finite(double v) { return loia::is_finite(v); }
@@ -51,7 +51,7 @@ bool finite_transform(const Transform &t) {
            is_finite(t.m23()) && is_finite(t.m31()) && is_finite(t.m32()) && is_finite(t.m33());
 }
 
-bool is_space_char(char32_t c) { return muse::text_ops::is_unicode_space(c); }
+bool is_space_char(char32_t c) { return engrave::base::text_ops::is_unicode_space(c); }
 
 void unique_coordinates(loia::Vec<double> &values) {
     loia::sort(values.begin(), values.end());
@@ -2549,4 +2549,4 @@ void Painter::set_clipping(bool enable) {
     impl_->set_clipping(enable);
 }
 
-} // namespace muse::draw
+} // namespace engrave::base::draw

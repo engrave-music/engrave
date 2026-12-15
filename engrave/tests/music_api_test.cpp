@@ -5,8 +5,9 @@ import loia.test;
 import engrave.engraving.dom;
 import engrave.test_core;
 
-namespace {
 using namespace engrave;
+
+namespace {
 
 using Prop = loia::Pair<loia::String, Value>;
 
@@ -88,9 +89,10 @@ PhraseLane lane_of(ElementId bar, Fraction offset, Items &&...items) {
     return lane_of(bar, offset, 0, 0, PitchDomain::Concert, loia::forward<Items>(items)...);
 }
 
-const mu::engraving::Chord *chord_at(const mu::engraving::Score &score, mu::engraving::Fraction tick, mu::engraving::track_idx_t track) {
+const engrave::score::Chord *chord_at(const engrave::score::Score &score, engrave::score::Fraction tick,
+                                      engrave::score::track_idx_t track) {
     auto *rhythm = score.find_cr(tick, track);
-    return rhythm && rhythm->is_chord() ? mu::engraving::to_chord(rhythm) : nullptr;
+    return rhythm && rhythm->is_chord() ? engrave::score::to_chord(rhythm) : nullptr;
 }
 
 constexpr SpelledPitch c4{StepName::C, 0, 4};
@@ -167,7 +169,7 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
     REQUIRE(document, "{}", document.error().message.c_str());
     const auto courtesy = resolve(read_test::master_of(**document), *element_id_from_string("B_g"));
     REQUIRE(courtesy);
-    mu::engraving::to_clef(courtesy->object)->set_is_courtesy(true);
+    engrave::score::to_clef(courtesy->object)->set_is_courtesy(true);
     const auto window = (*document)->read_music({.measure_count = 2});
     REQUIRE(window, "{}", window.error().message.c_str());
     const auto &bar = window->measures[0];
@@ -363,8 +365,8 @@ TEST("MusicRead/CourtesySignaturesDoNotAppearInEitherReadView") {
     auto document = open_fixture(source);
     REQUIRE(document);
     const auto *measure = read_test::master_of(**document).first_measure();
-    for (const auto [type, id] : {loia::Pair{mu::engraving::SegmentType::TIME_SIG_ANNOUNCE, "A_C"},
-                                  loia::Pair{mu::engraving::SegmentType::KEY_SIG_ANNOUNCE, "A_D"}}) {
+    for (const auto [type, id] : {loia::Pair{engrave::score::SegmentType::TIME_SIG_ANNOUNCE, "A_C"},
+                                  loia::Pair{engrave::score::SegmentType::KEY_SIG_ANNOUNCE, "A_D"}}) {
         const auto *item = measure->first(type) ? measure->first(type)->element(0) : nullptr;
         REQUIRE(item != nullptr);
         CHECK(!item->generated());
@@ -504,19 +506,19 @@ TEST("MusicRead/LinkedAndGeneratedCopiesDoNotCreateEditableMarkings") {
     const auto system = resolve(master, *element_id_from_string("B_E"));
     const auto staff = resolve(master, *element_id_from_string("B_G"));
     REQUIRE((system && staff));
-    auto *original = mu::engraving::to_engraving_item(system->object);
+    auto *original = engrave::score::to_engraving_item(system->object);
     auto *copy = original->clone();
-    copy->set_track(mu::engraving::staff2track(1));
-    mu::engraving::to_segment(original->ownership_parent())->add(copy);
+    copy->set_track(engrave::score::staff2track(1));
+    engrave::score::to_segment(original->ownership_parent())->add(copy);
     copy->link_to(original);
     const auto copy_id = from_engine(copy->assign_new_eid());
 
-    auto *staff_text = mu::engraving::to_engraving_item(staff->object);
+    auto *staff_text = engrave::score::to_engraving_item(staff->object);
     master.eid_register()->remove_item(staff_text);
-    auto *generated = mu::engraving::to_text_base(staff_text->clone());
+    auto *generated = engrave::score::to_text_base(staff_text->clone());
     generated->set_plain_text(loia::String("layout copy"));
     generated->set_generated(true);
-    mu::engraving::to_segment(staff_text->ownership_parent())->add(generated);
+    engrave::score::to_segment(staff_text->ownership_parent())->add(generated);
     loia::ignore = generated->assign_new_eid();
 
     const auto window = (*document)->read_music({});
@@ -619,10 +621,10 @@ TEST("MusicRead/LinkedStaffMarkingsRetainTheirOwnIdsAndAttachments") {
     }
     const auto dynamic = resolve(score, *element_id_from_string("A_A"));
     REQUIRE(dynamic);
-    auto *original = mu::engraving::to_engraving_item(dynamic->object);
+    auto *original = engrave::score::to_engraving_item(dynamic->object);
     auto *copy = original->clone();
-    copy->set_track(mu::engraving::staff2track(1));
-    mu::engraving::to_segment(original->ownership_parent())->add(copy);
+    copy->set_track(engrave::score::staff2track(1));
+    engrave::score::to_segment(original->ownership_parent())->add(copy);
     copy->link_to(original);
     const auto copy_id = from_engine(copy->assign_new_eid());
 
@@ -662,13 +664,13 @@ TEST("MusicRead/LinkedSystemTextCopiesConsumeTheScanBudget") {
     auto &master = read_test::master_of(**document);
     const auto item = resolve(master, *element_id_from_string("B_E"));
     REQUIRE(item);
-    auto *original = mu::engraving::to_text_base(item->object);
-    auto *segment = mu::engraving::to_segment(original->ownership_parent());
+    auto *original = engrave::score::to_text_base(item->object);
+    auto *segment = engrave::score::to_segment(original->ownership_parent());
     const loia::String text = loia::String::repeated('a', 8 * 1024);
     original->set_plain_text(loia::String(text.data(), text.size()));
     for (int i = 0; i < 1024; ++i) {
         auto *copy = original->clone();
-        copy->set_track(mu::engraving::staff2track(1));
+        copy->set_track(engrave::score::staff2track(1));
         segment->add(copy);
         copy->link_to(original);
         loia::ignore = copy->assign_new_eid();
@@ -697,10 +699,10 @@ TEST("MusicRead/MarkingRowsAndUtf8TextConsumeTheWindowBudget") {
         REQUIRE(document);
         const auto content = loia::String(text.data(), text.size());
         for (auto *measure = read_test::master_of(**document).first_measure(); measure; measure = measure->next_measure()) {
-            auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST);
+            auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST);
             REQUIRE(segment != nullptr);
             for (int row = 0; row < rows; ++row) {
-                auto *mark = mu::engraving::Factory::create_staff_text(segment);
+                auto *mark = engrave::score::Factory::create_staff_text(segment);
                 mark->set_track(0);
                 mark->set_plain_text(content);
                 segment->add(mark);
@@ -956,10 +958,10 @@ TEST("MusicRead/NarrowWindowKeepsDistantEndpointsWithoutReadingTheirTempoText") 
     auto *measure = read_test::master_of(**document).first_measure();
     for (int bar = 0; measure; ++bar, measure = measure->next_measure()) {
         if (bar == 1) continue;
-        auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST);
+        auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST);
         REQUIRE(segment != nullptr);
         for (int row = 0; row < tempos_per_bar; ++row) {
-            auto *tempo = mu::engraving::Factory::create_tempo_text(segment);
+            auto *tempo = engrave::score::Factory::create_tempo_text(segment);
             tempo->set_track(0);
             tempo->set_xml_text(content);
             segment->add(tempo);
@@ -1129,7 +1131,7 @@ TEST("MusicWrite/BarChecksUseTheStretchedStaffCursor") {
 </Score></museScore>)";
     auto document = open_fixture(source);
     REQUIRE(document);
-    REQUIRE(read_test::master_of(**document).staff(1)->time_stretch({0, 1}) == mu::engraving::Fraction(2, 1));
+    REQUIRE(read_test::master_of(**document).staff(1)->time_stretch({0, 1}) == engrave::score::Fraction(2, 1));
     const auto outline = (*document)->outline();
     REQUIRE(outline);
     CHECK(outline->measures[0].duration == (Fraction{1, 1}));
@@ -1141,8 +1143,8 @@ TEST("MusicWrite/BarChecksUseTheStretchedStaffCursor") {
     REQUIRE((resized && !resized->rejection));
     const auto *stretched = read_test::master_of(**pickup).first_measure()->find_chord_rest({0, 1}, 4);
     REQUIRE((stretched && stretched->is_full_measure_rest()));
-    CHECK(stretched->ticks() == mu::engraving::Fraction(1, 2));
-    CHECK(stretched->actual_ticks() == mu::engraving::Fraction(1, 4));
+    CHECK(stretched->ticks() == engrave::score::Fraction(1, 2));
+    CHECK(stretched->actual_ticks() == engrave::score::Fraction(1, 4));
 
     const auto halfway = (*document)->write_phrase(phrase);
     REQUIRE(!halfway);
@@ -1982,8 +1984,8 @@ TEST("MusicWrite/ExpandingAndResettingAPopulatedPickupFillsLinkedFirstVoices") {
     const auto verify = [&](int quarter, int end) {
         for (auto *score : read_test::master_of(**doc).score_list()) {
             auto *bar = score->first_measure();
-            CHECK(bar->next_measure()->tick() == mu::engraving::Fraction(end, 4));
-            auto tick = mu::engraving::Fraction(quarter, 4);
+            CHECK(bar->next_measure()->tick() == engrave::score::Fraction(end, 4));
+            auto tick = engrave::score::Fraction(quarter, 4);
             while (tick < bar->end_tick()) {
                 const auto *rest = bar->find_chord_rest(tick, 0);
                 REQUIRE((rest && rest->is_rest() && rest->end_tick() > tick));
@@ -2033,7 +2035,7 @@ TEST("MusicWrite/InvalidHarmonyInPrefixModeLeavesNoSegment") {
     CHECK(result->applied == 0u);
     CHECK(!result->rejection->error.poisoned);
     CHECK((*doc)->revision() == before);
-    CHECK(!read_test::master_of(**doc).first_measure()->find_segment_r(mu::engraving::SegmentType::CHORD_REST, {1, 2}));
+    CHECK(!read_test::master_of(**doc).first_measure()->find_segment_r(engrave::score::SegmentType::CHORD_REST, {1, 2}));
     REQUIRE(!refused((*doc)->edit(make_batch(single(2, 60)))));
 }
 
@@ -2072,8 +2074,8 @@ TEST("MusicWrite/PickupResizesLinkedRestsAndKeepsCrossBarTies") {
     for (auto *score : master.score_list()) {
         auto *bar = score->first_measure();
         CHECK(bar->exclude_from_numbering());
-        CHECK(bar->timesig() == mu::engraving::Fraction(4, 4));
-        CHECK(bar->next_measure()->tick() == mu::engraving::Fraction(1, 4));
+        CHECK(bar->timesig() == engrave::score::Fraction(4, 4));
+        CHECK(bar->next_measure()->tick() == engrave::score::Fraction(1, 4));
         auto *rest = score->find_cr({0, 1}, 0);
         REQUIRE((rest && rest->is_full_measure_rest()));
         CHECK(rest->ticks() == bar->stretched_len(rest->staff()));
@@ -2081,7 +2083,7 @@ TEST("MusicWrite/PickupResizesLinkedRestsAndKeepsCrossBarTies") {
     REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 2}, loia::Vec<Pitch>::of(Pitch{60})}))));
     const auto *chord = chord_at(master, {0, 1}, 0);
     REQUIRE((chord && chord->up_note()->tie_for()));
-    CHECK(chord->up_note()->tie_for()->end_note()->tick() == mu::engraving::Fraction(1, 4));
+    CHECK(chord->up_note()->tie_for()->end_note()->tick() == engrave::score::Fraction(1, 4));
     expect_refusal(**doc, make_batch(SetPickup{{1, 8}}), ErrorCode::EDIT_REJECTED, "truncate");
     expect_refusal(**doc, make_batch(SetPickup{{0, 1}}));
 }
@@ -2094,7 +2096,7 @@ TEST("MusicWrite/ResizeChecksIndependentExcerptMusicBeforeChangingMaster") {
     // Only the excerpt's chord would cross the proposed barline.
     part->first_measure()->find_chord_rest({0, 1}, 0)->set_ticks({3, 4});
     expect_refusal(**doc, make_batch(SetPickup{{1, 2}}), ErrorCode::EDIT_REJECTED, "truncate");
-    CHECK(read_test::master_of(**doc).first_measure()->ticks() == mu::engraving::Fraction(1, 1));
+    CHECK(read_test::master_of(**doc).first_measure()->ticks() == engrave::score::Fraction(1, 1));
 }
 
 TEST("MusicWrite/ActualLengthAndStaleSourceGuards") {
@@ -2107,7 +2109,7 @@ TEST("MusicWrite/ActualLengthAndStaleSourceGuards") {
     CHECK(!master.first_measure()->exclude_from_numbering());
     auto *rest = master.find_cr({0, 1}, 0);
     REQUIRE((rest && rest->is_full_measure_rest()));
-    CHECK(rest->ticks() == mu::engraving::Fraction(1, 4));
+    CHECK(rest->ticks() == engrave::score::Fraction(1, 4));
     expect_refusal(**doc, make_batch(SetDuration{onset(0), {1, 2}}), ErrorCode::EDIT_REJECTED, "beyond");
     // Simulate an old document whose full rest still carries the nominal meter.
     read_test::master_of(**doc).find_cr({0, 1}, 0)->set_ticks({1, 1});
@@ -2117,7 +2119,7 @@ TEST("MusicWrite/ActualLengthAndStaleSourceGuards") {
     expect_refusal(**doc, make_batch(SetProperty{bar, "timesigActual", Fraction{1, 8}}), ErrorCode::EDIT_REJECTED, "truncate");
     const auto *next = read_test::master_of(**doc).find_cr({1, 4}, 0);
     REQUIRE((next && next->is_full_measure_rest()));
-    CHECK(next->ticks() == mu::engraving::Fraction(1, 1));
+    CHECK(next->ticks() == engrave::score::Fraction(1, 1));
 }
 
 TEST("MusicWrite/ResizeKeepsNotesAndTrimsTrailingRests") {
@@ -2131,7 +2133,7 @@ TEST("MusicWrite/ResizeKeepsNotesAndTrimsTrailingRests") {
     const auto *rest = bar->find_chord_rest({5, 4}, 0);
     REQUIRE((rest && rest->is_rest()));
     CHECK(rest->end_tick() == bar->end_tick());
-    CHECK(bar->end_tick() == mu::engraving::Fraction(3, 2));
+    CHECK(bar->end_tick() == engrave::score::Fraction(3, 2));
     expect_refusal(**doc, make_batch(SetDuration{onset(0, 1), {1, 1}}), ErrorCode::EDIT_REJECTED, "past the end");
 }
 
@@ -2148,7 +2150,7 @@ TEST("MusicWrite/RemoveRejectsFirstVoiceAndTupletRestsAndRollsBack") {
     REQUIRE(!refused((*doc)->edit(make_batch(note, EnterNotes{second.at, {1, 4}, {}}, Remove{second}))));
     const auto *gap = read_test::master_of(**doc).first_measure()->find_chord_rest({1, 4}, 1);
     REQUIRE((gap && gap->is_rest()));
-    CHECK(mu::engraving::to_rest(gap)->is_gap());
+    CHECK(engrave::score::to_rest(gap)->is_gap());
     REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{second.at, {1, 4}, {}}, AddTuplet{second, second, 3, 2}))));
     expect_refusal(**doc, make_batch(Remove{second}), ErrorCode::EDIT_REJECTED, "tuplet");
 }
@@ -2692,14 +2694,14 @@ TEST("Symmetry/LayoutBoundsMalformedImportedSpansAndSparseVerses") {
     auto lyric = resolve(score, *element_id_from_string("B_T"));
     auto arp = resolve(score, *element_id_from_string("B_U"));
     REQUIRE((lyric && arp));
-    auto *arpeggio = mu::engraving::to_arpeggio(arp->object);
+    auto *arpeggio = engrave::score::to_arpeggio(arp->object);
     for (int span : {-1, 0, loia::max_value<int>()}) {
         arpeggio->set_span(span);
         arpeggio->find_and_attach_to_chords();
         CHECK(arpeggio->span() >= 1);
         CHECK(arpeggio->end_track() < arpeggio->part()->track_range().end_track);
     }
-    auto *lyrics = mu::engraving::to_lyrics(lyric->object);
+    auto *lyrics = engrave::score::to_lyrics(lyric->object);
     lyrics->set_verse(loia::max_value<int>());
     score.do_layout();
     CHECK(lyrics->verse() == loia::max_value<int>());
@@ -2718,8 +2720,8 @@ TEST("MusicWrite/StructuralPropertyBypassesAndExcerptPickupAreRejected") {
     REQUIRE(master.excerpts().size() == 1u);
     const auto excerpt_bar = from_engine(master.excerpts().front()->excerpt_score()->first_measure()->eid());
     expect_refusal(**doc, make_batch(SetPickup{{1, 2}, excerpt_bar}), ErrorCode::INVALID_ARGUMENT, "master score");
-    CHECK(master.first_measure()->ticks() == mu::engraving::Fraction(1, 4));
-    CHECK(master.find_cr({0, 1}, 0)->ticks() == mu::engraving::Fraction(1, 4));
+    CHECK(master.first_measure()->ticks() == engrave::score::Fraction(1, 4));
+    CHECK(master.find_cr({0, 1}, 0)->ticks() == engrave::score::Fraction(1, 4));
 }
 
 TEST("MusicWrite/SetDurationRealizesCompoundShorteningAndRejectsImpossibleEdits") {
@@ -2749,7 +2751,7 @@ TEST("MusicWrite/SetDurationRealizesCompoundShorteningAndRejectsImpossibleEdits"
         const auto rev = (*doc)->revision();
         expect_refusal(**doc, make_batch(SetDuration{onset(0), {1, 3}}), ErrorCode::EDIT_REJECTED, "notated");
         CHECK((*doc)->revision() == rev);
-        CHECK(chord_at(read_test::master_of(**doc), {0, 1}, 0)->ticks() == mu::engraving::Fraction(1, 1));
+        CHECK(chord_at(read_test::master_of(**doc), {0, 1}, 0)->ticks() == engrave::score::Fraction(1, 1));
     }
     // 3. Lengthen last eighth of a triplet to a quarter -> rejected atomically (tuplet overflow).
     {
@@ -2766,7 +2768,7 @@ TEST("MusicWrite/SetDurationRealizesCompoundShorteningAndRejectsImpossibleEdits"
         const auto rev = (*doc)->revision();
         expect_refusal(**doc, make_batch(SetDuration{last_triplet, {1, 4}}), ErrorCode::EDIT_REJECTED, "tuplet");
         CHECK((*doc)->revision() == rev);
-        CHECK(chord_at(read_test::master_of(**doc), {1, 6}, 0)->ticks() == mu::engraving::Fraction(1, 8));
+        CHECK(chord_at(read_test::master_of(**doc), {1, 6}, 0)->ticks() == engrave::score::Fraction(1, 8));
     }
     // 4. MeasureRepeat cannot have its duration changed.
     {
@@ -2876,7 +2878,7 @@ TEST("MusicWrite/TripletLyricMelismaSurvivesNormalization") {
     REQUIRE(!refused((*doc)->edit(make_batch(single(2, 62)))));
     const auto *chord = chord_at(read_test::master_of(**doc), {0, 1}, 0);
     REQUIRE((chord && chord->lyrics().size() == 1u));
-    CHECK(chord->lyrics().front()->ticks() == mu::engraving::Fraction(1, 12));
+    CHECK(chord->lyrics().front()->ticks() == engrave::score::Fraction(1, 12));
     CHECK(chord->lyrics().front()->plain_text() == "ah");
 }
 
@@ -2886,8 +2888,8 @@ TEST("MusicWrite/EmptyRestDotCarrierDoesNotBlockSplit") {
     REQUIRE(doc);
     auto *rest = read_test::master_of(**doc).find_cr({0, 1}, 0);
     REQUIRE((rest && rest->is_rest()));
-    CHECK(!mu::engraving::to_rest(rest)->authored_overrides.carriers.empty());
-    CHECK(mu::engraving::to_rest(rest)->authored_overrides.entries.empty());
+    CHECK(!engrave::score::to_rest(rest)->authored_overrides.carriers.empty());
+    CHECK(engrave::score::to_rest(rest)->authored_overrides.entries.empty());
     REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(1).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}))));
     REQUIRE(chord_at(read_test::master_of(**doc), {1, 4}, 0) != nullptr);
 }
@@ -2933,7 +2935,7 @@ TEST("MusicWrite/Phase0AuditP1Guards") {
         auto *excerpt = master.excerpts().front()->excerpt_score();
         const auto excerpt_id = from_engine(excerpt->eid());
         // Remove the excerpt's own ottava so only master carries 8va (simulating excluded ottava).
-        loia::Vec<mu::engraving::Spanner *> excerpt_ottavas;
+        loia::Vec<engrave::score::Spanner *> excerpt_ottavas;
         for (auto entry : excerpt->spanner())
             if (entry.second->is_ottava()) excerpt_ottavas.push_back(entry.second);
         REQUIRE(!excerpt_ottavas.empty());

@@ -18,23 +18,23 @@ struct ElementIdHash {
 };
 
 using ElementIdSet = loia::HashSet<ElementId, ElementIdHash>;
-using MeasureIndices = loia::HashMap<const mu::engraving::Measure *, loia::i32>;
+using MeasureIndices = loia::HashMap<const engrave::score::Measure *, loia::i32>;
 
-using Tick = mu::engraving::Fraction;
-using mu::engraving::Chord;
-using mu::engraving::ChordRest;
-using mu::engraving::EngravingItem;
-using mu::engraving::EngravingObject;
-using mu::engraving::Measure;
-using mu::engraving::Note;
-using mu::engraving::NoteType;
-using mu::engraving::Score;
-using mu::engraving::Segment;
-using mu::engraving::Spanner;
-using mu::engraving::Staff;
-using mu::engraving::TConv;
-using mu::engraving::TextBase;
-using mu::engraving::Tie;
+using Tick = engrave::score::Fraction;
+using engrave::score::Chord;
+using engrave::score::ChordRest;
+using engrave::score::EngravingItem;
+using engrave::score::EngravingObject;
+using engrave::score::Measure;
+using engrave::score::Note;
+using engrave::score::NoteType;
+using engrave::score::Score;
+using engrave::score::Segment;
+using engrave::score::Spanner;
+using engrave::score::Staff;
+using engrave::score::TConv;
+using engrave::score::TextBase;
+using engrave::score::Tie;
 
 constexpr int max_measures = 128;
 constexpr loia::usize max_rows = 32768;
@@ -84,10 +84,10 @@ loia::Optional<ElementId> persisted_id(const EngravingObject &object) {
 
 loia::String token(loia::StrView value) { return loia::String(value); }
 
-Position span_position(const Measure &measure, Tick tick, mu::engraving::track_idx_t track, const MeasureIndices &indices) {
+Position span_position(const Measure &measure, Tick tick, engrave::score::track_idx_t track, const MeasureIndices &indices) {
     const auto found = indices.find(&measure);
-    const int staff = track == muse::nidx ? -1 : static_cast<int>(mu::engraving::track2staff(track));
-    const int voice = track == muse::nidx ? -1 : static_cast<int>(mu::engraving::track2voice(track));
+    const int staff = track == engrave::base::nidx ? -1 : static_cast<int>(engrave::score::track2staff(track));
+    const int voice = track == engrave::base::nidx ? -1 : static_cast<int>(engrave::score::track2voice(track));
     return {music_id(measure), reduced(tick - measure.tick()), staff, voice, found == indices.end() ? -1 : found->second};
 }
 
@@ -132,8 +132,8 @@ bool mark_before(const MarkMusic &a, const MarkMusic &b) noexcept {
 
 struct LinkedMarkKey {
     loia::u32 link_group_id;
-    mu::engraving::ElementType type;
-    const mu::engraving::Part *part;
+    engrave::score::ElementType type;
+    const engrave::score::Part *part;
     loia::i64 num;
     loia::i64 den;
 
@@ -145,7 +145,7 @@ struct LinkedMarkKeyHash {
 
     loia::u64 operator()(const LinkedMarkKey &key) const noexcept {
         loia::u64 h = loia::Hash<loia::u32>{}(key.link_group_id);
-        h = loia::hash_combine(h, loia::Hash<mu::engraving::ElementType>{}(key.type));
+        h = loia::hash_combine(h, loia::Hash<engrave::score::ElementType>{}(key.type));
         h = loia::hash_combine(h, loia::Hash<const void *>{}(key.part));
         h = loia::hash_combine(h, loia::Hash<loia::i64>{}(key.num));
         h = loia::hash_combine(h, loia::Hash<loia::i64>{}(key.den));
@@ -175,12 +175,12 @@ Result<void> append_mark(const EngravingItem &item, MarkMusic mark, MarkRead &re
     return {};
 }
 
-loia::String symbol_token(mu::engraving::SymId symbol) { return token(mu::engraving::SymNames::name_for_sym_id(symbol)); }
+loia::String symbol_token(engrave::score::SymId symbol) { return token(engrave::score::SymNames::name_for_sym_id(symbol)); }
 
 bool applies_to_selection(const EngravingItem &item, const loia::Vec<int> &staves, const loia::Vec<int> &voices) {
     return loia::any_of(staves.begin(), staves.end(), [&](int staff) {
         return loia::any_of(voices.begin(), voices.end(),
-                            [&](int voice) { return item.element_applies_to_track(mu::engraving::staff2track(staff, voice)); });
+                            [&](int voice) { return item.element_applies_to_track(engrave::score::staff2track(staff, voice)); });
     });
 }
 
@@ -190,17 +190,17 @@ Result<bool> first_linked_annotation(const EngravingItem &item, MarkScope scope,
     const loia::u32 link_group_id = item.link_group_id();
     if (link_group_id == 0) return true;
     // Count source text once per examined copy, even when only one copy can emit text.
-    if (item.is_text_base() && !charge(read.work, mu::engraving::to_text_base(&item)->xml_text().size())) return music_limit();
+    if (item.is_text_base() && !charge(read.work, engrave::score::to_text_base(&item)->xml_text().size())) return music_limit();
     const auto tick = reduced(item.tick());
     const auto *part = scope == MarkScope::INSTRUMENT ? item.part() : nullptr;
     return read.seen_links.insert(LinkedMarkKey{link_group_id, item.type(), part, tick.num, tick.den}).second;
 }
 
 Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRead &read) {
-    using mu::engraving::ElementType;
+    using engrave::score::ElementType;
     const auto type = item.type();
     if (type == ElementType::FRET_DIAGRAM) {
-        const auto *harmony = mu::engraving::to_fret_diagram(&item)->harmony();
+        const auto *harmony = engrave::score::to_fret_diagram(&item)->harmony();
         if (!harmony) return {};
         if (!charge(read.work, 1)) return music_limit();
         if (harmony->generated()) return {};
@@ -210,7 +210,7 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
     if (mark.scope == MarkScope::SYSTEM) {
         if (read.staves.empty()) return {};
     } else {
-        if (item.track() == muse::nidx) return {};
+        if (item.track() == engrave::base::nidx) return {};
         mark.staff = static_cast<int>(item.staff_idx());
         if (type == ElementType::DYNAMIC || type == ElementType::EXPRESSION) {
             if (!charge(read.work, read.staves.size() * read.voices.size())) return music_limit();
@@ -225,8 +225,8 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
     if (!*first) return {};
     switch (type) {
         case ElementType::DYNAMIC: {
-            const auto &dynamic = static_cast<const mu::engraving::Dynamic &>(item);
-            if (dynamic.dynamic_type() == mu::engraving::DynamicType::OTHER) {
+            const auto &dynamic = static_cast<const engrave::score::Dynamic &>(item);
+            if (dynamic.dynamic_type() == engrave::score::DynamicType::OTHER) {
                 mark.payload = DynamicMark{dynamic.plain_text()};
             } else {
                 DynamicMark value{token(TConv::to_xml(dynamic.dynamic_type()))};
@@ -238,8 +238,8 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
             }
             break;
         }
-        case ElementType::FERMATA: mark.payload = FermataMark{symbol_token(mu::engraving::to_fermata(&item)->sym_id())}; break;
-        case ElementType::HARMONY: mark.payload = HarmonyMark{mu::engraving::to_harmony(&item)->harmony_name()}; break;
+        case ElementType::FERMATA: mark.payload = FermataMark{symbol_token(engrave::score::to_fermata(&item)->sym_id())}; break;
+        case ElementType::HARMONY: mark.payload = HarmonyMark{engrave::score::to_harmony(&item)->harmony_name()}; break;
         case ElementType::EXPRESSION:
         case ElementType::STAFF_TEXT:
         case ElementType::SYSTEM_TEXT:
@@ -257,13 +257,13 @@ Result<void> read_structural_mark(const EngravingItem &item, const Segment &segm
     if (item.generated() || !contains_sorted(read.staves, staff)) return {};
     MarkMusic mark{.offset = reduced(segment.rtick()), .staff = staff};
     if (item.is_clef()) {
-        const auto *clef = mu::engraving::to_clef(&item);
+        const auto *clef = engrave::score::to_clef(&item);
         if (clef->is_courtesy() || (!segment.is_clef_type() && !segment.is_header_clef_type())) return {};
         if (clef->is_header() && segment.tick().is_zero()) return {};
         mark.payload = ClefMark{token(TConv::to_xml(clef->clef_type()))};
     } else if (item.is_bar_line()) {
-        using mu::engraving::BarLineType;
-        const auto subtype = mu::engraving::to_bar_line(&item)->bar_line_type();
+        using engrave::score::BarLineType;
+        const auto subtype = engrave::score::to_bar_line(&item)->bar_line_type();
         if (subtype == BarLineType::NORMAL || subtype == BarLineType::START_REPEAT || subtype == BarLineType::END_REPEAT ||
             subtype == BarLineType::END_START_REPEAT)
             return {};
@@ -288,7 +288,7 @@ Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead 
     for (const auto *articulation : chord.articulations()) {
         if (!charge(read.work, 1)) return music_limit();
         if (articulation->generated()) continue;
-        auto symbol = articulation->text_type() == mu::engraving::ArticulationTextType::NO_TEXT ?
+        auto symbol = articulation->text_type() == engrave::score::ArticulationTextType::NO_TEXT ?
                           symbol_token(articulation->sym_id()) :
                           token(TConv::to_xml(articulation->text_type()));
         mark.payload = ArticulationMark{loia::move(symbol), articulation->is_ornament()};
@@ -359,14 +359,14 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
         NoteMusic row{.id = music_id(*note), .incoming = tie_link(note->tie_back(), true), .outgoing = tie_link(note->tie_for(), false)};
         row.ghost = note->ghost();
         row.dead = note->dead_note();
-        if (note->head_group() != mu::engraving::NoteHeadGroup::HEAD_NORMAL) {
+        if (note->head_group() != engrave::score::NoteHeadGroup::HEAD_NORMAL) {
             row.head = token(TConv::to_xml(note->head_group()));
             if (!charge_text(budget, *row.head)) return music_limit();
         }
         const int pitch = note->pitch();
         if (drums) {
             DrumNote drum{pitch};
-            if (kit && mu::engraving::pitch_is_valid(pitch) && kit->is_valid(pitch)) {
+            if (kit && engrave::score::pitch_is_valid(pitch) && kit->is_valid(pitch)) {
                 loia::String name = kit->name(pitch);
                 if (!charge_text(budget, name)) return music_limit();
                 drum.kit_name = loia::move(name);
@@ -399,7 +399,7 @@ GraceKind grace_kind(NoteType kind) {
     return GraceKind::Appoggiatura;
 }
 
-Result<loia::Vec<GraceMusic>> read_graces(const mu::engraving::GraceNotesView &graces, const Staff &staff, Tick tick, ReadBudget &budget) {
+Result<loia::Vec<GraceMusic>> read_graces(const engrave::score::GraceNotesView &graces, const Staff &staff, Tick tick, ReadBudget &budget) {
     loia::Vec<GraceMusic> result;
     for (const auto *grace : graces) {
         if (!charge(budget.rows, 1)) return music_limit();
@@ -426,7 +426,7 @@ Result<MusicEvent> read_event(const ChordRest &source, const Staff &staff, const
     }
     loia::reverse(event.tuplet_path.begin(), event.tuplet_path.end());
     if (source.is_measure_repeat()) {
-        event.body = RestMusic{false, static_cast<const mu::engraving::MeasureRepeat &>(source).num_measures()};
+        event.body = RestMusic{false, static_cast<const engrave::score::MeasureRepeat &>(source).num_measures()};
         return event;
     }
     if (source.is_rest()) {
@@ -445,22 +445,22 @@ Result<MusicEvent> read_event(const ChordRest &source, const Staff &staff, const
 }
 
 Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
-    using mu::engraving::SegmentType;
+    using engrave::score::SegmentType;
     const auto tick = reduced(segment.tick());
     const auto offset = reduced(segment.rtick());
     if (segment.is_time_sig_type() || segment.is_key_sig_type()) {
         for (int staff : read.staves) {
             if (!charge(read.work, 1)) return music_limit();
-            const auto *item = segment.element(mu::engraving::staff2track(staff));
+            const auto *item = segment.element(engrave::score::staff2track(staff));
             if (!item || item->generated()) continue;
             SignatureInfo signature{.tick = tick, .staff = staff};
             if (item->is_time_sig()) {
-                const auto *time = mu::engraving::to_time_sig(item);
+                const auto *time = engrave::score::to_time_sig(item);
                 if (time->is_courtesy()) continue;
                 signature.type = "TimeSig";
                 signature.timesig = written(time->sig());
             } else if (item->is_key_sig()) {
-                const auto *key = mu::engraving::to_key_sig(item);
+                const auto *key = engrave::score::to_key_sig(item);
                 if (key->is_courtesy()) continue;
                 signature.type = "KeySig";
                 signature.key = static_cast<int>(key->concert_key());
@@ -485,7 +485,7 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
         if (!item || item->generated()) continue;
         if (item->is_tempo_text()) {
             if (!charge(read.budget.rows, 1)) return music_limit();
-            const auto *tempo = mu::engraving::to_tempo_text(item);
+            const auto *tempo = engrave::score::to_tempo_text(item);
             loia::String text = tempo->readable_text();
             if (!charge_text(read.budget, text)) return music_limit();
             read.bar.signature_changes.push_back(
@@ -527,16 +527,16 @@ loia::Optional<ElementId> source_anchor(const Spanner &span, const Measure &meas
     if (span.anchor() == Spanner::Anchor::MEASURE) return music_id(measure);
     if (span.system_flag()) return loia::nullopt;
     // The track and tick cannot distinguish a grace anchor from its principal.
-    if (span.anchor() == Spanner::Anchor::CHORDREST && attached && attached->is_chord() && mu::engraving::to_chord(attached)->is_grace() &&
+    if (span.anchor() == Spanner::Anchor::CHORDREST && attached && attached->is_chord() && engrave::score::to_chord(attached)->is_grace() &&
         attached->score() == measure.score() && attached->tick() == tick)
         return optional_id(attached);
     const auto track = end ? span.effective_track2() : span.track();
-    if (track == muse::nidx) return loia::nullopt;
-    const auto *segment = measure.find_segment(mu::engraving::SegmentType::CHORD_REST, tick);
+    if (track == engrave::base::nidx) return loia::nullopt;
+    const auto *segment = measure.find_segment(engrave::score::SegmentType::CHORD_REST, tick);
     if (!segment) return loia::nullopt;
     if (const auto id = optional_id(segment->element(track))) return id;
     if (span.anchor() == Spanner::Anchor::SEGMENT && !span.is_voice_specific())
-        return optional_id(segment->first_element(mu::engraving::track2staff(track)));
+        return optional_id(segment->first_element(engrave::score::track2staff(track)));
     return loia::nullopt;
 }
 
@@ -544,15 +544,16 @@ bool span_selected(const Spanner &source, const loia::Vec<int> &staves, const lo
     if (source.system_flag() || source.is_volta()) return true;
     if (source.has_voice_assignment_properties()) return applies_to_selection(source, staves, voices);
     const bool staff_wide = source.anchor() == Spanner::Anchor::SEGMENT && !source.is_voice_specific();
-    auto matches = [&](mu::engraving::track_idx_t track) {
-        return track == muse::nidx || (contains_sorted(staves, static_cast<int>(mu::engraving::track2staff(track))) &&
-                                       (staff_wide || contains_sorted(voices, static_cast<int>(mu::engraving::track2voice(track)))));
+    auto matches = [&](engrave::score::track_idx_t track) {
+        return track == engrave::base::nidx ||
+               (contains_sorted(staves, static_cast<int>(engrave::score::track2staff(track))) &&
+                (staff_wide || contains_sorted(voices, static_cast<int>(engrave::score::track2voice(track)))));
     };
     return matches(source.track()) || matches(source.effective_track2());
 }
 
-loia::Optional<loia::String> hook_token(mu::engraving::HookType hook) {
-    using mu::engraving::HookType;
+loia::Optional<loia::String> hook_token(engrave::score::HookType hook) {
+    using engrave::score::HookType;
     switch (hook) {
         case HookType::NONE: return loia::nullopt;
         case HookType::HOOK_90: return loia::String("hook_90");
@@ -570,9 +571,9 @@ loia::Optional<loia::String> line_text(const Spanner &source, loia::String text)
     if (!text.contains('<')) return TextBase::un_escape(loia::move(text));
     // The engine's text parser handles formatting and escapes. Spell out the
     // pedal glyphs so they also read correctly without the engraving font.
-    muse::text_ops::replace_in_place(text, "<sym>keyboardPedalPed</sym>", "Ped.");
-    muse::text_ops::replace_in_place(text, "<sym>keyboardPedalUp</sym>", "*");
-    mu::engraving::Text formatted(source.score()->dummy());
+    engrave::base::text_ops::replace_in_place(text, "<sym>keyboardPedalPed</sym>", "Ped.");
+    engrave::base::text_ops::replace_in_place(text, "<sym>keyboardPedalUp</sym>", "*");
+    engrave::score::Text formatted(source.score()->dummy());
     formatted.set_xml_text(text);
     loia::String plain = formatted.plain_text();
     if (plain.empty()) return loia::nullopt;
@@ -580,17 +581,17 @@ loia::Optional<loia::String> line_text(const Spanner &source, loia::String text)
 }
 
 loia::Optional<SpanDetail> read_span_detail(const Spanner &source, loia::Optional<loia::String> &subtype) {
-    using mu::engraving::DirectionV;
-    using mu::engraving::Pid;
-    using mu::engraving::PropertyFlags;
-    using mu::engraving::TextLineBase;
+    using engrave::score::DirectionV;
+    using engrave::score::Pid;
+    using engrave::score::PropertyFlags;
+    using engrave::score::TextLineBase;
     SpanDetail detail;
     if (source.is_slur()) {
-        const auto direction = mu::engraving::to_slur(&source)->slur_direction();
+        const auto direction = engrave::score::to_slur(&source)->slur_direction();
         if (direction == DirectionV::UP) detail.direction = loia::String("up");
         if (direction == DirectionV::DOWN) detail.direction = loia::String("down");
     } else if (source.is_hairpin()) {
-        const auto &hairpin = *mu::engraving::to_hairpin(&source);
+        const auto &hairpin = *engrave::score::to_hairpin(&source);
         const auto name = api::hairpin_token(hairpin.hairpin_type());
         if (!name.empty()) subtype = loia::String(name);
         detail.niente = hairpin.hairpin_circled_tip();
@@ -598,14 +599,14 @@ loia::Optional<SpanDetail> read_span_detail(const Spanner &source, loia::Optiona
         if (hairpin.property_flags(Pid::CONTINUE_TEXT) != PropertyFlags::STYLED)
             detail.continue_text = line_text(source, hairpin.continue_text());
     } else if (source.is_glissando()) {
-        const auto &gliss = *mu::engraving::to_glissando(&source);
-        subtype = loia::String(gliss.glissando_type() == mu::engraving::GlissandoType::WAVY ? "wavy" : "straight");
+        const auto &gliss = *engrave::score::to_glissando(&source);
+        subtype = loia::String(gliss.glissando_type() == engrave::score::GlissandoType::WAVY ? "wavy" : "straight");
         if (gliss.property_flags(Pid::GLISS_TEXT) != PropertyFlags::STYLED) detail.text = line_text(source, gliss.text());
     } else if (source.is_trill()) {
-        subtype = token(TConv::to_xml(mu::engraving::to_trill(&source)->trill_type()));
+        subtype = token(TConv::to_xml(engrave::score::to_trill(&source)->trill_type()));
     } else if (source.is_ottava()) {
-        const auto &ottava = *mu::engraving::to_ottava(&source);
-        subtype = loia::String(mu::engraving::Ottava::ottava_type_name(ottava.ottava_type()));
+        const auto &ottava = *engrave::score::to_ottava(&source);
+        subtype = loia::String(engrave::score::Ottava::ottava_type_name(ottava.ottava_type()));
         if (ottava.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) detail.begin_text = line_text(source, ottava.begin_text());
         if (ottava.property_flags(Pid::CONTINUE_TEXT) != PropertyFlags::STYLED)
             detail.continue_text = line_text(source, ottava.continue_text());
@@ -691,11 +692,11 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
                        source_anchor(source, *finish, end_tick, true),
                        loia::move(detail)};
         if (source.is_volta()) {
-            const auto &volta = static_cast<const mu::engraving::Volta &>(source);
+            const auto &volta = static_cast<const engrave::score::Volta &>(source);
             const auto &src_endings = volta.endings();
             if (!charge(budget.rows, src_endings.size())) return music_limit();
             loia::Vec<int> endings(src_endings.data(), src_endings.data() + src_endings.size());
-            window.voltas.push_back({loia::move(span), loia::move(endings), volta.volta_type() == mu::engraving::Volta::Type::CLOSED});
+            window.voltas.push_back({loia::move(span), loia::move(endings), volta.volta_type() == engrave::score::Volta::Type::CLOSED});
         } else {
             window.spanners.push_back(loia::move(span));
         }
@@ -726,8 +727,8 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
     const auto staff_selected = [&](int staff) { return contains_sorted(staves, staff); };
     for (auto *measure = score.first_measure(); measure && measure->tick() < end; measure = measure->next_measure()) {
         if (!charge(work, 1)) return music_limit();
-        for (auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < end;
-             segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
+        for (auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < end;
+             segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
             if (!charge(work, 1)) return music_limit();
             // Scan every track so cross-staff note lines starting on an excluded staff
             // and ending on a selected staff are still discovered via spanner_for().
@@ -735,8 +736,8 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
             for (loia::usize track = 0; track < ntracks; ++track) {
                 const auto *item = segment->element(track);
                 if (!item || !item->is_chord()) continue;
-                const auto &chord = *mu::engraving::to_chord(item);
-                const bool in_window = chord.tick() >= begin && staff_selected(static_cast<int>(mu::engraving::track2staff(track)));
+                const auto &chord = *engrave::score::to_chord(item);
+                const bool in_window = chord.tick() >= begin && staff_selected(static_cast<int>(engrave::score::track2staff(track)));
                 if (auto result = note_spans(chord, in_window); !result) return result;
                 for (const auto *grace : chord.grace_notes()) {
                     if (auto result = note_spans(*grace, in_window); !result) return result;
@@ -760,7 +761,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     if (range.measure_count > max_measures) return music_limit();
     auto staves = selection(range.staves, static_cast<int>(score.nstaves()), "staff");
     if (!staves) return loia::Unexpected(loia::move(staves.error()));
-    auto voices = selection(range.voices, mu::engraving::voices, "voice");
+    auto voices = selection(range.voices, engrave::score::voices, "voice");
     if (!voices) return loia::Unexpected(loia::move(voices.error()));
 
     auto work = max_scan_work;
@@ -797,7 +798,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
                                  loia::move(part_name),
                                  loia::move(instrument_id),
                                  written(meter ? meter->sig() : measure->timesig()),
-                                 key == mu::engraving::Key::INVALID ? 0 : static_cast<int>(key),
+                                 key == engrave::score::Key::INVALID ? 0 : static_cast<int>(key),
                                  {transpose.diatonic, transpose.chromatic},
                                  staff.is_drum_staff(begin),
                                  loia::move(clef)});
@@ -826,17 +827,18 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
         for (int staff : *staves) {
             for (int voice : *voices) {
                 VoiceEvents lane{staff, voice};
-                const auto track = mu::engraving::staff2track(staff, voice);
-                for (const auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST); segment;
-                     segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
+                const auto track = engrave::score::staff2track(staff, voice);
+                for (const auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment;
+                     segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
                     if (!charge(work, 1)) return music_limit();
                     const auto *item = segment->element(track);
                     if (!item || (!item->is_chord() && !item->is_rest() && !item->is_measure_repeat())) continue;
-                    if (item->is_rest() && mu::engraving::to_rest(item)->is_gap()) continue;
+                    if (item->is_rest() && engrave::score::to_rest(item)->is_gap()) continue;
                     auto event =
-                        read_event(*mu::engraving::to_chord_rest(item), *score.staff(staff), *measure, window, seen_tuplets, budget);
+                        read_event(*engrave::score::to_chord_rest(item), *score.staff(staff), *measure, window, seen_tuplets, budget);
                     if (!event) return loia::Unexpected(loia::move(event.error()));
-                    if (auto result = read_attached_marks(*mu::engraving::to_chord_rest(item), event->offset, staff, voice, marks); !result)
+                    if (auto result = read_attached_marks(*engrave::score::to_chord_rest(item), event->offset, staff, voice, marks);
+                        !result)
                         return loia::Unexpected(loia::move(result.error()));
                     lane.events.push_back(loia::move(*event));
                 }

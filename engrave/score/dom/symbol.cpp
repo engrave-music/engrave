@@ -38,11 +38,10 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   Symbol
 //---------------------------------------------------------
@@ -84,7 +83,7 @@ PropertyValue Symbol::get_property_impl(Pid property_id) const {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_);
         case Pid::SCORE_FONT:
             if (score_font_) {
-                return PropertyValue::from_value(muse::text_ops::from_utf8(score_font_->name()));
+                return PropertyValue::from_value(engrave::base::text_ops::from_utf8(score_font_->name()));
             } else {
                 return PropertyValue::from_value(loia::String());
             }
@@ -151,11 +150,11 @@ FSymbol::FSymbol(const FSymbol &s) : BSymbol(s) {
 
 // A supplementary code point requires two UTF-16 code units, so return a String.
 
-loia::String FSymbol::to_string() const { return muse::text_ops::from_ucs4(code_); }
+loia::String FSymbol::to_string() const { return engrave::base::text_ops::from_ucs4(code_); }
 
 //---------------------------------------------------------
 //   setFont
 //---------------------------------------------------------
 
 void FSymbol::set_font(const Font &f) { font_ = f; }
-} // namespace mu::engraving
+} // namespace engrave::score

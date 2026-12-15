@@ -33,10 +33,9 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 const Fraction Part::main_instrument_tick = Fraction(-1, 1);
 //---------------------------------------------------------
 //   Part
@@ -200,7 +199,7 @@ void Part::append_staff(Staff *staff) {
 
 void Part::detach_staff(Staff *staff) {
     if (staff && !staff->dom_id().is_null()) {
-        muse::remove(staves_, EngravingObject::dom_handle(staff));
+        engrave::base::remove(staves_, EngravingObject::dom_handle(staff));
     }
 }
 
@@ -254,7 +253,7 @@ void Part::insert_staff(Staff *staff, staff_idx_t idx) {
 //---------------------------------------------------------
 
 void Part::remove_staff(Staff *staff) {
-    if (!staff || staff->dom_id().is_null() || !muse::remove(staves_, EngravingObject::dom_handle(staff))) {
+    if (!staff || staff->dom_id().is_null() || !engrave::base::remove(staves_, EngravingObject::dom_handle(staff))) {
         LOGD("Part::removeStaff: not found %p", staff);
         return;
     }
@@ -408,7 +407,7 @@ const StringData *Part::string_data(const Fraction &tick, staff_idx_t staff_idx)
 
     bool reflect_transposition_in_linked_tab = true;
 
-    const Staff *staff = staff_idx != muse::nidx ? score()->staff(staff_idx) : nullptr;
+    const Staff *staff = staff_idx != engrave::base::nidx ? score()->staff(staff_idx) : nullptr;
     if (staff && staff->is_tab_staff(tick)) {
         if (const Staff *primary_staff = staff->primary_staff()) {
             reflect_transposition_in_linked_tab = primary_staff->reflect_transposition_in_linked_tab();
@@ -418,7 +417,7 @@ const StringData *Part::string_data(const Fraction &tick, staff_idx_t staff_idx)
     StringTunings *string_tunings = nullptr;
 
     if (reflect_transposition_in_linked_tab) {
-        auto it = muse::find_less_or_equal(string_tunings_, tick.ticks());
+        auto it = engrave::base::find_less_or_equal(string_tunings_, tick.ticks());
         if (it != string_tunings_.end()) {
             string_tunings = resolve(it->second);
         }
@@ -581,8 +580,8 @@ bool Part::set_property_impl(Pid id, const PropertyValue &property) {
 TrackRange Part::track_range() const {
     IF_ASSERT_FAILED(!staves_.empty()) { return {}; }
 
-    const track_idx_t start_track = resolve(staves_.front())->idx() * ::mu::engraving::voices;
-    return {start_track, start_track + staves_.size() * ::mu::engraving::voices};
+    const track_idx_t start_track = resolve(staves_.front())->idx() * ::engrave::score::voices;
+    return {start_track, start_track + staves_.size() * ::engrave::score::voices};
 }
 
 InstrumentTrackIdList Part::instrument_track_id_list() const {
@@ -776,7 +775,7 @@ loia::String Part::plain_part_name(const Instrument *i) {
         } else if (step.cp == U'>') {
             in_tag = false;
         } else if (!in_tag) {
-            muse::text_ops::append_char(name, step.cp);
+            engrave::base::text_ops::append_char(name, step.cp);
         }
     }
     name = TextBase::un_escape(name);
@@ -804,7 +803,7 @@ loia::String Part::part_name() const {
 
     int n = number();
     if (n != 0) {
-        full_name += " " + muse::text_ops::number(n);
+        full_name += " " + engrave::base::text_ops::number(n);
     }
 
     return full_name;
@@ -891,7 +890,7 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
         //~OPTIM~
         if (harmony_count() == 0) {
             Instrument *instr = instrument();
-            int h_ch_idx = instr->channel_idx(muse::text_ops::from_utf8(InstrChannel::harmony_name));
+            int h_ch_idx = instr->channel_idx(engrave::base::text_ops::from_utf8(InstrChannel::harmony_name));
             if (h_ch_idx != -1) {
                 InstrChannel *h_chan = instr->channel(h_ch_idx);
                 instr->remove_channel(h_chan);
@@ -911,7 +910,7 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
         if (c->bank() == 128) { // drumset?
             c->set_bank(0);
         }
-        c->set_name(muse::text_ops::from_utf8(InstrChannel::harmony_name));
+        c->set_name(engrave::base::text_ops::from_utf8(InstrChannel::harmony_name));
         instr->append_channel(loia::move(c));
         on_instrument_changed();
     }
@@ -927,7 +926,7 @@ const InstrChannel *Part::harmony_channel() const {
         return nullptr;
     }
 
-    int chan_idx = instr->channel_idx(muse::text_ops::from_utf8(InstrChannel::harmony_name));
+    int chan_idx = instr->channel_idx(engrave::base::text_ops::from_utf8(InstrChannel::harmony_name));
     if (chan_idx == -1) {
         return nullptr;
     }
@@ -977,4 +976,4 @@ bool Part::has_drum_staff() const {
     }
     return false;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

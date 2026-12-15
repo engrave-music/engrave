@@ -44,10 +44,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 System *InstrumentName::system() const { return to_system(ownership_parent()); }
 
@@ -101,10 +100,10 @@ void InstrumentName::set_instrument_name_type(InstrumentNameType st) {
     instrument_name_type_ = st;
     if (st == InstrumentNameType::SHORT) {
         set_text_style_type(TextStyleType::INSTRUMENT_SHORT);
-        init_element_style(&::mu::engraving::short_instrument_style);
+        init_element_style(&::engrave::score::short_instrument_style);
     } else {
         set_text_style_type(TextStyleType::INSTRUMENT_LONG);
-        init_element_style(&::mu::engraving::long_instrument_style);
+        init_element_style(&::engrave::score::long_instrument_style);
     }
 }
 
@@ -119,7 +118,7 @@ bool InstrumentName::set_property_impl(Pid id, const PropertyValue &v) {
     return rv;
 }
 
-mu::engraving::staff_idx_t mu::engraving::InstrumentName::effective_staff_idx_impl() const {
+engrave::score::staff_idx_t engrave::score::InstrumentName::effective_staff_idx_impl() const {
     if (sys_staff_->show() || instrument_name_role_ == InstrumentNameRole::STAFF) {
         return staff_idx();
     } else if (instrument_name_role_ == InstrumentNameRole::PART) {
@@ -130,4 +129,4 @@ mu::engraving::staff_idx_t mu::engraving::InstrumentName::effective_staff_idx_im
         return system()->first_visible_sys_staff_with_instrument(instr->id(), cur_idx);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -43,13 +43,12 @@ import engrave.engraving.rw;
 #define LOG_PROP() \
     if (0) LOGD()
 
-using namespace mu;
-using namespace muse::io;
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base::io;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static_assert(!__is_polymorphic(EngravingItem));
 static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136, "EngravingItem size must not grow");
 
@@ -459,7 +458,7 @@ PointF EngravingItem::default_pos_impl() const {
     if (offset_is_spatium_dependent()) {
         offset_pos *= spatium();
     } else {
-        offset_pos *= ::mu::engraving::dpmm;
+        offset_pos *= ::engrave::score::dpmm;
     }
 
     return offset_pos;
@@ -605,7 +604,7 @@ track_idx_t EngravingItem::track() const { return track_; }
 void EngravingItem::set_track(track_idx_t val) { TreeDispatch::set_track(*this, val); }
 
 void EngravingItem::set_track_impl(track_idx_t val) {
-    IF_ASSERT_FAILED(val < score_->ntracks() || val == 0 || val == muse::nidx) {
+    IF_ASSERT_FAILED(val < score_->ntracks() || val == 0 || val == engrave::base::nidx) {
         // Zero and muse::nidx have special use cases.
         // In all other cases the track can't be larger than the total track count.
         return;
@@ -637,7 +636,7 @@ staff_idx_t EngravingItem::staff_idx() const { return track2staff(track_); }
 
 void EngravingItem::set_staff_idx(staff_idx_t val) {
     voice_idx_t voice_idx = voice();
-    set_track(staff2track(val, voice_idx == muse::nidx ? 0 : voice_idx));
+    set_track(staff2track(val, voice_idx == engrave::base::nidx ? 0 : voice_idx));
 }
 
 staff_idx_t EngravingItem::effective_staff_idx() const {
@@ -665,8 +664,8 @@ staff_idx_t EngravingItem::effective_staff_idx_on_system(const System *system) c
     }
 
     staff_idx_t original_staff_idx = staff_idx();
-    if (original_staff_idx == muse::nidx) {
-        return muse::nidx;
+    if (original_staff_idx == engrave::base::nidx) {
+        return engrave::base::nidx;
     }
 
     const Measure *m = find_measure();
@@ -703,7 +702,7 @@ staff_idx_t EngravingItem::effective_staff_idx_on_system(const System *system) c
         if (omit_object) {
             // If all staves between this and the previous system object are hidden
             // we omit this object because it will be replaced by the upper one
-            return muse::nidx;
+            return engrave::base::nidx;
         }
     }
 
@@ -723,7 +722,7 @@ staff_idx_t EngravingItem::v_staff_idx_impl() const { return staff_idx(); }
 
 voice_idx_t EngravingItem::voice() const { return track2voice(track_); }
 
-void EngravingItem::set_voice(voice_idx_t v) { set_track((track_ / ::mu::engraving::voices) * ::mu::engraving::voices + v); }
+void EngravingItem::set_voice(voice_idx_t v) { set_track((track_ / ::engrave::score::voices) * ::engrave::score::voices + v); }
 
 Fraction EngravingItem::tick() const { return GeometryDispatch::tick(*this); }
 
@@ -813,7 +812,7 @@ PointF EngravingItem::page_pos_impl() const {
 
     staff_idx_t idx = effective_staff_idx();
 
-    if (idx == muse::nidx) {
+    if (idx == engrave::base::nidx) {
         idx = v_staff_idx();
     }
 
@@ -877,7 +876,7 @@ PointF EngravingItem::canvas_pos_impl() const {
 
     staff_idx_t idx = effective_staff_idx();
 
-    if (idx == muse::nidx) {
+    if (idx == engrave::base::nidx) {
         idx = v_staff_idx();
     }
 
@@ -1037,8 +1036,9 @@ void EngravingItem::remove_impl(EngravingItem *e) {
             break;
         }
         default:
-            ASSERT_X(muse::text_ops::arg("EngravingItem: cannot remove %1 from %2", muse::text_ops::from_ascii(e->type_name()),
-                                         muse::text_ops::from_ascii(type_name())));
+            ASSERT_X(engrave::base::text_ops::arg("EngravingItem: cannot remove %1 from %2",
+                                                  engrave::base::text_ops::from_ascii(e->type_name()),
+                                                  engrave::base::text_ops::from_ascii(type_name())));
     }
 }
 
@@ -1201,7 +1201,7 @@ void EngravingItem::connect_shared_item(EngravingItem *shared_item, EngravingIte
 void EngravingItem::disconnect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item) {
     IF_ASSERT_FAILED(origin_item->shared_item() == shared_item) { return; }
     origin_item->mut_sharing_links().shared_item = nullptr;
-    DO_ASSERT(muse::remove(shared_item->mut_sharing_links().origin_items, origin_item));
+    DO_ASSERT(engrave::base::remove(shared_item->mut_sharing_links().origin_items, origin_item));
 }
 
 void EngravingItem::disconnect_all_origin_items(EngravingItem *shared_item) {
@@ -1290,7 +1290,7 @@ const Staff *EngravingItem::staff_to_center_against(bool above, const System *sy
     }
 
     const staff_idx_t this_idx = this_staff->idx();
-    staff_idx_t other_idx = muse::nidx;
+    staff_idx_t other_idx = engrave::base::nidx;
     if (system) {
         other_idx = above ? system->prev_visible_staff(this_idx) : system->next_visible_staff(this_idx);
     } else if (score()) {
@@ -1313,7 +1313,7 @@ const Staff *EngravingItem::staff_to_center_against(bool above, const System *sy
             }
         }
     }
-    if (other_idx == muse::nidx) {
+    if (other_idx == engrave::base::nidx) {
         return nullptr;
     }
 
@@ -1340,7 +1340,7 @@ bool EngravingItem::applies_to_all_voices_in_instrument() const {
 }
 
 void EngravingItem::set_initial_track_and_voice_assignment(track_idx_t track, bool cur_voice_only_override) {
-    IF_ASSERT_FAILED(track != muse::nidx) { return; }
+    IF_ASSERT_FAILED(track != engrave::base::nidx) { return; }
 
     if (configuration()->dynamics_apply_to_all_voices() && !cur_voice_only_override) {
         set_track(track_zero_voice(track));
@@ -2329,7 +2329,7 @@ void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef
 
     SnapNode cur = snap_node_before(start);
     while (cur && snap_node_system(cur) == system) {
-        IF_ASSERT_FAILED(!muse::contains(visited, cur)) { break; }
+        IF_ASSERT_FAILED(!engrave::base::contains(visited, cur)) { break; }
         visited.push_back(cur);
         func(cur);
         cur = snap_node_before(cur);
@@ -2337,7 +2337,7 @@ void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef
 
     cur = snap_node_after(start);
     while (cur && snap_node_system(cur) == system) {
-        IF_ASSERT_FAILED(!muse::contains(visited, cur)) { break; }
+        IF_ASSERT_FAILED(!engrave::base::contains(visited, cur)) { break; }
         visited.push_back(cur);
         func(cur);
         cur = snap_node_after(cur);
@@ -2447,12 +2447,12 @@ void ItemLayoutData::dump(loia::String &out) const {
     out += is_skip_draw_ ? "yes" : "no";
     out += "\n";
     out += "mag: ";
-    muse::detail::append_dump_number(out, mag_);
+    engrave::base::detail::append_dump_number(out, mag_);
     out += "\n";
 
     out += "pos: ";
     if (has_pos_) {
-        muse::dump(pos_, out);
+        engrave::base::dump(pos_, out);
     } else {
         out += "no value";
     }
@@ -2460,7 +2460,7 @@ void ItemLayoutData::dump(loia::String &out) const {
 
     out += "shape: ";
     if (has_shape_) {
-        mu::engraving::dump(shape_, out);
+        engrave::score::dump(shape_, out);
     } else {
         out += "no value";
     }
@@ -2496,4 +2496,4 @@ PointF EngravingItem::staff_offset_impl() const {
     const double y_offset = st ? st->yoffset().val() * spatium() : 0.0;
     return PointF(0.0, y_offset);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

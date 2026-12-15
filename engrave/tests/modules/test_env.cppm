@@ -3,7 +3,7 @@ export module engrave.test_env;
 
 import loia;
 
-export namespace music::test {
+export namespace engrave::runtime::test {
 
 struct TestEnvironmentConfig {
     loia::String assets_dir;
@@ -31,4 +31,4 @@ void teardown_test_environment();
 loia::String find_assets_dir(loia::StrView hint = {});
 loia::String find_engraving_data_dir(loia::StrView hint = {});
 
-} // namespace music::test
+} // namespace engrave::runtime::test

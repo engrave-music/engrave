@@ -31,7 +31,7 @@ import :fwd;
 import :infra_id;
 import :infra_rhythm;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   class HDegree
@@ -521,9 +521,9 @@ public:
 
     void check_chord_list(const MStyle &style);
     bool read(const loia::String &name);
-    bool read(muse::io::IODevice *device);
+    bool read(engrave::base::io::IODevice *device);
     bool write(const loia::String &) const;
-    bool write(muse::io::IODevice *device, bool transaction_snapshot = false) const;
+    bool write(engrave::base::io::IODevice *device, bool transaction_snapshot = false) const;
 
     // A 4.70 export carries only a custom list that defines something.
     bool has_470_content() const;
@@ -584,9 +584,9 @@ struct ChordList470Validator {
 
     loia::Optional<loia::String> operator()(const Score &score, const write::Write470Features &features) const;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct NoteDotData {
     PointF pos;    // base layout position (without authored offset)
     PointF offset; // authored Pid::OFFSET override (in physical units)
@@ -594,7 +594,7 @@ struct NoteDotData {
     double mag = 1.0;
     Color color;
     int z = 11300;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     loia::u32 authored_ordinal = 0; // preserves Jianpu residual dot index
     bool visible = true;
     bool autoplace = true;
@@ -603,9 +603,9 @@ struct NoteDotData {
 
     inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //    NoteEvent
 //---------------------------------------------------------
@@ -652,10 +652,10 @@ struct NoteEvent {
     bool operator==(const NoteEvent &) const noexcept;
 
 private:
-    int pitch_ = 0;                                                                        // relative pitch to note pitch
-    int ontime_ = 0;                                                                       // one unit is 1/1000 of nominal note len
-    int len_ = ::mu::engraving::NoteEvent::note_length;                                    // one unit is 1/1000 of nominal note len
-    double velocity_multiplier_ = ::mu::engraving::NoteEvent::default_velocity_multiplier; // can be used to lower sound (0-1)
+    int pitch_ = 0;                                                                         // relative pitch to note pitch
+    int ontime_ = 0;                                                                        // one unit is 1/1000 of nominal note len
+    int len_ = ::engrave::score::NoteEvent::note_length;                                    // one unit is 1/1000 of nominal note len
+    double velocity_multiplier_ = ::engrave::score::NoteEvent::default_velocity_multiplier; // can be used to lower sound (0-1)
     bool play_ = true; // when 'false', note event is used only for length calculation
     int offset_ = 0;
     bool slide_ = false; // event is slide or glissando
@@ -682,9 +682,9 @@ public:
         return max_offtime;
     }
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //voicing modes to use
 enum class Voicing : signed char { INVALID = -1, AUTO = 0, ROOT_ONLY, CLOSE, DROP_2, SIX_NOTE, FOUR_NOTE, THREE_NOTE };
@@ -753,9 +753,9 @@ private:
     bool dirty_ = false;
     bool literal_ = false; //use all notes when possible and do not add any notes
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // Items of TieJumpPointList
 // Stores information about an endpoint
@@ -850,9 +850,9 @@ private:
     loia::Vec<TieJumpPoint *> jump_points_;
     Note *note_ = nullptr;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Selection;
 
 extern RectF handle_rect(const PointF &pos);
@@ -936,9 +936,9 @@ extern int jianpu_augmentation_lines_for_duration(const TDuration &duration);
 extern int jianpu_diminution_lines_for_duration(const TDuration &duration);
 // The augmentation dots of a duration that its augmentation lines do not already show.
 extern int jianpu_residual_dots(DurationType type, int dots);
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   NoteVal
 ///    helper structure
@@ -949,8 +949,8 @@ struct NoteVal {
     int velocity_override = 0;
     int tpc1 = Tpc::TPC_INVALID;
     int tpc2 = Tpc::TPC_INVALID;
-    int fret = ::mu::engraving::invalid_fret_index;
-    int string = ::mu::engraving::invalid_string_index;
+    int fret = ::engrave::score::invalid_fret_index;
+    int string = ::engrave::score::invalid_string_index;
     NoteHeadGroup head_group = NoteHeadGroup::HEAD_NORMAL;
 
     inline NoteVal() {}
@@ -968,4 +968,4 @@ struct NoteVal {
 };
 
 using NoteValList = loia::Vec<NoteVal>;
-} // namespace mu::engraving
+} // namespace engrave::score

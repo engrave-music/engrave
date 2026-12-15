@@ -5,12 +5,12 @@ import :types;
 import loia;
 import muse.global;
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 extern const float ivn15_gn[64][15];
 extern const float ivn15_ms[64][15];
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 struct ReverbProcessor {
     ReverbProcessor(const audio::AudioFxParams &params);
     ~ReverbProcessor();
@@ -134,4 +134,4 @@ private:
     loia::Vec<loia::Vec<float>> signal_storage_;
     loia::Vec<float *> signal_ptrs_;
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx

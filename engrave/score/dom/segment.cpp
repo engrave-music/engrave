@@ -34,10 +34,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
 
 const char *Segment::sub_type_name() const { return sub_type_name(segment_type_); }
@@ -72,9 +71,9 @@ const char *Segment::sub_type_name(SegmentType t) {
 Segment::LayoutData::~LayoutData() {
     for (auto *copy : display_copies)
         if (copy && copy->score()->layout_data_store()) copy->score()->layout_data_store()->retire_layout_copy(*copy);
-    muse::delete_all(display_copies);
-    muse::delete_all(display_annotations);
-    muse::delete_all(generated);
+    engrave::base::delete_all(display_copies);
+    engrave::base::delete_all(display_annotations);
+    engrave::base::delete_all(generated);
 }
 
 void Segment::add_display_copy(const EngravingItem &source) {
@@ -112,7 +111,7 @@ void Segment::remove_display_item(EngravingItem *item) {
     if (item->track() < copies.size() && copies[item->track()] == item)
         copies[item->track()] = nullptr;
     else
-        muse::remove(mutldata()->display_annotations, item);
+        engrave::base::remove(mutldata()->display_annotations, item);
 }
 
 loia::Vec<EngravingItem *> Segment::rendered_annotations() const {
@@ -241,14 +240,14 @@ Segment *Segment::rendered_next_cr(track_idx_t track, bool same_staff) const {
     track_idx_t strack = track;
     track_idx_t etrack;
     if (same_staff) {
-        strack &= ~(::mu::engraving::voices - 1);
-        etrack = strack + ::mu::engraving::voices;
+        strack &= ~(::engrave::score::voices - 1);
+        etrack = strack + ::engrave::score::voices;
     } else {
         etrack = strack + 1;
     }
     for (Segment *seg = rendered_next1(); seg; seg = seg->rendered_next1()) {
         if (seg->is_chord_rest_type()) {
-            if (track == muse::nidx) {
+            if (track == engrave::base::nidx) {
                 return seg;
             }
             for (track_idx_t t = strack; t < etrack; ++t) {
@@ -319,8 +318,8 @@ Segment *Segment::rendered_prev_enabled() const {
 
 Segment *Segment::rendered_next_in_staff(staff_idx_t staff_idx, SegmentType type) const {
     Segment *s = rendered_next(type);
-    const track_idx_t min_track = staff_idx * ::mu::engraving::voices;
-    const track_idx_t max_track = (staff_idx + 1) * ::mu::engraving::voices - 1;
+    const track_idx_t min_track = staff_idx * ::engrave::score::voices;
+    const track_idx_t max_track = (staff_idx + 1) * ::engrave::score::voices - 1;
     while (s && !s->has_effective_elements(min_track, max_track)) {
         s = s->rendered_next(type);
     }
@@ -330,8 +329,8 @@ Segment *Segment::rendered_next_in_staff(staff_idx_t staff_idx, SegmentType type
 Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type) const {
     Segment *next = rendered_next1();
 
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices - 1;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices - 1;
     while (next && (!(next->segment_type() & seg_type) || !next->has_effective_elements(start_track, end_track))) {
         next = next->rendered_next1();
     }
@@ -520,7 +519,7 @@ Segment::~Segment() {
 
 void Segment::init() {
     loia::usize staves = score()->nstaves();
-    loia::usize tracks = staves * ::mu::engraving::voices;
+    loia::usize tracks = staves * ::engrave::score::voices;
     LOIA_DEBUG_ASSERT(tracks <= loia::max_value<loia::i32>());
     ntracks_ = static_cast<loia::u32>(tracks);
     elist_mask_ = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(tracks), 0);
@@ -637,8 +636,8 @@ Segment *Segment::next(SegmentType types) const {
 
 Segment *Segment::next_in_staff(staff_idx_t staff_idx, SegmentType type) const {
     Segment *s = next(type);
-    const track_idx_t min_track = staff_idx * ::mu::engraving::voices;
-    const track_idx_t max_track = (staff_idx + 1) * ::mu::engraving::voices - 1;
+    const track_idx_t min_track = staff_idx * ::engrave::score::voices;
+    const track_idx_t max_track = (staff_idx + 1) * ::engrave::score::voices - 1;
     while (s && !s->has_elements(min_track, max_track)) {
         s = s->next(type);
     }
@@ -687,8 +686,8 @@ Segment *Segment::prev1() const {
 Segment *Segment::prev1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type) const {
     Segment *prev = prev1(seg_type);
 
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices - 1;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices - 1;
     while (prev && !prev->has_elements(start_track, end_track)) {
         prev = prev->prev1(seg_type);
     }
@@ -758,14 +757,14 @@ Segment *Segment::next_cr(track_idx_t track, bool same_staff) const {
     track_idx_t strack = track;
     track_idx_t etrack;
     if (same_staff) {
-        strack &= ~(::mu::engraving::voices - 1);
-        etrack = strack + ::mu::engraving::voices;
+        strack &= ~(::engrave::score::voices - 1);
+        etrack = strack + ::engrave::score::voices;
     } else {
         etrack = strack + 1;
     }
     for (Segment *seg = next1(); seg; seg = seg->next1()) {
         if (seg->is_chord_rest_type()) {
-            if (track == muse::nidx) {
+            if (track == engrave::base::nidx) {
                 return seg;
             }
             for (track_idx_t t = strack; t < etrack; ++t) {
@@ -804,11 +803,11 @@ System *Segment::system() const {
 }
 
 void Segment::insert_staff(staff_idx_t staff) {
-    static_assert(::mu::engraving::voices == 4);
-    const track_idx_t track = staff * ::mu::engraving::voices;
+    static_assert(::engrave::score::voices == 4);
+    const track_idx_t track = staff * ::engrave::score::voices;
     const loia::usize old_ntracks = ntracks_;
     LOIA_DEBUG_ASSERT(track <= old_ntracks);
-    const loia::usize new_ntracks = old_ntracks + ::mu::engraving::voices;
+    const loia::usize new_ntracks = old_ntracks + ::engrave::score::voices;
     LOIA_DEBUG_ASSERT(new_ntracks <= loia::max_value<loia::i32>());
     const loia::usize new_words = mask_words_for(new_ntracks);
     elist_mask_.resize(new_words, 0);
@@ -825,7 +824,7 @@ void Segment::insert_staff(staff_idx_t staff) {
     ntracks_ = static_cast<loia::u32>(new_ntracks);
 
     if (!pre_appended_items_.empty()) {
-        for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+        for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
             pre_appended_items_.insert(pre_appended_items_.begin() + track, nullptr);
         }
     }
@@ -833,17 +832,17 @@ void Segment::insert_staff(staff_idx_t staff) {
 
     for (EngravingItem *e : annotations()) {
         if (move_down_when_adding_staves(e, staff)) {
-            e->set_track(e->track() + ::mu::engraving::voices);
+            e->set_track(e->track() + ::engrave::score::voices);
         }
     }
     fix_staff_idx();
 }
 
 void Segment::remove_staff(staff_idx_t staff) {
-    static_assert(::mu::engraving::voices == 4);
-    const track_idx_t track = staff * ::mu::engraving::voices;
-    LOIA_DEBUG_ASSERT(track + ::mu::engraving::voices <= ntracks_);
-    for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
+    static_assert(::engrave::score::voices == 4);
+    const track_idx_t track = staff * ::engrave::score::voices;
+    LOIA_DEBUG_ASSERT(track + ::engrave::score::voices <= ntracks_);
+    for (track_idx_t t = track; t < track + ::engrave::score::voices; ++t) {
         if (EngravingItem *item = element(t)) {
             store_element(t, nullptr);
             if (item->is_time_sig() && item->staff()) {
@@ -854,7 +853,7 @@ void Segment::remove_staff(staff_idx_t staff) {
     }
 
     const loia::usize old_words = elist_mask_.size();
-    const loia::usize new_ntracks = ntracks_ - ::mu::engraving::voices;
+    const loia::usize new_ntracks = ntracks_ - ::engrave::score::voices;
     const loia::usize new_words = mask_words_for(new_ntracks);
     const loia::usize word = track >> 6;
     const unsigned bit = static_cast<unsigned>(track & 63);
@@ -872,7 +871,7 @@ void Segment::remove_staff(staff_idx_t staff) {
     ntracks_ = static_cast<loia::u32>(new_ntracks);
 
     if (!pre_appended_items_.empty()) {
-        for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
+        for (track_idx_t t = track; t < track + ::engrave::score::voices; ++t) {
             if (pre_appended_items_[t]) {
                 --pre_appended_count_;
             }
@@ -880,7 +879,7 @@ void Segment::remove_staff(staff_idx_t staff) {
         if (pre_appended_count_ == 0) {
             pre_appended_items_ = {};
         } else {
-            pre_appended_items_.erase(pre_appended_items_.begin() + track, pre_appended_items_.begin() + track + ::mu::engraving::voices);
+            pre_appended_items_.erase(pre_appended_items_.begin() + track, pre_appended_items_.begin() + track + ::engrave::score::voices);
         }
     }
     shapes_.erase(shapes_.begin() + staff);
@@ -888,7 +887,7 @@ void Segment::remove_staff(staff_idx_t staff) {
     for (EngravingItem *e : annotations()) {
         staff_idx_t staff_idx = e->staff_idx();
         if (staff_idx > staff) {
-            e->set_track(e->track() - ::mu::engraving::voices);
+            e->set_track(e->track() - ::engrave::score::voices);
         }
     }
 
@@ -914,7 +913,7 @@ void Segment::add_layout_annotation(EngravingItem *item) {
 void Segment::remove_layout_copy(EngravingItem *item) {
     LOIA_DEBUG_ASSERT(item && item->is_layout_copy());
     if (!item->dom_id().is_null()) {
-        muse::remove(annotations_, EngravingObject::dom_handle(item));
+        engrave::base::remove(annotations_, EngravingObject::dom_handle(item));
     }
     if (element(item->track()) == item) store_element(item->track(), nullptr);
     delete item;
@@ -929,10 +928,10 @@ void Segment::add_impl(EngravingItem *el) {
     }
 
     track_idx_t track = el->track();
-    LOIA_DEBUG_ASSERT(track != muse::nidx);
+    LOIA_DEBUG_ASSERT(track != engrave::base::nidx);
     LOIA_DEBUG_ASSERT(track < score()->ntracks());
     LOIA_DEBUG_ASSERT(el->score() == score());
-    LOIA_DEBUG_ASSERT(score()->nstaves() * ::mu::engraving::voices == ntracks_);
+    LOIA_DEBUG_ASSERT(score()->nstaves() * ::engrave::score::voices == ntracks_);
     LOIA_DEBUG_ASSERT(!el->dom_id().is_null());
 
     bool inserted = true;
@@ -1053,7 +1052,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::MMREST:
             LOIA_DEBUG_ASSERT(segment_type_ == SegmentType::CHORD_REST);
             {
-                if (track % ::mu::engraving::voices) {
+                if (track % ::engrave::score::voices) {
                     bool v;
                     if (el->is_chord()) {
                         v = false;
@@ -1070,7 +1069,7 @@ void Segment::add_impl(EngravingItem *el) {
                     }
 
                     if (v && measure()->score()->ntracks() > track) {
-                        measure()->set_has_voices(track / ::mu::engraving::voices, true);
+                        measure()->set_has_voices(track / ::engrave::score::voices, true);
                     }
                 }
             }
@@ -1078,7 +1077,7 @@ void Segment::add_impl(EngravingItem *el) {
 
         case ElementType::BAR_LINE:
         case ElementType::BREATH:
-            if (track < score()->nstaves() * ::mu::engraving::voices) {
+            if (track < score()->nstaves() * ::engrave::score::voices) {
                 check_element(el, track);
                 store_element(track, el);
             } else {
@@ -1100,7 +1099,9 @@ void Segment::add_impl(EngravingItem *el) {
             set_empty(false);
             break;
 
-        default: ASSERT_X(muse::text_ops::arg("Segment::add() unknown %1", muse::text_ops::from_ascii(el->type_name()))); return;
+        default:
+            ASSERT_X(engrave::base::text_ops::arg("Segment::add() unknown %1", engrave::base::text_ops::from_ascii(el->type_name())));
+            return;
     }
 
     if (inserted) source_child_added(*this, el);
@@ -1223,7 +1224,9 @@ void Segment::remove_impl(EngravingItem *el) {
 
         case ElementType::BREATH: store_element(track, nullptr); break;
 
-        default: ASSERT_X(muse::text_ops::arg("Segment::remove() unknown %1", muse::text_ops::from_ascii(el->type_name()))); return;
+        default:
+            ASSERT_X(engrave::base::text_ops::arg("Segment::remove() unknown %1", engrave::base::text_ops::from_ascii(el->type_name())));
+            return;
     }
     trigger_layout();
     check_empty();
@@ -1255,16 +1258,16 @@ SegmentType Segment::segment_type(ElementType type) {
 }
 
 void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
-    const loia::usize new_ntracks = dst.size() * ::mu::engraving::voices;
+    const loia::usize new_ntracks = dst.size() * ::engrave::score::voices;
     LOIA_DEBUG_ASSERT(new_ntracks <= loia::max_value<loia::i32>());
     auto new_mask = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(new_ntracks), 0);
     loia::SmallVec<ItemId, 4> new_elist;
     new_elist.reserve(elist_.size());
 
     for (staff_idx_t i = 0; i < dst.size(); ++i) {
-        const track_idx_t src_start = dst[i] * ::mu::engraving::voices;
-        const track_idx_t dst_start = i * ::mu::engraving::voices;
-        for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+        const track_idx_t src_start = dst[i] * ::engrave::score::voices;
+        const track_idx_t dst_start = i * ::engrave::score::voices;
+        for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
             if (EngravingItem *e = element(src_start + v)) {
                 const track_idx_t dst_track = dst_start + v;
                 new_mask[dst_track >> 6] |= loia::u64{1} << (dst_track & 63);
@@ -1280,9 +1283,9 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
         loia::Vec<GraceNotesGroup *> new_pre = loia::Vec<GraceNotesGroup *>::filled(new_ntracks, nullptr);
         loia::u32 new_count = 0;
         for (staff_idx_t i = 0; i < dst.size(); ++i) {
-            const track_idx_t src_start = dst[i] * ::mu::engraving::voices;
-            const track_idx_t dst_start = i * ::mu::engraving::voices;
-            for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+            const track_idx_t src_start = dst[i] * ::engrave::score::voices;
+            const track_idx_t dst_start = i * ::engrave::score::voices;
+            for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
                 if (src_start + v < pre_appended_items_.size()) {
                     if (GraceNotesGroup *g = pre_appended_items_[src_start + v]) {
                         new_pre[dst_start + v] = g;
@@ -1307,7 +1310,7 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
         if (e->is_top_system_object()) {
             continue;
         }
-        e->set_track(map[e->staff_idx()] * ::mu::engraving::voices + e->voice());
+        e->set_track(map[e->staff_idx()] * ::engrave::score::voices + e->voice());
     }
     fix_staff_idx();
 }
@@ -1347,7 +1350,7 @@ bool Segment::is_inside_tuplet_on_staff(staff_idx_t staff_idx) const {
     }
 
     track_idx_t start_track = staff2track(staff_idx);
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
     for (track_idx_t track = start_track; track < end_track; ++track) {
         ChordRest *chord_rest = to_chord_rest(ref_cr_seg->element(track));
         if (chord_rest && chord_rest->tuplet() && tick() != chord_rest->top_tuplet()->tick()) {
@@ -1571,10 +1574,10 @@ bool Segment::all_elements_invisible() const {
         if (sys && staff_idx < sys->staves().size() && !sys->staves()[staff_idx]->show()) {
             continue;
         }
-        track_idx_t end_track = staff_idx * ::mu::engraving::voices + ::mu::engraving::voices;
-        for (track_idx_t track = staff_idx * ::mu::engraving::voices; track < end_track; ++track) {
+        track_idx_t end_track = staff_idx * ::engrave::score::voices + ::engrave::score::voices;
+        for (track_idx_t track = staff_idx * ::engrave::score::voices; track < end_track; ++track) {
             EngravingItem *e = effective_element(track);
-            if (e && e->visible() && !muse::real_is_equal(e->width(), 0.0)) {
+            if (e && e->visible() && !engrave::base::real_is_equal(e->width(), 0.0)) {
                 return false;
             }
         }
@@ -1648,8 +1651,8 @@ void Segment::clear_annotations() {
 void Segment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     bool scan_all_time_sigs = (is_type(SegmentType::TIME_SIG_TYPES) &&
                                style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL);
-    for (loia::usize track = 0; track < score()->nstaves() * ::mu::engraving::voices; ++track) {
-        loia::usize staff_idx = track / ::mu::engraving::voices;
+    for (loia::usize track = 0; track < score()->nstaves() * ::engrave::score::voices; ++track) {
+        loia::usize staff_idx = track / ::engrave::score::voices;
         bool this_measure_visible = measure()->visible(staff_idx) && score()->staff(staff_idx)->layout_show();
         if (!scan_all_time_sigs && !this_measure_visible) {
             Measure *next_measure = measure()->next_measure();
@@ -1657,7 +1660,7 @@ void Segment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
                                         score()->staff(staff_idx)->layout_show();
             if (!((is_end_bar_line_type() && (next_measure_visible || measure()->is_cutaway_clef(staff_idx))) ||
                   (is_clef_type() && measure()->is_cutaway_clef(staff_idx)))) {
-                track += ::mu::engraving::voices - 1;
+                track += ::engrave::score::voices - 1;
                 continue;
             }
         }
@@ -1706,14 +1709,14 @@ EngravingItem *Segment::first_element_of_segment(staff_idx_t active_staff) const
 //   returns the next element after the given element
 
 EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t active_staff) const {
-    for (loia::usize track = 0; track < score()->nstaves() * ::mu::engraving::voices - 1; ++track) {
+    for (loia::usize track = 0; track < score()->nstaves() * ::engrave::score::voices - 1; ++track) {
         if (element(track) == 0) {
             continue;
         }
         EngravingItem *el = element(track);
         if (el == e) {
             EngravingItem *next = element(track + 1);
-            while (track < score()->nstaves() * ::mu::engraving::voices - 1 && (!next || next->staff_idx() != active_staff)) {
+            while (track < score()->nstaves() * ::engrave::score::voices - 1 && (!next || next->staff_idx() != active_staff)) {
                 next = element(++track);
             }
             if (!next || next->staff_idx() != active_staff) {
@@ -1735,7 +1738,7 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
                 return *(i - 1);
             } else {
                 EngravingItem *next_el = element(++track);
-                while (track < score()->nstaves() * ::mu::engraving::voices - 1 && (!next_el || next_el->staff_idx() != active_staff)) {
+                while (track < score()->nstaves() * ::engrave::score::voices - 1 && (!next_el || next_el->staff_idx() != active_staff)) {
                     next_el = element(++track);
                 }
                 if (!next_el || next_el->staff_idx() != active_staff) {
@@ -1752,11 +1755,11 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
 }
 
 EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
-    static_assert(::mu::engraving::voices == 4);
-    if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
+    static_assert(::engrave::score::voices == 4);
+    if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::engrave::score::voices - 1) / ::engrave::score::voices) {
         return nullptr;
     }
-    const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
+    const track_idx_t start_track = staff_idx * ::engrave::score::voices;
     const loia::usize word = start_track >> 6;
     const unsigned shift = static_cast<unsigned>(start_track & 63);
     const loia::u64 nibble = elist_mask_[word] & (loia::u64{0xF} << shift);
@@ -1791,10 +1794,10 @@ void Segment::create_shape(staff_idx_t staff_idx) {
         return;
     }
 
-    track_idx_t strack = staff_idx * ::mu::engraving::voices;
-    track_idx_t etrack = strack + ::mu::engraving::voices;
+    track_idx_t strack = staff_idx * ::engrave::score::voices;
+    track_idx_t etrack = strack + ::engrave::score::voices;
     for_each_effective_element([&](EngravingItem *e) {
-        track_idx_t effective_track = e->v_staff_idx() * ::mu::engraving::voices + e->voice();
+        track_idx_t effective_track = e->v_staff_idx() * ::engrave::score::voices + e->voice();
         if (effective_track >= strack && effective_track < etrack) {
             set_visible(true);
             if (e->is_rest() && to_rest(e)->is_full_measure_rest() && measure()->has_rendered_voices(e->staff_idx())) {
@@ -1945,7 +1948,7 @@ double Segment::min_left() const {
     double distance = loia::max_value<double>();
     for (const Shape &shape : shapes()) {
         for (const auto &element : shape.elements()) {
-            if (muse::real_is_null(element.height())) continue;
+            if (engrave::base::real_is_null(element.height())) continue;
             if (const auto *item = element.item(); item && (item->is_articulation_or_fermata() || item->is_fingering())) continue;
             distance = loia::min(distance, element.left());
         }
@@ -2135,7 +2138,7 @@ bool Segment::goes_before(const Segment *next_segment, bool rendered) const {
 
     return segment_type() < next_segment->segment_type();
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 bool Segment::rendered_is_before(const Segment *other) const {
     if (!other) return false;

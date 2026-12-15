@@ -14,7 +14,7 @@ import engrave.engraving.editing;
 import engrave.internal;
 import engrave.test_core;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 using engrave::harness::make_batch;
 using engrave::harness::master_of;
 

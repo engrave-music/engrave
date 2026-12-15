@@ -31,9 +31,10 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-void mu::engraving::apply_move_tremolo(Score *score, Fraction chord1_tick, Fraction chord2_tick, TremoloTwoChord *trem, track_idx_t track) {
+void engrave::score::apply_move_tremolo(Score *score, Fraction chord1_tick, Fraction chord2_tick, TremoloTwoChord *trem,
+                                        track_idx_t track) {
     note_change(trem);
 
     // Find new tremolo chords

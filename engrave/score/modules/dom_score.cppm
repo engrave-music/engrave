@@ -47,7 +47,7 @@ import :measure;
 import :parts;
 import :page_layout;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 // Source ticks [start, end) of whole source measures.
 struct NormalizeSpan {
     Fraction start;
@@ -309,18 +309,18 @@ public:
     loia::usize visible_staves_count() const;
     bool all_staves_invisible() const;
 
-    inline loia::usize ntracks() const { return staves_.size() * ::mu::engraving::voices; }
+    inline loia::usize ntracks() const { return staves_.size() * ::engrave::score::voices; }
 
     staff_idx_t staff_idx(const Staff *) const;
     staff_idx_t staff_idx(const Part *) const;
 
     inline Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
 
-    Staff *staff_by_id(const muse::ID &staff_id) const;
-    Part *part_by_id(const muse::ID &part_id) const;
+    Staff *staff_by_id(const engrave::base::ID &staff_id) const;
+    Part *part_by_id(const engrave::base::ID &part_id) const;
 
     void clear_system_object_staves();
-    void add_system_object_staff(Staff *staff, loia::usize position = muse::nidx);
+    void add_system_object_staff(Staff *staff, loia::usize position = engrave::base::nidx);
     void remove_system_object_staff(Staff *staff);
 
     loia::Vec<Staff *> system_object_staves() const;
@@ -336,7 +336,7 @@ public:
     void change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element);
     void change_element(EngravingItem *old_element, EngravingItem *new_element);
     void change_chord_rest_len(ChordRest *cr, const TDuration &);
-    void remove_part_tracked(Part *part, loia::usize part_idx = muse::nidx);
+    void remove_part_tracked(Part *part, loia::usize part_idx = engrave::base::nidx);
     void insert_part_tracked(Part *part, loia::usize target_part_index);
     void remove_staff_tracked(Staff *staff);
     void insert_staff_tracked(Staff *staff, staff_idx_t idx, bool create_rests = true);
@@ -401,7 +401,7 @@ public:
     void update();
 
     void set_update_all();
-    void set_layout_all(staff_idx_t staff = muse::nidx, const EngravingItem *e = nullptr);
+    void set_layout_all(staff_idx_t staff = engrave::base::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e = nullptr);
     CmdState &cmd_state();
@@ -563,7 +563,7 @@ public:
 
     inline loia::usize npages() const { return pages().size(); }
 
-    inline page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
+    inline page_idx_t page_idx(const Page *page) const { return engrave::base::index_of(pages(), page); }
 
     const loia::Vec<Page *> &pages() const;
 
@@ -878,8 +878,8 @@ private:
 
     void delete_slurs_from_range(const Fraction &t1, const Fraction &t2, track_idx_t track_start, track_idx_t track_end);
 
-    muse::ID new_staff_id() const;
-    muse::ID new_part_id() const;
+    engrave::base::ID new_staff_id() const;
+    engrave::base::ID new_part_id() const;
 
     void assign_id_if_need(Staff &staff) const;
     void assign_id_if_need(Part &part) const;
@@ -985,9 +985,9 @@ inline const Score *to_score(const EngravingObject *e) {
 }
 
 DECLARE_OPERATORS_FOR_FLAGS(LayoutFlags)
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Revisions;
 
 struct MidiMapping {
@@ -1092,7 +1092,7 @@ public:
 
     NormalizeTracking normalize_tracking;
 
-    void set_layout_all(staff_idx_t staff = muse::nidx, const EngravingItem *e = nullptr);
+    void set_layout_all(staff_idx_t staff = engrave::base::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e = nullptr);
 
@@ -1128,7 +1128,7 @@ public:
     Fraction loop_boundary_tick(LoopBoundaryType type) const;
     void set_loop_boundary_tick(LoopBoundaryType type, Fraction tick);
 
-    void add_excerpt(Excerpt *, loia::usize index = muse::nidx);
+    void add_excerpt(Excerpt *, loia::usize index = engrave::base::nidx);
     void remove_excerpt(Excerpt *);
 
     void init_and_add_excerpt(Excerpt *, bool);
@@ -1206,4 +1206,4 @@ private:
     loia::String file_path_;
     bool corrupted_upon_loading_ = false;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

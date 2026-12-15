@@ -7,10 +7,10 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.test_json;
 
-using namespace mu::engraving;
-using json = music::Json;
+using namespace engrave::score;
+using json = engrave::runtime::Json;
 
-namespace music {
+namespace engrave::runtime {
 namespace {
 
 loia::String str(const loia::String &value) { return value; }
@@ -32,7 +32,7 @@ loia::String plain(const loia::String &rich) {
     return TextBase::un_escape(text);
 }
 
-loia::String fraction(const Fraction &f) { return loia::format("{}/{}", f.numerator(), f.denominator()); }
+loia::String fraction(const engrave::score::Fraction &f) { return loia::format("{}/{}", f.numerator(), f.denominator()); }
 
 // Same names as the MSCX grace tags parsed by tests/integration/test_roundtrip.py.
 const char *grace_kind(NoteType type) {
@@ -387,7 +387,7 @@ loia::JsonObject part_json(const Part *part) {
     out.set("transpose", json_array_of(transpose.chromatic, transpose.diatonic));
     loia::JsonArray staves;
     for (const Staff *staff : part->staves()) {
-        const StaffType *type = staff->staff_type(Fraction(0, 1));
+        const StaffType *type = staff->staff_type(engrave::score::Fraction(0, 1));
         staves.push_back(json_obj({{"index", static_cast<int>(staff->idx())},
                                    {"group", staff_group(type->group())},
                                    {"lines", type->lines()},
@@ -413,7 +413,7 @@ void sort_items(loia::JsonArray &values) {
     keyed.reserve(values.size());
     for (auto &value : values) {
         keyed.push_back(
-            {json_value<int>(value, "tick", 0), json_value<int>(value, "track", 0), music::dump_json(value), loia::move(value)});
+            {json_value<int>(value, "tick", 0), json_value<int>(value, "track", 0), engrave::runtime::dump_json(value), loia::move(value)});
     }
     loia::sort(keyed.begin(), keyed.end(), [](const KeyedItem &a, const KeyedItem &b) noexcept {
         if (a.tick != b.tick) return a.tick < b.tick;
@@ -439,7 +439,7 @@ loia::JsonObject score_body(Score *score) {
     loia::JsonArray annotations;
     loia::JsonArray segment_elements;
     const loia::usize nstaves = score->nstaves();
-    loia::Vec<loia::Array<loia::JsonArray, ::mu::engraving::voices>> staff_events;
+    loia::Vec<loia::Array<loia::JsonArray, ::engrave::score::voices>> staff_events;
     staff_events.resize(nstaves);
 
     for (const Measure *m = score->first_measure(); m; m = m->next_measure()) {
@@ -471,15 +471,15 @@ loia::JsonObject score_body(Score *score) {
                     annotations.push_back(text_item(a));
                 }
             }
-            for (loia::usize track = 0; track < nstaves * ::mu::engraving::voices; ++track) {
+            for (loia::usize track = 0; track < nstaves * ::engrave::score::voices; ++track) {
                 const EngravingItem *e = seg->element(static_cast<track_idx_t>(track));
                 if (!e || e->generated()) {
                     continue;
                 }
-                const loia::usize staff = track / ::mu::engraving::voices;
+                const loia::usize staff = track / ::engrave::score::voices;
                 if (e->is_chord_rest()) {
                     const ChordRest *cr = to_chord_rest(e);
-                    loia::JsonArray &voice = staff_events[staff][track % ::mu::engraving::voices];
+                    loia::JsonArray &voice = staff_events[staff][track % ::engrave::score::voices];
                     if (cr->is_chord()) {
                         for (const Chord *g : to_chord(cr)->grace_notes_before()) {
                             voice.push_back(chord_rest_json(g));
@@ -519,8 +519,8 @@ loia::JsonObject score_body(Score *score) {
     events.reserve(nstaves);
     for (loia::usize s = 0; s < nstaves; ++s) {
         loia::JsonArray staff_arr;
-        staff_arr.reserve(::mu::engraving::voices);
-        for (loia::usize v = 0; v < ::mu::engraving::voices; ++v) {
+        staff_arr.reserve(::engrave::score::voices);
+        for (loia::usize v = 0; v < ::engrave::score::voices; ++v) {
             staff_arr.push_back(loia::move(staff_events[s][v]));
         }
         events.push_back(loia::move(staff_arr));
@@ -593,4 +593,4 @@ json semantic_dump(MasterScore *score) {
     return Json(loia::move(out));
 }
 
-} // namespace music
+} // namespace engrave::runtime

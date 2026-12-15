@@ -8,7 +8,7 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 // General MIDI Level 1 program numbers (internal to MIDI import/export).
 enum class GM1Program : loia::u8 {
     // 0-7: Piano
@@ -170,9 +170,9 @@ constexpr loia::u8 to_midi_data(const GM1Program p) { return static_cast<loia::u
 loia::StrView get_midi_name(GM1Program);
 
 export using uchar = unsigned char;
-export using MidiIODevice = muse::io::IODevice;
+export using MidiIODevice = engrave::base::io::IODevice;
 
-export struct MidiEvent : engraving::MidiCoreEvent {
+export struct MidiEvent : engrave::score::MidiCoreEvent {
 protected:
     loia::Vec<uchar> edata_value;
     int len_value{0};
@@ -301,4 +301,4 @@ public:
 
     void separate_channel();
 };
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

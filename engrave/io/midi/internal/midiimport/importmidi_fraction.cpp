@@ -29,7 +29,7 @@ module engrave.iex.midi;
 import loia;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 #ifndef NDEBUG
 
 //---------------------------------------------------------------------------------------
@@ -117,10 +117,10 @@ ReducedFraction::ReducedFraction() : numerator_(0), denominator_(1) {}
 
 ReducedFraction::ReducedFraction(int z, int n) : numerator_(z), denominator_(n) {}
 
-ReducedFraction::ReducedFraction(const engraving::Fraction &fraction)
+ReducedFraction::ReducedFraction(const engrave::score::Fraction &fraction)
     : numerator_(fraction.numerator()), denominator_(fraction.denominator()) {}
 
-ReducedFraction ReducedFraction::from_ticks(int ticks) { return ReducedFraction(ticks, engraving::Constants::division * 4).reduced(); }
+ReducedFraction ReducedFraction::from_ticks(int ticks) { return ReducedFraction(ticks, engrave::score::Constants::division * 4).reduced(); }
 
 ReducedFraction ReducedFraction::reduced() const {
     const int tmp = loia::gcd(numerator_, denominator_);
@@ -136,7 +136,7 @@ ReducedFraction ReducedFraction::reduced() const {
 int ReducedFraction::ticks() const {
     int integral = numerator_ / denominator_;
     int new_numerator = numerator_ % denominator_;
-    int division = engraving::Constants::division * 4;
+    int division = engrave::score::Constants::division * 4;
 
 #ifndef NDEBUG
     LOIA_DEBUG_ASSERT(!is_multiplication_overflow(new_numerator, division));
@@ -281,15 +281,15 @@ ReducedFraction to_muse_score_ticks(int tick, int old_division, bool is_division
     const int integral = tick / old_division;
     const int remainder = tick % old_division;
 #ifndef NDEBUG
-    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(remainder, engraving::Constants::division));
-    LOIA_DEBUG_ASSERT(!is_addition_overflow(remainder * engraving::Constants::division, old_division / 2));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(remainder, engrave::score::Constants::division));
+    LOIA_DEBUG_ASSERT(!is_addition_overflow(remainder * engrave::score::Constants::division, old_division / 2));
 #endif
-    const int tmp = remainder * engraving::Constants::division + old_division / 2;
+    const int tmp = remainder * engrave::score::Constants::division + old_division / 2;
 #ifndef NDEBUG
     LOIA_DEBUG_ASSERT(!is_division_overflow(tmp, old_division));
-    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(integral, engraving::Constants::division));
-    LOIA_DEBUG_ASSERT(!is_addition_overflow(tmp / old_division, integral * engraving::Constants::division));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(integral, engrave::score::Constants::division));
+    LOIA_DEBUG_ASSERT(!is_addition_overflow(tmp / old_division, integral * engrave::score::Constants::division));
 #endif
-    return ReducedFraction::from_ticks(tmp / old_division + integral * engraving::Constants::division);
+    return ReducedFraction::from_ticks(tmp / old_division + integral * engrave::score::Constants::division);
 }
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

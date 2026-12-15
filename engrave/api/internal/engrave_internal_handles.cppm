@@ -26,43 +26,43 @@ enum struct IdClass {
                // so the walk never hands one out
 };
 
-IdClass id_class(const mu::engraving::EngravingObject &object);
+IdClass id_class(const engrave::score::EngravingObject &object);
 // Whether the walk gives this object an id: a persisted type that the writer
 // stores, and that layout does not rebuild.
-bool takes_id(const mu::engraving::EngravingObject &object);
+bool takes_id(const engrave::score::EngravingObject &object);
 
-mu::engraving::EID to_engine(const ElementId &id);
-ElementId from_engine(const mu::engraving::EID &id);
+engrave::score::EID to_engine(const ElementId &id);
+ElementId from_engine(const engrave::score::EID &id);
 
 // Gives every live object an id where one is due and missing, and drops the id of every
 // object that is no longer part of the document. It preserves the revision, so it
 // runs after open, create, restore and commit alike.
-void assign_missing_ids(mu::engraving::MasterScore &score);
+void assign_missing_ids(engrave::score::MasterScore &score);
 
 // Where an element sits: the score it belongs to, its tick and its track. An
 // operation that recreates an element leaves all three as they were, which is what
 // separates a replacement from a removal.
-using Placement = mu::engraving::IdPlacement;
+using Placement = engrave::score::IdPlacement;
 
 struct LiveId {
     ElementId id;
-    mu::engraving::EngravingObject *object = nullptr;
+    engrave::score::EngravingObject *object = nullptr;
     Placement placement;
 };
 
 // The objects of the document that carry an id of their own, sorted by id.
-loia::Vec<LiveId> live_ids(mu::engraving::MasterScore &score);
+loia::Vec<LiveId> live_ids(engrave::score::MasterScore &score);
 // Every object of the document, in one stable order: per score (master first, then
 // the excerpts) the score, its parts, its staves, then the elements. Layout objects
 // and segments are included; each object appears once.
-loia::Vec<mu::engraving::EngravingObject *> document_objects(mu::engraving::MasterScore &score);
+loia::Vec<engrave::score::EngravingObject *> document_objects(engrave::score::MasterScore &score);
 
 // The score a selection names: the master, or one of its excerpts. NotFound when no
 // excerpt has the id, InvalidArgument when the id names something else.
-Result<mu::engraving::Score *> select_score(mu::engraving::MasterScore &master, const ScoreSel &selection);
+Result<engrave::score::Score *> select_score(engrave::score::MasterScore &master, const ScoreSel &selection);
 // The selection that names a score of the document: unset for the master, the score's
 // id for an excerpt.
-ScoreSel selection_of(const mu::engraving::Score &score);
+ScoreSel selection_of(const engrave::score::Score &score);
 
 // The ids an edit created, dropped, and dropped in place of a new one.
 struct IdDiff {
@@ -71,49 +71,49 @@ struct IdDiff {
     loia::Vec<ElementId> replaced; // gone, and a new id sits at the same place
 };
 
-IdDiff batch_id_diff(mu::engraving::MasterScore &score);
+IdDiff batch_id_diff(engrave::score::MasterScore &score);
 IdDiff diff_ids(loia::Span<const LiveId> before, loia::Span<const LiveId> after);
 
 // The object an id or an address names, and whether it may be edited. Pages,
 // systems and spanner segments may not: layout rebuilds them.
 struct Resolved {
-    mu::engraving::EngravingObject *object = nullptr;
+    engrave::score::EngravingObject *object = nullptr;
     bool writable = true;
 };
 
 struct ResolvedSpannerSegment {
-    mu::engraving::Spanner *spanner = nullptr;
+    engrave::score::Spanner *spanner = nullptr;
     loia::u32 index = 0;
-    mu::engraving::ElementType segment_type = mu::engraving::ElementType::INVALID;
+    engrave::score::ElementType segment_type = engrave::score::ElementType::INVALID;
 };
 
 // NotFound when no element has the id, StaleHandle when one has it but is no
 // longer part of the document. A segment address resolves to the segment; staff
 // and voice select the element inside it. ID lookup checks the document's handle
 // table; it does not enumerate or repair source objects.
-Result<Resolved> resolve(mu::engraving::MasterScore &score, const ElementId &id);
-Result<Resolved> resolve(mu::engraving::MasterScore &score, const Address &address);
-Result<ResolvedSpannerSegment> resolve_spanner_segment(mu::engraving::MasterScore &score, const SpannerSegmentAddress &address);
+Result<Resolved> resolve(engrave::score::MasterScore &score, const ElementId &id);
+Result<Resolved> resolve(engrave::score::MasterScore &score, const Address &address);
+Result<ResolvedSpannerSegment> resolve_spanner_segment(engrave::score::MasterScore &score, const SpannerSegmentAddress &address);
 
-loia::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value);
+loia::Optional<engrave::score::Fraction> to_reduced_engine_fraction(Fraction value);
 Result<void> validate_segment_address(const SegmentAddress &address);
-Result<mu::engraving::Measure *> segment_measure(mu::engraving::MasterScore &master, const SegmentAddress &address);
-mu::engraving::Segment *find_segment(mu::engraving::Measure &measure, const SegmentAddress &address, bool *ambiguous = nullptr);
+Result<engrave::score::Measure *> segment_measure(engrave::score::MasterScore &master, const SegmentAddress &address);
+engrave::score::Segment *find_segment(engrave::score::Measure &measure, const SegmentAddress &address, bool *ambiguous = nullptr);
 Error missing_segment(const SegmentAddress &address);
 
 // Whether an object still hangs off one of the document's scores. Weaker than
 // resolve(): an element on a hidden staff is in the score but outside the walk that
 // assign_missing_ids uses. Detached objects stay alive until batch cleanup.
-bool in_score(mu::engraving::MasterScore &score, const mu::engraving::EngravingObject *object);
+bool in_score(engrave::score::MasterScore &score, const engrave::score::EngravingObject *object);
 // The id or the address that names this object, when it has one.
-loia::Optional<Address> address_of(const mu::engraving::EngravingObject &object);
+loia::Optional<Address> address_of(const engrave::score::EngravingObject &object);
 // The warnings the reader's id repairs deserve: a malformed id was ignored, or a
 // duplicate was given a fresh one. Empty when the input had neither.
-loia::Vec<Diagnostic> id_repairs(mu::engraving::MasterScore &score);
+loia::Vec<Diagnostic> id_repairs(engrave::score::MasterScore &score);
 
 // The index of the excerpt the selection names, or -1 for the master score, as
 // the audio driver names it. NotFound, StaleHandle and InvalidArgument as
 // select_score reports them.
-Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &selection);
+Result<int> excerpt_id_of(engrave::score::MasterScore &master, const ScoreSel &selection);
 
 } // namespace engrave

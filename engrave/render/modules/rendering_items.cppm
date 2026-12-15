@@ -8,7 +8,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :api;
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 using AccidentalGroups = loia::Vec<loia::Vec<Accidental *>>;
 
 struct AccidentalsLayout {
@@ -59,11 +59,11 @@ private:
         inline bool align_offset_octaves() const { return align_offset_octaves_; }
 
         inline loia::usize large_group_limit() const {
-            return ::mu::engraving::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::large_group_limit_;
+            return ::engrave::score::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::large_group_limit_;
         }
 
         inline loia::usize small_group_limit() const {
-            return ::mu::engraving::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::small_group_limit_;
+            return ::engrave::score::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::small_group_limit_;
         }
 
     private:
@@ -341,7 +341,7 @@ private:
 struct GuitarDiveLayout {
     friend struct GuitarBendLayout;
 
-    static void update_dive_sequences(const loia::Vec<mu::engraving::GuitarBend *> &bends, const LayoutContext &ctx);
+    static void update_dive_sequences(const loia::Vec<engrave::score::GuitarBend *> &bends, const LayoutContext &ctx);
     static void layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
 
 private:
@@ -400,7 +400,7 @@ private:
 
 using RestGroup = loia::Vec<Rest *>;
 using RestGroups = loia::Vec<RestGroup>;
-using InterruptionPoints = loia::Array<loia::SmallVec<Fraction, 8>, ::mu::engraving::voices>;
+using InterruptionPoints = loia::Array<loia::SmallVec<Fraction, 8>, ::engrave::score::voices>;
 
 struct RestLayout {
     static void layout_rest(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx);
@@ -468,7 +468,7 @@ private:
 
     static void layout_segment(Slur *slur, SlurTieSegmentData &seg, const PointF &p1, const PointF &p2, const LayoutContext *ctx);
     static void avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, PointF &pp1, PointF &p2, PointF &p3, PointF &p4,
-                                 muse::draw::Transform &to_system_coordinates, double &slur_angle, const LayoutContext *ctx);
+                                 engrave::base::draw::Transform &to_system_coordinates, double &slur_angle, const LayoutContext *ctx);
     static Shape get_segment_shapes(Slur *slur, const SlurTieSegmentData &slur_seg, ChordRest *start_cr, ChordRest *end_cr,
                                     const LayoutContext *ctx);
     static Shape get_segment_shape(Slur *slur, const SlurTieSegmentData &slur_seg, Segment *seg, ChordRest *start_cr, ChordRest *end_cr);
@@ -531,11 +531,11 @@ struct StemLayout {
     static constexpr double stafftype_tab_defaultstemlen_up = 3.0;
     static constexpr double stafftype_tab_defaultstemdist_up = 1.0;
     static constexpr double stafftype_tab_defaultstemposy_up =
-        -::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemdist_up;
+        -::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemdist_up;
     static constexpr double stafftype_tab_defaultstemlen_dn = 3.0;
     static constexpr double stafftype_tab_defaultstemdist_dn = 1.0;
     static constexpr double stafftype_tab_defaultstemposy_dn =
-        ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemdist_dn;
+        ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemdist_dn;
     static constexpr double stafftype_tab_defaultstemlen_thru = 3.5;
     static constexpr double stafftype_tab_defaultstemposx = 0.75;
     // TAB STEM NOTATION
@@ -549,18 +549,18 @@ struct StemLayout {
     static constexpr double stafftype_tab_slash_displ = 0.8;  /* the total displacement between one slash and the next:
                                                       includes slash thickness and empty space between slashes*/
     // the total height of a double slash
-    static constexpr double stafftype_tab_slash_2_totheight = (::mu::engraving::rendering::score::StemLayout::stafftype_tab_slash_thick +
-                                                               ::mu::engraving::rendering::score::StemLayout::stafftype_tab_slash_displ +
-                                                               ::mu::engraving::rendering::score::StemLayout::stafftype_tab_slash_slanty);
+    static constexpr double stafftype_tab_slash_2_totheight = (::engrave::score::rendering::score::StemLayout::stafftype_tab_slash_thick +
+                                                               ::engrave::score::rendering::score::StemLayout::stafftype_tab_slash_displ +
+                                                               ::engrave::score::rendering::score::StemLayout::stafftype_tab_slash_slanty);
     // the initial Y coord for a double shash on an UP stem = topmost corner of topmost slash
     static constexpr double stafftype_tab_slash_2_starty_up =
-        ((::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up -
-          ::mu::engraving::rendering::score::StemLayout::stafftype_tab_slash_2_totheight) *
+        ((::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up -
+          ::engrave::score::rendering::score::StemLayout::stafftype_tab_slash_2_totheight) *
          0.5);
     // the initial Y coord for a double shash on an DN stem = topmost corner of topmost slash
     static constexpr double stafftype_tab_slash_2_starty_dn =
-        ((::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up +
-          ::mu::engraving::rendering::score::StemLayout::stafftype_tab_slash_2_totheight) *
+        ((::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up +
+          ::engrave::score::rendering::score::StemLayout::stafftype_tab_slash_2_totheight) *
          0.5);
 
     static double calc_default_stem_length(Chord *item, const LayoutContext &ctx);
@@ -577,7 +577,7 @@ struct StemLayout {
 
     static double tab_stem_length(const Chord *item, const StaffType *st);
 
-    static inline double tab_stem_pos_x() { return ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemposx; }
+    static inline double tab_stem_pos_x() { return ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemposx; }
 
     static double tab_rest_stem_pos_y(const ChordRest *item, const StaffType *st);
     static PointF tab_stem_pos(const Chord *item, const StaffType *st);
@@ -637,4 +637,4 @@ private:
     static Fraction center_tick(Tuplet *item);
     static void extend_to_end_of_duration(Tuplet *item, const ChordRest *end_cr);
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

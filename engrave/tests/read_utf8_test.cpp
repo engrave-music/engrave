@@ -8,9 +8,9 @@ import muse.draw;
 import engrave.internal;
 import engrave.test_core;
 
-namespace muse::draw {
+namespace engrave::base::draw {
 loia::u64 hb_allocation_count() noexcept;
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 using namespace read_test;
 
@@ -75,14 +75,14 @@ loia::Vec<T *> elements_of(MasterScore &master, Is is, To to) {
     return found;
 }
 
-loia::Vec<mu::engraving::Lyrics *> lyrics_of(MasterScore &master) {
-    return elements_of<mu::engraving::Lyrics>(master, &mu::engraving::EngravingObject::is_lyrics,
-                                              [](auto *object) { return mu::engraving::to_lyrics(object); });
+loia::Vec<engrave::score::Lyrics *> lyrics_of(MasterScore &master) {
+    return elements_of<engrave::score::Lyrics>(master, &engrave::score::EngravingObject::is_lyrics,
+                                               [](auto *object) { return engrave::score::to_lyrics(object); });
 }
 
-mu::engraving::Harmony *single_harmony_of(MasterScore &master) {
-    const auto found = elements_of<mu::engraving::Harmony>(master, &mu::engraving::EngravingObject::is_harmony,
-                                                           [](auto *object) { return mu::engraving::to_harmony(object); });
+engrave::score::Harmony *single_harmony_of(MasterScore &master) {
+    const auto found = elements_of<engrave::score::Harmony>(master, &engrave::score::EngravingObject::is_harmony,
+                                                            [](auto *object) { return engrave::score::to_harmony(object); });
     return found.size() == 1 ? found.front() : nullptr;
 }
 
@@ -90,7 +90,7 @@ mu::engraving::Harmony *single_harmony_of(MasterScore &master) {
 // follows `leading`. Verse-number alignment exists to make this independent of the
 // decoration around the syllable.
 loia::Optional<double> lyric_syllable_centre(loia::StrView lyric, const loia::String &leading, const loia::String &core) {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto source = read_text(write470_fixture());
     insert_before(source, "<Note>", loia::String("<Lyrics><text>") + lyric + "</text></Lyrics>");
     auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
@@ -111,7 +111,7 @@ loia::Optional<double> lyric_syllable_centre(loia::StrView lyric, const loia::St
     CHECK(item->plain_text() == lyric);
     const TextBlock &block = item->ldata()->blocks.front();
     const TextFragment &fragment = block.fragments().front();
-    const muse::draw::FontMetrics metrics(fragment.font(item));
+    const engrave::base::draw::FontMetrics metrics(fragment.font(item));
     return item->ldata()->pos().x() + item->chord_rest()->x() + fragment.pos.x() + metrics.width(leading) + metrics.width(core) / 2;
 }
 
@@ -139,7 +139,7 @@ using Ink = loia::Vec<unsigned char>;
 // Painter::set_font() scales point sizes from the 1200 dpi layout space to the device.
 template <typename Draw>
 Ink ink_of(engrave::Document &document, const Draw &draw) {
-    using namespace muse::draw;
+    using namespace engrave::base::draw;
     cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, ink_width, ink_height);
     auto destroy_surface = loia::make_defer([&]() noexcept { cairo_surface_destroy(surface); });
     cairo_t *cr = cairo_create(surface);
@@ -207,9 +207,9 @@ int ink_right(const Ink &ink) {
 // Advance of `text`, read off the displacement of a bar drawn after it.
 double advance_of(engrave::Document &document, loia::StrView text) {
     const auto bar_after = [&](loia::StrView prefix) {
-        return ink_right(ink_of(document, [&](muse::draw::Painter &painter) {
+        return ink_right(ink_of(document, [&](engrave::base::draw::Painter &painter) {
             const loia::String bar = loia::String(prefix) + "|";
-            painter.draw_text(muse::PointF(8, 40), bar);
+            painter.draw_text(engrave::base::PointF(8, 40), bar);
         }));
     };
     return bar_after(text) - bar_after("");
@@ -233,7 +233,7 @@ TEST("Utf8Score/LyricsVerseNumberAndPunctuationWidthsCountScalars") {
 }
 
 TEST("Utf8Score/TextBlockXposMeasuresScalarPrefixes") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr char32_t scalars_raw[] = U"日本語abc\U0001D11Eé\u00A0♭";
     const loia::Span<const char32_t> scalars(scalars_raw, sizeof(scalars_raw) / sizeof(scalars_raw[0]) - 1);
     auto opened = g_engine->open(as_bytes(staff_text_source("日本語abc\U0001D11Eé\u00A0♭")), {.format = engrave::Format::MSCX});
@@ -250,7 +250,7 @@ TEST("Utf8Score/TextBlockXposMeasuresScalarPrefixes") {
     CHECK(block.columns() == scalars.size());
     CHECK(fragment.columns() == (static_cast<int>(scalars.size())));
 
-    const muse::draw::FontMetrics metrics(fragment.font(text));
+    const engrave::base::draw::FontMetrics metrics(fragment.font(text));
     loia::String prefix;
     double previous = block.xpos(0, text);
     CHECK_NEAR(previous, fragment.pos.x(), 1e-9);
@@ -264,7 +264,7 @@ TEST("Utf8Score/TextBlockXposMeasuresScalarPrefixes") {
 }
 
 TEST("Utf8Score/SourceTextResetRoundTripsSupplementaryScalarsAndSymbols") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(as_bytes(formatted_text_fixture()), {.format = engrave::Format::MSCX});
     REQUIRE(opened);
     auto &document = **opened;
@@ -309,7 +309,7 @@ TEST("Utf8Score/SourceTextResetRoundTripsSupplementaryScalarsAndSymbols") {
 }
 
 TEST("Utf8Score/HeaderEscapesAndMacrosNextToMultibyteScalars") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &document = **opened;
@@ -402,7 +402,7 @@ TEST("Utf8Score/IllFormedUtf8IngressIsRejectedOrRepaired") {
     CHECK(loia::utf8::is_valid(outline->title.view()));
     REQUIRE(!outline->parts.empty());
     CHECK(loia::utf8::is_valid(outline->parts.front().name.view()));
-    CHECK(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master), 1).view()));
+    CHECK(loia::utf8::is_valid(engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1).view()));
     REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
     for (const auto format : {engrave::Format::MSCX, engrave::Format::MUSIC_XML}) {
         const auto saved = document.export_score({.format = format});
@@ -517,7 +517,7 @@ TEST("Utf8Score/MusicXmlMetronomeSplitsAfterMultibytePrefix") {
 }
 
 TEST("Utf8Score/ChordSymbolsKeepUnicodeTextThroughRenderAndReopen") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     struct Case {
         const char *text;
@@ -565,7 +565,7 @@ TEST("Utf8Score/ChordSymbolsKeepUnicodeTextThroughRenderAndReopen") {
 }
 
 TEST("Utf8Score/NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedInput") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     struct Case {
         const char *input;
@@ -592,7 +592,8 @@ TEST("Utf8Score/NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedI
         CHECK(harmony->chords().front()->root_tpc() == c.expected_root);
         CHECK(harmony->harmony_name() == c.expected_name);
         CHECK(loia::utf8::is_valid(harmony->harmony_name().view()));
-        CHECK(!muse::text_ops::contains_char(harmony->harmony_name(), muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
+        CHECK(
+            !engrave::base::text_ops::contains_char(harmony->harmony_name(), engrave::base::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
 
         const auto saved = document.export_score({.format = engrave::Format::MSCX});
         REQUIRE(saved);
@@ -608,12 +609,12 @@ TEST("Utf8Score/NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedI
         REQUIRE(reread->chords().size() == 1u);
         CHECK(reread->chords().front()->root_tpc() == c.expected_root);
         CHECK(reread->harmony_name() == c.expected_name);
-        CHECK(!muse::text_ops::contains_char(reread->harmony_name(), muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
+        CHECK(!engrave::base::text_ops::contains_char(reread->harmony_name(), engrave::base::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
     }
 }
 
 TEST("Utf8Score/FiguredBassDisplayTextUsesWholePrivateUseGlyphs") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const loia::String no_brackets = "<brackets b0=\"0\" b1=\"0\" b2=\"0\" b3=\"0\" b4=\"0\"/>";
     // Modifier codes: 1 double flat, 2 flat, 4 sharp, 7 backslash.
     const auto source = before_first_chord("<FiguredBass><ticks>1/1</ticks><FiguredBassItem>" + no_brackets +
@@ -683,7 +684,7 @@ TEST("Utf8Score/MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip") {
     REQUIRE(opened, "{}", opened.error().message.c_str());
     check(**opened);
     if (loia::test::current_failed()) return;
-    CHECK(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master_of(**opened)), 1).view()));
+    CHECK(loia::utf8::is_valid(engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master_of(**opened)), 1).view()));
     const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
     REQUIRE(saved);
     const auto xml = as_text(*saved);
@@ -714,7 +715,7 @@ TEST("Utf8Score/SemanticDumpAndOutlineStripTagsAroundMultibyteNames") {
     part->set_long_name(loia::String("<b>日本語♭\U0001D11E</b>"));
     part->set_short_name(loia::String("<i>é &amp; \u00A0ü</i>"));
 
-    const loia::String dump = music::dump_json(music::semantic_dump(&master), 1);
+    const loia::String dump = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1);
     CHECK(loia::utf8::is_valid(dump.view()));
     CHECK(dump.view().contains("\"日本語♭\U0001D11E\""));
     CHECK(dump.view().contains("\"é & \u00A0ü\""));
@@ -757,7 +758,7 @@ TEST("Utf8Score/CjkAndSupplementaryTextRendersInEveryFormat") {
 }
 
 TEST("Utf8Score/PainterWrapsAnywhereBetweenWholeScalars") {
-    using namespace muse::draw;
+    using namespace engrave::base::draw;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &document = **opened;
@@ -803,7 +804,7 @@ TEST("Utf8Score/PainterWrapsAnywhereBetweenWholeScalars") {
         if (!lines || !lines->contains('\n')) continue;
         INFO("{}", width);
         ++checked;
-        const muse::RectF rect(8, 8, width, 340);
+        const engrave::base::RectF rect(8, 8, width, 340);
         const Ink wrapped = ink_of(document, [&](Painter &painter) {
             painter.draw_text(rect, ALIGN_LEFT | ALIGN_TOP, TEXT_WRAP_ANYWHERE | TEXT_DONT_CLIP, text);
         });
@@ -817,7 +818,7 @@ TEST("Utf8Score/PainterWrapsAnywhereBetweenWholeScalars") {
 }
 
 TEST("Utf8Score/PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces") {
-    using namespace muse::draw;
+    using namespace engrave::base::draw;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &document = **opened;
@@ -830,7 +831,7 @@ TEST("Utf8Score/PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces") {
     const double overflows = loia::min(advance_of(document, line + "\u00A0x"), advance_of(document, line + "\u3000x"));
     REQUIRE(overflows > fits + 4.0);
     const double width = fits + 0.8 * (overflows - fits);
-    const muse::RectF rect(8, 8, width, 340);
+    const engrave::base::RectF rect(8, 8, width, 340);
     const auto draw = [&](Alignment alignment, TextFlags flags, const loia::String &content) {
         return ink_of(document, [&](Painter &painter) { painter.draw_text(rect, alignment, flags, content); });
     };

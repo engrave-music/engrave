@@ -29,7 +29,7 @@ import :score;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct TreeDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -287,4 +287,4 @@ void TreeDispatch::added(EngravingItem &item) { Impl::table[static_cast<unsigned
 
 void TreeDispatch::removed(EngravingItem &item) { Impl::table[static_cast<unsigned char>(item.type())].removed(item); }
 
-} // namespace mu::engraving
+} // namespace engrave::score

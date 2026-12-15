@@ -30,11 +30,11 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 namespace {
 constexpr loia::u64 g_p7_max_entry_bytes = 64ull * 1024 * 1024;
 constexpr loia::u64 g_p7_max_total_bytes = 128ull * 1024 * 1024;
@@ -52,14 +52,15 @@ bool GuitarPro7::read(IODevice *io) {
 
     ZipReader zip(io);
     const auto entries = zip.file_info_list();
-    if (zip.has_error() || entries.empty() || entries.size() > ::mu::iex::guitarpro::g_p7_max_entries) {
+    if (zip.has_error() || entries.empty() || entries.size() > ::engrave::io::guitarpro::g_p7_max_entries) {
         LOGE() << "Invalid or oversized Guitar Pro 7 archive";
         return false;
     }
 
     loia::u64 total = 0;
     for (const auto &entry : entries) {
-        if (entry.size > ::mu::iex::guitarpro::g_p7_max_entry_bytes || total > ::mu::iex::guitarpro::g_p7_max_total_bytes - entry.size) {
+        if (entry.size > ::engrave::io::guitarpro::g_p7_max_entry_bytes ||
+            total > ::engrave::io::guitarpro::g_p7_max_total_bytes - entry.size) {
             LOGE() << "Guitar Pro 7 archive declares an unsafe uncompressed size";
             return false;
         }
@@ -72,7 +73,7 @@ bool GuitarPro7::read(IODevice *io) {
     }
 
     loia::Vec<loia::u8> file_data = zip.file_data("Content/score.gpif");
-    if (zip.has_error() || file_data.empty() || file_data.size() > ::mu::iex::guitarpro::g_p7_max_entry_bytes) {
+    if (zip.has_error() || file_data.empty() || file_data.size() > ::engrave::io::guitarpro::g_p7_max_entry_bytes) {
         LOGE() << "Invalid Content/score.gpif in Guitar Pro 7 archive";
         return false;
     }
@@ -80,7 +81,7 @@ bool GuitarPro7::read(IODevice *io) {
     loia::Vec<loia::u8> parts_data;
     if (zip.file_exists("Content/PartConfiguration")) {
         parts_data = zip.file_data("Content/PartConfiguration");
-        if (parts_data.size() > ::mu::iex::guitarpro::g_p7_max_entry_bytes) {
+        if (parts_data.size() > ::engrave::io::guitarpro::g_p7_max_entry_bytes) {
             LOGE() << "Oversized Content/PartConfiguration in Guitar Pro 7 archive";
             return false;
         }
@@ -124,4 +125,4 @@ GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
 loia::Optional<loia::Box<GP67DomBuilder>> GuitarPro7::create_gp_dom_builder() const {
     return loia::make_box<GP67DomBuilder>(GP67DomBuilder::Version::GP7);
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

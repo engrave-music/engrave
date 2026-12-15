@@ -36,9 +36,9 @@ import engrave.engraving.rw;
  MusicXML font handling support.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::musicxml {
+namespace engrave::io::musicxml {
 //---------------------------------------------------------
 //   MScoreTextToMXML
 //---------------------------------------------------------
@@ -70,7 +70,7 @@ loia::String MScoreTextToMusicXml::to_plain_text(const loia::String &text) {
         } else if (step.cp == U'>') {
             in_elem = false;
         } else if (!in_elem) {
-            muse::text_ops::append_char(res, step.cp);
+            engrave::base::text_ops::append_char(res, step.cp);
         }
     }
     return res;
@@ -231,10 +231,10 @@ loia::String MScoreTextToMusicXml::update_format() {
     res += attribute(new_format.underline() != old_format.underline(), new_format.underline(), "underline=\"1\"", "underline=\"0\"");
     res += attribute(new_format.strike() != old_format.strike(), new_format.strike(), "line-through=\"1\"", "line-though=\"0\"");
     res += attribute(new_format.font_family() != old_format.font_family(), true,
-                     muse::text_ops::arg("font-family=\"%1\"", new_format.font_family()), "");
+                     engrave::base::text_ops::arg("font-family=\"%1\"", new_format.font_family()), "");
     bool need_size = new_format.font_size() < 0.99 * old_format.font_size() || new_format.font_size() > 1.01 * old_format.font_size();
-    res += attribute(need_size, true, muse::text_ops::arg("font-size=\"%1\"", new_format.font_size()), "");
+    res += attribute(need_size, true, engrave::base::text_ops::arg("font-size=\"%1\"", new_format.font_size()), "");
     old_format = new_format;
     return res;
 }
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

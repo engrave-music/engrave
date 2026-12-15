@@ -33,7 +33,7 @@ import engrave.engraving.types;
 import :fwd;
 import :infra_id;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Interval {
     loia::i8 diatonic = 0;
@@ -66,9 +66,9 @@ struct Interval {
     /// @return The number of diatonic steps in the interval.
     static int chromatic2diatonic(int semitones);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   KeySym
@@ -185,14 +185,14 @@ struct AccidentalState {
 
 private:
 
-    loia::u8 state_[::mu::engraving::max_acc_state] = {}; // (0 -- 4) | TIE_CONTEXT
-    loia::Array<bool, ::mu::engraving::max_acc_state> force_restate_accidental_;
+    loia::u8 state_[::engrave::score::max_acc_state] = {}; // (0 -- 4) | TIE_CONTEXT
+    loia::Array<bool, ::engrave::score::max_acc_state> force_restate_accidental_;
 };
 
 extern Interval calculate_interval(Key key1, Key key2);
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct MidiNote;
 
 inline constexpr int invalid_pitch = -1;
@@ -261,9 +261,9 @@ inline constexpr int tpc_delta_enharmonic = 12; // the delta in tpc value to rea
 inline constexpr int pitch_delta_octave = 12; // the delta in pitch value to go 1 octave up or down
 inline constexpr int step_delta_octave = 7;   // the number of steps in an octave
 //static constexpr int STEP_DELTA_TPC       = 4;  // the number of steps in a tpc step (= a fifth = 4 steps)
-inline constexpr int tpcs_per_step = (Tpc::TPC_MAX - Tpc::TPC_MIN + 1) / ::mu::engraving::step_delta_octave;
-inline constexpr int min_step = ::mu::engraving::min_pitch * ::mu::engraving::step_delta_octave / ::mu::engraving::pitch_delta_octave;
-inline constexpr int max_step = ::mu::engraving::max_pitch * ::mu::engraving::step_delta_octave / ::mu::engraving::pitch_delta_octave;
+inline constexpr int tpcs_per_step = (Tpc::TPC_MAX - Tpc::TPC_MIN + 1) / ::engrave::score::step_delta_octave;
+inline constexpr int min_step = ::engrave::score::min_pitch * ::engrave::score::step_delta_octave / ::engrave::score::pitch_delta_octave;
+inline constexpr int max_step = ::engrave::score::max_pitch * ::engrave::score::step_delta_octave / ::engrave::score::pitch_delta_octave;
 inline constexpr int key_to_tpc_offset = (int) Tpc::TPC_C - (int) Key::C;
 
 //---------------------------------------------------------
@@ -338,20 +338,20 @@ extern Key tpc2_key(int tpc);
 //---------------------------------------------------------
 
 inline AccidentalVal tpc2alter(int tpc) {
-    return AccidentalVal(((tpc - Tpc::TPC_MIN) / ::mu::engraving::tpc_delta_semitone) + int(AccidentalVal::MIN));
+    return AccidentalVal(((tpc - Tpc::TPC_MIN) / ::engrave::score::tpc_delta_semitone) + int(AccidentalVal::MIN));
 }
 
 inline int playing_octave(int pitch, int tpc) {
-    return ((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1;
+    return ((pitch - static_cast<int>(tpc2alter(tpc))) / ::engrave::score::pitch_delta_octave) - 1;
 }
 
 extern char tpc2step_name(int tpc);
 extern bool tpc_is_valid(int val);
 
-inline bool pitch_is_valid(int pitch) { return pitch >= ::mu::engraving::min_pitch && pitch <= ::mu::engraving::max_pitch; }
-} // namespace mu::engraving
+inline bool pitch_is_valid(int pitch) { return pitch >= ::engrave::score::min_pitch && pitch <= ::engrave::score::max_pitch; }
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct RepeatListElement;
 using RepeatListElementList = loia::Vec<loia::Box<RepeatListElement>>;
 
@@ -449,9 +449,9 @@ private:
     loia::BTreeSet<loia::Pair<Jump const *, int>> jumps_taken_; // take the jumps only once, so track them during unwind
     loia::Vec<RepeatListElementList> rl_elements_;              // all elements of the score that influence the RepeatList
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 int ticks_beat(int n);
 
 //-------------------------------------------------------------------
@@ -609,9 +609,9 @@ public:
 
     void normalize();
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Swing {
     struct ChordDurationAdjustment {
@@ -624,9 +624,9 @@ struct Swing {
     static ChordDurationAdjustment apply_swing(const Chord *chord, const SwingParameters &params);
     static void swing_adjust_params(const Chord *chord, const SwingParameters &params, int &on_time, int &gate_time);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 using PausesMap = loia::BTreeMap<int, double>;          // utick -> held seconds
 using TempoValues = loia::Vec<loia::Pair<int, double>>; // utick -> bps, sorted by utick, no duplicate uticks
 
@@ -664,9 +664,9 @@ struct RuntimeTempoState {
     BeatsPerSecond multiplier = 1.0;
     loia::Optional<TempoTimeline> override_timeline;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   KeyList
 //    this list is instantiated for every staff
@@ -683,9 +683,9 @@ public:
     int next_key_tick(int tick) const;
     int current_key_tick(int tick) const;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   TDuration
@@ -778,9 +778,9 @@ void populate_rhythmic_list(loia::Vec<TDuration> *d_list, const Fraction &l, boo
                             const TimeSigFrac &nominal, int max_dots);
 void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
                                    const TimeSigFrac &nominal, int max_dots);
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class SegmentType;
 
 //---------------------------------------------------------
@@ -982,9 +982,9 @@ private:
     Segment *first_ = nullptr;
     Segment *last_ = nullptr;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ Groups
@@ -1029,4 +1029,4 @@ struct Groups {
 private:
     GroupNodes nodes_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

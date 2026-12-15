@@ -30,9 +30,9 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 namespace {
 template <typename Fn>

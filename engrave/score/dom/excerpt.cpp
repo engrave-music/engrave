@@ -33,8 +33,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 Excerpt::~Excerpt() { delete excerpt_score_; }
 
@@ -75,7 +74,7 @@ void Excerpt::set_name(const loia::String &name, bool save_and_notify) {
 
 void Excerpt::write_name_to_meta_tags() {
     if (Score *score = excerpt_score()) {
-        if (Text *name_item = score->get_text(mu::engraving::TextStyleType::INSTRUMENT_EXCERPT)) {
+        if (Text *name_item = score->get_text(engrave::score::TextStyleType::INSTRUMENT_EXCERPT)) {
             name_item->set_plain_text(name_);
             score->set_meta_tag("partName", name_);
         }
@@ -93,16 +92,16 @@ const loia::String &Excerpt::file_name() const {
 void Excerpt::set_file_name(const loia::String &file_name) { file_name_ = file_name; }
 
 void Excerpt::update_file_name(loia::usize index) {
-    if (index == muse::nidx && master_score_) {
-        index = muse::index_of(master_score_->excerpts(), this);
+    if (index == engrave::base::nidx && master_score_) {
+        index = engrave::base::index_of(master_score_->excerpts(), this);
     }
 
     const loia::String escaped_name = escape_file_name(name_);
 
-    if (index == muse::nidx) {
+    if (index == engrave::base::nidx) {
         file_name_ = escaped_name;
     } else {
-        file_name_ = muse::text_ops::arg("%1_%2", index, escaped_name);
+        file_name_ = engrave::base::text_ops::arg("%1_%2", index, escaped_name);
     }
 }
 
@@ -138,7 +137,7 @@ void Excerpt::append_part(Part *part) {
 
 void Excerpt::remove_part(const Part *part) {
     if (part) {
-        muse::remove(parts_, EngravingObject::dom_handle(part));
+        engrave::base::remove(parts_, EngravingObject::dom_handle(part));
     }
 }
 
@@ -146,7 +145,7 @@ bool Excerpt::contains_part(const Part *part) const {
     if (!part) {
         return false;
     }
-    return muse::contains(parts_, EngravingObject::dom_handle(part));
+    return engrave::base::contains(parts_, EngravingObject::dom_handle(part));
 }
 
 void Excerpt::remove_part(const ID &id) {
@@ -226,13 +225,13 @@ TracksMap Excerpt::compute_tracks_mapping() const {
         voice_idx_t voice = 0;
         const loia::Array<bool, voices> &voices_visibility = staff->visibility_voices();
 
-        for (voice_idx_t i = 0; i < ::mu::engraving::voices; ++i) {
+        for (voice_idx_t i = 0; i < ::engrave::score::voices; ++i) {
             if (!voices_visibility[i]) {
                 continue;
             }
 
-            tracks.insert({master_staff_idx * ::mu::engraving::voices + i % ::mu::engraving::voices,
-                           staff_idx * ::mu::engraving::voices + voice % ::mu::engraving::voices});
+            tracks.insert({master_staff_idx * ::engrave::score::voices + i % ::engrave::score::voices,
+                           staff_idx * ::engrave::score::voices + voice % ::engrave::score::voices});
             voice++;
         }
     }
@@ -375,8 +374,8 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
             }
 
             staff_idx_t staff_idx = staff->idx();
-            track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-            track_idx_t end_track = start_track + ::mu::engraving::voices;
+            track_idx_t start_track = staff_idx * ::engrave::score::voices;
+            track_idx_t end_track = start_track + ::engrave::score::voices;
 
             Fraction end_tick = Fraction(0, 1);
             if (score->last_segment()) {
@@ -476,7 +475,7 @@ void MasterScore::init_parts(Excerpt *excerpt) {
             }
 
             Staff *linked_master_staff = to_staff(le);
-            if (muse::contains(assigned_staves_ids, linked_master_staff->id().to_uint64())) {
+            if (engrave::base::contains(assigned_staves_ids, linked_master_staff->id().to_uint64())) {
                 continue;
             }
 
@@ -605,7 +604,7 @@ void Excerpt::clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, tra
 static void update_spatium(EngravingItem *old_element, EngravingItem *new_element) {
     double old_spatium = old_element->spatium();
     double new_spatium = new_element->spatium();
-    if (!muse::real_is_equal(old_spatium, new_spatium)) {
+    if (!engrave::base::real_is_equal(old_spatium, new_spatium)) {
         new_element->spatium_changed(old_spatium, new_spatium);
     }
 }
@@ -646,7 +645,7 @@ static void clone_tuplets(ChordRest *ocr, ChordRest *ncr, Tuplet *ot, TupletMap 
 }
 
 static void process_linked_clone(EngravingItem *ne, Score *score, track_idx_t strack) {
-    ne->set_track(strack == muse::nidx ? 0 : strack);
+    ne->set_track(strack == engrave::base::nidx ? 0 : strack);
     ne->set_score(score);
 }
 
@@ -811,7 +810,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
         for (staff_idx_t dst_staff_idx = 0; dst_staff_idx < source_staves_indexes.size(); ++dst_staff_idx) {
             nm->set_staff_stemless(dst_staff_idx, m->stemless(source_staves_indexes[dst_staff_idx]));
         }
-        loia::usize tracks = oscore->nstaves() * ::mu::engraving::voices;
+        loia::usize tracks = oscore->nstaves() * ::engrave::score::voices;
 
         if (source_staves_indexes.empty() && track_list.empty()) {
             tracks = 0;
@@ -820,7 +819,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
         for (track_idx_t src_track = 0; src_track < tracks; ++src_track) {
             TupletMap tuplet_map; // tuplets cannot cross measure boundaries
 
-            track_idx_t strack = muse::value(track_list, src_track, muse::nidx);
+            track_idx_t strack = engrave::base::value(track_list, src_track, engrave::base::nidx);
 
             TremoloTwoChord *prev_tremolo = nullptr;
             for (Segment *oseg = m->first(); oseg; oseg = oseg->next()) {
@@ -830,7 +829,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                     if (e->generated() || e->exclude_from_other_parts()) {
                         continue;
                     }
-                    if ((e->track() == src_track && strack != muse::nidx && !e->system_flag()) ||
+                    if ((e->track() == src_track && strack != engrave::base::nidx && !e->system_flag()) ||
                         (e->system_flag() && src_track == 0 && e->track() == src_track)) {
                         EngravingItem *ne = e->linked_clone();
                         process_linked_clone(ne, score, strack);
@@ -850,7 +849,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                 }
 
                 //If track is not mapped skip the following
-                if (muse::value(track_list, src_track, muse::nidx) == muse::nidx) {
+                if (engrave::base::value(track_list, src_track, engrave::base::nidx) == engrave::base::nidx) {
                     continue;
                 }
 
@@ -860,13 +859,13 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                 }
 
                 //There are probably more destination tracks for the same source
-                loia::Vec<track_idx_t> t = muse::values(track_list, src_track);
+                loia::Vec<track_idx_t> t = engrave::base::values(track_list, src_track);
 
                 for (track_idx_t track : t) {
                     //Clone KeySig TimeSig and Clefs if voice 1 of source staff is not mapped to a track
                     EngravingItem *oef = oseg->element(track_zero_voice(src_track));
                     if (oef && !oef->generated() && (oef->is_time_sig() || oef->is_key_sig()) &&
-                        !(track_list.size() == (score->excerpt()->nstaves() * ::mu::engraving::voices))) {
+                        !(track_list.size() == (score->excerpt()->nstaves() * ::engrave::score::voices))) {
                         EngravingItem *ne = oef->linked_clone();
                         ne->set_track(track_zero_voice(track));
                         ne->set_score(score);
@@ -887,7 +886,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                         ne = oe->linked_clone();
                         ne->set_track(track);
 
-                        if (!(ne->track() % ::mu::engraving::voices) && ne->is_rest()) {
+                        if (!(ne->track() % ::engrave::score::voices) && ne->is_rest()) {
                             to_rest(ne)->set_gap(false);
                         }
 
@@ -969,7 +968,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                     }
 
                     Segment *tst = nm->segments().first_cr_segment();
-                    if (src_track % ::mu::engraving::voices && !(track % ::mu::engraving::voices) && (!tst || (!tst->element(track)))) {
+                    if (src_track % ::engrave::score::voices && !(track % ::engrave::score::voices) && (!tst || (!tst->element(track)))) {
                         Segment *segment = nm->get_segment(SegmentType::CHORD_REST, nm->tick());
                         Rest *rest = Factory::create_rest(segment);
                         rest->set_ticks(nm->ticks());
@@ -992,14 +991,14 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                 continue;
             }
         }
-        track_idx_t track = muse::nidx;
-        if (e->track() != muse::nidx) {
+        track_idx_t track = engrave::base::nidx;
+        if (e->track() != engrave::base::nidx) {
             // try to map track
-            track = muse::value(track_list, e->track(), muse::nidx);
+            track = engrave::base::value(track_list, e->track(), engrave::base::nidx);
             if (e->system_flag() && !e->is_top_system_object()) {
                 continue;
             }
-            if (track == muse::nidx) {
+            if (track == engrave::base::nidx) {
                 // even if track not in excerpt, we need to clone system elements
                 if (e->system_flag() && e->track() == 0) {
                     track = 0;
@@ -1082,8 +1081,8 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Ve
             continue;
         }
 
-        track_idx_t dst_track = muse::nidx;
-        track_idx_t dst_track2 = muse::nidx;
+        track_idx_t dst_track = engrave::base::nidx;
+        track_idx_t dst_track2 = engrave::base::nidx;
 
         if (is_system_text_line(s)) {
             //always export voltas to first staff in part
@@ -1091,12 +1090,12 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Ve
             dst_track2 = 0;
             clone_spanner(s, dst_score, dst_track, dst_track2);
         } else {
-            if (muse::value(track_list, s->track(), muse::nidx) == muse::nidx ||
-                muse::value(track_list, s->track2(), muse::nidx) == muse::nidx) {
+            if (engrave::base::value(track_list, s->track(), engrave::base::nidx) == engrave::base::nidx ||
+                engrave::base::value(track_list, s->track2(), engrave::base::nidx) == engrave::base::nidx) {
                 continue;
             }
-            loia::Vec<track_idx_t> track1 = muse::values(track_list, s->track());
-            loia::Vec<track_idx_t> track2 = muse::values(track_list, s->track2());
+            loia::Vec<track_idx_t> track1 = engrave::base::values(track_list, s->track());
+            loia::Vec<track_idx_t> track2 = engrave::base::values(track_list, s->track2());
 
             if (track1.size() != track2.size()) {
                 continue;
@@ -1144,11 +1143,11 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
     for (Measure *m = score->first_measure(); m; m = m->next_measure()) {
         m->set_measure_repeat_count(m->measure_repeat_count(src_staff_idx), dst_staff_idx);
 
-        track_idx_t s_track = src_staff_idx * ::mu::engraving::voices;
-        track_idx_t e_track = s_track + ::mu::engraving::voices;
+        track_idx_t s_track = src_staff_idx * ::engrave::score::voices;
+        track_idx_t e_track = s_track + ::engrave::score::voices;
         for (track_idx_t src_track = s_track; src_track < e_track; ++src_track) {
             TupletMap tuplet_map; // tuplets cannot cross measure boundaries
-            track_idx_t dst_track = dst_staff_idx * ::mu::engraving::voices + (src_track - s_track);
+            track_idx_t dst_track = dst_staff_idx * ::engrave::score::voices + (src_track - s_track);
             TremoloTwoChord *prev_tremolo = nullptr;
             for (Segment *seg = m->first(); seg; seg = seg->next()) {
                 EngravingItem *oe = seg->element(src_track);
@@ -1300,16 +1299,16 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
     if (clone_spanners) {
         for (Spanner *s : score->spanner_list()) {
             staff_idx_t staff_idx = s->staff_idx();
-            track_idx_t dst_track = muse::nidx;
-            track_idx_t dst_track2 = muse::nidx;
+            track_idx_t dst_track = engrave::base::nidx;
+            track_idx_t dst_track2 = engrave::base::nidx;
             if (!is_system_text_line(s)) {
                 //export other spanner if staffidx matches
                 if (src_staff_idx == staff_idx) {
-                    dst_track = dst_staff_idx * ::mu::engraving::voices + s->voice();
-                    dst_track2 = dst_staff_idx * ::mu::engraving::voices + (s->track2() % ::mu::engraving::voices);
+                    dst_track = dst_staff_idx * ::engrave::score::voices + s->voice();
+                    dst_track2 = dst_staff_idx * ::engrave::score::voices + (s->track2() % ::engrave::score::voices);
                 }
             }
-            if (dst_track == muse::nidx) {
+            if (dst_track == engrave::base::nidx) {
                 continue;
             }
             clone_spanner(s, score, dst_track, dst_track2);
@@ -1346,30 +1345,30 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
     staff_idx_t src_staff_idx = src_staff->idx();
     staff_idx_t dst_staff_idx = dst_staff->idx();
 
-    track_idx_t s_track = src_staff_idx * ::mu::engraving::voices;
-    track_idx_t e_track = s_track + ::mu::engraving::voices;
+    track_idx_t s_track = src_staff_idx * ::engrave::score::voices;
+    track_idx_t e_track = s_track + ::engrave::score::voices;
 
     loia::BTreeMap<track_idx_t, track_idx_t> map;
     for (track_idx_t i = s_track; i < e_track; i++) {
         if (!oex && !ex) {
-            map.insert({i, dst_staff_idx * ::mu::engraving::voices + i % ::mu::engraving::voices});
+            map.insert({i, dst_staff_idx * ::engrave::score::voices + i % ::engrave::score::voices});
         } else if (oex && !ex) {
-            track_idx_t k = muse::key(otracks, i, muse::nidx);
-            if (k != muse::nidx) {
+            track_idx_t k = engrave::base::key(otracks, i, engrave::base::nidx);
+            if (k != engrave::base::nidx) {
                 map.insert({i, k});
             }
         } else if (!oex && ex) {
-            for (track_idx_t j : muse::values(tracks, i)) {
-                if (dst_staff_idx * ::mu::engraving::voices <= j && j < (dst_staff_idx + 1) * ::mu::engraving::voices) {
+            for (track_idx_t j : engrave::base::values(tracks, i)) {
+                if (dst_staff_idx * ::engrave::score::voices <= j && j < (dst_staff_idx + 1) * ::engrave::score::voices) {
                     map.insert({i, j});
                     break;
                 }
             }
         } else if (oex && ex) {
-            track_idx_t k = muse::key(otracks, i, muse::nidx);
-            if (k != muse::nidx) {
-                for (track_idx_t j : muse::values(tracks, k)) {
-                    if (dst_staff_idx * ::mu::engraving::voices <= j && j < (dst_staff_idx + 1) * ::mu::engraving::voices) {
+            track_idx_t k = engrave::base::key(otracks, i, engrave::base::nidx);
+            if (k != engrave::base::nidx) {
+                for (track_idx_t j : engrave::base::values(tracks, k)) {
+                    if (dst_staff_idx * ::engrave::score::voices <= j && j < (dst_staff_idx + 1) * ::engrave::score::voices) {
                         map.insert({i, j});
                         break;
                     }
@@ -1380,7 +1379,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
 
     if (map.empty()) {
         for (track_idx_t i = s_track; i < e_track; i++) {
-            map.insert({i, dst_staff_idx * ::mu::engraving::voices + i % ::mu::engraving::voices});
+            map.insert({i, dst_staff_idx * ::engrave::score::voices + i % ::engrave::score::voices});
         }
     }
 
@@ -1561,8 +1560,8 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
         }
 
         staff_idx_t staff_idx = s->staff_idx();
-        track_idx_t dst_track = muse::nidx;
-        track_idx_t dst_track2 = muse::nidx;
+        track_idx_t dst_track = engrave::base::nidx;
+        track_idx_t dst_track2 = engrave::base::nidx;
 
         if (is_system_text_line(s)) {
             if (!score_contains_spanner(score, s)) {
@@ -1572,16 +1571,16 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
         } else {
             // export other spanner if staffidx matches
             if (src_staff_idx == staff_idx) {
-                if (muse::contains(map, s->track())) {
+                if (engrave::base::contains(map, s->track())) {
                     dst_track = map.at(s->track());
                 }
-                if (muse::contains(map, s->track2())) {
+                if (engrave::base::contains(map, s->track2())) {
                     dst_track2 = map.at(s->track2());
                 }
             }
         }
 
-        if (dst_track == muse::nidx) {
+        if (dst_track == engrave::base::nidx) {
             continue;
         }
 
@@ -1604,7 +1603,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
 
 void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_t staff_idx) {
     track_idx_t start_track = staff2track(staff_idx);
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
     for (const Segment &seg : measure->segments()) {
         if (!seg.is_chord_rest_type()) {
             continue;
@@ -1622,7 +1621,7 @@ loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *>
     loia::Vec<loia::String> all_excerpt_lower_names;
     all_excerpt_lower_names.reserve(score->excerpts().size() + parts.size());
     for (const Excerpt *e : score->excerpts()) {
-        all_excerpt_lower_names.push_back(muse::text_ops::to_lower(e->name()));
+        all_excerpt_lower_names.push_back(engrave::base::text_ops::to_lower(e->name()));
     }
 
     loia::Vec<Excerpt *> result;
@@ -1642,7 +1641,7 @@ loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *>
         excerpt->set_name(name);
         excerpt->set_initial_part_id(part->id());
 
-        all_excerpt_lower_names.push_back(muse::text_ops::to_lower(name));
+        all_excerpt_lower_names.push_back(engrave::base::text_ops::to_lower(name));
         result.push_back(excerpt);
     }
 

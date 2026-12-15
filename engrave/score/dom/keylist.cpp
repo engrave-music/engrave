@@ -36,9 +36,7 @@ import :object;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   key
 //
@@ -129,4 +127,4 @@ int KeyList::current_key_tick(int tick) const {
     --i;
     return i->first;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

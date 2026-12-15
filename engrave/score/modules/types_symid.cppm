@@ -24,7 +24,7 @@ export module engrave.engraving.types.symid;
 
 import loia;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class SmuflAnchorId : unsigned char {
     STEM_DOWN_NW,
     STEM_UP_SE,
@@ -3163,4 +3163,4 @@ struct SymNames {
 
     static SymId sym_id_by_old_name(loia::StrView old_name);
 };
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -35,10 +35,11 @@ import :encoders;
 import loia;
 import muse.global;
 
-using namespace muse::audio;
-using namespace muse::audio::encode;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::encode;
 
-OggEncoder::OggEncoder(const SoundTrackFormat &format, io::IODevice &dst_device) : format_(format), dst_device_{&dst_device} {
+OggEncoder::OggEncoder(const SoundTrackFormat &format, engrave::base::io::IODevice &dst_device)
+    : format_(format), dst_device_{&dst_device} {
     DO_ASSERT(dst_device_);
 }
 
@@ -57,7 +58,7 @@ bool OggEncoder::begin(const samples_t) {
     int error = 0;
 
     const OpusEncCallbacks callbacks{[](void *user_data, const unsigned char *ptr, opus_int32 len) -> int {
-                                         auto *dst_device = static_cast<io::IODevice *>(user_data);
+                                         auto *dst_device = static_cast<engrave::base::io::IODevice *>(user_data);
                                          IF_ASSERT_FAILED(dst_device) { return 1; }
 
                                          const auto num_bytes_to_write = static_cast<loia::usize>(len);

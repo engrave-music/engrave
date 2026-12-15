@@ -26,13 +26,13 @@ import :dsp;
 import loia;
 import muse.global;
 
-using namespace muse::audio::engine;
+using namespace engrave::base::audio::engine;
 
 SampleRateConvertor::SampleRateConvertor(const loia::Vec<float> &data, unsigned int channels_count, unsigned int sample_rate_in,
                                          unsigned int sample_rate_out)
     : data_(data), fir_(), channels_count_(channels_count), sample_rate_in_(sample_rate_in), sample_rate_out_(sample_rate_out) {
-    fir_.resize(::muse::audio::engine::SampleRateConvertor::fir_length, 0);
-    y_.resize(::muse::audio::engine::SampleRateConvertor::fir_length, 0);
+    fir_.resize(::engrave::base::audio::engine::SampleRateConvertor::fir_length, 0);
+    y_.resize(::engrave::base::audio::engine::SampleRateConvertor::fir_length, 0);
     init_window();
 }
 
@@ -94,8 +94,8 @@ float SampleRateConvertor::y_sinc(unsigned int sample, unsigned int channel) con
     auto zero_input_sample = loia::floor(current_output_sample_time * sample_rate_in_);
 
     float out = 0.f;
-    for (unsigned int i = 0; i < ::muse::audio::engine::SampleRateConvertor::use_samples; ++i) {
-        int current_sample = zero_input_sample + i - ::muse::audio::engine::SampleRateConvertor::use_samples / 2;
+    for (unsigned int i = 0; i < ::engrave::base::audio::engine::SampleRateConvertor::use_samples; ++i) {
+        int current_sample = zero_input_sample + i - ::engrave::base::audio::engine::SampleRateConvertor::use_samples / 2;
         double current_input_sample_time = current_sample / static_cast<double>(sample_rate_in_);
 
         if (current_sample < 0 || current_sample * channels_count_ + channel >= data_.size()) {
@@ -116,7 +116,7 @@ float SampleRateConvertor::y_fir(unsigned int sample, unsigned int channel) cons
     };
 
     float y = 0.f;
-    for (unsigned int i = 0; i < ::muse::audio::engine::SampleRateConvertor::fir_length; ++i) {
+    for (unsigned int i = 0; i < ::engrave::base::audio::engine::SampleRateConvertor::fir_length; ++i) {
         int t = sample - static_cast<int>(i);
         y += x(t) * fir_[i];
     }
@@ -126,7 +126,7 @@ float SampleRateConvertor::y_fir(unsigned int sample, unsigned int channel) cons
 bool SampleRateConvertor::available_samples(unsigned int sample) const {
     float current_output_sample_time = sample / static_cast<float>(sample_rate_out_);
     auto first_input_sample =
-        loia::floor(current_output_sample_time * sample_rate_in_) - ::muse::audio::engine::SampleRateConvertor::use_samples / 2;
+        loia::floor(current_output_sample_time * sample_rate_in_) - ::engrave::base::audio::engine::SampleRateConvertor::use_samples / 2;
 
     // first sample for conversion points out of the input buffer
     if (first_input_sample * channels_count_ >= data_.size()) {
@@ -162,11 +162,11 @@ void SampleRateConvertor::init_window() {
     l_ = sample_rate_out_ / max_common_divider;
     double f_stop = loia::min(sample_rate_in_, sample_rate_out_) / 2, f_intermediate_sample_rate = sample_rate_in_ * m_,
            attenuation = 96 /*dB*/;
-    int M = ::muse::audio::engine::SampleRateConvertor::fir_length;
+    int M = ::engrave::base::audio::engine::SampleRateConvertor::fir_length;
     int np = (M - 1) / 2;
 
     double alpha = 0.1102 * (attenuation - 8.7);
-    double A[::muse::audio::engine::SampleRateConvertor::fir_length];
+    double A[::engrave::base::audio::engine::SampleRateConvertor::fir_length];
 
     A[0] = 2 * f_stop / f_intermediate_sample_rate;
     for (int j = 1; j <= np; j++) {

@@ -2,9 +2,9 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
-using namespace muse::io;
-using muse::io::NativeFileSystem;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using engrave::base::io::NativeFileSystem;
 
 namespace {
 constexpr loia::u64 k_max_read_file_size = 256ull * 1024ull * 1024ull;
@@ -137,9 +137,9 @@ loia::IoResult<void> remove_tree(loia::StrView path) {
 }
 } // namespace
 
-NativeFileSystem *muse::io::file_system() { return s_file_system; }
+NativeFileSystem *engrave::base::io::file_system() { return s_file_system; }
 
-void muse::io::set_file_system(NativeFileSystem *file_system) { s_file_system = file_system; }
+void engrave::base::io::set_file_system(NativeFileSystem *file_system) { s_file_system = file_system; }
 
 NativeFileSystem::NativeFileSystem(loia::StrView resource_root) {
     if (resource_root.empty()) {

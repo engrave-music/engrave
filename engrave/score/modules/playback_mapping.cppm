@@ -11,15 +11,15 @@ import muse.mpe;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct SetupSubCategories {
-    loia::Array<muse::mpe::SoundSubCategory, 7> values{};
+    loia::Array<engrave::base::mpe::SoundSubCategory, 7> values{};
     unsigned count = 0;
 
     constexpr SetupSubCategories() = default;
 
-    consteval SetupSubCategories(loia::InitList<muse::mpe::SoundSubCategory> categories) {
+    consteval SetupSubCategories(loia::InitList<engrave::base::mpe::SoundSubCategory> categories) {
         const auto end = loia::copy(categories.begin(), categories.end(), values.begin());
         // Match SoundSubCategories' set ordering and uniqueness.
         loia::sort(values.begin(), end);
@@ -37,8 +37,8 @@ struct SetupDataEntry {
     loia::StrView id;
 
     struct {
-        muse::mpe::SoundId sound_id;
-        muse::mpe::SoundCategory category;
+        engrave::base::mpe::SoundId sound_id;
+        engrave::base::mpe::SoundCategory category;
         SetupSubCategories sub_categories{};
     } data;
 };
@@ -62,11 +62,11 @@ consteval auto sorted_setup_data(const SetupDataEntry (&entries)[N]) {
     return sorted;
 }
 
-muse::mpe::PlaybackSetupData resolve_setup_data(loia::Span<const SetupDataEntry> entries, loia::StrView id);
+engrave::base::mpe::PlaybackSetupData resolve_setup_data(loia::Span<const SetupDataEntry> entries, loia::StrView id);
 
 template <class T>
 struct SetupDataResolverBase {
-    static bool resolve(const Instrument *instrument, muse::mpe::PlaybackSetupData &result) {
+    static bool resolve(const Instrument *instrument, engrave::base::mpe::PlaybackSetupData &result) {
         LOIA_DEBUG_ASSERT(instrument);
         if (!instrument) {
             return false;
@@ -81,29 +81,29 @@ struct SetupDataResolverBase {
 };
 
 struct KeyboardsSetupDataResolver : SetupDataResolverBase<KeyboardsSetupDataResolver> {
-    static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
+    static engrave::base::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 
 struct PercussionsSetupDataResolver : SetupDataResolverBase<PercussionsSetupDataResolver> {
-    static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
+    static engrave::base::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 
 struct StringsSetupDataResolver : SetupDataResolverBase<StringsSetupDataResolver> {
-    static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
+    static engrave::base::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 
 struct VoicesSetupDataResolver : SetupDataResolverBase<VoicesSetupDataResolver> {
-    static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
+    static engrave::base::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 
 struct WindsSetupDataResolver : SetupDataResolverBase<WindsSetupDataResolver> {
-    static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
+    static engrave::base::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 
 struct PlaybackSetupDataResolver {
-    void resolve_setup_data(const Instrument *instrument, muse::mpe::PlaybackSetupData &result) const;
-    void resolve_chord_symbols_setup_data(const Instrument *instrument, muse::mpe::PlaybackSetupData &result) const;
-    void resolve_metronome_setup_data(muse::mpe::PlaybackSetupData &result) const;
+    void resolve_setup_data(const Instrument *instrument, engrave::base::mpe::PlaybackSetupData &result) const;
+    void resolve_chord_symbols_setup_data(const Instrument *instrument, engrave::base::mpe::PlaybackSetupData &result) const;
+    void resolve_metronome_setup_data(engrave::base::mpe::PlaybackSetupData &result) const;
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score

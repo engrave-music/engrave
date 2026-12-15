@@ -13,9 +13,9 @@ import engrave.engraving.dom;
 import engrave.engraving.playback;
 import engrave.engraving.test_utils;
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 namespace {
 constexpr duration_t quarter_at_120 = 500000;
@@ -401,13 +401,13 @@ TEST("FlatPlaybackStoreTests/RecordSpansAreChecked") {
 
 // The sequencer lowers records in (group, seq) order regardless of emission order.
 TEST("FlatPlaybackStoreTests/SequencerLowersRecordsInGroupOrder") {
-    struct TimelineSequencer : muse::audio::synth::FluidSequencer {
+    struct TimelineSequencer : engrave::base::audio::synth::FluidSequencer {
         using FluidSequencer::main_stream_events_;
     };
 
     const auto lower = [](const TrackEvents &events) {
         TimelineSequencer sequencer;
-        sequencer.init(events.setup, loia::nullopt, false, muse::audio::synth::k_fluid_channel_count);
+        sequencer.init(events.setup, loia::nullopt, false, engrave::base::audio::synth::k_fluid_channel_count);
         CHECK(sequencer.load(events).has_value());
         loia::Vec<loia::Pair<timestamp_t, loia::u32>> timeline;
         for (const auto &entry : sequencer.main_stream_events_.events) timeline.push_back({entry.timestamp, entry.event.note()});
@@ -473,7 +473,7 @@ struct PlaybackScoreBuilderTests {
         return out;
     }
 
-    muse::mpe::ArticulationProfileBundle profiles_;
+    engrave::base::mpe::ArticulationProfileBundle profiles_;
     ArticulationsProfilePtr profile_;
 };
 
@@ -693,7 +693,7 @@ TEST("PlaybackScoreBuilderTests/FallsBackToStandardArticulationWhenUnsupported")
 
     auto standard_only_profile = loia::make_arc<ArticulationsProfile>();
     standard_only_profile->set_pattern(ArticulationType::STANDARD, (*fx.profile_)->pattern(ArticulationType::STANDARD));
-    muse::mpe::ArticulationProfileBundle standard_only_bundle;
+    engrave::base::mpe::ArticulationProfileBundle standard_only_bundle;
     standard_only_bundle.profiles.fill(standard_only_profile);
 
     const auto playback_res = PlaybackScoreBuilder{standard_only_bundle}.build(score.get());
@@ -852,7 +852,7 @@ TEST("PlaybackScoreBuilderTests/RendererEmitsEmptyGroupsAndAppendsToExistingKeys
     CHECK(events.notes.size() == previous_notes);
 }
 
-namespace mu::engraving {
+namespace engrave::score {
 struct PlaybackContextReleaseTestAccess {
     static void populate(PlaybackContext &context, int count) {
         auto &syllables = context.syllables_by_track_[0];
@@ -865,7 +865,7 @@ struct PlaybackContextReleaseTestAccess {
         return total;
     }
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
 TEST("FlatPlaybackStoreTests/ReleaseDrainsMultiChunkAndFinishesAfterCancellation") {
     for (const loia::usize cancel_at : loia::Array<loia::usize, 2>{{0, 2}}) {

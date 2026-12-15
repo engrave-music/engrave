@@ -32,8 +32,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void TremoloLayout::layout(TremoloTwoChord *item, const LayoutContext &ctx) {
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
@@ -315,13 +315,13 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
     PointF end_anchor = item->ldata()->end_anchor - PointF(0.0, page_pos.y());
 
     // inset trem from stems for default style
-    const double slope = muse::divide(end_anchor.y() - start_anchor.y(), end_anchor.x() - start_anchor.x(), 0.0);
+    const double slope = engrave::base::divide(end_anchor.y() - start_anchor.y(), end_anchor.x() - start_anchor.x(), 0.0);
 
     double gap_sp = stem_gap_sp;
     if (default_style || item->tremolo_style() == TremoloStyle::TRADITIONAL_ALTERNATE) {
         // we can eat into the stemGapSp margin if the anchorpoints are sufficiently close together
         double width_sp = (end_anchor.x() - start_anchor.x()) / item->spatium() - (stem_gap_sp * 2);
-        if (!muse::real_is_equal_or_more(width_sp, 0.6)) {
+        if (!engrave::base::real_is_equal_or_more(width_sp, 0.6)) {
             // tremolo beam is too short; we can eat into the gap spacing a little
             gap_sp = loia::max(stem_gap_sp - ((0.6 - width_sp) * 0.5), 0.4);
         }

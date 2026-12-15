@@ -27,11 +27,10 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   hairpinStyle
 //---------------------------------------------------------
@@ -247,7 +246,7 @@ Sid Hairpin::get_property_style_impl(Pid pid) const {
 //---------------------------------------------------------
 
 Hairpin::Hairpin(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::HAIRPIN, parent) {
-    init_element_style(&::mu::engraving::hairpin_style);
+    init_element_style(&::engrave::score::hairpin_style);
 
     reset_property(Pid::BEGIN_TEXT_PLACE);
     reset_property(Pid::END_TEXT_PLACE);
@@ -461,4 +460,4 @@ void Hairpin::reset_impl() {
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextLineBase::reset_impl();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

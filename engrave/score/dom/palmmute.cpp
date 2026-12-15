@@ -42,10 +42,9 @@ import :parts;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle palm_mute_style = ElementStyle::of(
     StyledProperty{Sid::PALM_MUTE_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::PALM_MUTE_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::PALM_MUTE_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::PALM_MUTE_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -76,7 +75,7 @@ static const ElementStyle palm_mute_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 PalmMute::PalmMute(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::PALM_MUTE, parent) {
-    init_element_style(&::mu::engraving::palm_mute_style);
+    init_element_style(&::engrave::score::palm_mute_style);
     reset_property(Pid::LINE_VISIBLE);
 
     reset_property(Pid::BEGIN_TEXT_PLACE);
@@ -133,10 +132,10 @@ void PalmMute::set_channel() {
     ChordRest *end_cr = to_chord_rest(end_el);
 
     Instrument *instrument = start_cr->origin_part()->instrument(start_cr->tick());
-    int idx = instrument->channel_idx(muse::text_ops::from_utf8(InstrChannel::palm_mute_name));
+    int idx = instrument->channel_idx(engrave::base::text_ops::from_utf8(InstrChannel::palm_mute_name));
     if (idx > 0) {
         staff()->insert_into_channel_list(voice(), start_cr->tick(), idx);
         staff()->insert_into_channel_list(voice(), end_cr->end_tick(), 0);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

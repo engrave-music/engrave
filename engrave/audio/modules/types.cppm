@@ -10,8 +10,8 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-export namespace muse::audio {
-using AutomationEnvelope = mpe::AutomationCurve<muse::secs_t>;
+export namespace engrave::base::audio {
+using AutomationEnvelope = mpe::AutomationCurve<engrave::base::secs_t>;
 
 //! NOTE: a parameter that is either a fixed value, or driven by an AutomationEnvelope over time
 template <typename T>
@@ -24,7 +24,7 @@ struct AutomatableValue {
 
     bool has_automation() const noexcept { return loia::holds_alternative<AutomationEnvelope>(value_); }
 
-    T evaluate_at(muse::secs_t pos, T min, T max) const noexcept {
+    T evaluate_at(engrave::base::secs_t pos, T min, T max) const noexcept {
         if (const T *v = loia::get_if<T>(&value_)) {
             return loia::clamp(*v, min, max);
         }
@@ -46,19 +46,19 @@ struct AutomatableValue {
 private:
     loia::Variant<T, AutomationEnvelope> value_;
 };
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
 // Forward-declared audioplugins aliases; audio must not depend on that module.
-export namespace muse::audioplugins {
+export namespace engrave::base::audioplugins {
 using PluginResourceId = loia::String;
 using PluginResourceIdList = loia::Vec<PluginResourceId>;
 using PluginType = loia::String;
-} // namespace muse::audioplugins
+} // namespace engrave::base::audioplugins
 
-export namespace muse::audio {
-using secs_t = muse::secs_t;
-using msecs_t = muse::msecs_t;
-using usecs_t = muse::usecs_t;
+export namespace engrave::base::audio {
+using secs_t = engrave::base::secs_t;
+using msecs_t = engrave::base::msecs_t;
+using usecs_t = engrave::base::usecs_t;
 
 using samples_t = loia::u64;
 using sample_rate_t = loia::u64;
@@ -158,9 +158,9 @@ using AudioUnitConfig = loia::FlatMap<loia::String, loia::String>;
 using AudioResourceId = loia::String;
 using AudioResourceIdList = loia::Vec<AudioResourceId>;
 
-inline AudioResourceId to_audio_resource_id(const muse::audioplugins::PluginResourceId &id) { return id; }
+inline AudioResourceId to_audio_resource_id(const engrave::base::audioplugins::PluginResourceId &id) { return id; }
 
-inline AudioResourceIdList to_audio_resource_id_list(const muse::audioplugins::PluginResourceIdList &ids) {
+inline AudioResourceIdList to_audio_resource_id_list(const engrave::base::audioplugins::PluginResourceIdList &ids) {
     return AudioResourceIdList(ids.begin(), ids.end());
 }
 
@@ -246,7 +246,7 @@ inline const loia::String playback_setup_data_attribute("playbackSetupData");
 inline const loia::String has_native_editor_support_attribute("hasNativeEditorSupport");
 
 inline bool has_native_editor_support(const AudioResourceMeta &meta) {
-    return bool_attribute(meta, ::muse::audio::has_native_editor_support_attribute);
+    return bool_attribute(meta, ::engrave::base::audio::has_native_editor_support_attribute);
 }
 
 inline const AudioResourceId muse_reverb_id("Muse Reverb");
@@ -340,7 +340,7 @@ struct ControlParams {
 
 enum class AudioSourceType { UNDEFINED = -1, FLUID, VSTI, MUSE_SAMPLER };
 
-inline AudioSourceType source_type_from_resource_type(const muse::audioplugins::PluginType &meta_type) {
+inline AudioSourceType source_type_from_resource_type(const engrave::base::audioplugins::PluginType &meta_type) {
     switch (resource_type_from_string(meta_type)) {
         case AudioResourceType::FLUID_SOUNDFONT: return AudioSourceType::FLUID;
         case AudioResourceType::VST_PLUGIN: return AudioSourceType::VSTI;
@@ -484,15 +484,15 @@ struct TransportEvent {
 };
 
 using TransportEvents = loia::Vec<TransportEvent>;
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
-export inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::audio::OutputSpec &spec) {
+export inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::base::audio::OutputSpec &spec) {
     s << "sampleRate: " << spec.sample_rate << ", channels: " << spec.audio_channel_count
       << ", samplesPerChannel: " << spec.samples_per_channel;
     return s;
 }
 
-export namespace muse::audio::synth {
+export namespace engrave::base::audio::synth {
 using SoundFontUri = loia::String;
 using SoundFontPath = loia::String;
 
@@ -518,20 +518,20 @@ inline const loia::String soundfont_name_attribute("soundFontName");
 inline const loia::String preset_name_attribute("presetName");
 inline const loia::String preset_bank_attribute("presetBank");
 inline const loia::String preset_program_attribute("presetProgram");
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth
 
-export namespace muse::audio {
+export namespace engrave::base::audio {
 AudioResourceMeta make_reverb_meta();
-loia::String audio_resource_type_to_string(const muse::audioplugins::PluginType &meta_type);
+loia::String audio_resource_type_to_string(const engrave::base::audioplugins::PluginType &meta_type);
 loia::String audio_source_name(const AudioInputParams &params);
 loia::String audio_source_pack_name(const AudioInputParams &params);
 loia::String audio_source_category_name(const AudioInputParams &params);
 AudioFxCategories audio_fx_categories_from_string(loia::StrView str);
 
 inline bool is_online_audio_resource(const AudioResourceMeta &meta) { return bool_attribute(meta, "isOnline"); }
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
-export namespace muse::audio {
+export namespace engrave::base::audio {
 struct TimePosition {
     inline samples_t samples() const { return samples_; }
 
@@ -595,16 +595,16 @@ private:
     sample_rate_t sample_rate_ = 0;
     secs_t time_ = 0.0; // cache
 };
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct OfflineRenderSettings {
     AudioInputParams default_input;
     bool low_pass_filter = true;
 };
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct AudioEngineConfiguration {
     AudioEngineConfiguration() = default;
 
@@ -625,13 +625,13 @@ private:
 
     AudioEngineConfig conf_;
 };
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 using MidiEventSink = loia::Optional<loia::FnRef<void(const midi::Event &)>>;
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::encode {
+export namespace engrave::base::audio::encode {
 struct EncoderTrait {
     struct VTable {
         bool (*begin)(void *, samples_t);
@@ -669,4 +669,4 @@ struct EncoderTrait {
 // Sole ownership of an optional encoder (16-byte niche Optional<Box<Dyn<>>>).
 // Accepts loia::Box<T>, loia::Optional<loia::Box<T>>, and loia::nullopt; rejects raw and shared pointers.
 using AudioEncoder = loia::Optional<loia::Box<loia::Dyn<EncoderTrait>>>;
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode

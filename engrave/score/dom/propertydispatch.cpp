@@ -29,7 +29,7 @@ import :score;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct PropertyDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -256,4 +256,4 @@ Sid PropertyDispatch::get_property_style(const EngravingObject &obj, Pid id) {
     return Impl::table[static_cast<unsigned char>(obj.type())].get_property_style(obj, id);
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -33,8 +33,8 @@ import :mapping;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base::mpe;
 
 static const PlaybackSetupData piano_setup_data = {SoundId::PIANO, SoundCategory::KEYBOARDS};
 

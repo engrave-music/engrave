@@ -38,11 +38,11 @@ import :paint;
 
 // dev
 
-using namespace mu::engraving;
-using namespace mu::engraving::rtti;
-using namespace mu::engraving::rendering::score;
-using namespace muse;
-using namespace muse::draw;
+using namespace engrave::score;
+using namespace engrave::score::rtti;
+using namespace engrave::score::rendering::score;
+using namespace engrave::base;
+using namespace engrave::base::draw;
 
 void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
     switch (item->type()) {
@@ -149,7 +149,7 @@ void draw_slur_tie_segment_path(const EngravingItem *owner, bool is_slur, SlurSt
     }
 
     Pen pen(seg.color);
-    const Staff *st = owner->score() && seg.track != muse::nidx ? owner->score()->staff(track2staff(seg.track)) : owner->staff();
+    const Staff *st = owner->score() && seg.track != engrave::base::nidx ? owner->score()->staff(track2staff(seg.track)) : owner->staff();
     const double mag = st ? st->staff_mag(owner->tick()) : 1.0;
 
     loia::Vec<double> dotted = loia::Vec<double>::of(0.01, 1.99);
@@ -811,7 +811,7 @@ void TDraw::draw(const Ambitus *item, Painter *painter) {
     }
 
     // draw ledger lines (if not in a palette)
-    if (item->segment() && item->track() != muse::nidx) {
+    if (item->segment() && item->track() != engrave::base::nidx) {
         Fraction tick = item->segment()->tick();
         Staff *staff = item->score()->staff(item->staff_idx());
         double line_dist = staff->line_distance(tick);
@@ -892,7 +892,7 @@ void TDraw::draw(const Arpeggio *item, Painter *painter) {
     painter->restore();
 }
 
-void TDraw::draw(const ChordBracket *item, muse::draw::Painter *painter) {
+void TDraw::draw(const ChordBracket *item, engrave::base::draw::Painter *painter) {
     const Arpeggio::LayoutData *ldata = item->ldata();
 
     const double line_width = item->style().style_absolute(Sid::CHORD_BRACKET_LINE_WIDTH);
@@ -1245,8 +1245,8 @@ void TDraw::draw(const Bend *item, Painter *painter) {
             painter->draw_polygon(arrow_up.translated(x2, y2));
 
             painter->set_font(f);
-            painter->draw_text(RectF(x2, y2, .0, .0), muse::draw::ALIGN_H_CENTER | muse::draw::ALIGN_BOTTOM, muse::draw::TEXT_DONT_CLIP,
-                               Bend::pitch_label(pitch));
+            painter->draw_text(RectF(x2, y2, .0, .0), engrave::base::draw::ALIGN_H_CENTER | engrave::base::draw::ALIGN_BOTTOM,
+                               engrave::base::draw::TEXT_DONT_CLIP, Bend::pitch_label(pitch));
 
             y = y2;
         }
@@ -1275,8 +1275,8 @@ void TDraw::draw(const Bend *item, Painter *painter) {
 
             double ty = y2; // - _spatium;
             painter->set_font(f);
-            painter->draw_text(RectF(x2, ty, .0, .0), muse::draw::ALIGN_H_CENTER | muse::draw::ALIGN_BOTTOM, muse::draw::TEXT_DONT_CLIP,
-                               Bend::pitch_label(item->points()[pt + 1].pitch));
+            painter->draw_text(RectF(x2, ty, .0, .0), engrave::base::draw::ALIGN_H_CENTER | engrave::base::draw::ALIGN_BOTTOM,
+                               engrave::base::draw::TEXT_DONT_CLIP, Bend::pitch_label(item->points()[pt + 1].pitch));
         } else {
             // down
             x2 = x + spatium * .5;
@@ -1382,7 +1382,8 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
     Pen pen(item->figured_bass()->cur_color(), FiguredBass::fb_contline_thickness.to_absolute(spatium_value), PenStyle::SOLID_LINE,
             PenCapStyle::ROUND_CAP);
     painter->set_pen(pen);
-    painter->draw_text(ldata->bbox(), muse::draw::ALIGN_LEFT | muse::draw::ALIGN_TOP, muse::draw::TEXT_DONT_CLIP, ldata->display_text);
+    painter->draw_text(ldata->bbox(), engrave::base::draw::ALIGN_LEFT | engrave::base::draw::ALIGN_TOP, engrave::base::draw::TEXT_DONT_CLIP,
+                       ldata->display_text);
 
     // continuation line
     double line_end_x = 0.0;
@@ -1425,9 +1426,9 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
     // closing cont.line parenthesis
     if (item->parenth5() != FiguredBassItem::Parenthesis::NONE) {
         int x = line_end_x > 0.0 ? line_end_x : ldata->text_width;
-        painter->draw_text(RectF(x, 0, ldata->bbox().width(), ldata->bbox().height()), muse::draw::ALIGN_LEFT | muse::draw::ALIGN_TOP,
-                           muse::draw::TEXT_DONT_CLIP,
-                           muse::text_ops::from_ucs4(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth5())]));
+        painter->draw_text(RectF(x, 0, ldata->bbox().width(), ldata->bbox().height()),
+                           engrave::base::draw::ALIGN_LEFT | engrave::base::draw::ALIGN_TOP, engrave::base::draw::TEXT_DONT_CLIP,
+                           engrave::base::text_ops::from_ucs4(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth5())]));
     }
 }
 
@@ -1585,21 +1586,23 @@ void TDraw::draw(const FretDiagram *item, Painter *painter) {
         if (item->orientation() == Orientation::VERTICAL) {
             if (item->num_pos() == 0) {
                 painter->draw_text(RectF(-ldata->fret_num_padding, .0, .0, ldata->fret_dist),
-                                   muse::draw::ALIGN_V_CENTER | muse::draw::ALIGN_RIGHT, muse::draw::TEXT_DONT_CLIP, text);
+                                   engrave::base::draw::ALIGN_V_CENTER | engrave::base::draw::ALIGN_RIGHT,
+                                   engrave::base::draw::TEXT_DONT_CLIP, text);
             } else {
                 painter->draw_text(RectF(x2 + ldata->fret_num_padding, .0, .0, ldata->fret_dist),
-                                   muse::draw::ALIGN_V_CENTER | muse::draw::ALIGN_LEFT, muse::draw::TEXT_DONT_CLIP, text);
+                                   engrave::base::draw::ALIGN_V_CENTER | engrave::base::draw::ALIGN_LEFT,
+                                   engrave::base::draw::TEXT_DONT_CLIP, text);
             }
         } else if (item->orientation() == Orientation::HORIZONTAL) {
             painter->save();
             painter->translate(-translation);
             painter->rotate(90);
             if (item->num_pos() == 0) {
-                painter->draw_text(RectF(.0, ldata->string_dist * (item->strings() - 1), .0, .0), muse::draw::ALIGN_LEFT,
-                                   muse::draw::TEXT_DONT_CLIP, text);
+                painter->draw_text(RectF(.0, ldata->string_dist * (item->strings() - 1), .0, .0), engrave::base::draw::ALIGN_LEFT,
+                                   engrave::base::draw::TEXT_DONT_CLIP, text);
             } else {
-                painter->draw_text(RectF(.0, .0, .0, .0), muse::draw::ALIGN_BOTTOM | muse::draw::ALIGN_LEFT, muse::draw::TEXT_DONT_CLIP,
-                                   text);
+                painter->draw_text(RectF(.0, .0, .0, .0), engrave::base::draw::ALIGN_BOTTOM | engrave::base::draw::ALIGN_LEFT,
+                                   engrave::base::draw::TEXT_DONT_CLIP, text);
             }
             painter->restore();
         }
@@ -1709,7 +1712,7 @@ void TDraw::draw(const TextBlock &text_block, const TextBase *item, Painter *pai
     painter->translate(0.0, -text_block.y());
 }
 
-void TDraw::draw(const TextFragment &text_fragment, const TextBase *item, muse::draw::Painter *painter) {
+void TDraw::draw(const TextFragment &text_fragment, const TextBase *item, engrave::base::draw::Painter *painter) {
     painter->set_font(text_fragment.font(item));
     painter->draw_text(text_fragment.pos, text_fragment.text);
 }
@@ -2026,7 +2029,7 @@ void TDraw::draw(const MeasureRepeat *item, Painter *painter) {
 }
 
 void TDraw::draw(const MMRest *item, Painter *painter) {
-    if (item->should_not_be_drawn() || (item->track() % ::mu::engraving::voices)) { //only on voice 1
+    if (item->should_not_be_drawn() || (item->track() % ::engrave::score::voices)) { //only on voice 1
         return;
     }
 
@@ -2151,7 +2154,7 @@ void TDraw::draw(const Note *item, Painter *painter) {
 
 void TDraw::draw(const NoteHead *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
 
-void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter) {
+void TDraw::draw(const Parenthesis *item, engrave::base::draw::Painter *painter) {
 
     EngravingObject *parent = item->ownership_parent();
     TimeSig *parent_ts = parent && parent->is_time_sig() ? to_time_sig(parent) : nullptr;
@@ -2179,7 +2182,7 @@ void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter) {
     painter->draw_path(item->ldata()->path());
 }
 
-void TDraw::draw(const PlayCountText *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
+void TDraw::draw(const PlayCountText *item, engrave::base::draw::Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const PlayTechAnnotation *item, Painter *painter) { draw_text_base(item, painter); }
 
@@ -2213,7 +2216,7 @@ void TDraw::draw(const Rest *item, Painter *painter) {
 
 void TDraw::draw(const StaffText *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const StaveSharingLabel *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
+void TDraw::draw(const StaveSharingLabel *item, engrave::base::draw::Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const Sticking *item, Painter *painter) { draw_text_base(item, painter); }
 
@@ -2274,7 +2277,7 @@ void TDraw::draw(const SystemDivider *item, Painter *painter) { draw(static_cast
 
 void TDraw::draw(const SystemText *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Tapping *item, muse::draw::Painter *painter) {
+void TDraw::draw(const Tapping *item, engrave::base::draw::Painter *painter) {
     painter->set_pen(item->cur_color());
     if (item->ldata()->sym_id != SymId::NO_SYM) {
         item->draw_symbol(item->ldata()->sym_id, painter);

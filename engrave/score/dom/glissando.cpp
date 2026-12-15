@@ -47,10 +47,9 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle glissando_element_style =
     ElementStyle::of(StyledProperty{Sid::GLISSANDO_FONT_FACE, Pid::FONT_FACE}, StyledProperty{Sid::GLISSANDO_FONT_SIZE, Pid::FONT_SIZE},
                      StyledProperty{Sid::GLISSANDO_FONT_STYLE, Pid::FONT_STYLE}, StyledProperty{Sid::GLISSANDO_LINE_WIDTH, Pid::LINE_WIDTH},
@@ -88,7 +87,7 @@ const LineSegmentDataBase *Glissando::glissando_segment_at(loia::usize idx) cons
 }
 
 Glissando::Glissando(DummyParentOr<EngravingItem> parent) : SLine(ElementType::GLISSANDO, parent, ElementFlag::NOTHING) {
-    init_element_style(&::mu::engraving::glissando_element_style);
+    init_element_style(&::engrave::score::glissando_element_style);
 
     static const loia::Array<Pid, 4> properties_to_initialise{Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT, Pid::DIAGONAL};
 
@@ -150,12 +149,12 @@ bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offset
             loia::Vec<int> playable_pitches;
             playable_pitches.reserve(playable_tpcs.size());
             for (int t : playable_tpcs) {
-                playable_pitches.push_back(tpc2pitch(t) % ::mu::engraving::pitch_delta_octave);
+                playable_pitches.push_back(tpc2pitch(t) % ::engrave::score::pitch_delta_octave);
             }
 
             // Push starting note, then check for enharmonic on the next string.  If there is an enharmonic, 0 will be pushed back twice
             pitch_offsets.push_back(0);
-            int en = note_start->tpc() + ::mu::engraving::tpc_delta_enharmonic * -direction;
+            int en = note_start->tpc() + ::engrave::score::tpc_delta_enharmonic * -direction;
             // Harp pedalling will only have 1 flat or sharp
             if (en >= TPC_F_B && en <= TPC_B_S && playable_tpcs.find(en) != playable_tpcs.end()) {
                 pitch_offsets.push_back(0);
@@ -163,7 +162,7 @@ bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offset
 
             for (int p = pitch_start + direction; p != pitch_end; p += direction) {
                 // Count times pitch occurs in harp pedalling - this accounts for enharmonics
-                const int target_pitch = p % ::mu::engraving::pitch_delta_octave;
+                const int target_pitch = p % ::engrave::score::pitch_delta_octave;
                 int pitch_occurrences = static_cast<int>(loia::count_if(playable_pitches.begin(), playable_pitches.end(),
                                                                         [target_pitch](int v) noexcept { return v == target_pitch; }));
                 if (pitch_occurrences > 0) {
@@ -174,7 +173,7 @@ bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offset
             }
 
             // Check for enharmonic at end, in correct direction
-            en = note_end->tpc() + ::mu::engraving::tpc_delta_enharmonic * direction;
+            en = note_end->tpc() + ::engrave::score::tpc_delta_enharmonic * direction;
             if (en >= TPC_F_B && en <= TPC_B_S && playable_tpcs.find(en) != playable_tpcs.end()) {
                 pitch_offsets.push_back(pitch_end - pitch_start);
             }
@@ -375,4 +374,4 @@ PropertyValue Glissando::property_default_impl(Pid property_id) const {
     }
     return SLine::property_default_impl(property_id);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

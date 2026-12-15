@@ -49,10 +49,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //: Channel name for otherwise unnamed channels
 const char *InstrChannel::default_name = "normal";
 const char *InstrChannel::harmony_name = "harmony";
@@ -78,10 +77,10 @@ Instrument::Instrument(loia::String id) {
     channel->set_name(loia::String(InstrChannel::default_name));
     append_channel(loia::move(channel));
 
-    min_pitch_a_ = ::mu::engraving::min_pitch;
-    max_pitch_a_ = ::mu::engraving::max_pitch;
-    min_pitch_p_ = ::mu::engraving::min_pitch;
-    max_pitch_p_ = ::mu::engraving::max_pitch;
+    min_pitch_a_ = ::engrave::score::min_pitch;
+    max_pitch_a_ = ::engrave::score::max_pitch;
+    min_pitch_p_ = ::engrave::score::min_pitch;
+    max_pitch_p_ = ::engrave::score::max_pitch;
     use_drumset_ = false;
     single_note_dynamics_ = true;
 }
@@ -156,7 +155,7 @@ loia::String Instrument::recognize_music_xml_id() const {
     name_list.push_back(instrument_label_.long_name());
     name_list.push_back(instrument_label_.short_name());
 
-    const InstrumentTemplate *tmpl_by_name = mu::engraving::search_template_for_instr_name_list(name_list, use_drumset_);
+    const InstrumentTemplate *tmpl_by_name = engrave::score::search_template_for_instr_name_list(name_list, use_drumset_);
 
     if (tmpl_by_name && !tmpl_by_name->music_xml_id.empty()) {
         return tmpl_by_name->music_xml_id;
@@ -169,7 +168,7 @@ loia::String Instrument::recognize_music_xml_id() const {
     }
 
     const InstrumentTemplate *tmpl_midi_program =
-        mu::engraving::search_template_for_midi_program(channel->bank(), channel->program(), use_drumset_);
+        engrave::score::search_template_for_midi_program(channel->bank(), channel->program(), use_drumset_);
 
     if (tmpl_midi_program && !tmpl_midi_program->music_xml_id.empty()) {
         return tmpl_midi_program->music_xml_id;
@@ -311,11 +310,11 @@ InstrChannel::InstrChannel() {
     channel_ = -1;
     program_ = -1;
     bank_ = 0;
-    volume_ = ::mu::engraving::InstrChannel::default_volume;
+    volume_ = ::engrave::score::InstrChannel::default_volume;
     pan_ = 64; // actually 63.5 for center
     chorus_ = 0;
     reverb_ = 0;
-    color_ = ::mu::engraving::InstrChannel::default_color;
+    color_ = ::engrave::score::InstrChannel::default_color;
 }
 
 //---------------------------------------------------------
@@ -542,8 +541,8 @@ PartChannelSettingsLink &PartChannelSettingsLink::operator=(PartChannelSettingsL
 //---------------------------------------------------------
 
 void swap(PartChannelSettingsLink &l1, PartChannelSettingsLink &l2) noexcept {
-    mu::engraving::swap(static_cast<ChannelListener &>(l1), static_cast<ChannelListener &>(l2));
-    mu::engraving::swap(l1.bound_lifetime_, l2.bound_lifetime_);
+    engrave::score::swap(static_cast<ChannelListener &>(l1), static_cast<ChannelListener &>(l2));
+    engrave::score::swap(l1.bound_lifetime_, l2.bound_lifetime_);
     loia::swap(l1.main_, l2.main_);
     loia::swap(l1.bound_, l2.bound_);
     loia::swap(l1.excerpt_, l2.excerpt_);
@@ -954,9 +953,9 @@ InstrChannel *Instrument::playback_channel(int idx, MasterScore *score) { return
 //---------------------------------------------------------
 
 bool Instrument::get_single_note_dynamics_from_template() const {
-    loia::String template_name = muse::text_ops::to_lower(track_name());
-    muse::text_ops::replace_in_place(template_name, " ", "-");
-    muse::text_ops::replace_in_place(template_name, "♭", "b");
+    loia::String template_name = engrave::base::text_ops::to_lower(track_name());
+    engrave::base::text_ops::replace_in_place(template_name, " ", "-");
+    engrave::base::text_ops::replace_in_place(template_name, "♭", "b");
     const InstrumentTemplate *tp = search_template(template_name);
     if (tp) {
         return tp->single_note_dynamics;
@@ -969,4 +968,4 @@ bool Instrument::get_single_note_dynamics_from_template() const {
 //---------------------------------------------------------
 
 void Instrument::set_single_note_dynamics_from_template() { set_single_note_dynamics(get_single_note_dynamics_from_template()); }
-} // namespace mu::engraving
+} // namespace engrave::score

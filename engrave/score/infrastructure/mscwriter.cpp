@@ -36,10 +36,9 @@ import :infra_style;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 MscWriter::MscWriter(const Params &params) : params_(params) {}
 
@@ -208,7 +207,7 @@ void MscWriter::Meta::add_file(const loia::String &file) {
 
 MscWriter::ZipFileWriter::~ZipFileWriter() { delete zip_; }
 
-EngravingResult<void> MscWriter::ZipFileWriter::open(io::IODevice *device, loia::StrView) {
+EngravingResult<void> MscWriter::ZipFileWriter::open(engrave::base::io::IODevice *device, loia::StrView) {
     IF_ASSERT_FAILED(device) { return make_error(Err::UNKNOWN_ERROR); }
     device_ = device;
 
@@ -250,7 +249,7 @@ bool MscWriter::ZipFileWriter::add_file_data(const loia::String &file_name, loia
     return true;
 }
 
-EngravingResult<void> MscWriter::DirWriter::open(io::IODevice *device, loia::StrView file_path) {
+EngravingResult<void> MscWriter::DirWriter::open(engrave::base::io::IODevice *device, loia::StrView file_path) {
     IF_ASSERT_FAILED(!device) {
         has_error_ = true;
         return make_error(Err::UNKNOWN_ERROR);
@@ -262,7 +261,7 @@ EngravingResult<void> MscWriter::DirWriter::open(io::IODevice *device, loia::Str
         return make_error(Err::FILE_OPEN_ERROR, file_path);
     }
 
-    auto *fs = muse::io::file_system();
+    auto *fs = engrave::base::io::file_system();
     if (auto removed = fs->remove(root); !removed) {
         has_error_ = true;
         return make_error(Err::FILE_OPEN_ERROR, loia::move(removed.error().message));
@@ -279,13 +278,13 @@ void MscWriter::DirWriter::close() {
     // noop
 }
 
-bool MscWriter::DirWriter::is_opened() const { return !root_path_.empty() && muse::io::file_system()->exists(root_path_); }
+bool MscWriter::DirWriter::is_opened() const { return !root_path_.empty() && engrave::base::io::file_system()->exists(root_path_); }
 
 bool MscWriter::DirWriter::has_error() const { return has_error_; }
 
 bool MscWriter::DirWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
     const auto file_path = root_path_ + "/" + file_name;
-    auto *fs = muse::io::file_system();
+    auto *fs = engrave::base::io::file_system();
     if (!fs->make_path(loia::path::parent(file_path))) {
         LOGE() << "failed make path for " << file_path;
         has_error_ = true;
@@ -302,7 +301,7 @@ bool MscWriter::DirWriter::add_file_data(const loia::String &file_name, loia::Sp
 
 MscWriter::XmlFileWriter::~XmlFileWriter() { delete stream_; }
 
-EngravingResult<void> MscWriter::XmlFileWriter::open(io::IODevice *device, loia::StrView) {
+EngravingResult<void> MscWriter::XmlFileWriter::open(engrave::base::io::IODevice *device, loia::StrView) {
     IF_ASSERT_FAILED(device) { return make_error(Err::UNKNOWN_ERROR); }
     device_ = device;
 

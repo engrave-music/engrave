@@ -22,7 +22,7 @@ import :score;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 using Action = Harmony::DisplayAction;
@@ -167,8 +167,8 @@ loia::String Harmony::display_name(loia::Vec<loia::Vec<DisplayAction>> *output) 
     return harmony_display_name(*this, source_staff ? source_staff->key(tick()) : Key::INVALID, output);
 }
 
-loia::String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_key,
-                                                 loia::Vec<loia::Vec<Harmony::DisplayAction>> *output) {
+loia::String engrave::score::harmony_display_name(const Harmony &harmony, Key source_key,
+                                                  loia::Vec<loia::Vec<Harmony::DisplayAction>> *output) {
     using DisplayAction = Harmony::DisplayAction;
     const auto chords = harmony.chords();
     loia::Vec<loia::Vec<DisplayAction>> groups;
@@ -193,7 +193,7 @@ loia::String mu::engraving::harmony_display_name(const Harmony &harmony, Key sou
                 name += action.command.as<RenderActionParen>().direction() == DirectionH::LEFT ? "(" : ")";
         }
     }
-    muse::text_ops::replace_in_place(name, "\uE87C", "/");
+    engrave::base::text_ops::replace_in_place(name, "\uE87C", "/");
     if (output) *output = loia::move(groups);
     return name;
 }

@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void EditPart::remove_parts(Score *score, const loia::Vec<Part *> &parts) {
     if (!score || parts.empty()) {

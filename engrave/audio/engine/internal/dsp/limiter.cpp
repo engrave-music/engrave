@@ -26,8 +26,8 @@ import :dsp;
 import loia;
 import muse.global;
 
-using namespace muse::audio;
-using namespace muse::audio::dsp;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::dsp;
 
 static constexpr volume_db_t threshold = volume_dbfs_t::make(0.f);
 
@@ -63,7 +63,7 @@ volume_db_t Limiter::compute_gain(const volume_db_t &logarithm_sample) const {
 }
 
 void Limiter::process(const float &linear_rms, float *buffer, const audioch_t &audio_channels_count, const samples_t samples_per_channel) {
-    volume_db_t rms_db = muse::linear_to_db(linear_rms);
+    volume_db_t rms_db = engrave::base::linear_to_db(linear_rms);
 
     if (rms_db <= filter_config_.minimum_operable_level()) {
         return;
@@ -80,7 +80,7 @@ void Limiter::process(const float &linear_rms, float *buffer, const audioch_t &a
     float make_up_gain = smoothed_gain + filter_config_.make_up_gain();
 
     // total linear gain
-    float total_linear_gain = muse::db_to_linear(make_up_gain);
+    float total_linear_gain = engrave::base::db_to_linear(make_up_gain);
 
     // apply linear gain
     for (audioch_t audio_ch_num = 0; audio_ch_num < audio_channels_count; ++audio_ch_num) {

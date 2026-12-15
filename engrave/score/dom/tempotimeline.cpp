@@ -35,7 +35,7 @@ import :infra_rhythm;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static constexpr loia::i64 min_tempo_resample_steps = 8;
 static constexpr loia::i64 max_tempo_resample_steps = 100'000;
@@ -85,8 +85,8 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
         }
 
         const loia::Optional<AutomationPoint::Ease> point_ease = ease(it->second);
-        const real_t arrival_norm = muse::mpe::resolve_in_value(it->second.value, loia::nullopt);
-        const bool is_flat = (!point_ease || point_ease->is_none()) && muse::real_is_equal(arrival_norm.raw(), current_norm.raw());
+        const real_t arrival_norm = engrave::base::mpe::resolve_in_value(it->second.value, loia::nullopt);
+        const bool is_flat = (!point_ease || point_ease->is_none()) && engrave::base::real_is_equal(arrival_norm.raw(), current_norm.raw());
         if (is_flat) {
             anchor_u_tick = it->first;
             anchor_norm = it->second.value.out_value;
@@ -109,8 +109,8 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
                 continue; // rounding produced the same tick as the previous step in this ramp
             }
 
-            const muse::real_t t = muse::real_t(s) / muse::real_t(steps);
-            const real_t normalized = muse::mpe::evaluate_at(it->second.value, anchor_norm, t);
+            const engrave::base::real_t t = engrave::base::real_t(s) / engrave::base::real_t(steps);
+            const real_t normalized = engrave::base::mpe::evaluate_at(it->second.value, anchor_norm, t);
             const BeatsPerSecond bps = denormalize_tempo(normalized);
             resampled.emplace_back(utick, bps.val);
         }

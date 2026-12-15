@@ -29,7 +29,7 @@ import engrave.test_json;
 import engrave.test_score;
 
 namespace {
-using Json = music::Json;
+using Json = engrave::runtime::Json;
 
 constexpr loia::usize k_max_score_bytes = 8 * 1024 * 1024;
 
@@ -143,8 +143,8 @@ loia::u64 peak_working_set_bytes() {
 
 double seconds_since(loia::TimePoint start) { return (loia::SteadyClock::now() - start).as_s_f64(); }
 
-Json track_json(const music::ScoreAudioTrackInfo &track) {
-    return music::sorted_json_obj({
+Json track_json(const engrave::runtime::ScoreAudioTrackInfo &track) {
+    return engrave::runtime::sorted_json_obj({
         {"partId", track.part_id},
         {"instrumentId", track.instrument_id},
         {"partName", track.part_name},
@@ -154,7 +154,7 @@ Json track_json(const music::ScoreAudioTrackInfo &track) {
     });
 }
 
-loia::JsonObject midi_event_json(const muse::midi::Event &event) {
+loia::JsonObject midi_event_json(const engrave::base::midi::Event &event) {
     loia::JsonObject json = loia::JsonObject::sorted();
     json.set("opcode", event.opcode_string());
     if (!event.is_channel_voice()) {
@@ -163,17 +163,17 @@ loia::JsonObject midi_event_json(const muse::midi::Event &event) {
 
     json.set("channel", static_cast<int>(event.channel()));
     switch (event.opcode()) {
-        case muse::midi::Event::Opcode::NOTE_ON:
-        case muse::midi::Event::Opcode::NOTE_OFF:
+        case engrave::base::midi::Event::Opcode::NOTE_ON:
+        case engrave::base::midi::Event::Opcode::NOTE_OFF:
             json.set("note", static_cast<int>(event.note()));
             json.set("velocity", static_cast<int>(event.velocity7()));
             break;
-        case muse::midi::Event::Opcode::CONTROL_CHANGE:
+        case engrave::base::midi::Event::Opcode::CONTROL_CHANGE:
             json.set("index", static_cast<int>(event.index()));
             json.set("data", static_cast<int>(event.data7()));
             break;
-        case muse::midi::Event::Opcode::PITCH_BEND: json.set("pitchBend", static_cast<int>(event.pitch_bend14())); break;
-        case muse::midi::Event::Opcode::PROGRAM_CHANGE: json.set("program", static_cast<int>(event.program())); break;
+        case engrave::base::midi::Event::Opcode::PITCH_BEND: json.set("pitchBend", static_cast<int>(event.pitch_bend14())); break;
+        case engrave::base::midi::Event::Opcode::PROGRAM_CHANGE: json.set("program", static_cast<int>(event.program())); break;
         default: break;
     }
 
@@ -231,7 +231,7 @@ int main(int argc, char **argv) {
         out.set("error", message);
         out.set("peakWorkingSetBytes", peak_working_set_bytes());
         out.set("peakWorkingSetMiB", peak_working_set_bytes() / (1024.0 * 1024.0));
-        loia::println("{}", music::dump_json(Json(loia::move(out)), 2));
+        loia::println("{}", engrave::runtime::dump_json(Json(loia::move(out)), 2));
         return 1;
     };
 
@@ -257,21 +257,21 @@ int main(int argc, char **argv) {
     out.set("scoreFormat", score_format);
 
     auto runtime_start = loia::SteadyClock::now();
-    auto context_res = music::EngineContext::create(assets);
+    auto context_res = engrave::runtime::EngineContext::create(assets);
     if (!context_res) return report_failure(context_res.error().message);
-    music::EngineContext &context = **context_res;
-    auto score = music::load_native_score(context, score_bytes, score_format);
+    engrave::runtime::EngineContext &context = **context_res;
+    auto score = engrave::runtime::load_native_score(context, score_bytes, score_format);
     if (!score) return report_failure(score.error().message);
-    mu::engraving::MasterScore *master = score->get();
+    engrave::score::MasterScore *master = score->get();
     out.set("loadSeconds", seconds_since(runtime_start));
 
     auto engine_start = loia::SteadyClock::now();
-    const auto engine_ready = music::initialize_engine_audio(context.audio(), soundfont);
+    const auto engine_ready = engrave::runtime::initialize_engine_audio(context.audio(), soundfont);
     out.set("engineSeconds", seconds_since(engine_start));
     loia::JsonObject soundfont_json = loia::JsonObject::sorted();
     soundfont_json.set("path", soundfont);
-    soundfont_json.set("resourceId", music::engine_soundfont_resource_id(context.audio()));
-    soundfont_json.set("uri", music::engine_soundfont_uri(context.audio()));
+    soundfont_json.set("resourceId", engrave::runtime::engine_soundfont_resource_id(context.audio()));
+    soundfont_json.set("uri", engrave::runtime::engine_soundfont_uri(context.audio()));
     soundfont_json.set("uriRoundTrip", false);
     if (!engine_ready) {
         out.set("soundfont", loia::move(soundfont_json));
@@ -281,7 +281,8 @@ int main(int argc, char **argv) {
     {
         // Windows drive letters and non-ASCII names must survive
         // soundfont_uri_from_local_file()/soundfont_uri_to_local_file().
-        const loia::String round_tripped = muse::audio::synth::soundfont_uri_to_local_file(music::engine_soundfont_uri(context.audio()));
+        const loia::String round_tripped =
+            engrave::base::audio::synth::soundfont_uri_to_local_file(engrave::runtime::engine_soundfont_uri(context.audio()));
         const auto expected = engrave::fs::absolute(soundfont);
         soundfont_json.set("uriRoundTrip", expected.has_value() && engrave::fs::path_equal(engrave::fs::lexically_normal(round_tripped),
                                                                                            engrave::fs::lexically_normal(*expected)));
@@ -291,14 +292,14 @@ int main(int argc, char **argv) {
     if (excerpt_id_value >= 0) {
         // One excerpt per visible part when the file has none; existing
         // excerpts are left untouched.
-        if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
+        if (auto res = engrave::runtime::generate_score_excerpts(master); !res.has_value()) {
             return report_failure(res.error().message);
         }
     }
     out.set("excerptCount", master->excerpts().size());
-    const auto tracks_res = music::engine_audio_tracks(master, excerpt_id_value);
+    const auto tracks_res = engrave::runtime::engine_audio_tracks(master, excerpt_id_value);
     if (!tracks_res) return report_failure(tracks_res.error().message);
-    const loia::Vec<music::ScoreAudioTrackInfo> &tracks = *tracks_res;
+    const loia::Vec<engrave::runtime::ScoreAudioTrackInfo> &tracks = *tracks_res;
     out.set("trackCount", tracks.size());
 
     const auto parsed_audio_format = parse_audio_format(audio_format);
@@ -306,7 +307,7 @@ int main(int argc, char **argv) {
     engrave::AudioOptions options;
     options.format = *parsed_audio_format;
     options.use_repeats = use_repeats_value;
-    loia::Vec<music::ResolvedTrackMix> track_mixes(tracks.size());
+    loia::Vec<engrave::runtime::ResolvedTrackMix> track_mixes(tracks.size());
     for (const int mute_part : mute_parts) {
         if (mute_part < 0 || static_cast<loia::usize>(mute_part) >= master->parts().size()) {
             return report_failure("--mute-part index is out of range");
@@ -324,21 +325,21 @@ int main(int argc, char **argv) {
     if (capture_midi) {
         constexpr loia::usize k_max_midi_events = 1000000;
         midi_events.reserve(4096);
-        music::set_engine_audio_midi_event_hook(context.audio(),
-                                                [&midi_event_count, &midi_events](const muse::midi::Event &event, loia::u64 frame) {
-                                                    ++midi_event_count;
-                                                    if (midi_events.size() < k_max_midi_events) {
-                                                        loia::JsonObject json = midi_event_json(event);
-                                                        json.set("frame", frame);
-                                                        midi_events.push_back(loia::move(json));
-                                                    }
-                                                });
+        engrave::runtime::set_engine_audio_midi_event_hook(
+            context.audio(), [&midi_event_count, &midi_events](const engrave::base::midi::Event &event, loia::u64 frame) {
+                ++midi_event_count;
+                if (midi_events.size() < k_max_midi_events) {
+                    loia::JsonObject json = midi_event_json(event);
+                    json.set("frame", frame);
+                    midi_events.push_back(loia::move(json));
+                }
+            });
     }
     double play_time_secs = 0.0;
-    const auto result = music::export_score_audio(context.audio(), master, output_path_value, options, track_mixes.as_span(),
-                                                  excerpt_id_value, {}, {.remove_on_encoder_failure = false}, &play_time_secs);
+    const auto result = engrave::runtime::export_score_audio(context.audio(), master, output_path_value, options, track_mixes.as_span(),
+                                                             excerpt_id_value, {}, {.remove_on_encoder_failure = false}, &play_time_secs);
     if (capture_midi) {
-        music::set_engine_audio_midi_event_hook(context.audio(), nullptr);
+        engrave::runtime::set_engine_audio_midi_event_hook(context.audio(), nullptr);
     }
     out.set("exportSeconds", seconds_since(export_start));
 
@@ -350,7 +351,7 @@ int main(int argc, char **argv) {
     out.set("ok", result.has_value());
     out.set("error", result ? loia::String{} : result.error().message);
     loia::JsonArray tracks_json;
-    for (const music::ScoreAudioTrackInfo &track : tracks) {
+    for (const engrave::runtime::ScoreAudioTrackInfo &track : tracks) {
         tracks_json.push_back(track_json(track));
     }
     out.set("tracks", loia::move(tracks_json));
@@ -363,6 +364,6 @@ int main(int argc, char **argv) {
     out.set("peakWorkingSetMiB", peak_working_set_bytes() / (1024.0 * 1024.0));
 
     const Json out_json(loia::move(out));
-    loia::println("{}", music::dump_json(out_json, 2));
-    return music::json_as<bool>(out_json["ok"]) ? 0 : 1;
+    loia::println("{}", engrave::runtime::dump_json(out_json, 2));
+    return engrave::runtime::json_as<bool>(out_json["ok"]) ? 0 : 1;
 }

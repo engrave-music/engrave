@@ -27,21 +27,21 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 // XML tags are explicit so identifier renames cannot change the file format.
 
 //! Keep in sync with Sid in styledef.h
 const loia::Array<StyleDef::StyleValue, loia::usize(Sid::STYLES)> StyleDef::style_values{{
-    {Sid::PAGE_WIDTH, "pageWidth", 210.0 / ::mu::engraving::inch},
-    {Sid::PAGE_HEIGHT, "pageHeight", 297.0 / ::mu::engraving::inch}, // A4
-    {Sid::PAGE_PRINTABLE_WIDTH, "pagePrintableWidth", 180.0 / ::mu::engraving::inch},
-    {Sid::PAGE_EVEN_LEFT_MARGIN, "pageEvenLeftMargin", 15.0 / ::mu::engraving::inch},
-    {Sid::PAGE_ODD_LEFT_MARGIN, "pageOddLeftMargin", 15.0 / ::mu::engraving::inch},
-    {Sid::PAGE_EVEN_TOP_MARGIN, "pageEvenTopMargin", 15.0 / ::mu::engraving::inch},
-    {Sid::PAGE_EVEN_BOTTOM_MARGIN, "pageEvenBottomMargin", 15.0 / ::mu::engraving::inch},
-    {Sid::PAGE_ODD_TOP_MARGIN, "pageOddTopMargin", 15.0 / ::mu::engraving::inch},
-    {Sid::PAGE_ODD_BOTTOM_MARGIN, "pageOddBottomMargin", 15.0 / ::mu::engraving::inch},
+    {Sid::PAGE_WIDTH, "pageWidth", 210.0 / ::engrave::score::inch},
+    {Sid::PAGE_HEIGHT, "pageHeight", 297.0 / ::engrave::score::inch}, // A4
+    {Sid::PAGE_PRINTABLE_WIDTH, "pagePrintableWidth", 180.0 / ::engrave::score::inch},
+    {Sid::PAGE_EVEN_LEFT_MARGIN, "pageEvenLeftMargin", 15.0 / ::engrave::score::inch},
+    {Sid::PAGE_ODD_LEFT_MARGIN, "pageOddLeftMargin", 15.0 / ::engrave::score::inch},
+    {Sid::PAGE_EVEN_TOP_MARGIN, "pageEvenTopMargin", 15.0 / ::engrave::score::inch},
+    {Sid::PAGE_EVEN_BOTTOM_MARGIN, "pageEvenBottomMargin", 15.0 / ::engrave::score::inch},
+    {Sid::PAGE_ODD_TOP_MARGIN, "pageOddTopMargin", 15.0 / ::engrave::score::inch},
+    {Sid::PAGE_ODD_BOTTOM_MARGIN, "pageOddBottomMargin", 15.0 / ::engrave::score::inch},
     {Sid::PAGE_TWOSIDED, "pageTwosided", true},
 
     {Sid::STAFF_UPPER_BORDER, "staffUpperBorder", 7.0_sp},
@@ -798,7 +798,7 @@ const loia::Array<StyleDef::StyleValue, loia::usize(Sid::STYLES)> StyleDef::styl
     {Sid::MIN_VERTICAL_DISTANCE, "minVerticalDistance", 0.5_sp},
     {Sid::SKYLINE_MIN_HORIZONTAL_CLEARANCE, "skylineMinHorizontalClearance", 0.25_sp},
     {Sid::ORNAMENT_STYLE, "ornamentStyle", int(OrnamentStyle::DEFAULT)},
-    {Sid::SPATIUM, "spatium", 1.75 /*mm*/ * ::mu::engraving::dpmm},
+    {Sid::SPATIUM, "spatium", 1.75 /*mm*/ * ::engrave::score::dpmm},
 
     {Sid::AUTOPLACE_HAIRPIN_DYNAMICS_DISTANCE, "autoplaceHairpinDynamicsDistance", 0.5_sp},
 
@@ -2285,13 +2285,13 @@ const loia::Array<StyleDef::StyleValue, loia::usize(Sid::STYLES)> StyleDef::styl
 
 #undef styleDef
 
-namespace mu::engraving {
+namespace engrave::score {
 double StyleDef::default_smufl_point_size() {
     const double default_spatium =
-        ::mu::engraving::StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double();
-    const double default_spatium_in_point_units = default_spatium / mu::engraving::dpi * mu::engraving::ppi;
+        ::engrave::score::StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double();
+    const double default_spatium_in_point_units = default_spatium / engrave::score::dpi * engrave::score::ppi;
     const double default_smufl_point_size = 4 * default_spatium_in_point_units; // By Smufl spec the spatium is 1/4 of the em
 
     return default_smufl_point_size;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

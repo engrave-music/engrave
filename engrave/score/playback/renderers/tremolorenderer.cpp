@@ -35,9 +35,9 @@ import :renderers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static bool contain_equal_tremolo(const Chord *c1, const Chord *c2) {
     if (c1->tremolo_single_chord() && c2->tremolo_single_chord()) {
@@ -239,7 +239,7 @@ void TremoloRenderer::build_and_append_events(const Chord *chord, const Articula
         NoteArticulationsParser::build_note_articulation_map(note, ctx, note_ctx.articulations);
 
         const TimestampAndDuration &tremolo_tn_d = tremolo_time_and_duration(note, ctx, tremolo_cache);
-        muse::mpe::ArticulationAppliedData &articulation_data = note_ctx.articulations.at(type);
+        engrave::base::mpe::ArticulationAppliedData &articulation_data = note_ctx.articulations.at(type);
         articulation_data.meta.timestamp = tremolo_tn_d.timestamp;
         articulation_data.meta.overall_duration = tremolo_tn_d.duration;
 

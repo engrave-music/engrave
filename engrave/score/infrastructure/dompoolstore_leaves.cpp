@@ -25,7 +25,7 @@ import :parts;
 import :page_layout;
 import :score;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 template <typename T>
 T *resolve_dom_leaf(const Score *score, DomId id) noexcept {
@@ -133,4 +133,4 @@ template Vibrato *resolve_dom_leaf<Vibrato>(const Score *, DomId) noexcept;
 template Volta *resolve_dom_leaf<Volta>(const Score *, DomId) noexcept;
 template WhammyBar *resolve_dom_leaf<WhammyBar>(const Score *, DomId) noexcept;
 
-} // namespace mu::engraving
+} // namespace engrave::score

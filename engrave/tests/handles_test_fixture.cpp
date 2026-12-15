@@ -78,7 +78,7 @@ loia::String detail(const EngravingObject &object) {
 Note *first_note(Score &score) {
     Note *found = nullptr;
     score.scan_elements([&found](EngravingItem *item) {
-        if (!found && item->is_note()) found = mu::engraving::to_note(item);
+        if (!found && item->is_note()) found = engrave::score::to_note(item);
     });
     return found;
 }
@@ -86,20 +86,20 @@ Note *first_note(Score &score) {
 Segment *first_segment(Score &score, SegmentType kind) {
     for (MeasureBase *mb = score.first(); mb; mb = mb->next()) {
         if (!mb->is_measure()) continue;
-        if (mu::engraving::to_measure(mb)->is_mm_rest()) continue;
-        if (Segment *segment = mu::engraving::to_measure(mb)->first(kind)) return segment;
+        if (engrave::score::to_measure(mb)->is_mm_rest()) continue;
+        if (Segment *segment = engrave::score::to_measure(mb)->first(kind)) return segment;
     }
     return nullptr;
 }
 
-mu::engraving::ChordRest *first_chord_rest(Score &score) {
+engrave::score::ChordRest *first_chord_rest(Score &score) {
     for (MeasureBase *mb = score.first(); mb; mb = mb->next()) {
         if (!mb->is_measure()) continue;
-        if (mu::engraving::to_measure(mb)->is_mm_rest()) continue;
-        for (Segment *segment = mu::engraving::to_measure(mb)->first(SegmentType::CHORD_REST); segment; segment = segment->next()) {
-            for (mu::engraving::track_idx_t track = 0; track < score.nstaves() * mu::engraving::voices; ++track) {
+        if (engrave::score::to_measure(mb)->is_mm_rest()) continue;
+        for (Segment *segment = engrave::score::to_measure(mb)->first(SegmentType::CHORD_REST); segment; segment = segment->next()) {
+            for (engrave::score::track_idx_t track = 0; track < score.nstaves() * engrave::score::voices; ++track) {
                 EngravingItem *element = segment->element(track);
-                if (element && element->is_chord_rest()) return mu::engraving::to_chord_rest(element);
+                if (element && element->is_chord_rest()) return engrave::score::to_chord_rest(element);
             }
         }
     }
@@ -135,9 +135,9 @@ loia::String export_mscz(engrave::Document &document) {
 loia::BTreeMap<loia::String, loia::String> unzip_entries(loia::StrView zip_bytes) {
     loia::BTreeMap<loia::String, loia::String> entries;
     auto bytes = loia::Vec<loia::u8>::from_span(as_bytes(zip_bytes));
-    muse::io::Buffer buffer(&bytes);
-    if (!buffer.open(muse::io::IODevice::READ_ONLY)) return entries;
-    muse::ZipReader zip(&buffer);
+    engrave::base::io::Buffer buffer(&bytes);
+    if (!buffer.open(engrave::base::io::IODevice::READ_ONLY)) return entries;
+    engrave::base::ZipReader zip(&buffer);
     if (zip.has_error()) return entries;
     for (const auto &info : zip.file_info_list()) {
         if (!info.is_file) continue;
@@ -150,10 +150,10 @@ loia::BTreeMap<loia::String, loia::String> unzip_entries(loia::StrView zip_bytes
 /// The engine's own MSCX of the score (or of one of its excerpts). The version it
 /// carries is the current one, so the reader that repairs ids is the one under test.
 loia::String export_mscx(engrave::Document &document, int excerpt_id) {
-    music::ScoreWriteOptions options;
+    engrave::runtime::ScoreWriteOptions options;
     options.excerpt_id = excerpt_id;
-    auto exported = music::export_native_score(engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document),
-                                               engrave::Format::MSCX, options);
+    auto exported = engrave::runtime::export_native_score(engrave::DocAccess::context(document),
+                                                          *engrave::DocAccess::master_score(document), engrave::Format::MSCX, options);
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
@@ -189,19 +189,22 @@ bool written_by_engine(loia::StrView path) {
 // Translate the historical composition input, including its part/instrument metadata.
 loia::String composition_input() {
     const loia::String raw = read_text(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/created.json"));
-    const auto score = music::parse_json(raw);
+    const auto score = engrave::runtime::parse_json(raw);
     if (!score) loia::panic("invalid created.json");
-    const auto escaped = [](const music::Json &value) { return muse::text_ops::xml_escape(music::json_as<loia::String>(value)); };
-    const auto parts = music::json_at(*score, "parts").elements();
-    loia::String xml =
-        "<score-partwise version=\"4.0\"><work><work-title>" + escaped(music::json_at(*score, "title")) + "</work-title></work><part-list>";
+    const auto escaped = [](const engrave::runtime::Json &value) {
+        return engrave::base::text_ops::xml_escape(engrave::runtime::json_as<loia::String>(value));
+    };
+    const auto parts = engrave::runtime::json_at(*score, "parts").elements();
+    loia::String xml = "<score-partwise version=\"4.0\"><work><work-title>" + escaped(engrave::runtime::json_at(*score, "title")) +
+                       "</work-title></work><part-list>";
     for (loia::usize i = 0; i < parts.size(); ++i) {
         const auto id = loia::format("P{}", i + 1);
-        const auto name = escaped(music::json_at(parts[i], "name"));
+        const auto name = escaped(engrave::runtime::json_at(parts[i], "name"));
         xml += loia::format("<score-part id=\"{}\"><part-name>{}</part-name><score-instrument id=\"{}-I1\">"
                             "<instrument-name>{}</instrument-name></score-instrument><midi-instrument id=\"{}-I1\">"
                             "<midi-channel>{}</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
-                            id, name, id, name, id, i < 9 ? i + 1 : i + 2, music::json_as<int>(music::json_at(parts[i], "midiProgram")));
+                            id, name, id, name, id, i < 9 ? i + 1 : i + 2,
+                            engrave::runtime::json_as<int>(engrave::runtime::json_at(parts[i], "midiProgram")));
     }
     xml += "</part-list>";
     const loia::Pair<int, loia::StrView> type_entries[] = {
@@ -211,27 +214,27 @@ loia::String composition_input() {
     for (loia::usize i = 0; i < parts.size(); ++i) {
         xml += loia::format("<part id=\"P{}\">", i + 1);
         int number = 0;
-        for (const auto &measure : music::json_at(parts[i], "measures").elements()) {
+        for (const auto &measure : engrave::runtime::json_at(parts[i], "measures").elements()) {
             xml += loia::format("<measure number=\"{}\">", ++number);
             if (number == 1) {
                 xml += "<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
                        "<clef><sign>G</sign><line>2</line></clef></attributes>";
                 if (i == 0) {
-                    const int tempo = music::json_as<int>(music::json_at(*score, "tempo"));
+                    const int tempo = engrave::runtime::json_as<int>(engrave::runtime::json_at(*score, "tempo"));
                     xml += loia::format("<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{}"
                                         "</per-minute></metronome></direction-type><sound tempo=\"{}\"/></direction>",
                                         tempo, tempo);
                 }
             }
-            for (const auto &note : music::json_at(measure, "notes").elements()) {
-                const auto pitches = music::json_at(note, "pitches").elements();
-                const int ticks = music::json_as<int>(music::json_at(note, "ticks"));
+            for (const auto &note : engrave::runtime::json_at(measure, "notes").elements()) {
+                const auto pitches = engrave::runtime::json_at(note, "pitches").elements();
+                const int ticks = engrave::runtime::json_as<int>(engrave::runtime::json_at(note, "ticks"));
                 for (loia::usize n = 0; n < loia::max(loia::usize{1}, pitches.size()); ++n) {
                     xml += n ? "<note><chord/>" : "<note>";
                     if (pitches.empty())
                         xml += "<rest/>";
                     else {
-                        const int pitch = music::json_as<int>(pitches[n]);
+                        const int pitch = engrave::runtime::json_as<int>(pitches[n]);
                         xml += loia::format("<pitch><step>{}</step>{}<octave>{}</octave></pitch>", steps[pitch % 12],
                                             pitch % 12 == 1 || pitch % 12 == 3 || pitch % 12 == 6 || pitch % 12 == 8 || pitch % 12 == 10 ?
                                                 "<alter>1</alter>" :
@@ -292,11 +295,11 @@ loia::BTreeMap<loia::String, loia::String> native_captures(engrave::Document &do
 }
 
 loia::String source_native(Score &score) {
-    muse::io::Buffer buffer;
-    buffer.open(muse::io::IODevice::WRITE_ONLY);
-    mu::engraving::rw::WriteInOutData inout(&score);
+    engrave::base::io::Buffer buffer;
+    buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
+    engrave::score::rw::WriteInOutData inout(&score);
     inout.ctx.set_inline_style(true);
-    CHECK(mu::engraving::write::Writer().write_score(&score, &buffer, &inout));
+    CHECK(engrave::score::write::Writer().write_score(&score, &buffer, &inout));
     return loia::String(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
 }
 
@@ -311,11 +314,11 @@ loia::String payload(const EngravingObject &object) {
         return loia::format("ticks={}", static_cast<const Measure &>(object).ticks().ticks());
     }
     if (object.is_chord_rest()) {
-        const auto &element = static_cast<const mu::engraving::ChordRest &>(object);
+        const auto &element = static_cast<const engrave::score::ChordRest &>(object);
         return loia::format("ticks={}", element.duration_type().ticks().ticks());
     }
     if (object.is_text_base()) {
-        return "text=" + static_cast<const mu::engraving::TextBase &>(object).plain_text();
+        return "text=" + static_cast<const engrave::score::TextBase &>(object).plain_text();
     }
     return {};
 }
@@ -522,7 +525,7 @@ loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSe
     {
         const auto found = engrave::resolve(master_of(doc), *first);
         if (found && found->object && found->object->is_chord()) {
-            const auto &notes = mu::engraving::to_chord(found->object)->notes();
+            const auto &notes = engrave::score::to_chord(found->object)->notes();
             if (!notes.empty()) note = engrave::from_engine(notes.front()->eid());
         }
     }
@@ -556,7 +559,7 @@ void expect_first_ids(engrave::Document &document) {
     int exposed = 0;
     for (EngravingObject *object : engrave::document_objects(master)) {
         if (!engrave::takes_id(*object)) continue;
-        const mu::engraving::EID eid = object->eid();
+        const engrave::score::EID eid = object->eid();
         REQUIRE(eid.is_valid(), "{} has no id", object_name(*object));
         // The public text form is the engine's, byte for byte.
         CHECK(engrave::to_string(engrave::from_engine(eid)) == eid.to_string());
@@ -576,7 +579,7 @@ CraftedInput crafted_input() {
         auto document = open_path(path);
         if (!document) continue;
         MasterScore &master = master_of(**document);
-        if (master.excerpts().empty()) loia::ignore = music::generate_score_excerpts(&master);
+        if (master.excerpts().empty()) loia::ignore = engrave::runtime::generate_score_excerpts(&master);
         engrave::assign_missing_ids(master);
         loia::String written = export_mscx(**document);
         if (!written.contains("version=\"5.00\"")) continue;

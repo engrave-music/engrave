@@ -25,25 +25,25 @@ module engrave.engraving.types.units;
 import loia;
 import muse.global;
 
-namespace mu::engraving {
-loia::String Fraction::to_string() const { return muse::text_ops::arg("%1/%2", numerator_, denominator_); }
+namespace engrave::score {
+loia::String Fraction::to_string() const { return engrave::base::text_ops::arg("%1/%2", numerator_, denominator_); }
 
 Fraction Fraction::from_string(loia::StrView str, bool *ok) {
     const auto i = str.find('/');
     if (!i) {
-        return Fraction(muse::text_ops::to_int(str, ok), 1);
+        return Fraction(engrave::base::text_ops::to_int(str, ok), 1);
     }
 
-    int numerator = muse::text_ops::to_int(muse::text_ops::left(str, *i), ok);
+    int numerator = engrave::base::text_ops::to_int(engrave::base::text_ops::left(str, *i), ok);
     if (ok && !*ok) {
         return Fraction();
     }
 
-    int denominator = muse::text_ops::to_int(muse::text_ops::mid(str, *i + 1), ok);
+    int denominator = engrave::base::text_ops::to_int(engrave::base::text_ops::mid(str, *i + 1), ok);
     if (ok && !*ok) {
         return Fraction();
     }
 
     return Fraction(numerator, denominator);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -78,10 +78,10 @@ int main(int argc, char **argv) {
     expect(bool(opened), "Cannot create public document for asset tests");
     auto document = loia::move(*opened);
     auto &context = engrave::DocAccess::context(*document);
-    music::RuntimeAssets &assets = context.assets();
-    muse::draw::FontEngine *engine = &assets.font_engine();
+    engrave::runtime::RuntimeAssets &assets = context.assets();
+    engrave::base::draw::FontEngine *engine = &assets.font_engine();
 
-    muse::draw::Font font(muse::draw::Font::FontFamily(family), muse::draw::Font::Type::TEXT);
+    engrave::base::draw::Font font(engrave::base::draw::Font::FontFamily(family), engrave::base::draw::Font::Type::TEXT);
     font.set_point_size_f(12);
     static constexpr char32_t sample_str[] = U"MMMWWWiii012345";
     const loia::Span<const char32_t> sample(sample_str, sizeof(sample_str) / sizeof(char32_t) - 1);
@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
     const bool bold_only_family = info.bold && !info.italic;
     double bold_advance = 0;
     if (bold_only_family) {
-        muse::draw::Font bold_font(font);
+        engrave::base::draw::Font bold_font(font);
         bold_font.set_bold(true);
         bold_advance = engine->horizontal_advance(bold_font, sample);
         expect(loia::abs(after - bold_advance) < 0.0001, "Regular lookup of a bold-only family did not use the registered face");
@@ -133,7 +133,7 @@ int main(int argc, char **argv) {
     loia::String sound_cached_path;
     if (argc == 5) {
         auto &audio = context.audio();
-        expect(!music::engine_audio_initialized(audio), "Audio started before selecting a SoundFont");
+        expect(!engrave::runtime::engine_audio_initialized(audio), "Audio started before selecting a SoundFont");
         const auto sound_bytes = read_bytes(argv[4]);
         const auto sound_input = engrave::fs::join(out, "mutable-input.sf2");
         expect(bool(engrave::fs::write_file_string(sound_input, sound_bytes)), "Cannot write SoundFont fixture");
@@ -141,7 +141,7 @@ int main(int argc, char **argv) {
         expect(bool(frozen) && frozen->path != sound_input && read_bytes(frozen->path) == sound_bytes, "SoundFont freeze failed");
         sound_cached_path = frozen->path;
         expect(bool(public_engine->set_soundfonts(loia::Vec<loia::String>::of(sound_input))), "Cannot select valid SoundFont");
-        expect(!music::engine_audio_initialized(audio), "Selecting a SoundFont started audio services");
+        expect(!engrave::runtime::engine_audio_initialized(audio), "Selecting a SoundFont started audio services");
         expect(bool(engrave::fs::write_file_string(sound_input, "invalid-soundfont")), "Cannot overwrite SoundFont fixture");
         expect(!assets.freeze_sound_font(sound_input) && read_bytes(sound_cached_path) == sound_bytes, "Invalid SoundFont altered copy");
         const auto bad_sel = public_engine->set_soundfonts(loia::Vec<loia::String>::of(sound_input));
@@ -165,7 +165,7 @@ int main(int argc, char **argv) {
     if (!sound_cached_path.empty()) expect(!engrave::fs::exists(sound_cached_path), "SoundFont cache survived runtime shutdown");
 
     { auto doomed = loia::move(public_engine); }
-    expect(muse::io::file_system() == nullptr, "Engine teardown left the file system bound");
+    expect(engrave::base::io::file_system() == nullptr, "Engine teardown left the file system bound");
 
     if (argc == 5) {
         namespace fs = engrave::fs;
@@ -254,9 +254,9 @@ int main(int argc, char **argv) {
         loia::ignore = fs::remove(large_sf);
     }
 
-    const music::Json result_json(loia::move(result));
-    expect(bool(engrave::fs::write_file_string(engrave::fs::join(out, "evidence.json"), music::dump_json(result_json, 2))),
+    const engrave::runtime::Json result_json(loia::move(result));
+    expect(bool(engrave::fs::write_file_string(engrave::fs::join(out, "evidence.json"), engrave::runtime::dump_json(result_json, 2))),
            "Cannot write evidence");
-    loia::println("{}", music::dump_json(result_json));
+    loia::println("{}", engrave::runtime::dump_json(result_json));
     return 0;
 }

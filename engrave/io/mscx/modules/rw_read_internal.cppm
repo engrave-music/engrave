@@ -8,7 +8,7 @@ import engrave.engraving.dom;
 import :xml;
 import :read;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 namespace rw {
 // Older native files store authored elements inside display MMRs. Restore source
@@ -72,7 +72,7 @@ void finish_child_read(EngravingItem &item, Context &ctx, bool final = true) {
     const auto *old = table.carrier(key);
     auto eid = item.eid();
     if (!eid.is_valid()) eid = old ? old->legacy_eid : item.master_score()->eid_register()->new_eid(false);
-    table.set_carrier({key, item.type(), eid, old ? old->track : muse::nidx});
+    table.set_carrier({key, item.type(), eid, old ? old->track : engrave::base::nidx});
     if (final) ctx.child_keys.erase(&item);
 }
 
@@ -81,7 +81,7 @@ struct AuthoredChildReadState {
     AuthoredChildKey key;
     ElementType type = ElementType::INVALID;
     EID eid = EID::invalid();
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     bool offset_is_spatium_dependent = true;
     bool on_staff = false;
     bool place_above = false;
@@ -176,4 +176,4 @@ struct StaffRead {
 };
 
 } // namespace read
-} // namespace mu::engraving
+} // namespace engrave::score

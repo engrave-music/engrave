@@ -24,9 +24,9 @@ module engrave.iex.guitarpro;
 
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 ImportedBendInfo BendInfoConverter::fill_bend_info(const Note *note, const PitchValues &pitch_values) {
     enum class PitchValuesDiff {
         NONE,
@@ -127,10 +127,10 @@ ImportedBendInfo BendInfoConverter::fill_bend_info(const Note *note, const Pitch
     }
 
     if (imported_info.segments.size() == 1 && imported_info.type == BendType::NORMAL_BEND &&
-        imported_info.segments.front().pitch_diff() == ::mu::iex::guitarpro::gp_pitch_per_quartertone) {
+        imported_info.segments.front().pitch_diff() == ::engrave::io::guitarpro::gp_pitch_per_quartertone) {
         imported_info.type = BendType::SLIGHT_BEND;
     }
 
     return imported_info;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

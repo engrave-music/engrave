@@ -33,14 +33,14 @@ import :read_internal;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::read;
+using namespace engrave::score;
+using namespace engrave::score::read;
 
 void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx, int staff_idx) {
     IF_ASSERT_FAILED(ctx.is_same_score(measure)) { return; }
 
     ctx.set_current_measure(measure);
-    int next_track = staff_idx * ::mu::engraving::voices;
+    int next_track = staff_idx * ::engrave::score::voices;
     ctx.set_track(next_track);
 
     for (int n = int(measure->mstaves().size()); n <= staff_idx; ++n) {
@@ -52,8 +52,8 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
         bool ok = true;
         measure->set_ticks(Fraction::from_string(e.attribute("len"), &ok));
         if (!ok || measure->ticks() < Fraction(1, 128)) {
-            e.raise_error(
-                muse::text_ops::arg("MSCX error at byte offset %1: invalid measure length: %2", e.byte_offset(), e.attribute("len")));
+            e.raise_error(engrave::base::text_ops::arg("MSCX error at byte offset %1: invalid measure length: %2", e.byte_offset(),
+                                                       e.attribute("len")));
             return;
         }
         irregular = true;
@@ -98,7 +98,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             if (!measure->mstaves()[staff_idx].vspacer_down()) {
                 Spacer *spacer = Factory::create_spacer(measure);
                 spacer->set_spacer_type(SpacerType::DOWN);
-                spacer->set_track(staff_idx * ::mu::engraving::voices);
+                spacer->set_track(staff_idx * ::engrave::score::voices);
                 measure->add(spacer);
             }
             measure->mstaves()[staff_idx].vspacer_down()->set_gap(Spatium(e.read_double()));
@@ -106,7 +106,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             if (!measure->mstaves()[staff_idx].vspacer_down()) {
                 Spacer *spacer = Factory::create_spacer(measure);
                 spacer->set_spacer_type(SpacerType::FIXED);
-                spacer->set_track(staff_idx * ::mu::engraving::voices);
+                spacer->set_track(staff_idx * ::engrave::score::voices);
                 measure->add(spacer);
             }
             measure->mstaves()[staff_idx].vspacer_down()->set_gap(Spatium(e.read_double()));
@@ -114,7 +114,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             if (!measure->mstaves()[staff_idx].vspacer_up()) {
                 Spacer *spacer = Factory::create_spacer(measure);
                 spacer->set_spacer_type(SpacerType::UP);
-                spacer->set_track(staff_idx * ::mu::engraving::voices);
+                spacer->set_track(staff_idx * ::engrave::score::voices);
                 measure->add(spacer);
             }
             measure->mstaves()[staff_idx].vspacer_up()->set_gap(Spatium(e.read_double()));

@@ -36,7 +36,7 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi { namespace MChord {
+namespace engrave::io::midi { namespace MChord {
 bool is_grand_staff_program(GM1Program program) {
     static constexpr loia::Array grand_staff_programs = {
         GM1Program::ACOUSTIC_GRAND_PIANO,
@@ -100,7 +100,7 @@ bool is_grand_staff_program(GM1Program program) {
         GM1Program::F_X8_SCI_FI,
     };
 
-    return muse::contains(grand_staff_programs, program);
+    return engrave::base::contains(grand_staff_programs, program);
 }
 
 MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
@@ -133,7 +133,7 @@ MidiEventId find_end_chord_in_range(const MidiTimeline<MidiChord> &chords, const
 }
 
 const ReducedFraction &min_allowed_duration() {
-    const static auto min_duration = ReducedFraction::from_ticks(engraving::Constants::division) / 32;
+    const static auto min_duration = ReducedFraction::from_ticks(engrave::score::Constants::division) / 32;
     return min_duration;
 }
 
@@ -627,7 +627,7 @@ loia::Vec<MidiEventId> find_chords_for_time_range(int voice, const ReducedFracti
 }
 
 void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &last_tick,
-                     const engraving::TimeSigMap *sigmap) {
+                     const engrave::score::TimeSigMap *sigmap) {
     if (chords.empty()) {
         return;
     }
@@ -660,4 +660,4 @@ void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &bas
     LOIA_DEBUG_ASSERT(are_bar_indexes_successive(chords));
 #endif
 }
-}} // namespace mu::iex::midi::MChord
+}} // namespace engrave::io::midi::MChord

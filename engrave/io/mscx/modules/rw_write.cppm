@@ -8,9 +8,9 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :xml;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Audio;
-} // namespace mu::engraving
+} // namespace engrave::score
 
 export extern "C++" {
 
@@ -22,7 +22,7 @@ export extern "C++" {
     inline void set_warning_identity_test_fault(ExportWarning warning) { warning_identity_test_fault() = loia::move(warning); }
     } // namespace engrave::write470
 
-    namespace mu::engraving::write {
+    namespace engrave::score::write {
     struct Write470Features {
         bool lyrics = false, slurs = false, ties = false, dynamics = false, dashed_bars = false;
         bool grand_staff = false, vocal_staves = false, names = false, force_names = false, jianpu = false;
@@ -90,8 +90,8 @@ export extern "C++" {
     struct WriteRange {
         MeasureBase *start_measure = nullptr;
         MeasureBase *end_measure = nullptr;
-        staff_idx_t start_staff_idx = muse::nidx;
-        staff_idx_t end_staff_idx = muse::nidx;
+        staff_idx_t start_staff_idx = engrave::base::nidx;
+        staff_idx_t end_staff_idx = engrave::base::nidx;
 
         inline bool operator==(const WriteRange &r) const noexcept {
             return start_measure == r.start_measure && end_measure == r.end_measure && start_staff_idx == r.start_staff_idx &&
@@ -177,7 +177,7 @@ export extern "C++" {
 
         Fraction cur_tick_value{0, 1}; // used to optimize output
         Fraction tick_diff_value{0, 1};
-        track_idx_t cur_track_value = muse::nidx;
+        track_idx_t cur_track_value = engrave::base::nidx;
         int track_diff_value{0}; // saved track is curTrack-trackDiff
 
         bool clipboardmode_value{false}; // used to modify write() behaviour
@@ -190,17 +190,17 @@ export extern "C++" {
 
         loia::Optional<WriteRange> range_value;
     };
-    } // namespace mu::engraving::write
+    } // namespace engrave::score::write
 
-    namespace mu::engraving::rw {
+    namespace engrave::score::rw {
     struct WriteInOutData {
         write::WriteContext ctx;
 
         inline WriteInOutData(const Score *s) : ctx(s) {}
     };
-    } // namespace mu::engraving::rw
+    } // namespace engrave::score::rw
 
-    namespace mu::engraving::write {
+    namespace engrave::score::write {
     struct Writer {
         using Supported = loia::Variant<loia::Monostate>;
 
@@ -223,8 +223,8 @@ export extern "C++" {
 
         Writer();
 
-        bool write_score(Score *score, muse::io::IODevice *device, rw::WriteInOutData *out = nullptr);
-        bool write_score_470(Score *score, muse::io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
+        bool write_score(Score *score, engrave::base::io::IODevice *device, rw::WriteInOutData *out = nullptr);
+        bool write_score_470(Score *score, engrave::base::io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
                              const rw::WriteInOutData *inout = nullptr);
 
         static void write(Score *score, XmlWriter &xml, WriteContext &ctx);
@@ -233,16 +233,16 @@ export extern "C++" {
         static void write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_chord_list);
         void do_write_item(const EngravingItem *item, XmlWriter &xml);
     };
-    } // namespace mu::engraving::write
+    } // namespace engrave::score::write
 } // extern "C++"
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct MscSaver {
     bool write_mscz(MasterScore *score, MscWriter &msc_writer, const write::WriteContext *ctx = nullptr);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving::write {
+export namespace engrave::score::write {
 struct TWrite {
     TWrite() = default;
 
@@ -433,4 +433,4 @@ private:
 
     static void write(const BracketItem *item, XmlWriter &xml, WriteContext &ctx);
 };
-} // namespace mu::engraving::write
+} // namespace engrave::score::write

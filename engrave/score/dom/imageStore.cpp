@@ -47,10 +47,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
+using namespace engrave::base;
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
 constinit ImageStore *s_image_store = nullptr;
 } // namespace
@@ -126,7 +125,7 @@ inline static int to_int(char c) {
 //---------------------------------------------------------
 
 ImageStore::~ImageStore() {
-    muse::delete_all(items_);
+    engrave::base::delete_all(items_);
     s_image_store = nullptr;
 }
 
@@ -210,4 +209,4 @@ void ImageStore::clear_unused() {
         return remove;
     });
 }
-} // namespace mu::engraving
+} // namespace engrave::score

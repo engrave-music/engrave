@@ -6,7 +6,7 @@ export import :schema;
 
 import loia;
 
-export namespace mu::iex::mnxio::model {
+export namespace engrave::io::mnx::model {
 
 // Musical values computed from MNX model objects: durations, time signatures and pitches.
 
@@ -334,4 +334,4 @@ struct LoadError {
 // Reads and validates an MNX document.
 loia::Expected<ValidatedMnxIndex, LoadError> load_document(loia::StrView text, const IndexOptions &options = {});
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

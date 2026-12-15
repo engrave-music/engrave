@@ -30,7 +30,7 @@ import muse.mpe;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 bool PropertyValue::is_valid() const noexcept { return type_ != PType::UNDEFINED; }
 
@@ -72,7 +72,7 @@ bool PropertyValue::operator==(const PropertyValue &v) const noexcept {
     if (v.type_ == PType::SPATIUM || type_ == PType::SPATIUM) {
         const auto lhs = real();
         const auto rhs = v.real();
-        return lhs && rhs && muse::real_is_equal(*lhs, *rhs);
+        return lhs && rhs && engrave::base::real_is_equal(*lhs, *rhs);
     }
 
     // Fractions compare by identity, so 1/2 and 2/4 differ.
@@ -83,7 +83,7 @@ bool PropertyValue::operator==(const PropertyValue &v) const noexcept {
 
     if (v.type_ == PType::REAL) {
         LOIA_DEBUG_ASSERT(type_ == PType::REAL);
-        return muse::real_is_equal(v.value<double>(), value<double>());
+        return engrave::base::real_is_equal(v.value<double>(), value<double>());
     }
 
     if (v.type_ != type_ || v.data_.index() != data_.index()) {

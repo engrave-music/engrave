@@ -38,8 +38,8 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 //---------------------------------------------------------
 //   getNextPage
@@ -58,7 +58,7 @@ void PageLayout::get_next_page(LayoutContext &ctx) {
         state.set_page(dom.pages()[state.page_idx()]);
         loia::Vec<System *> &systems = state.page()->systems();
         state.set_page_old_measure(systems.empty() || systems.back()->measures().empty() ? nullptr : systems.back()->measures().back());
-        const system_idx_t i = muse::index_of(systems, state.cur_system());
+        const system_idx_t i = engrave::base::index_of(systems, state.cur_system());
         if ((i < systems.size()) && i > 0 && systems[i - 1]->page() == state.page()) {
             // Current and previous systems are on the current page.
             // Erase only the current and the following systems
@@ -208,12 +208,12 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         } else if (ctx.state().range_done()) {
             // take next system unchanged
             if (system_idx > 0) {
-                next_system = muse::value(ctx.mut_dom().systems(), system_idx++);
+                next_system = engrave::base::value(ctx.mut_dom().systems(), system_idx++);
                 if (!next_system) {
                     // TODO: handle next movement
                 }
             } else {
-                next_system = ctx.state().system_list().empty() ? 0 : muse::take_first(ctx.mut_state().system_list());
+                next_system = ctx.state().system_list().empty() ? 0 : engrave::base::take_first(ctx.mut_state().system_list());
                 if (next_system) {
                     ctx.mut_dom().systems().push_back(next_system);
                 }
@@ -853,11 +853,11 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     // Try to make the gaps equal, taking the spread factors and maximum spacing into account.
     static const int max_passes{20}; // Saveguard to prevent endless loops.
     int pass{0};
-    while (!muse::real_is_null(space_remaining) && (ngaps > 0) && (++pass < max_passes)) {
+    while (!engrave::base::real_is_null(space_remaining) && (ngaps > 0) && (++pass < max_passes)) {
         ngaps = 0;
         double smallest{vgdl.smallest()};
         double next_smallest{vgdl.smallest(smallest)};
-        if (muse::real_is_null(smallest) || muse::real_is_null(next_smallest)) {
+        if (engrave::base::real_is_null(smallest) || engrave::base::real_is_null(next_smallest)) {
             break;
         }
 
@@ -868,7 +868,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
         double added_space{0.0};
         VerticalGapDataList modified;
         for (VerticalGapData *vgd : vgdl) {
-            if (!muse::real_is_null(vgd->spacing() - smallest)) {
+            if (!engrave::base::real_is_null(vgd->spacing() - smallest)) {
                 continue;
             }
             double step{next_smallest - vgd->spacing()};
@@ -876,7 +876,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
                 continue;
             }
             step = vgd->add_spacing(step);
-            if (!muse::real_is_null(step)) {
+            if (!engrave::base::real_is_null(step)) {
                 added_space += step * vgd->factor();
                 modified.push_back(vgd);
                 ++ngaps;
@@ -901,13 +901,14 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     space_remaining = loia::min(max_page_fill * static_cast<double>(vgdl.size()), space_remaining);
     pass = 0;
     ngaps = 1;
-    while (!muse::real_is_null(space_remaining) && !muse::real_is_null(max_page_fill) && (ngaps > 0) && (++pass < max_passes)) {
+    while (!engrave::base::real_is_null(space_remaining) && !engrave::base::real_is_null(max_page_fill) && (ngaps > 0) &&
+           (++pass < max_passes)) {
         ngaps = 0;
         double added_space{0.0};
         double step{space_remaining / vgdl.sum_stretch_factor()};
         for (VerticalGapData *vgd : vgdl) {
             double res{vgd->add_fill_spacing(step, max_page_fill)};
-            if (!muse::real_is_null(res)) {
+            if (!engrave::base::real_is_null(res)) {
                 added_space += res * vgd->factor();
                 ++ngaps;
             }
@@ -984,8 +985,8 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
     DO_ASSERT(system && next_system);
 
     Score *score = system->score();
-    loia::usize system_idx = muse::index_of(score->systems(), system);
-    IF_ASSERT_FAILED(system_idx != muse::nidx) { return; }
+    loia::usize system_idx = engrave::base::index_of(score->systems(), system);
+    IF_ASSERT_FAILED(system_idx != engrave::base::nidx) { return; }
 
     System::SystemDividerLayout div;
     div.divider_type = type;
@@ -1013,7 +1014,7 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
         div.offset = PointF();
         div.color = system->configuration()->default_color();
         div.z = default_z(ElementType::SYSTEM_DIVIDER);
-        div.track = muse::nidx;
+        div.track = engrave::base::nidx;
         div.visible = true;
     }
 

@@ -11,7 +11,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :renderer_api;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct PartiallyTiedNoteInfo {
     const RepeatSegment *repeat = nullptr;
@@ -56,4 +56,4 @@ protected:
     static bool is_playable(const EngravingItem *item, const RenderingContext &ctx);
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score

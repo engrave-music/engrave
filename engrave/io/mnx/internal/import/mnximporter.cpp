@@ -34,11 +34,11 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 
-MnxImporter::MnxImporter(engraving::Score *s, const model::ValidatedMnxIndex &doc) : score_(s), document_(doc) {}
+MnxImporter::MnxImporter(engrave::score::Score *s, const model::ValidatedMnxIndex &doc) : score_(s), document_(doc) {}
 
 MnxImporter::~MnxImporter() = default;
 
@@ -60,11 +60,15 @@ loia::Optional<loia::usize> MnxImporter::ImportBindings::part_of_staff(staff_idx
     return staff_parts[staff];
 }
 
-ChordRest *MnxImporter::ImportBindings::chord_rest(const model::Event &event) const { return muse::value(event_crs, &event); }
+ChordRest *MnxImporter::ImportBindings::chord_rest(const model::Event &event) const { return engrave::base::value(event_crs, &event); }
 
-engraving::Note *MnxImporter::ImportBindings::note(const model::Note &mnx_note) const { return muse::value(notes, &mnx_note); }
+engrave::score::Note *MnxImporter::ImportBindings::note(const model::Note &mnx_note) const {
+    return engrave::base::value(notes, &mnx_note);
+}
 
-engraving::Note *MnxImporter::ImportBindings::kit_note(const model::KitNote &mnx_note) const { return muse::value(kit_notes, &mnx_note); }
+engrave::score::Note *MnxImporter::ImportBindings::kit_note(const model::KitNote &mnx_note) const {
+    return engrave::base::value(kit_notes, &mnx_note);
+}
 
 void MnxImporter::fail(loia::String message) {
     LOGE() << message;
@@ -80,17 +84,17 @@ loia::StrView MnxImporter::event_pointer(const model::Event &event) const {
 
 namespace {
 int tick_span_from(int lines) {
-    return ::mu::engraving::barline_span_tic_k1_from + (lines == 0 ? ::mu::engraving::barline_span_1_linestaff_from : 0);
+    return ::engrave::score::barline_span_tic_k1_from + (lines == 0 ? ::engrave::score::barline_span_1_linestaff_from : 0);
 }
 
-int tick_span_to(int lines) { return (lines == 0 ? ::mu::engraving::barline_span_1_linestaff_from : (2 * -lines)) + 1; }
+int tick_span_to(int lines) { return (lines == 0 ? ::engrave::score::barline_span_1_linestaff_from : (2 * -lines)) + 1; }
 
-int mensur_striche_span_from(int lines) { return lines == 0 ? ::mu::engraving::barline_span_1_linestaff_to : 2 * lines; }
+int mensur_striche_span_from(int lines) { return lines == 0 ? ::engrave::score::barline_span_1_linestaff_to : 2 * lines; }
 
 int mensur_striche_final_span_to(int lines) {
     // For 1-line staves, spanTo=0 triggers special full-height rendering.
     // Use matching from/to to collapse the final mensurstrich barline to zero height.
-    return lines == 0 ? ::mu::engraving::barline_span_1_linestaff_to : 0;
+    return lines == 0 ? ::engrave::score::barline_span_1_linestaff_to : 0;
 }
 } // namespace
 
@@ -114,8 +118,8 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
     }
 
     auto drumset = loia::make_box<Drumset>();
-    Drumset *default_drumset = mu::engraving::sm_drumset;
-    for (int i = 0; i < ::mu::engraving::drum_instruments; ++i) {
+    Drumset *default_drumset = engrave::score::sm_drumset;
+    for (int i = 0; i < ::engrave::score::drum_instruments; ++i) {
         drumset->drum(i) = DrumInstrument(loia::String(), NoteHeadGroup::HEAD_INVALID, 0, DirectionV::AUTO);
     }
 
@@ -137,9 +141,9 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
     // Fallback pitches are handed out in kit id order, as the JSON object order used to give.
     loia::stable_sort(kit_entries.begin(), kit_entries.end(), [](const KitEntry &a, const KitEntry &b) noexcept { return a.id < b.id; });
 
-    loia::Array<bool, ::mu::engraving::drum_instruments> used_pitches{};
+    loia::Array<bool, ::engrave::score::drum_instruments> used_pitches{};
     const auto find_fallback_pitch = [&used_pitches]() -> int {
-        for (int pitch = 0; pitch < ::mu::engraving::drum_instruments; ++pitch) {
+        for (int pitch = 0; pitch < ::engrave::score::drum_instruments; ++pitch) {
             if (!used_pitches[pitch]) {
                 return pitch;
             }
@@ -189,11 +193,11 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
 
         loia::String name;
         if (entry.component->name) {
-            name = muse::text_ops::from_utf8(*entry.component->name);
+            name = engrave::base::text_ops::from_utf8(*entry.component->name);
         }
         if (name.empty() && entry.component->sound) {
             if (const model::Sound *sound = find_sound(root, *entry.component->sound); sound && sound->name) {
-                name = muse::text_ops::from_utf8(*sound->name);
+                name = engrave::base::text_ops::from_utf8(*sound->name);
             }
         }
         if (name.empty()) {
@@ -257,18 +261,18 @@ static loia::Optional<model::PartTransposition> load_instrument(const model::Roo
 staff_idx_t MnxImporter::mnx_layout_staff_to_staff_idx(const model::Staff &mnx_staff) {
     for (const auto &source : mnx_staff.sources) {
         if (const auto part = document_.find_part(source.part)) {
-            return bindings_.staff(*part, source.staff_or_default()).value_or(muse::nidx);
+            return bindings_.staff(*part, source.staff_or_default()).value_or(engrave::base::nidx);
         }
     }
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
-engraving::ChordRest *MnxImporter::mnx_event_id_to_cr(loia::StrView event_id) {
+engrave::score::ChordRest *MnxImporter::mnx_event_id_to_cr(loia::StrView event_id) {
     const model::EventEntry *entry = document_.find_event(event_id);
     return entry ? bindings_.chord_rest(*entry->event) : nullptr;
 }
 
-engraving::Note *MnxImporter::mnx_note_id_to_note(loia::StrView note_id) {
+engrave::score::Note *MnxImporter::mnx_note_id_to_note(loia::StrView note_id) {
     if (const auto *note = document_.find_note(note_id)) {
         return bindings_.note(*note->note);
     }
@@ -333,8 +337,8 @@ void MnxImporter::import_parts() {
         if (it) {
             part->init_from_instr_template(it);
         }
-        part->set_long_name(mnx_part.name ? muse::text_ops::from_utf8(*mnx_part.name) : loia::String());
-        part->set_short_name(mnx_part.short_name ? muse::text_ops::from_utf8(*mnx_part.short_name) : loia::String());
+        part->set_long_name(mnx_part.name ? engrave::base::text_ops::from_utf8(*mnx_part.name) : loia::String());
+        part->set_short_name(mnx_part.short_name ? engrave::base::text_ops::from_utf8(*mnx_part.short_name) : loia::String());
         part_transpositions_.push_back(load_instrument(root(), part_index, part, part->instrument(), mnx_kit_component_to_midi_));
         for (int staff_num = 1; staff_num <= mnx_part.staves_or_default(); staff_num++) {
             create_staff(part, part_index, staff_num);
@@ -362,7 +366,7 @@ void MnxImporter::import_brackets() {
         }
         const staff_idx_t staff_idx =
             full_score_layout ? mnx_layout_staff_to_staff_idx(*layout_staves[span.start]) : static_cast<staff_idx_t>(span.start);
-        if (staff_idx == muse::nidx) {
+        if (staff_idx == engrave::base::nidx) {
             LOGE() << "Staff not found for span starting at " << span.start << " and ending at " << span.end << ".";
             continue;
         }
@@ -444,7 +448,7 @@ void MnxImporter::import_brackets() {
     }
 }
 
-void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
+void MnxImporter::create_key_sig(engrave::score::Measure *measure, int key_fifths) {
     const Key concert_key = to_muse_score_key(key_fifths);
     if (concert_key == Key::INVALID) {
         LOGE() << "invalid mnx key fifths " << key_fifths << " for measure " << measure->measure_index();
@@ -486,11 +490,11 @@ void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
 // The time signature as written: 6/8 stays 6/8 rather than reducing to 3/4.
 static Fraction time_sig_fraction(const model::Time &time_sig) { return Fraction(time_sig.count, static_cast<int>(time_sig.unit)); }
 
-void MnxImporter::create_time_sig(engraving::Measure *measure, const model::Time &time_sig) {
+void MnxImporter::create_time_sig(engrave::score::Measure *measure, const model::Time &time_sig) {
     const Fraction sig_fraction = time_sig_fraction(time_sig);
     // setSig is the only way in; TimeSig has no public setTimeSigType.
     const TimeSigType sig_type = to_muse_score_time_sig_type(time_sig.display);
-    for (track_idx_t track_idx = 0; track_idx < score_->ntracks(); track_idx += ::mu::engraving::voices) {
+    for (track_idx_t track_idx = 0; track_idx < score_->ntracks(); track_idx += ::engrave::score::voices) {
         Segment *seg = measure->get_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
         TimeSig *ts = Factory::create_time_sig(seg);
         ts->set_sig(sig_fraction, sig_type);
@@ -499,7 +503,7 @@ void MnxImporter::create_time_sig(engraving::Measure *measure, const model::Time
     }
 }
 
-void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline &barline) {
+void MnxImporter::set_barline(engrave::score::Measure *measure, const model::Barline &barline) {
     const model::BarlineType mnx_blt = barline.type;
     BarLineType blt = to_muse_score_bar_line_type(mnx_blt);
     Segment *bls = measure->get_segment_r(SegmentType::END_BAR_LINE, measure->ticks());
@@ -538,8 +542,8 @@ void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline 
             bl->set_span_from(tick_span_from(lines));
             bl->set_span_to(tick_span_to(lines));
         } else if (local_short) {
-            bl->set_span_from(::mu::engraving::barline_span_shor_t1_from);
-            bl->set_span_to(::mu::engraving::barline_span_shor_t1_to);
+            bl->set_span_from(::engrave::score::barline_span_shor_t1_from);
+            bl->set_span_to(::engrave::score::barline_span_shor_t1_to);
         } else if (mensur_striche) {
             int lines = bl->staff()->lines(bls->tick() - Fraction::eps()) - 1;
             bl->set_visible(bl->visible() && !mensur_last);
@@ -553,7 +557,7 @@ void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline 
     }
 }
 
-void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending &ending) {
+void MnxImporter::create_volta(engrave::score::Measure *measure, const model::Ending &ending) {
     constexpr track_idx_t volta_track_idx = 0; /// @todo more options as indicated by mnx spec.
 
     // build_index checks that the ending fits in the score.
@@ -575,7 +579,7 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
             if (!text.empty()) {
                 text += ", ";
             }
-            text += muse::text_ops::number(number);
+            text += engrave::base::text_ops::number(number);
         }
         text += ".";
         volta->set_text(text);
@@ -584,7 +588,7 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
     score_->add_element(volta);
 }
 
-void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Variant<JumpType, MarkerType> type,
+void MnxImporter::create_jump_or_marker(engrave::score::Measure *measure, loia::Variant<JumpType, MarkerType> type,
                                         const loia::Optional<loia::String> &glyph_name) {
     constexpr track_idx_t cur_track_idx = 0; /// @todo more options as offered by new versions of mnx spec.
 
@@ -601,7 +605,7 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
                 Marker *marker = Factory::create_marker(measure);
                 marker->set_track(cur_track_idx);
                 marker->set_marker_type(v);
-                marker->reset_property(engraving::Pid::LABEL);
+                marker->reset_property(engrave::score::Pid::LABEL);
                 return marker;
             }
         },
@@ -614,14 +618,14 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
 
     if (glyph_name.has_value()) {
         if (SymNames::sym_id_by_name(loia::StrView(glyph_name->data(), glyph_name->size())) != SymId::NO_SYM) {
-            item->set_xml_text(muse::text_ops::arg("<sym>%1</sym>", muse::text_ops::from_utf8(*glyph_name)));
+            item->set_xml_text(engrave::base::text_ops::arg("<sym>%1</sym>", engrave::base::text_ops::from_utf8(*glyph_name)));
         }
     }
 
     measure->add(item);
 }
 
-void MnxImporter::create_tempo_mark(engraving::Measure *measure, const model::Tempo &tempo) {
+void MnxImporter::create_tempo_mark(engrave::score::Measure *measure, const model::Tempo &tempo) {
     /// @todo more options as offered by new versions of mnx spec.
     constexpr track_idx_t cur_track_idx = 0;
 
@@ -639,7 +643,7 @@ void MnxImporter::create_tempo_mark(engraving::Measure *measure, const model::Te
     item->set_tempo(bps);
 
     loia::String tempo_text = TempoText::duration2tempo_text_string(to_muse_score_duration(tempo.value));
-    tempo_text += muse::text_ops::arg(" = %1", tempo.bpm);
+    tempo_text += engrave::base::text_ops::arg(" = %1", tempo.bpm);
     item->set_xml_text(tempo_text);
 
     s->add(item);
@@ -734,7 +738,8 @@ void MnxImporter::import_global_measures() {
     }
 }
 
-void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::PositionedClef> &mnx_clefs, engraving::Measure *measure) {
+void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::PositionedClef> &mnx_clefs,
+                               engrave::score::Measure *measure) {
     /// @todo honor the MNX clef glyph if MuseScore ever allows it.
     for (const model::PositionedClef &mnx_clef : mnx_clefs) {
         const loia::Optional<staff_idx_t> clef_staff = bindings_.staff(part_index, mnx_clef.staff_or_default());
@@ -786,4 +791,4 @@ loia::Expected<void, loia::String> MnxImporter::import_mnx() {
     }
     return {};
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

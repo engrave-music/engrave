@@ -30,12 +30,12 @@ import loia;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
-} // namespace mu::engraving
+namespace engrave::score {
+} // namespace engrave::score
 
-namespace mu::iex::midi { namespace MidiInstr {
+namespace engrave::io::midi { namespace MidiInstr {
 namespace {
 struct GM1ProgramData {
     GM1Program program = {};
@@ -173,10 +173,10 @@ constexpr loia::Array g_m1_sound_data{
     GM1ProgramData{GM1Program::APPLAUSE, ""},
     GM1ProgramData{GM1Program::GUNSHOT, "cannon"},
 };
-static_assert(::mu::iex::midi::MidiInstr::g_m1_sound_data.size() == 128);
+static_assert(::engrave::io::midi::MidiInstr::g_m1_sound_data.size() == 128);
 
 const InstrumentTemplate *get_preferred_instrument(const GM1Program sound) {
-    const loia::StrView id = ::mu::iex::midi::MidiInstr::g_m1_sound_data[static_cast<loia::u8>(sound)].preferred_instrument_id;
+    const loia::StrView id = ::engrave::io::midi::MidiInstr::g_m1_sound_data[static_cast<loia::u8>(sound)].preferred_instrument_id;
     InstrumentIndex idx = search_template_index_for_id(loia::String(id));
     if (idx.group_index == -1) {
         return nullptr;
@@ -271,7 +271,7 @@ loia::BTreeSet<int> find_all_pitches(const MTrack &track) {
 
 loia::BTreeSet<int> find_not_empty_drum_pitches(const Drumset *drumset) {
     loia::BTreeSet<int> drum_pitches;
-    for (int i = 0; i != ::mu::engraving::drum_instruments; ++i) {
+    for (int i = 0; i != ::engrave::score::drum_instruments; ++i) {
         if (!drumset->name(i).empty()) {
             drum_pitches.insert(i);
         }
@@ -671,4 +671,4 @@ loia::String ms_instr_name(int track_index) {
 
     return instr->track_name;
 }
-}} // namespace mu::iex::midi::MidiInstr
+}} // namespace engrave::io::midi::MidiInstr

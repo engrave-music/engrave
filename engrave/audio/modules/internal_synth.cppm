@@ -3,7 +3,7 @@ module muse.audio:internal_synth;
 
 import loia;
 
-namespace muse::audio::synth {
+namespace engrave::base::audio::synth {
 
 struct SoundFontCache {
     SoundFontCache();
@@ -23,4 +23,4 @@ private:
 SoundFontCache *swap_file_cache_bridge(SoundFontCache *next) noexcept;
 void install_cached_sfloader(void *synth, void *settings, SoundFontCache *cache);
 
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth

@@ -38,13 +38,13 @@ import loia;
 #define ZDEBUG \
     if (0) LOGD
 
-using namespace muse::io;
+using namespace engrave::base::io;
 
 typedef unsigned long int ulong;
 typedef unsigned short int ushort;
 typedef unsigned int uint;
 
-namespace muse {
+namespace engrave::base {
 static loia::String from_native_separators(loia::StrView path) {
 #if defined(_WIN32)
     if (auto stripped = path.strip_prefix("\\\\?\\")) {
@@ -258,8 +258,9 @@ enum CompressionMethod {
 // 64 MiB for the uncompressed data; the compressed data gets the same baseline plus
 // the bounded worst-case raw-deflate overhead (the same bound used by addEntry).
 static constexpr loia::u32 max_entry_uncompressed_size = 64u * 1024u * 1024u;
-static constexpr loia::u32 max_entry_compressed_size =
-    ::muse::max_entry_uncompressed_size + (::muse::max_entry_uncompressed_size >> 12) + (::muse::max_entry_uncompressed_size >> 14) + 11u;
+static constexpr loia::u32 max_entry_compressed_size = ::engrave::base::max_entry_uncompressed_size +
+                                                       (::engrave::base::max_entry_uncompressed_size >> 12) +
+                                                       (::engrave::base::max_entry_uncompressed_size >> 14) + 11u;
 
 static constexpr loia::u32 encryption_flags = loia::u32(ENCRYPTED) | loia::u32(STRONG_ENCRYPTED) | loia::u32(CENTRAL_DIRECTORY_ENCRYPTED);
 
@@ -549,13 +550,13 @@ void ZipContainer::Impl::scan_files() const {
         }
 
         const loia::u32 entry_uncompressed_size = read_u_int(header.h.uncompressed_size);
-        if (entry_uncompressed_size > ::muse::max_entry_uncompressed_size) {
+        if (entry_uncompressed_size > ::engrave::base::max_entry_uncompressed_size) {
             fail("Central directory entry uncompressed size exceeds limit.");
             return;
         }
 
         total_uncompressed_size += entry_uncompressed_size;
-        if (total_uncompressed_size > ::muse::max_total_uncompressed_size) {
+        if (total_uncompressed_size > ::engrave::base::max_total_uncompressed_size) {
             fail("Aggregate uncompressed size across entries exceeds limit.");
             return;
         }
@@ -614,7 +615,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     // header writes mutate/reallocate the source; ordinary inputs stay borrowed.
     if (const loia::u8 *dev_data = device->read_data();
         dev_data && !contents.empty() && contents.data() >= dev_data && contents.data() < dev_data + device->size()) {
-        if (io::active_write_budget && !io::active_write_budget->charge(contents.size())) {
+        if (engrave::base::io::active_write_budget && !engrave::base::io::active_write_budget->charge(contents.size())) {
             status = ZipContainer::FILE_WRITE_ERROR;
             return;
         }
@@ -651,7 +652,8 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
         int res;
         do {
             // Charge the compression workspace before allocating it.
-            if (io::active_write_budget && !io::active_write_budget->charge(static_cast<loia::u64>(contents.size()) + len)) {
+            if (engrave::base::io::active_write_budget &&
+                !engrave::base::io::active_write_budget->charge(static_cast<loia::u64>(contents.size()) + len)) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
             }
@@ -659,7 +661,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
             static constexpr loia::u8 empty_byte = 0;
             const loia::u8 *src = contents.empty() ? &empty_byte : contents.data();
             res = deflate(data.data(), &len, src, (ulong) contents.size());
-            if (io::active_write_budget && !io::active_write_budget->poll()) {
+            if (engrave::base::io::active_write_budget && !engrave::base::io::active_write_budget->poll()) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
             }
@@ -689,7 +691,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_int(header.h.compressed_size, (uint) payload.size());
     uint crc_32 = ::crc32(0, 0, 0);
     if (!contents.empty()) {
-        if (auto *budget = io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
+        if (auto *budget = engrave::base::io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
             for (loia::usize offset = 0; offset < contents.size();) {
                 const auto count = loia::min<loia::usize>(4096, contents.size() - offset);
                 if (!budget->poll()) {
@@ -748,7 +750,8 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     file_headers.push_back(loia::move(header));
 
     start_of_directory = (uint) device->pos();
-    if (auto *budget = io::active_write_budget; budget && budget->archive_entry) budget->archive_written = start_of_directory;
+    if (auto *budget = engrave::base::io::active_write_budget; budget && budget->archive_entry)
+        budget->archive_written = start_of_directory;
     dirty_file_tree = true;
 
     if (!ok) {
@@ -839,7 +842,7 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
     }
 
     const loia::u32 central_flags = read_u_short(header.h.general_purpose_bits);
-    if ((central_flags & ::muse::encryption_flags) != 0) {
+    if ((central_flags & ::engrave::base::encryption_flags) != 0) {
         return fail("Unsupported encryption method is needed to extract the data.");
     }
 
@@ -855,15 +858,15 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
     const loia::u32 uncompressed_size = read_u_int(header.h.uncompressed_size);
     const loia::u32 local_offset = read_u_int(header.h.offset_local_header);
 
-    if (uncompressed_size > ::muse::max_entry_uncompressed_size) {
+    if (uncompressed_size > ::engrave::base::max_entry_uncompressed_size) {
         return fail("Uncompressed entry exceeds the supported size limit.");
     }
 
-    if (p->total_decompressed_bytes + uncompressed_size > ::muse::max_total_uncompressed_size) {
+    if (p->total_decompressed_bytes + uncompressed_size > ::engrave::base::max_total_uncompressed_size) {
         return fail("Aggregate decompressed size exceeds limit.");
     }
 
-    if (compressed_size > ::muse::max_entry_compressed_size) {
+    if (compressed_size > ::engrave::base::max_entry_compressed_size) {
         return fail("Compressed entry exceeds the supported size limit.");
     }
 
@@ -899,11 +902,11 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
     }
 
     const loia::u32 local_flags = read_u_short(lh.general_purpose_bits);
-    if ((local_flags & ::muse::encryption_flags) != 0) {
+    if ((local_flags & ::engrave::base::encryption_flags) != 0) {
         return fail("Unsupported encryption method is needed to extract the data.");
     }
 
-    const loia::u32 flag_mask = ::muse::encryption_flags | loia::u32(HAS_DATA_DESCRIPTOR);
+    const loia::u32 flag_mask = ::engrave::base::encryption_flags | loia::u32(HAS_DATA_DESCRIPTOR);
     if ((central_flags & flag_mask) != (local_flags & flag_mask)) {
         return fail("Local and central general purpose flags are inconsistent.");
     }
@@ -1041,4 +1044,4 @@ void ZipContainer::close() {
         p->status = ZipContainer::FILE_WRITE_ERROR;
     }
 }
-} // namespace muse
+} // namespace engrave::base

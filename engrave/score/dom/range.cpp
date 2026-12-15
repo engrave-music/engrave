@@ -31,10 +31,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   cleanupTuplet
 //---------------------------------------------------------
@@ -108,7 +107,7 @@ static void record_written_chord(TrackList::WrittenChordMap *written_chords, con
     } else {
         const loia::Vec<Chord *> duplicate_graces = dst->grace_notes().to_vec();
         dst->remove_all_grace_notes();
-        muse::delete_all(duplicate_graces);
+        engrave::base::delete_all(duplicate_graces);
         // Move the after-graces along as new fragments are written. Ties are
         // reconnected after the last fragment has been placed.
         const loia::Vec<Chord *> graces = span.last->grace_notes().to_vec();
@@ -531,8 +530,8 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
                         }
                     }
                 } else {
-                    ASSERT_X(muse::text_ops::arg("premature end of measure list in track %1, rest %2/%3", track_, duration.numerator(),
-                                                 duration.denominator()));
+                    ASSERT_X(engrave::base::text_ops::arg("premature end of measure list in track %1, rest %2/%3", track_,
+                                                          duration.numerator(), duration.denominator()));
                 }
             }
             if (e->is_chord_rest()) {
@@ -585,7 +584,7 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
 //---------------------------------------------------------
 
 bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *written_chords) const {
-    if ((track_ % ::mu::engraving::voices) && size() == 1 && (*this)[0]->is_rest()) { // don’t write rests in voice > 0
+    if ((track_ % ::engrave::score::voices) && size() == 1 && (*this)[0]->is_rest()) { // don’t write rests in voice > 0
         return true;
     }
     Measure *measure = score->tick2measure(tick);
@@ -614,7 +613,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
                     // handle full measure rest
                     //
                     Segment *seg = m->get_segment_r(SegmentType::CHORD_REST, m->ticks() - remains);
-                    if ((track_ % ::mu::engraving::voices) == 0) {
+                    if ((track_ % ::engrave::score::voices) == 0) {
                         // write only for voice 1
                         Rest *r = Factory::create_rest(seg, DurationType::V_MEASURE);
                         // ideally we should be using stretchedLen
@@ -762,7 +761,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
 //---------------------------------------------------------
 
 ScoreRange::~ScoreRange() {
-    muse::delete_all(tracks_);
+    engrave::base::delete_all(tracks_);
     for (Annotation &a : annotations_) {
         delete a.e;
     }
@@ -946,7 +945,7 @@ void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &eti
             Score *st_score = st->score();
             Measure *fm = st_score ? st_score->tick2measure(stick) : nullptr;
             const track_idx_t s_track = staff2track(st->idx());
-            const track_idx_t e_track = s_track + ::mu::engraving::voices;
+            const track_idx_t e_track = s_track + ::engrave::score::voices;
             for (const Segment *seg = fm ? fm->first(SegmentType::CHORD_REST) : nullptr; seg && seg->tick() < etick;
                  seg = seg->next1(SegmentType::CHORD_REST)) {
                 if (!seg->enabled() || seg->tick() < stick) {
@@ -1011,7 +1010,7 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
         if (!staff_obj || !staff_obj->is_staff()) return nullptr;
         auto *staff = to_staff(staff_obj);
         const auto *staff_score = staff->score();
-        return staff_score && valid_scores.contains(staff_score) && muse::contains(staff_score->staves(), staff) ? staff : nullptr;
+        return staff_score && valid_scores.contains(staff_score) && engrave::base::contains(staff_score->staves(), staff) ? staff : nullptr;
     };
 
     loia::Vec<Chord *> restored_graces(local_graces_.size());
@@ -1138,7 +1137,7 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
     loia::Vec<track_idx_t> sl = score->unique_staves();
 
     track_idx_t start_track = 0;
-    track_idx_t end_track = score->nstaves() * ::mu::engraving::voices;
+    track_idx_t end_track = score->nstaves() * ::engrave::score::voices;
 
     spanner_.clear();
     for (Annotation &a : annotations_) {
@@ -1174,10 +1173,10 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
             }
         }
     }
-    tracks_.reserve(sl.size() * ::mu::engraving::voices);
+    tracks_.reserve(sl.size() * ::engrave::score::voices);
     for (track_idx_t staff_idx : sl) {
-        track_idx_t s_track = staff_idx * ::mu::engraving::voices;
-        track_idx_t e_track = s_track + ::mu::engraving::voices;
+        track_idx_t s_track = staff_idx * ::engrave::score::voices;
+        track_idx_t e_track = s_track + ::engrave::score::voices;
         for (track_idx_t track = s_track; track < e_track; ++track) {
             TrackList *dl = new TrackList(this);
             dl->set_track(track);
@@ -1281,9 +1280,9 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
         if (!dl->write(score, tick, &written_chords)) {
             return false;
         }
-        if ((track % ::mu::engraving::voices) == ::mu::engraving::voices - 1) {
+        if ((track % ::engrave::score::voices) == ::engrave::score::voices - 1) {
             // clone staff if appropriate after all voices have been copied
-            staff_idx_t staff_idx = track / ::mu::engraving::voices;
+            staff_idx_t staff_idx = track / ::engrave::score::voices;
             Staff *ostaff = score->staff(staff_idx);
             if (ostaff->has_links()) {
                 for (auto le : ostaff->link_list()) {
@@ -1708,7 +1707,7 @@ void ScoreRange::restore_spacers(Score *score, const Fraction &tick) const {
             Spacer *ns = Factory::create_spacer(m);
             ns->set_spacer_type(s->spacer_type());
             ns->set_gap(s->gap());
-            ns->set_track(staff_idx * ::mu::engraving::voices);
+            ns->set_track(staff_idx * ::engrave::score::voices);
             m->add(ns);
         }
     };
@@ -1746,8 +1745,8 @@ void ScoreRange::delete_spacers() {
 bool ScoreRange::end_of_measure_element(EngravingItem *e) const {
     bool result = false;
 
-    if (e->is_marker() &&
-        ((muse::contains(Marker::right_markers, to_marker(e)->marker_type()) || to_marker(e)->marker_type() == MarkerType::FINE))) {
+    if (e->is_marker() && ((engrave::base::contains(Marker::right_markers, to_marker(e)->marker_type()) ||
+                            to_marker(e)->marker_type() == MarkerType::FINE))) {
         result = true;
     } else if (e->is_jump()) {
         result = true;
@@ -1833,4 +1832,4 @@ void TrackList::dump() const {
         }
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

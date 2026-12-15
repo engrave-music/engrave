@@ -31,8 +31,7 @@ import engrave.engraving.dom;
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 bool tuplets_fit_rewrite(Score *score, Measure *first, const Fraction &length, const Segment *removed = nullptr) {
@@ -85,12 +84,12 @@ bool tuplets_fit_rewrite(Score *score, Measure *first, const Fraction &length, c
 
 bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
                                    staff_idx_t staff_idx) {
-    if (staff_idx != muse::nidx) {
+    if (staff_idx != engrave::base::nidx) {
         // local timesig
         // don't actually rewrite, just update measure rest durations
         // abort if there is anything other than measure rests in range
-        track_idx_t strack = staff_idx * ::mu::engraving::voices;
-        track_idx_t etrack = strack + ::mu::engraving::voices;
+        track_idx_t strack = staff_idx * ::engrave::score::voices;
+        track_idx_t etrack = strack + ::engrave::score::voices;
         for (Measure *m = start_measure;; m = m->next_measure()) {
             for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
                 for (track_idx_t track = strack; track < etrack; ++track) {
@@ -124,12 +123,12 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
     loia::Vec<TremoloChordTicks> tremolo_chord_ticks;
 
     track_idx_t strack, etrack;
-    if (staff_idx == muse::nidx) {
+    if (staff_idx == engrave::base::nidx) {
         strack = 0;
         etrack = score->ntracks();
     } else {
-        strack = staff_idx * ::mu::engraving::voices;
-        etrack = strack + ::mu::engraving::voices;
+        strack = staff_idx * ::engrave::score::voices;
+        etrack = strack + ::engrave::score::voices;
     }
 
     loia::Vec<Segment *> end_of_measure_time_sigs_to_remove;
@@ -310,7 +309,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
             }
         }
         if (time_sig_seg && cur_meas != fm) {
-            return staff_idx == muse::nidx || time_sig_seg->element(staff2track(staff_idx));
+            return staff_idx == engrave::base::nidx || time_sig_seg->element(staff2track(staff_idx));
         }
         return false;
     };
@@ -324,18 +323,18 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
             LayoutBreak *layout_break = lm ? lm->section_break_element() : nullptr;
             const bool range_has_section_break = layout_break != nullptr;
             OwnedPtr<LayoutBreak> saved_section_break;
-            if (layout_break && staff_idx == muse::nidx) {
+            if (layout_break && staff_idx == engrave::base::nidx) {
                 saved_section_break.reset(Factory::copy_layout_break(*layout_break));
             }
 
             if (!rewrite_measures(score, fm1, lm, ns, staff_idx)) {
-                if (staff_idx != muse::nidx) {
+                if (staff_idx != engrave::base::nidx) {
                     if (auto *master = score->master_score())
                         master->cmd_state().set_error(MsError::CANNOT_CHANGE_LOCAL_TIMESIG_MEASURE_NOT_EMPTY);
                     // restore measure rests that were prematurely modified
                     Fraction fr(score->staff(staff_idx)->time_sig(fm->tick())->sig());
                     for (Measure *m = fm1; m; m = m->next_measure()) {
-                        ChordRest *cr = m->find_chord_rest(m->tick(), staff_idx * ::mu::engraving::voices);
+                        ChordRest *cr = m->find_chord_rest(m->tick(), staff_idx * ::engrave::score::voices);
                         if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
                             cr->change_property(Pid::DURATION, fr);
                         } else {
@@ -421,7 +420,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
     Segment *time_sig_seg = nm->ensure_segment(SegmentType::TIME_SIG, nm->tick());
 
     for (loia::usize i = 0; i < score->nstaves(); ++i) {
-        if (staff_idx != muse::nidx && i != staff_idx) {
+        if (staff_idx != engrave::base::nidx && i != staff_idx) {
             continue;
         }
         if (!time_sig_seg->element(staff2track(i))) {
@@ -463,7 +462,7 @@ bool EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
         ts->set_stretch(stretch);
     }
 
-    track_idx_t track = staff_idx * ::mu::engraving::voices;
+    track_idx_t track = staff_idx * ::engrave::score::voices;
     Segment *seg = fm->find_segment(SegmentType::TIME_SIG, tick);
     TimeSig *ots = seg ? to_time_sig(seg->element(track)) : nullptr;
 
@@ -538,7 +537,7 @@ bool EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
             }
             loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
             for (staff_idx_t si = staff_idx_range.first; si < staff_idx_range.second; ++si) {
-                TimeSig *nsig = to_time_sig(seg->element(si * ::mu::engraving::voices));
+                TimeSig *nsig = to_time_sig(seg->element(si * ::engrave::score::voices));
                 if (!nsig) {
                     continue;
                 }
@@ -588,7 +587,7 @@ bool EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
         if (mf) {
             auto staff_idx_range_on_master = get_staff_idx_range(m_score);
             if (staff_idx_range_on_master.second != staff_idx_range_on_master.first &&
-                !rewrite_measures(m_score, mf, ns, local ? staff_idx_range_on_master.first : muse::nidx)) {
+                !rewrite_measures(m_score, mf, ns, local ? staff_idx_range_on_master.first : engrave::base::nidx)) {
                 if (auto *master = score->master_score(); master && master->cmd_state().error == MsError::MS_NO_ERROR) {
                     master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
                 }
@@ -605,16 +604,16 @@ bool EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
                 if (fm->is_measure_repeat_group(si)) {
                     score->delete_item(fm->measure_repeat_element(si));
                 }
-                TimeSig *nsig = to_time_sig(seg->element(si * ::mu::engraving::voices));
+                TimeSig *nsig = to_time_sig(seg->element(si * ::engrave::score::voices));
                 if (nsig == 0) {
                     nsig = Factory::copy_time_sig(*ts);
                     nsig->set_score(lscore);
-                    nsig->set_track(si * ::mu::engraving::voices);
+                    nsig->set_track(si * ::engrave::score::voices);
                     nsig->set_ownership_parent(seg);
                     nsig->style_changed();
                     score->add_element_linked(nsig);
                     if (lscore->excerpt()) {
-                        const track_idx_t master_track = muse::key(lscore->excerpt()->tracks_mapping(), nsig->track());
+                        const track_idx_t master_track = engrave::base::key(lscore->excerpt()->tracks_mapping(), nsig->track());
                         TimeSig *master_time_sig = master_time_sigs[master_track];
                         if (master_time_sig) {
                             mutate_link_objects(master_time_sig, nsig);
@@ -682,7 +681,7 @@ bool EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
         }
     }
 
-    if (!rewrite_measures(r_score, rm, ns, muse::nidx)) {
+    if (!rewrite_measures(r_score, rm, ns, engrave::base::nidx)) {
         if (auto *master = score->master_score(); master && master->cmd_state().error == MsError::MS_NO_ERROR) {
             master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
         }
@@ -704,7 +703,7 @@ bool EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
                     break;
                 }
                 // fix measure rest duration
-                ChordRest *cr = nm->find_chord_rest(nm->tick(), i * ::mu::engraving::voices);
+                ChordRest *cr = nm->find_chord_rest(nm->tick(), i * ::engrave::score::voices);
                 if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
                     cr->change_property(Pid::DURATION, nm->stretched_len(score->staff(i)));
                 }

@@ -42,10 +42,9 @@ import :staff;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 const loia::Vec<BreathType> Breath::breath_list =
     loia::Vec<BreathType>::of(BreathType{SymId::BREATH_MARK_COMMA, false, 0.0}, BreathType{SymId::BREATH_MARK_TICK, false, 0.0},
                               BreathType{SymId::BREATH_MARK_SALZEDO, false, 0.0}, BreathType{SymId::BREATH_MARK_UPBOW, false, 0.0},
@@ -59,7 +58,7 @@ Breath::Breath(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BREAT
 }
 
 bool Breath::is_caesura() const {
-    for (const BreathType &bt : ::mu::engraving::Breath::breath_list) {
+    for (const BreathType &bt : ::engrave::score::Breath::breath_list) {
         if (bt.id == sym_id_) {
             return bt.is_caesura;
         }
@@ -99,4 +98,4 @@ PropertyValue Breath::property_default_impl(Pid id) const {
         default: return EngravingItem::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

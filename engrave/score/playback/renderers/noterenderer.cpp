@@ -35,11 +35,11 @@ import :renderers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 PartiallyTiedNoteInfo find_outgoing_note_in_previous_repeat(const Note *incoming_note, const RenderingContext &ctx) {
     const RepeatList &repeats = ctx.score->repeat_list();
@@ -135,9 +135,9 @@ bool notes_in_same_repeat(const Score *score, const Note *note1, const Note *not
     return true;
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-bool NoteRenderer::should_render(const Note *note, const RenderingContext &ctx, const muse::mpe::ArticulationMap &articulations) {
+bool NoteRenderer::should_render(const Note *note, const RenderingContext &ctx, const engrave::base::mpe::ArticulationMap &articulations) {
     if (!note->play()) {
         return false;
     }
@@ -193,7 +193,7 @@ bool NoteRenderer::should_render(const Note *note, const RenderingContext &ctx, 
         //!     If so, we can't ignore such note
         // Updating an occupied range preserves the articulation entries being iterated.
         for (const auto &pair : articulations) {
-            if (muse::mpe::is_multi_note_articulation(pair.first) && !muse::mpe::is_ranged_articulation(pair.first)) {
+            if (engrave::base::mpe::is_multi_note_articulation(pair.first) && !engrave::base::mpe::is_ranged_articulation(pair.first)) {
                 return true;
             }
         }
@@ -349,7 +349,7 @@ void NoteRenderer::add_tied_note(const NominalNoteCtx &tied_note_ctx, NominalNot
     };
 
     for (const auto &pair : tied_note_ctx.articulations) {
-        if (!muse::contains(articulation_to_ignore_types, pair.first)) {
+        if (!engrave::base::contains(articulation_to_ignore_types, pair.first)) {
             first_note_ctx.articulations.insert(pair);
         }
     }

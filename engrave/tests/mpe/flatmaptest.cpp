@@ -8,9 +8,9 @@ import muse.global;
 import muse.mpe;
 import muse.audio;
 
-using namespace muse;
-using namespace muse::mpe;
-using namespace muse::audio::synth;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
+using namespace engrave::base::audio::synth;
 
 TEST("MpeFlatMapTest/SoundMappingProgramTablesAndLookups") {
     // Duplicate keys in initializer arrays keep the first entry, matching single-key insertion.

@@ -33,7 +33,7 @@ import engrave.engraving.types.units;
 import engrave.engraving.types.symid;
 import engrave.engraving.types.sid;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class PType : unsigned char {
     UNDEFINED = 0,
@@ -173,7 +173,7 @@ struct PropertyValue {
 
     inline PropertyValue(double v) : type_(PType::REAL), data_(make_data<double>(v)) {}
 
-    inline PropertyValue(const char *v) : type_(PType::STRING), data_(make_data<loia::String>(muse::text_ops::from_utf8(v))) {}
+    inline PropertyValue(const char *v) : type_(PType::STRING), data_(make_data<loia::String>(engrave::base::text_ops::from_utf8(v))) {}
 
     inline PropertyValue(const loia::String &v) : type_(PType::STRING), data_(make_data<loia::String>(v)) {}
 
@@ -579,14 +579,14 @@ private:
 };
 
 static_assert(sizeof(PropertyValue) <= 48, "Keep PropertyValue inline, including a future 32-byte String");
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const mu::engraving::PropertyValue &) {
+export inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::score::PropertyValue &) {
     s << "property(not implemented log output)";
     return s;
 }
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class PropertyFlags : char { NOSTYLE, UNSTYLED, STYLED };
 
 enum class Pid : short {
@@ -1095,4 +1095,4 @@ public:
 
     static double default_smufl_point_size();
 };
-} // namespace mu::engraving
+} // namespace engrave::score

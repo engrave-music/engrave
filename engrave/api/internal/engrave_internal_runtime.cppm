@@ -16,7 +16,7 @@ extern "C" {
 struct _cairo_surface;
 }
 
-export namespace music {
+export namespace engrave::runtime {
 
 struct ScoreWriteOptions {
     int excerpt_id = -1;
@@ -53,7 +53,7 @@ struct RenderRequest {
 // Returns INVALID_ARGUMENT when score is null or excerpt_id < -1, NOT_FOUND for
 // an out-of-range id, and ENGINE_FAILURE when the excerpt has no usable,
 // document-owned score.
-engrave::Result<mu::engraving::Score *> select_score(mu::engraving::MasterScore *score, int excerpt_id = -1);
+engrave::Result<engrave::score::Score *> select_score(engrave::score::MasterScore *score, int excerpt_id = -1);
 
 // Scalar header fields of score metadata (title/composer fallbacks use source
 // font size, alignment, and header order).
@@ -70,7 +70,7 @@ struct ScoreSummary {
     int duration = 0; // seconds, repeats expanded
 };
 
-ScoreSummary score_summary(const mu::engraving::Score &score);
+ScoreSummary score_summary(const engrave::score::Score &score);
 
 // Adapted from partitioncloud/webmscore web/importexport/positionjsonwriter.cpp.
 // Layout coordinates use the upstream 1200-DPI units; event times are milliseconds.
@@ -84,7 +84,7 @@ struct PositionVisitor {
 // the exact count before the shared traversal begins.
 // Returns Err on invalid/unlaid-out score, Ok(nullopt) when the visitor stops
 // early, and Ok(page_size) on completion.
-engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_positions(mu::engraving::Score *score, bool segments,
+engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_positions(engrave::score::Score *score, bool segments,
                                                                                   const PositionVisitor &visitor, bool resolve_ids,
                                                                                   loia::usize element_count = 0);
 
@@ -132,9 +132,9 @@ struct RuntimeAssets {
     RuntimeAssets(const RuntimeAssets &) = delete;
     RuntimeAssets &operator=(const RuntimeAssets &) = delete;
 
-    muse::draw::FontRegistry &fonts_database();
-    muse::draw::FontEngine &font_engine();
-    muse::draw::CairoFontCache &cairo_fonts();
+    engrave::base::draw::FontRegistry &fonts_database();
+    engrave::base::draw::FontEngine &font_engine();
+    engrave::base::draw::CairoFontCache &cairo_fonts();
 
     // Owner-thread final shutdown, after scores and background jobs have been
     // destroyed. Releases cached faces; retained files survive outstanding leases.
@@ -196,18 +196,18 @@ struct EngineContext {
     EngineContext(const EngineContext &) = delete;
     EngineContext &operator=(const EngineContext &) = delete;
 
-    muse::io::NativeFileSystem &file_system() const;
+    engrave::base::io::NativeFileSystem &file_system() const;
     RuntimeAssets &assets() const;
     EngineAudio &audio() const;
 
     inline EngineAudio *existing_audio() const { return audio_; }
 
-    muse::draw::FontRegistry &fonts_database() const;
+    engrave::base::draw::FontRegistry &fonts_database() const;
     // The services every score of this engine is built with. Tests may replace
     // a service before they create scores.
-    mu::engraving::EngravingServices &engraving() const;
-    const muse::mpe::ArticulationProfilesRepository &articulation_profiles() const;
-    const mu::iex::musicxml::MusicXmlConfiguration &music_xml() const;
+    engrave::score::EngravingServices &engraving() const;
+    const engrave::base::mpe::ArticulationProfilesRepository &articulation_profiles() const;
+    const engrave::io::musicxml::MusicXmlConfiguration &music_xml() const;
 
 private:
     // Created by audio(), which lives in engrave_audio_internal with the deleter it
@@ -219,10 +219,10 @@ private:
     mutable loia::Box<Impl> impl_;
 };
 
-engrave::Result<loia::Box<mu::engraving::MasterScore>> load_native_score(const EngineContext &context, loia::StrView bytes,
-                                                                         loia::StrView format, bool transaction_snapshot = false);
+engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const EngineContext &context, loia::StrView bytes,
+                                                                          loia::StrView format, bool transaction_snapshot = false);
 
-inline engrave::Result<loia::Box<mu::engraving::MasterScore>>
+inline engrave::Result<loia::Box<engrave::score::MasterScore>>
 load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes, loia::StrView format, bool transaction_snapshot = false) {
     return load_native_score(context, loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()), format,
                              transaction_snapshot);
@@ -230,15 +230,15 @@ load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes
 
 // Loads the .mscx of an MSCX directory (score_style.mss and META-INF/ beside
 // it, the layout of the score templates) with load_native_score's post-load steps.
-engrave::Result<loia::Box<mu::engraving::MasterScore>>
+engrave::Result<loia::Box<engrave::score::MasterScore>>
 load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
-                      loia::Optional<loia::FnRef<void(mu::engraving::MasterScore &)>> before_finish = loia::nullopt);
-engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, mu::engraving::MasterScore &master,
+                      loia::Optional<loia::FnRef<void(engrave::score::MasterScore &)>> before_finish = loia::nullopt);
+engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, engrave::score::MasterScore &master,
                                                          engrave::Format format, const ScoreWriteOptions &options = {});
 // fail_on_loss refuses any degradation warning after planning, before a byte is serialized.
-engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, engrave::Format format, bool fail_on_loss);
+engrave::Result<engrave::ExportOutput> export_native_score_470(engrave::score::Score &selected, engrave::Format format, bool fail_on_loss);
 
-engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, engrave::RenderFormat format,
+engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, engrave::score::Score *score, engrave::RenderFormat format,
                                                   const RenderRequest &request = {});
 
 // One page drawn for PNG and not yet deflated. It owns its image surface
@@ -268,16 +268,16 @@ struct PngRaster {
     double raster_seconds = 0, encode_seconds = 0;
 
 private:
-    friend engrave::Result<PngRaster> rasterize_png(const EngineContext &, mu::engraving::Score *, const RenderRequest &);
+    friend engrave::Result<PngRaster> rasterize_png(const EngineContext &, engrave::score::Score *, const RenderRequest &);
     _cairo_surface *surface_ = nullptr;
 };
 
 // Draws request.page exactly as render_score(..., RenderFormat::PNG, request) does, polling
 // request.cancelled the same way, but stops before encoding.
-engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const RenderRequest &request);
+engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, engrave::score::Score *score, const RenderRequest &request);
 bool render_timing_enabled();
 
-} // namespace music
+} // namespace engrave::runtime
 
 export namespace engrave {
 

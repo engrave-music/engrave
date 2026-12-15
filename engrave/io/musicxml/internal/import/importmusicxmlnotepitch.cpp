@@ -34,9 +34,9 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::musicxml {
+namespace engrave::io::musicxml {
 //---------------------------------------------------------
 //   accidental
 //---------------------------------------------------------
@@ -48,7 +48,7 @@ namespace mu::iex::musicxml {
 
 // TODO: split in reading parameters versus creation
 
-static Accidental *accidental(muse::XmlStreamReader &e, Score *score) {
+static Accidental *accidental(engrave::base::XmlStreamReader &e, Score *score) {
     const bool cautionary = e.ascii_attribute("cautionary") == "yes";
     const bool editorial = e.ascii_attribute("editorial") == "yes";
     const bool parentheses = e.ascii_attribute("parentheses") == "yes";
@@ -92,7 +92,7 @@ static Accidental *accidental(muse::XmlStreamReader &e, Score *score) {
  Handle <display-step> and <display-octave> for <rest> and <unpitched>
  */
 
-void MusicXmlNotePitch::display_step_octave(muse::XmlStreamReader &e) {
+void MusicXmlNotePitch::display_step_octave(engrave::base::XmlStreamReader &e) {
     while (e.read_next_start_element()) {
         if (e.name() == "display-step") {
             const loia::String step = e.read_text();
@@ -105,7 +105,7 @@ void MusicXmlNotePitch::display_step_octave(muse::XmlStreamReader &e) {
         } else if (e.name() == "display-octave") {
             const loia::String oct = e.read_text();
             bool ok;
-            display_octave_ = muse::text_ops::to_int(oct, &ok);
+            display_octave_ = engrave::base::text_ops::to_int(oct, &ok);
             if (!ok || display_octave_ < 0 || display_octave_ > 9) {
                 LOGD("invalid octave '%s'", oct.c_str()); // TODO
                 display_octave_ = -1;
@@ -124,7 +124,7 @@ void MusicXmlNotePitch::display_step_octave(muse::XmlStreamReader &e) {
  Parse the /score-partwise/part/measure/note/pitch node.
  */
 
-void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
+void MusicXmlNotePitch::pitch(engrave::base::XmlStreamReader &e) {
     // defaults
     step_ = -1;
     alter_ = 0;
@@ -137,9 +137,9 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
             bool ok;
             alter_ = MusicXmlSupport::string_to_int(alter, &ok);
             if (!ok || alter_ < -3 || alter_ > 3) {
-                logger_->log_error(muse::text_ops::arg("invalid alter '%1'", alter), &e);
+                logger_->log_error(engrave::base::text_ops::arg("invalid alter '%1'", alter), &e);
                 bool ok2;
-                const double altervalue = muse::text_ops::to_double(alter, &ok2);
+                const double altervalue = engrave::base::text_ops::to_double(alter, &ok2);
                 if (ok2 && (loia::abs(altervalue) < 2.0) && (acc_type_ == AccidentalType::NONE)) {
                     // try to see if a microtonal accidental is needed
                     acc_type_ = microtonal_guess(altervalue);
@@ -154,9 +154,9 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
         } else if (e.name() == "octave") {
             const loia::String oct = e.read_text();
             bool ok;
-            octave_ = muse::text_ops::to_int(oct, &ok);
+            octave_ = engrave::base::text_ops::to_int(oct, &ok);
             if (!ok || octave_ < 0 || octave_ > 9) {
-                logger_->log_error(muse::text_ops::arg("invalid octave '%1'", oct), &e);
+                logger_->log_error(engrave::base::text_ops::arg("invalid octave '%1'", oct), &e);
                 octave_ = -1;
             }
         } else if (e.name() == "step") {
@@ -165,7 +165,7 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
             if (step.size() == 1 && pos && *pos < 7) {
                 step_ = static_cast<int>(*pos);
             } else {
-                logger_->log_error(muse::text_ops::arg("invalid step '%1'", step), &e);
+                logger_->log_error(engrave::base::text_ops::arg("invalid step '%1'", step), &e);
             }
         } else {
             // TODO skipLogCurrElem();
@@ -183,7 +183,7 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
  Return true if handled.
  */
 
-bool MusicXmlNotePitch::read_properties(muse::XmlStreamReader &e, Score *score) {
+bool MusicXmlNotePitch::read_properties(engrave::base::XmlStreamReader &e, Score *score) {
     const loia::StrView tag(e.name());
 
     if (tag == "accidental") {
@@ -199,4 +199,4 @@ bool MusicXmlNotePitch::read_properties(muse::XmlStreamReader &e, Score *score) 
     }
     return false;
 }
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

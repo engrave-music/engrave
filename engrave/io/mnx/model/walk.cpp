@@ -4,7 +4,7 @@ module engrave.mnx.model;
 
 import loia;
 
-namespace mu::iex::mnxio::model {
+namespace engrave::io::mnx::model {
 
 namespace {
 
@@ -94,4 +94,4 @@ bool walk_sequence(const Sequence &sequence, const Rational &full_measure_length
     return walk_content(sequence.content, hooks, c);
 }
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

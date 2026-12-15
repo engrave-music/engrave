@@ -29,7 +29,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rw;
+using namespace engrave::score::rw;
 
 loia::HashMap<loia::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDiagramReader::read(XmlReader &reader) {
     loia::HashMap<loia::String, HarmonyToDiagramReader::FretDiagramInfo> result;

@@ -86,20 +86,20 @@ loia::String run_case(Engine &engine, const OpCase &op_case, loia::StrView fixtu
 
 // --- helpers for cases and harness tests ------------------------------------
 
-mu::engraving::MasterScore &master_of(Document &document);
-loia::Vec<mu::engraving::Score *> scores_of(Document &document);
-loia::Vec<mu::engraving::Measure *> measures_of(mu::engraving::Score *score);
-mu::engraving::Measure *measure_at(mu::engraving::Score *score, int index);
-mu::engraving::Measure &measure_of(mu::engraving::Score &score, loia::usize index);
-ElementId id_of(const mu::engraving::EngravingObject &object);
+engrave::score::MasterScore &master_of(Document &document);
+loia::Vec<engrave::score::Score *> scores_of(Document &document);
+loia::Vec<engrave::score::Measure *> measures_of(engrave::score::Score *score);
+engrave::score::Measure *measure_at(engrave::score::Score *score, int index);
+engrave::score::Measure &measure_of(engrave::score::Score &score, loia::usize index);
+ElementId id_of(const engrave::score::EngravingObject &object);
 ElementId find_id(Document &document, loia::StrView type,
-                  loia::Optional<loia::FnRef<bool(const mu::engraving::EngravingObject &)>> match = loia::nullopt);
+                  loia::Optional<loia::FnRef<bool(const engrave::score::EngravingObject &)>> match = loia::nullopt);
 ElementId nth_id(Document &document, loia::StrView type, loia::usize index);
-mu::engraving::EngravingObject &element(Document &document, const ElementId &id);
+engrave::score::EngravingObject &element(Document &document, const ElementId &id);
 Value property(Document &document, const ElementId &id, loia::StrView name);
 ScoreSel excerpt(Document &document, loia::usize index);
-SegmentAddress address_in(mu::engraving::Score &score, loia::usize index, loia::i32 staff, loia::i32 voice, Fraction offset);
-mu::engraving::Segment &segment_of(Document &document, const SegmentAddress &address);
+SegmentAddress address_in(engrave::score::Score &score, loia::usize index, loia::i32 staff, loia::i32 voice, Fraction offset);
+engrave::score::Segment &segment_of(Document &document, const SegmentAddress &address);
 
 loia::Optional<loia::Box<Document>> open_golden(loia::StrView name);
 loia::Optional<loia::Box<Document>> reopen_doc(Document &document, Format format, ScoreSel score = {}, CaptureOptions capture = {});
@@ -126,29 +126,29 @@ using engrave::ErrorCode;
 
 using engrave::IdClass;
 
-using mu::engraving::ElementType;
+using engrave::score::ElementType;
 
-using mu::engraving::EngravingItem;
+using engrave::score::EngravingItem;
 
-using mu::engraving::EngravingObject;
+using engrave::score::EngravingObject;
 
-using mu::engraving::MasterScore;
+using engrave::score::MasterScore;
 
-using mu::engraving::Measure;
+using engrave::score::Measure;
 
-using mu::engraving::MeasureBase;
+using engrave::score::MeasureBase;
 
-using mu::engraving::Note;
+using engrave::score::Note;
 
-using mu::engraving::Part;
+using engrave::score::Part;
 
-using mu::engraving::Score;
+using engrave::score::Score;
 
-using mu::engraving::Segment;
+using engrave::score::Segment;
 
-using mu::engraving::SegmentType;
+using engrave::score::SegmentType;
 
-using mu::engraving::Staff;
+using engrave::score::Staff;
 extern loia::String g_assets;
 extern loia::Vec<loia::String> g_corpus;
 extern loia::Vec<loia::String> g_engine_args;
@@ -175,7 +175,7 @@ loia::String detail(const EngravingObject &object);
 
 Note *first_note(Score &score);
 Segment *first_segment(Score &score, SegmentType kind);
-mu::engraving::ChordRest *first_chord_rest(Score &score);
+engrave::score::ChordRest *first_chord_rest(Score &score);
 /// The first element of a type that the walk hands an id out for.
 EngravingObject *first_live(MasterScore &master, ElementType type);
 
@@ -322,10 +322,10 @@ using engrave::ErrorCode;
 
 using engrave::PropertyRead;
 
-using mu::engraving::MasterScore;
+using engrave::score::MasterScore;
 
 // A whole note in the engine's ticks, which is what a Fraction in the API counts.
-inline constexpr loia::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
+inline constexpr loia::i64 whole_note_ticks = 4 * engrave::score::Constants::division;
 extern loia::String g_assets;
 extern loia::Vec<loia::String> g_corpus;
 extern engrave::Engine *g_engine;
@@ -397,15 +397,15 @@ struct ItemLayoutSpy {
 
     ItemLayoutSpy() {
         count = 0;
-        mu::engraving::rendering::score::ScoreRenderer::layout_hook = [](const auto *) { ++count; };
+        engrave::score::rendering::score::ScoreRenderer::layout_hook = [](const auto *) { ++count; };
     }
 
-    ~ItemLayoutSpy() { mu::engraving::rendering::score::ScoreRenderer::layout_hook = nullptr; }
+    ~ItemLayoutSpy() { engrave::score::rendering::score::ScoreRenderer::layout_hook = nullptr; }
 };
 
 loia::String formatted_text_fixture();
-mu::engraving::TextBase *staff_text_of(MasterScore &master);
-mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving::NoteType type);
+engrave::score::TextBase *staff_text_of(MasterScore &master);
+engrave::score::Chord *add_test_grace(engrave::score::Chord *chord, engrave::score::NoteType type);
 
 /// Checks the error a call must fail with, without reading .error() of a success.
 template <typename T>
@@ -445,12 +445,12 @@ private:
 
 // One element of the comparison, as a line so that a difference prints readably.
 using Row = loia::String;
-const char *type_name(const music::Json &kind);
+const char *type_name(const engrave::runtime::Json &kind);
 Row event_row(loia::StrView type, int tick, loia::usize staff, loia::usize voice, int ticks);
 Row note_row(int tick, loia::usize staff, loia::usize voice, int pitch);
-loia::String value_text(const music::Json &value);
+loia::String value_text(const engrave::runtime::Json &value);
 // The rows the semantic dump reports for one score body.
-void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows);
+void oracle_rows(const engrave::runtime::Json &body, loia::BTreeMultiSet<Row> &rows);
 const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView name);
 loia::i64 int_property(const engrave::ElementInfo &element, loia::StrView name);
 // The rows a query reports, in the same form as oracle_rows.
@@ -472,7 +472,7 @@ loia::String corpus_file(loia::InitList<loia::StrView> extensions);
 /// The first corpus score that has an element of a type.
 loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type);
 
-loia::u64 layout_count(const mu::engraving::Score &score);
+loia::u64 layout_count(const engrave::score::Score &score);
 
 inline constexpr loia::StrView repeat_edit_xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
@@ -486,23 +486,23 @@ inline constexpr loia::StrView repeat_edit_xml = R"(<score-partwise version="4.0
 <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>
 </part></score-partwise>)";
 loia::String dynamics_musicxml(loia::StrView direction, loia::StrView notations, loia::StrView note_attributes = "");
-loia::Vec<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document);
+loia::Vec<engrave::score::Dynamic *> imported_dynamics(engrave::Document &document);
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
 loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, loia::StrView expected_text = "",
                                                                        engrave::Format format = engrave::Format::MSCX);
 
 loia::String chordline_offset_fixture();
-loia::Vec<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score);
+loia::Vec<engrave::score::ChordLine *> offset_test_lines(engrave::score::Score &score);
 loia::String legacy_segment_fixture(loia::StrView spanners);
 loia::String cross_staff_grace_beam_fixture(bool after, int anchor_index);
 loia::String s18_break_fixture(loia::StrView breaks);
 loia::String s18_break_xml(loia::StrView type);
-void expect_s18_breaks(mu::engraving::Measure *measure, loia::Span<const mu::engraving::LayoutBreakType> expected);
-void expect_s18_breaks(mu::engraving::Measure *measure, loia::InitList<mu::engraving::LayoutBreakType> expected);
+void expect_s18_breaks(engrave::score::Measure *measure, loia::Span<const engrave::score::LayoutBreakType> expected);
+void expect_s18_breaks(engrave::score::Measure *measure, loia::InitList<engrave::score::LayoutBreakType> expected);
 // Compare the output across an explicit ownership boundary, not only a reflow
 // which can reuse surviving payloads. Source shells remain transitional L3-L6.
-void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::Score &score, const engrave::ScoreSel &selection = {},
+void expect_discard_rebuild_parity(engrave::Document &document, engrave::score::Score &score, const engrave::ScoreSel &selection = {},
                                    bool require_chord_overrides = false);
 
 } // namespace read_test

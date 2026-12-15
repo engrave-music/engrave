@@ -8,7 +8,7 @@ import engrave.test_core;
 using namespace read_test;
 
 TEST("Read/LongSourceTextPreservesFormattedBlocks") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(as_bytes(formatted_text_fixture()), {.format = engrave::Format::MSCX});
     REQUIRE(opened);
     auto *text = staff_text_of(master_of(**opened));
@@ -45,7 +45,7 @@ TEST("Read/LongSourceTextPreservesFormattedBlocks") {
 }
 
 TEST("Read/OutlineCountsAreAbsentUntilCurrentAndMetadataIgnoresDisplayPositions") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto source = read_text(write470_fixture());
     for (const char *key : {"composer", "workTitle"}) {
         const auto begin = position_of(source, loia::format("<metaTag name=\"{}\">", key));
@@ -206,7 +206,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
 }
 
 TEST("Read/DerivedClefAndTimeSigFlagsRejectPropertyEdits") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
@@ -231,10 +231,10 @@ TEST("Read/DeletingSnappedItemDisconnectsTheSurvivingItem") {
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
-    auto *segment = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
-    DeletePtr<mu::engraving::Dynamic> first(mu::engraving::Factory::create_dynamic(segment));
-    auto *second = mu::engraving::Factory::create_dynamic(segment);
-    first->mutldata()->connect_snapped_after(mu::engraving::SnapNode{second});
+    auto *segment = master.first_measure()->first(engrave::score::SegmentType::CHORD_REST);
+    DeletePtr<engrave::score::Dynamic> first(engrave::score::Factory::create_dynamic(segment));
+    auto *second = engrave::score::Factory::create_dynamic(segment);
+    first->mutldata()->connect_snapped_after(engrave::score::SnapNode{second});
     delete second;
     CHECK(!first->ldata()->snapped_after());
     CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
@@ -254,18 +254,20 @@ TEST("Read/OutlineMetadataAndMeasureIdsMatchForMasterAndExcerpt") {
         REQUIRE(ids);
         REQUIRE(ids->size() == outline->measures.size());
         for (loia::usize i = 0; i < ids->size(); ++i) CHECK((*ids)[i] == outline->measures[i].id);
-        const auto metadata = music::score_metadata(score, loia::Span<const music::ScoreMetadataTrack>{});
-        const auto text = [&](loia::StrView key) { return music::json_as<loia::String>(music::json_at(metadata, key)); };
+        const auto metadata = engrave::runtime::score_metadata(score, loia::Span<const engrave::runtime::ScoreMetadataTrack>{});
+        const auto text = [&](loia::StrView key) {
+            return engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(metadata, key));
+        };
         CHECK(outline->title == text("title"));
         CHECK(outline->subtitle == text("subtitle"));
         CHECK(outline->composer == text("composer"));
         CHECK(outline->poet == text("poet"));
         CHECK(outline->timesig == text("timesig"));
         CHECK(outline->mscore_version == text("mscoreVersion"));
-        CHECK(outline->file_version == music::json_as<int>(music::json_at(metadata, "fileVersion")));
-        CHECK(outline->key == music::json_as<int>(music::json_at(metadata, "keysig")));
-        CHECK(outline->measure_count == music::json_as<int>(music::json_at(metadata, "measures")));
-        CHECK(outline->duration == music::json_as<double>(music::json_at(metadata, "duration")));
+        CHECK(outline->file_version == engrave::runtime::json_as<int>(engrave::runtime::json_at(metadata, "fileVersion")));
+        CHECK(outline->key == engrave::runtime::json_as<int>(engrave::runtime::json_at(metadata, "keysig")));
+        CHECK(outline->measure_count == engrave::runtime::json_as<int>(engrave::runtime::json_at(metadata, "measures")));
+        CHECK(outline->duration == engrave::runtime::json_as<double>(engrave::runtime::json_at(metadata, "duration")));
         CHECK(!outline->pages);
         CHECK(layout_count(*score) == 0u);
     }

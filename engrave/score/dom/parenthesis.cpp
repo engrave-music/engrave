@@ -39,7 +39,7 @@ import :chord_note;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 Parenthesis::Parenthesis(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::PARENTHESIS, parent, ElementFlag::NOTHING) {}
 

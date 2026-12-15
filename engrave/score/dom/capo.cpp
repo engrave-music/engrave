@@ -46,7 +46,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static const ElementStyle capo_style = ElementStyle::of(StyledProperty{Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
                                                         StyledProperty{Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
@@ -137,25 +137,25 @@ loia::String Capo::generate_text(loia::usize string_count) const {
     }
 
     if (params_.ignored_strings.empty()) {
-        return muse::text_ops::arg("Capo %1", params_.fret_position);
+        return engrave::base::text_ops::arg("Capo %1", params_.fret_position);
     }
 
     loia::Vec<loia::String> strings_to_apply;
 
     for (string_idx_t idx = 0; idx < string_count; ++idx) {
-        if (muse::contains(params_.ignored_strings, idx)) {
+        if (engrave::base::contains(params_.ignored_strings, idx)) {
             continue;
         }
 
-        strings_to_apply.push_back(muse::text_ops::number(idx + 1));
+        strings_to_apply.push_back(engrave::base::text_ops::number(idx + 1));
     }
 
     if (strings_to_apply.empty()) {
         return loia::String("No capo");
     }
 
-    loia::String text = muse::text_ops::arg("Partial capo:\nFret %1 on strings %2", params_.fret_position,
-                                            muse::text_ops::join(strings_to_apply, loia::StrView(", ")));
+    loia::String text = engrave::base::text_ops::arg("Partial capo:\nFret %1 on strings %2", params_.fret_position,
+                                                     engrave::base::text_ops::join(strings_to_apply, loia::StrView(", ")));
 
     return text;
 }

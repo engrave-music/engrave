@@ -6,7 +6,7 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-export namespace muse::audio {
+export namespace engrave::base::audio {
 // Owner-thread only. The driver catches callback exceptions before entering C
 // codecs; inner polls return failure, never unwind through a C callback.
 struct OfflineCancellation {
@@ -65,11 +65,11 @@ public:
 
     static inline bool requested() { return s_poll && (*s_poll)(); }
 };
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 
-export namespace muse::audio::test {
+export namespace engrave::base::audio::test {
 struct AllocationMetrics {
     enum Operation { OP_NEW, OP_DELETE, OP_MALLOC, OP_REALLOC, OP_FREE, OP_CALLOC, OP_ALIGNED_NEW, OP_COUNT };
 
@@ -88,10 +88,10 @@ struct AllocationMetrics {
         }
     }
 };
-} // namespace muse::audio::test
+} // namespace engrave::base::audio::test
 #endif
 
-export namespace muse::audio {
+export namespace engrave::base::audio {
 // Owner-thread totals. synth is the wall time of per-track synthesis, serial or
 // fanned out; synth_total and synth_max_track sum each track's own time across
 // blocks, whichever thread ran it. mix covers summing, the reverb and the master
@@ -150,12 +150,12 @@ struct OfflineTimingReport {
 
     ~OfflineTimingReport();
 };
-} // namespace muse::audio
+} // namespace engrave::base::audio
 
 // This header and every call site are absent from ordinary production builds.
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 
-export namespace muse::audio::test {
+export namespace engrave::base::audio::test {
 struct PlaybackCapture {
     // Dump A of each export track, from the flat store (with its per-note dumps), in export order
     inline static loia::UniqueFn<void(loia::u64, const loia::String &, const mpe::TrackEvents &) const> track;
@@ -201,10 +201,10 @@ struct PlaybackCapture {
         return function(fluid, args...);
     }
 };
-} // namespace muse::audio::test
+} // namespace engrave::base::audio::test
 #endif
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct WorkerPoolResult {
     enum class Status : loia::u8 {
         Completed,
@@ -285,15 +285,15 @@ private:
     loia::Optional<loia::String> end_block_locked(State &state);
 
     mutable loia::Mutex<State> state_;
-    muse::PollWait drained_;
+    engrave::base::PollWait drained_;
     loia::CondVar work_cv_;
     loia::Atomic<bool> stop_{false};
     // Coordinator-only.
     bool in_flight_ = false;
 };
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio {
+export namespace engrave::base::audio {
 // Recursive reverb tails otherwise incur subnormal arithmetic traps. Own only
 // the denormal bits on the calling thread so callbacks can use and change the
 // rest of the FP state. Worker tasks synchronize both denormal bits and the
@@ -418,4 +418,4 @@ private:
     Mode pinned_mode_;
     Mode caller_mode_;
 };
-} // namespace muse::audio
+} // namespace engrave::base::audio

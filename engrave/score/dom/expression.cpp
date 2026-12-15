@@ -45,14 +45,14 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle expression_style = ElementStyle::of(StyledProperty{Sid::EXPRESSION_PLACEMENT, Pid::PLACEMENT},
                                                               StyledProperty{Sid::EXPRESSION_MIN_DISTANCE, Pid::MIN_DISTANCE},
                                                               StyledProperty{Sid::SNAP_TO_DYNAMICS, Pid::SNAP_TO_DYNAMICS});
 
 Expression::Expression(DummyParentOr<Segment> parent)
     : TextBase(ElementType::EXPRESSION, parent, TextStyleType::EXPRESSION, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::expression_style);
+    init_element_style(&::engrave::score::expression_style);
 }
 
 Expression::Expression(const Expression &expression) : TextBase(expression) { snap_to_dynamics_value = expression.snap_to_dynamics_value; }
@@ -137,4 +137,4 @@ void Expression::reset_impl() {
         snapped_dyn->reset();
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

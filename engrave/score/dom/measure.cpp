@@ -38,10 +38,9 @@ import engrave.engraving.editing;
  Implementation of most part of class Measure.
 */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 ///   Per staff values of measure.
 
 MStaff::~MStaff() noexcept {
@@ -358,7 +357,7 @@ Measure::~Measure() {
     // Tear down layout-owned segments and mm-rest while MeasureBase is still alive.
     release_layout_data();
     auto owned = segments_.take_all();
-    muse::delete_all(owned);
+    engrave::base::delete_all(owned);
     while (!tuplets_.empty()) {
         const TupletId id = tuplets_.back();
         tuplets_.pop_back();
@@ -390,7 +389,7 @@ AccidentalVal Measure::find_accidental(const Note *note) const {
     tversatz.init(v_staff->key_sig_event(tick()));
 
     const TrackRange track_range = v_staff->part()->track_range();
-    track_idx_t main_track = chord->v_staff_idx() * ::mu::engraving::voices;
+    track_idx_t main_track = chord->v_staff_idx() * ::engrave::score::voices;
 
     for (const Segment *segment = first(); segment; segment = segment->next()) {
         if (segment->is_key_sig_type()) {
@@ -657,7 +656,7 @@ Segment *Measure::tick2segment(const Fraction &input_t, SegmentType st) {
 
 Measure::LayoutData::~LayoutData() {
     delete mm_rest;
-    muse::delete_all(segments);
+    engrave::base::delete_all(segments);
 }
 
 bool Measure::owns_output_segment(const Segment *segment) const {
@@ -690,11 +689,11 @@ void Measure::reconcile_output_segments() {
             source->mutldata()->suppressed = false;
             source->mutldata()->suppressed_source_tracks.clear();
             source->mutldata()->suppressed_annotations.clear();
-            muse::delete_all(source->mutldata()->display_annotations);
+            engrave::base::delete_all(source->mutldata()->display_annotations);
             source->mutldata()->display_annotations.clear();
             for (auto *copy : source->ldata()->display_copies)
                 if (copy && score()->layout_data_store()) score()->layout_data_store()->retire_layout_copy(*copy);
-            muse::delete_all(source->mutldata()->display_copies);
+            engrave::base::delete_all(source->mutldata()->display_copies);
             source->mutldata()->display_copies.clear();
             source->set_enabled(true);
             source->set_header(source->is_header_clef_type());
@@ -702,7 +701,7 @@ void Measure::reconcile_output_segments() {
         }
         auto &generated = source->mutldata()->generated;
         if (!generated.empty() && (resized || generated.size() != score()->ntracks())) {
-            muse::delete_all(generated);
+            engrave::base::delete_all(generated);
             generated.clear();
         }
     }
@@ -1037,7 +1036,7 @@ void Measure::remove_impl(EngravingItem *e) {
             }
             [[fallthrough]];
         case ElementType::HBOX:
-            if (!e || e->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(e))) {
+            if (!e || e->dom_id().is_null() || !engrave::base::remove(el_, EngravingObject::dom_handle(e))) {
                 LOGD("Measure(%p)::remove(%s,%p) not found", this, e->type_name(), e);
             }
             break;
@@ -1049,7 +1048,7 @@ void Measure::remove_impl(EngravingItem *e) {
         case ElementType::TIMESIG:
             for (Segment *segment = first(); segment; segment = segment->next()) {
                 loia::usize staves = score()->nstaves();
-                loia::usize tracks = staves * ::mu::engraving::voices;
+                loia::usize tracks = staves * ::engrave::score::voices;
                 for (track_idx_t track = 0; track < tracks; ++track) {
                     EngravingItem *ee = segment->element(track);
                     if (ee == e) {
@@ -1145,28 +1144,28 @@ void Measure::remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         }
     }
     for (EngravingItem *e : el()) {
-        if (e->track() == muse::nidx) {
+        if (e->track() == engrave::base::nidx) {
             continue;
         }
         voice_idx_t voice = e->voice();
         staff_idx_t staff_idx = e->staff_idx();
         if (staff_idx >= e_staff) {
             staff_idx -= e_staff - s_staff;
-            e->set_track(staff_idx * ::mu::engraving::voices + voice);
+            e->set_track(staff_idx * ::engrave::score::voices + voice);
         }
     }
 }
 
 void Measure::insert_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
     for (EngravingItem *e : el()) {
-        if (e->track() == muse::nidx) {
+        if (e->track() == engrave::base::nidx) {
             continue;
         }
         staff_idx_t staff_idx = e->staff_idx();
         if (move_down_when_adding_staves(e, s_staff, e_staff)) {
             voice_idx_t voice = e->voice();
             staff_idx += e_staff - s_staff;
-            e->set_track(staff_idx * ::mu::engraving::voices + voice);
+            e->set_track(staff_idx * ::engrave::score::voices + voice);
         }
     }
     for (Segment *s = first(); s; s = s->next()) {
@@ -1177,8 +1176,8 @@ void Measure::insert_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
 }
 
 void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
-    track_idx_t s_track = s_staff * ::mu::engraving::voices;
-    track_idx_t e_track = e_staff * ::mu::engraving::voices;
+    track_idx_t s_track = s_staff * ::engrave::score::voices;
+    track_idx_t e_track = e_staff * ::engrave::score::voices;
 
     for (Segment *s = first(); s; s = s->next()) {
         for (int track = static_cast<int>(e_track) - 1; track >= static_cast<int>(s_track); --track) {
@@ -1200,7 +1199,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
     }
 
     for (EngravingItem *e : el().to_vec()) {
-        if (e->track() == muse::nidx) {
+        if (e->track() == engrave::base::nidx) {
             continue;
         }
 
@@ -1254,14 +1253,14 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
 
     for (staff_idx_t staff_idx : sl) {
         if (create_rest) {
-            score()->set_rest(tick(), staff_idx * ::mu::engraving::voices, ticks(), false, 0, timesig_ == ticks());
+            score()->set_rest(tick(), staff_idx * ::engrave::score::voices, ticks(), false, 0, timesig_ == ticks());
         }
 
         // replicate time signature
         if (ts) {
             TimeSig *ots = 0;
             bool constructed = false;
-            for (track_idx_t track = 0; track < mstaves_.size() * ::mu::engraving::voices; ++track) {
+            for (track_idx_t track = 0; track < mstaves_.size() * ::engrave::score::voices; ++track) {
                 if (ts->element(track)) {
                     ots = to_time_sig(ts->element(track));
                     break;
@@ -1276,7 +1275,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
             // do no replicate local time signatures
             if (ots && !ots->is_local()) {
                 TimeSig *timesig = Factory::copy_time_sig(*ots);
-                timesig->set_track(staff_idx * ::mu::engraving::voices);
+                timesig->set_track(staff_idx * ::engrave::score::voices);
                 timesig->set_ownership_parent(ts);
                 timesig->set_sig(ots->sig(), ots->time_sig_type());
                 score()->add_element_linked(timesig);
@@ -1289,7 +1288,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
         // replicate barline
         if (bs) {
             BarLine *obl = nullptr;
-            for (track_idx_t track = 0; track < mstaves_.size() * ::mu::engraving::voices; ++track) {
+            for (track_idx_t track = 0; track < mstaves_.size() * ::engrave::score::voices; ++track) {
                 EngravingItem *e = bs->element(track);
                 if (e && !e->generated()) {
                     obl = to_bar_line(e);
@@ -1299,7 +1298,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
             if (obl) {
                 BarLine *barline = Factory::copy_bar_line(*obl);
                 barline->set_span_staff(score()->staff(staff_idx)->bar_line_span());
-                barline->set_track(staff_idx * ::mu::engraving::voices);
+                barline->set_track(staff_idx * ::engrave::score::voices);
                 barline->set_ownership_parent(bs);
                 barline->set_generated(false);
                 score()->add_element_linked(barline);
@@ -1312,7 +1311,7 @@ void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
     if (!staff.score()) staff.set_score(score());
     mstaves_.insert(mstaves_.begin() + idx, loia::move(staff));
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
-        mstaves_[staff_idx].set_track(staff_idx * ::mu::engraving::voices);
+        mstaves_[staff_idx].set_track(staff_idx * ::engrave::score::voices);
     }
     source_child_added(*this, mstaves_[idx].vspacer_up());
     source_child_added(*this, mstaves_[idx].vspacer_down());
@@ -1325,7 +1324,7 @@ MStaff Measure::remove_m_staff(staff_idx_t idx) {
     source_child_removed(*this, removed.vspacer_up());
     source_child_removed(*this, removed.vspacer_down());
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
-        mstaves_[staff_idx].set_track(staff_idx * ::mu::engraving::voices);
+        mstaves_[staff_idx].set_track(staff_idx * ::engrave::score::voices);
     }
     return removed;
 }
@@ -1557,13 +1556,13 @@ void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
     }
 
     for (EngravingItem *e : el()) {
-        if (e->track() == muse::nidx || e->is_top_system_object()) {
+        if (e->track() == engrave::base::nidx || e->is_top_system_object()) {
             continue;
         }
         voice_idx_t voice = e->voice();
         staff_idx_t staff_idx = e->staff_idx();
-        staff_idx_t idx = muse::index_of(dst, staff_idx);
-        e->set_track(idx * ::mu::engraving::voices + voice);
+        staff_idx_t idx = engrave::base::index_of(dst, staff_idx);
+        e->set_track(idx * ::engrave::score::voices + voice);
     }
 
     score()->update_play_count_text(this);
@@ -1594,8 +1593,8 @@ bool Measure::has_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bo
         len = stretched_len(st);
     }
 
-    track_idx_t strack = staff_idx * ::mu::engraving::voices + 1;
-    track_idx_t etrack = staff_idx * ::mu::engraving::voices + ::mu::engraving::voices;
+    track_idx_t strack = staff_idx * ::engrave::score::voices + 1;
+    track_idx_t etrack = staff_idx * ::engrave::score::voices + ::engrave::score::voices;
     Fraction etick = stick + len;
 
     for (Segment *s = rendered ? rendered_first() : first(SegmentType::CHORD_REST); s;
@@ -1666,18 +1665,18 @@ bool Measure::has_voice(track_idx_t track) const {
 ///   If staff is -1, then check for all staves.
 
 bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
-    rendered = rendered && staff_idx != muse::nidx && score()->staff(staff_idx)->part()->is_shared_part();
+    rendered = rendered && staff_idx != engrave::base::nidx && score()->staff(staff_idx)->part()->is_shared_part();
     if (is_mm_rest()) {
         return true;
     }
     track_idx_t strack = 0;
     track_idx_t etrack = 0;
-    if (staff_idx == muse::nidx) {
+    if (staff_idx == engrave::base::nidx) {
         strack = 0;
-        etrack = score()->nstaves() * ::mu::engraving::voices;
+        etrack = score()->nstaves() * ::engrave::score::voices;
     } else {
-        strack = staff_idx * ::mu::engraving::voices;
-        etrack = strack + ::mu::engraving::voices;
+        strack = staff_idx * ::engrave::score::voices;
+        etrack = strack + ::engrave::score::voices;
     }
     if (is_measure_repeat_group(staff_idx)) {
         return false;
@@ -1691,16 +1690,16 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
                 return false;
             }
             // Check for cross-staff chords
-            bool has_staves = score()->staff(track / ::mu::engraving::voices)->part()->staves().size() > 1;
+            bool has_staves = score()->staff(track / ::engrave::score::voices)->part()->staves().size() > 1;
             if (has_staves) {
-                if (strack >= ::mu::engraving::voices) {
-                    e = (rendered ? s->effective_element(track - ::mu::engraving::voices) : s->element(track - ::mu::engraving::voices));
+                if (strack >= ::engrave::score::voices) {
+                    e = (rendered ? s->effective_element(track - ::engrave::score::voices) : s->element(track - ::engrave::score::voices));
                     if (e && !e->is_rest() && e->v_staff_idx() == staff_idx) {
                         return false;
                     }
                 }
-                if (etrack < score()->nstaves() * ::mu::engraving::voices) {
-                    e = (rendered ? s->effective_element(track + ::mu::engraving::voices) : s->element(track + ::mu::engraving::voices));
+                if (etrack < score()->nstaves() * ::engrave::score::voices) {
+                    e = (rendered ? s->effective_element(track + ::engrave::score::voices) : s->element(track + ::engrave::score::voices));
                     if (e && !e->is_rest() && e->v_staff_idx() == staff_idx) {
                         return false;
                     }
@@ -1708,7 +1707,7 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
             }
         }
         auto check_annotation = [&](EngravingItem *a) {
-            if (a && staff_idx == muse::nidx) {
+            if (a && staff_idx == engrave::base::nidx) {
                 return true;
             }
             if (!a || a->system_flag() || !a->visible() || a->is_fermata()) {
@@ -1747,12 +1746,12 @@ bool Measure::is_cutaway_clef(staff_idx_t staff_idx) const {
     }
     track_idx_t strack;
     track_idx_t etrack;
-    if (staff_idx == muse::nidx) {
+    if (staff_idx == engrave::base::nidx) {
         strack = 0;
-        etrack = score()->nstaves() * ::mu::engraving::voices;
+        etrack = score()->nstaves() * ::engrave::score::voices;
     } else {
-        strack = staff_idx * ::mu::engraving::voices;
-        etrack = strack + ::mu::engraving::voices;
+        strack = staff_idx * ::engrave::score::voices;
+        etrack = strack + ::engrave::score::voices;
     }
     // find segment before EndBarLine
     Segment *s = nullptr;
@@ -1785,7 +1784,7 @@ bool Measure::is_cutaway_clef(staff_idx_t staff_idx) const {
 
 bool Measure::is_full_measure_rest() const {
     track_idx_t strack = 0;
-    track_idx_t etrack = score()->nstaves() * ::mu::engraving::voices;
+    track_idx_t etrack = score()->nstaves() * ::engrave::score::voices;
 
     Segment *s = first(SegmentType::CHORD_REST);
     for (track_idx_t track = strack; track < etrack; ++track) {
@@ -1808,13 +1807,13 @@ bool Measure::empty() const {
         return false;
     }
     int n = 0;
-    track_idx_t tracks = mstaves_.size() * ::mu::engraving::voices;
+    track_idx_t tracks = mstaves_.size() * ::engrave::score::voices;
     static const SegmentType st = SegmentType::CHORD_REST;
     for (const Segment *s = first(st); s; s = s->next(st)) {
         bool rest_found = false;
         for (track_idx_t track = 0; track < tracks; ++track) {
-            if ((track % ::mu::engraving::voices) == 0 && !score()->staff(track / ::mu::engraving::voices)->layout_show()) {
-                track += ::mu::engraving::voices - 1;
+            if ((track % ::engrave::score::voices) == 0 && !score()->staff(track / ::engrave::score::voices)->layout_show()) {
+                track += ::engrave::score::voices - 1;
                 continue;
             }
             if (s->element(track)) {
@@ -1887,7 +1886,7 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
     m->set_header(header());
     m->set_trailer(trailer());
 
-    loia::usize tracks = sc->nstaves() * ::mu::engraving::voices;
+    loia::usize tracks = sc->nstaves() * ::engrave::score::voices;
     TupletMap tuplet_map;
 
     for (Segment *oseg = first(); oseg; oseg = oseg->next()) {
@@ -2362,7 +2361,7 @@ double Measure::first_note_rest_segment_x(bool leading) const {
                     if (!sys->staff(i)->show()) {
                         continue;
                     }
-                    EngravingItem *e = seg->effective_element(i * ::mu::engraving::voices);
+                    EngravingItem *e = seg->effective_element(i * ::engrave::score::voices);
                     if (e && e->add_to_skyline()) {
                         width = loia::max(width, e->pos().x() + e->ldata()->bbox().right());
                     }
@@ -2528,7 +2527,7 @@ void Measure::set_end_bar_line_type(BarLineType val, track_idx_t track, bool vis
         // no suitable bar line: create a new one
         bl = Factory::create_bar_line(seg);
         bl->set_track(track);
-        Part *part = score()->staff(track / ::mu::engraving::voices)->part();
+        Part *part = score()->staff(track / ::engrave::score::voices)->part();
         // by default, barlines for multi-staff parts should span across staves
         if (part && part->nstaves() > 1) {
             bl->set_span_staff(true);
@@ -2600,7 +2599,7 @@ void Measure::respace_segments() {
     // Update measure width
     set_width(x);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 void Measure::compute_rendered_ticks() {
     Segment *start = rendered_first_enabled();

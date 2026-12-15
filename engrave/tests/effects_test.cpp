@@ -18,16 +18,16 @@ using namespace read_test;
 
 namespace {
 
-bool draw_glyph(muse::draw::CairoFontCache &cache, cairo_t *cr, const char *family) {
-    muse::draw::Painter painter(cr, cache);
-    muse::draw::Font font(muse::draw::Font::FontFamily(family), muse::draw::Font::Type::TEXT);
+bool draw_glyph(engrave::base::draw::CairoFontCache &cache, cairo_t *cr, const char *family) {
+    engrave::base::draw::Painter painter(cr, cache);
+    engrave::base::draw::Font font(engrave::base::draw::Font::FontFamily(family), engrave::base::draw::Font::Type::TEXT);
     font.set_point_size_f(12.0);
     painter.set_font(font);
-    painter.draw_text(muse::PointF(2.0, 16.0), loia::StrView("A"));
+    painter.draw_text(engrave::base::PointF(2.0, 16.0), loia::StrView("A"));
     return !painter.has_error() && painter.end_draw();
 }
 
-bool draw_image(muse::draw::CairoFontCache &cache, const char *family) {
+bool draw_image(engrave::base::draw::CairoFontCache &cache, const char *family) {
     cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 32, 32);
     cairo_t *cr = cairo_create(surface);
     const bool ok = draw_glyph(cache, cr, family);
@@ -68,12 +68,12 @@ TEST("Painter/MissingFontFailsAndRegisteredFaceOutlivesItsCache") {
     cairo_surface_t *recording = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, &extents);
     REQUIRE(cairo_surface_status(recording) == CAIRO_STATUS_SUCCESS);
     {
-        muse::draw::FontRegistry db;
-        db.set_runtime_font(muse::draw::FontDataKey(muse::draw::Font::FontFamily("FreeSerif"), false, false),
+        engrave::base::draw::FontRegistry db;
+        db.set_runtime_font(engrave::base::draw::FontDataKey(engrave::base::draw::Font::FontFamily("FreeSerif"), false, false),
                             loia::make_arc<const loia::Vec<loia::u8>>(loia::move(*font_bytes)));
-        db.set_default_font(muse::draw::Font::Type::TEXT,
-                            muse::draw::FontDataKey(muse::draw::Font::FontFamily("MissingDefaultFamily"), false, false));
-        muse::draw::CairoFontCache cache(db);
+        db.set_default_font(engrave::base::draw::Font::Type::TEXT,
+                            engrave::base::draw::FontDataKey(engrave::base::draw::Font::FontFamily("MissingDefaultFamily"), false, false));
+        engrave::base::draw::CairoFontCache cache(db);
 
         // An unregistered family with no usable default fails, and the failure is not cached as a face.
         CHECK(!draw_image(cache, "NoSuchFamily"));
@@ -108,13 +108,13 @@ TEST("Painter/MissingFontFailsAndRegisteredFaceOutlivesItsCache") {
 }
 
 TEST("Tier1Effects/MscWriterSetErrorSuppressesContainerXmlAndClosedWriterFails") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     // P1-7: Marking MscWriter as failed suppresses META-INF/container.xml emission during close().
     {
         loia::Vec<loia::u8> archive_bytes;
-        muse::io::Buffer archive_buf(&archive_bytes);
-        REQUIRE(archive_buf.open(muse::io::IODevice::WRITE_ONLY));
+        engrave::base::io::Buffer archive_buf(&archive_bytes);
+        REQUIRE(archive_buf.open(engrave::base::io::IODevice::WRITE_ONLY));
 
         MscWriter::Params params;
         params.device = &archive_buf;
@@ -130,8 +130,8 @@ TEST("Tier1Effects/MscWriterSetErrorSuppressesContainerXmlAndClosedWriterFails")
         CHECK(writer.has_error());
 
         archive_buf.close();
-        REQUIRE(archive_buf.open(muse::io::IODevice::READ_ONLY));
-        muse::ZipReader reader(&archive_buf);
+        REQUIRE(archive_buf.open(engrave::base::io::IODevice::READ_ONLY));
+        engrave::base::ZipReader reader(&archive_buf);
         CHECK(!reader.file_exists("META-INF/container.xml"));
     }
 
@@ -142,7 +142,7 @@ TEST("Tier1Effects/MscWriterSetErrorSuppressesContainerXmlAndClosedWriterFails")
         auto &master = master_of(**doc);
 
         loia::Vec<loia::u8> out;
-        muse::io::Buffer closed_buf(&out);
+        engrave::base::io::Buffer closed_buf(&out);
         CHECK(!closed_buf.is_open());
         CHECK(!write::Writer().write_score(&master, &closed_buf));
         CHECK(out.empty());
@@ -211,7 +211,7 @@ TEST("Export470/FailOnLossRefusesDegradationsBeforeSerialization") {
 }
 
 TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     loia::Vec<engrave::ExportWarning> warnings;
     const auto expect_refused = [&warnings](engrave::Document &doc, const char *code, loia::StrView message) {
@@ -273,7 +273,7 @@ TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
 }
 
 TEST("Tier1Effects/OnImportDiagnosticDefaultAbortsAndSkipRecovers") {
-    using namespace mu::iex;
+    using namespace engrave::io;
 
     // Solfege notehead-text on a note with no pitch step triggers OnImportDiagnostic in MusicXML pass 2.
     constexpr loia::StrView malformed_notehead = R"(<?xml version="1.0" encoding="UTF-8"?>

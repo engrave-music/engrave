@@ -28,9 +28,9 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-void mu::engraving::apply_change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element) {
+void engrave::score::apply_change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element) {
     note_change(spanner);
 
     EngravingItem *old_start_element = spanner->start_element();
@@ -72,7 +72,7 @@ void mu::engraving::apply_change_spanner_elements(Spanner *spanner, EngravingIte
     spanner->trigger_layout();
 }
 
-void mu::engraving::apply_change_start_end_spanner(Spanner *spanner, EngravingItem *start, EngravingItem *end) {
+void engrave::score::apply_change_start_end_spanner(Spanner *spanner, EngravingItem *start, EngravingItem *end) {
     note_change(spanner);
 
     spanner->set_start_element(start);

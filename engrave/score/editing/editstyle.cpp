@@ -31,7 +31,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static void change_chord_style(Score *score) {
     const MStyle &style = score->style();
@@ -55,7 +55,7 @@ static void change_chord_style(Score *score) {
 }
 
 extern "C++" {
-void mu::engraving::apply_style_replacement(Score &owner, const MStyle &style, bool overlap) {
+void engrave::score::apply_style_replacement(Score &owner, const MStyle &style, bool overlap) {
     auto *score = &owner;
     const double before_spatium = score->style().spatium();
 
@@ -78,7 +78,7 @@ void mu::engraving::apply_style_replacement(Score &owner, const MStyle &style, b
 //   ChangeStyleValues
 //----------------------------------------------------------
 
-bool mu::engraving::style_value_refreshes_chords(Sid id) {
+bool engrave::score::style_value_refreshes_chords(Sid id) {
     switch (id) {
         case Sid::CHORD_EXTENSION_MAG:
         case Sid::CHORD_EXTENSION_ADJUST:
@@ -113,7 +113,7 @@ static void change_style_value(Score *score, Sid idx, const PropertyValue &old_v
 }
 
 extern "C++" {
-void mu::engraving::apply_style_values(Score &score, loia::Span<const StyleValue> values) {
+void engrave::score::apply_style_values(Score &score, loia::Span<const StyleValue> values) {
     bool changed = false;
     for (const auto &value : values) {
         const auto before = score.style().style_v(value.id);
@@ -129,9 +129,9 @@ void mu::engraving::apply_style_values(Score &score, loia::Span<const StyleValue
 //   EditStyle
 //---------------------------------------------------------
 
-bool EditStyle::load_style(Score *score, muse::io::IODevice &dev, bool ign, bool overlap) {
+bool EditStyle::load_style(Score *score, engrave::base::io::IODevice &dev, bool ign, bool overlap) {
 
-    if (!dev.open(muse::io::IODevice::READ_ONLY)) {
+    if (!dev.open(engrave::base::io::IODevice::READ_ONLY)) {
         LOGE() << "The style data is not available.";
         return false;
     }

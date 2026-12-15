@@ -23,11 +23,11 @@ constexpr loia::usize max_payload = (~loia::usize(0)) - sizeof(AllocHeader);
 
 } // namespace
 
-namespace muse::draw {
+namespace engrave::base::draw {
 
 loia::u64 hb_allocation_count() noexcept { return allocation_count.load(loia::MemoryOrder::Relaxed); }
 
-} // namespace muse::draw
+} // namespace engrave::base::draw
 
 extern "C" {
 

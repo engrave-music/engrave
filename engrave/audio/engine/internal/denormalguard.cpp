@@ -10,7 +10,7 @@ module muse.audio;
 
 import loia;
 
-namespace muse::audio {
+namespace engrave::base::audio {
 
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64)
 ScopedDenormalGuard::Register ScopedDenormalGuard::read() noexcept { return _mm_getcsr(); }
@@ -62,4 +62,4 @@ ScopedDenormalGuard::ScopedDenormalGuard() noexcept : entry_denormal_mode(read()
 ScopedDenormalGuard::~ScopedDenormalGuard() { restore(); }
 #endif
 
-} // namespace muse::audio
+} // namespace engrave::base::audio

@@ -32,13 +32,13 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
-using namespace mu::iex::musicxml;
+using namespace engrave::score;
+using namespace engrave::io::musicxml;
 
 loia::String MusicXmlInstrument::to_string() const {
-    return muse::text_ops::arg("chan %1 prog %2 vol %3 pan %4 unpitched %5 name '%6' sound '%7' head %8 line %9", midi_channel,
-                               midi_program, midi_volume, midi_pan, unpitched, name, sound, int(notehead), line) +
-           " stemDir " + muse::text_ops::number(int(stem_direction));
+    return engrave::base::text_ops::arg("chan %1 prog %2 vol %3 pan %4 unpitched %5 name '%6' sound '%7' head %8 line %9", midi_channel,
+                                        midi_program, midi_volume, midi_pan, unpitched, name, sound, int(notehead), line) +
+           " stemDir " + engrave::base::text_ops::number(int(stem_direction));
 }
 
 //---------------------------------------------------------
@@ -123,7 +123,7 @@ loia::String LyricNumberHandler::to_string() const {
         if (!res.empty()) {
             res += " ";
         }
-        res += muse::text_ops::arg("%1:%2", p.first, p.second);
+        res += engrave::base::text_ops::arg("%1:%2", p.first, p.second);
     }
     return res;
 }

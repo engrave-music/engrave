@@ -6,7 +6,7 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct EditCapo {
     static void update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, const Staff *staff,
@@ -103,4 +103,4 @@ struct Transpose {
     static void do_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -31,9 +31,8 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 const PropertyValue &MStyle::value(Sid idx) const {
     if (idx == Sid::NOSTYLE) {
@@ -57,7 +56,7 @@ double MStyle::value_absolute(Sid idx) const {
     return precomputed_values_[loia::usize(idx)];
 }
 
-loia::u64 mu::engraving::next_content_revision() noexcept {
+loia::u64 engrave::score::next_content_revision() noexcept {
     static loia::Atomic<loia::u64> next{1};
     return next.fetch_add(1, loia::MemoryOrder::Relaxed);
 }
@@ -155,20 +154,20 @@ bool MStyle::read_properties(XmlReader &e) {
                     set(idx, c);
                     e.read_text();
                 } break;
-                case PType::PLACEMENT_V: set(idx, PlacementV(muse::text_ops::to_int(e.read_text()))); break;
-                case PType::PLACEMENT_H: set(idx, PlacementH(muse::text_ops::to_int(e.read_text()))); break;
-                case PType::DIRECTION_H: set(idx, DirectionH(muse::text_ops::to_int(e.read_text()))); break;
+                case PType::PLACEMENT_V: set(idx, PlacementV(engrave::base::text_ops::to_int(e.read_text()))); break;
+                case PType::PLACEMENT_H: set(idx, PlacementH(engrave::base::text_ops::to_int(e.read_text()))); break;
+                case PType::DIRECTION_H: set(idx, DirectionH(engrave::base::text_ops::to_int(e.read_text()))); break;
                 case PType::ORIENTATION: set(idx, TConv::from_xml(e.read_ascii_text(), Orientation::HORIZONTAL)); break;
                 case PType::SHARED_LABEL_ORIENTATION:
                     set(idx, TConv::from_xml(e.read_ascii_text(), SharedLabelOrientation::HORIZONTAL));
                     break;
-                case PType::HOOK_TYPE: set(idx, HookType(muse::text_ops::to_int(e.read_text()))); break;
+                case PType::HOOK_TYPE: set(idx, HookType(engrave::base::text_ops::to_int(e.read_text()))); break;
                 case PType::LINE_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), LineType::SOLID)); break;
                 case PType::CLEF_TO_BARLINE_POS: set(idx, ClefToBarlinePosition(e.read_int())); break;
                 case PType::TIE_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TiePlacement::AUTO)); break;
                 case PType::TIE_DOTS_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TieDotsPlacement::AUTO)); break;
-                case PType::GLISS_STYLE: set(idx, GlissandoStyle(muse::text_ops::to_int(e.read_text()))); break;
-                case PType::GLISS_TYPE: set(idx, GlissandoType(muse::text_ops::to_int(e.read_text()))); break;
+                case PType::GLISS_STYLE: set(idx, GlissandoStyle(engrave::base::text_ops::to_int(e.read_text()))); break;
+                case PType::GLISS_TYPE: set(idx, GlissandoType(engrave::base::text_ops::to_int(e.read_text()))); break;
                 case PType::TIMESIG_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigPlacement::NORMAL)); break;
                 case PType::TIMESIG_STYLE: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigStyle::NORMAL)); break;
                 case PType::TIMESIG_MARGIN: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigVSMargin::RIGHT_ALIGN_TO_BARLINE)); break;
@@ -189,7 +188,7 @@ bool MStyle::read_properties(XmlReader &e) {
                     set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesFormat::NAME_IN_TRANSP_NUM));
                     break;
                 case PType::AUTO_ON_OFF: set(idx, TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO)); break;
-                default: ASSERT_X("unhandled type " + muse::text_ops::number(int(type)));
+                default: ASSERT_X("unhandled type " + engrave::base::text_ops::number(int(type)));
             }
             return true;
         }
@@ -231,8 +230,8 @@ bool MStyle::read(IODevice *device, [[maybe_unused]] bool ign) {
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             loia::String version_tag = e.attribute("version");
-            muse::text_ops::remove_first_char(version_tag, U'.');
-            const int msc_version = muse::text_ops::to_int(version_tag);
+            engrave::base::text_ops::remove_first_char(version_tag, U'.');
+            const int msc_version = engrave::base::text_ops::to_int(version_tag);
             while (e.read_next_start_element()) {
                 if (e.name() == "Style") {
                     read(e, nullptr, msc_version);
@@ -264,7 +263,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
         const loia::StrView tag(e.name());
 
         if (tag == "Spatium" || tag == "spatium") {
-            set(Sid::SPATIUM, e.read_double() * ::mu::engraving::dpmm);
+            set(Sid::SPATIUM, e.read_double() * ::engrave::score::dpmm);
         } else if (tag == "ChordList") {
             if (read_chord_list_hook) {
                 read_chord_list_hook->read(e);
@@ -377,7 +376,7 @@ void MStyle::save(XmlWriter &xml, bool optimize) {
         }
     }
 
-    xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::mu::engraving::dpmm);
+    xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::engrave::score::dpmm);
     xml.end_element();
 }
 
@@ -389,7 +388,7 @@ static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>,
 static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>, decltype(validate_style_470) &>);
 
 bool poll_write_budget() {
-    auto *budget = muse::io::active_write_budget;
+    auto *budget = engrave::base::io::active_write_budget;
     return !budget || budget->poll();
 }
 
@@ -481,14 +480,14 @@ void MStyle::save_470(XmlWriter &xml, [[maybe_unused]] const write::Write470Feat
     }
 
     if (xml.has_error()) return;
-    xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::mu::engraving::dpmm);
+    xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::engrave::score::dpmm);
     if (write_inline_chord_list) {
         (*write_inline_chord_list)(xml);
     }
     xml.end_element();
 }
 
-namespace mu::engraving {
+namespace engrave::score {
 bool style_sid_is_470_compatible(const MStyle &style, Sid sid, const write::Write470Features &features) {
     const Style470Disposition disposition = style470_disposition(sid);
     if (!is_active_five_only(disposition, style, features)) {
@@ -527,7 +526,7 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
     }
     return rejected;
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 // ====================================================
 // Static

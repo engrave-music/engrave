@@ -11,9 +11,10 @@ module engrave.internal;
 import loia;
 import engrave.engraving.dom;
 
-namespace music {
+using namespace engrave::score;
+
+namespace engrave::runtime {
 namespace {
-using namespace mu::engraving;
 
 engrave::Result<int> checked_int(double value) {
     if (!loia::is_finite(value) || value < loia::min_value<int>() || value > loia::max_value<int>()) {
@@ -30,7 +31,7 @@ engrave::Result<System *> layout_system(Measure *measure) {
 }
 } // namespace
 
-engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_positions(mu::engraving::Score *score, bool segments,
+engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_positions(engrave::score::Score *score, bool segments,
                                                                                   const PositionVisitor &visitor, bool resolve_ids,
                                                                                   loia::usize element_count) {
     if (!score || !score->master_score() || score->pages().empty() || !score->pages().front()) {
@@ -67,7 +68,7 @@ engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_position
              segment = segment->next1_mm(SegmentType::CHORD_REST)) {
             LOIA_TRY_LET(auto *system, layout_system(segment->measure()));
             double width = 0;
-            for (loia::usize track = 0; track < score->nstaves() * ::mu::engraving::voices; ++track) {
+            for (loia::usize track = 0; track < score->nstaves() * ::engrave::score::voices; ++track) {
                 auto *item = segment->element(static_cast<int>(track));
                 // The pinned writer checks the obsolete item->bbox(), which is empty.
                 if (item) {
@@ -110,7 +111,8 @@ engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_position
         if (repeat->len() <= 0) continue;
         const int end_tick = repeat->tick + repeat->len();
         const int offset = repeat->utick - repeat->tick;
-        for (auto *measure = score->tick2measure_mm(Fraction::from_ticks(repeat->tick)); measure; measure = measure->next_measure_mm()) {
+        for (auto *measure = score->tick2measure_mm(engrave::score::Fraction::from_ticks(repeat->tick)); measure;
+             measure = measure->next_measure_mm()) {
             if (segments) {
                 for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
                     LOIA_TRY_LET(const bool cont, add_event(segment, segment->tick().ticks() + offset));
@@ -126,4 +128,4 @@ engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_position
     const auto *page = score->pages().front();
     return loia::Optional<loia::Pair<double, double>>(loia::Pair{page->width(), page->height()});
 }
-} // namespace music
+} // namespace engrave::runtime

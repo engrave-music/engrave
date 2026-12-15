@@ -34,13 +34,14 @@ import :passes;
 
 import loia;
 import muse.global;
+import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 import engrave.engraving.rw;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 void lengthen_too_short_notes(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         MTrack &mtrack = track.second;
@@ -449,7 +450,7 @@ void set_ties(Chord *chord, loia::Vec<MidiNote> &midi_notes) {
 void MTrack::process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const ReducedFraction &start_chord_tick_frac,
                                    const ReducedFraction &next_chord_tick) {
     Score *score = staff->score();
-    const track_idx_t track = staff->idx() * ::mu::engraving::voices + voice;
+    const track_idx_t track = staff->idx() * ::engrave::score::voices + voice;
     const Drumset *drumset = staff->part()->instrument()->drumset();
     const bool use_drumset = staff->part()->instrument()->use_drumset();
 
@@ -533,7 +534,7 @@ void MTrack::create_keys(Key default_key, const KeyList &all_key_list) {
 }
 
 void MTrack::create_notes(const ReducedFraction &last_tick) {
-    for (int voice = 0; voice < static_cast<int>(::mu::engraving::voices); ++voice) {
+    for (int voice = 0; voice < static_cast<int>(::engrave::score::voices); ++voice) {
         // startChordTick is onTime value of all simultaneous notes
         // chords here are consist of notes with equal durations
         // several chords may have the same onTime value
@@ -838,7 +839,7 @@ void create_time_signatures(Score *score) {
             Segment *seg = m->get_segment(SegmentType::TIME_SIG, Fraction::from_ticks(tick));
             TimeSig *ts = Factory::create_time_sig(seg);
             ts->set_sig(new_time_sig);
-            ts->set_track(static_cast<int>(staff_idx) * ::mu::engraving::voices);
+            ts->set_track(static_cast<int>(staff_idx) * ::engrave::score::voices);
             seg->add(ts);
         }
         if (new_time_sig != se.timesig()) { // was a pickup measure - skip next timesig
@@ -1105,8 +1106,8 @@ Err import_midi_from_buffer(MasterScore *score, loia::StrView bytes) {
         return Err::FILE_BAD_FORMAT;
     }
 
-    muse::io::ByteView buffer(loia::as_bytes(loia::Span<const char>(bytes.data(), bytes.size())));
-    if (!buffer.open(muse::io::IODevice::READ_ONLY)) {
+    engrave::base::io::ByteView buffer(loia::as_bytes(loia::Span<const char>(bytes.data(), bytes.size())));
+    if (!buffer.open(engrave::base::io::IODevice::READ_ONLY)) {
         return Err::FILE_OPEN_ERROR;
     }
 
@@ -1141,4 +1142,4 @@ Err import_midi_from_buffer(MasterScore *score, loia::StrView bytes) {
     ++import_data->processings_of_opened_file;
     return Err::NO_ERROR;
 }
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

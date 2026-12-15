@@ -13,9 +13,9 @@ import engrave.engraving.dom;
 import engrave.internal;
 import engrave.test_json;
 
-namespace music {
+namespace engrave::runtime {
 
-engrave::Result<Json> score_positions(mu::engraving::Score *score, bool segments) {
+engrave::Result<Json> score_positions(engrave::score::Score *score, bool segments) {
     loia::JsonArray elements;
     loia::JsonArray events;
 
@@ -50,4 +50,4 @@ engrave::Result<Json> score_positions(mu::engraving::Score *score, bool segments
     result.set("events", loia::move(events));
     return Json(loia::move(result));
 }
-} // namespace music
+} // namespace engrave::runtime

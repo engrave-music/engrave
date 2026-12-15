@@ -10,7 +10,7 @@ import engrave.engraving.dom;
 import :gtp_model;
 import :gp67_builder;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 
 inline loia::StrView xml_node_name(loia::XmlNode node) {
     if (!node) {
@@ -38,7 +38,7 @@ inline loia::String xml_text(loia::XmlNode node) {
     for (loia::XmlNode child = node.first_child(); child; child = child.next_sibling()) {
         const loia::XmlNodeType type = child.type();
         if (type == loia::XmlNodeType::Pcdata || type == loia::XmlNodeType::Cdata) {
-            result += muse::text_ops::from_utf8(child.value());
+            result += engrave::base::text_ops::from_utf8(child.value());
         }
     }
     return result;
@@ -49,7 +49,7 @@ inline loia::String xml_attr(loia::XmlNode node, const char *name) {
         return {};
     }
     const loia::XmlAttribute attr = node.attribute(name);
-    return attr ? muse::text_ops::from_utf8(attr.value()) : loia::String();
+    return attr ? engrave::base::text_ops::from_utf8(attr.value()) : loia::String();
 }
 
 struct GP67DomBuilder::Impl {
@@ -126,4 +126,4 @@ struct GP67DomBuilder::Impl {
 
     loia::Box<GPDomModel> gp_dom;
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

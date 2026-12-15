@@ -32,8 +32,8 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
     loia::usize nstaves = system->staves().size();
@@ -112,7 +112,7 @@ System::BracketData *SystemHeaderLayout::create_bracket(System *system, LayoutCo
         //
         System::BracketData b;
         bool reused = false;
-        track_idx_t track = staff_idx * ::mu::engraving::voices;
+        track_idx_t track = staff_idx * ::engrave::score::voices;
         for (loia::usize k = 0; k < bl.size(); ++k) {
             if (bl[k].track == track && bl[k].column() == column && bl[k].bracket_type() == bi->bracket_type() &&
                 bl[k].measure == measure) {
@@ -417,7 +417,7 @@ void SystemHeaderLayout::compute_stacked_brackets_width(const System *system, co
     double bracket_dist = system->style().style_absolute(Sid::GROUP_BRACKET_DISTANCE_TO_GROUP_BRACKET);
 
     for (const System::BracketData *b2 : all_group_brackets_ordered_by_column) {
-        if (muse::contains(stack, b2)) {
+        if (engrave::base::contains(stack, b2)) {
             continue;
         }
         if (b2->column() > first->column() && b2->intersects(*first)) {
@@ -432,7 +432,7 @@ double SystemHeaderLayout::name_width_including_group_brackets(InstrumentName *n
     const System::LayoutData *ldata = system->ldata();
     double group_brackets_width = ldata->group_brackets_width_at_staff_idx(name->effective_staff_idx());
     double result = name->width();
-    if (!muse::real_is_null(group_brackets_width)) {
+    if (!engrave::base::real_is_null(group_brackets_width)) {
         result += group_brackets_width;
     }
     return result;
@@ -458,7 +458,8 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         const Staff *staff = ctx.dom().staff(staff_idx);
 
         if (InstrumentName *group_name = sys_staff->name(InstrumentNameRole::GROUP)) {
-            if (group_name->instrument_name_type() == InstrumentNameType::LONG && group_name->effective_staff_idx() == muse::nidx) {
+            if (group_name->instrument_name_type() == InstrumentNameType::LONG &&
+                group_name->effective_staff_idx() == engrave::base::nidx) {
                 // NOTE: We can only do this for long-name systems because they don't need to have
                 // the left barline aligned with the other systems across the page.
                 group_name->mutldata()->set_is_skip_draw(true);
@@ -515,7 +516,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
             continue;
         }
 
-        if (instr_name->instrument_name_type() == InstrumentNameType::LONG && instr_name->effective_staff_idx() == muse::nidx) {
+        if (instr_name->instrument_name_type() == InstrumentNameType::LONG && instr_name->effective_staff_idx() == engrave::base::nidx) {
             // NOTE: We can only do this for long-name systems because they don't need to have
             // the left barline aligned with the other systems across the page.
             instr_name->mutldata()->set_is_skip_draw(true);
@@ -629,7 +630,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         SysStaff *s = system->staff(staff_idx);
 
         InstrumentName *t = s->name(InstrumentNameRole::PART);
-        if (!t || t->effective_staff_idx() == muse::nidx) {
+        if (!t || t->effective_staff_idx() == engrave::base::nidx) {
             staff_idx += nstaves;
             continue;
         }
@@ -644,7 +645,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         double y1 = 0;
         double y2 = 0;
 
-        if (!muse::contains(parts_with_individual_staff_names, p)) {
+        if (!engrave::base::contains(parts_with_individual_staff_names, p)) {
             SysStaff *top_st = system->staff(visible_staves_of_part.front());
             SysStaff *bottom_st = system->staff(visible_staves_of_part.back());
             y1 = top_st->bbox().top();
@@ -689,7 +690,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
 
     for (staff_idx_t idx = 0; idx < system->staves().size(); ++idx) {
         InstrumentName *group_name = system->staff(idx)->name(InstrumentNameRole::GROUP);
-        if (!group_name || group_name->effective_staff_idx() == muse::nidx) {
+        if (!group_name || group_name->effective_staff_idx() == engrave::base::nidx) {
             continue;
         }
 
@@ -706,12 +707,12 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         if (visible_parts_count % 2 == 0) {
             Part *part_above_mid = visible_parts[visible_parts_count / 2 - 1];
             staff_idx_t staff_idx_above_mid = system->last_visible_sys_staff_of_part(part_above_mid);
-            DO_ASSERT(staff_idx_above_mid != muse::nidx);
+            DO_ASSERT(staff_idx_above_mid != engrave::base::nidx);
             SysStaff *staff_above_mid = system->staff(staff_idx_above_mid);
 
             Part *part_below_mid = visible_parts[visible_parts_count / 2];
             staff_idx_t staff_idx_below_mid = system->first_visible_sys_staff_of_part(part_below_mid);
-            DO_ASSERT(staff_idx_below_mid != muse::nidx);
+            DO_ASSERT(staff_idx_below_mid != engrave::base::nidx);
             SysStaff *staff_below_mid = system->staff(staff_idx_below_mid);
 
             y1 = staff_above_mid->bbox().top();
@@ -821,7 +822,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
     for (const SysStaff *s : system->staves()) {
         for (InstrumentNameRole role : loia::Array{InstrumentNameRole::STAFF, InstrumentNameRole::SHARED_STAFF, InstrumentNameRole::PART}) {
             InstrumentName *n = s->name(role);
-            if (n && n->ldata()->column() == 0 && n->effective_staff_idx() != muse::nidx) {
+            if (n && n->ldata()->column() == 0 && n->effective_staff_idx() != engrave::base::nidx) {
                 place_first_column_name(n);
             }
         }
@@ -925,7 +926,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
         if (!instr_name) {
             continue;
         }
-        if (instr_name && instr_name->effective_staff_idx() != muse::nidx && instr_name->ldata()->column() > 0) {
+        if (instr_name && instr_name->effective_staff_idx() != engrave::base::nidx && instr_name->ldata()->column() > 0) {
             place_second_column_name(instr_name, staff_idx);
         }
     }
@@ -933,7 +934,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
     for (staff_idx_t staff_idx = 0; staff_idx < system->staves().size(); ++staff_idx) {
         const SysStaff *s = system->staff(staff_idx);
         InstrumentName *group_name = s->name(InstrumentNameRole::GROUP);
-        if (group_name && group_name->effective_staff_idx() != muse::nidx) {
+        if (group_name && group_name->effective_staff_idx() != engrave::base::nidx) {
             place_second_column_name(group_name, staff_idx);
         }
     }
@@ -984,7 +985,7 @@ InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staf
         iname = Factory::create_instrument_name(system);
         iname->set_generated(true);
         iname->set_sys_staff(sys_staff);
-        iname->set_track(staff_idx * ::mu::engraving::voices);
+        iname->set_track(staff_idx * ::engrave::score::voices);
         iname->set_instrument_name_role(role);
         ctx.mut_dom().add_element(iname);
     }
@@ -1012,7 +1013,7 @@ loia::String SystemHeaderLayout::formatted_instrument_name(System *system, Part 
         }
 
         int number = part->number(tick);
-        loia::String result = number > 0 ? muse::text_ops::number(number) : loia::String();
+        loia::String result = number > 0 ? engrave::base::text_ops::number(number) : loia::String();
         if (!result.empty() && trailing_dot) {
             result += '.';
         }
@@ -1038,7 +1039,7 @@ loia::String SystemHeaderLayout::formatted_instrument_name(const Instrument &ins
     loia::String transposition = show_transpo ? instrument.transposition() : loia::String();
 
     bool show_number = long_names ? label.show_number_long() : label.show_number_short();
-    loia::String number = instrument.number() > 0 && show_number ? muse::text_ops::number(instrument.number()) : loia::String();
+    loia::String number = instrument.number() > 0 && show_number ? engrave::base::text_ops::number(instrument.number()) : loia::String();
 
     InstrumentNamesFormat name_format =
         style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
@@ -1192,7 +1193,7 @@ loia::String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<co
             result += '\n';
         }
 
-        result += muse::text_ops::number(instr->number());
+        result += engrave::base::text_ops::number(instr->number());
 
         if (trailing_dot_single) {
             result += '.';
@@ -1233,15 +1234,15 @@ loia::String SystemHeaderLayout::format_shared_voice_label(const loia::Vec<const
         }
 
         if (cur_number - start_number >= hyphen_limit) {
-            result += muse::text_ops::number(start_number);
+            result += engrave::base::text_ops::number(start_number);
 
             if (put_trailing_dot) {
                 result += '.';
             }
 
-            result += "–" + muse::text_ops::number(cur_number);
+            result += "–" + engrave::base::text_ops::number(cur_number);
         } else {
-            result += muse::text_ops::number(start_number);
+            result += engrave::base::text_ops::number(start_number);
         }
     }
 
@@ -1258,17 +1259,17 @@ loia::String &SystemHeaderLayout::resolve_tokens(loia::String &str, const loia::
     static constexpr loia::StrView transp = "$transposition";
     static constexpr loia::StrView number_value = "$number";
 
-    muse::text_ops::replace_in_place(str, name_value, name);
-    muse::text_ops::replace_in_place(str, transp, transposition);
+    engrave::base::text_ops::replace_in_place(str, name_value, name);
+    engrave::base::text_ops::replace_in_place(str, transp, transposition);
 
     if (!number.empty()) {
-        muse::text_ops::replace_in_place(str, number_value, number);
+        engrave::base::text_ops::replace_in_place(str, number_value, number);
     } else if (str.contains(" $number")) {
-        muse::text_ops::remove_all(str, " $number");
+        engrave::base::text_ops::remove_all(str, " $number");
     } else if (str.contains("$number ")) {
-        muse::text_ops::remove_all(str, "$number ");
+        engrave::base::text_ops::remove_all(str, "$number ");
     } else if (str.contains("$number")) {
-        muse::text_ops::remove_all(str, "$number");
+        engrave::base::text_ops::remove_all(str, "$number");
     }
 
     return str;
@@ -1569,7 +1570,7 @@ void SystemHeaderLayout::update_system_header_width(System *system, LayoutContex
         max_names_width = indent - instrument_name_offset;
     }
 
-    if (muse::real_is_null(indent)) {
+    if (engrave::base::real_is_null(indent)) {
         if (ctx.conf().style_b(Sid::ALIGN_SYSTEM_TO_MARGIN)) {
             system->set_left_margin(0.0);
         } else {

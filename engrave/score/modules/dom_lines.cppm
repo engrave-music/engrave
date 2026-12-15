@@ -43,7 +43,7 @@ import :infra_staff;
 import :object;
 import :item_bases;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TextLineBaseSegmentData : LineSegmentDataBase {
     loia::Optional<ValueTextData> begin_text;
@@ -161,9 +161,9 @@ inline const TextLineBase *to_text_line_base(const EngravingObject *e) {
 }
 
 inline bool is_system_text_line(const EngravingItem *element) { return element && element->is_text_line_base() && element->system_flag(); }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   @@ ChordTextLineBase
 //---------------------------------------------------------
@@ -174,9 +174,9 @@ public:
 
     void do_compute_end_element_impl();
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TextLine final : TextLineBase {
 private:
@@ -208,9 +208,9 @@ inline const TextLine *to_text_line(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_text_line());
     return static_cast<const TextLine *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class HairpinType : signed char { INVALID = -1, CRESC_HAIRPIN, DIM_HAIRPIN, CRESC_LINE, DIM_LINE };
 
@@ -335,9 +335,9 @@ inline const Hairpin *to_hairpin(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_hairpin());
     return static_cast<const Hairpin *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Volta final : TextLineBase {
 private:
@@ -385,9 +385,9 @@ inline const Volta *to_volta(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_volta());
     return static_cast<const Volta *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct OttavaE {
     int offset = 0;
     unsigned start = 0;
@@ -458,9 +458,9 @@ inline const Ottava *to_ottava(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_ottava());
     return static_cast<const Ottava *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Pedal final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PEDAL)
@@ -494,9 +494,9 @@ inline const Pedal *to_pedal(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_pedal());
     return static_cast<const Pedal *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct GradualTempoChange : TextLineBase {
 private:
@@ -545,9 +545,9 @@ inline const GradualTempoChange *to_gradual_tempo_change(const EngravingObject *
     LOIA_DEBUG_ASSERT(!e || e->is_gradual_tempo_change());
     return static_cast<const GradualTempoChange *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Trill final : SLine {
 private:
@@ -634,9 +634,9 @@ inline const Trill *to_trill(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_trill());
     return static_cast<const Trill *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Vibrato final : SLine {
 private:
     DECLARE_CLASSOF(ElementType::VIBRATO)
@@ -680,9 +680,9 @@ inline const Vibrato *to_vibrato(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_vibrato());
     return static_cast<const Vibrato *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct LetRing final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::LET_RING)
@@ -703,9 +703,9 @@ inline const LetRing *to_let_ring(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_let_ring());
     return static_cast<const LetRing *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct PalmMute final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PALM_MUTE)
@@ -730,9 +730,9 @@ inline const PalmMute *to_palm_mute(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_palm_mute());
     return static_cast<const PalmMute *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct PickScrape final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PICK_SCRAPE)
@@ -753,9 +753,9 @@ inline const PickScrape *to_pick_scrape(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_pick_scrape());
     return static_cast<const PickScrape *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Rasgueado final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::RASGUEADO)
@@ -776,9 +776,9 @@ inline const Rasgueado *to_rasgueado(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_rasgueado());
     return static_cast<const Rasgueado *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct WhammyBar final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::WHAMMY_BAR)
@@ -799,9 +799,9 @@ inline const WhammyBar *to_whammy_bar(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_whammy_bar());
     return static_cast<const WhammyBar *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct HarmonicMark final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::HARMONIC_MARK)
@@ -827,9 +827,9 @@ inline const HarmonicMark *to_harmonic_mark(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_harmonic_mark());
     return static_cast<const HarmonicMark *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct NoteLine final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::NOTELINE)
@@ -865,4 +865,4 @@ inline const NoteLine *to_note_line(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_note_line());
     return static_cast<const NoteLine *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

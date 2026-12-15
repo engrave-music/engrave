@@ -44,9 +44,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle pedal_style = ElementStyle::of(
     StyledProperty{Sid::PEDAL_TEXT, Pid::BEGIN_TEXT}, StyledProperty{Sid::PEDAL_CONTINUE_TEXT, Pid::CONTINUE_TEXT},
     StyledProperty{Sid::PEDAL_ROSETTE_END_TEXT, Pid::END_TEXT}, StyledProperty{Sid::PEDAL_FONT_FACE, Pid::BEGIN_FONT_FACE},
@@ -94,7 +92,7 @@ Sid Pedal::get_property_style_impl(Pid pid) const {
 //---------------------------------------------------------
 
 Pedal::Pedal(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::PEDAL, parent) {
-    init_element_style(&::mu::engraving::pedal_style);
+    init_element_style(&::engrave::score::pedal_style);
     set_line_visible(true);
 
     reset_property(Pid::LINE_WIDTH);
@@ -108,7 +106,7 @@ Pedal::Pedal(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::PE
     reset_property(Pid::END_TEXT);
 }
 
-engraving::PropertyValue Pedal::property_default_impl(Pid property_id) const {
+engrave::score::PropertyValue Pedal::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return style().style_s(Sid::PEDAL_LINE_WIDTH); // return point, not spatium
 
@@ -251,4 +249,4 @@ PointF Pedal::line_pos_impl(Grip grip, System **sys) const {
 
     return PointF(x, 0.0);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -28,7 +28,7 @@ import loia;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::io {
+export namespace engrave::base::io {
 struct IODevice {
 
     enum OpenMode { UNKNOWN, READ_ONLY, WRITE_ONLY, READ_WRITE, APPEND };
@@ -89,7 +89,7 @@ private:
     int error_ = 0;
     loia::String error_string_;
 };
-} // namespace muse::io
+} // namespace engrave::base::io
 
 // === buffer ===
 /*
@@ -114,7 +114,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse::io {
+export namespace engrave::base::io {
 struct Buffer : IODevice {
     static Buffer opened(OpenMode, loia::Vec<loia::u8> * = nullptr);
     static Buffer opened(OpenMode, loia::Vec<loia::u8> &&);
@@ -141,12 +141,12 @@ private:
     loia::Vec<loia::u8> *ref_ = nullptr;
     loia::Vec<loia::u8> ba_;
 };
-} // namespace muse::io
+} // namespace engrave::base::io
 
 // === byteview ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::io {
+export namespace engrave::base::io {
 // A synchronous reader over caller-owned bytes. The span must outlive the
 // device and every consumer. Writes are rejected; no mutable alias is exposed.
 struct ByteView final : IODevice {
@@ -166,12 +166,12 @@ protected:
 private:
     loia::Span<const loia::u8> bytes_;
 };
-} // namespace muse::io
+} // namespace engrave::base::io
 
 // === streamfile ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::io {
+export namespace engrave::base::io {
 struct StreamingFileDevice final : IODevice {
     inline explicit StreamingFileDevice(loia::StrView path, loia::Optional<loia::u64> max_bytes = {},
                                         loia::Optional<loia::u64> max_write_bytes = {}, loia::UniqueFn<bool() const> cancelled = {})
@@ -276,12 +276,12 @@ private:
     bool limit_exceeded_ = false;
     loia::UniqueFn<bool() const> cancelled_;
 };
-} // namespace muse::io
+} // namespace engrave::base::io
 
 // === writebudget ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::io {
+export namespace engrave::base::io {
 
 // Scoped to one owner-thread capture. The working counter is cumulative and
 // deliberately conservative; a stopped budget never invokes a callback again.
@@ -385,10 +385,10 @@ inline void count_write_stage_unit() noexcept {
     if (auto *budget = active_write_budget; budget && budget->stage != WriteBudget::Stage::NONE) ++budget->stage_units;
 }
 
-} // namespace muse::io
+} // namespace engrave::base::io
 
 // === resource_filesystem ===
-export namespace muse::io {
+export namespace engrave::base::io {
 // Native filesystem with virtual ":/..." resource-root resolution. Paths under
 // the resource root are read-only.
 struct NativeFileSystem {
@@ -422,4 +422,4 @@ private:
 
 NativeFileSystem *file_system();
 void set_file_system(NativeFileSystem *file_system);
-} // namespace muse::io
+} // namespace engrave::base::io

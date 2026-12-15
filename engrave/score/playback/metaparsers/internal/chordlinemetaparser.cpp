@@ -33,9 +33,9 @@ import :metaparsers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 void ChordLineMetaParser::do_parse(const EngravingItem *item, const RenderingContext &ctx, mpe::ArticulationMap &result) {
     IF_ASSERT_FAILED(item) { return; }
@@ -62,10 +62,10 @@ void ChordLineMetaParser::do_parse(const EngravingItem *item, const RenderingCon
 
 ArticulationType ChordLineMetaParser::chord_line_articulation_type(const ChordLineType chord_line_type) {
     static const auto articulation_types =
-        mu::engraving::make_sorted_table<ChordLineType, ArticulationType>({{ChordLineType::DOIT, ArticulationType::DOIT},
-                                                                           {ChordLineType::FALL, ArticulationType::FALL},
-                                                                           {ChordLineType::PLOP, ArticulationType::PLOP},
-                                                                           {ChordLineType::SCOOP, ArticulationType::SCOOP}});
+        engrave::score::make_sorted_table<ChordLineType, ArticulationType>({{ChordLineType::DOIT, ArticulationType::DOIT},
+                                                                            {ChordLineType::FALL, ArticulationType::FALL},
+                                                                            {ChordLineType::PLOP, ArticulationType::PLOP},
+                                                                            {ChordLineType::SCOOP, ArticulationType::SCOOP}});
 
     auto search = articulation_types.find(chord_line_type);
 

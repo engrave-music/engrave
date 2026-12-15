@@ -35,10 +35,10 @@ import engrave.engraving.dom;
 #ifndef NDEBUG
 #endif
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiTie {
-static bool is_tied(const Segment *seg, track_idx_t strack, voice_idx_t voice, mu::engraving::Tie *(Note::*tie_func)() const) {
+namespace engrave::io::midi { namespace MidiTie {
+static bool is_tied(const Segment *seg, track_idx_t strack, voice_idx_t voice, engrave::score::Tie *(Note::*tie_func)() const) {
     ChordRest *cr = to_chord_rest(seg->element(strack + voice));
     if (cr && cr->is_chord()) {
         Chord *chord = to_chord(cr);
@@ -58,7 +58,7 @@ bool is_tied_back(const Segment *seg, track_idx_t strack, voice_idx_t voice) { r
 
 void TieStateMachine::add_seg(const Segment *seg, track_idx_t strack) {
     bool is_chord = false;
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (!cr || !cr->is_chord()) {
             continue;
@@ -98,9 +98,9 @@ static void print_inconsistent_tie_location(int measure_index, staff_idx_t staff
 }
 
 bool are_ties_consistent(const Staff *staff) {
-    const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t strack = staff->idx() * ::engrave::score::voices;
 
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         bool is_tie = false;
         for (Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
             if (seg->segment_type() == SegmentType::CHORD_REST) {
@@ -134,4 +134,4 @@ bool are_ties_consistent(const Staff *staff) {
 }
 
 #endif
-}} // namespace mu::iex::midi::MidiTie
+}} // namespace engrave::io::midi::MidiTie

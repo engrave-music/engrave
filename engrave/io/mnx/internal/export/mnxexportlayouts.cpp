@@ -32,9 +32,9 @@ import muse.global;
 import engrave.mnx.model;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 namespace {
 struct LayoutGroupSpan {
     loia::usize start{};
@@ -217,7 +217,7 @@ static void append_layout_staff(LayoutBuildContext &ctx, model::RecursiveVec<mod
 static int mensur_striche_span_from(const Staff *staff) {
     IF_ASSERT_FAILED(staff) { return 0; }
     const int lines = staff->lines(Fraction(0, 1)) - 1;
-    return lines <= 0 ? ::mu::engraving::barline_span_1_linestaff_to : 2 * lines;
+    return lines <= 0 ? ::engrave::score::barline_span_1_linestaff_to : 2 * lines;
 }
 
 static bool is_single_part_group(const LayoutBuildContext &ctx, const LayoutGroupSpan &span) {
@@ -330,4 +330,4 @@ void MnxExporter::create_layout(const loia::Vec<Staff *> &staves, loia::StrView 
 
     build_content(ctx, mnx_layout.content, 0, staff_count - 1, root_children);
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

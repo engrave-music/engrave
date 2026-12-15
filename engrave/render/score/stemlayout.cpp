@@ -29,8 +29,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 //-----------------------------------------------------------------------------
 //   defaultStemLength
@@ -130,13 +130,13 @@ double StemLayout::calc_default_stem_length(Chord *item, const LayoutContext &ct
         double bottom_line = line_distance * (staff_line_count - 1.0);
         double target = 0.0;
         double mid_line = middle_line / 4.0 * line_distance;
-        if (muse::real_is_equal_or_more(line_distance / spatium, 1.0)) {
+        if (engrave::base::real_is_equal_or_more(line_distance / spatium, 1.0)) {
             // need to extend to middle line, or to opposite line if staff is < 2sp tall
             if (bottom_line < 2 * spatium) {
                 target = ldata->up ? top_line : bottom_line;
             } else {
                 double two_sp_in = ldata->up ? bottom_line - (2 * spatium) : top_line + (2 * spatium);
-                target = muse::real_is_equal(line_distance / spatium, 1.0) ? mid_line : two_sp_in;
+                target = engrave::base::real_is_equal(line_distance / spatium, 1.0) ? mid_line : two_sp_in;
             }
         } else {
             // need to extend to second line in staff, or to opposite line if staff has < 3 lines
@@ -251,16 +251,16 @@ double StemLayout::tab_rest_stem_pos_y(const ChordRest *item, const StaffType *s
         (st->minim_style() != TablatureMinimStyle::SHORTER || item->duration_type().type() != DurationType::V_HALF) ?
             0.0 : // if stem is up, displace of half stem length down (positive)
             // if stem is down, displace of half stem length up (negative)
-            (item->up() ? -::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up :
-                          ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_dn) *
+            (item->up() ? -::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up :
+                          ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_dn) *
                 0.5;
     // if fret marks above lines and chordRest is up, move half a line distance up
     if (!st->on_lines() && item->up()) {
         delta -= st->line_distance().val() * 0.5;
     }
-    double y = (item->up() ? ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemposy_up :
+    double y = (item->up() ? ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemposy_up :
                              (st->lines() - 1) * st->line_distance().val() +
-                                 ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemposy_dn) +
+                                 ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemposy_dn) +
                delta;
     return y;
 }
@@ -275,14 +275,14 @@ double StemLayout::tab_stem_length(const Chord *item, const StaffType *st) {
     // if stems are through staff, length should be computed by relevant chord algorithm;
     // here, just return default length (= 1 'octave' = 3.5 line spaces)
     if (st->stem_through()) {
-        return ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_thru * st->line_distance().val();
+        return ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_thru * st->line_distance().val();
     }
     // if stems beside staff, length is fixed, but take into account shorter half note stems
     else {
         bool shrt = (st->minim_style() == TablatureMinimStyle::SHORTER) && (item->duration_type().type() == DurationType::V_HALF);
-        stem_len = (st->stems_down() ? ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_dn :
-                                       ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up) *
-                   (shrt ? ::mu::engraving::rendering::score::StemLayout::stafftype_tab_shortstemratio : 1.0) *
+        stem_len = (st->stems_down() ? ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_dn :
+                                       ::engrave::score::rendering::score::StemLayout::stafftype_tab_defaultstemlen_up) *
+                   (shrt ? ::engrave::score::rendering::score::StemLayout::stafftype_tab_shortstemratio : 1.0) *
                    (item->style().style_b(Sid::USE_WIDE_BEAMS) ? 1.25 : 1.0);
     }
     // scale length by scale of parent chord, but relative to scale of context staff
@@ -408,7 +408,7 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
         int outside_staff_offset = 0;
         if (!staff->is_tab_staff(item->tick())) {
             Note *line_note = ldata->up ? item->up_note() : item->down_note();
-            if (line_note->line() == ::mu::engraving::invalid_line) {
+            if (line_note->line() == ::engrave::score::invalid_line) {
                 line_note->update_line();
             }
 

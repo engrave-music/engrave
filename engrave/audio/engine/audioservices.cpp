@@ -5,8 +5,8 @@ module muse.audio;
 import loia;
 import muse.global;
 
-using namespace muse::audio;
-using namespace muse::audio::engine;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::engine;
 
 AudioServices::AudioServices() = default;
 

@@ -39,10 +39,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   ChordTextLineBase
 //---------------------------------------------------------
@@ -52,4 +51,4 @@ ChordTextLineBase::ChordTextLineBase(const ElementType &type, EngravingObject *p
 void ChordTextLineBase::do_compute_end_element_impl() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff(tick2(), track2staff(track2())));
 }
-} // namespace mu::engraving
+} // namespace engrave::score

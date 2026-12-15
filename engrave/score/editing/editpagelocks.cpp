@@ -31,7 +31,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static void apply_add_page_lock(const RangeLock &lock) {
     auto *score = lock.start_mb()->score();

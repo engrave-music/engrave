@@ -35,9 +35,7 @@ import :infra_style;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 const TextStyle default_text_style{
     {{
         {TextStylePropertyType::FONT_FACE, Sid::DEFAULT_FONT_FACE, Pid::FONT_FACE},
@@ -1632,89 +1630,89 @@ const TextStyle user12_text_style{
 
 const TextStyle *text_style(TextStyleType idx) {
     switch (idx) {
-        case TextStyleType::DEFAULT: return &::mu::engraving::default_text_style;
+        case TextStyleType::DEFAULT: return &::engrave::score::default_text_style;
 
-        case TextStyleType::TITLE: return &::mu::engraving::title_text_style;
-        case TextStyleType::SUBTITLE: return &::mu::engraving::sub_title_text_style;
-        case TextStyleType::COMPOSER: return &::mu::engraving::composer_text_style;
-        case TextStyleType::LYRICIST: return &::mu::engraving::lyricist_text_style;
-        case TextStyleType::TRANSLATOR: return &::mu::engraving::translator_text_style;
-        case TextStyleType::FRAME: return &::mu::engraving::frame_text_style;
-        case TextStyleType::INSTRUMENT_EXCERPT: return &::mu::engraving::part_instrument_text_style;
-        case TextStyleType::INSTRUMENT_LONG: return &::mu::engraving::long_instrument_text_style;
-        case TextStyleType::INSTRUMENT_SHORT: return &::mu::engraving::short_instrument_text_style;
-        case TextStyleType::INSTRUMENT_CHANGE: return &::mu::engraving::instrument_change_text_style;
-        case TextStyleType::GROUP_BRACKET: return &::mu::engraving::group_bracket_text_style;
-        case TextStyleType::HEADER: return &::mu::engraving::header_text_style;
-        case TextStyleType::FOOTER: return &::mu::engraving::footer_text_style;
-        case TextStyleType::COPYRIGHT: return &::mu::engraving::copyright_text_style;
-        case TextStyleType::PAGE_NUMBER: return &::mu::engraving::page_number_text_style;
+        case TextStyleType::TITLE: return &::engrave::score::title_text_style;
+        case TextStyleType::SUBTITLE: return &::engrave::score::sub_title_text_style;
+        case TextStyleType::COMPOSER: return &::engrave::score::composer_text_style;
+        case TextStyleType::LYRICIST: return &::engrave::score::lyricist_text_style;
+        case TextStyleType::TRANSLATOR: return &::engrave::score::translator_text_style;
+        case TextStyleType::FRAME: return &::engrave::score::frame_text_style;
+        case TextStyleType::INSTRUMENT_EXCERPT: return &::engrave::score::part_instrument_text_style;
+        case TextStyleType::INSTRUMENT_LONG: return &::engrave::score::long_instrument_text_style;
+        case TextStyleType::INSTRUMENT_SHORT: return &::engrave::score::short_instrument_text_style;
+        case TextStyleType::INSTRUMENT_CHANGE: return &::engrave::score::instrument_change_text_style;
+        case TextStyleType::GROUP_BRACKET: return &::engrave::score::group_bracket_text_style;
+        case TextStyleType::HEADER: return &::engrave::score::header_text_style;
+        case TextStyleType::FOOTER: return &::engrave::score::footer_text_style;
+        case TextStyleType::COPYRIGHT: return &::engrave::score::copyright_text_style;
+        case TextStyleType::PAGE_NUMBER: return &::engrave::score::page_number_text_style;
 
-        case TextStyleType::MEASURE_NUMBER: return &::mu::engraving::measure_number_text_style;
-        case TextStyleType::MEASURE_NUMBER_ALTERNATE: return &::mu::engraving::measure_number_alternate_text_style;
-        case TextStyleType::MMREST_RANGE: return &::mu::engraving::mm_rest_range_text_style;
+        case TextStyleType::MEASURE_NUMBER: return &::engrave::score::measure_number_text_style;
+        case TextStyleType::MEASURE_NUMBER_ALTERNATE: return &::engrave::score::measure_number_alternate_text_style;
+        case TextStyleType::MMREST_RANGE: return &::engrave::score::mm_rest_range_text_style;
 
-        case TextStyleType::TEMPO: return &::mu::engraving::tempo_text_style;
-        case TextStyleType::TEMPO_CHANGE: return &::mu::engraving::tempo_change_text_style;
-        case TextStyleType::METRONOME: return &::mu::engraving::metronome_text_style;
-        case TextStyleType::REPEAT_PLAY_COUNT: return &::mu::engraving::repeat_play_count_text_style;
-        case TextStyleType::REPEAT_LEFT: return &::mu::engraving::repeat_left_text_style;
-        case TextStyleType::REPEAT_RIGHT: return &::mu::engraving::repeat_right_text_style;
-        case TextStyleType::REHEARSAL_MARK: return &::mu::engraving::rehearsal_mark_text_style;
-        case TextStyleType::SYSTEM: return &::mu::engraving::system_text_style;
+        case TextStyleType::TEMPO: return &::engrave::score::tempo_text_style;
+        case TextStyleType::TEMPO_CHANGE: return &::engrave::score::tempo_change_text_style;
+        case TextStyleType::METRONOME: return &::engrave::score::metronome_text_style;
+        case TextStyleType::REPEAT_PLAY_COUNT: return &::engrave::score::repeat_play_count_text_style;
+        case TextStyleType::REPEAT_LEFT: return &::engrave::score::repeat_left_text_style;
+        case TextStyleType::REPEAT_RIGHT: return &::engrave::score::repeat_right_text_style;
+        case TextStyleType::REHEARSAL_MARK: return &::engrave::score::rehearsal_mark_text_style;
+        case TextStyleType::SYSTEM: return &::engrave::score::system_text_style;
 
-        case TextStyleType::STAFF: return &::mu::engraving::staff_text_style;
-        case TextStyleType::STAVE_SHARING: return &::mu::engraving::stave_sharing_label_style;
-        case TextStyleType::EXPRESSION: return &::mu::engraving::expression_text_style;
-        case TextStyleType::DYNAMICS: return &::mu::engraving::dynamics_text_style;
-        case TextStyleType::HAIRPIN: return &::mu::engraving::hairpin_text_style;
-        case TextStyleType::LYRICS_ODD: return &::mu::engraving::lyrics_odd_text_style;
-        case TextStyleType::LYRICS_EVEN: return &::mu::engraving::lyrics_even_text_style;
-        case TextStyleType::HARMONY_A: return &::mu::engraving::chord_symbol_text_style_a;
-        case TextStyleType::HARMONY_B: return &::mu::engraving::chord_symbol_text_style_b;
-        case TextStyleType::HARMONY_ROMAN: return &::mu::engraving::roman_numeral_text_style;
-        case TextStyleType::HARMONY_NASHVILLE: return &::mu::engraving::nashville_number_text_style;
+        case TextStyleType::STAFF: return &::engrave::score::staff_text_style;
+        case TextStyleType::STAVE_SHARING: return &::engrave::score::stave_sharing_label_style;
+        case TextStyleType::EXPRESSION: return &::engrave::score::expression_text_style;
+        case TextStyleType::DYNAMICS: return &::engrave::score::dynamics_text_style;
+        case TextStyleType::HAIRPIN: return &::engrave::score::hairpin_text_style;
+        case TextStyleType::LYRICS_ODD: return &::engrave::score::lyrics_odd_text_style;
+        case TextStyleType::LYRICS_EVEN: return &::engrave::score::lyrics_even_text_style;
+        case TextStyleType::HARMONY_A: return &::engrave::score::chord_symbol_text_style_a;
+        case TextStyleType::HARMONY_B: return &::engrave::score::chord_symbol_text_style_b;
+        case TextStyleType::HARMONY_ROMAN: return &::engrave::score::roman_numeral_text_style;
+        case TextStyleType::HARMONY_NASHVILLE: return &::engrave::score::nashville_number_text_style;
 
-        case TextStyleType::TUPLET: return &::mu::engraving::tuplet_text_style;
-        case TextStyleType::ARTICULATION: return &::mu::engraving::articulation_text_style;
-        case TextStyleType::STICKING: return &::mu::engraving::sticking_text_style;
-        case TextStyleType::FINGERING: return &::mu::engraving::fingering_text_style;
-        case TextStyleType::TAB_FRET_NUMBER: return &::mu::engraving::tab_fret_number_text_style;
-        case TextStyleType::LH_GUITAR_FINGERING: return &::mu::engraving::lh_guitar_fingering_text_style;
-        case TextStyleType::RH_GUITAR_FINGERING: return &::mu::engraving::rh_guitar_fingering_text_style;
-        case TextStyleType::HAMMER_ON_PULL_OFF: return &::mu::engraving::hammer_on_pull_off_text_style;
-        case TextStyleType::STRING_NUMBER: return &::mu::engraving::string_number_text_style;
-        case TextStyleType::STRING_TUNINGS: return &::mu::engraving::string_tunings_style; // todo
-        case TextStyleType::FRET_DIAGRAM_FINGERING: return &::mu::engraving::fret_diagram_fingering_style;
-        case TextStyleType::FRET_DIAGRAM_FRET_NUMBER: return &::mu::engraving::fret_diagram_fret_number_style;
-        case TextStyleType::HARP_PEDAL_DIAGRAM: return &::mu::engraving::harp_pedal_diagram_text_style;
-        case TextStyleType::HARP_PEDAL_TEXT_DIAGRAM: return &::mu::engraving::harp_pedal_text_diagram_text_style;
-        case TextStyleType::JIANPU_NUMBER: return &::mu::engraving::jianpu_number_text_style;
+        case TextStyleType::TUPLET: return &::engrave::score::tuplet_text_style;
+        case TextStyleType::ARTICULATION: return &::engrave::score::articulation_text_style;
+        case TextStyleType::STICKING: return &::engrave::score::sticking_text_style;
+        case TextStyleType::FINGERING: return &::engrave::score::fingering_text_style;
+        case TextStyleType::TAB_FRET_NUMBER: return &::engrave::score::tab_fret_number_text_style;
+        case TextStyleType::LH_GUITAR_FINGERING: return &::engrave::score::lh_guitar_fingering_text_style;
+        case TextStyleType::RH_GUITAR_FINGERING: return &::engrave::score::rh_guitar_fingering_text_style;
+        case TextStyleType::HAMMER_ON_PULL_OFF: return &::engrave::score::hammer_on_pull_off_text_style;
+        case TextStyleType::STRING_NUMBER: return &::engrave::score::string_number_text_style;
+        case TextStyleType::STRING_TUNINGS: return &::engrave::score::string_tunings_style; // todo
+        case TextStyleType::FRET_DIAGRAM_FINGERING: return &::engrave::score::fret_diagram_fingering_style;
+        case TextStyleType::FRET_DIAGRAM_FRET_NUMBER: return &::engrave::score::fret_diagram_fret_number_style;
+        case TextStyleType::HARP_PEDAL_DIAGRAM: return &::engrave::score::harp_pedal_diagram_text_style;
+        case TextStyleType::HARP_PEDAL_TEXT_DIAGRAM: return &::engrave::score::harp_pedal_text_diagram_text_style;
+        case TextStyleType::JIANPU_NUMBER: return &::engrave::score::jianpu_number_text_style;
 
-        case TextStyleType::TEXTLINE: return &::mu::engraving::text_line_text_style;
-        case TextStyleType::SYSTEM_TEXTLINE: return &::mu::engraving::system_text_line_text_style;
-        case TextStyleType::NOTELINE: return &::mu::engraving::note_line_text_style;
-        case TextStyleType::VOLTA: return &::mu::engraving::volta_text_style;
-        case TextStyleType::OTTAVA: return &::mu::engraving::ottava_text_style;
-        case TextStyleType::GLISSANDO: return &::mu::engraving::glissando_text_style;
-        case TextStyleType::PEDAL: return &::mu::engraving::pedal_text_style;
-        case TextStyleType::BEND: return &::mu::engraving::bend_text_style;
-        case TextStyleType::LET_RING: return &::mu::engraving::let_ring_text_style;
-        case TextStyleType::WHAMMY_BAR: return &::mu::engraving::whammy_bar_text_style;
-        case TextStyleType::PALM_MUTE: return &::mu::engraving::palm_mute_text_style;
+        case TextStyleType::TEXTLINE: return &::engrave::score::text_line_text_style;
+        case TextStyleType::SYSTEM_TEXTLINE: return &::engrave::score::system_text_line_text_style;
+        case TextStyleType::NOTELINE: return &::engrave::score::note_line_text_style;
+        case TextStyleType::VOLTA: return &::engrave::score::volta_text_style;
+        case TextStyleType::OTTAVA: return &::engrave::score::ottava_text_style;
+        case TextStyleType::GLISSANDO: return &::engrave::score::glissando_text_style;
+        case TextStyleType::PEDAL: return &::engrave::score::pedal_text_style;
+        case TextStyleType::BEND: return &::engrave::score::bend_text_style;
+        case TextStyleType::LET_RING: return &::engrave::score::let_ring_text_style;
+        case TextStyleType::WHAMMY_BAR: return &::engrave::score::whammy_bar_text_style;
+        case TextStyleType::PALM_MUTE: return &::engrave::score::palm_mute_text_style;
 
-        case TextStyleType::USER1: return &::mu::engraving::user1_text_style;
-        case TextStyleType::USER2: return &::mu::engraving::user2_text_style;
-        case TextStyleType::USER3: return &::mu::engraving::user3_text_style;
-        case TextStyleType::USER4: return &::mu::engraving::user4_text_style;
-        case TextStyleType::USER5: return &::mu::engraving::user5_text_style;
-        case TextStyleType::USER6: return &::mu::engraving::user6_text_style;
-        case TextStyleType::USER7: return &::mu::engraving::user7_text_style;
-        case TextStyleType::USER8: return &::mu::engraving::user8_text_style;
-        case TextStyleType::USER9: return &::mu::engraving::user9_text_style;
-        case TextStyleType::USER10: return &::mu::engraving::user10_text_style;
-        case TextStyleType::USER11: return &::mu::engraving::user11_text_style;
-        case TextStyleType::USER12: return &::mu::engraving::user12_text_style;
+        case TextStyleType::USER1: return &::engrave::score::user1_text_style;
+        case TextStyleType::USER2: return &::engrave::score::user2_text_style;
+        case TextStyleType::USER3: return &::engrave::score::user3_text_style;
+        case TextStyleType::USER4: return &::engrave::score::user4_text_style;
+        case TextStyleType::USER5: return &::engrave::score::user5_text_style;
+        case TextStyleType::USER6: return &::engrave::score::user6_text_style;
+        case TextStyleType::USER7: return &::engrave::score::user7_text_style;
+        case TextStyleType::USER8: return &::engrave::score::user8_text_style;
+        case TextStyleType::USER9: return &::engrave::score::user9_text_style;
+        case TextStyleType::USER10: return &::engrave::score::user10_text_style;
+        case TextStyleType::USER11: return &::engrave::score::user11_text_style;
+        case TextStyleType::USER12: return &::engrave::score::user12_text_style;
 
         case TextStyleType::TEXT_TYPES: return nullptr;
         case TextStyleType::IGNORED_TYPES: return nullptr;
@@ -1756,15 +1754,15 @@ const loia::Vec<TextStyleType> &all_text_styles() {
 //   primaryTextStyles
 //---------------------------------------------------------
 
-const loia::Vec<TextStyleType> &primary_text_styles() { return ::mu::engraving::primary_text_styles_ids; }
+const loia::Vec<TextStyleType> &primary_text_styles() { return ::engrave::score::primary_text_styles_ids; }
 
 static loia::Vec<TextStyleType> editable_text_styles_ids;
 
 const loia::Vec<TextStyleType> &editable_text_styles() {
     if (editable_text_styles_ids.empty()) {
         editable_text_styles_ids = all_text_styles();
-        muse::remove(editable_text_styles_ids, TextStyleType::DYNAMICS);
+        engrave::base::remove(editable_text_styles_ids, TextStyleType::DYNAMICS);
     }
     return editable_text_styles_ids;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

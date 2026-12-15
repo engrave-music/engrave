@@ -26,8 +26,8 @@ import :dsp;
 import loia;
 import muse.global;
 
-using namespace muse::audio;
-using namespace muse::audio::dsp;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::dsp;
 
 static constexpr float ratio_constant = 4.f;
 
@@ -66,7 +66,7 @@ volume_db_t Compressor::compute_gain(const volume_db_t &logarithm_sample) const 
 
 void Compressor::process(const float linear_rms, float *buffer, const audioch_t &audio_channels_count,
                          const samples_t samples_per_channel) {
-    float db_gain = muse::linear_to_db(linear_rms);
+    float db_gain = engrave::base::linear_to_db(linear_rms);
 
     if (db_gain <= filter_config_.minimum_operable_level()) {
         return;
@@ -78,7 +78,7 @@ void Compressor::process(const float linear_rms, float *buffer, const audioch_t 
     float db_diff = compute_gain(db_gain) - db_gain;
 
     feedback_gain_ = db_diff;
-    float gain_fact = muse::db_to_linear(db_diff * (1.f + feedback_factor_));
+    float gain_fact = engrave::base::db_to_linear(db_diff * (1.f + feedback_factor_));
 
     float current_gain_reduction = loia::min(gain_fact, previous_gain_reduction_);
 

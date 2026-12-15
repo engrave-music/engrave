@@ -7,7 +7,7 @@ import engrave.test_core;
 using namespace read_test;
 
 TEST("Read/LayoutBreakReplacementAndImportConflicts") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     using enum LayoutBreakType;
 
     // Conflicting breaks on import resolve in incoming order; only page+section coexist.
@@ -101,7 +101,7 @@ TEST("Read/LayoutBreakReplacementAndImportConflicts") {
 }
 
 TEST("Read/ExcerptLayoutBreaksStayIndependentFromMaster") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     using enum LayoutBreakType;
 
     // Independent excerpt page break survives master break replacement, section toggle, checkpoint, and MSCX roundtrip.
@@ -167,7 +167,7 @@ TEST("Read/ExcerptLayoutBreaksStayIndependentFromMaster") {
 }
 
 TEST("Read/AuthoredAndAutomaticBeamGrouping") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     // Automatic beams stay out of source queries/handles and update across BeamMode regrouping.
     {
@@ -235,7 +235,7 @@ TEST("Read/AuthoredAndAutomaticBeamGrouping") {
 }
 
 TEST("Read/GraceBeamsCrossStaffBoundariesAndSemanticArticulations") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     // Cross-staff grace beam validates crossStaffMove and respects BeamMode boundaries.
     {
@@ -302,9 +302,9 @@ TEST("Read/GraceBeamsCrossStaffBoundariesAndSemanticArticulations") {
         insert_before(xml, "</Chord>", element);
         auto opened = g_engine->open(as_bytes(xml));
         REQUIRE(opened);
-        const auto dump = music::semantic_dump(&master_of(**opened));
-        const auto &articulations = music::json_at(music::json_at(dump, "events")[0][0][0], "articulations");
+        const auto dump = engrave::runtime::semantic_dump(&master_of(**opened));
+        const auto &articulations = engrave::runtime::json_at(engrave::runtime::json_at(dump, "events")[0][0][0], "articulations");
         REQUIRE(articulations.size() == 1u);
-        CHECK((music::json_as<loia::String>(articulations[0])) == expected);
+        CHECK((engrave::runtime::json_as<loia::String>(articulations[0])) == expected);
     }
 }

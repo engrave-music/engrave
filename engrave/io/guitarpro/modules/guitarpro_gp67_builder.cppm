@@ -7,7 +7,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :gtp_model;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 
 /// Builds the GP6/GP7 DOM model from a `score.gpif` XML payload. The XML parsing lives behind
 /// `struct Impl` (partition `:gp67_xml`), the only place that sees `loia.xml`.
@@ -28,4 +28,4 @@ struct GP67DomBuilder {
 private:
     loia::Box<Impl> impl_;
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

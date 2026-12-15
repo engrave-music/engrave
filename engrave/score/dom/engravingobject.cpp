@@ -33,10 +33,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static_assert(!__is_polymorphic(EngravingObject));
 static_assert(sizeof(EngravingObject) == 48, "EngravingObject size must not grow");
 
@@ -940,7 +939,7 @@ PropertyValue EngravingObject::style_value(Pid pid, Sid sid) const {
                     }
                 }
             } else {
-                val *= ::mu::engraving::dpmm;
+                val *= ::engrave::score::dpmm;
             }
             return val;
         }
@@ -952,4 +951,4 @@ PropertyValue EngravingObject::style_value(Pid pid, Sid sid) const {
         default: return style().style_v(sid);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -36,7 +36,7 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi { namespace MidiTuplet {
+namespace engrave::io::midi { namespace MidiTuplet {
 const loia::FlatMap<int, TupletLimits> &tuplets_limits() {
     static const loia::FlatMap<int, TupletLimits> values = [] {
         const loia::Pair<int, TupletLimits> entries[] = {
@@ -743,9 +743,9 @@ void add_tuplet_events(MidiTimeline<TupletData> &tuplet_events, MidiTimeline<Mid
 #ifndef NDEBUG
                 loia::String message = "Tied tuplet and tied chord have different voices, "
                                        "tuplet voice = ";
-                message += muse::text_ops::number(tied_tuplet.voice) + ", chord voice = ";
-                message += muse::text_ops::number(midi_chord.voice) + ", bar number (from 1) = ";
-                message += muse::text_ops::number(midi_chord.bar_index + 1);
+                message += engrave::base::text_ops::number(tied_tuplet.voice) + ", chord voice = ";
+                message += engrave::base::text_ops::number(midi_chord.voice) + ", bar number (from 1) = ";
+                message += engrave::base::text_ops::number(midi_chord.bar_index + 1);
                 LOIA_DEBUG_ASSERT(tied_tuplet.voice == midi_chord.voice);
 #endif
 
@@ -904,7 +904,7 @@ void set_bar_indexes_of_next_bar_chords(loia::Vec<TupletInfo> &tuplets, loia::Ve
 // indexes of each new bar should be -1 except possibly chords at the end of prev bar
 
 void find_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, MidiTimeline<MidiChord> &chords,
-                  const ReducedFraction &basic_quant, MidiTimeline<TupletData> &tuplet_events, const engraving::TimeSigMap *sigmap,
+                  const ReducedFraction &basic_quant, MidiTimeline<TupletData> &tuplet_events, const engrave::score::TimeSigMap *sigmap,
                   int bar_index) {
     if (chords.empty() || start_bar_chord_id == end_bar_chord_id) {
         return;
@@ -963,7 +963,7 @@ void find_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, 
 }
 
 void set_all_tuplet_off_times(MidiTimeline<TupletData> &tuplet_events, MidiTimeline<MidiChord> &chords,
-                              const engraving::TimeSigMap *sigmap) {
+                              const engrave::score::TimeSigMap *sigmap) {
     for (auto entry : chords.entries()) {
         MidiChord &chord = entry.event;
         for (MidiNote &note : chord.notes) {
@@ -982,7 +982,7 @@ void set_all_tuplet_off_times(MidiTimeline<TupletData> &tuplet_events, MidiTimel
     }
 }
 
-void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord> &chords, const engraving::TimeSigMap *sigmap,
+void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord> &chords, const engrave::score::TimeSigMap *sigmap,
                       const ReducedFraction &basic_quant) {
     if (chords.empty()) {
         return;
@@ -1048,4 +1048,4 @@ void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord>
     LOIA_DEBUG_ASSERT(are_all_tuplets_different(tuplets));
 #endif
 }
-}} // namespace mu::iex::midi::MidiTuplet
+}} // namespace engrave::io::midi::MidiTuplet

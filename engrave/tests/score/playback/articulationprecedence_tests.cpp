@@ -15,10 +15,10 @@ import engrave.engraving.playback;
 import engrave.engraving.test_utils;
 import muse.mpe.test_utils;
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
-using namespace muse::audio::synth;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
+using namespace engrave::base::audio::synth;
 
 namespace {
 constexpr duration_t quarter_note_duration = 500000; // 4/4 at 120 BPM
@@ -122,7 +122,7 @@ struct MixedBeforeExpect {
 };
 
 void verify_mixed_before_group(const Score *score, const Chord *chord, const MixedBeforeExpect &exp) {
-    mpe::ArticulationProfilesRepository repository(*muse::io::file_system());
+    mpe::ArticulationProfilesRepository repository(*engrave::base::io::file_system());
     const ArticulationsProfilePtr profile = repository.default_profile(ArticulationFamily::KEYBOARDS);
     REQUIRE(profile);
     const ArrangementPattern &acciaccatura = (*profile)->pattern(ArticulationType::ACCIACCATURA).cbegin()->second.arrangement_pattern;

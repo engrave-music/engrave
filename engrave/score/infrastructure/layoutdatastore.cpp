@@ -11,7 +11,7 @@ import engrave.engraving.rendering;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 namespace {
 struct BoolGuard {
     bool &flag;
@@ -49,7 +49,7 @@ void for_each_score_chord(Score *score, Fn &&visit) {
 
 namespace {
 template <typename Binding>
-using LayoutPool = muse::SlabPool<typename Binding::Data, EngravingItem, Binding::chunk_size>;
+using LayoutPool = engrave::base::SlabPool<typename Binding::Data, EngravingItem, Binding::chunk_size>;
 
 template <typename Dispatch>
 struct LayoutDataPools;
@@ -59,7 +59,7 @@ struct LayoutDataPools<LayoutDataDispatch<Bindings...>> : LayoutPool<Bindings>..
     template <typename Data>
     auto &pool() {
         constexpr auto chunk_size = (loia::usize{0} + ... + (loia::is_same_v<Data, typename Bindings::Data> ? Bindings::chunk_size : 0));
-        return static_cast<muse::SlabPool<Data, EngravingItem, chunk_size> &>(*this);
+        return static_cast<engrave::base::SlabPool<Data, EngravingItem, chunk_size> &>(*this);
     }
 
     void for_each_live(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live(visit), ...); }
@@ -132,7 +132,7 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
         const auto add = [&](const EngravingItem *child) {
             if (!child) return;
             auto *mutable_child = const_cast<EngravingItem *>(child);
-            if (!muse::contains(result, mutable_child)) result.push_back(mutable_child);
+            if (!engrave::base::contains(result, mutable_child)) result.push_back(mutable_child);
         };
         for_each_owned_item_child(owner, add);
         return result;
@@ -151,7 +151,7 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
     }
     if (auto prev = layout_copies_.find(&source); prev != layout_copies_.end()) {
         if (auto rev = layout_copy_sources_.find(prev->second); rev != layout_copy_sources_.end()) {
-            muse::remove(rev->second, &source);
+            engrave::base::remove(rev->second, &source);
             if (rev->second.empty()) layout_copy_sources_.erase(rev);
         }
     }
@@ -186,7 +186,7 @@ void LayoutDataStore::clear_layout_copies(const Measure &display) {
 void LayoutDataStore::retire_layout_copy(const EngravingItem &item) {
     if (auto it = layout_copies_.find(&item); it != layout_copies_.end()) {
         if (auto rev = layout_copy_sources_.find(it->second); rev != layout_copy_sources_.end()) {
-            muse::remove(rev->second, &item);
+            engrave::base::remove(rev->second, &item);
             if (rev->second.empty()) layout_copy_sources_.erase(rev);
         }
         layout_copies_.erase(it);
@@ -333,7 +333,7 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
     };
     loia::Vec<System *> affected;
     const auto add_system = [&](System *sys) {
-        if (sys && !muse::contains(affected, sys)) affected.push_back(sys);
+        if (sys && !engrave::base::contains(affected, sys)) affected.push_back(sys);
     };
     auto &sp = const_cast<Spanner &>(spanner);
     if (sp.has_layout_data()) {
@@ -397,7 +397,7 @@ void LayoutDataStore::retire_spanner_refs(const Spanner &spanner) {
         loia::Vec<Measure *> affected_measures;
         const auto record_measure = [&](const EngravingItem *item) {
             if (!item) return;
-            if (Measure *m = enclosing_measure_by_ownership(*item); m && !muse::contains(affected_measures, m)) {
+            if (Measure *m = enclosing_measure_by_ownership(*item); m && !engrave::base::contains(affected_measures, m)) {
                 affected_measures.push_back(m);
             }
         };
@@ -608,8 +608,8 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
     }
     {
         BoolGuard guard(clearing_, true);
-        muse::delete_all(shared_spanners);
-        muse::delete_all(shared_tuplets);
+        engrave::base::delete_all(shared_spanners);
+        engrave::base::delete_all(shared_tuplets);
     }
 }
 
@@ -677,19 +677,19 @@ void LayoutDataStore::discard_score_output() {
     {
         BoolGuard guard(clearing_, true);
         // Systems unlink their borrowers while pages and source owners are alive.
-        muse::delete_all(output_.systems);
+        engrave::base::delete_all(output_.systems);
         output_.systems.clear();
-        muse::delete_all(output_.beams);
+        engrave::base::delete_all(output_.beams);
         output_.beams.clear();
         retire_shared_auxiliary_output();
-        muse::delete_all(output_.pages);
+        engrave::base::delete_all(output_.pages);
         output_.pages.clear();
     }
 }
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 
 extern "C++" {
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 
 struct ScoreRenderer::ScratchLayouts {
     loia::Vec<loia::Box<LayoutDataStore>> stores;
@@ -728,5 +728,5 @@ void ScoreRenderer::release_layout_data_store(Score &score) {
     auto scratch = take_layout_data_store(score);
     if (auto *store = score.layout_data_store()) store->detach_score();
 }
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 } // extern "C++"

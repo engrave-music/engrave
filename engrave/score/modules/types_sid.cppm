@@ -24,7 +24,7 @@ export module engrave.engraving.types.sid;
 
 import loia;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class Sid : short {
     NOSTYLE = -1,
 
@@ -2288,4 +2288,4 @@ enum class Sid : short {
 using StyleId = Sid;
 using StyleIdSet = loia::HashSet<Sid>;
 
-} // namespace mu::engraving
+} // namespace engrave::score

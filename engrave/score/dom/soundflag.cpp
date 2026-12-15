@@ -41,7 +41,7 @@ import :notation;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 SoundFlag::SoundFlag(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::SOUND_FLAG, parent) {}
 
@@ -88,7 +88,7 @@ void SoundFlag::set_playing_technique(const PlayingTechniqueCode &technique) { p
 
 bool SoundFlag::play() const { return play_; }
 
-void mu::engraving::SoundFlag::set_play(bool play) { play_ = play; }
+void engrave::score::SoundFlag::set_play(bool play) { play_ = play; }
 
 bool SoundFlag::apply_to_all_staves() const { return apply_to_all_staves_; }
 

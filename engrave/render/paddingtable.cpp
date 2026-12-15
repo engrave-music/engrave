@@ -34,13 +34,13 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void PaddingTable::init(double min_pad_unit) {
     PaddingTable &table = *this;
 
-    for (loia::usize i = 0; i < ::mu::engraving::tot_element_types; ++i) {
-        for (loia::usize j = 0; j < ::mu::engraving::tot_element_types; ++j) {
+    for (loia::usize i = 0; i < ::engrave::score::tot_element_types; ++i) {
+        for (loia::usize j = 0; j < ::engrave::score::tot_element_types; ++j) {
             table[i][j] = min_pad_unit;
         }
     }
@@ -292,7 +292,7 @@ const ParenPaddingTable &ParenPaddingTables::get_table_for(const EngravingItem *
 }
 
 void ParenPaddingTable::init(double min_pad_unit) {
-    for (loia::usize i = 0; i < ::mu::engraving::tot_element_types; ++i) {
+    for (loia::usize i = 0; i < ::engrave::score::tot_element_types; ++i) {
         paren_before_[i] = min_pad_unit;
         paren_after_[i] = min_pad_unit;
     }

@@ -25,9 +25,9 @@ module engrave.iex.guitarpro;
 import loia;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_values) {
     enum class Dir { NONE, UP, DOWN };
 
@@ -69,7 +69,7 @@ static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_va
 }
 
 int gp_pitch_to_quarter_tones(int gp_pitch) {
-    return static_cast<int>(loia::lround(static_cast<float>(gp_pitch) / ::mu::iex::guitarpro::gp_pitch_per_quartertone));
+    return static_cast<int>(loia::lround(static_cast<float>(gp_pitch) / ::engrave::io::guitarpro::gp_pitch_per_quartertone));
 }
 
 ImportedDiveInfo DiveInfoConverter::from_pitch_values(const PitchValues &pitch_values, bool is_continued_whammy) {
@@ -134,4 +134,4 @@ ImportedDiveInfo DiveInfoConverter::fill_dive_info(const Note *note, const Pitch
     info.note = note;
     return info;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

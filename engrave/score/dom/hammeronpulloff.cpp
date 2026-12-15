@@ -44,7 +44,7 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 HammerOnPullOff::HammerOnPullOff(DummyParentOr<EngravingItem> parent) : Slur(parent, ElementType::HAMMER_ON_PULL_OFF) {}
 
 HammerOnPullOff::HammerOnPullOff(const HammerOnPullOff &other) : Slur(ElementType::HAMMER_ON_PULL_OFF, other) {}
@@ -173,4 +173,4 @@ void HammerOnPullOff::resolve_start_end_notes(Note **start_note, Note **end_note
     *start_note = start_chord->up_note();
     *end_note = end_chord->up_note();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

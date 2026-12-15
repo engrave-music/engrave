@@ -39,11 +39,11 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rtti;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rtti;
+using namespace engrave::score::rendering::score;
 
 #define LAYOUT_CALL_ITEM(item) LAYOUT_CALL() << LAYOUT_ITEM_INFO(item);
 
@@ -429,7 +429,7 @@ void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, co
                         ldata->bottom_pos.y());
         // shorten line on each side by offsets
         double y_delta = ldata->bottom_pos.y() - ldata->top_pos.y();
-        if (!muse::real_is_null(y_delta)) {
+        if (!engrave::base::real_is_null(y_delta)) {
             double off = Ambitus::lineoffset_default.to_absolute(spatium);
             PointF p1 = full_line.point_at(off / y_delta);
             PointF p2 = full_line.point_at(1 - (off / y_delta));
@@ -546,7 +546,7 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
     // This makes sure the arpeggio's shape is added to the shape of each chord it spans
     Chord *chord = item->chord();
     Segment *seg = chord->segment();
-    staff_idx_t stave_span = (item->track() + item->span() - 1) / ::mu::engraving::voices;
+    staff_idx_t stave_span = (item->track() + item->span() - 1) / ::engrave::score::voices;
     for (staff_idx_t staff_idx = item->staff_idx(); staff_idx <= stave_span; staff_idx++) {
         seg->create_shape(staff_idx);
     }
@@ -566,7 +566,7 @@ static Shape prepare_chords_shape(const ChordBracket *item) {
     }
 
     const track_idx_t start_track = staff2track(owner->staff_idx());
-    const track_idx_t end_track = start_track + ::mu::engraving::voices;
+    const track_idx_t end_track = start_track + ::engrave::score::voices;
 
     for (track_idx_t track = start_track; track < end_track; ++track) {
         EngravingItem *e = owner->segment()->effective_element(track);
@@ -634,7 +634,7 @@ void TLayout::layout_chord_bracket(const ChordBracket *item, Arpeggio::LayoutDat
     // This makes sure the arpeggio's shape is added to the shape of each chord it spans
     Chord *chord = item->chord();
     Segment *seg = chord->segment();
-    staff_idx_t stave_span = (item->track() + item->span() - 1) / ::mu::engraving::voices;
+    staff_idx_t stave_span = (item->track() + item->span() - 1) / ::engrave::score::voices;
     for (staff_idx_t staff_idx = item->staff_idx(); staff_idx <= stave_span; staff_idx++) {
         seg->create_shape(staff_idx);
     }
@@ -839,7 +839,7 @@ void TLayout::layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, c
     }
 
     if (Fermata *fermata =
-            to_fermata(item->segment()->find_annotation(ElementType::FERMATA, item->track(), item->track() + ::mu::engraving::voices))) {
+            to_fermata(item->segment()->find_annotation(ElementType::FERMATA, item->track(), item->track() + ::engrave::score::voices))) {
         layout_fermata(fermata, fermata->mutldata());
     }
 }
@@ -856,8 +856,8 @@ void TLayout::update_barline_shape(const BarLine *item, BarLine::LayoutData *lda
         int s_from;
         int s_to;
         if (span == 0 && item->span_to() == 0) {
-            s_from = ::mu::engraving::barline_span_1_linestaff_from;
-            s_to = item->span_staff() ? 0 : ::mu::engraving::barline_span_1_linestaff_to;
+            s_from = ::engrave::score::barline_span_1_linestaff_from;
+            s_to = item->span_staff() ? 0 : ::engrave::score::barline_span_1_linestaff_to;
         } else {
             s_from = item->span_from();
             s_to = item->span_staff() ? 0 : item->span_to();
@@ -1553,7 +1553,7 @@ void TLayout::layout_expression(const Expression *item, Expression::LayoutData *
         Chord *chord_to_align = nullptr;
         // Look for chord in this staff
         track_idx_t start_track = track2staff(item->staff_idx());
-        track_idx_t end_track = start_track + ::mu::engraving::voices;
+        track_idx_t end_track = start_track + ::engrave::score::voices;
         for (track_idx_t track = start_track; track < end_track; ++track) {
             EngravingItem *e = segment->effective_element(track);
             if (e && e->is_chord()) {
@@ -1624,7 +1624,7 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
     double y = item->place_above() ? 0.0 : item->staff()->staff_height(item->tick());
     const Segment *s = item->segment();
     const track_idx_t layout_parent_track =
-        s->is_type(SegmentType::BAR_LINE_TYPES) ? item->staff_idx() * ::mu::engraving::voices : item->track();
+        s->is_type(SegmentType::BAR_LINE_TYPES) ? item->staff_idx() * ::engrave::score::voices : item->track();
     const EngravingItem *e = s->effective_element(layout_parent_track);
 
     if (e) {
@@ -1643,14 +1643,14 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
     }
 
     ldata->sym_id = item->sym_id();
-    loia::String name = muse::text_ops::from_ascii(SymNames::name_for_sym_id(item->sym_id()));
+    loia::String name = engrave::base::text_ops::from_ascii(SymNames::name_for_sym_id(item->sym_id()));
     if (item->place_above()) {
         if (name.ends_with("Below")) {
-            ldata->sym_id = SymNames::sym_id_by_name(loia::String(muse::text_ops::left(name, name.size() - 5)) + "Above");
+            ldata->sym_id = SymNames::sym_id_by_name(loia::String(engrave::base::text_ops::left(name, name.size() - 5)) + "Above");
         }
     } else {
         if (name.ends_with("Above")) {
-            ldata->sym_id = SymNames::sym_id_by_name(loia::String(muse::text_ops::left(name, name.size() - 5)) + "Below");
+            ldata->sym_id = SymNames::sym_id_by_name(loia::String(engrave::base::text_ops::left(name, name.size() - 5)) + "Below");
         }
     }
 
@@ -1692,28 +1692,28 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     int style = ctx.conf().style_i(Sid::FIGURED_BASS_STYLE);
 
     if (item->parenth1() != FiguredBassItem::Parenthesis::NONE) {
-        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth1())]);
+        engrave::base::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth1())]);
     }
 
     // prefix
     if (item->prefix() != FiguredBassItem::Modifier::NONE) {
         // if no digit, the string created so far 'hangs' to the left of the note
-        if (item->digit() == ::mu::engraving::fbi_digit_none) {
+        if (item->digit() == ::engrave::score::fbi_digit_none) {
             x1 = fm.width(str);
         }
-        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_accidental[int(item->prefix())]);
+        engrave::base::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_accidental[int(item->prefix())]);
         // if no digit, the string from here onward 'hangs' to the right of the note
-        if (item->digit() == ::mu::engraving::fbi_digit_none) {
+        if (item->digit() == ::engrave::score::fbi_digit_none) {
             x2 = fm.width(str);
         }
     }
 
     if (item->parenth2() != FiguredBassItem::Parenthesis::NONE) {
-        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth2())]);
+        engrave::base::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth2())]);
     }
 
     // digit
-    if (item->digit() != ::mu::engraving::fbi_digit_none) {
+    if (item->digit() != ::engrave::score::fbi_digit_none) {
         // if some digit, the string created so far 'hangs' to the left of the note
         x1 = fm.width(str);
         // if suffix is a combining shape, combine it with digit (multi-digit numbers cannot be combined)
@@ -1722,7 +1722,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
             (item->suffix() == FiguredBassItem::Modifier::CROSS || item->suffix() == FiguredBassItem::Modifier::BACKSLASH ||
              item->suffix() == FiguredBassItem::Modifier::SLASH) &&
             item->parenth3() == FiguredBassItem::Parenthesis::NONE) {
-            muse::text_ops::append_char(
+            engrave::base::text_ops::append_char(
                 str, FiguredBass::fb_fonts()[font]
                          .display_digit[style][item->digit()][int(item->suffix()) - (int(FiguredBassItem::Modifier::CROSS) - 1)]);
         }
@@ -1731,7 +1731,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
             loia::String digits;
             int digit = item->digit();
             while (true) {
-                muse::text_ops::prepend_char(digits, FiguredBass::fb_fonts()[font].display_digit[style][(digit % 10)][0]);
+                engrave::base::text_ops::prepend_char(digits, FiguredBass::fb_fonts()[font].display_digit[style][(digit % 10)][0]);
                 digit /= 10;
                 if (digit == 0) {
                     break;
@@ -1744,7 +1744,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     }
 
     if (item->parenth3() != FiguredBassItem::Parenthesis::NONE) {
-        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth3())]);
+        engrave::base::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth3())]);
     }
 
     // suffix
@@ -1752,12 +1752,12 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     if (item->suffix() != FiguredBassItem::Modifier::NONE &&
         ((item->suffix() != FiguredBassItem::Modifier::CROSS && item->suffix() != FiguredBassItem::Modifier::BACKSLASH &&
           item->suffix() != FiguredBassItem::Modifier::SLASH) ||
-         item->digit() == ::mu::engraving::fbi_digit_none || item->parenth3() != FiguredBassItem::Parenthesis::NONE)) {
-        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_accidental[int(item->suffix())]);
+         item->digit() == ::engrave::score::fbi_digit_none || item->parenth3() != FiguredBassItem::Parenthesis::NONE)) {
+        engrave::base::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_accidental[int(item->suffix())]);
     }
 
     if (item->parenth4() != FiguredBassItem::Parenthesis::NONE) {
-        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth4())]);
+        engrave::base::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth4())]);
     }
 
     //! NOTE Look like, this text not layout data (not depends by position)
@@ -1823,7 +1823,7 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
         // locate the last ChordRest of this
         if (next_segm) {
             track_idx_t start_track = track_zero_voice(item->track());
-            track_idx_t end_track = start_track + ::mu::engraving::voices;
+            track_idx_t end_track = start_track + ::engrave::score::voices;
             for (const Segment *seg = next_segm->rendered_prev1(); seg; seg = seg->rendered_prev1()) {
                 for (track_idx_t t = start_track; t < end_track; ++t) {
                     EngravingItem *el = seg->effective_element(t);
@@ -1855,10 +1855,10 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
     const loia::Vec<System *> &systems = ctx.dom().systems();
     System *s1 = item->segment()->measure()->system();
     System *s2 = next_segm->measure()->system();
-    system_idx_t sys_idx1 = muse::index_of(systems, s1);
-    system_idx_t sys_idx2 = muse::index_of(systems, s2);
+    system_idx_t sys_idx1 = engrave::base::index_of(systems, s1);
+    system_idx_t sys_idx2 = engrave::base::index_of(systems, s2);
 
-    if (sys_idx1 == muse::nidx) {
+    if (sys_idx1 == engrave::base::nidx) {
         // The measure's system is not in the score's system list: a range layout restores a
         // system it has already detached from that list, and then there is no page position
         // to measure a line against. Draw the line to the next segment, as for a single
@@ -1867,7 +1867,7 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
         sys_idx1 = 0;
         sys_idx2 = 0;
         next_segm = item->segment()->rendered_next1();
-    } else if (sys_idx2 == muse::nidx || sys_idx2 < sys_idx1) {
+    } else if (sys_idx2 == engrave::base::nidx || sys_idx2 < sys_idx1) {
         sys_idx2 = sys_idx1;
         next_segm = item->segment()->rendered_next1();
         // TODO
@@ -2109,7 +2109,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
         }
         Font scaled_font(item->fret_num_font());
         FontMetrics fm2(scaled_font);
-        loia::String fret_text = muse::text_ops::number(item->fret_offset() + 1);
+        loia::String fret_text = engrave::base::text_ops::number(item->fret_offset() + 1);
         if (ctx.conf().style_b(Sid::FRET_USE_CUSTOM_SUFFIX)) {
             fret_text += ctx.conf().style_st(Sid::FRET_CUSTOM_SUFFIX);
         }
@@ -2146,7 +2146,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
             if (finger == 0) {
                 continue;
             }
-            loia::String finger_s = muse::text_ops::number(finger);
+            loia::String finger_s = engrave::base::text_ops::number(finger);
             double width = font_metrics.width(finger_s);
             double digit_height = font_metrics.tight_bounding_rect(finger_s).height();
             double x_off = -0.5 * width;
@@ -2293,7 +2293,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
 
     LAYOUT_CALL();
     Shape shape_value;
-    for (loia::usize i = item->size() - 1; i != muse::nidx; --i) {
+    for (loia::usize i = item->size() - 1; i != engrave::base::nidx; --i) {
         Chord *grace = (*item)[i];
         Shape grace_shape = grace->shape();
         Shape group_shape = shape_value;
@@ -2458,7 +2458,7 @@ void TLayout::do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, lo
     layout_text_line_base_segment(gtc, seg, ctx);
 
     Autoplace::autoplace_spanner_segment(gtc, seg.system, ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, seg.shape, seg.min_distance,
-                                         seg.autoplace, seg.pos, muse::nidx, seg_idx);
+                                         seg.autoplace, seg.pos, engrave::base::nidx, seg_idx);
 }
 
 void TLayout::layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
@@ -2488,7 +2488,7 @@ void TLayout::layout_guitar_bend_segment(GuitarBend *bend, GuitarBendSegmentData
     seg.bend_text.emplace();
     seg.bend_text->element_type = ElementType::GUITAR_BEND_TEXT;
     seg.bend_text->text_style_type = TextStyleType::BEND;
-    seg.bend_text->track = muse::nidx;
+    seg.bend_text->track = engrave::base::nidx;
     apply_value_text_overrides(*bend, {AuthoredChildRole::SEGMENT_TEXT, seg.authored_ordinal}, *seg.bend_text);
 
     bool tab_staff = bend->staff_type()->is_tab_staff();
@@ -2644,7 +2644,7 @@ void TLayout::layout_hairpin_segment(Hairpin *hp, loia::u32 seg_idx, TextLineBas
 
     if (seg.autoplace) {
         Autoplace::autoplace_spanner_segment(hp, seg.system, ElementType::HAIRPIN_SEGMENT, seg.shape, seg.min_distance, seg.autoplace,
-                                             seg.pos, muse::nidx, seg_idx);
+                                             seg.pos, engrave::base::nidx, seg_idx);
     }
 }
 
@@ -2856,7 +2856,7 @@ void TLayout::layout_image(const Image *item, Image::LayoutData *ldata) {
         LD_CONDITION(parent_ld->is_set_bbox());
 
         if (item->lock_aspect_ratio()) {
-            double f = item->size_is_spatium() ? item->spatium() : ::mu::engraving::dpmm;
+            double f = item->size_is_spatium() ? item->spatium() : ::engrave::score::dpmm;
             SizeF size(item->image_size());
             double ratio = size.width() / size.height();
             double w = parent_ld->bbox().width();
@@ -3130,7 +3130,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
         const Measure *pm = item->measure() ? item->measure()->prev_measure_mm() : nullptr;
         const bool is_courtesy = s && (s->is_type(SegmentType::COURTESY_KEY_SIG_TYPES) || !s->rtick().is_zero());
         const bool prev_trailer_courtesy = pm && !pm->section_break() && (!pm->trailer() || !pm->has_courtesy_key_sig());
-        if (!item->hide_naturals() && track != muse::nidx &&
+        if (!item->hide_naturals() && track != engrave::base::nidx &&
             (conf.style_i(Sid::KEY_SIG_NATURALS) != int(KeySigNatural::NONE) || (t1 == 0)) && (is_courtesy || prev_trailer_courtesy)) {
             KeySigEvent prev_ks_event =
                 item->staff() ? item->staff()->rendered_key_sig_event(item->tick() - Fraction::eps()) : KeySigEvent();
@@ -3225,7 +3225,7 @@ void TLayout::layout_ledger_line(const Chord *chord, Chord::LedgerLineData &ll, 
     const double chord_mag = chord->mag();
     ll.line_width = ctx.conf().style_absolute(Sid::LEDGER_LINE_WIDTH) * chord_mag;
     const staff_idx_t line_staff_idx = track2staff(ll.track);
-    const Staff *line_staff = line_staff_idx != muse::nidx ? ctx.dom().staff(line_staff_idx) : nullptr;
+    const Staff *line_staff = line_staff_idx != engrave::base::nidx ? ctx.dom().staff(line_staff_idx) : nullptr;
     ll.color = line_staff ? line_staff->staff_type(chord->tick())->color() : chord->configuration()->default_color();
     const double w2 = ll.line_width * 0.5;
 
@@ -3376,7 +3376,7 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
     switch (item->num_measures()) {
         case 1: {
             ldata->set_sym_id(SymId::REPEAT1_BAR);
-            if (ctx.conf().style_b(Sid::MR_NUMBER_SERIES) && item->track() != muse::nidx) {
+            if (ctx.conf().style_b(Sid::MR_NUMBER_SERIES) && item->track() != engrave::base::nidx) {
                 int place_in_series = 2; // "1" would be the measure actually being repeated
                 staff_idx_t staff_idx = item->staff_idx();
                 const Measure *m = item->measure();
@@ -3386,7 +3386,7 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
                 }
                 if (place_in_series % ctx.conf().style_i(Sid::MR_NUMBER_EVERY_X_MEASURES) == 0) {
                     if (ctx.conf().style_b(Sid::MR_NUMBER_SERIES_WITH_PARENTHESES)) {
-                        ldata->set_number_sym(muse::text_ops::arg("(%1)", place_in_series));
+                        ldata->set_number_sym(engrave::base::text_ops::arg("(%1)", place_in_series));
                     } else {
                         ldata->set_number_sym(place_in_series);
                     }
@@ -3416,7 +3416,7 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
 
     RectF bbox = item->sym_bbox(ldata->sym_id);
 
-    if (item->track() != muse::nidx) { // if this is in score rather than a palette cell
+    if (item->track() != engrave::base::nidx) { // if this is in score rather than a palette cell
         // For unknown reasons, the symbol has some offset in almost all SMuFL fonts
         // We compensate for it, to make sure the symbol is visually centered around the staff line
         double offset = (-bbox.top() - bbox.bottom()) / 2.0;
@@ -3594,9 +3594,10 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
             }
 
             if (item->display_fret() == Note::DisplayFretOption::ARTIFICIAL_HARMONIC) {
-                ldata->fret_string = muse::text_ops::arg("%1 <%2>", item->fret_string(), muse::text_ops::number(item->harmonic_fret()));
+                ldata->fret_string =
+                    engrave::base::text_ops::arg("%1 <%2>", item->fret_string(), engrave::base::text_ops::number(item->harmonic_fret()));
             } else if (item->display_fret() == Note::DisplayFretOption::NATURAL_HARMONIC) {
-                ldata->fret_string = muse::text_ops::arg("<%1>", muse::text_ops::number(item->harmonic_fret()));
+                ldata->fret_string = engrave::base::text_ops::arg("<%1>", engrave::base::text_ops::number(item->harmonic_fret()));
             }
         }
 
@@ -3754,7 +3755,7 @@ void TLayout::layout_jianpu_duration_line(const ChordRest *cr, ChordRest::Jianpu
     const double mag = cr->mag();
     line.line_width = ctx.conf().style_absolute(Sid::JIANPU_DURATION_LINE_THICKNESS) * mag;
     const staff_idx_t line_staff_idx = track2staff(line.track);
-    const Staff *line_staff = line_staff_idx != muse::nidx ? ctx.dom().staff(line_staff_idx) : nullptr;
+    const Staff *line_staff = line_staff_idx != engrave::base::nidx ? ctx.dom().staff(line_staff_idx) : nullptr;
     line.color = line_staff ? line_staff->staff_type(cr->tick())->color() : cr->configuration()->default_color();
     const double half_width = line.line_width * .5;
     line.bbox = RectF(0.0, -half_width, line.len, 2.0 * half_width);
@@ -3839,7 +3840,7 @@ void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
     double min_dist = HorizontalSpacing::min_horizontal_distance(parent_chord_shape, note_shape, parent_chord->spatium());
     // Check for possible other chords in same segment
     staff_idx_t start_staff = staff2track(parent_chord->staff_idx());
-    for (staff_idx_t staff = start_staff; staff < start_staff + ::mu::engraving::voices; ++staff) {
+    for (staff_idx_t staff = start_staff; staff < start_staff + ::engrave::score::voices; ++staff) {
         Segment *segment = parent_chord->segment();
         ChordRest *cr = segment->effective_element(staff) ? to_chord_rest(segment->effective_element(staff)) : nullptr;
         if (cr) {
@@ -3947,7 +3948,7 @@ void TLayout::layout_play_tech_annotation(const PlayTechAnnotation *item, PlayTe
         Chord *chord = nullptr;
         Segment *seg = item->segment();
         track_idx_t s_track = staff2track(item->staff_idx());
-        track_idx_t e_track = s_track + ::mu::engraving::voices;
+        track_idx_t e_track = s_track + ::engrave::score::voices;
         for (track_idx_t track = s_track; track < e_track; ++track) {
             if (seg->effective_element(track) && seg->effective_element(track)->is_chord()) {
                 chord = to_chord(seg->effective_element(track));
@@ -4096,11 +4097,11 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
     PointF p2(item->line_pos(Grip::END, &s2));
 
     const loia::Vec<System *> &systems = ctx.dom().systems();
-    system_idx_t sys_idx1 = muse::index_of(systems, s1);
-    system_idx_t sys_idx2 = muse::index_of(systems, s2);
+    system_idx_t sys_idx1 = engrave::base::index_of(systems, s1);
+    system_idx_t sys_idx2 = engrave::base::index_of(systems, s2);
     loia::u32 segments_needed = 0;
 
-    if (sys_idx1 == muse::nidx || sys_idx2 == muse::nidx) {
+    if (sys_idx1 == engrave::base::nidx || sys_idx2 == engrave::base::nidx) {
         return;
     }
 
@@ -4182,10 +4183,10 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     double end_tune = end_anchor->tuning();
     AccidentalType start_acc = start_anchor->accidental_type();
     AccidentalType end_acc = end_anchor->accidental_type();
-    if (muse::real_is_null(start_tune) && Accidental::is_microtonal(start_acc)) {
+    if (engrave::base::real_is_null(start_tune) && Accidental::is_microtonal(start_acc)) {
         start_tune = Accidental::subtype2cent_offset(start_acc);
     }
-    if (muse::real_is_null(end_tune) && Accidental::is_microtonal(end_acc)) {
+    if (engrave::base::real_is_null(end_tune) && Accidental::is_microtonal(end_acc)) {
         end_tune = Accidental::subtype2cent_offset(end_acc);
     }
 
@@ -4216,7 +4217,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     double start_y = start_seg->pos.y();
     double y_tot = end_seg->pos.y() + end_seg->p2.y() - start_y;
     y_tot -= y_staff_difference(end_seg->system, start_seg->system, track2staff(item->track2()));
-    double ratio = muse::divide(y_tot, x_tot, 1.0);
+    double ratio = engrave::base::divide(y_tot, x_tot, 1.0);
     double x_curr = 0.0;
     double y_curr;
     for (loia::usize i = 0; i + 1 < seg_count; ++i) {
@@ -4257,10 +4258,10 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     start_offset.rx() += line_note_dist;
     end_offset.rx() -= line_note_dist;
 
-    start_offset.ry() = start_seg->p2.y() * muse::divide(start_offset.x(), start_seg->p2.x(), 1.0);
+    start_offset.ry() = start_seg->p2.y() * engrave::base::divide(start_offset.x(), start_seg->p2.x(), 1.0);
     start_seg->pos = start_seg->pos + start_offset;
     start_seg->p2 = start_seg->p2 - start_offset;
-    end_offset.ry() = end_seg->p2.y() * muse::divide(end_offset.x(), end_seg->p2.x(), 1.0);
+    end_offset.ry() = end_seg->p2.y() * engrave::base::divide(end_offset.x(), end_seg->p2.x(), 1.0);
     end_seg->p2 = end_seg->p2 + end_offset;
 
     for (loia::u32 i = 0; i < static_cast<loia::u32>(seg_count); ++i) {
@@ -4365,7 +4366,7 @@ void TLayout::layout_for_width(Measure *m, staff_idx_t staff_idx, StaffLinesData
     double dist = spatium_value;
     data.pos = PointF(0.0, 0.0);
     data.mask.clear();
-    data.track = staff_idx * ::mu::engraving::voices;
+    data.track = staff_idx * ::engrave::score::voices;
     data.spatium = spatium_value;
     int lines_value;
     if (s) {
@@ -4888,7 +4889,7 @@ void TLayout::layout_tempo_text(const TempoText *item, TempoText::LayoutData *ld
         Segment *p = item->segment()->rendered_prev(SegmentType::TIME_SIG);
         if (p && !p->all_elements_invisible()) {
             ldata->move_x(-(s->x() - p->x()));
-            EngravingItem *e = p->effective_element(item->staff_idx() * ::mu::engraving::voices);
+            EngravingItem *e = p->effective_element(item->staff_idx() * ::engrave::score::voices);
             if (e) {
                 ldata->move_x(p->has_time_sig_above_staves() ? e->x() + e->width() + e->spatium() : e->x());
             }
@@ -4897,8 +4898,8 @@ void TLayout::layout_tempo_text(const TempoText *item, TempoText::LayoutData *ld
 
     if (rehearsal_mark) {
         const bool same_side = item->place_above() == rehearsal_mark->place_above();
-        const bool collision = item->place_above() ? muse::real_is_equal_or_more(rehearsal_mark_bbox.bottom(), this_bbox.top()) :
-                                                     muse::real_is_equal_or_less(rehearsal_mark_bbox.top(), this_bbox.bottom());
+        const bool collision = item->place_above() ? engrave::base::real_is_equal_or_more(rehearsal_mark_bbox.bottom(), this_bbox.top()) :
+                                                     engrave::base::real_is_equal_or_less(rehearsal_mark_bbox.top(), this_bbox.bottom());
 
         if (same_side && collision && item->get_property(Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK).to_bool()) {
             double right_edge = rehearsal_mark_bbox.right();
@@ -5454,13 +5455,14 @@ void TLayout::layout_time_sig(const TimeSig *item, TimeSig::LayoutData *ldata, c
         ldata->ds.clear();
     } else {
         if (item->numerator_string().empty()) {
-            ldata->ns = time_sig_sym_ids_from_string(item->numerator_string().empty() ? muse::text_ops::number(item->sig().numerator()) :
-                                                                                        item->numerator_string(),
-                                                     time_sig_style);
-
-            ldata->ds = time_sig_sym_ids_from_string(
-                item->denominator_string().empty() ? muse::text_ops::number(item->sig().denominator()) : item->denominator_string(),
+            ldata->ns = time_sig_sym_ids_from_string(
+                item->numerator_string().empty() ? engrave::base::text_ops::number(item->sig().numerator()) : item->numerator_string(),
                 time_sig_style);
+
+            ldata->ds = time_sig_sym_ids_from_string(item->denominator_string().empty() ?
+                                                         engrave::base::text_ops::number(item->sig().denominator()) :
+                                                         item->denominator_string(),
+                                                     time_sig_style);
         } else {
             ldata->ns = time_sig_sym_ids_from_string(item->numerator_string(), time_sig_style);
             ldata->ds = time_sig_sym_ids_from_string(item->denominator_string(), time_sig_style);
@@ -5585,7 +5587,7 @@ void TLayout::layout_trill_segment(Trill *trill, SymbolLineSegmentData &seg, Lay
     }
 
     const Score *score = trill->score();
-    const Staff *st = score && seg.staff_idx() != muse::nidx ? score->staff(seg.staff_idx()) : trill->staff();
+    const Staff *st = score && seg.staff_idx() != engrave::base::nidx ? score->staff(seg.staff_idx()) : trill->staff();
     if (st) {
         seg.mag = st->staff_mag(trill->tick());
     }

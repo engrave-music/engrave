@@ -30,7 +30,7 @@ import loia;
 import loia.test;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 Score *TestUtils::create_part(MasterScore *master_score, loia::usize part_number) {
     loia::Vec<Part *> parts;

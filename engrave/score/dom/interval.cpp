@@ -30,7 +30,7 @@ import :infra_rhythm;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 Interval::Interval(int diatonic, int chromatic) : diatonic(diatonic), chromatic(chromatic) {}
 
 Interval::Interval(int chromatic) : diatonic(chromatic2diatonic(chromatic)), chromatic(chromatic) {}
@@ -163,8 +163,8 @@ int Interval::chromatic2diatonic(int semitones) {
     int val = semitones % 12;
     int octave = semitones / 12;
     int interval_index = il[val];
-    int steps = ::mu::engraving::Interval::all_intervals[interval_index].diatonic;
+    int steps = ::engrave::score::Interval::all_intervals[interval_index].diatonic;
     steps = steps + octave * 7;
     return down ? -steps : steps;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

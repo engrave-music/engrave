@@ -21,18 +21,18 @@ loia::Vec<Segment *> source_segments(MasterScore &master) {
 }
 
 loia::String write_inline_score(MasterScore &master) {
-    muse::io::Buffer buffer;
-    buffer.open(muse::io::IODevice::WRITE_ONLY);
-    mu::engraving::rw::WriteInOutData inout(&master);
+    engrave::base::io::Buffer buffer;
+    buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
+    engrave::score::rw::WriteInOutData inout(&master);
     inout.ctx.set_inline_style(true);
-    CHECK(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
+    CHECK(engrave::score::write::Writer().write_score(&master, &buffer, &inout));
     return loia::String(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
 }
 
 } // namespace
 
 TEST("MmrOutput/BoundaryRenderDiscardAndTogglePreserveSource") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/mmr-boundary.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
@@ -110,7 +110,7 @@ TEST("MmrOutput/BoundaryRenderDiscardAndTogglePreserveSource") {
 }
 
 TEST("SegmentOutput/MixedBarlineKeepsAuthoredContentAndSourceIdentity") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/segment-purity.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
@@ -159,7 +159,7 @@ TEST("Normalize/ClefBeforeRepeatChecksEveryStaff") {
     // applies to the repeat and the continuation, so it moves before the barline,
     // both in source normalization and in the MMR copy of it. The staff scan once
     // compared tracks with the staff count and saw only the first staff.
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView source = R"(<museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument><trackName>A</trackName></Instrument></Part>
 <Part><Staff id="2"/><Instrument><trackName>B</trackName></Instrument></Part>

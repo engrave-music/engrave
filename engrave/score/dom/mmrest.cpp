@@ -27,7 +27,7 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 //---------------------------------------------------------
 //    MMRest
@@ -53,7 +53,7 @@ bool MMRest::should_show_number_by_default() const {
     const Part *item_part = part();
     const System *system = measure()->system();
     bool is_top_staff_of_part_and_centering_is_active = item_part->nstaves() > 1 && staff() == item_part->staves().front() &&
-                                                        (system && system->next_visible_staff(staff_idx()) != muse::nidx) &&
+                                                        (system && system->next_visible_staff(staff_idx()) != engrave::base::nidx) &&
                                                         style().style_b(Sid::MM_REST_BETWEEN_STAVES);
 
     return should_show && !is_top_staff_of_part_and_centering_is_active;

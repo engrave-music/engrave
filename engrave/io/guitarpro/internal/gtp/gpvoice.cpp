@@ -1,4 +1,4 @@
 module engrave.iex.guitarpro;
 
-namespace mu::iex::guitarpro {
-} // namespace mu::iex::guitarpro
+namespace engrave::io::guitarpro {
+} // namespace engrave::io::guitarpro

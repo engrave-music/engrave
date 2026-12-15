@@ -29,8 +29,8 @@ import :spacing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 VerticalGapData::VerticalGapData(const MStyle *style, bool first, System *sys, const Staff *st, SysStaff *sst, Spacer *next_spacer,
                                  double y)
@@ -152,7 +152,9 @@ double VerticalGapData::add_spacing(double step) {
 //   isFixedHeight
 //---------------------------------------------------------
 
-bool VerticalGapData::is_fixed_height() const { return fixed_height_ || muse::real_is_null(normalised_spacing_ - max_actual_spacing_); }
+bool VerticalGapData::is_fixed_height() const {
+    return fixed_height_ || engrave::base::real_is_null(normalised_spacing_ - max_actual_spacing_);
+}
 
 //---------------------------------------------------------
 //   undoLastAddSpacing

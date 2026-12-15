@@ -29,11 +29,11 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::iex::guitarpro::utils {
-int harmonic_overtone(mu::engraving::Note *note, float harmonic_value, int harmonic_type);
+namespace engrave::io::guitarpro::utils {
+int harmonic_overtone(engrave::score::Note *note, float harmonic_value, int harmonic_type);
 loia::Vec<int> standard_tuning_for(int midi_program, int strings_count);
 bool is_standard_tuning(int midi_program, const loia::Vec<int> &tuning);
-mu::engraving::Chord *get_located_chord(mu::engraving::Score *score, mu::engraving::Fraction tick_fr, mu::engraving::track_idx_t track);
-void create_ghost_note_paren_groups(mu::engraving::Chord *ch);
-void add_play_count_texts(mu::engraving::Score *score);
-} // namespace mu::iex::guitarpro::utils
+engrave::score::Chord *get_located_chord(engrave::score::Score *score, engrave::score::Fraction tick_fr, engrave::score::track_idx_t track);
+void create_ghost_note_paren_groups(engrave::score::Chord *ch);
+void add_play_count_texts(engrave::score::Score *score);
+} // namespace engrave::io::guitarpro::utils

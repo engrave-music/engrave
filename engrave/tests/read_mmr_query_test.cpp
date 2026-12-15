@@ -18,7 +18,7 @@ loia::String corpus_named(loia::StrView name) {
 } // namespace
 
 TEST("Read/RepeatChangeAndTieInOneBatchMatchSeparateBatches") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     loia::Vec<loia::Tuple<int, bool, bool>> expected;
     loia::Vec<loia::u8> expected_midi;
     for (bool combined : {false, true}) {
@@ -65,7 +65,7 @@ TEST("Read/RepeatChangeAndTieInOneBatchMatchSeparateBatches") {
 }
 
 TEST("Read/ActualMeasureLengthRefreshesFollowingTempo") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     loia::String xml(repeat_edit_xml);
     replace_first(
         xml, R"(<measure number="2"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>)",
@@ -88,7 +88,7 @@ TEST("Read/ActualMeasureLengthRefreshesFollowingTempo") {
 }
 
 TEST("Read/PlaybackFinalizationPublishesStableReadsAndReplay") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
@@ -103,7 +103,7 @@ TEST("Read/PlaybackFinalizationPublishesStableReadsAndReplay") {
     auto &document = **opened;
     auto &master = master_of(document);
     auto *session = master.mutation_session();
-    const auto before = music::dump_json(music::semantic_dump(&master), 1);
+    const auto before = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1);
     const AutomationCurveMap automation = (*master.automation_data())->curves();
     const auto count = layout_count(master);
     const auto *first = master.repeat_list(true).front();
@@ -120,7 +120,7 @@ TEST("Read/PlaybackFinalizationPublishesStableReadsAndReplay") {
     CHECK(master.repeat_list(true).front() == first);
     CHECK((*master.automation_data())->curves() == automation);
     CHECK(layout_count(master) == count);
-    CHECK(music::dump_json(music::semantic_dump(&master), 1) == before);
+    CHECK(engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1) == before);
 
     session->begin();
     mutate_property(master.first_measure(), Pid::REPEAT_COUNT, 3);
@@ -174,7 +174,7 @@ TEST("Read/PlaybackFinalizationPublishesStableReadsAndReplay") {
 }
 
 TEST("Read/VoltaAndJumpReplayPublishesRepeatState") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     struct ReplayCase {
         const char *type;
@@ -229,7 +229,7 @@ TEST("Read/GeometryBoundaryReusesFreshLayout") {
     auto document = open_path(corpus_file({".mscx"}));
     REQUIRE(document);
     auto &master = master_of(**document);
-    master.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
+    master.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     const auto count = layout_count(master);
     REQUIRE((*document)->render({}));
     CHECK(layout_count(master) == count + 1);
@@ -254,7 +254,7 @@ TEST("Read/DirtyLayoutRangeSurvivesCommandReset") {
     REQUIRE(document);
     auto &master = master_of(**document);
     REQUIRE((*document)->page_count());
-    using mu::engraving::Fraction;
+    using engrave::score::Fraction;
     master.set_layout(Fraction(1, 4), 0);
     master.cmd_state().reset();
     master.set_layout(Fraction(3, 4), 0);
@@ -274,11 +274,11 @@ TEST("Read/LayoutRangeIncludesEveryOverlappingSpanner") {
     auto document = open_path(corpus_file({".mscx"}));
     REQUIRE(document);
     auto &master = master_of(**document);
-    using mu::engraving::Fraction;
+    using engrave::score::Fraction;
     // Neither endpoint of the union belongs to every spanner. The previous
     // loop discarded the earlier interval's extension on every iteration.
     for (const auto &range : {loia::Pair{Fraction(0, 1), Fraction(3, 4)}, loia::Pair{Fraction(1, 4), Fraction(1, 1)}}) {
-        auto *hairpin = mu::engraving::Factory::create_hairpin(master.dummy());
+        auto *hairpin = engrave::score::Factory::create_hairpin(master.dummy());
         hairpin->set_track(0);
         hairpin->set_tick(range.first);
         hairpin->set_tick2(range.second);
@@ -421,15 +421,19 @@ TEST("Read/ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors") {
         REQUIRE(pages);
         auto selected = engrave::select_score(master_of(**document), excerpt);
         REQUIRE(selected);
-        const auto legacy_res = music::score_positions(*selected, kind == engrave::PositionKind::SEGMENT);
+        const auto legacy_res = engrave::runtime::score_positions(*selected, kind == engrave::PositionKind::SEGMENT);
         REQUIRE(legacy_res, "{}", legacy_res.error().message.c_str());
         const auto &legacy = *legacy_res;
-        CHECK_NEAR(positions->page_width, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "width")), 1e-9);
-        CHECK_NEAR(positions->page_height, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "height")), 1e-9);
+        CHECK_NEAR(positions->page_width,
+                   engrave::runtime::json_as<double>(engrave::runtime::json_at(engrave::runtime::json_at(legacy, "pageSize"), "width")),
+                   1e-9);
+        CHECK_NEAR(positions->page_height,
+                   engrave::runtime::json_as<double>(engrave::runtime::json_at(engrave::runtime::json_at(legacy, "pageSize"), "height")),
+                   1e-9);
         CHECK_NEAR(positions->page_width, 9921.2598, 0.1);
         CHECK_NEAR(positions->page_height, 14031.4961, 0.1);
-        const auto &legacy_elements = music::json_at(legacy, "elements");
-        const auto &legacy_events = music::json_at(legacy, "events");
+        const auto &legacy_elements = engrave::runtime::json_at(legacy, "elements");
+        const auto &legacy_events = engrave::runtime::json_at(legacy, "events");
         REQUIRE(positions->elements.size() == legacy_elements.size());
         REQUIRE(positions->events.size() == legacy_events.size());
         for (loia::usize i = 0; i < positions->elements.size(); ++i) {
@@ -438,19 +442,20 @@ TEST("Read/ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors") {
             CHECK(element.id == (static_cast<int>(i)));
             CHECK(element.page >= 0);
             CHECK(element.page < *pages);
-            CHECK_NEAR(element.x, music::json_as<double>(music::json_at(expected, "x")), 1e-9);
-            CHECK_NEAR(element.y, music::json_as<double>(music::json_at(expected, "y")), 1e-9);
-            CHECK_NEAR(element.sx, music::json_as<double>(music::json_at(expected, "sx")), 1e-9);
-            CHECK_NEAR(element.sy, music::json_as<double>(music::json_at(expected, "sy")), 1e-9);
-            CHECK(element.page == (music::json_as<int>(music::json_at(expected, "page"))));
+            CHECK_NEAR(element.x, engrave::runtime::json_as<double>(engrave::runtime::json_at(expected, "x")), 1e-9);
+            CHECK_NEAR(element.y, engrave::runtime::json_as<double>(engrave::runtime::json_at(expected, "y")), 1e-9);
+            CHECK_NEAR(element.sx, engrave::runtime::json_as<double>(engrave::runtime::json_at(expected, "sx")), 1e-9);
+            CHECK_NEAR(element.sy, engrave::runtime::json_as<double>(engrave::runtime::json_at(expected, "sy")), 1e-9);
+            CHECK(element.page == (engrave::runtime::json_as<int>(engrave::runtime::json_at(expected, "page"))));
             if (kind == engrave::PositionKind::SEGMENT) {
                 CHECK(element.x == loia::trunc(element.x));
                 CHECK(element.y == loia::trunc(element.y));
             }
         }
         for (loia::usize i = 0; i < positions->events.size(); ++i) {
-            CHECK(positions->events[i].elid == (music::json_as<int>(music::json_at(legacy_events[i], "elid"))));
-            CHECK(positions->events[i].position == (music::json_as<int>(music::json_at(legacy_events[i], "position"))));
+            CHECK(positions->events[i].elid == (engrave::runtime::json_as<int>(engrave::runtime::json_at(legacy_events[i], "elid"))));
+            CHECK(positions->events[i].position ==
+                  (engrave::runtime::json_as<int>(engrave::runtime::json_at(legacy_events[i], "position"))));
         }
     }
     CHECK((*document)->revision() == revision);
@@ -533,7 +538,7 @@ TEST("Read/ExcerptExportsReopenAsIndependentScores") {
         REQUIRE(notes);
         CHECK(pitches(*notes) == pitches(*source_notes));
         if (format == engrave::Format::MSCX || format == engrave::Format::MSCZ) {
-            CHECK_NEAR(master_of(**reopened).style().style_s(mu::engraving::Sid::STAFF_DISTANCE).val(), 9.0, 1e-9);
+            CHECK_NEAR(master_of(**reopened).style().style_s(engrave::score::Sid::STAFF_DISTANCE).val(), 9.0, 1e-9);
             CHECK(master_of(**reopened).meta_tag("workTitle") == master_of(**document).meta_tag("workTitle"));
             CHECK(master_of(**reopened).meta_tag("partName") == with_excerpt->excerpts.front().name);
         }
@@ -565,7 +570,7 @@ TEST("Read/MscxMasterExportRetainsStyle") {
     REQUIRE(exported);
     auto reopened = g_engine->open(*exported, {.format = engrave::Format::MSCX});
     REQUIRE(reopened);
-    CHECK_NEAR(master_of(**reopened).style().style_s(mu::engraving::Sid::STAFF_DISTANCE).val(), 9.0, 1e-9);
+    CHECK_NEAR(master_of(**reopened).style().style_s(engrave::score::Sid::STAFF_DISTANCE).val(), 9.0, 1e-9);
     const auto outline = (*reopened)->outline();
     REQUIRE(outline);
     REQUIRE(outline->excerpts.size() == original->excerpts.size());
@@ -609,12 +614,12 @@ TEST("Read/ScoreCaptureLimitsAndCancellation") {
 }
 
 TEST("Read/MpeMidiExportRendersGuitarBendAndHonorsOptions") {
-    using namespace mu::engraving;
-    using namespace mu::iex::midi;
+    using namespace engrave::score;
+    using namespace engrave::io::midi;
     const auto parse_smf = [](loia::Span<const loia::u8> bytes) {
         auto raw = loia::Vec<loia::u8>::from_span(bytes);
-        muse::io::Buffer buf(&raw);
-        CHECK(buf.open(muse::io::IODevice::READ_ONLY));
+        engrave::base::io::Buffer buf(&raw);
+        CHECK(buf.open(engrave::base::io::IODevice::READ_ONLY));
         MidiFile mf;
         CHECK(mf.read(&buf));
         return mf;
@@ -771,7 +776,7 @@ TEST("Read/MatchesTheSemanticOracle") {
         if (!document) continue;
         INFO("{}", path.c_str());
         MasterScore &master = master_of(**document);
-        const music::Json dump = music::semantic_dump(&master);
+        const engrave::runtime::Json dump = engrave::runtime::semantic_dump(&master);
 
         const auto outline = (*document)->outline();
         REQUIRE(outline, "{}", outline.error().message.c_str());
@@ -808,11 +813,12 @@ TEST("Read/MatchesTheSemanticOracle") {
 
         // Compare outline signatures and tempi against the independent semantic_dump walker.
         loia::BTreeMultiSet<loia::String> expected_sigs;
-        for (const music::Json &signature : music::json_at(dump, "signatures").elements()) {
-            const loia::String type = music::json_as<loia::String>(music::json_at(signature, "type"));
+        for (const engrave::runtime::Json &signature : engrave::runtime::json_at(dump, "signatures").elements()) {
+            const loia::String type = engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(signature, "type"));
             if (type == "Clef") continue;
-            expected_sigs.insert(loia::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
-                                              music::json_as<loia::usize>(music::json_at(signature, "staff"))));
+            expected_sigs.insert(loia::format("{} tick={} staff={}", type,
+                                              engrave::runtime::json_as<int>(engrave::runtime::json_at(signature, "tick")),
+                                              engrave::runtime::json_as<loia::usize>(engrave::runtime::json_at(signature, "staff"))));
         }
         loia::BTreeMultiSet<loia::String> actual_sigs;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
@@ -823,18 +829,19 @@ TEST("Read/MatchesTheSemanticOracle") {
         CHECK(expected_sigs == actual_sigs, "the outline's signatures are not the dump's");
 
         loia::BTreeMultiSet<loia::String> expected_tempi;
-        for (const music::Json &annotation : music::json_at(dump, "annotations").elements()) {
-            if (music::json_as<loia::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
+        for (const engrave::runtime::Json &annotation : engrave::runtime::json_at(dump, "annotations").elements()) {
+            if (engrave::runtime::json_as<loia::StrView>(engrave::runtime::json_at(annotation, "type")) != "Tempo") continue;
             // The semantic dump records font glyphs. Outline exposes readable metronome symbols.
-            auto text = music::json_as<loia::String>(music::json_at(annotation, "text"));
-            muse::text_ops::replace_in_place(text, "\uECA2", "𝅝");
-            muse::text_ops::replace_in_place(text, "\uECA3", "𝅗𝅥");
-            muse::text_ops::replace_in_place(text, "\uECA5", "♩");
-            muse::text_ops::replace_in_place(text, "\uECA7", "♪");
-            muse::text_ops::replace_in_place(text, "\uECA9", "𝅘𝅥𝅯");
-            muse::text_ops::replace_in_place(text, "\uECB7", ".");
-            expected_tempi.insert(loia::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
-                                               music::json_as<double>(music::json_at(annotation, "bpm")), text));
+            auto text = engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(annotation, "text"));
+            engrave::base::text_ops::replace_in_place(text, "\uECA2", "𝅝");
+            engrave::base::text_ops::replace_in_place(text, "\uECA3", "𝅗𝅥");
+            engrave::base::text_ops::replace_in_place(text, "\uECA5", "♩");
+            engrave::base::text_ops::replace_in_place(text, "\uECA7", "♪");
+            engrave::base::text_ops::replace_in_place(text, "\uECA9", "𝅘𝅥𝅯");
+            engrave::base::text_ops::replace_in_place(text, "\uECB7", ".");
+            expected_tempi.insert(loia::format("tick={} bpm={} text={}",
+                                               engrave::runtime::json_as<int>(engrave::runtime::json_at(annotation, "tick")),
+                                               engrave::runtime::json_as<double>(engrave::runtime::json_at(annotation, "bpm")), text));
         }
         loia::BTreeMultiSet<loia::String> actual_tempi;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
@@ -848,9 +855,9 @@ TEST("Read/MatchesTheSemanticOracle") {
         // one's body under its name, in master order.  Two excerpts of one part name are
         // told apart by their order, which both lists keep.
         loia::usize next = 0;
-        for (const music::Json &listed : music::json_at(dump, "excerpts").elements()) {
+        for (const engrave::runtime::Json &listed : engrave::runtime::json_at(dump, "excerpts").elements()) {
             if (!listed.contains("score")) continue;
-            const loia::String name = music::json_as<loia::String>(music::json_at(listed, "name"));
+            const loia::String name = engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(listed, "name"));
             while (next < outline->excerpts.size() && outline->excerpts[next].name != name) ++next;
             if (next == outline->excerpts.size()) {
                 CHECK(false, "the outline has no excerpt named '{}'", name.c_str());
@@ -860,7 +867,7 @@ TEST("Read/MatchesTheSemanticOracle") {
             const auto excerpt_outline = (*document)->outline(engrave::ScoreSel{excerpt.id});
             REQUIRE(excerpt_outline, "{}", excerpt_outline.error().message.c_str());
             loia::BTreeMultiSet<Row> excerpt_expected;
-            oracle_rows(music::json_at(listed, "score"), excerpt_expected);
+            oracle_rows(engrave::runtime::json_at(listed, "score"), excerpt_expected);
             loia::BTreeMultiSet<Row> excerpt_actual;
             query_rows(read_all(**document, engrave::ScoreSel{excerpt.id}, excerpt_outline->measures.size()), excerpt_actual);
             expect_same_rows(excerpt_expected, excerpt_actual, "the excerpt '" + excerpt.name + "'");
@@ -1093,8 +1100,8 @@ TEST("Read/FractionPropertyDefaultsKeepWrittenTerms") {
     const auto id = signatures->elements.front().id;
     const auto found = engrave::resolve(master_of(**document), id);
     REQUIRE(found);
-    auto *signature = static_cast<mu::engraving::TimeSig *>(found->object);
-    signature->set_sig(mu::engraving::Fraction(2, 2));
+    auto *signature = static_cast<engrave::score::TimeSig *>(found->object);
+    signature->set_sig(engrave::score::Fraction(2, 2));
     const auto written = (*document)->get(id, loia::Vec<loia::String>::of("timesig"));
     REQUIRE(written);
     REQUIRE(written->size() == 1u);
@@ -1103,7 +1110,7 @@ TEST("Read/FractionPropertyDefaultsKeepWrittenTerms") {
     CHECK(actual.den == 2);
     CHECK(!written->front().is_default); // the default is written as 4/4
 
-    signature->set_sig(mu::engraving::Fraction(4, 4));
+    signature->set_sig(engrave::score::Fraction(4, 4));
     const auto default_value = (*document)->get(id, loia::Vec<loia::String>::of("timesig"));
     REQUIRE(default_value);
     REQUIRE(default_value->size() == 1u);
@@ -1160,7 +1167,7 @@ TEST("Read/LimitsAreEnforced") {
     {
         Command command(master);
         for (loia::usize i = 0; i <= engrave::max_query_results; ++i) {
-            if (!master.Score::insert_measure(mu::engraving::ElementType::MEASURE, nullptr)) {
+            if (!master.Score::insert_measure(engrave::score::ElementType::MEASURE, nullptr)) {
                 SKIP("the engine did not append a measure");
             }
         }
@@ -1220,7 +1227,7 @@ TEST("Read/GetReadsProperties") {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         REQUIRE(dynamic, "{}", dynamic.error().message.c_str());
-        dynamic->object->reset_property_linked(mu::engraving::Pid::MIN_DISTANCE);
+        dynamic->object->reset_property_linked(engrave::score::Pid::MIN_DISTANCE);
         command.commit();
     }
     auto styled = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
@@ -1233,8 +1240,8 @@ TEST("Read/GetReadsProperties") {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         REQUIRE(dynamic, "{}", dynamic.error().message.c_str());
-        dynamic->object->change_property(mu::engraving::Pid::MIN_DISTANCE, mu::engraving::PropertyValue(mu::engraving::Spatium(2.5)),
-                                         mu::engraving::PropertyFlags::UNSTYLED);
+        dynamic->object->change_property(engrave::score::Pid::MIN_DISTANCE, engrave::score::PropertyValue(engrave::score::Spatium(2.5)),
+                                         engrave::score::PropertyFlags::UNSTYLED);
         command.commit();
     }
     auto changed = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
@@ -1247,7 +1254,7 @@ TEST("Read/GetReadsProperties") {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         REQUIRE(dynamic, "{}", dynamic.error().message.c_str());
-        dynamic->object->reset_property_linked(mu::engraving::Pid::MIN_DISTANCE);
+        dynamic->object->reset_property_linked(engrave::score::Pid::MIN_DISTANCE);
         command.commit();
     }
     auto reset = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));

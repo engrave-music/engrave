@@ -30,21 +30,21 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
-static void create_split_duration_bends(const BendDataContextSplitChord &bend_data_ctx, mu::engraving::Score *score);
-static void create_split_duration_bends_for_chord(const BendDataContextSplitChord &bend_data_ctx, mu::engraving::Chord *chord);
-static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, const mu::engraving::Score *score);
+namespace engrave::io::guitarpro {
+static void create_split_duration_bends(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Score *score);
+static void create_split_duration_bends_for_chord(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Chord *chord);
+static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, const engrave::score::Score *score);
 
-BendDataProcessorSplitChord::BendDataProcessorSplitChord(mu::engraving::Score *score) : score_(score) {}
+BendDataProcessorSplitChord::BendDataProcessorSplitChord(engrave::score::Score *score) : score_(score) {}
 
 void BendDataProcessorSplitChord::process_bends(const BendDataContextSplitChord &bend_data_ctx) {
     create_split_duration_bends(bend_data_ctx, score_);
     remove_reduntant_chords(bend_data_ctx, score_);
 }
 
-static void create_split_duration_bends(const BendDataContextSplitChord &bend_data_ctx, mu::engraving::Score *score) {
+static void create_split_duration_bends(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Score *score) {
     for (const auto &[track, track_info] : bend_data_ctx.bend_chord_durations) {
         for (const auto &[main_tick, chords_durations] : track_info) {
             if (chords_durations.empty()) {
@@ -124,16 +124,16 @@ static void create_split_duration_bends(const BendDataContextSplitChord &bend_da
     }
 }
 
-static void create_split_duration_bends_for_chord(const BendDataContextSplitChord &bend_data_ctx, mu::engraving::Chord *chord) {
+static void create_split_duration_bends_for_chord(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Chord *chord) {
     Score *score = chord->score();
     int chord_ticks = chord->tick().ticks();
 
-    if (!muse::contains(bend_data_ctx.bend_data_by_end_tick, chord->track())) {
+    if (!engrave::base::contains(bend_data_ctx.bend_data_by_end_tick, chord->track())) {
         return;
     }
 
     const auto &current_track_data = bend_data_ctx.bend_data_by_end_tick.at(chord->track());
-    if (!muse::contains(current_track_data, chord_ticks)) {
+    if (!engrave::base::contains(current_track_data, chord_ticks)) {
         return;
     }
 
@@ -217,7 +217,7 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
     }
 }
 
-static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, const mu::engraving::Score *score) {
+static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, const engrave::score::Score *score) {
     for (const auto &[track, track_info] : bend_data_ctx.reduntant_chord_ticks) {
         for (const Fraction &tick : track_info) {
             const Measure *current_measure = score->tick2measure(tick);
@@ -241,4 +241,4 @@ static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_c
         }
     }
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

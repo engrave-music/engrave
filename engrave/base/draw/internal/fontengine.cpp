@@ -29,8 +29,8 @@ module muse.draw;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::draw;
+using namespace engrave::base;
+using namespace engrave::base::draw;
 
 static const double default_pixel_size = 100.0;
 static const double font_metrics_dpi = 1200.0;
@@ -107,7 +107,7 @@ int FontEngine::add_symbol_font(loia::StrView family, loia::StrView path) {
     return registry_.add_font(FontDataKey(Font::FontFamily(family)), path);
 }
 
-int FontEngine::add_symbol_font(loia::StrView family, io::IODevice &device) {
+int FontEngine::add_symbol_font(loia::StrView family, engrave::base::io::IODevice &device) {
     check_owner_thread();
     return registry_.add_font(FontDataKey(Font::FontFamily(family)), device);
 }

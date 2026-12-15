@@ -50,11 +50,10 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle beam_style = ElementStyle::of(StyledProperty{Sid::BEAM_NO_SLOPE, Pid::BEAM_NO_SLOPE});
 
 //---------------------------------------------------------
@@ -62,7 +61,7 @@ static const ElementStyle beam_style = ElementStyle::of(StyledProperty{Sid::BEAM
 //---------------------------------------------------------
 
 Beam::Beam(Score *parent) : BeamBase(ElementType::BEAM, parent->dummy()) {
-    init_element_style(&::mu::engraving::beam_style);
+    init_element_style(&::engrave::score::beam_style);
     reset_property(Pid::BEAM_CROSS_STAFF_MOVE);
 }
 
@@ -154,7 +153,7 @@ loia::SmallVec<ChordRest *, 8> Beam::elements() const {
     return result;
 }
 
-void Beam::remove_element_id(ChordRestId id) { muse::remove(elements_, id); }
+void Beam::remove_element_id(ChordRestId id) { engrave::base::remove(elements_, id); }
 
 bool Beam::empty() const {
     for (ChordRestId id : elements_) {
@@ -203,7 +202,7 @@ loia::Vec<ChordRest *> &Beam::rendered_elements() {
 
 void Beam::add_rendered(ChordRest *cr) {
     auto &members = rendered_elements();
-    if (!muse::contains(members, cr)) {
+    if (!engrave::base::contains(members, cr)) {
         const auto at = loia::upper_bound(members.begin(), members.end(), cr,
                                           [](const auto *left, const auto *right) noexcept { return left->tick() < right->tick(); });
         members.insert(at, cr);
@@ -212,7 +211,7 @@ void Beam::add_rendered(ChordRest *cr) {
 }
 
 void Beam::remove_rendered(ChordRest *cr) {
-    muse::remove(rendered_elements(), cr);
+    engrave::base::remove(rendered_elements(), cr);
     cr->mutldata()->rendered_beam = nullptr;
     cr->clear_beamlet();
 }
@@ -248,7 +247,7 @@ void Beam::add_chord_rest(ChordRest *a) {
     source_child_added(*score(), this);
     a->set_beam(this);
     const ChordRestId a_id{a->dom_id()};
-    if (!muse::contains(elements_, a_id)) {
+    if (!engrave::base::contains(elements_, a_id)) {
         //
         // insert element in same order as it appears
         // in the score
@@ -275,7 +274,7 @@ void Beam::add_chord_rest(ChordRest *a) {
 void Beam::remove_chord_rest(ChordRest *a) {
     if (has_layout_data()) remove_rendered(a);
     const ChordRestId a_id = EngravingObject::dom_handle(a);
-    if (!muse::remove(elements_, a_id)) {
+    if (!engrave::base::remove(elements_, a_id)) {
         LOGD("Beam::remove(): cannot find ChordRest");
     }
     a->set_beam(nullptr);
@@ -406,7 +405,7 @@ bool Beam::can_continue_across_measure(const ChordRest *prev, const ChordRest *n
 loia::Vec<ChordRest *> Beam::source_elements() const {
     loia::Vec<ChordRest *> members;
     const auto append = [&](ChordRest *cr) {
-        if (!muse::contains(members, cr)) members.push_back(cr);
+        if (!engrave::base::contains(members, cr)) members.push_back(cr);
     };
     for (ChordRest *anchor : elements()) {
         ChordRest *pending = nullptr;
@@ -713,7 +712,7 @@ Fraction Beam::ticks() const {
     return ticks;
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
 //---------------------------------------------------------
 //   containsChord
@@ -755,7 +754,7 @@ Shape BeamSegment::shape() const {
     }
     double beam_horizontal_length = end_point.x() - start_point.x();
     // If beam is horizontal, one rectangle is enough
-    if (muse::real_is_equal(start_point.y(), end_point.y())) {
+    if (engrave::base::real_is_equal(start_point.y(), end_point.y())) {
         RectF rect(start_point.x(), start_point.y(), beam_horizontal_length, beam_width / 2);
         rect.adjust(0.0, -beam_width / 2, 0.0, 0.0);
         shape.add(rect, parent_element);
@@ -783,4 +782,4 @@ Shape BeamSegment::shape() const {
     return shape;
 }
 
-Beam::LayoutData::~LayoutData() { muse::delete_all(fragments); }
+Beam::LayoutData::~LayoutData() { engrave::base::delete_all(fragments); }

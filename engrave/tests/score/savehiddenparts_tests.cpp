@@ -14,8 +14,8 @@ import engrave.engraving.rw;
 import engrave.internal;
 import engrave.engraving.test_utils;
 
-using namespace mu::engraving;
-using namespace muse::io;
+using namespace engrave::score;
+using namespace engrave::base::io;
 
 namespace {
 constexpr int k_num_measures = 10;
@@ -43,7 +43,7 @@ loia::Box<MasterScore> make_score_with_hidden_part(int hidden_note_measure) {
     score->mutation_session()->run([&] {
         auto add_note = [&](int measure_number, staff_idx_t staff_idx) {
             Segment *seg = score->cr_measure(measure_number - 1)->first(SegmentType::CHORD_REST);
-            score->set_note_rest(seg, staff_idx * ::mu::engraving::voices, NoteVal(60), Fraction(1, 4));
+            score->set_note_rest(seg, staff_idx * ::engrave::score::voices, NoteVal(60), Fraction(1, 4));
         };
         add_note(1, 0);
         add_note(k_num_measures, 0);
@@ -120,7 +120,7 @@ TEST("EngravingSaveHiddenPartsTests/HiddenInstrumentSurvivesSaveAndReload") {
     REQUIRE(reloaded->parts().size() == 2u);
     CHECK(!reloaded->parts().back()->show());
     REQUIRE(reloaded->nmeasures() == k_num_measures);
-    const EngravingItem *hidden_item = reloaded->cr_measure(4)->first(SegmentType::CHORD_REST)->element(1 * ::mu::engraving::voices);
+    const EngravingItem *hidden_item = reloaded->cr_measure(4)->first(SegmentType::CHORD_REST)->element(1 * ::engrave::score::voices);
     CHECK((hidden_item && hidden_item->is_chord()));
     CHECK(mm_rests(reloaded.get()) == mm_rests(score.get()));
 

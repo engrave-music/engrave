@@ -38,7 +38,7 @@ import :infra_geom;
 import :infra_pool;
 import :object;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   @@ BSymbol
 ///    base class for Symbol and Image
@@ -93,9 +93,9 @@ inline const BSymbol *to_b_symbol(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_b_symbol());
     return static_cast<const BSymbol *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ Symbol
@@ -181,16 +181,16 @@ public:
 
     inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    inline const muse::draw::Font &font() const { return font_; }
+    inline const engrave::base::draw::Font &font() const { return font_; }
 
     inline char32_t code() const { return code_; }
 
-    void set_font(const muse::draw::Font &f);
+    void set_font(const engrave::base::draw::Font &f);
 
     inline void set_code(char32_t val) { code_ = val; }
 
 private:
-    muse::draw::Font font_;
+    engrave::base::draw::Font font_;
     char32_t code_ = 0; // character code point (Unicode)
 };
 
@@ -203,9 +203,9 @@ inline const FSymbol *to_f_symbol(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_f_symbol());
     return static_cast<const FSymbol *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ DurationElement
@@ -282,14 +282,14 @@ inline const DurationElement *to_duration_element(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_duration_element());
     return static_cast<const DurationElement *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 /**
  \file
  Definition of MeasureBase class.
 */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class Repeat : char { NONE = 0, END = 1, START = 2, MEASURE = 4, JUMP = 8 };
 
@@ -516,9 +516,9 @@ private:
     loia::Vec<MeasureBaseId> items_;
     loia::Vec<int> ticks_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 constexpr ElementType spanner_segment_type(ElementType spanner_type) noexcept {
     switch (spanner_type) {
@@ -694,7 +694,7 @@ private:
 
     Fraction tick_ = Fraction(-1, 1);
     Fraction ticks_ = Fraction(0, 1);
-    track_idx_t track2_ = muse::nidx;
+    track_idx_t track2_ = engrave::base::nidx;
 };
 
 inline Spanner *to_spanner(EngravingObject *e) {
@@ -706,9 +706,9 @@ inline const Spanner *to_spanner(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_spanner());
     return static_cast<const Spanner *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 inline constexpr double subscript_size = 0.6;
 inline constexpr double subscript_offset = 0.5;    // of x-height
@@ -792,15 +792,16 @@ public:
     bool operator==(const TextFragment &f) const noexcept;
 
     TextFragment split(int column);
-    muse::draw::Font font(const TextBase *) const;
-    muse::draw::Font font(const ValueTextFontParams &params) const;
+    engrave::base::draw::Font font(const TextBase *) const;
+    engrave::base::draw::Font font(const ValueTextFontParams &params) const;
     double calculated_font_size(const TextBase *) const;
     double calculated_font_size(const ValueTextFontParams &params) const;
     int columns() const;
     void change_format(FormatId id, const FormatValue &data);
 
 private:
-    void resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, loia::String &family) const;
+    void resolve_fallback(engrave::base::draw::Font::Type font_type, const engrave::base::draw::FontMetrics &fm,
+                          loia::String &family) const;
 };
 
 using TextFragments = loia::SmallVec<TextFragment, 1>;
@@ -873,14 +874,14 @@ public:
 
     inline void set_position(AlignH val) { position_ = val; }
 
-    static inline loia::String plain_to_xml_text(const loia::String &s) { return muse::text_ops::xml_escape(s); }
+    static inline loia::String plain_to_xml_text(const loia::String &s) { return engrave::base::text_ops::xml_escape(s); }
 
     inline void set_plain_text(const loia::String &t) { set_xml_text(plain_to_xml_text(t)); }
 
     void set_xml_text(const loia::String &);
     void set_xml_text_impl(const loia::String &);
 
-    inline void set_xml_text(const char *str) { set_xml_text(muse::text_ops::from_utf8(str)); }
+    inline void set_xml_text(const char *str) { set_xml_text(engrave::base::text_ops::from_utf8(str)); }
 
     void check_custom_formatting(const loia::String &);
     loia::String xml_text() const;
@@ -921,8 +922,8 @@ public:
 
     loia::Vec<TextFragment> fragment_list() const; // for MusicXML formatted export
 
-    muse::draw::Font font() const;
-    muse::draw::FontMetrics font_metrics() const;
+    engrave::base::draw::Font font() const;
+    engrave::base::draw::FontMetrics font_metrics() const;
 
     bool is_property_linked_to_master_impl(Pid id) const;
     bool is_unlinked_from_master_impl() const;
@@ -1144,9 +1145,9 @@ inline const TextBase *to_text_base(const EngravingObject *e) {
     return static_cast<const TextBase *>(e);
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class BeamType : unsigned char { INVALID, BEAM, TREMOLO };
 
@@ -1301,9 +1302,9 @@ private:
     bool manual_beam_position_[2]{false}; // 0: auto/down  1: up
     DirectionV direction_ = DirectionV::AUTO;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   ChannelActions
 //---------------------------------------------------------
@@ -1385,9 +1386,9 @@ inline const StaffTextBase *to_staff_text_base(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_staff_text_base());
     return static_cast<const StaffTextBase *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct LineSegmentDataBase {
     System *system = nullptr;
@@ -1403,7 +1404,7 @@ struct LineSegmentDataBase {
     Color color;
     Spatium min_distance = 0.5_sp;
     PlacementV placement = PlacementV::ABOVE;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     int z = 0;
     bool visible = true;
     bool autoplace = true;
@@ -1530,9 +1531,9 @@ inline const SLine *to_s_line(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_s_line());
     return static_cast<const SLine *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct ValueTextFontParams {
     const Score *score = nullptr;
@@ -1578,7 +1579,7 @@ struct ValueTextData {
     bool visible = true;
     bool autoplace = true;
     int z = -1;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
 
     inline PointF effective_pos() const noexcept { return pos + offset; }
 
@@ -1598,19 +1599,19 @@ struct ValueTextData {
 
     CharFormat base_format() const;
     ValueTextFontParams font_params(const EngravingItem *ctx_owner) const;
-    muse::draw::Font base_font(const EngravingItem *ctx_owner) const;
+    engrave::base::draw::Font base_font(const EngravingItem *ctx_owner) const;
     double resolved_spatium(const EngravingItem *ctx_owner) const;
 };
 
 void parse_xml_text_to_blocks(const Score *score, const loia::String &source, const CharFormat &base_format, loia::Vec<TextBlock> &blocks,
                               bool source_only = false);
 
-void layout_text_frame(const muse::draw::Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width,
+void layout_text_frame(const engrave::base::draw::Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width,
                        double spatium_value, loia::usize rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out);
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //    Fermata
@@ -1677,4 +1678,4 @@ inline const Fermata *to_fermata(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_fermata());
     return static_cast<const Fermata *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

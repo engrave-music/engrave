@@ -33,9 +33,8 @@ import engrave.engraving.playback;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::io;
-using namespace mu::engraving;
+using namespace engrave::base::io;
+using namespace engrave::score;
 
 //---------------------------------------------------------
 //   MasterScore
@@ -68,7 +67,7 @@ MasterScore::MasterScore(const EngravingServices &services) : Score(services, /*
     meta_tags().insert({"translator", ""});
     meta_tags().insert({"source", ""});
     meta_tags().insert({"copyright", ""});
-    meta_tags().insert({"creationDate", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE)});
+    meta_tags().insert({"creationDate", engrave::base::Date::current_date().to_string(engrave::base::DateFormat::ISO_DATE)});
 }
 
 MasterScore::MasterScore(const EngravingServices &services, const MStyle &s) : MasterScore{services} { set_style(s); }
@@ -76,7 +75,7 @@ MasterScore::MasterScore(const EngravingServices &services, const MStyle &s) : M
 MasterScore::~MasterScore() {
     (*mutation_session_)->cleanup_detached();
     cmd_state_.flush_postponed_deletions();
-    muse::delete_all(excerpts_);
+    engrave::base::delete_all(excerpts_);
     excerpts_.clear();
     delete expanded_repeat_list_;
     delete non_expanded_repeat_list_;
@@ -132,7 +131,7 @@ const loia::String &MasterScore::file_path() const { return file_path_; }
 
 void MasterScore::set_file_path(loia::StrView path) { file_path_ = path; }
 
-loia::String MasterScore::name_master() const { return muse::text_ops::from_utf8(loia::path::stem(file_path_)); }
+loia::String MasterScore::name_master() const { return engrave::base::text_ops::from_utf8(loia::path::stem(file_path_)); }
 
 AutomationDataConstPtr MasterScore::automation_data_master() const { return automation_controller_->automation_data(); }
 
@@ -248,7 +247,7 @@ void MasterScore::add_excerpt(Excerpt *ex, loia::usize index) {
         init_parts(ex);
     }
 
-    const auto at = index == muse::nidx ? excerpts().size() : index;
+    const auto at = index == engrave::base::nidx ? excerpts().size() : index;
     for (loia::usize i = at; i < excerpts().size(); ++i)
         if (auto *score = excerpts()[i]->excerpt_score()) touch_source_subtree(*score);
     excerpts().insert(excerpts().begin() + at, ex);
@@ -328,8 +327,8 @@ void MasterScore::set_layout_all(staff_idx_t staff, const EngravingItem *e) {
 
     if (e && e->score() == this) {
         // TODO: map staff number properly
-        const staff_idx_t start_staff = staff == muse::nidx ? 0 : staff;
-        const staff_idx_t end_staff = staff == muse::nidx ? (nstaves() - 1) : staff;
+        const staff_idx_t start_staff = staff == engrave::base::nidx ? 0 : staff;
+        const staff_idx_t end_staff = staff == engrave::base::nidx ? (nstaves() - 1) : staff;
         cmd_state_.set_staff(start_staff);
         cmd_state_.set_staff(end_staff);
 
@@ -530,7 +529,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                 Segment *ps = pm->find_segment(SegmentType::CLEF, tick);
                 if (ps && ps->enabled()) {
                     for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
-                        EngravingItem *pc = ps->element(staff_idx * ::mu::engraving::voices);
+                        EngravingItem *pc = ps->element(staff_idx * ::engrave::score::voices);
                         if (pc) {
                             previous_clef_list.push_back(to_clef(pc));
                             remove_element_tracked(pc);
@@ -550,7 +549,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                         if (!s->enabled()) {
                             continue;
                         }
-                        EngravingItem *e = s->element(staff_idx * ::mu::engraving::voices);
+                        EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
                         bool special_case = false;
                         bool init_clef = false;
                         bool move_clef = false;
@@ -644,7 +643,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             Segment *pbs = pm->find_segment(SegmentType::END_BAR_LINE, tick);
             if (pbs && pbs->enabled()) {
                 for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
-                    EngravingItem *pb = pbs->element(staff_idx * ::mu::engraving::voices);
+                    EngravingItem *pb = pbs->element(staff_idx * ::engrave::score::voices);
                     if (pb && !pb->generated()) {
                         previous_bar_lines_list.push_back(to_bar_line(pb));
                         remove_element_tracked(pb);
@@ -722,7 +721,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         // fill measure with rest
         // undoAddCR adds rest to linked staves as well
         for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
-            loia::usize track = staff_idx * ::mu::engraving::voices;
+            loia::usize track = staff_idx * ::engrave::score::voices;
             Rest *rest = Factory::create_rest(dummy(), TDuration(DurationType::V_MEASURE));
             Fraction time_stretch(staff(staff_idx)->time_stretch(master_measure->tick()));
             rest->set_ticks(master_measure->ticks() * time_stretch);

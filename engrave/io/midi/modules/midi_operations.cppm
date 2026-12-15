@@ -17,7 +17,7 @@ import :chord;
 import :tuplet;
 import :meter_quant;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 struct MTrack {
     // chords store tuplet iterators, so we need to copy class explicitly
     MTrack() = default;
@@ -27,7 +27,7 @@ struct MTrack {
     MTrack &operator=(MTrack &&) noexcept = default;
 
     GM1Program program = GM1Program::ACOUSTIC_GRAND_PIANO;
-    engraving::Staff *staff = nullptr;
+    engrave::score::Staff *staff = nullptr;
     const MidiTrack *mtrack = nullptr;
     loia::String name;
     bool has_key = false;
@@ -44,13 +44,13 @@ struct MTrack {
     void process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const ReducedFraction &start_chord_tick_frac,
                                const ReducedFraction &next_chord_tick);
     void process_meta(int tick, const MidiEvent &mm);
-    void fill_gap_with_rests(engraving::Score *score, int voice, const ReducedFraction &start_chord_tick_frac,
-                             const ReducedFraction &rest_length, engraving::track_idx_t track);
-    loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> to_duration_list(const engraving::Measure *measure, int voice,
-                                                                                  const ReducedFraction &start_tick,
-                                                                                  const ReducedFraction &len,
-                                                                                  Meter::DurationType duration_type);
-    void create_keys(engraving::Key default_key, const engraving::KeyList &all_key_list);
+    void fill_gap_with_rests(engrave::score::Score *score, int voice, const ReducedFraction &start_chord_tick_frac,
+                             const ReducedFraction &rest_length, engrave::score::track_idx_t track);
+    loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> to_duration_list(const engrave::score::Measure *measure, int voice,
+                                                                                       const ReducedFraction &start_tick,
+                                                                                       const ReducedFraction &len,
+                                                                                       Meter::DurationType duration_type);
+    void create_keys(engrave::score::Key default_key, const engrave::score::KeyList &all_key_list);
     void update_tuplets_from_chords(const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
     void update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
 };
@@ -149,8 +149,8 @@ struct Opers {
     TrackOp<int> channel = TrackOp<int>(int());
     TrackOp<loia::String> staff_name = TrackOp<loia::String>(loia::String()); // will be converted to unicode later
     TrackOp<loia::String> midi_instr_name = TrackOp<loia::String>(loia::String());
-    TrackOp<loia::Vec<const engraving::InstrumentTemplate *>> ms_instr_list =
-        TrackOp<loia::Vec<const engraving::InstrumentTemplate *>>(loia::Vec<const engraving::InstrumentTemplate *>());
+    TrackOp<loia::Vec<const engrave::score::InstrumentTemplate *>> ms_instr_list =
+        TrackOp<loia::Vec<const engrave::score::InstrumentTemplate *>>(loia::Vec<const engrave::score::InstrumentTemplate *>());
     TrackOp<bool> is_drum_track = TrackOp<bool>(false);
 
     // operations for all tracks
@@ -279,4 +279,4 @@ private:
 } // namespace MidiOperations
 
 extern MidiOperations::Data midi_import_operations;
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

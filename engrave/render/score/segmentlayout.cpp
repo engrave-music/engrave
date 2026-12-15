@@ -33,7 +33,7 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score::rendering::score;
 
 void SegmentLayout::layout_measure_independent_elements(const Segment &segment, track_idx_t track, const LayoutContext &ctx) {
     LAYOUT_CALL() << segment.type_name() << "(" << segment.eid() << ")";

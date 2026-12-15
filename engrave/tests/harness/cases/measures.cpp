@@ -8,20 +8,20 @@ import engrave.test_core;
 
 namespace engrave::harness { namespace {
 
-using mu::engraving::ClefType;
-using mu::engraving::EngravingItem;
-using mu::engraving::Key;
-using mu::engraving::KeySig;
-using mu::engraving::LayoutBreak;
-using mu::engraving::LayoutBreakType;
-using mu::engraving::Measure;
-using mu::engraving::MeasureBase;
-using mu::engraving::Score;
-using mu::engraving::Segment;
-using mu::engraving::SegmentType;
-using mu::engraving::Staff;
-using mu::engraving::TConv;
-using mu::engraving::TimeSig;
+using engrave::score::ClefType;
+using engrave::score::EngravingItem;
+using engrave::score::Key;
+using engrave::score::KeySig;
+using engrave::score::LayoutBreak;
+using engrave::score::LayoutBreakType;
+using engrave::score::Measure;
+using engrave::score::MeasureBase;
+using engrave::score::Score;
+using engrave::score::Segment;
+using engrave::score::SegmentType;
+using engrave::score::Staff;
+using engrave::score::TConv;
+using engrave::score::TimeSig;
 
 loia::usize count_of(const Fingerprint &print, loia::StrView type) {
     loia::usize count = 0;
@@ -56,7 +56,7 @@ bool has_break_element(const MeasureBase &measure, LayoutBreakType kind) {
     return false;
 }
 
-loia::Vec<loia::Vec<ClefType>> clefs_of(Document &document, const mu::engraving::Fraction &tick) {
+loia::Vec<loia::Vec<ClefType>> clefs_of(Document &document, const engrave::score::Fraction &tick) {
     loia::Vec<loia::Vec<ClefType>> clefs;
     for (Score *score : scores_of(document)) {
         loia::Vec<ClefType> row;
@@ -66,14 +66,14 @@ loia::Vec<loia::Vec<ClefType>> clefs_of(Document &document, const mu::engraving:
     return clefs;
 }
 
-loia::Vec<loia::Vec<Key>> keys_of(Document &document, const mu::engraving::Fraction &tick) {
+loia::Vec<loia::Vec<Key>> keys_of(Document &document, const engrave::score::Fraction &tick) {
     loia::Vec<loia::Vec<Key>> keys;
     for (Score *score : scores_of(document)) {
         loia::Vec<Key> row;
         const Measure *measure = score->tick2measure(tick);
         const Segment *segment = measure ? measure->find_segment(SegmentType::KEY_SIG, tick) : nullptr;
         for (loia::usize staff = 0; staff < score->nstaves(); ++staff) {
-            const EngravingItem *item = segment ? segment->element(staff * ::mu::engraving::voices) : nullptr;
+            const EngravingItem *item = segment ? segment->element(staff * ::engrave::score::voices) : nullptr;
             row.push_back(item && item->is_key_sig() ? static_cast<const KeySig *>(item)->concert_key() : Key::INVALID);
         }
         keys.push_back(loia::move(row));
@@ -171,7 +171,7 @@ OpCase remove_case(loia::String name, loia::String fixture, int from, int count)
 }
 
 OpCase time_sig_case(loia::String name, loia::String fixture, int at, Fraction sig) {
-    auto tick = loia::make_arc<mu::engraving::Fraction>();
+    auto tick = loia::make_arc<engrave::score::Fraction>();
     return {
         .name = loia::move(name),
         .fixture = loia::move(fixture),
@@ -182,7 +182,7 @@ OpCase time_sig_case(loia::String name, loia::String fixture, int at, Fraction s
                 return make_batch(SetTimeSig{.measure = id_of(target), .sig = sig});
             },
         .expect = [tick, sig](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
-            const mu::engraving::Fraction wanted(int(sig.num), int(sig.den));
+            const engrave::score::Fraction wanted(int(sig.num), int(sig.den));
             for (Score *score : scores_of(document)) {
                 Measure *measure = score->tick2measure(*tick);
                 if (!measure) return "the measure at the tick is gone";
@@ -202,7 +202,7 @@ OpCase time_sig_case(loia::String name, loia::String fixture, int at, Fraction s
 
 OpCase key_case(loia::String name, loia::String fixture, int at, int key, loia::Optional<int> staff) {
     struct Shared {
-        mu::engraving::Fraction tick;
+        engrave::score::Fraction tick;
         loia::Vec<loia::Vec<Key>> was;
     };
 
@@ -218,14 +218,14 @@ OpCase key_case(loia::String name, loia::String fixture, int at, int key, loia::
                 loia::Optional<Ref> which;
                 if (staff) {
                     if (loia::usize(*staff) >= master_of(document).nstaves()) loia::panic("no such staff");
-                    which = id_of(*master_of(document).staff(mu::engraving::staff_idx_t(*staff)));
+                    which = id_of(*master_of(document).staff(engrave::score::staff_idx_t(*staff)));
                 }
                 return make_batch(SetKeySig{.measure = id_of(target), .key = key, .staff = which});
             },
         .expect = [shared, key, staff](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             const auto now = keys_of(document, shared->tick);
             const loia::Vec<Staff *> group =
-                staff ? master_of(document).staff(mu::engraving::staff_idx_t(*staff))->staff_list() : loia::Vec<Staff *>{};
+                staff ? master_of(document).staff(engrave::score::staff_idx_t(*staff))->staff_list() : loia::Vec<Staff *>{};
             const loia::Vec<Score *> scores = scores_of(document);
             for (loia::usize s = 0; s < now.size(); ++s) {
                 for (loia::usize i = 0; i < now[s].size(); ++i) {
@@ -242,7 +242,7 @@ OpCase key_case(loia::String name, loia::String fixture, int at, int key, loia::
 
 OpCase clef_case(loia::String name, loia::String fixture, int at, int segment, int staff, ClefType clef) {
     struct Shared {
-        mu::engraving::Fraction tick;
+        engrave::score::Fraction tick;
         loia::Vec<loia::Vec<ClefType>> was;
     };
 
@@ -267,7 +267,7 @@ OpCase clef_case(loia::String name, loia::String fixture, int at, int segment, i
             },
         .expect = [shared, staff, clef](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             const auto now = clefs_of(document, shared->tick);
-            const loia::Vec<Staff *> group = master_of(document).staff(mu::engraving::staff_idx_t(staff))->staff_list();
+            const loia::Vec<Staff *> group = master_of(document).staff(engrave::score::staff_idx_t(staff))->staff_list();
             const loia::Vec<Score *> scores = scores_of(document);
             for (loia::usize s = 0; s < now.size(); ++s) {
                 for (loia::usize i = 0; i < now[s].size(); ++i) {

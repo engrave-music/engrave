@@ -30,10 +30,10 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //    see: http://en.wikipedia.org/wiki/File:Dynamic's_Note_Velocity.svg
 
 // variant with ligatures, works for both emmentaler and bravura:
@@ -95,7 +95,7 @@ Dynamic::Dynamic(DummyParentOr<Segment> parent) : TextBase(ElementType::DYNAMIC,
     dynamic_type_ = DynamicType::OTHER;
     change_in_velocity_ = 128;
     vel_change_speed_ = DynamicSpeed::NORMAL;
-    init_element_style(&::mu::engraving::dynamics_style);
+    init_element_style(&::engrave::score::dynamics_style);
 }
 
 Dynamic::Dynamic(const Dynamic &d) : TextBase(d) {
@@ -113,14 +113,14 @@ Dynamic::Dynamic(const Dynamic &d) : TextBase(d) {
     }
 }
 
-int Dynamic::velocity() const { return velocity_ <= 0 ? ::mu::engraving::Dynamic::dyn_list[int(dynamic_type())].velocity : velocity_; }
+int Dynamic::velocity() const { return velocity_ <= 0 ? ::engrave::score::Dynamic::dyn_list[int(dynamic_type())].velocity : velocity_; }
 
 int Dynamic::change_in_velocity() const {
-    return change_in_velocity_ >= 128 ? ::mu::engraving::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity : change_in_velocity_;
+    return change_in_velocity_ >= 128 ? ::engrave::score::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity : change_in_velocity_;
 }
 
 void Dynamic::set_change_in_velocity(int val) {
-    if (::mu::engraving::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity == val) {
+    if (::engrave::score::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity == val) {
         change_in_velocity_ = 128;
     } else {
         change_in_velocity_ = val;
@@ -204,9 +204,9 @@ loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::St
             end = *close_pos + close.size();
         }
         if (end == start && symbols.contains(text[start]) &&
-            (start == 0 || !muse::text_ops::is_word_char(static_cast<unsigned char>(text[start - 1])))) {
+            (start == 0 || !engrave::base::text_ops::is_word_char(static_cast<unsigned char>(text[start - 1])))) {
             end = text.find_first_not_of(symbols, start).value_or(text.size());
-            if (end < text.size() && (text[end] == '>' || muse::text_ops::is_word_char(static_cast<unsigned char>(text[end])))) {
+            if (end < text.size() && (text[end] == '>' || engrave::base::text_ops::is_word_char(static_cast<unsigned char>(text[end])))) {
                 start = end;
                 continue;
             }
@@ -233,7 +233,9 @@ loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::St
     return {DynamicType::OTHER, tag};
 }
 
-loia::String Dynamic::dynamic_text(DynamicType t) { return muse::text_ops::from_utf8(::mu::engraving::Dynamic::dyn_list[int(t)].text); }
+loia::String Dynamic::dynamic_text(DynamicType t) {
+    return engrave::base::text_ops::from_utf8(::engrave::score::Dynamic::dyn_list[int(t)].text);
+}
 
 Expression *Dynamic::snapped_expression() const {
     const SnapNode sa = ldata()->snapped_after();
@@ -274,7 +276,7 @@ SnapNode Dynamic::find_snap_before_hairpin_across_system_break() const {
     return {};
 }
 
-int Dynamic::dynamic_velocity(DynamicType t) { return ::mu::engraving::Dynamic::dyn_list[int(t)].velocity; }
+int Dynamic::dynamic_velocity(DynamicType t) { return ::engrave::score::Dynamic::dyn_list[int(t)].velocity; }
 
 void Dynamic::reset_impl() {
     reset_property_linked(Pid::DIRECTION);
@@ -341,7 +343,7 @@ PropertyValue Dynamic::property_default_impl(Pid id) const {
         case Pid::VELOCITY: return -1;
         case Pid::VELO_CHANGE:
             if (is_velocity_change_available()) {
-                return ::mu::engraving::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity;
+                return ::engrave::score::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity;
             } else {
                 return PropertyValue();
             }
@@ -359,7 +361,7 @@ Sid Dynamic::get_property_style_impl(Pid pid) const {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
 Hairpin *Dynamic::left_hairpin() const { return has_layout_data() ? resolve(ldata()->left_hairpin) : nullptr; }
 
@@ -411,4 +413,4 @@ Shape Dynamic::sym_shape_with_cutouts_impl(SymId id) const {
     return shape;
 }
 
-Dyn Dynamic::dyn_info(DynamicType type) { return ::mu::engraving::Dynamic::dyn_list[static_cast<int>(type)]; }
+Dyn Dynamic::dyn_info(DynamicType type) { return ::engrave::score::Dynamic::dyn_list[static_cast<int>(type)]; }

@@ -32,9 +32,7 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 static const loia::String soloists_id("<soloists>");
 static const loia::String unsorted_id("<unsorted>");
 
@@ -78,9 +76,9 @@ bool ScoreOrder::read_bool_attribute(XmlReader &reader, const char *attr_name, b
         return defvalue;
     }
     loia::String attr{reader.attribute(attr_name)};
-    if (muse::text_ops::to_lower(attr) == "false") {
+    if (engrave::base::text_ops::to_lower(attr) == "false") {
         return false;
-    } else if (muse::text_ops::to_lower(attr) == "true") {
+    } else if (engrave::base::text_ops::to_lower(attr) == "true") {
         return true;
     }
     LOGD("invalid value \"%s\" for attribute \"%s\", using default \"%d\"", attr.c_str(), attr_name, defvalue);
@@ -93,7 +91,7 @@ bool ScoreOrder::read_bool_attribute(XmlReader &reader, const char *attr_name, b
 
 void ScoreOrder::read_instrument(XmlReader &reader) {
     loia::String instrument_id{reader.attribute("id")};
-    if (!mu::engraving::search_template(instrument_id)) {
+    if (!engrave::score::search_template(instrument_id)) {
         LOGD("cannot find instrument templates for <%s>", instrument_id.c_str());
         reader.skip_current_element();
         return;
@@ -116,11 +114,11 @@ void ScoreOrder::read_instrument(XmlReader &reader) {
 
 void ScoreOrder::read_soloists(XmlReader &reader, const loia::String section) {
     reader.skip_current_element();
-    if (has_group(::mu::engraving::soloists_id)) {
+    if (has_group(::engrave::score::soloists_id)) {
         return;
     }
     ScoreGroup sg;
-    sg.family = loia::String(::mu::engraving::soloists_id);
+    sg.family = loia::String(::engrave::score::soloists_id);
     sg.section = section;
     groups.push_back(sg);
 }
@@ -145,13 +143,13 @@ void ScoreOrder::read_section(XmlReader &reader) {
         } else if (reader.name() == "unsorted") {
             loia::String group{reader.attribute("group", loia::String())};
 
-            if (has_group(::mu::engraving::unsorted_id, group)) {
+            if (has_group(::engrave::score::unsorted_id, group)) {
                 reader.skip_current_element();
                 return;
             }
 
             ScoreGroup sg;
-            sg.family = loia::String(::mu::engraving::unsorted_id);
+            sg.family = loia::String(::engrave::score::unsorted_id);
             sg.section = section_id;
             sg.unsorted = group;
             sg.not_unsorted = false;
@@ -195,7 +193,7 @@ bool ScoreOrder::is_custom() const { return id == loia::String("custom"); }
 //   getName
 //---------------------------------------------------------
 
-loia::String ScoreOrder::get_name() const { return customized ? muse::text_ops::arg("%1 (Customized)", name) : name; }
+loia::String ScoreOrder::get_name() const { return customized ? engrave::base::text_ops::arg("%1 (Customized)", name) : name; }
 
 //---------------------------------------------------------
 //   getFamilyName
@@ -208,7 +206,7 @@ loia::String ScoreOrder::get_family_name(const InstrumentTemplate *instr_templat
 
     if (soloist) {
         return loia::String("<soloists>");
-    } else if (muse::contains(instrument_map, instr_template->id)) {
+    } else if (engrave::base::contains(instrument_map, instr_template->id)) {
         return instrument_map.at(instr_template->id).id;
     } else if (instr_template->family) {
         return instr_template->family->id;
@@ -222,7 +220,7 @@ loia::String ScoreOrder::get_family_name(const InstrumentTemplate *instr_templat
 
 ScoreGroup ScoreOrder::new_unsorted_group(const loia::String group, const loia::String section) const {
     ScoreGroup sg;
-    sg.family = loia::String(::mu::engraving::unsorted_id);
+    sg.family = loia::String(::engrave::score::unsorted_id);
     sg.section = section;
     sg.unsorted = group;
     sg.not_unsorted = false;
@@ -278,7 +276,7 @@ int ScoreOrder::instrument_sorting_index(const loia::String &instrument_id, bool
     }
 
     loia::String family =
-        muse::contains(instrument_map, instrument_id) ? instrument_map.at(instrument_id).id : ii.instr_template->family_id();
+        engrave::base::contains(instrument_map, instrument_id) ? instrument_map.at(instrument_id).id : ii.instr_template->family_id();
 
     loia::usize index = groups.size();
 
@@ -372,7 +370,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
         const loia::usize part_staff_count = part->nstaves();
 
         int template_bracket_span = 0;
-        for (loia::usize i = 0; i < ::mu::engraving::max_staves; ++i) {
+        for (loia::usize i = 0; i < ::engrave::score::max_staves; ++i) {
             template_bracket_span += instr_template->bracket_span[i];
         }
         const bool bracket_spans_all_staves = template_bracket_span == (int) instr_template->staff_count;
@@ -488,7 +486,7 @@ void ScoreOrder::read(XmlReader &reader) {
         } else if (reader.name() == "unsorted") {
             loia::String group{reader.attribute("group", loia::String())};
 
-            if (!has_group(::mu::engraving::unsorted_id, group)) {
+            if (!has_group(::engrave::score::unsorted_id, group)) {
                 groups.push_back(new_unsorted_group(group, section_id));
             }
 
@@ -499,7 +497,7 @@ void ScoreOrder::read(XmlReader &reader) {
     }
 
     loia::String group;
-    if (!has_group(::mu::engraving::unsorted_id, group)) {
+    if (!has_group(::engrave::score::unsorted_id, group)) {
         groups.push_back(new_unsorted_group(group, id));
     }
 }
@@ -536,7 +534,7 @@ void ScoreOrder::write(XmlWriter &xml) const {
             }
             section = sg.section;
         }
-        if (sg.family == ::mu::engraving::soloists_id) {
+        if (sg.family == ::engrave::score::soloists_id) {
             xml.tag("soloists");
         } else if (sg.not_unsorted) {
             xml.tag("family", sg.family);
@@ -569,4 +567,4 @@ void ScoreOrder::update_instruments(const Score *score) {
         instrument_map.emplace(ii.instr_template->id, loia::move(io));
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

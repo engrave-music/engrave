@@ -6,14 +6,14 @@ import :types;
 import loia;
 import muse.global;
 
-export namespace muse::audio::synth {
+export namespace engrave::base::audio::synth {
 struct FluidSoundFontParser {
     static loia::Expected<SoundFontMeta, loia::String> parse_sound_font(loia::StrView path, loia::StrView resource_id = {});
     static loia::u64 parse_count();
 };
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth
 
-export namespace muse::audio::synth {
+export namespace engrave::base::audio::synth {
 struct SoundFontRepository {
     SoundFontsMap install_sound_fonts(SoundFontsMap fonts);
     void load_sound_fonts(loia::Span<const SoundFontUri> uris);
@@ -40,13 +40,13 @@ private:
     loia::usize loading_sound_font_count_ = 0;
     loia::UniqueFn<void() const> on_sound_fonts_changed_;
 };
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth
 
-namespace muse::audio::synth {
+namespace engrave::base::audio::synth {
 struct SoundFontCache;
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 // One owner per engine. Services and all render sessions must die before this owner.
 struct AudioResources {
     AudioResources();
@@ -74,9 +74,9 @@ struct AudioResources {
 
 void refresh_audio_resources(AudioResources &resources);
 AudioResourceMetaList audio_resource_list(const AudioResources &resources);
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct AudioServices {
     AudioServices();
     ~AudioServices();
@@ -88,4 +88,4 @@ struct AudioServices {
 private:
     AudioEngineConfiguration configuration_;
 };
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine

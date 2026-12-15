@@ -50,7 +50,7 @@ TEST("NativeSave/ColdEqualsWarm") {
 }
 
 TEST("NativeSave/HarmonyCreationValidationAndOrderIndependence") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;
 
@@ -110,7 +110,7 @@ TEST("NativeSave/HarmonyCreationValidationAndOrderIndependence") {
 }
 
 TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     struct RestoreMode {
         bool previous = MScore::test_mode;
@@ -187,7 +187,7 @@ TEST("NativeSave/WriterFailureCarriesItsDiagnostic") {
 }
 
 TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/linked_parts.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
@@ -213,17 +213,17 @@ TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
         auto &reloaded = master_of(**copy);
         const auto edited = engrave::resolve(reloaded, *engrave::element_id_from_string("NB_NB"));
         REQUIRE((edited && edited->object->is_note()));
-        CHECK(to_note(edited->object)->color() == muse::draw::Color(200, 10, 20, 255));
+        CHECK(to_note(edited->object)->color() == engrave::base::draw::Color(200, 10, 20, 255));
         CHECK(!to_note(edited->object)->is_appearance_linked_to_master());
         if (selected->is_master()) {
             const auto peer = engrave::resolve(reloaded, *engrave::element_id_from_string("I_I"));
             REQUIRE((peer && peer->object->is_note()));
-            CHECK(to_note(peer->object)->color() == muse::draw::Color(0, 0, 0, 255));
+            CHECK(to_note(peer->object)->color() == engrave::base::draw::Color(0, 0, 0, 255));
             const auto links = edited->object->link_list();
             CHECK(loia::find(links.begin(), links.end(), peer->object) != links.end());
             REQUIRE((*copy)->edit({loia::Vec<engrave::Op>::of(
                 engrave::Op{engrave::SetProperty{engine_id(*peer->object), "color", engrave::Color{10, 80, 150, 255}}})}));
-            CHECK(to_note(edited->object)->color() == muse::draw::Color(200, 10, 20, 255));
+            CHECK(to_note(edited->object)->color() == engrave::base::draw::Color(200, 10, 20, 255));
         } else {
             CHECK(!(engrave::resolve(reloaded, *engrave::element_id_from_string("I_I"))));
             loia::FlatSet<ElementId> links;

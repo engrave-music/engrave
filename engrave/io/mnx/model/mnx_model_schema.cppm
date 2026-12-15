@@ -7,7 +7,7 @@ import :support;
 import loia;
 import loia.json_meta;
 
-export namespace mu::iex::mnxio::model {
+export namespace engrave::io::mnx::model {
 
 // The MNX schema version, the last segment of the schema $id.
 inline constexpr int schema_version = 27;
@@ -1013,402 +1013,402 @@ struct Root {
     loia::Optional<loia::Vec<Score>> scores;
 };
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model
 
 export namespace loia {
 
-template <> struct JsonEnum<mu::iex::mnxio::model::AccidentalEnclosureSymbol> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::AccidentalEnclosureSymbol>, 2> table{{{"parentheses", mu::iex::mnxio::model::AccidentalEnclosureSymbol::PARENTHESES}, {"brackets", mu::iex::mnxio::model::AccidentalEnclosureSymbol::BRACKETS}}};
+template <> struct JsonEnum<engrave::io::mnx::model::AccidentalEnclosureSymbol> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::AccidentalEnclosureSymbol>, 2> table{{{"parentheses", engrave::io::mnx::model::AccidentalEnclosureSymbol::PARENTHESES}, {"brackets", engrave::io::mnx::model::AccidentalEnclosureSymbol::BRACKETS}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::BarlineType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::BarlineType>, 11> table{{{"regular", mu::iex::mnxio::model::BarlineType::REGULAR}, {"dotted", mu::iex::mnxio::model::BarlineType::DOTTED}, {"dashed", mu::iex::mnxio::model::BarlineType::DASHED}, {"heavy", mu::iex::mnxio::model::BarlineType::HEAVY}, {"double", mu::iex::mnxio::model::BarlineType::DOUBLE}, {"final", mu::iex::mnxio::model::BarlineType::FINAL}, {"heavyLight", mu::iex::mnxio::model::BarlineType::HEAVY_LIGHT}, {"heavyHeavy", mu::iex::mnxio::model::BarlineType::HEAVY_HEAVY}, {"tick", mu::iex::mnxio::model::BarlineType::TICK}, {"short", mu::iex::mnxio::model::BarlineType::SHORT}, {"noBarline", mu::iex::mnxio::model::BarlineType::NO_BARLINE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::BarlineType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::BarlineType>, 11> table{{{"regular", engrave::io::mnx::model::BarlineType::REGULAR}, {"dotted", engrave::io::mnx::model::BarlineType::DOTTED}, {"dashed", engrave::io::mnx::model::BarlineType::DASHED}, {"heavy", engrave::io::mnx::model::BarlineType::HEAVY}, {"double", engrave::io::mnx::model::BarlineType::DOUBLE}, {"final", engrave::io::mnx::model::BarlineType::FINAL}, {"heavyLight", engrave::io::mnx::model::BarlineType::HEAVY_LIGHT}, {"heavyHeavy", engrave::io::mnx::model::BarlineType::HEAVY_HEAVY}, {"tick", engrave::io::mnx::model::BarlineType::TICK}, {"short", engrave::io::mnx::model::BarlineType::SHORT}, {"noBarline", engrave::io::mnx::model::BarlineType::NO_BARLINE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::BeamHookDirection> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::BeamHookDirection>, 3> table{{{"left", mu::iex::mnxio::model::BeamHookDirection::LEFT}, {"right", mu::iex::mnxio::model::BeamHookDirection::RIGHT}, {"auto", mu::iex::mnxio::model::BeamHookDirection::AUTO}}};
+template <> struct JsonEnum<engrave::io::mnx::model::BeamHookDirection> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::BeamHookDirection>, 3> table{{{"left", engrave::io::mnx::model::BeamHookDirection::LEFT}, {"right", engrave::io::mnx::model::BeamHookDirection::RIGHT}, {"auto", engrave::io::mnx::model::BeamHookDirection::AUTO}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::ClefSign> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::ClefSign>, 3> table{{{"C", mu::iex::mnxio::model::ClefSign::C}, {"F", mu::iex::mnxio::model::ClefSign::F}, {"G", mu::iex::mnxio::model::ClefSign::G}}};
+template <> struct JsonEnum<engrave::io::mnx::model::ClefSign> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::ClefSign>, 3> table{{{"C", engrave::io::mnx::model::ClefSign::C}, {"F", engrave::io::mnx::model::ClefSign::F}, {"G", engrave::io::mnx::model::ClefSign::G}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::DynamicGroupType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::DynamicGroupType>, 4> table{{{"immediate", mu::iex::mnxio::model::DynamicGroupType::IMMEDIATE}, {"gradual", mu::iex::mnxio::model::DynamicGroupType::GRADUAL}, {"relative", mu::iex::mnxio::model::DynamicGroupType::RELATIVE}, {"accent", mu::iex::mnxio::model::DynamicGroupType::ACCENT}}};
+template <> struct JsonEnum<engrave::io::mnx::model::DynamicGroupType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::DynamicGroupType>, 4> table{{{"immediate", engrave::io::mnx::model::DynamicGroupType::IMMEDIATE}, {"gradual", engrave::io::mnx::model::DynamicGroupType::GRADUAL}, {"relative", engrave::io::mnx::model::DynamicGroupType::RELATIVE}, {"accent", engrave::io::mnx::model::DynamicGroupType::ACCENT}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::DynamicPrefix> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::DynamicPrefix>, 3> table{{{"s", mu::iex::mnxio::model::DynamicPrefix::S}, {"r", mu::iex::mnxio::model::DynamicPrefix::R}, {"", mu::iex::mnxio::model::DynamicPrefix::NONE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::DynamicPrefix> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::DynamicPrefix>, 3> table{{{"s", engrave::io::mnx::model::DynamicPrefix::S}, {"r", engrave::io::mnx::model::DynamicPrefix::R}, {"", engrave::io::mnx::model::DynamicPrefix::NONE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::DynamicSuffix> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::DynamicSuffix>, 2> table{{{"z", mu::iex::mnxio::model::DynamicSuffix::Z}, {"", mu::iex::mnxio::model::DynamicSuffix::NONE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::DynamicSuffix> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::DynamicSuffix>, 2> table{{{"z", engrave::io::mnx::model::DynamicSuffix::Z}, {"", engrave::io::mnx::model::DynamicSuffix::NONE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::DynamicValue> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::DynamicValue>, 15> table{{{"ppp", mu::iex::mnxio::model::DynamicValue::PPP}, {"pp", mu::iex::mnxio::model::DynamicValue::PP}, {"p", mu::iex::mnxio::model::DynamicValue::P}, {"mp", mu::iex::mnxio::model::DynamicValue::MP}, {"mf", mu::iex::mnxio::model::DynamicValue::MF}, {"f", mu::iex::mnxio::model::DynamicValue::F}, {"ff", mu::iex::mnxio::model::DynamicValue::FF}, {"fff", mu::iex::mnxio::model::DynamicValue::FFF}, {"n", mu::iex::mnxio::model::DynamicValue::N}, {"pppp", mu::iex::mnxio::model::DynamicValue::PPPP}, {"ppppp", mu::iex::mnxio::model::DynamicValue::PPPPP}, {"ffff", mu::iex::mnxio::model::DynamicValue::FFFF}, {"fffff", mu::iex::mnxio::model::DynamicValue::FFFFF}, {"pppppp", mu::iex::mnxio::model::DynamicValue::PPPPPP}, {"ffffff", mu::iex::mnxio::model::DynamicValue::FFFFFF}}};
+template <> struct JsonEnum<engrave::io::mnx::model::DynamicValue> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::DynamicValue>, 15> table{{{"ppp", engrave::io::mnx::model::DynamicValue::PPP}, {"pp", engrave::io::mnx::model::DynamicValue::PP}, {"p", engrave::io::mnx::model::DynamicValue::P}, {"mp", engrave::io::mnx::model::DynamicValue::MP}, {"mf", engrave::io::mnx::model::DynamicValue::MF}, {"f", engrave::io::mnx::model::DynamicValue::F}, {"ff", engrave::io::mnx::model::DynamicValue::FF}, {"fff", engrave::io::mnx::model::DynamicValue::FFF}, {"n", engrave::io::mnx::model::DynamicValue::N}, {"pppp", engrave::io::mnx::model::DynamicValue::PPPP}, {"ppppp", engrave::io::mnx::model::DynamicValue::PPPPP}, {"ffff", engrave::io::mnx::model::DynamicValue::FFFF}, {"fffff", engrave::io::mnx::model::DynamicValue::FFFFF}, {"pppppp", engrave::io::mnx::model::DynamicValue::PPPPPP}, {"ffffff", engrave::io::mnx::model::DynamicValue::FFFFFF}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::EventLyricLineType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::EventLyricLineType>, 4> table{{{"start", mu::iex::mnxio::model::EventLyricLineType::START}, {"middle", mu::iex::mnxio::model::EventLyricLineType::MIDDLE}, {"end", mu::iex::mnxio::model::EventLyricLineType::END}, {"whole", mu::iex::mnxio::model::EventLyricLineType::WHOLE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::EventLyricLineType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::EventLyricLineType>, 4> table{{{"start", engrave::io::mnx::model::EventLyricLineType::START}, {"middle", engrave::io::mnx::model::EventLyricLineType::MIDDLE}, {"end", engrave::io::mnx::model::EventLyricLineType::END}, {"whole", engrave::io::mnx::model::EventLyricLineType::WHOLE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::EventTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::EventTag>, 1> table{{{"event", mu::iex::mnxio::model::EventTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::EventTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::EventTag>, 1> table{{{"event", engrave::io::mnx::model::EventTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::FermataDuration> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::FermataDuration>, 7> table{{{"auto", mu::iex::mnxio::model::FermataDuration::AUTO}, {"none", mu::iex::mnxio::model::FermataDuration::NONE}, {"veryLong", mu::iex::mnxio::model::FermataDuration::VERY_LONG}, {"long", mu::iex::mnxio::model::FermataDuration::LONG}, {"normal", mu::iex::mnxio::model::FermataDuration::NORMAL}, {"short", mu::iex::mnxio::model::FermataDuration::SHORT}, {"veryShort", mu::iex::mnxio::model::FermataDuration::VERY_SHORT}}};
+template <> struct JsonEnum<engrave::io::mnx::model::FermataDuration> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::FermataDuration>, 7> table{{{"auto", engrave::io::mnx::model::FermataDuration::AUTO}, {"none", engrave::io::mnx::model::FermataDuration::NONE}, {"veryLong", engrave::io::mnx::model::FermataDuration::VERY_LONG}, {"long", engrave::io::mnx::model::FermataDuration::LONG}, {"normal", engrave::io::mnx::model::FermataDuration::NORMAL}, {"short", engrave::io::mnx::model::FermataDuration::SHORT}, {"veryShort", engrave::io::mnx::model::FermataDuration::VERY_SHORT}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::FermataSymbol> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::FermataSymbol>, 8> table{{{"normal", mu::iex::mnxio::model::FermataSymbol::NORMAL}, {"angled", mu::iex::mnxio::model::FermataSymbol::ANGLED}, {"square", mu::iex::mnxio::model::FermataSymbol::SQUARE}, {"doubleAngled", mu::iex::mnxio::model::FermataSymbol::DOUBLE_ANGLED}, {"doubleSquare", mu::iex::mnxio::model::FermataSymbol::DOUBLE_SQUARE}, {"doubleDot", mu::iex::mnxio::model::FermataSymbol::DOUBLE_DOT}, {"halfCurve", mu::iex::mnxio::model::FermataSymbol::HALF_CURVE}, {"curlew", mu::iex::mnxio::model::FermataSymbol::CURLEW}}};
+template <> struct JsonEnum<engrave::io::mnx::model::FermataSymbol> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::FermataSymbol>, 8> table{{{"normal", engrave::io::mnx::model::FermataSymbol::NORMAL}, {"angled", engrave::io::mnx::model::FermataSymbol::ANGLED}, {"square", engrave::io::mnx::model::FermataSymbol::SQUARE}, {"doubleAngled", engrave::io::mnx::model::FermataSymbol::DOUBLE_ANGLED}, {"doubleSquare", engrave::io::mnx::model::FermataSymbol::DOUBLE_SQUARE}, {"doubleDot", engrave::io::mnx::model::FermataSymbol::DOUBLE_DOT}, {"halfCurve", engrave::io::mnx::model::FermataSymbol::HALF_CURVE}, {"curlew", engrave::io::mnx::model::FermataSymbol::CURLEW}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::GraceTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::GraceTag>, 1> table{{{"grace", mu::iex::mnxio::model::GraceTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::GraceTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::GraceTag>, 1> table{{{"grace", engrave::io::mnx::model::GraceTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::GraceType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::GraceType>, 3> table{{{"makeTime", mu::iex::mnxio::model::GraceType::MAKE_TIME}, {"stealFollowing", mu::iex::mnxio::model::GraceType::STEAL_FOLLOWING}, {"stealPrevious", mu::iex::mnxio::model::GraceType::STEAL_PREVIOUS}}};
+template <> struct JsonEnum<engrave::io::mnx::model::GraceType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::GraceType>, 3> table{{{"makeTime", engrave::io::mnx::model::GraceType::MAKE_TIME}, {"stealFollowing", engrave::io::mnx::model::GraceType::STEAL_FOLLOWING}, {"stealPrevious", engrave::io::mnx::model::GraceType::STEAL_PREVIOUS}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::GroupTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::GroupTag>, 1> table{{{"group", mu::iex::mnxio::model::GroupTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::GroupTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::GroupTag>, 1> table{{{"group", engrave::io::mnx::model::GroupTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::JumpType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::JumpType>, 2> table{{{"dsalfine", mu::iex::mnxio::model::JumpType::DSALFINE}, {"segno", mu::iex::mnxio::model::JumpType::SEGNO}}};
+template <> struct JsonEnum<engrave::io::mnx::model::JumpType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::JumpType>, 2> table{{{"dsalfine", engrave::io::mnx::model::JumpType::DSALFINE}, {"segno", engrave::io::mnx::model::JumpType::SEGNO}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::LineType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::LineType>, 4> table{{{"dashed", mu::iex::mnxio::model::LineType::DASHED}, {"dotted", mu::iex::mnxio::model::LineType::DOTTED}, {"solid", mu::iex::mnxio::model::LineType::SOLID}, {"wavy", mu::iex::mnxio::model::LineType::WAVY}}};
+template <> struct JsonEnum<engrave::io::mnx::model::LineType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::LineType>, 4> table{{{"dashed", engrave::io::mnx::model::LineType::DASHED}, {"dotted", engrave::io::mnx::model::LineType::DOTTED}, {"solid", engrave::io::mnx::model::LineType::SOLID}, {"wavy", engrave::io::mnx::model::LineType::WAVY}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::MultiStaffOrientation> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::MultiStaffOrientation>, 4> table{{{"above", mu::iex::mnxio::model::MultiStaffOrientation::ABOVE}, {"auto", mu::iex::mnxio::model::MultiStaffOrientation::AUTO}, {"below", mu::iex::mnxio::model::MultiStaffOrientation::BELOW}, {"between", mu::iex::mnxio::model::MultiStaffOrientation::BETWEEN}}};
+template <> struct JsonEnum<engrave::io::mnx::model::MultiStaffOrientation> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::MultiStaffOrientation>, 4> table{{{"above", engrave::io::mnx::model::MultiStaffOrientation::ABOVE}, {"auto", engrave::io::mnx::model::MultiStaffOrientation::AUTO}, {"below", engrave::io::mnx::model::MultiStaffOrientation::BELOW}, {"between", engrave::io::mnx::model::MultiStaffOrientation::BETWEEN}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::NoteValueBase> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::NoteValueBase>, 17> table{{{"duplexMaxima", mu::iex::mnxio::model::NoteValueBase::DUPLEX_MAXIMA}, {"maxima", mu::iex::mnxio::model::NoteValueBase::MAXIMA}, {"longa", mu::iex::mnxio::model::NoteValueBase::LONGA}, {"breve", mu::iex::mnxio::model::NoteValueBase::BREVE}, {"whole", mu::iex::mnxio::model::NoteValueBase::WHOLE}, {"half", mu::iex::mnxio::model::NoteValueBase::HALF}, {"quarter", mu::iex::mnxio::model::NoteValueBase::QUARTER}, {"eighth", mu::iex::mnxio::model::NoteValueBase::EIGHTH}, {"16th", mu::iex::mnxio::model::NoteValueBase::N16TH}, {"32nd", mu::iex::mnxio::model::NoteValueBase::N32ND}, {"64th", mu::iex::mnxio::model::NoteValueBase::N64TH}, {"128th", mu::iex::mnxio::model::NoteValueBase::N128TH}, {"256th", mu::iex::mnxio::model::NoteValueBase::N256TH}, {"512th", mu::iex::mnxio::model::NoteValueBase::N512TH}, {"1024th", mu::iex::mnxio::model::NoteValueBase::N1024TH}, {"2048th", mu::iex::mnxio::model::NoteValueBase::N2048TH}, {"4096th", mu::iex::mnxio::model::NoteValueBase::N4096TH}}};
+template <> struct JsonEnum<engrave::io::mnx::model::NoteValueBase> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::NoteValueBase>, 17> table{{{"duplexMaxima", engrave::io::mnx::model::NoteValueBase::DUPLEX_MAXIMA}, {"maxima", engrave::io::mnx::model::NoteValueBase::MAXIMA}, {"longa", engrave::io::mnx::model::NoteValueBase::LONGA}, {"breve", engrave::io::mnx::model::NoteValueBase::BREVE}, {"whole", engrave::io::mnx::model::NoteValueBase::WHOLE}, {"half", engrave::io::mnx::model::NoteValueBase::HALF}, {"quarter", engrave::io::mnx::model::NoteValueBase::QUARTER}, {"eighth", engrave::io::mnx::model::NoteValueBase::EIGHTH}, {"16th", engrave::io::mnx::model::NoteValueBase::N16TH}, {"32nd", engrave::io::mnx::model::NoteValueBase::N32ND}, {"64th", engrave::io::mnx::model::NoteValueBase::N64TH}, {"128th", engrave::io::mnx::model::NoteValueBase::N128TH}, {"256th", engrave::io::mnx::model::NoteValueBase::N256TH}, {"512th", engrave::io::mnx::model::NoteValueBase::N512TH}, {"1024th", engrave::io::mnx::model::NoteValueBase::N1024TH}, {"2048th", engrave::io::mnx::model::NoteValueBase::N2048TH}, {"4096th", engrave::io::mnx::model::NoteValueBase::N4096TH}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::Orientation> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::Orientation>, 3> table{{{"above", mu::iex::mnxio::model::Orientation::ABOVE}, {"below", mu::iex::mnxio::model::Orientation::BELOW}, {"auto", mu::iex::mnxio::model::Orientation::AUTO}}};
+template <> struct JsonEnum<engrave::io::mnx::model::Orientation> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::Orientation>, 3> table{{{"above", engrave::io::mnx::model::Orientation::ABOVE}, {"below", engrave::io::mnx::model::Orientation::BELOW}, {"auto", engrave::io::mnx::model::Orientation::AUTO}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::OttavaAmount> {
-    static constexpr Array<Pair<int, mu::iex::mnxio::model::OttavaAmount>, 6> table{{{1, mu::iex::mnxio::model::OttavaAmount::OCTAVE_UP}, {2, mu::iex::mnxio::model::OttavaAmount::TWO_OCTAVES_UP}, {-1, mu::iex::mnxio::model::OttavaAmount::OCTAVE_DOWN}, {-2, mu::iex::mnxio::model::OttavaAmount::TWO_OCTAVES_DOWN}, {3, mu::iex::mnxio::model::OttavaAmount::THREE_OCTAVES_UP}, {-3, mu::iex::mnxio::model::OttavaAmount::THREE_OCTAVES_DOWN}}};
+template <> struct JsonEnum<engrave::io::mnx::model::OttavaAmount> {
+    static constexpr Array<Pair<int, engrave::io::mnx::model::OttavaAmount>, 6> table{{{1, engrave::io::mnx::model::OttavaAmount::OCTAVE_UP}, {2, engrave::io::mnx::model::OttavaAmount::TWO_OCTAVES_UP}, {-1, engrave::io::mnx::model::OttavaAmount::OCTAVE_DOWN}, {-2, engrave::io::mnx::model::OttavaAmount::TWO_OCTAVES_DOWN}, {3, engrave::io::mnx::model::OttavaAmount::THREE_OCTAVES_UP}, {-3, engrave::io::mnx::model::OttavaAmount::THREE_OCTAVES_DOWN}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::OttavaAmountOrZero> {
-    static constexpr Array<Pair<int, mu::iex::mnxio::model::OttavaAmountOrZero>, 7> table{{{1, mu::iex::mnxio::model::OttavaAmountOrZero::OCTAVE_UP}, {2, mu::iex::mnxio::model::OttavaAmountOrZero::TWO_OCTAVES_UP}, {-1, mu::iex::mnxio::model::OttavaAmountOrZero::OCTAVE_DOWN}, {-2, mu::iex::mnxio::model::OttavaAmountOrZero::TWO_OCTAVES_DOWN}, {3, mu::iex::mnxio::model::OttavaAmountOrZero::THREE_OCTAVES_UP}, {-3, mu::iex::mnxio::model::OttavaAmountOrZero::THREE_OCTAVES_DOWN}, {0, mu::iex::mnxio::model::OttavaAmountOrZero::NONE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::OttavaAmountOrZero> {
+    static constexpr Array<Pair<int, engrave::io::mnx::model::OttavaAmountOrZero>, 7> table{{{1, engrave::io::mnx::model::OttavaAmountOrZero::OCTAVE_UP}, {2, engrave::io::mnx::model::OttavaAmountOrZero::TWO_OCTAVES_UP}, {-1, engrave::io::mnx::model::OttavaAmountOrZero::OCTAVE_DOWN}, {-2, engrave::io::mnx::model::OttavaAmountOrZero::TWO_OCTAVES_DOWN}, {3, engrave::io::mnx::model::OttavaAmountOrZero::THREE_OCTAVES_UP}, {-3, engrave::io::mnx::model::OttavaAmountOrZero::THREE_OCTAVES_DOWN}, {0, engrave::io::mnx::model::OttavaAmountOrZero::NONE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::RelativeDynamicValue> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::RelativeDynamicValue>, 2> table{{{"louder", mu::iex::mnxio::model::RelativeDynamicValue::LOUDER}, {"softer", mu::iex::mnxio::model::RelativeDynamicValue::SOFTER}}};
+template <> struct JsonEnum<engrave::io::mnx::model::RelativeDynamicValue> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::RelativeDynamicValue>, 2> table{{{"louder", engrave::io::mnx::model::RelativeDynamicValue::LOUDER}, {"softer", engrave::io::mnx::model::RelativeDynamicValue::SOFTER}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::SlurSide> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::SlurSide>, 2> table{{{"up", mu::iex::mnxio::model::SlurSide::UP}, {"down", mu::iex::mnxio::model::SlurSide::DOWN}}};
+template <> struct JsonEnum<engrave::io::mnx::model::SlurSide> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::SlurSide>, 2> table{{{"up", engrave::io::mnx::model::SlurSide::UP}, {"down", engrave::io::mnx::model::SlurSide::DOWN}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::SpaceTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::SpaceTag>, 1> table{{{"space", mu::iex::mnxio::model::SpaceTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::SpaceTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::SpaceTag>, 1> table{{{"space", engrave::io::mnx::model::SpaceTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::StaffGroupBarlineStyle> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::StaffGroupBarlineStyle>, 4> table{{{"individual", mu::iex::mnxio::model::StaffGroupBarlineStyle::INDIVIDUAL}, {"instrument", mu::iex::mnxio::model::StaffGroupBarlineStyle::INSTRUMENT}, {"unified", mu::iex::mnxio::model::StaffGroupBarlineStyle::UNIFIED}, {"mensurstrich", mu::iex::mnxio::model::StaffGroupBarlineStyle::MENSURSTRICH}}};
+template <> struct JsonEnum<engrave::io::mnx::model::StaffGroupBarlineStyle> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::StaffGroupBarlineStyle>, 4> table{{{"individual", engrave::io::mnx::model::StaffGroupBarlineStyle::INDIVIDUAL}, {"instrument", engrave::io::mnx::model::StaffGroupBarlineStyle::INSTRUMENT}, {"unified", engrave::io::mnx::model::StaffGroupBarlineStyle::UNIFIED}, {"mensurstrich", engrave::io::mnx::model::StaffGroupBarlineStyle::MENSURSTRICH}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::StaffLabelref> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::StaffLabelref>, 2> table{{{"name", mu::iex::mnxio::model::StaffLabelref::NAME}, {"shortName", mu::iex::mnxio::model::StaffLabelref::SHORT_NAME}}};
+template <> struct JsonEnum<engrave::io::mnx::model::StaffLabelref> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::StaffLabelref>, 2> table{{{"name", engrave::io::mnx::model::StaffLabelref::NAME}, {"shortName", engrave::io::mnx::model::StaffLabelref::SHORT_NAME}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::StaffSymbol> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::StaffSymbol>, 3> table{{{"bracket", mu::iex::mnxio::model::StaffSymbol::BRACKET}, {"brace", mu::iex::mnxio::model::StaffSymbol::BRACE}, {"noSymbol", mu::iex::mnxio::model::StaffSymbol::NO_SYMBOL}}};
+template <> struct JsonEnum<engrave::io::mnx::model::StaffSymbol> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::StaffSymbol>, 3> table{{{"bracket", engrave::io::mnx::model::StaffSymbol::BRACKET}, {"brace", engrave::io::mnx::model::StaffSymbol::BRACE}, {"noSymbol", engrave::io::mnx::model::StaffSymbol::NO_SYMBOL}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::StaffTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::StaffTag>, 1> table{{{"staff", mu::iex::mnxio::model::StaffTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::StaffTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::StaffTag>, 1> table{{{"staff", engrave::io::mnx::model::StaffTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::StemDirection> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::StemDirection>, 2> table{{{"up", mu::iex::mnxio::model::StemDirection::UP}, {"down", mu::iex::mnxio::model::StemDirection::DOWN}}};
+template <> struct JsonEnum<engrave::io::mnx::model::StemDirection> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::StemDirection>, 2> table{{{"up", engrave::io::mnx::model::StemDirection::UP}, {"down", engrave::io::mnx::model::StemDirection::DOWN}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::Step> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::Step>, 7> table{{{"A", mu::iex::mnxio::model::Step::A}, {"B", mu::iex::mnxio::model::Step::B}, {"C", mu::iex::mnxio::model::Step::C}, {"D", mu::iex::mnxio::model::Step::D}, {"E", mu::iex::mnxio::model::Step::E}, {"F", mu::iex::mnxio::model::Step::F}, {"G", mu::iex::mnxio::model::Step::G}}};
+template <> struct JsonEnum<engrave::io::mnx::model::Step> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::Step>, 7> table{{{"A", engrave::io::mnx::model::Step::A}, {"B", engrave::io::mnx::model::Step::B}, {"C", engrave::io::mnx::model::Step::C}, {"D", engrave::io::mnx::model::Step::D}, {"E", engrave::io::mnx::model::Step::E}, {"F", engrave::io::mnx::model::Step::F}, {"G", engrave::io::mnx::model::Step::G}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::TieTargetType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::TieTargetType>, 4> table{{{"nextNote", mu::iex::mnxio::model::TieTargetType::NEXT_NOTE}, {"crossVoice", mu::iex::mnxio::model::TieTargetType::CROSS_VOICE}, {"arpeggio", mu::iex::mnxio::model::TieTargetType::ARPEGGIO}, {"crossJump", mu::iex::mnxio::model::TieTargetType::CROSS_JUMP}}};
+template <> struct JsonEnum<engrave::io::mnx::model::TieTargetType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::TieTargetType>, 4> table{{{"nextNote", engrave::io::mnx::model::TieTargetType::NEXT_NOTE}, {"crossVoice", engrave::io::mnx::model::TieTargetType::CROSS_VOICE}, {"arpeggio", engrave::io::mnx::model::TieTargetType::ARPEGGIO}, {"crossJump", engrave::io::mnx::model::TieTargetType::CROSS_JUMP}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::TimeSignatureDisplay> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::TimeSignatureDisplay>, 2> table{{{"common", mu::iex::mnxio::model::TimeSignatureDisplay::COMMON}, {"cut", mu::iex::mnxio::model::TimeSignatureDisplay::CUT}}};
+template <> struct JsonEnum<engrave::io::mnx::model::TimeSignatureDisplay> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::TimeSignatureDisplay>, 2> table{{{"common", engrave::io::mnx::model::TimeSignatureDisplay::COMMON}, {"cut", engrave::io::mnx::model::TimeSignatureDisplay::CUT}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::TimeSignatureUnit> {
-    static constexpr Array<Pair<int, mu::iex::mnxio::model::TimeSignatureUnit>, 8> table{{{1, mu::iex::mnxio::model::TimeSignatureUnit::WHOLE}, {2, mu::iex::mnxio::model::TimeSignatureUnit::HALF}, {4, mu::iex::mnxio::model::TimeSignatureUnit::QUARTER}, {8, mu::iex::mnxio::model::TimeSignatureUnit::EIGHTH}, {16, mu::iex::mnxio::model::TimeSignatureUnit::N16TH}, {32, mu::iex::mnxio::model::TimeSignatureUnit::N32ND}, {64, mu::iex::mnxio::model::TimeSignatureUnit::N64TH}, {128, mu::iex::mnxio::model::TimeSignatureUnit::N128TH}}};
+template <> struct JsonEnum<engrave::io::mnx::model::TimeSignatureUnit> {
+    static constexpr Array<Pair<int, engrave::io::mnx::model::TimeSignatureUnit>, 8> table{{{1, engrave::io::mnx::model::TimeSignatureUnit::WHOLE}, {2, engrave::io::mnx::model::TimeSignatureUnit::HALF}, {4, engrave::io::mnx::model::TimeSignatureUnit::QUARTER}, {8, engrave::io::mnx::model::TimeSignatureUnit::EIGHTH}, {16, engrave::io::mnx::model::TimeSignatureUnit::N16TH}, {32, engrave::io::mnx::model::TimeSignatureUnit::N32ND}, {64, engrave::io::mnx::model::TimeSignatureUnit::N64TH}, {128, engrave::io::mnx::model::TimeSignatureUnit::N128TH}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::TremoloTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::TremoloTag>, 1> table{{{"tremolo", mu::iex::mnxio::model::TremoloTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::TremoloTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::TremoloTag>, 1> table{{{"tremolo", engrave::io::mnx::model::TremoloTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::TupletDisplaySetting> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::TupletDisplaySetting>, 3> table{{{"noNumber", mu::iex::mnxio::model::TupletDisplaySetting::NO_NUMBER}, {"inner", mu::iex::mnxio::model::TupletDisplaySetting::INNER}, {"both", mu::iex::mnxio::model::TupletDisplaySetting::BOTH}}};
+template <> struct JsonEnum<engrave::io::mnx::model::TupletDisplaySetting> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::TupletDisplaySetting>, 3> table{{{"noNumber", engrave::io::mnx::model::TupletDisplaySetting::NO_NUMBER}, {"inner", engrave::io::mnx::model::TupletDisplaySetting::INNER}, {"both", engrave::io::mnx::model::TupletDisplaySetting::BOTH}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::TupletTag> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::TupletTag>, 1> table{{{"tuplet", mu::iex::mnxio::model::TupletTag::VALUE}}};
+template <> struct JsonEnum<engrave::io::mnx::model::TupletTag> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::TupletTag>, 1> table{{{"tuplet", engrave::io::mnx::model::TupletTag::VALUE}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::UpDown> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::UpDown>, 2> table{{{"up", mu::iex::mnxio::model::UpDown::UP}, {"down", mu::iex::mnxio::model::UpDown::DOWN}}};
+template <> struct JsonEnum<engrave::io::mnx::model::UpDown> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::UpDown>, 2> table{{{"up", engrave::io::mnx::model::UpDown::UP}, {"down", engrave::io::mnx::model::UpDown::DOWN}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::UpDownAuto> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::UpDownAuto>, 3> table{{{"up", mu::iex::mnxio::model::UpDownAuto::UP}, {"down", mu::iex::mnxio::model::UpDownAuto::DOWN}, {"auto", mu::iex::mnxio::model::UpDownAuto::AUTO}}};
+template <> struct JsonEnum<engrave::io::mnx::model::UpDownAuto> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::UpDownAuto>, 3> table{{{"up", engrave::io::mnx::model::UpDownAuto::UP}, {"down", engrave::io::mnx::model::UpDownAuto::DOWN}, {"auto", engrave::io::mnx::model::UpDownAuto::AUTO}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::WedgeType> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::WedgeType>, 2> table{{{"increasing", mu::iex::mnxio::model::WedgeType::INCREASING}, {"decreasing", mu::iex::mnxio::model::WedgeType::DECREASING}}};
+template <> struct JsonEnum<engrave::io::mnx::model::WedgeType> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::WedgeType>, 2> table{{{"increasing", engrave::io::mnx::model::WedgeType::INCREASING}, {"decreasing", engrave::io::mnx::model::WedgeType::DECREASING}}};
 };
-template <> struct JsonEnum<mu::iex::mnxio::model::YesNoAuto> {
-    static constexpr Array<Pair<StrView, mu::iex::mnxio::model::YesNoAuto>, 3> table{{{"yes", mu::iex::mnxio::model::YesNoAuto::YES}, {"no", mu::iex::mnxio::model::YesNoAuto::NO}, {"auto", mu::iex::mnxio::model::YesNoAuto::AUTO}}};
+template <> struct JsonEnum<engrave::io::mnx::model::YesNoAuto> {
+    static constexpr Array<Pair<StrView, engrave::io::mnx::model::YesNoAuto>, 3> table{{{"yes", engrave::io::mnx::model::YesNoAuto::YES}, {"no", engrave::io::mnx::model::YesNoAuto::NO}, {"auto", engrave::io::mnx::model::YesNoAuto::AUTO}}};
 };
 
-template <> struct JsonMeta<mu::iex::mnxio::model::SequenceItem> {
+template <> struct JsonMeta<engrave::io::mnx::model::SequenceItem> {
     static constexpr auto tag = json_tag("type", Array<StrView, 5>{{"event", "grace", "tuplet", "space", "tremolo"}}, usize(0));
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::SystemLayoutItem> {
+template <> struct JsonMeta<engrave::io::mnx::model::SystemLayoutItem> {
     static constexpr auto tag = json_tag("type", Array<StrView, 2>{{"group", "staff"}});
 };
 
-template <> struct JsonMeta<mu::iex::mnxio::model::LyricLineMetadata> {
+template <> struct JsonMeta<engrave::io::mnx::model::LyricLineMetadata> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::LyricsGlobal> {
+template <> struct JsonMeta<engrave::io::mnx::model::LyricsGlobal> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Barline> {
+template <> struct JsonMeta<engrave::io::mnx::model::Barline> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Ending> {
+template <> struct JsonMeta<engrave::io::mnx::model::Ending> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Fermata> {
+template <> struct JsonMeta<engrave::io::mnx::model::Fermata> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::RhythmicPosition> {
+template <> struct JsonMeta<engrave::io::mnx::model::RhythmicPosition> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Fine> {
+template <> struct JsonMeta<engrave::io::mnx::model::Fine> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Jump> {
+template <> struct JsonMeta<engrave::io::mnx::model::Jump> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Key> {
+template <> struct JsonMeta<engrave::io::mnx::model::Key> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::RepeatEnd> {
+template <> struct JsonMeta<engrave::io::mnx::model::RepeatEnd> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::RepeatStart> {
+template <> struct JsonMeta<engrave::io::mnx::model::RepeatStart> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Segno> {
+template <> struct JsonMeta<engrave::io::mnx::model::Segno> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::NoteValue> {
+template <> struct JsonMeta<engrave::io::mnx::model::NoteValue> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Tempo> {
+template <> struct JsonMeta<engrave::io::mnx::model::Tempo> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Time> {
+template <> struct JsonMeta<engrave::io::mnx::model::Time> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::MeasureGlobal> {
+template <> struct JsonMeta<engrave::io::mnx::model::MeasureGlobal> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Sound> {
+template <> struct JsonMeta<engrave::io::mnx::model::Sound> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Global> {
+template <> struct JsonMeta<engrave::io::mnx::model::Global> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::StaffGroup> {
+template <> struct JsonMeta<engrave::io::mnx::model::StaffGroup> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::StaffSource> {
+template <> struct JsonMeta<engrave::io::mnx::model::StaffSource> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Staff> {
+template <> struct JsonMeta<engrave::io::mnx::model::Staff> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::SystemLayout> {
+template <> struct JsonMeta<engrave::io::mnx::model::SystemLayout> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Support> {
+template <> struct JsonMeta<engrave::io::mnx::model::Support> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Mnx> {
+template <> struct JsonMeta<engrave::io::mnx::model::Mnx> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::KitComponent> {
+template <> struct JsonMeta<engrave::io::mnx::model::KitComponent> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Arpeggio> {
+template <> struct JsonMeta<engrave::io::mnx::model::Arpeggio> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Beam> {
+template <> struct JsonMeta<engrave::io::mnx::model::Beam> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Clef> {
+template <> struct JsonMeta<engrave::io::mnx::model::Clef> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::PositionedClef> {
+template <> struct JsonMeta<engrave::io::mnx::model::PositionedClef> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::MeasureRhythmicPosition> {
+template <> struct JsonMeta<engrave::io::mnx::model::MeasureRhythmicPosition> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::DynamicGroup> {
+template <> struct JsonMeta<engrave::io::mnx::model::DynamicGroup> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::MeasureRepeatCounter> {
+template <> struct JsonMeta<engrave::io::mnx::model::MeasureRepeatCounter> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::MeasureRepeat> {
+template <> struct JsonMeta<engrave::io::mnx::model::MeasureRepeat> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::NonArpeggio> {
+template <> struct JsonMeta<engrave::io::mnx::model::NonArpeggio> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Ottava> {
+template <> struct JsonMeta<engrave::io::mnx::model::Ottava> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::PerformOptions> {
+template <> struct JsonMeta<engrave::io::mnx::model::PerformOptions> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Tie> {
+template <> struct JsonMeta<engrave::io::mnx::model::Tie> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::KitNote> {
+template <> struct JsonMeta<engrave::io::mnx::model::KitNote> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::EventLyricLine> {
+template <> struct JsonMeta<engrave::io::mnx::model::EventLyricLine> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Lyrics> {
+template <> struct JsonMeta<engrave::io::mnx::model::Lyrics> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Accent> {
+template <> struct JsonMeta<engrave::io::mnx::model::Accent> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::BowDirection> {
+template <> struct JsonMeta<engrave::io::mnx::model::BowDirection> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::BreathMark> {
+template <> struct JsonMeta<engrave::io::mnx::model::BreathMark> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::SoftAccent> {
+template <> struct JsonMeta<engrave::io::mnx::model::SoftAccent> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Spiccato> {
+template <> struct JsonMeta<engrave::io::mnx::model::Spiccato> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Staccatissimo> {
+template <> struct JsonMeta<engrave::io::mnx::model::Staccatissimo> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Staccato> {
+template <> struct JsonMeta<engrave::io::mnx::model::Staccato> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::StressMarking> {
+template <> struct JsonMeta<engrave::io::mnx::model::StressMarking> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::StrongAccent> {
+template <> struct JsonMeta<engrave::io::mnx::model::StrongAccent> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Tenuto> {
+template <> struct JsonMeta<engrave::io::mnx::model::Tenuto> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::TremoloSingle> {
+template <> struct JsonMeta<engrave::io::mnx::model::TremoloSingle> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::UnstressMarking> {
+template <> struct JsonMeta<engrave::io::mnx::model::UnstressMarking> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::EventMarkings> {
+template <> struct JsonMeta<engrave::io::mnx::model::EventMarkings> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::AccidentalEnclosure> {
+template <> struct JsonMeta<engrave::io::mnx::model::AccidentalEnclosure> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::AccidentalDisplay> {
+template <> struct JsonMeta<engrave::io::mnx::model::AccidentalDisplay> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Pitch> {
+template <> struct JsonMeta<engrave::io::mnx::model::Pitch> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Written> {
+template <> struct JsonMeta<engrave::io::mnx::model::Written> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Note> {
+template <> struct JsonMeta<engrave::io::mnx::model::Note> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Rest> {
+template <> struct JsonMeta<engrave::io::mnx::model::Rest> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Slur> {
+template <> struct JsonMeta<engrave::io::mnx::model::Slur> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Event> {
+template <> struct JsonMeta<engrave::io::mnx::model::Event> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Grace> {
+template <> struct JsonMeta<engrave::io::mnx::model::Grace> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::NoteValueQuantity> {
+template <> struct JsonMeta<engrave::io::mnx::model::NoteValueQuantity> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Tuplet> {
+template <> struct JsonMeta<engrave::io::mnx::model::Tuplet> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Space> {
+template <> struct JsonMeta<engrave::io::mnx::model::Space> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::MultiNoteTremolo> {
+template <> struct JsonMeta<engrave::io::mnx::model::MultiNoteTremolo> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::FullMeasureRest> {
+template <> struct JsonMeta<engrave::io::mnx::model::FullMeasureRest> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Sequence> {
+template <> struct JsonMeta<engrave::io::mnx::model::Sequence> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::PartMeasure> {
+template <> struct JsonMeta<engrave::io::mnx::model::PartMeasure> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Interval> {
+template <> struct JsonMeta<engrave::io::mnx::model::Interval> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::PartTransposition> {
+template <> struct JsonMeta<engrave::io::mnx::model::PartTransposition> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Part> {
+template <> struct JsonMeta<engrave::io::mnx::model::Part> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::MultimeasureRest> {
+template <> struct JsonMeta<engrave::io::mnx::model::MultimeasureRest> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::LayoutChange> {
+template <> struct JsonMeta<engrave::io::mnx::model::LayoutChange> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::System> {
+template <> struct JsonMeta<engrave::io::mnx::model::System> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Page> {
+template <> struct JsonMeta<engrave::io::mnx::model::Page> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Score> {
+template <> struct JsonMeta<engrave::io::mnx::model::Score> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
-template <> struct JsonMeta<mu::iex::mnxio::model::Root> {
+template <> struct JsonMeta<engrave::io::mnx::model::Root> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
 

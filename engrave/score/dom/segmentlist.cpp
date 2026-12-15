@@ -44,9 +44,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 SegmentList::SegmentList(Measure *owner) : owner_(owner), score_(owner ? owner->score() : nullptr) {}
 
 Segment &SegmentList::Iterator::operator*() const noexcept { return *resolve_dom_handle(score_, *p_); }
@@ -187,7 +185,7 @@ void SegmentList::check() {
             case SegmentType::TIME_SIG_ANNOUNCE:
             case SegmentType::KEY_SIG_ANNOUNCE:
             case SegmentType::TIME_TICK: break;
-            default: ASSERT_X(muse::text_ops::arg("SegmentList::check: invalid segment type: %1", int(s->segment_type()))); break;
+            default: ASSERT_X(engrave::base::text_ops::arg("SegmentList::check: invalid segment type: %1", int(s->segment_type()))); break;
         }
         for (loia::usize j = i + 1; j < n; ++j) {
             if (items_[i] == items_[j]) {
@@ -297,4 +295,4 @@ Segment *SegmentList::last(SegmentType types) const {
     }
     return nullptr;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

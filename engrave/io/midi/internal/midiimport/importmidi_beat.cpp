@@ -34,7 +34,7 @@ import loia;
 import engrave.engraving.dom;
 import engrave.iex.midi.beatroot;
 
-namespace mu::iex::midi { namespace MidiBeat {
+namespace engrave::io::midi { namespace MidiBeat {
 int beats_in_bar(const ReducedFraction &bar_fraction) {
     const auto beat_len = Meter::beat_length(bar_fraction);
     const auto div = bar_fraction / beat_len;
@@ -288,12 +288,12 @@ loia::Vec<ReducedFraction> find_time_signatures(const ReducedFraction &time_sig_
     return fractions;
 }
 
-void set_time_sig(engraving::TimeSigMap *sigmap, const ReducedFraction &time_sig) {
+void set_time_sig(engrave::score::TimeSigMap *sigmap, const ReducedFraction &time_sig) {
     sigmap->clear();
     sigmap->add(0, time_sig.fraction());
 }
 
-void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::TimeSigMap *sigmap, double ticks_per_sec) {
+void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engrave::score::TimeSigMap *sigmap, double ticks_per_sec) {
     const loia::usize min_beat_count = 8;
     const auto bar_fractions = find_time_signatures(ReducedFraction(sigmap->timesig(0).timesig()));
     using SalienceFn = double (*)(const ReducedFraction &, const MidiChord &, double);
@@ -393,7 +393,7 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks) {
 
         LOIA_DEBUG_ASSERT(beats.size() > 1);
 
-        const auto new_beat_len = ReducedFraction::from_ticks(engraving::Constants::division);
+        const auto new_beat_len = ReducedFraction::from_ticks(engrave::score::Constants::division);
 
         for (auto track_it = tracks.begin(); track_it != tracks.end(); ++track_it) {
             auto &chords = track_it->second.chords;
@@ -465,7 +465,7 @@ void update_first_last_beats(MidiOperations::HumanBeatData &beat_data, const Red
     MidiBeat::add_last_beats(beat_data.beat_set, beat_data.last_chord_tick, beats_in_bar, beat_data.added_last_beats);
 }
 
-void set_time_signature(engraving::TimeSigMap *sigmap) {
+void set_time_signature(engrave::score::TimeSigMap *sigmap) {
     auto *data = midi_import_operations.data();
     const loia::BTreeSet<ReducedFraction> &beats = data->human_beat_data.beat_set;
     if (beats.empty()) {
@@ -476,4 +476,4 @@ void set_time_signature(engraving::TimeSigMap *sigmap) {
     set_time_sig(sigmap, time_sig);
     update_first_last_beats(data->human_beat_data, time_sig);
 }
-}} // namespace mu::iex::midi::MidiBeat
+}} // namespace engrave::io::midi::MidiBeat

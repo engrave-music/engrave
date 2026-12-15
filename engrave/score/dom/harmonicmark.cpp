@@ -38,10 +38,9 @@ import :lines;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle harmonic_mark_style = ElementStyle::of(
     StyledProperty{Sid::LET_RING_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::LET_RING_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::LET_RING_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::LET_RING_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -65,7 +64,7 @@ static const ElementStyle harmonic_mark_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 HarmonicMark::HarmonicMark(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::HARMONIC_MARK, parent) {
-    init_element_style(&::mu::engraving::harmonic_mark_style);
+    init_element_style(&::engrave::score::harmonic_mark_style);
     reset_property(Pid::LINE_VISIBLE);
 
     reset_property(Pid::BEGIN_TEXT_PLACE);
@@ -147,4 +146,4 @@ Sid HarmonicMark::get_property_style_impl(Pid id) const {
     }
     return TextLineBase::get_property_style_impl(id);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -30,8 +30,8 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::write;
+using namespace engrave::score;
+using namespace engrave::score::write;
 
 EngravingConfiguration *WriteContext::configuration() const { return score_->configuration(); }
 

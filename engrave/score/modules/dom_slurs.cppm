@@ -45,7 +45,7 @@ import :item_bases;
 import :measure;
 import :chord_note;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct SlurTiePos {
     PointF p1;                 // start point of slur in system coordinates
@@ -109,7 +109,7 @@ struct SlurTieSegmentData {
     PointF end_point_off2;
     double extra_height = 0.0;
 
-    muse::draw::PainterPath path;
+    engrave::base::draw::PainterPath path;
     double mid_thickness = 0.0;
     Shape shape;
     loia::Vec<RectF> mask;
@@ -117,7 +117,7 @@ struct SlurTieSegmentData {
     PointF offset;
     Color color;
     int z = -1;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     int staff_move = 0;
     double mag = 1.0;
     bool visible = true;
@@ -144,7 +144,9 @@ struct SlurTieSegmentData {
 
     inline staff_idx_t staff_idx() const noexcept { return track2staff(track); }
 
-    inline staff_idx_t v_staff_idx() const noexcept { return track == muse::nidx ? muse::nidx : staff_idx() + staff_move; }
+    inline staff_idx_t v_staff_idx() const noexcept {
+        return track == engrave::base::nidx ? engrave::base::nidx : staff_idx() + staff_move;
+    }
 
     inline bool is_single_type() const noexcept { return spanner_segment_type == SpannerSegmentType::SINGLE; }
 
@@ -271,9 +273,9 @@ inline const SlurTie *to_slur_tie(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_slur_tie());
     return static_cast<const SlurTie *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Slur : SlurTie {
 private:
     DECLARE_CLASSOF(ElementType::SLUR)
@@ -345,9 +347,9 @@ inline const Slur *to_slur(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_slur());
     return static_cast<const Slur *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Tie : SlurTie {
 private:
@@ -432,9 +434,9 @@ inline const Tie *to_tie(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_tie());
     return static_cast<const Tie *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct LaissezVib : Tie {
 private:
     DECLARE_CLASSOF(ElementType::LAISSEZ_VIB);
@@ -469,9 +471,9 @@ inline const LaissezVib *to_laissez_vib(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_laissez_vib());
     return static_cast<const LaissezVib *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct PartialTie : Tie {
 private:
     DECLARE_CLASSOF(ElementType::PARTIAL_TIE);
@@ -511,9 +513,9 @@ inline const PartialTie *to_partial_tie(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_partial_tie());
     return static_cast<const PartialTie *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct HammerOnPullOff final : Slur {
 private:
     DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF)
@@ -547,9 +549,9 @@ inline const HammerOnPullOff *to_hammer_on_pull_off(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_hammer_on_pull_off());
     return static_cast<const HammerOnPullOff *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class GuitarBendType : unsigned char {
     BEND,
@@ -572,7 +574,7 @@ enum class GuitarBendShowHoldLine : unsigned char {
 struct GuitarBendSegmentData : LineSegmentDataBase {
     PointF vertex_point;
     PointF vertex_point_off;
-    muse::draw::PainterPath path;
+    engrave::base::draw::PainterPath path;
     PolygonF arrow;
     loia::Optional<ValueTextData> bend_text;
 };
@@ -760,9 +762,9 @@ inline const GuitarBend *to_guitar_bend(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_guitar_bend());
     return static_cast<const GuitarBend *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Glissando final : SLine {
 private:
@@ -824,4 +826,4 @@ inline const Glissando *to_glissando(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_glissando());
     return static_cast<const Glissando *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

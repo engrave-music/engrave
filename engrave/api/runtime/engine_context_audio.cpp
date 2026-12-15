@@ -4,7 +4,7 @@ import loia;
 import muse.draw;
 import engrave.audio.internal;
 
-namespace music {
+namespace engrave::runtime {
 EngineAudio &EngineContext::audio() const {
     if (!audio_) {
         audio_ = loia::make_box<EngineAudio>(articulation_profiles()).into_raw();
@@ -15,7 +15,7 @@ EngineAudio &EngineContext::audio() const {
     }
     return *audio_;
 }
-} // namespace music
+} // namespace engrave::runtime
 
 namespace engrave {
 void EngineState::drain_soundfonts() {
@@ -23,7 +23,7 @@ void EngineState::drain_soundfonts() {
     if (!manage_soundfonts || audio_job_active.load(loia::MemoryOrder::Acquire)) return;
     auto *audio = (*context)->existing_audio();
     (*context)->assets().drain_sound_fonts([&](loia::u64 id, loia::StrView path) {
-        if (audio && !music::evict_engine_soundfont(*audio, path)) return false;
+        if (audio && !engrave::runtime::evict_engine_soundfont(*audio, path)) return false;
         soundfont_metadata.erase(id);
         return true;
     });

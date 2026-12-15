@@ -33,9 +33,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse::draw;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::base::draw;
+using namespace engrave::score::rendering::score;
 
 void GuitarBendLayout::update_segments_and_layout(GuitarBend *item, LayoutContext &ctx, System *system) {
     Note *start_note = to_note(item->start_element());
@@ -576,7 +576,7 @@ void GuitarBendLayout::layout_bend_tab_staff(GuitarBend *bend, GuitarBendSegment
     seg.path = path;
 
     RectF r;
-    if (muse::real_is_null(seg.pos2().x())) {
+    if (engrave::base::real_is_null(seg.pos2().x())) {
         r = RectF(-0.5 * line_width, 0.0, line_width, seg.arrow.front().y());
     } else {
         r = RectF(PointF(), PointF(seg.arrow[1].x(), seg.arrow[0].y()));

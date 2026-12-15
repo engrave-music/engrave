@@ -33,13 +33,13 @@ import :passes;
 import loia;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi { namespace MidiTuplet {
+namespace engrave::io::midi { namespace MidiTuplet {
 int tuplet_voice_limit() {
     const auto &opers = midi_import_operations.data()->track_opers;
     const int current_track = midi_import_operations.current_track();
     const loia::usize allowed_voices = MidiVoice::to_int_voice_count(opers.max_voice_count.value(current_track));
 
-    LOIA_DEBUG_ASSERT(allowed_voices <= engraving::voices);
+    LOIA_DEBUG_ASSERT(allowed_voices <= engrave::score::voices);
 
     // for multiple voices: one voice is reserved for non-tuplet chords
     return (allowed_voices == 1) ? 1 : static_cast<int>(allowed_voices) - 1;
@@ -784,4 +784,4 @@ void assign_voices(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId> &non_t
     LOIA_DEBUG_ASSERT(!voice_dont_exceed_limit(non_tuplets, tuplets, chords));
 #endif
 }
-}} // namespace mu::iex::midi::MidiTuplet
+}} // namespace engrave::io::midi::MidiTuplet

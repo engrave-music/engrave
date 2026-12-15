@@ -36,7 +36,7 @@ import :reverb_dsp;
 import loia;
 import muse.global;
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 float from_decibel(float d_b) { return loia::pow(10.f, d_b / 20.f); }
 
 struct SamplesFloat {
@@ -773,4 +773,4 @@ bool ReverbProcessor::Processor::set_format(audioch_t audio_channels_count, doub
     block_size = maximum_block_size;
     return true;
 }
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx

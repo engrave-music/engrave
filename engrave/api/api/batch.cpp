@@ -6,12 +6,12 @@ import engrave.engraving.editing;
 
 namespace engrave { namespace api {
 namespace {
-using mu::engraving::EngravingObject;
-using mu::engraving::MasterScore;
-using mu::engraving::MScore;
-using mu::engraving::MsError;
-using mu::engraving::Note;
-using mu::engraving::Tie;
+using engrave::score::EngravingObject;
+using engrave::score::MasterScore;
+using engrave::score::MScore;
+using engrave::score::MsError;
+using engrave::score::Note;
+using engrave::score::Tie;
 
 bool engine_failed(const MasterScore &master) {
     const auto &state = master.cmd_state();
@@ -30,12 +30,12 @@ loia::String id_text(const EngravingObject &object) {
 // SetPitch moves only the note it names, so pairing a tie's ends is left to the
 // rest of the batch. A tie still joining two pitches when the batch ends stays
 // in the score, but MusicXML and 4.70 exports cannot keep it.
-void warn_mismatched_ties(MasterScore &master, const loia::Vec<mu::engraving::SourceHandle> &notes, loia::Vec<Diagnostic> &out) {
+void warn_mismatched_ties(MasterScore &master, const loia::Vec<engrave::score::SourceHandle> &notes, loia::Vec<Diagnostic> &out) {
     loia::Vec<const Tie *> reported;
     for (const auto handle : notes) {
         const EngravingObject *object = master.eid_register()->live_item(handle);
         if (!object || !object->is_note()) continue;
-        const Note *note = mu::engraving::to_note(object);
+        const Note *note = engrave::score::to_note(object);
         for (const Tie *tie : loia::Array{note->tie_back(), note->tie_for()}) {
             if (!tie || !tie->start_note() || !tie->end_note() || tie->start_note()->ppitch() == tie->end_note()->ppitch()) continue;
             const bool duplicate = loia::any_of(reported.begin(), reported.end(), [&](const Tie *prev) {
@@ -54,7 +54,7 @@ void warn_mismatched_ties(MasterScore &master, const loia::Vec<mu::engraving::So
 template <class Op>
 bool requires_master_score(const Op &op) {
     if constexpr (loia::SameAs<Op, SetProperty> || loia::SameAs<Op, ResetProperty>)
-        return pid_of(op.property) == mu::engraving::Pid::TIMESIG_ACTUAL;
+        return pid_of(op.property) == engrave::score::Pid::TIMESIG_ACTUAL;
     return loia::SameAs<Op, InsertMeasures> || loia::SameAs<Op, RemoveMeasures> || loia::SameAs<Op, AddPart> ||
            loia::SameAs<Op, RemovePart> || loia::SameAs<Op, GenerateExcerpts> || loia::SameAs<Op, SetTimeSig> ||
            loia::SameAs<Op, SetPickup> || loia::SameAs<Op, SetRepeatBarlines>;
@@ -109,7 +109,7 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     // Resolve only the prefix needed by the entry addresses. Reject invalid
     // durations, occupied measures and overlapping spans before checking the
     // rest of the score for dependencies that prevent deferral.
-    loia::Vec<const mu::engraving::Measure *> measures;
+    loia::Vec<const engrave::score::Measure *> measures;
     auto *next = master.first_measure();
 
     struct EntrySpan {
@@ -143,7 +143,7 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
         if (!rel_end || Fraction{rel_end->numerator64(), rel_end->denominator64()} >
                             Fraction{measure_length->numerator64(), measure_length->denominator64()})
             return false;
-        const auto duration = mu::engraving::TDuration(*length, true);
+        const auto duration = engrave::score::TDuration(*length, true);
         if (!duration.is_valid() || duration.is_measure() || duration.fraction() != *length) return false;
         const auto raw_start = *onset + *offset;
         const auto start = to_reduced_engine_fraction({raw_start.numerator64(), raw_start.denominator64()});
@@ -152,8 +152,8 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
         const auto abs_end = to_reduced_engine_fraction({raw_abs_end.numerator64(), raw_abs_end.denominator64()});
         if (!abs_end) return false;
         const auto *staff = master.staff(at.staff);
-        if (staff->time_stretch(*start) != mu::engraving::Fraction(1, 1)) return false;
-        const auto track = mu::engraving::staff2track(at.staff, 0);
+        if (staff->time_stretch(*start) != engrave::score::Fraction(1, 1)) return false;
+        const auto track = engrave::score::staff2track(at.staff, 0);
         const auto *rest = measure->find_chord_rest(measure->tick(), track);
         if (!rest || !rest->is_rest() || !rest->is_full_measure_rest()) return false;
         const auto rest_end = rest->end_tick();
@@ -179,10 +179,10 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
             for (const auto *item : segment.elist()) {
                 if (!item) continue;
                 if (!item->is_rest() && !item->is_chord()) return false;
-                const auto *rhythm = mu::engraving::to_chord_rest(item);
+                const auto *rhythm = engrave::score::to_chord_rest(item);
                 if (rhythm->tuplet() || !rhythm->lyrics().empty() || rhythm->staff_move() || rhythm->stored_staff_move()) return false;
                 if (!item->is_chord()) continue;
-                const auto *chord = mu::engraving::to_chord(item);
+                const auto *chord = engrave::score::to_chord(item);
                 if (chord->tremolo_two_chord() || !chord->grace_notes().empty()) return false;
                 for (const auto *note : chord->notes())
                     if (note->tie_for() || note->tie_back() || !note->spanner_for().empty() || !note->spanner_back().empty()) return false;
@@ -275,8 +275,8 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             if (auto valid = validate_segment_address(*segment); !valid) return loia::Unexpected(valid.error());
             if (segment->staff < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the staff index must be nonnegative");
             if (segment->voice < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the voice index must be nonnegative");
-            if (static_cast<loia::usize>(segment->voice) >= mu::engraving::voices)
-                return past_end(PositionError::Kind::VOICE, segment->voice, mu::engraving::voices, ErrorCode::INVALID_ARGUMENT);
+            if (static_cast<loia::usize>(segment->voice) >= engrave::score::voices)
+                return past_end(PositionError::Kind::VOICE, segment->voice, engrave::score::voices, ErrorCode::INVALID_ARGUMENT);
             const auto measure = segment_measure(master_, *segment);
             if (!measure) return loia::Unexpected(measure.error());
             if (auto allowed = check_scope(**measure); !allowed) return loia::Unexpected(allowed.error());
@@ -311,7 +311,7 @@ Result<void> EditContext::check_scope(const EngravingObject &object) const {
     return {};
 }
 
-Result<mu::engraving::Measure *> EditContext::measure_at(MeasureIndex index) const {
+Result<engrave::score::Measure *> EditContext::measure_at(MeasureIndex index) const {
     auto &score = scoped_score_ ? *scoped_score_ : master_;
     auto *measure = score.first_measure();
     for (loia::i32 i = 0; measure && i < index.index; ++i) measure = measure->next_measure();
@@ -337,8 +337,8 @@ Result<Position> EditContext::position(const Target &target) const {
         if (!measure) return loia::Unexpected(measure.error());
         if (const auto staves = (*measure)->score()->nstaves(); static_cast<loia::usize>(relative.staff) >= staves)
             return past_end(PositionError::Kind::STAFF, relative.staff, staves, ErrorCode::EDIT_REJECTED);
-        if (static_cast<loia::usize>(relative.voice) >= mu::engraving::voices)
-            return past_end(PositionError::Kind::VOICE, relative.voice, mu::engraving::voices, ErrorCode::EDIT_REJECTED);
+        if (static_cast<loia::usize>(relative.voice) >= engrave::score::voices)
+            return past_end(PositionError::Kind::VOICE, relative.voice, engrave::score::voices, ErrorCode::EDIT_REJECTED);
         const auto length = (*measure)->ticks();
         if (relative.offset >= Fraction{length.numerator64(), length.denominator64()})
             return fail(ErrorCode::EDIT_REJECTED, "offset must fall within the measure's duration");
@@ -356,8 +356,8 @@ Result<Position> EditContext::position(const Target &target) const {
     return in_field(locate(), target.field);
 }
 
-Result<mu::engraving::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
-    const auto locate = [&]() -> Result<mu::engraving::Segment *> {
+Result<engrave::score::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
+    const auto locate = [&]() -> Result<engrave::score::Segment *> {
         const bool relative = loia::holds_alternative<RelativePosition>(target.ref);
         bool ambiguous = false;
         auto *segment = find_segment(*position.measure, position.address, &ambiguous);
@@ -381,10 +381,10 @@ Result<SegmentTrack> EditContext::segment_track(const Target &target) const {
     if (!at) return loia::Unexpected(at.error());
     const auto found = segment(*at, target);
     if (!found) return loia::Unexpected(found.error());
-    return SegmentTrack{*found, mu::engraving::staff2track(at->address.staff, at->address.voice)};
+    return SegmentTrack{*found, engrave::score::staff2track(at->address.staff, at->address.voice)};
 }
 
-Result<mu::engraving::ChordRest *> EditContext::chord_rest_at(const Target &target) const {
+Result<engrave::score::ChordRest *> EditContext::chord_rest_at(const Target &target) const {
     EngravingObject *item = nullptr;
     if (target.is_position()) {
         const auto at = segment_track(target);
@@ -394,9 +394,9 @@ Result<mu::engraving::ChordRest *> EditContext::chord_rest_at(const Target &targ
         const auto found = object(target);
         if (!found) return loia::Unexpected(found.error());
         item = *found;
-        if (item->is_note()) item = mu::engraving::to_note(item)->chord();
+        if (item->is_note()) item = engrave::score::to_note(item)->chord();
     }
-    if (item && item->is_chord_rest()) return mu::engraving::to_chord_rest(item);
+    if (item && item->is_chord_rest()) return engrave::score::to_chord_rest(item);
     const auto code = target.is_position() ? ErrorCode::EDIT_REJECTED : ErrorCode::INVALID_ARGUMENT;
     return fail(code, loia::format("{}: a chord or rest is required at the requested position", target.field));
 }
@@ -464,7 +464,7 @@ Result<ScoreSel> EditContext::style_selection(const loia::Optional<ScoreSel> &se
     return selection ? *selection : scope_.value_or(ScoreSel{});
 }
 
-Result<mu::engraving::Score *> EditContext::score(const ScoreSel &selection) const {
+Result<engrave::score::Score *> EditContext::score(const ScoreSel &selection) const {
     auto selected = select_score(master_, selection);
     if (!selected) return selected;
     if (selection.excerpt && (*selected)->is_master()) return fail(ErrorCode::INVALID_ARGUMENT, "the selection must identify an excerpt");
@@ -473,7 +473,7 @@ Result<mu::engraving::Score *> EditContext::score(const ScoreSel &selection) con
 }
 
 void EditContext::created(EngravingObject *object) {
-    created_[op_].push_back(object ? master_.eid_register()->enroll(*object) : mu::engraving::SourceHandle{});
+    created_[op_].push_back(object ? master_.eid_register()->enroll(*object) : engrave::score::SourceHandle{});
 }
 
 void EditContext::repitched(EngravingObject &note) { repitched_.push_back(master_.eid_register()->enroll(note)); }
@@ -486,7 +486,7 @@ void EditContext::prepare_semantics() {
             state.dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves || score->need_update_ticks_and_time_sig_map();
     }
     if (!pending) return;
-    mu::engraving::normalize_document(master_, {.include_hidden_staves = true});
+    engrave::score::normalize_document(master_, {.include_hidden_staves = true});
     // Repairs can add/remove semantic children or change direct source anchors,
     // so earlier targets must be resolved again.
     ++epoch_;
@@ -562,7 +562,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     registry.begin_id_diff();
 
     struct DiffScope {
-        mu::engraving::EIDRegister &registry;
+        engrave::score::EIDRegister &registry;
 
         ~DiffScope() { registry.end_id_diff(); }
     } diff_scope{registry};
@@ -606,10 +606,10 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         loia::String message;
     };
 
-    const auto collect_measure_violations = [](loia::usize score_idx, const mu::engraving::Score &score, const mu::engraving::Measure &bar,
-                                               loia::Vec<RhythmViolation> &out) {
-        using mu::engraving::Fraction;
-        using mu::engraving::SegmentType;
+    const auto collect_measure_violations = [](loia::usize score_idx, const engrave::score::Score &score,
+                                               const engrave::score::Measure &bar, loia::Vec<RhythmViolation> &out) {
+        using engrave::score::Fraction;
+        using engrave::score::SegmentType;
         const auto bar_start = bar.tick();
         const auto bar_len = bar.ticks();
         const auto bar_end = bar.end_tick();
@@ -629,7 +629,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         loia::Vec<Fraction> track_end(ntracks);
         for (auto &end : track_end) end = bar_start;
         loia::Vec<loia::u8> track_seen(ntracks);
-        loia::HashSet<const mu::engraving::Tuplet *> tuplets;
+        loia::HashSet<const engrave::score::Tuplet *> tuplets;
         for (const auto *seg = bar.first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
             const auto seg_tick = seg->tick();
             if (seg_tick < bar_start || seg_tick >= bar_end) {
@@ -640,7 +640,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             }
             for (const auto *item : seg->elist()) {
                 if (!item || !item->is_chord_rest()) continue;
-                const auto *cr = mu::engraving::to_chord_rest(item);
+                const auto *cr = engrave::score::to_chord_rest(item);
                 const auto track = cr->track();
                 if (track >= ntracks) {
                     add(loia::format("cr:{}:{}/{}:{}:track", score_idx, bar_start.numerator64(), bar_start.denominator64(), track),
@@ -667,7 +667,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                                      track_end[track].denominator64()),
                         "overlapping chords or rests in the same voice");
                 }
-                if (mu::engraving::track2voice(track) == 0 && seg_tick > track_end[track]) {
+                if (engrave::score::track2voice(track) == 0 && seg_tick > track_end[track]) {
                     add(loia::format("cr:{}:{}/{}:{}:v0gap:{}/{}:{}/{}", score_idx, bar_start.numerator64(), bar_start.denominator64(),
                                      track, track_end[track].numerator64(), track_end[track].denominator64(), seg_tick.numerator64(),
                                      seg_tick.denominator64()),
@@ -749,7 +749,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             }
         }
         for (loia::usize staff = 0; staff < score.nstaves(); ++staff) {
-            const auto track = mu::engraving::staff2track(staff, 0);
+            const auto track = engrave::score::staff2track(staff, 0);
             if (!track_seen[track] || track_end[track] != bar_end) {
                 add(loia::format("v0:{}:{}/{}:{}:{}/{}", score_idx, bar_start.numerator64(), bar_start.denominator64(), track,
                                  track_end[track].numerator64(), track_end[track].denominator64()),
@@ -794,9 +794,9 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         }
         if (!failure) {
             const bool classified = i < classified_.size() && classified_[i];
-            if (classified) mu::engraving::begin_classified_edit(master);
+            if (classified) engrave::score::begin_classified_edit(master);
             if (auto applied = steps[i](context_); !applied) failure = loia::move(applied.error());
-            if (classified) mu::engraving::end_classified_edit(master);
+            if (classified) engrave::score::end_classified_edit(master);
         }
         if (failure) {
             failure->op_index = i;

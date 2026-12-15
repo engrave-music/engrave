@@ -34,9 +34,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse::draw;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::base::draw;
+using namespace engrave::score::rendering::score;
 
 void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bends, const LayoutContext &ctx) {
     loia::Vec<GuitarBend *> dives;
@@ -202,10 +202,10 @@ void GuitarDiveLayout::layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegment
 
     const double line_width = bend->line_width();
     RectF r = RectF(PointF(), seg.pos2()).normalized();
-    if (muse::real_is_null(r.height())) {
+    if (engrave::base::real_is_null(r.height())) {
         r.set_height(line_width);
     }
-    if (muse::real_is_null(r.width())) {
+    if (engrave::base::real_is_null(r.width())) {
         r.set_width(line_width);
     }
     seg.bbox = r;
@@ -308,14 +308,14 @@ PointF GuitarDiveLayout::compute_end_pos_on_staff(const GuitarBend *bend, const 
         }
     }
 
-    loia::usize level_number = muse::nidx;
+    loia::usize level_number = engrave::base::nidx;
     for (loia::usize i = 0; i < dive_levels_in_this_direction.size(); ++i) {
         if (dive_levels_in_this_direction[i] == dive_level) {
             level_number = i;
             break;
         }
     }
-    IF_ASSERT_FAILED(level_number != muse::nidx) { return PointF(x, 0.0); }
+    IF_ASSERT_FAILED(level_number != engrave::base::nidx) { return PointF(x, 0.0); }
 
     double zero_dive_level = above_staff ? -1.5 * line_dist : line_dist * (staff_lines + 0.5);
     double increment = spatium;
@@ -349,7 +349,7 @@ PointF GuitarDiveLayout::compute_start_pos_above_staff(const GuitarBend *bend, c
             const double increment = spatium;
             loia::FlatSet<int> dive_levels = bend->ldata()->dive_levels();
             dive_levels.insert(0); // Because for dives above the staff we need the zero level too
-            loia::usize zero_level = muse::index_of(dive_levels, 0);
+            loia::usize zero_level = engrave::base::index_of(dive_levels, 0);
             double tot_increment = increment * zero_level;
             start_pos.set_y(base_line - tot_increment);
         }
@@ -388,9 +388,11 @@ PointF GuitarDiveLayout::compute_end_pos_above_staff(const GuitarBend *bend, con
     loia::FlatSet<int> dive_levels = bend->ldata()->dive_levels();
     dive_levels.insert(0); // Because for dives above the staff we need the zero level too
 
-    loia::usize ending_idx = muse::index_of(dive_levels, ending_level);
-    loia::usize starting_idx = muse::index_of(dive_levels, starting_level);
-    IF_ASSERT_FAILED(ending_idx != muse::nidx && starting_idx != muse::nidx && ending_idx != starting_idx) { return PointF(x, 0.0); }
+    loia::usize ending_idx = engrave::base::index_of(dive_levels, ending_level);
+    loia::usize starting_idx = engrave::base::index_of(dive_levels, starting_level);
+    IF_ASSERT_FAILED(ending_idx != engrave::base::nidx && starting_idx != engrave::base::nidx && ending_idx != starting_idx) {
+        return PointF(x, 0.0);
+    }
 
     int steps = static_cast<int>(ending_idx) - static_cast<int>(starting_idx);
     double increment = spatium;

@@ -32,9 +32,9 @@ import engrave.engraving.dom;
 import engrave.engraving.playback;
 import engrave.engraving.test_utils;
 
-using namespace mu::engraving;
-using namespace muse::mpe;
-using namespace muse;
+using namespace engrave::score;
+using namespace engrave::base::mpe;
+using namespace engrave::base;
 
 namespace {
 const loia::String k_data_dir("playback/playbackcontext_data/");
@@ -184,7 +184,7 @@ TEST("EngravingPlaybackContextTests/Dynamics_OnDifferentVoices") {
     add_all(mpe::DynamicType::PPP, 0);
     add_one(mpe::DynamicType::PP, 0, 1, 1920);
     add_one(mpe::DynamicType::MF, 0, 0, 3840);
-    for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+    for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
         // Staff 0 voice 0 already has its own mf at tick 3840, overriding the all-voices p.
         if (v != 0) {
             add_one(mpe::DynamicType::P, 0, v, 3840);
@@ -295,7 +295,7 @@ TEST("EngravingPlaybackContextTests/PlayTechniques") {
     const auto expected_types = loia::FlatMap<int, PlayingTechniqueType>::from_span(expected_type_entries);
 
     for (int tick = 0; tick <= max_tick; tick += k_ticks_step) {
-        auto it = muse::find_less_or_equal(expected_types, tick);
+        auto it = engrave::base::find_less_or_equal(expected_types, tick);
         const loia::Pair<timestamp_t, PlayingTechniqueType> expected =
             it == expected_types.end() ? loia::Pair<timestamp_t, PlayingTechniqueType>{0, PlayingTechniqueType::NATURAL} :
                                          loia::Pair<timestamp_t, PlayingTechniqueType>{loaded.ts(it->first), it->second};
@@ -305,7 +305,7 @@ TEST("EngravingPlaybackContextTests/PlayTechniques") {
     CHECK(loaded.ctx.find_playing_technique_timestamp(track_idx, PlayingTechniqueType::HANDBELLS_DAMP, k_measure_ticks * 20) ==
           loaded.ts(k_measure_ticks * 21));
 
-    loaded.ctx.clear(0, muse::nidx, 0, max_tick);
+    loaded.ctx.clear(0, engrave::base::nidx, 0, max_tick);
     expect_technique_range(loaded.ctx, track_idx, 0, max_tick, 0, PlayingTechniqueType::NATURAL, /*inclusive_end*/ true);
 }
 

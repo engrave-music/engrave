@@ -39,8 +39,7 @@ import :chord_note;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 //---------------------------------------------------------
 //    DeadSlapped

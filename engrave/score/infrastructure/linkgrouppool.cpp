@@ -27,7 +27,7 @@ import :score;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 LinkGroupPool::LinkGroupPool(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
     groups_.emplace_back(); // slot 0 is reserved for unlinked
@@ -235,4 +235,4 @@ EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const {
     return best;
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

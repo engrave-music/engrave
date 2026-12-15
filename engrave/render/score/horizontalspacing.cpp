@@ -35,8 +35,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 double HorizontalSpacing::compute_spacing_for_full_system(System *system, double stretch_reduction, double squeeze_factor,
                                                           bool override_min_measure_width) {
@@ -135,7 +135,7 @@ void HorizontalSpacing::squeeze_system_to_fit(System *system, double &cur_sys_wi
     double squeeze_factor = 1 - squeeze_step;              // Reduces shape paddings
     double stretch_reduction = 1 - stretch_reduction_step; // Reduces duration stretch
 
-    while (cur_sys_width > target_sys_width && muse::real_is_equal_or_more(squeeze_factor, 0.0)) {
+    while (cur_sys_width > target_sys_width && engrave::base::real_is_equal_or_more(squeeze_factor, 0.0)) {
         cur_sys_width = HorizontalSpacing::compute_spacing_for_full_system(system, stretch_reduction, squeeze_factor, true);
         squeeze_factor -= squeeze_step;
         stretch_reduction -= stretch_reduction_step;
@@ -148,7 +148,7 @@ void HorizontalSpacing::squeeze_system_to_fit(System *system, double &cur_sys_wi
     // Things don't fit without collisions, so give up and allow collisions
     double smaller_step = 0.25 * squeeze_step;
     double width_reduction = 1 - smaller_step;
-    while (cur_sys_width > target_sys_width && muse::real_is_equal_or_more(width_reduction, 0.0)) {
+    while (cur_sys_width > target_sys_width && engrave::base::real_is_equal_or_more(width_reduction, 0.0)) {
         for (MeasureBase *mb : system->measures()) {
             if (!mb->is_measure()) {
                 continue;
@@ -172,7 +172,7 @@ void HorizontalSpacing::squeeze_system_to_fit(System *system, double &cur_sys_wi
 
 void HorizontalSpacing::justify_system(System *system, double cur_sys_width, double target_system_width) {
     double rest = target_system_width - cur_sys_width;
-    if (muse::real_is_null(rest)) {
+    if (engrave::base::real_is_null(rest)) {
         return;
     }
 
@@ -289,7 +289,7 @@ loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(
             Segment *next_seg = i < seg_list.size() - 1 ? seg_list[i + 1] : nullptr;
             if (next_seg) {
                 double next_seg_leading_space = next_seg->extra_leading_space().to_absolute(ctx.spatium);
-                if (!muse::real_is_null(next_seg_leading_space)) {
+                if (!engrave::base::real_is_null(next_seg_leading_space)) {
                     next_seg_leading_space = loia::max(next_seg_leading_space, -chord_rest_seg_width);
                     cur_seg->add_width_offset(next_seg_leading_space);
                 }
@@ -541,7 +541,7 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
         }
 
         staff_idx_t next_staff = ctx.system->next_visible_staff(staff_idx);
-        if (next_staff == muse::nidx) {
+        if (next_staff == engrave::base::nidx) {
             continue;
         }
 
@@ -553,7 +553,7 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
         Shape barline_shape = barline->shape().translate(barline->pos());
 
         track_idx_t start_track = staff2track(staff_idx);
-        track_idx_t end_track = staff2track(next_staff) + ::mu::engraving::voices;
+        track_idx_t end_track = staff2track(next_staff) + ::engrave::score::voices;
         for (track_idx_t track = start_track; track < end_track; ++track) {
             ChordRest *chord_rest = to_chord_rest(cr_segment->effective_element(track));
             if (!chord_rest) {
@@ -602,7 +602,7 @@ void HorizontalSpacing::check_large_time_sig_against_right_margin(loia::Vec<Segm
         }
     }
 
-    if (muse::real_is_null(x_max)) {
+    if (engrave::base::real_is_null(x_max)) {
         return;
     }
 
@@ -638,7 +638,7 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
             double following_seg_x = seg_pos.x_pos_in_system_coords;
             double min_dist = min_horizontal_distance(segment, following_seg, ctx.squeeze_factor);
 
-            if (following_seg->is_right_aligned() && muse::real_is_null(min_dist)) {
+            if (following_seg->is_right_aligned() && engrave::base::real_is_null(min_dist)) {
                 continue;
             }
 
@@ -1048,7 +1048,7 @@ void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double targe
 }
 
 void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, double width) {
-    if (springs.empty() || muse::real_is_equal_or_less(width, 0.0)) {
+    if (springs.empty() || engrave::base::real_is_equal_or_less(width, 0.0)) {
         return;
     }
 
@@ -1185,7 +1185,7 @@ double HorizontalSpacing::min_horizontal_distance(const Shape &f, const Shape &s
             double ay1 = r1.top();
             double ay2 = r1.bottom();
             double vertical_clearance = compute_vertical_clearance(r1, r2, spatium) * squeeze_factor;
-            bool intersection = mu::engraving::intersects(ay1, ay2, by1, by2, vertical_clearance);
+            bool intersection = engrave::score::intersects(ay1, ay2, by1, by2, vertical_clearance);
             double padding = 0;
             KerningType kerning_type = KerningType::NON_KERNING;
             if (item1 && item2) {
@@ -1356,8 +1356,8 @@ bool HorizontalSpacing::needs_header_spacing_exceptions(const Segment *seg, cons
         return loia::HashSet<SegmentType>::from_span(entries);
     }();
 
-    return muse::contains(header_segment_types, seg->segment_type()) && seg->rtick().is_zero() && !seg->has_time_sig_above_staves() &&
-           (next_seg->measure()->is_first_in_system() || next_seg->measure()->prev()->is_h_box()) &&
+    return engrave::base::contains(header_segment_types, seg->segment_type()) && seg->rtick().is_zero() &&
+           !seg->has_time_sig_above_staves() && (next_seg->measure()->is_first_in_system() || next_seg->measure()->prev()->is_h_box()) &&
            (next_seg->is_start_repeat_bar_line_type() || next_seg->is_chord_rest_type());
 }
 
@@ -1851,8 +1851,8 @@ void HorizontalSpacing::compute_hanging_line_width(const Segment *first_seg, con
     for (double &tie_length : tie_lengths) {
         // Adjust for new width
         tie_length += width - old_width;
-        const double min_length = muse::real_is_equal(tie_length, max_length) ? style.style_absolute(Sid::MIN_HANGING_TIE_LENGTH) :
-                                                                                style.style_absolute(Sid::MIN_TIE_LENGTH);
+        const double min_length = engrave::base::real_is_equal(tie_length, max_length) ? style.style_absolute(Sid::MIN_HANGING_TIE_LENGTH) :
+                                                                                         style.style_absolute(Sid::MIN_TIE_LENGTH);
 
         if (tie_length < min_length) {
             width += min_length - tie_length;

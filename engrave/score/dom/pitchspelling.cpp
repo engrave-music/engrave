@@ -49,7 +49,7 @@ import :slurs;
 //  algorithmus from Emilios Cambouropoulos as published in:
 //  "Automatic Pitch Spelling: From Numbers to Sharps and Flats"
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   tpcIsValid
 //---------------------------------------------------------
@@ -76,15 +76,15 @@ int step2tpc(int step, AccidentalVal alter) {
     };
 
     constexpr int spellings_count = static_cast<int>(sizeof(spellings) / sizeof(*spellings));
-    int i = (step * ::mu::engraving::tpcs_per_step) + (int(alter) - int(AccidentalVal::MIN));
-    LOIA_DEBUG_ASSERT(step >= 0 && step < ::mu::engraving::step_delta_octave && i >= 0 && i < spellings_count);
-    if (step < 0 || step >= ::mu::engraving::step_delta_octave || i < 0 || i >= spellings_count) {
+    int i = (step * ::engrave::score::tpcs_per_step) + (int(alter) - int(AccidentalVal::MIN));
+    LOIA_DEBUG_ASSERT(step >= 0 && step < ::engrave::score::step_delta_octave && i >= 0 && i < spellings_count);
+    if (step < 0 || step >= ::engrave::score::step_delta_octave || i < 0 || i >= spellings_count) {
         return Tpc::TPC_INVALID;
     }
     return spellings[i];
 }
 
-static const int tpc_by_step_and_key[int(Key::NUM_OF)][::mu::engraving::step_delta_octave] = {
+static const int tpc_by_step_and_key[int(Key::NUM_OF)][::engrave::score::step_delta_octave] = {
     // step          C             D             E             F             G             A             B        Key
     {Tpc::TPC_C_B, Tpc::TPC_D_B, Tpc::TPC_E_B, Tpc::TPC_F_B, Tpc::TPC_G_B, Tpc::TPC_A_B, Tpc::TPC_B_B}, // Cb
     {Tpc::TPC_C_B, Tpc::TPC_D_B, Tpc::TPC_E_B, Tpc::TPC_F, Tpc::TPC_G_B, Tpc::TPC_A_B, Tpc::TPC_B_B},   // Gb
@@ -105,10 +105,10 @@ static const int tpc_by_step_and_key[int(Key::NUM_OF)][::mu::engraving::step_del
 
 int step2tpc_by_key(int step, Key key) {
     while (step < 0) {
-        step += ::mu::engraving::step_delta_octave;
+        step += ::engrave::score::step_delta_octave;
     }
 
-    return ::mu::engraving::tpc_by_step_and_key[int(clamp_key(key)) - int(Key::MIN)][step % ::mu::engraving::step_delta_octave];
+    return ::engrave::score::tpc_by_step_and_key[int(clamp_key(key)) - int(Key::MIN)][step % ::engrave::score::step_delta_octave];
 }
 
 //---------------------------------------------------------
@@ -119,9 +119,9 @@ int tpc2step(int tpc) {
     // 14 - C
     // 15 % 7 = 1
     //                                            f  c  g  d  a  e  b
-    static const int steps[::mu::engraving::step_delta_octave] = {3, 0, 4, 1, 5, 2, 6};
+    static const int steps[::engrave::score::step_delta_octave] = {3, 0, 4, 1, 5, 2, 6};
     // TODO: optimize -TCP_MIN
-    return steps[(tpc - Tpc::TPC_MIN) % ::mu::engraving::step_delta_octave];
+    return steps[(tpc - Tpc::TPC_MIN) % ::engrave::score::step_delta_octave];
     // without a table, could also be rendered as:
     //      return ((tpc-Tpc::TPC_MIN) * STEP_DELTA_TPC) / STEP_DELTA_OCTAVE + TPC_FIRST_STEP;
 }
@@ -144,7 +144,7 @@ int step2tpc(const loia::String &step_name, AccidentalVal alter) {
         return Tpc::TPC_INVALID;
     }
     int r;
-    switch (muse::text_ops::ascii_lower(step_name[0])) {
+    switch (engrave::base::text_ops::ascii_lower(step_name[0])) {
         case 'c': r = 0; break;
         case 'd': r = 1; break;
         case 'e': r = 2; break;
@@ -165,7 +165,7 @@ int step2tpc(const loia::String &step_name, AccidentalVal alter) {
 // key: -7 - +7
 //---------------------------------------------------------
 
-static const int pitch_by_step_and_key[int(Key::NUM_OF)][::mu::engraving::step_delta_octave] = {
+static const int pitch_by_step_and_key[int(Key::NUM_OF)][::engrave::score::step_delta_octave] = {
     // step  C   D   E   F   G   A   B           Key
     {-1, 1, 3, 4, 6, 8, 10}, // Cb
     {-1, 1, 3, 5, 6, 8, 10}, // Gb
@@ -185,10 +185,10 @@ static const int pitch_by_step_and_key[int(Key::NUM_OF)][::mu::engraving::step_d
 };
 
 int step2delta_pitch_by_key(int step, Key key) {
-    while (step < ::mu::engraving::min_step) {
-        step += ::mu::engraving::step_delta_octave;
+    while (step < ::engrave::score::min_step) {
+        step += ::engrave::score::step_delta_octave;
     }
-    return ::mu::engraving::pitch_by_step_and_key[int(clamp_key(key)) - int(Key::MIN)][step % ::mu::engraving::step_delta_octave];
+    return ::engrave::score::pitch_by_step_and_key[int(clamp_key(key)) - int(Key::MIN)][step % ::engrave::score::step_delta_octave];
 }
 
 //---------------------------------------------------------
@@ -233,7 +233,7 @@ int tpc2pitch(int tpc) {
 //---------------------------------------------------------
 
 int tpc2alter_by_key(int tpc, Key key) {
-    return (tpc - int(key) - int(Tpc::TPC_MIN) + int(Key::MAX)) / ::mu::engraving::tpc_delta_semitone - (int(AccidentalVal::MAX) + 1);
+    return (tpc - int(key) - int(Tpc::TPC_MIN) + int(Key::MAX)) / ::engrave::score::tpc_delta_semitone - (int(AccidentalVal::MAX) + 1);
 }
 
 //---------------------------------------------------------
@@ -331,7 +331,7 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, l
     const loia::String snames[] = {"Fa", "Do", "Sol", "Re", "La", "Mi", "Si"};
 
     acc = tpc2alter(tpc);
-    int idx = (tpc - Tpc::TPC_MIN) % ::mu::engraving::tpc_delta_semitone;
+    int idx = (tpc - Tpc::TPC_MIN) % ::engrave::score::tpc_delta_semitone;
     switch (note_spelling) {
         case NoteSpellingType::GERMAN:
         case NoteSpellingType::GERMAN_PURE:
@@ -353,8 +353,8 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, l
         default: s = loia::String(&names[idx], 1); break;
     }
     switch (note_case) {
-        case NoteCaseType::LOWER: s = muse::text_ops::to_lower(s); break;
-        case NoteCaseType::UPPER: s = muse::text_ops::to_upper(s); break;
+        case NoteCaseType::LOWER: s = engrave::base::text_ops::to_lower(s); break;
+        case NoteCaseType::UPPER: s = engrave::base::text_ops::to_upper(s); break;
         case NoteCaseType::CAPITAL:
         case NoteCaseType::AUTO:
         default: break;
@@ -373,12 +373,12 @@ char tpc2step_name(int tpc) {
 loia::String tpc_user_name(int tpc, int pitch, bool explicit_accidental, bool full) {
     loia::String pitch_str = tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, explicit_accidental, full);
     if (!explicit_accidental) {
-        muse::text_ops::replace_in_place(pitch_str, "b", "♭");
-        muse::text_ops::replace_in_place(pitch_str, "#", "♯");
+        engrave::base::text_ops::replace_in_place(pitch_str, "b", "♭");
+        engrave::base::text_ops::replace_in_place(pitch_str, "#", "♯");
     }
 
     const loia::String octave_str =
-        muse::text_ops::number(((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1);
+        engrave::base::text_ops::number(((pitch - static_cast<int>(tpc2alter(tpc))) / ::engrave::score::pitch_delta_octave) - 1);
 
     return pitch_str + octave_str;
 }
@@ -428,10 +428,10 @@ int pitch2abs_step_by_key(int pitch, int tpc, Key key, int &alter) {
     tpc = clamp_enharmonic(tpc);
     key = clamp_key(key);
 
-    int octave = (pitch - int(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave;
+    int octave = (pitch - int(tpc2alter(tpc))) / ::engrave::score::pitch_delta_octave;
     int step = tpc2step(tpc);
     alter = tpc2alter_by_key(tpc, key);
-    return octave * ::mu::engraving::step_delta_octave + step;
+    return octave * ::engrave::score::step_delta_octave + step;
 }
 
 namespace {
@@ -499,7 +499,7 @@ int jianpu_tonic_tpc(Key relative_major_key, KeyMode mode) {
     const int degree_offset = jianpu_mode_degree_offset(mode);
     const int relative_major_tpc = key2_tpc(jianpu_valid_key(relative_major_key));
     const int relative_major_step = tpc2step(relative_major_tpc);
-    const int tonic_step = (relative_major_step + degree_offset) % ::mu::engraving::step_delta_octave;
+    const int tonic_step = (relative_major_step + degree_offset) % ::engrave::score::step_delta_octave;
     const int relative_major_pitch = (major_scale_semitones[relative_major_step] + int(tpc2alter(relative_major_tpc)) + 12) % 12;
     const int tonic_pitch = (relative_major_pitch + major_scale_semitones[degree_offset]) % 12;
     const int tonic_alteration = normalize_jianpu_alteration(tonic_pitch - major_scale_semitones[tonic_step]);
@@ -514,8 +514,8 @@ JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode) {
     tonic_tpc = clamp_enharmonic(tonic_tpc);
     const int tonic_step = tpc2step(tonic_tpc);
     const int note_step = tpc2step(tpc);
-    const int scale_degree = (note_step - tonic_step + ::mu::engraving::step_delta_octave) % ::mu::engraving::step_delta_octave;
-    const int jianpu_degree = (jianpu_mode_degree_offset(mode) + scale_degree) % ::mu::engraving::step_delta_octave;
+    const int scale_degree = (note_step - tonic_step + ::engrave::score::step_delta_octave) % ::engrave::score::step_delta_octave;
+    const int jianpu_degree = (jianpu_mode_degree_offset(mode) + scale_degree) % ::engrave::score::step_delta_octave;
 
     const int tonic_pitch = (major_scale_semitones[tonic_step] + int(tpc2alter(tonic_tpc)) + 12) % 12;
     const int expected_pitch = (tonic_pitch + jianpu_mode_intervals(mode)[scale_degree]) % 12;
@@ -535,13 +535,13 @@ int pitch2_jianpu_octave(int pitch, int tpc, int tonic_tpc, KeyMode mode) {
     tonic_tpc = clamp_enharmonic(tonic_tpc);
     tpc = clamp_enharmonic(tpc);
     // A sharp spelling of a low pitch (B sharp of pitch 0) belongs to the octave below.
-    const int note_octave = floor_div(clamp_pitch_octaved(pitch) - int(tpc2alter(tpc)), ::mu::engraving::pitch_delta_octave);
-    const int abs_step = note_octave * ::mu::engraving::step_delta_octave + tpc2step(tpc);
+    const int note_octave = floor_div(clamp_pitch_octaved(pitch) - int(tpc2alter(tpc)), ::engrave::score::pitch_delta_octave);
+    const int abs_step = note_octave * ::engrave::score::step_delta_octave + tpc2step(tpc);
     // Undotted digits start at the tonic's step in the C3 octave (pitch / 12 == 4).
-    const int tonic_abs_step = 4 * ::mu::engraving::step_delta_octave + tpc2step(tonic_tpc);
+    const int tonic_abs_step = 4 * ::engrave::score::step_delta_octave + tpc2step(tonic_tpc);
     const int degree_one_offset =
-        (::mu::engraving::step_delta_octave - jianpu_mode_degree_offset(mode)) % ::mu::engraving::step_delta_octave;
-    return floor_div(abs_step - tonic_abs_step - degree_one_offset, ::mu::engraving::step_delta_octave);
+        (::engrave::score::step_delta_octave - jianpu_mode_degree_offset(mode)) % ::engrave::score::step_delta_octave;
+    return floor_div(abs_step - tonic_abs_step - degree_one_offset, ::engrave::score::step_delta_octave);
 }
 
 int pitch2_jianpu_octave(int pitch, int tpc, Key key, KeyMode mode) {
@@ -568,8 +568,8 @@ JianpuKeyMapping jianpu_key_mapping(const KeySigEvent &ks) {
 
 loia::String jianpu_accidental_mark(const loia::String &acc_name) {
     loia::String mark = acc_name;
-    muse::text_ops::replace_in_place(mark, "b", "♭");
-    muse::text_ops::replace_in_place(mark, "#", "♯");
+    engrave::base::text_ops::replace_in_place(mark, "b", "♭");
+    engrave::base::text_ops::replace_in_place(mark, "#", "♯");
     return mark;
 }
 
@@ -579,7 +579,7 @@ loia::String jianpu_key_label(const KeySigEvent &ks) {
     const JianpuKeyMapping mapping = jianpu_key_mapping(ks);
     const int degree = jianpu_mode_degree_offset(mapping.mode) + 1;
     const loia::String tonic_name = jianpu_accidental_mark(tpc2name(mapping.tonic_tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO));
-    return muse::text_ops::arg("%1=%2", muse::text_ops::number(degree), tonic_name);
+    return engrave::base::text_ops::arg("%1=%2", engrave::base::text_ops::number(degree), tonic_name);
 }
 
 //---------------------------------------------------------
@@ -589,17 +589,17 @@ loia::String jianpu_key_label(const KeySigEvent &ks) {
 
 int abs_step2pitch_by_key(int step, Key key) {
     // sanitize input data
-    if (step < ::mu::engraving::min_step) {
-        step += ::mu::engraving::step_delta_octave;
+    if (step < ::engrave::score::min_step) {
+        step += ::engrave::score::step_delta_octave;
     }
-    if (step > ::mu::engraving::max_step) {
-        step -= ::mu::engraving::step_delta_octave;
+    if (step > ::engrave::score::max_step) {
+        step -= ::engrave::score::step_delta_octave;
     }
     key = clamp_key(key);
 
-    int octave = step / ::mu::engraving::step_delta_octave;
-    int delta_pitch = step2delta_pitch_by_key(step % ::mu::engraving::step_delta_octave, key);
-    return octave * ::mu::engraving::pitch_delta_octave + delta_pitch;
+    int octave = step / ::engrave::score::step_delta_octave;
+    int delta_pitch = step2delta_pitch_by_key(step % ::engrave::score::step_delta_octave, key);
+    return octave * ::engrave::score::pitch_delta_octave + delta_pitch;
 }
 
 //---------------------------------------------------------
@@ -612,7 +612,8 @@ int tpc2degree(int tpc, Key key) {
     static constexpr loia::StrView scales("CGDAEBFCGDAEBFC");
     const char scale = scales.get(static_cast<loia::usize>(int(key) + 7)).value_or('\0');
     const char step_name = tpc2step_name(tpc);
-    return static_cast<int>((names.find(step_name).value_or(muse::nidx) - names.find(scale).value_or(muse::nidx) + 28) % 7);
+    return static_cast<int>((names.find(step_name).value_or(engrave::base::nidx) - names.find(scale).value_or(engrave::base::nidx) + 28) %
+                            7);
 }
 
 //---------------------------------------------------------
@@ -628,7 +629,7 @@ int tpc_interval(int start_tpc, int interval, int alter) {
 
     //ensure that we don't have anything more than double sharp or double flat
     //(I know, breaking some convention, but it's the best we can do for now)
-    return clamp_enharmonic(start_tpc + intervals[(interval - 1) % 7] + alter * ::mu::engraving::tpc_delta_semitone);
+    return clamp_enharmonic(start_tpc + intervals[(interval - 1) % 7] + alter * ::engrave::score::tpc_delta_semitone);
 }
 
 //---------------------------------------------------------
@@ -718,12 +719,12 @@ int function2_tpc(const loia::String &s, Key key, loia::usize &idx) {
         acc_len = 3;
     }
 
-    if (acc_len >= s.size() || !muse::text_ops::is_unicode_digit(static_cast<unsigned char>(s[acc_len]))) {
+    if (acc_len >= s.size() || !engrave::base::text_ops::is_unicode_digit(static_cast<unsigned char>(s[acc_len]))) {
         idx = 0;
         return Tpc::TPC_INVALID;
     }
 
-    const int step = muse::text_ops::digit_value(static_cast<unsigned char>(s[acc_len]));
+    const int step = engrave::base::text_ops::digit_value(static_cast<unsigned char>(s[acc_len]));
     if (step <= 0) {
         idx = 0;
         return Tpc::TPC_INVALID;
@@ -754,16 +755,16 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
     if (s.empty()) {
         return Tpc::TPC_INVALID;
     }
-    const auto first = muse::text_ops::decode_at(s, 0);
-    note_case = muse::text_ops::is_lower_char(first.cp) ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
+    const auto first = engrave::base::text_ops::decode_at(s, 0);
+    note_case = engrave::base::text_ops::is_lower_char(first.cp) ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
     loia::usize acci;
     switch (note_spelling) {
         case NoteSpellingType::SOLFEGGIO:
         case NoteSpellingType::FRENCH:
             use_solfeggio = true;
-            if (muse::text_ops::starts_with_ignore_case(s, "sol")) {
+            if (engrave::base::text_ops::starts_with_ignore_case(s, "sol")) {
                 acci = 3;
-            } else if (muse::text_ops::starts_with_ignore_case(s, "ré")) {
+            } else if (engrave::base::text_ops::starts_with_ignore_case(s, "ré")) {
                 acci = loia::StrView("ré").size();
             } else {
                 acci = 2;
@@ -777,7 +778,7 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
     idx = acci;
     int alter = 0;
     loia::usize n = s.size();
-    loia::StrView acc = n > acci ? muse::text_ops::mid(s, acci) : loia::StrView();
+    loia::StrView acc = n > acci ? engrave::base::text_ops::mid(s, acci) : loia::StrView();
     if (!acc.empty()) {
         if (acc.starts_with("bb")) {
             alter = -2;
@@ -816,7 +817,7 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
     }
     int r;
     if (use_german) {
-        switch (muse::text_ops::to_ascii_char(muse::text_ops::to_lower_char(first.cp))) {
+        switch (engrave::base::text_ops::to_ascii_char(engrave::base::text_ops::to_lower_char(first.cp))) {
             case 'c': r = 0; break;
             case 'd': r = 1; break;
             case 'e': r = 2; break;
@@ -834,32 +835,32 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
             default: return Tpc::TPC_INVALID;
         }
     } else if (use_solfeggio) {
-        const auto second = muse::text_ops::decode_at(s, first.len);
+        const auto second = engrave::base::text_ops::decode_at(s, first.len);
         if (second.len == 0) {
             return Tpc::TPC_INVALID;
         }
-        if (muse::text_ops::is_upper_char(second.cp)) {
+        if (engrave::base::text_ops::is_upper_char(second.cp)) {
             note_case = NoteCaseType::UPPER;
         }
-        if (muse::text_ops::starts_with_ignore_case(s, "do")) {
+        if (engrave::base::text_ops::starts_with_ignore_case(s, "do")) {
             r = 0;
-        } else if (muse::text_ops::starts_with_ignore_case(s, "re") || muse::text_ops::starts_with_ignore_case(s, "ré")) {
+        } else if (engrave::base::text_ops::starts_with_ignore_case(s, "re") || engrave::base::text_ops::starts_with_ignore_case(s, "ré")) {
             r = 1;
-        } else if (muse::text_ops::starts_with_ignore_case(s, "mi")) {
+        } else if (engrave::base::text_ops::starts_with_ignore_case(s, "mi")) {
             r = 2;
-        } else if (muse::text_ops::starts_with_ignore_case(s, "fa")) {
+        } else if (engrave::base::text_ops::starts_with_ignore_case(s, "fa")) {
             r = 3;
-        } else if (muse::text_ops::starts_with_ignore_case(s, "so")) { // sol, but only check first 2 characters
+        } else if (engrave::base::text_ops::starts_with_ignore_case(s, "so")) { // sol, but only check first 2 characters
             r = 4;
-        } else if (muse::text_ops::starts_with_ignore_case(s, "la")) {
+        } else if (engrave::base::text_ops::starts_with_ignore_case(s, "la")) {
             r = 5;
-        } else if (muse::text_ops::starts_with_ignore_case(s, "si")) {
+        } else if (engrave::base::text_ops::starts_with_ignore_case(s, "si")) {
             r = 6;
         } else {
             return Tpc::TPC_INVALID;
         }
     } else {
-        switch (muse::text_ops::to_ascii_char(muse::text_ops::to_lower_char(first.cp))) {
+        switch (engrave::base::text_ops::to_ascii_char(engrave::base::text_ops::to_lower_char(first.cp))) {
             case 'c': r = 0; break;
             case 'd': r = 1; break;
             case 'e': r = 2; break;
@@ -876,22 +877,22 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
 
 int clamp_enharmonic(int tpc, bool use_double_sharps_flats) {
     while (tpc > (use_double_sharps_flats ? Tpc::TPC_MAX : Tpc::TPC_B_S)) {
-        tpc -= ::mu::engraving::tpc_delta_enharmonic;
+        tpc -= ::engrave::score::tpc_delta_enharmonic;
     }
     while (tpc < (use_double_sharps_flats ? Tpc::TPC_MIN : Tpc::TPC_F_B)) {
-        tpc += ::mu::engraving::tpc_delta_enharmonic;
+        tpc += ::engrave::score::tpc_delta_enharmonic;
     }
     return tpc;
 }
 
-int clamp_pitch(int pitch) { return loia::clamp(pitch, ::mu::engraving::min_pitch, ::mu::engraving::max_pitch); }
+int clamp_pitch(int pitch) { return loia::clamp(pitch, ::engrave::score::min_pitch, ::engrave::score::max_pitch); }
 
 int clamp_pitch_octaved(int pitch) {
-    while (pitch > ::mu::engraving::max_pitch) {
-        pitch -= ::mu::engraving::pitch_delta_octave;
+    while (pitch > ::engrave::score::max_pitch) {
+        pitch -= ::engrave::score::pitch_delta_octave;
     }
-    while (pitch < ::mu::engraving::min_pitch) {
-        pitch += ::mu::engraving::pitch_delta_octave;
+    while (pitch < ::engrave::score::min_pitch) {
+        pitch += ::engrave::score::pitch_delta_octave;
     }
     return pitch;
 }
@@ -915,7 +916,7 @@ Key clamp_key(Key key, PreferSharpFlat prefer) {
     return key;
 }
 
-int key2_tpc(Key key) { return (int) key + ::mu::engraving::key_to_tpc_offset; }
+int key2_tpc(Key key) { return (int) key + ::engrave::score::key_to_tpc_offset; }
 
-Key tpc2_key(int tpc) { return Key(tpc - ::mu::engraving::key_to_tpc_offset); }
-} // namespace mu::engraving
+Key tpc2_key(int tpc) { return Key(tpc - ::engrave::score::key_to_tpc_offset); }
+} // namespace engrave::score

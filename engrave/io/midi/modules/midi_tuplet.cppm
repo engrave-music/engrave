@@ -9,13 +9,13 @@ import :fraction;
 import :timeline;
 import :chord;
 
-namespace mu::iex::midi::MidiTuplet {
+namespace engrave::io::midi::MidiTuplet {
 struct TupletData {
     int voice;
     ReducedFraction on_time;
     ReducedFraction len;
     int tuplet_number;
-    loia::Vec<engraving::DurationElement *> elements;
+    loia::Vec<engrave::score::DurationElement *> elements;
 };
 
 struct TupletLimits {
@@ -83,7 +83,7 @@ MidiEventId find_tuplet_containing_time(int voice, const ReducedFraction &time, 
                                         bool strict_comparison);
 
 // Find tuplets and set bar indexes
-void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord> &chords, const engraving::TimeSigMap *sigmap,
+void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord> &chords, const engrave::score::TimeSigMap *sigmap,
                       const ReducedFraction &basic_quant);
 
 ReducedFraction find_on_time_between_chords(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant,
@@ -100,10 +100,10 @@ loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId
 
 void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 
-void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const ReducedFraction &len, engraving::DurationElement *el,
+void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const ReducedFraction &len, engrave::score::DurationElement *el,
                            MidiTimeline<TupletData> &tuplets);
 
-void create_tuplet_notes(engraving::Staff *staff, const MidiTimeline<TupletData> &tuplets);
+void create_tuplet_notes(engrave::score::Staff *staff, const MidiTimeline<TupletData> &tuplets);
 
 int tuplet_voice_limit();
 
@@ -134,9 +134,9 @@ bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords, const Mi
 bool is_tuplet_range_ok(const ReducedFraction &chord_on_time, const MidiChord &chord, const MidiTimeline<TupletData> &tuplets);
 bool are_tuplet_ranges_ok(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplets);
 bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets);
-bool have_tuplets_enough_elements(const engraving::Staff *staff);
+bool have_tuplets_enough_elements(const engrave::score::Staff *staff);
 bool have_overlapping_voices(const loia::Vec<MidiEventId> &non_tuplets, const loia::Vec<TupletInfo> &tuplets,
                              const loia::Vec<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                              const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 #endif
-} // namespace mu::iex::midi::MidiTuplet
+} // namespace engrave::io::midi::MidiTuplet

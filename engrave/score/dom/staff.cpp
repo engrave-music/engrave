@@ -35,8 +35,7 @@ import engrave.engraving.editing;
 
 // #define DEBUG_CLEFS
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 #ifdef DEBUG_CLEFS
 #define DUMP_CLEFS(s) dump_clefs(s)
@@ -44,7 +43,7 @@ using namespace mu::engraving;
 #define DUMP_CLEFS(s)
 #endif
 
-namespace mu::engraving {
+namespace engrave::score {
 Staff::Staff(Part *parent) : EngravingItem(ElementType::STAFF, parent) {
     color_ = configuration()->default_color();
     init_from_staff_type(0);
@@ -71,7 +70,7 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
         color_ = staff.color_;
         user_dist_ = staff.user_dist_;
         staff_type_list_.copy_from_for_checkpoint(staff.staff_type_list_);
-        for (loia::usize v = 0; v < ::mu::engraving::voices; ++v) {
+        for (loia::usize v = 0; v < ::engrave::score::voices; ++v) {
             channel_list_[v] = staff.channel_list_[v];
             playback_voice_[v] = staff.playback_voice_[v];
         }
@@ -102,7 +101,7 @@ void Staff::set_part(Part *p) {
     part_ = EngravingObject::dom_handle(p);
 }
 
-staff_idx_t Staff::idx() const { return muse::index_of(score()->staff_ids(), dom_handle<Staff>()); }
+staff_idx_t Staff::idx() const { return engrave::base::index_of(score()->staff_ids(), dom_handle<Staff>()); }
 
 Part *Staff::origin_part(const Fraction &tick) const {
     // Hides EngravingItem::originPart, whose track and tick are meaningless for a staff
@@ -130,7 +129,7 @@ Staff *Staff::find_linked_in_score_impl(const Score *score) const {
 }
 
 track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const track_idx_t original_track) const {
-    IF_ASSERT_FAILED(linked_staff && original_track != muse::nidx) { return muse::nidx; }
+    IF_ASSERT_FAILED(linked_staff && original_track != engrave::base::nidx) { return engrave::base::nidx; }
 
     Score *this_score = score();
     Score *linked_staff_score = linked_staff->score();
@@ -151,7 +150,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
     if (linked_staff->id() != id()) {
         Staff *corresponding_staff_in_this_score = linked_staff->find_linked_in_score(this_score);
         if (!corresponding_staff_in_this_score) {
-            return muse::nidx;
+            return engrave::base::nidx;
         }
         voice_idx_t original_voice = track2voice(original_track);
         ref_track = staff2track(corresponding_staff_in_this_score->idx(), original_voice);
@@ -166,51 +165,51 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
 
     if (this_score->is_master()) {
         const TracksMap &tracks_map = linked_staff_score->excerpt()->tracks_mapping();
-        loia::Vec<track_idx_t> linked_tracks = muse::values(tracks_map, ref_track);
+        loia::Vec<track_idx_t> linked_tracks = engrave::base::values(tracks_map, ref_track);
         for (track_idx_t track : linked_tracks) {
             if (track2staff(track) == linked_staff_idx) {
                 return track;
             }
         }
 
-        return muse::nidx;
+        return engrave::base::nidx;
     }
 
     const TracksMap &this_tracks_map = this_score->excerpt()->tracks_mapping();
-    track_idx_t linked_track_in_score = muse::nidx;
+    track_idx_t linked_track_in_score = engrave::base::nidx;
     for (auto pair : this_tracks_map) {
         track_idx_t track_in_score = pair.first;
-        loia::Vec<track_idx_t> tracks_in_part = muse::values(this_tracks_map, track_in_score);
+        loia::Vec<track_idx_t> tracks_in_part = engrave::base::values(this_tracks_map, track_in_score);
         for (track_idx_t track_in_part : tracks_in_part) {
             if (track_in_part == ref_track) {
                 linked_track_in_score = track_in_score;
                 break;
             }
         }
-        if (linked_track_in_score != muse::nidx) {
+        if (linked_track_in_score != engrave::base::nidx) {
             break;
         }
     }
 
-    if (linked_staff_score->is_master() || linked_track_in_score == muse::nidx) {
+    if (linked_staff_score->is_master() || linked_track_in_score == engrave::base::nidx) {
         return linked_track_in_score;
     }
 
     const TracksMap &linked_tracks_map = linked_staff_score->excerpt()->tracks_mapping();
-    loia::Vec<track_idx_t> linked_tracks = muse::values(linked_tracks_map, linked_track_in_score);
+    loia::Vec<track_idx_t> linked_tracks = engrave::base::values(linked_tracks_map, linked_track_in_score);
     for (track_idx_t track : linked_tracks) {
         if (track2staff(track) == linked_staff_idx) {
             return track;
         }
     }
 
-    return muse::nidx;
+    return engrave::base::nidx;
 }
 
 bool Staff::track_has_links_in_voice_zero(track_idx_t track) {
     for (Staff *linked_staff : staff_list()) {
         track_idx_t linked_track = get_linked_track_in_staff(linked_staff, track);
-        if (linked_track != muse::nidx && track2voice(linked_track) == 0) {
+        if (linked_track != engrave::base::nidx && track2voice(linked_track) == 0) {
             return true;
         }
     }
@@ -236,7 +235,9 @@ bool Staff::should_show_measure_numbers() const {
 
 bool Staff::is_last_of_score() const { return score()->staves().empty() ? false : score()->staves().back() == this; }
 
-bool Staff::is_system_object_staff() const { return score() && muse::contains(score()->system_object_staff_ids(), dom_handle<Staff>()); }
+bool Staff::is_system_object_staff() const {
+    return score() && engrave::base::contains(score()->system_object_staff_ids(), dom_handle<Staff>());
+}
 
 bool Staff::has_system_objects_below_bottom_staff() const {
     return is_system_object_staff() && is_last_of_score() && style().style_b(Sid::SYSTEM_OBJECTS_BELOW_BOTTOM_STAFF);
@@ -261,7 +262,7 @@ void Staff::set_playback_voice(int voice, bool val) { playback_voice_[voice] = v
 const loia::Array<bool, voices> &Staff::visibility_voices() const { return visibility_voices_; }
 
 bool Staff::is_voice_visible(voice_idx_t voice) const {
-    if (voice >= ::mu::engraving::voices) {
+    if (voice >= ::engrave::score::voices) {
         return false;
     }
 
@@ -269,7 +270,7 @@ bool Staff::is_voice_visible(voice_idx_t voice) const {
 }
 
 void Staff::set_voice_visible(voice_idx_t voice, bool visible) {
-    if (voice >= ::mu::engraving::voices) {
+    if (voice >= ::engrave::score::voices) {
         return;
     }
 
@@ -294,17 +295,17 @@ void Staff::update_visibility_voices(const Staff *master_staff, const TracksMap 
         return;
     }
 
-    loia::Array<bool, ::mu::engraving::voices> voices{false, false, false, false};
+    loia::Array<bool, ::engrave::score::voices> voices{false, false, false, false};
 
     staff_idx_t master_staff_idx = master_staff->idx();
     staff_idx_t staff_idx = idx();
 
     voice_idx_t voice_index = 0;
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; voice++) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; voice++) {
         loia::Vec<track_idx_t> master_staff_tracks =
-            muse::values(tracks, master_staff_idx * ::mu::engraving::voices + voice % ::mu::engraving::voices);
+            engrave::base::values(tracks, master_staff_idx * ::engrave::score::voices + voice % ::engrave::score::voices);
         bool is_voice_visible =
-            muse::contains(master_staff_tracks, staff_idx * ::mu::engraving::voices + voice_index % ::mu::engraving::voices);
+            engrave::base::contains(master_staff_tracks, staff_idx * ::engrave::score::voices + voice_index % ::engrave::score::voices);
         if (is_voice_visible) {
             voices[voice] = true;
             voice_index++;
@@ -659,7 +660,7 @@ SwingParameters Staff::swing(const Fraction &tick) const {
         return sp;
     }
 
-    auto it = muse::find_less_or_equal(swing_map_, tick.ticks());
+    auto it = engrave::base::find_less_or_equal(swing_map_, tick.ticks());
     return it == swing_map_.cend() ? sp : it->second;
 }
 
@@ -669,7 +670,7 @@ const CapoParams &Staff::capo(const Fraction &tick) const {
         return dummy;
     }
 
-    auto it = muse::find_less_or_equal(capo_map_, tick.ticks());
+    auto it = engrave::base::find_less_or_equal(capo_map_, tick.ticks());
     return it == capo_map_.cend() ? dummy : it->second;
 }
 
@@ -724,7 +725,7 @@ void Staff::insert_capo_params(const Fraction &tick, const CapoParams &params, b
     }
 }
 
-void Staff::remove_capo_params(const mu::engraving::Fraction &tick) {
+void Staff::remove_capo_params(const engrave::score::Fraction &tick) {
     const int start_tick = tick.ticks();
 
     const auto it = capo_map_.find(start_tick);
@@ -771,7 +772,7 @@ int Staff::channel(const Fraction &tick, voice_idx_t voice) const {
         return 0;
     }
 
-    auto it = muse::find_less_or_equal(map, tick.ticks());
+    auto it = engrave::base::find_less_or_equal(map, tick.ticks());
     return it == map.cend() ? 0 : it->second;
 }
 
@@ -888,17 +889,17 @@ void Staff::remove_staff_type(const Fraction &tick) {
 
 void Staff::init(const InstrumentTemplate *t, const StaffType *staff_type, staff_idx_t template_staff_idx) {
     // Initialises a staff from an InstrumentTemplate and StaffType. The staff MUST be added to the score already.
-    LOIA_DEBUG_ASSERT(idx() != muse::nidx);
+    LOIA_DEBUG_ASSERT(idx() != engrave::base::nidx);
     // set staff-type-independent parameters
     const StaffType *pst = staff_type ? staff_type : t->staff_type_preset;
     if (!pst) {
         pst = StaffType::get_default_preset(t->staff_group);
     }
 
-    const staff_idx_t staff_idx = idx() != muse::nidx ? idx() : score()->nstaves();
+    const staff_idx_t staff_idx = idx() != engrave::base::nidx ? idx() : score()->nstaves();
 
     StaffType *stt = set_staff_type(Fraction(0, 1), *pst);
-    if (template_staff_idx >= ::mu::engraving::max_staves) {
+    if (template_staff_idx >= ::engrave::score::max_staves) {
         stt->set_small(false);
     } else {
         stt->set_small(t->small_staff[template_staff_idx]);
@@ -1010,7 +1011,7 @@ int Staff::pitch_offset(const Fraction &tick) const {
         return 0;
     }
 
-    const auto it = muse::find_less_or_equal(pitch_offset_map_, tick.ticks());
+    const auto it = engrave::base::find_less_or_equal(pitch_offset_map_, tick.ticks());
     return it == pitch_offset_map_.cend() ? 0 : it->second;
 }
 
@@ -1046,7 +1047,7 @@ void Staff::insert_time(const Fraction &tick, const Fraction &len) {
         m = m->prev_measure();
         Segment *s = m->find_segment(SegmentType::CLEF, tick);
         if (s) {
-            track_idx_t track = idx() * ::mu::engraving::voices;
+            track_idx_t track = idx() * ::engrave::score::voices;
             clef = to_clef(s->element(track));
         }
     }
@@ -1102,7 +1103,7 @@ Staff *Staff::primary_staff() const {
     return nullptr;
 }
 
-staff_idx_t Staff::rstaff() const { return muse::index_of(part()->staff_ids(), dom_handle<Staff>()); }
+staff_idx_t Staff::rstaff() const { return engrave::base::index_of(part()->staff_ids(), dom_handle<Staff>()); }
 
 bool Staff::is_top() const {
     const Part *p = part();
@@ -1168,7 +1169,7 @@ bool Staff::set_property_impl(Pid id, const PropertyValue &v) {
         case Pid::STAFF_BARLINE_SPAN: {
             set_bar_line_span(v.to_bool());
             // update non-generated barlines
-            track_idx_t track = idx() * ::mu::engraving::voices;
+            track_idx_t track = idx() * ::engrave::score::voices;
             loia::Vec<EngravingItem *> bl_list;
             for (Measure *m = score()->first_measure(); m; m = m->next_measure()) {
                 Segment *s = m->get_segment_r(SegmentType::END_BAR_LINE, m->ticks());
@@ -1241,8 +1242,8 @@ void Staff::set_local_spatium(double old_val, double new_val, Fraction tick) {
     const Fraction etick = (int_end_tick == -1) ? score()->last_measure()->end_tick() : Fraction::from_ticks(int_end_tick);
 
     staff_idx_t staff_idx = idx();
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    track_idx_t end_track = start_track + ::engrave::score::voices;
     for (Segment *s = score()->tick2right_segment(tick); s && s->tick() < etick; s = s->next1()) {
         for (EngravingItem *e : s->annotations()) {
             if (e->track() >= start_track && e->track() < end_track) {
@@ -1296,7 +1297,7 @@ double Staff::line_distance(const Fraction &tick) const { return staff_type(tick
 bool Staff::is_lines_invisible(const Fraction &tick) const { return staff_type(tick)->invisible(); }
 
 void Staff::set_is_lines_invisible(const Fraction &tick, bool val) { staff_type(tick)->set_invisible(val); }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 ClefType Staff::rendered_clef(const Fraction &tick) const {
     const auto clefs = rendered_clef_type(tick);

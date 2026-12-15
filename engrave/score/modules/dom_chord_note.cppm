@@ -44,7 +44,7 @@ import :object;
 import :item_bases;
 import :measure;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // NOTE: keep this in sync with accList array in accidentals.cpp
 enum class AccidentalType : unsigned char {
@@ -345,16 +345,16 @@ inline const Accidental *to_accidental(const EngravingObject *e) {
 }
 
 extern AccidentalVal sym2accidental_val(SymId id);
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct ParenthesisData {
-    muse::draw::PainterPath path;
+    engrave::base::draw::PainterPath path;
     Shape shape;
     PointF pos;
     PointF offset;
     Color color;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     int z = 0;
     DirectionH direction = DirectionH::LEFT;
     double start_y = 0.0;
@@ -405,11 +405,11 @@ public:
     Color cur_color_impl() const;
 
     struct LayoutData : public EngravingItem::LayoutData {
-        ld_field<muse::draw::PainterPath> path = "[Parenthesis] path";
+        ld_field<engrave::base::draw::PainterPath> path = "[Parenthesis] path";
         ld_field<double> start_y = {"[Parenthesis] startY", 0.0};
         ld_field<double> height = {"[Parenthesis] height", 0.0};
         ld_field<double> mid_point_thickness = {"[Parenthesis] midPointThickness", 0.0};
-        ld_field<double> end_point_thickness = {"[Parenthesis] endPointThickness", ::mu::engraving::Parenthesis::parenthesis_end_width};
+        ld_field<double> end_point_thickness = {"[Parenthesis] endPointThickness", ::engrave::score::Parenthesis::parenthesis_end_width};
         ld_field<double> shoulder_width = {"[Parenthesis] endPointThickness", 0.0};
         ld_field<double> intrinsic_mag = {"[Parenthesis] intrinsicMag", 1.0}; // Mag separate from staff scale
         ld_field<SymId> sym_id = {"[Parenthesis] symId", SymId::NO_SYM};
@@ -431,9 +431,9 @@ inline const Parenthesis *to_parenthesis(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_parenthesis());
     return static_cast<const Parenthesis *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ Arpeggio
@@ -535,9 +535,9 @@ inline const Arpeggio *to_arpeggio(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
     return static_cast<const Arpeggio *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct ChordBracket final : Arpeggio {
 private:
     DECLARE_CLASSOF(ElementType::CHORD_BRACKET)
@@ -576,9 +576,9 @@ inline const ChordBracket *to_chord_bracket(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_chord_bracket());
     return static_cast<const ChordBracket *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ ChordLine
@@ -679,7 +679,7 @@ public:
     void restore_appearance(const AppearanceState &);
 
     struct LayoutData : public EngravingItem::LayoutData {
-        muse::draw::PainterPath path;
+        engrave::base::draw::PainterPath path;
     };
     DECLARE_LAYOUTDATA_METHODS(ChordLine)
 
@@ -719,14 +719,14 @@ inline const ChordLine *to_chord_line(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_chord_line());
     return static_cast<const ChordLine *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 /**
  \file
  Definition of classes Chord, HelpLine and NoteList.
 */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class NoteType : unsigned char {
     ///.\{
@@ -892,7 +892,7 @@ struct ChordLedgerLineData {
     double len = 0.0;
     double line_width = 0.0;
     Color color;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     bool vertical = false;
     bool visible = true;
 };
@@ -907,7 +907,7 @@ struct ChordStemData {
     RectF bbox;
     Color color;
     int z = 2700;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     bool visible = true;
     bool autoplace = true;
 
@@ -930,7 +930,7 @@ struct ChordStemSlashData {
     RectF bbox;
     Color color;
     int z = 2200;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     bool visible = true;
     bool autoplace = true;
 
@@ -950,7 +950,7 @@ struct ChordHookData {
     RectF bbox;
     Color color;
     int z = 2800;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     bool visible = true;
     bool autoplace = true;
 
@@ -1307,7 +1307,7 @@ public:
     bool all_notes_tied_to_next() const;
     bool all_elements_invisible() const;
 
-    using ParenthesisData = ::mu::engraving::ParenthesisData;
+    using ParenthesisData = ::engrave::score::ParenthesisData;
 
     struct ParenthesisGroup {
         NoteParenthesisInfo info;
@@ -1394,9 +1394,9 @@ inline const Chord *to_chord(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_chord());
     return static_cast<const Chord *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class AccidentalType : unsigned char;
 enum class NoteType : unsigned char;
 
@@ -1751,7 +1751,7 @@ public:
         RectF bbox;
         double radius = 0.0;
         double len = 0.0;
-        track_idx_t track = muse::nidx;
+        track_idx_t track = engrave::base::nidx;
         bool above = false;
         bool visible = true;
     };
@@ -1958,9 +1958,9 @@ private:
     int off_time_type_ = 0; // compatibility only 1 - user(absolute), 2 - offset (%)
     int on_time_type_ = 0;  // compatibility only 1 - user, 2 - offset
 
-    int subchannel_ = 0;                       // articulation
-    int line_ = ::mu::engraving::invalid_line; // y-Position; 0 - top line.
-    int fret_ = -1;                            // for tablature view
+    int subchannel_ = 0;                        // articulation
+    int line_ = ::engrave::score::invalid_line; // y-Position; 0 - top line.
+    int fret_ = -1;                             // for tablature view
     float harmonic_fret_ = -1.0;
     int harmonic_pitch_offset_ = 0;
     DisplayFretOption display_fret_ = DisplayFretOption::NO_HARMONIC;
@@ -1999,9 +1999,9 @@ inline const Note *to_note(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_note());
     return static_cast<const Note *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //    @@ DeadSlapped
 ///     This class implements a dead slapped element.
@@ -2016,8 +2016,8 @@ public:
     inline ~DeadSlapped() {}
 
     struct LayoutData : public EngravingItem::LayoutData {
-        muse::draw::PainterPath path1;
-        muse::draw::PainterPath path2;
+        engrave::base::draw::PainterPath path1;
+        engrave::base::draw::PainterPath path2;
     };
     DECLARE_LAYOUTDATA_METHODS(DeadSlapped)
 
@@ -2037,4 +2037,4 @@ inline const DeadSlapped *to_dead_slapped(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_dead_slapped());
     return static_cast<const DeadSlapped *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

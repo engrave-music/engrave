@@ -47,8 +47,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static const ElementStyle tempo_style = ElementStyle::of(
     StyledProperty{Sid::TEMPO_CHANGE_SYSTEM_FLAG, Pid::SYSTEM_FLAG}, StyledProperty{Sid::TEMPO_CHANGE_PLACEMENT, Pid::PLACEMENT},
@@ -130,7 +129,7 @@ double GradualTempoChange::tempo_change_factor() const {
         return tempo_change_factor_.value();
     }
 
-    return muse::value(::default_factors_map, tempo_change_type_, 1.0);
+    return engrave::base::value(::default_factors_map, tempo_change_type_, 1.0);
 }
 
 PropertyValue GradualTempoChange::get_property_impl(Pid id) const {
@@ -187,7 +186,7 @@ PropertyValue GradualTempoChange::property_default_impl(Pid property_id) const {
 
         case Pid::TEMPO_CHANGE_TYPE: return GradualTempoChangeType::UNDEFINED;
         case Pid::TEMPO_EASING_METHOD: return ChangeMethod::NORMAL;
-        case Pid::TEMPO_CHANGE_FACTOR: return muse::value(::default_factors_map, tempo_change_type_, 1.0);
+        case Pid::TEMPO_CHANGE_FACTOR: return engrave::base::value(::default_factors_map, tempo_change_type_, 1.0);
 
         case Pid::SNAP_AFTER: return true;
 
@@ -236,8 +235,8 @@ bool GradualTempoChange::adjust_for_rehearsal_mark(bool start) const {
     RectF rehearsal_mark_bbox = rehearsal_mark ? rehearsal_mark->ldata()->bbox().translated(rehearsal_mark->pos()) : RectF();
 
     const bool same_side = place_above() == rehearsal_mark->place_above();
-    const bool collision = muse::real_is_equal_or_more(rehearsal_mark_bbox.bottom(), tempo_change_pos) &&
-                           muse::real_is_equal_or_less(rehearsal_mark_bbox.top(), tempo_change_pos);
+    const bool collision = engrave::base::real_is_equal_or_more(rehearsal_mark_bbox.bottom(), tempo_change_pos) &&
+                           engrave::base::real_is_equal_or_less(rehearsal_mark_bbox.top(), tempo_change_pos);
 
     return same_side && collision;
 }

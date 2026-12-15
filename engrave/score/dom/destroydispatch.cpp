@@ -10,7 +10,7 @@ import engrave.engraving.types;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct DestroyDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -268,4 +268,4 @@ void DestroyDispatch::destroy(EngravingObject *o) noexcept {
     Impl::table[static_cast<unsigned char>(o->type())](o);
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

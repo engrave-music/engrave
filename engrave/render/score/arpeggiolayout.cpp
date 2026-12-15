@@ -32,8 +32,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 //   layoutArpeggio2
 //    called after layout of page
@@ -158,14 +158,14 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
             // Arpeggio doesn't end on this staff, so extend downwards
             cur_arp_shape.add_b_box(RectF(cur_arp_shape.bbox().bottom_left().x(), cur_arp_shape.bbox().bottom_left().y(),
                                           cur_arp_shape.bbox().width(),
-                                          ::mu::engraving::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length));
+                                          ::engrave::score::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length));
         } else if (staff_idx == end_chord->v_staff_idx() && item->cross_staff()) {
             // Arpeggio doesn't start on this staff so move to last note and extend upwards
             cur_arp_shape.translate(PointF(0.0, end_chord->down_note()->page_pos().y() - item->page_pos().y()));
             cur_arp_shape.add_b_box(
                 RectF(cur_arp_shape.bbox().top_left().x(),
-                      cur_arp_shape.bbox().top_left().y() - ::mu::engraving::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length,
-                      cur_arp_shape.bbox().width(), ::mu::engraving::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length));
+                      cur_arp_shape.bbox().top_left().y() - ::engrave::score::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length,
+                      cur_arp_shape.bbox().width(), ::engrave::score::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length));
         }
 
         ChordLayout::fill_shape(chord, chord->mutldata(), ctx.conf());
@@ -196,12 +196,12 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
         double chord_x = chord_shape.left();
         double diff = chord_x - arp_x;
 
-        if (!muse::real_is_null(diff)) {
+        if (!engrave::base::real_is_null(diff)) {
             double inset = inset_distance(item, ctx, item->mag(), chord);
             largest_overlap = loia::min(largest_overlap, diff + inset);
         }
     }
-    if (!muse::real_is_null(largest_overlap)) {
+    if (!engrave::base::real_is_null(largest_overlap)) {
         item->mutldata()->move_x(largest_overlap);
     }
 }
@@ -250,9 +250,9 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
     bool arp_end_stave = chord->v_staff_idx() == end_chord->v_staff_idx();
 
     double arpeggio_top = arp_start_stave ? inset_top(item, item->chord()) * input_mag :
-                                            -::mu::engraving::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length;
+                                            -::engrave::score::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length;
     double arpeggio_bottom = arp_end_stave ? inset_bottom(item, end_chord) * input_mag :
-                                             ::mu::engraving::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length;
+                                             ::engrave::score::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length;
 
     ArpeggioType type = item->arpeggio_type();
     bool has_top_arrow = type == ArpeggioType::UP || type == ArpeggioType::UP_STRAIGHT || type == ArpeggioType::BRACKET;

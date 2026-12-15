@@ -5,9 +5,9 @@ import :types;
 import loia;
 import muse.global;
 
-namespace muse::audio::encode {
+namespace engrave::base::audio::encode {
 struct WavEncoder {
-    WavEncoder(const SoundTrackFormat &, io::IODevice &);
+    WavEncoder(const SoundTrackFormat &, engrave::base::io::IODevice &);
     WavEncoder(const WavEncoder &) = delete;
     WavEncoder &operator=(const WavEncoder &) = delete;
 
@@ -20,18 +20,18 @@ private:
     bool write_placeholder_header();
     bool patch_header_sizes();
 
-    muse::io::IODevice *dst_device_ = nullptr;
+    engrave::base::io::IODevice *dst_device_ = nullptr;
     bool header_written_ = false;
     loia::usize pcm_start_pos_ = 0;
     loia::Vec<loia::u8> pcm_;
 };
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode
 
-namespace muse::audio::encode {
+namespace engrave::base::audio::encode {
 struct FlacHandler;
 
 struct FlacEncoder {
-    FlacEncoder(const SoundTrackFormat &, io::IODevice &);
+    FlacEncoder(const SoundTrackFormat &, engrave::base::io::IODevice &);
     FlacEncoder(const FlacEncoder &) = delete;
     FlacEncoder &operator=(const FlacEncoder &) = delete;
 
@@ -45,13 +45,13 @@ private:
     SoundTrackFormat format_;
     loia::Box<FlacHandler> flac_;
 };
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode
 
 struct LameHandler;
 
-namespace muse::audio::encode {
+namespace engrave::base::audio::encode {
 struct Mp3Encoder {
-    Mp3Encoder(const SoundTrackFormat &, io::IODevice &);
+    Mp3Encoder(const SoundTrackFormat &, engrave::base::io::IODevice &);
     Mp3Encoder(const Mp3Encoder &) = delete;
     Mp3Encoder &operator=(const Mp3Encoder &) = delete;
 
@@ -65,17 +65,17 @@ private:
     SoundTrackFormat format_;
     loia::Vec<loia::u8> output_buffer_;
     loia::Box<LameHandler> handler_;
-    io::IODevice *dst_device_ = nullptr;
+    engrave::base::io::IODevice *dst_device_ = nullptr;
 };
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode
 
 extern "C" {
 struct OggOpusEnc;
 }
 
-namespace muse::audio::encode {
+namespace engrave::base::audio::encode {
 struct OggEncoder {
-    OggEncoder(const SoundTrackFormat &, io::IODevice &);
+    OggEncoder(const SoundTrackFormat &, engrave::base::io::IODevice &);
     OggEncoder(const OggEncoder &) = delete;
     OggEncoder &operator=(const OggEncoder &) = delete;
 
@@ -88,6 +88,6 @@ struct OggEncoder {
 private:
     SoundTrackFormat format_;
     OggOpusEnc *opus_encoder_ = nullptr;
-    io::IODevice *dst_device_ = nullptr;
+    engrave::base::io::IODevice *dst_device_ = nullptr;
 };
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode

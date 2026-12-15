@@ -842,6 +842,7 @@ SRC_IMPORTS = {
         "midi/internal/midiexport/exportmidi.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.playback",
+            "engrave.engraving.types",
             "engrave.iex.midi",
             "loia",
             "muse.global",
@@ -851,6 +852,7 @@ SRC_IMPORTS = {
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.engraving.rw",
+            "engrave.engraving.types",
             "engrave.iex.midi",
             "engrave.iex.midi:meter_quant",
             "engrave.iex.midi:operations",
@@ -878,6 +880,7 @@ SRC_IMPORTS = {
         ],
         "midi/internal/midiimport/importmidi_chordname.cpp": [
             "engrave.engraving.dom",
+            "engrave.engraving.types",
             "engrave.iex.midi",
             "engrave.iex.midi:meter_quant",
             "engrave.iex.midi:operations",
@@ -941,6 +944,7 @@ SRC_IMPORTS = {
         ],
         "midi/internal/midiimport/importmidi_lyrics.cpp": [
             "engrave.engraving.dom",
+            "engrave.engraving.types",
             "engrave.iex.midi",
             "engrave.iex.midi:meter_quant",
             "engrave.iex.midi:operations",
@@ -1055,6 +1059,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "midi/internal/midishared/midifile.cpp": [
+            "engrave.engraving.types",
             "engrave.iex.midi",
             "loia",
             "muse.global",

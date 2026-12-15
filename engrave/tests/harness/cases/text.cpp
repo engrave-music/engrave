@@ -7,38 +7,38 @@ import engrave.test_core;
 
 namespace engrave::harness { namespace {
 
-using mu::engraving::Articulation;
-using mu::engraving::Chord;
-using mu::engraving::DynamicType;
-using mu::engraving::ElementType;
-using mu::engraving::EngravingItem;
-using mu::engraving::EngravingObject;
-using mu::engraving::Lyrics;
-using mu::engraving::Segment;
+using engrave::score::Articulation;
+using engrave::score::Chord;
+using engrave::score::DynamicType;
+using engrave::score::ElementType;
+using engrave::score::EngravingItem;
+using engrave::score::EngravingObject;
+using engrave::score::Lyrics;
+using engrave::score::Segment;
 
 using Expect = loia::UniqueFn<loia::String(Document &, const SegmentAddress &) const>;
 
-mu::engraving::track_idx_t track_of(const SegmentAddress &address) { return mu::engraving::staff2track(address.staff, address.voice); }
+engrave::score::track_idx_t track_of(const SegmentAddress &address) { return engrave::score::staff2track(address.staff, address.voice); }
 
-EngravingItem *find_text(Segment &segment, ElementType type, loia::StrView text, mu::engraving::track_idx_t track) {
+EngravingItem *find_text(Segment &segment, ElementType type, loia::StrView text, engrave::score::track_idx_t track) {
     for (EngravingItem *item : segment.find_annotations(type, track, track))
-        if (item->is_text_base() && mu::engraving::to_text_base(item)->plain_text() == text) return item;
+        if (item->is_text_base() && engrave::score::to_text_base(item)->plain_text() == text) return item;
     return nullptr;
 }
 
 loia::String expect_text(Document &document, const SegmentAddress &at, ElementType type, loia::StrView text) {
     EngravingItem *item = find_text(segment_of(document, at), type, text, track_of(at));
-    if (!item) return loia::format("the segment holds no {} with the new text", mu::engraving::TConv::to_xml(type));
+    if (!item) return loia::format("the segment holds no {} with the new text", engrave::score::TConv::to_xml(type));
     return item->eid().is_valid() ? loia::String{} : "the new text has no id";
 }
 
 loia::String expect_text_in_every_score(Document &document, const SegmentAddress &at, ElementType type, loia::StrView text) {
     if (const loia::String problem = expect_text(document, at, type, text); !problem.empty()) return problem;
     const EngravingItem *item = find_text(segment_of(document, at), type, text, track_of(at));
-    for (const mu::engraving::Excerpt *excerpt : master_of(document).excerpts()) {
+    for (const engrave::score::Excerpt *excerpt : master_of(document).excerpts()) {
         const EngravingItem *copy = item->find_linked_in_score(excerpt->excerpt_score());
         if (!copy || !copy->eid().is_valid()) return "an excerpt has no copy of the new text or it has no id";
-        if (mu::engraving::to_text_base(copy)->plain_text() != text) return "a copy in an excerpt has another text";
+        if (engrave::score::to_text_base(copy)->plain_text() != text) return "a copy in an excerpt has another text";
     }
     return {};
 }
@@ -46,7 +46,7 @@ loia::String expect_text_in_every_score(Document &document, const SegmentAddress
 loia::String expect_lyrics(Document &document, const SegmentAddress &at, loia::StrView text, int verse) {
     EngravingItem *item = segment_of(document, at).element(track_of(at));
     if (!item || !item->is_chord()) return "the address no longer holds a chord";
-    for (const Lyrics *lyrics : mu::engraving::to_chord(item)->lyrics()) {
+    for (const Lyrics *lyrics : engrave::score::to_chord(item)->lyrics()) {
         if (lyrics->plain_text() != text) continue;
         if (!lyrics->eid().is_valid()) return "the new lyrics have no id";
         if (lyrics->track() != track_of(at)) return "the lyrics are on another track";
@@ -58,9 +58,9 @@ loia::String expect_lyrics(Document &document, const SegmentAddress &at, loia::S
 loia::String expect_articulation(Document &document, const ElementId &chord_id, loia::StrView symbol) {
     const EngravingObject &anchor = element(document, chord_id);
     if (!anchor.is_chord()) return "the anchor is no longer a chord";
-    const Chord &chord = *mu::engraving::to_chord(&anchor);
+    const Chord &chord = *engrave::score::to_chord(&anchor);
     for (const Articulation *articulation : chord.articulations()) {
-        if (mu::engraving::SymNames::name_for_sym_id(articulation->sym_id()) != symbol) continue;
+        if (engrave::score::SymNames::name_for_sym_id(articulation->sym_id()) != symbol) continue;
         if (!articulation->eid().is_valid()) return "the new articulation has no id";
         return articulation->track() == chord.track() ? loia::String{} : "the articulation is on another track";
     }
@@ -69,7 +69,7 @@ loia::String expect_articulation(Document &document, const ElementId &chord_id, 
 
 loia::String expect_fermata(Document &document, const SegmentAddress &at, loia::StrView symbol) {
     for (EngravingItem *item : segment_of(document, at).find_annotations(ElementType::FERMATA, track_of(at), track_of(at))) {
-        if (item->is_fermata() && mu::engraving::SymNames::name_for_sym_id(mu::engraving::to_fermata(item)->sym_id()) == symbol)
+        if (item->is_fermata() && engrave::score::SymNames::name_for_sym_id(engrave::score::to_fermata(item)->sym_id()) == symbol)
             return item->eid().is_valid() ? loia::String{} : "the new fermata has no id";
     }
     return loia::format("the segment has no '{}' fermata", symbol);
@@ -77,7 +77,7 @@ loia::String expect_fermata(Document &document, const SegmentAddress &at, loia::
 
 loia::String expect_tempo_text(Document &document, const SegmentAddress &at, loia::StrView text, double bpm) {
     for (EngravingItem *item : segment_of(document, at).find_annotations(ElementType::TEMPO_TEXT, track_of(at), track_of(at))) {
-        const auto &tempo = *mu::engraving::to_tempo_text(item);
+        const auto &tempo = *engrave::score::to_tempo_text(item);
         if (tempo.xml_text() != text) continue;
         if (!item->eid().is_valid()) return "the new tempo text has no id";
         const double derived = tempo.tempo_bpm();
@@ -88,8 +88,8 @@ loia::String expect_tempo_text(Document &document, const SegmentAddress &at, loi
 
 loia::String expect_dynamic(Document &document, const SegmentAddress &at, DynamicType type, loia::StrView text) {
     for (EngravingItem *item : segment_of(document, at).find_annotations(ElementType::DYNAMIC, track_of(at), track_of(at))) {
-        if (!item->is_dynamic() || mu::engraving::to_dynamic(item)->dynamic_type() != type) continue;
-        if (mu::engraving::to_dynamic(item)->xml_text() != text) return "the dynamic has another text";
+        if (!item->is_dynamic() || engrave::score::to_dynamic(item)->dynamic_type() != type) continue;
+        if (engrave::score::to_dynamic(item)->xml_text() != text) return "the dynamic has another text";
         return item->eid().is_valid() ? loia::String{} : "the new dynamic has no id";
     }
     return "the segment has no dynamic of the given type";

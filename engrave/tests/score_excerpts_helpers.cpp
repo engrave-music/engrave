@@ -8,12 +8,12 @@ module engrave.test_score;
 import loia;
 import engrave.engraving.dom;
 
-namespace music {
+namespace engrave::runtime {
 namespace {
-using mu::engraving::Excerpt;
-using mu::engraving::MasterScore;
-using mu::engraving::Part;
-using mu::engraving::Score;
+using engrave::score::Excerpt;
+using engrave::score::MasterScore;
+using engrave::score::Part;
+using engrave::score::Score;
 } // namespace
 
 engrave::Result<bool> generate_score_excerpts(MasterScore *score) {
@@ -98,4 +98,4 @@ engrave::Result<loia::Vec<ExcerptInfo>> list_score_excerpts(MasterScore *score) 
     }
     return result;
 }
-} // namespace music
+} // namespace engrave::runtime

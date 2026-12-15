@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void EditVisibility::change_chord_child_visible(Chord *chord, AuthoredChildKey key, bool visible) {
     const auto *entry = chord->authored_overrides.find(key, Pid::VISIBLE);

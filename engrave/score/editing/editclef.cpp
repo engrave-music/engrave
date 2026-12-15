@@ -31,11 +31,11 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 // compute line position of noteheads after clef change
 static void update_note_lines(Segment *segment, track_idx_t track) {
-    Staff *staff = segment->score()->staff(track / ::mu::engraving::voices);
+    Staff *staff = segment->score()->staff(track / ::engrave::score::voices);
     if (staff->is_drum_staff(segment->tick()) || staff->is_tab_staff(segment->tick())) {
         return;
     }
@@ -46,7 +46,7 @@ static void update_note_lines(Segment *segment, track_idx_t track) {
         if (!s->is_chord_rest_type()) {
             continue;
         }
-        for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
+        for (track_idx_t t = track; t < track + ::engrave::score::voices; ++t) {
             EngravingItem *e = s->element(t);
             if (e && e->is_chord()) {
                 Chord *chord = to_chord(e);
@@ -65,7 +65,7 @@ static void update_note_lines(Segment *segment, track_idx_t track) {
     }
 }
 
-void mu::engraving::apply_change_clef_type(Clef *clef, ClefType concert_clef, ClefType transposing_clef) {
+void engrave::score::apply_change_clef_type(Clef *clef, ClefType concert_clef, ClefType transposing_clef) {
 
     note_change(clef);
 
@@ -140,7 +140,7 @@ void EditClef::change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefTy
         dest_seg = measure->ensure_segment_r(st, rt);
 
         staff_idx_t staff_idx = staff->idx();
-        track_idx_t track = staff_idx * ::mu::engraving::voices;
+        track_idx_t track = staff_idx * ::engrave::score::voices;
         Clef *clef = to_clef(dest_seg->element(track));
 
         StaffType *staff_type = staff->staff_type(e->tick());

@@ -6,7 +6,7 @@ module engrave.mnx.model;
 
 import loia;
 
-namespace mu::iex::mnxio::model {
+namespace engrave::io::mnx::model {
 
 const EventEntry *Index::find_event(const Event &event) const {
     const auto it = event_of.find(&event);
@@ -1098,4 +1098,4 @@ const Key *ValidatedMnxIndex::current_key(loia::u32 measure) const {
     return model::current_key(state_->root, state_->index, measure);
 }
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

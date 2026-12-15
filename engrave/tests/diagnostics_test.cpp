@@ -87,12 +87,12 @@ private:
 } // namespace
 
 TEST("Diagnostics/DisabledMessagesDoNotEvaluateOperands") {
-    muse::logger::set_level(muse::logger::Level::Off);
+    engrave::base::logger::set_level(engrave::base::logger::Level::Off);
     int calls = 0;
     LOGE() << ++calls;
     LOGD() << ++calls;
     LOGN() << ++calls;
-    muse::logger::set_level(muse::logger::Level::Normal);
+    engrave::base::logger::set_level(engrave::base::logger::Level::Normal);
     CHECK(calls == 0);
 }
 
@@ -118,7 +118,7 @@ TEST("Diagnostics/AssertionsEvaluateOnceAndRetainReleaseRecovery") {
 
 TEST("Diagnostics/DisabledAssertionMessagesRemainLazy") {
 #ifdef NDEBUG
-    muse::logger::set_level(muse::logger::Level::Off);
+    engrave::base::logger::set_level(engrave::base::logger::Level::Off);
     int conditions = 0;
     int messages = 0;
     int recoveries = 0;
@@ -126,7 +126,7 @@ TEST("Diagnostics/DisabledAssertionMessagesRemainLazy") {
     DO_ASSERT_X(++conditions == 99, ++messages);
     IF_ASSERT_FAILED_X(++conditions == 99, ++messages) { ++recoveries; }
     const auto output = capture.take();
-    muse::logger::set_level(muse::logger::Level::Normal);
+    engrave::base::logger::set_level(engrave::base::logger::Level::Normal);
     CHECK(conditions == 2);
     CHECK(messages == 0);
     CHECK(recoveries == 1);
@@ -135,9 +135,9 @@ TEST("Diagnostics/DisabledAssertionMessagesRemainLazy") {
 }
 
 TEST("Diagnostics/LayoutFieldChecksOnlyUninitializedReads") {
-    mu::engraving::LdField<int> field("test-field", 7);
+    engrave::score::LdField<int> field("test-field", 7);
     StderrCapture capture;
-    CHECK(field.value(mu::engraving::LdAccess::MAYBE_NOTINITED) == 7);
+    CHECK(field.value(engrave::score::LdAccess::MAYBE_NOTINITED) == 7);
     field = 42;
     CHECK(field.value() == 42);
     field.reset();

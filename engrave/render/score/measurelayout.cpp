@@ -37,9 +37,9 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rtti;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rtti;
+using namespace engrave::score::rendering::score;
 
 //---------------------------------------------------------
 //   layout2
@@ -91,7 +91,7 @@ void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
     static const SegmentType st{SegmentType::CHORD_REST};
     for (track_idx_t track = 0; track < tracks; ++track) {
         if (!ctx.dom().staff(track2staff(track))->layout_show()) {
-            track += ::mu::engraving::voices - 1;
+            track += ::engrave::score::voices - 1;
             continue;
         }
         for (Segment *seg = item->first(st); seg; seg = seg->next(st)) {
@@ -165,8 +165,8 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
     for (loia::usize staff_idx = 0; staff_idx < dom.nstaves(); ++staff_idx) {
         const Staff *staff = dom.staff(staff_idx);
 
-        track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-        track_idx_t end_track = start_track + ::mu::engraving::voices;
+        track_idx_t start_track = staff_idx * ::engrave::score::voices;
+        track_idx_t end_track = start_track + ::engrave::score::voices;
 
         for (const Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
             const Segment &segment = *rendered;
@@ -223,8 +223,8 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
             if (segment.is_chord_rest_type()) {
                 ChordLayout::layout_chords1(ctx, &segment, staff_idx);
                 RestLayout::resolve_vertical_rest_conflicts(ctx, &segment, staff_idx);
-                for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-                    ChordRest *cr = to_chord_rest(segment.effective_element(staff_idx * ::mu::engraving::voices + voice));
+                for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
+                    ChordRest *cr = to_chord_rest(segment.effective_element(staff_idx * ::engrave::score::voices + voice));
                     if (cr) {
                         for (Lyrics *l : cr->lyrics()) {
                             if (l) {
@@ -263,7 +263,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         seg->set_enabled(true);
         bar_lines_set_span(seg, ctx); // this also creates necessary barlines
         for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-            BarLine *b = to_bar_line(seg->effective_element(staff_idx * ::mu::engraving::voices));
+            BarLine *b = to_bar_line(seg->effective_element(staff_idx * ::engrave::score::voices));
             if (b) {
                 b->set_bar_line_type(BarLineType::START_REPEAT);
                 TLayout::layout_bar_line(b, b->mutldata(), ctx);
@@ -468,7 +468,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
 
         loia::String text;
         const int repeat_count = m->repeat_count();
-        loia::String default_text = muse::text_ops::arg(
+        loia::String default_text = engrave::base::text_ops::arg(
             TConv::translated_user_name(ctx.conf().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()), repeat_count);
 
         switch (play_count->play_count_text_setting()) {
@@ -489,7 +489,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
 void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
     MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
 
-    loia::String string_num = muse::text_ops::number(m->measure_number() + 1);
+    loia::String string_num = engrave::base::text_ops::number(m->measure_number() + 1);
 
     Score *score = m->score();
 
@@ -529,14 +529,14 @@ MeasureLayout::MeasureStartEndPos MeasureLayout::get_measure_start_end_pos(const
 
     for (s2 = first_cr_seg->rendered_next_active(); s2; s2 = s2->rendered_next_active()) {
         if (modern_mm_rest && !s2->is_chord_rest_type() && !s2->is_breath_type() &&
-            s2->effective_element(staff_idx * ::mu::engraving::voices)) {
+            s2->effective_element(staff_idx * ::engrave::score::voices)) {
             break;
         }
 
         if (!modern_mm_rest &&
             (s2->is_clef_repeat_announce_type() || (s2->is_time_sig_repeat_announce_type() && !s2->has_time_sig_above_staves()) ||
              s2->is_key_sig_repeat_announce_type() || s2->is_end_bar_line_type()) &&
-            s2->effective_element(staff_idx * ::mu::engraving::voices)) {
+            s2->effective_element(staff_idx * ::engrave::score::voices)) {
             break;
         }
     }
@@ -702,7 +702,7 @@ void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
             TLayout::layout_bar_line(bl, bl->mutldata(), ctx);
             ctx.mut_dom().add_element(bl);
         }
-        track += ::mu::engraving::voices;
+        track += ::engrave::score::voices;
     }
 }
 
@@ -749,7 +749,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
             Segment *key_sig_seg = next_measure->find_segment(SegmentType::KEY_SIG, tick);
             if (key_sig_seg) {
                 has_key_sig = true;
-                KeySig *key_sig = to_key_sig(key_sig_seg->element(staff_idx * ::mu::engraving::voices));
+                KeySig *key_sig = to_key_sig(key_sig_seg->element(staff_idx * ::engrave::score::voices));
                 if (key_sig && !key_sig->show_courtesy()) {
                     continue;
                 }
@@ -765,7 +765,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
 
         Segment *time_sig_seg = next_measure->find_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
         if (time_sig_seg) {
-            for (track_idx_t track = 0; track < nstaves * ::mu::engraving::voices; track += ::mu::engraving::voices) {
+            for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
                 TimeSig *time_sig = to_time_sig(time_sig_seg->element(track));
                 if (!time_sig) {
                     continue;
@@ -826,7 +826,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
         }
 
         for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-            track_idx_t track = staff_idx * ::mu::engraving::voices;
+            track_idx_t track = staff_idx * ::engrave::score::voices;
             BarLine *bar_line = to_bar_line(barline_seg->effective_element(track));
             const Staff *staff = ctx.dom().staff(staff_idx);
             if (!bar_line) {
@@ -861,7 +861,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
         }
         // right align within segment
         for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-            track_idx_t track = staff_idx * ::mu::engraving::voices;
+            track_idx_t track = staff_idx * ::engrave::score::voices;
             BarLine *bar_line = to_bar_line(barline_seg->effective_element(track));
             if (!bar_line) {
                 continue;
@@ -898,7 +898,7 @@ void MeasureLayout::set_clef_seg_visibility(Measure *m, bool is_last_measure_in_
             continue;
         }
 
-        const track_idx_t track = staff_idx * ::mu::engraving::voices;
+        const track_idx_t track = staff_idx * ::engrave::score::voices;
         Clef *clef = to_clef(clef_seg->effective_element(track));
         if (!clef) {
             continue;
@@ -957,7 +957,7 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
     const bool should_show_cont_courtesy = prev_measure && prev_measure->has_courtesy_time_sig();
 
     Segment *courtesy_sig_seg = m->find_rendered_segment_r(courtesy_seg_type, courtesy_sig_r_tick);
-    for (track_idx_t track = 0; track < nstaves * ::mu::engraving::voices; track += ::mu::engraving::voices) {
+    for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
         const Staff *staff = ctx.dom().staff(track2staff(track));
         const TimeSig *actual_time_sig = staff->rendered_time_sig(ref_sig_tick);
         const TimeSig *cur_time_sig = staff->rendered_time_sig(courtesy_sig_tick - Fraction::eps());
@@ -1085,7 +1085,7 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
     const bool should_show_cont_courtesy = prev_measure && prev_measure->has_courtesy_key_sig();
 
     Segment *courtesy_sig_seg = m->find_rendered_segment_r(courtesy_seg_type, courtesy_sig_r_tick);
-    for (track_idx_t track = 0; track < nstaves * ::mu::engraving::voices; track += ::mu::engraving::voices) {
+    for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
         // Find reference signature
         const Staff *staff = ctx.dom().staff(track2staff(track));
         const Fraction ref_sig_element_tick = staff->current_key_tick(ref_sig_tick);
@@ -1212,7 +1212,7 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
     bool should_show_cont_courtesy = prev_measure && prev_measure->has_courtesy_clef();
 
     Segment *courtesy_clef_seg = m->find_rendered_segment_r(courtesy_seg_type, courtesy_clef_r_tick);
-    for (track_idx_t track = 0; track < nstaves * ::mu::engraving::voices; track += ::mu::engraving::voices) {
+    for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
         const Staff *staff = ctx.dom().staff(track2staff(track));
         const Fraction ref_clef_element_tick = staff->current_clef_tick(ref_clef_tick);
         const Measure *ref_measure = ctx.dom().tick2measure_mm(ref_clef_element_tick);
@@ -1456,7 +1456,7 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
         }
     };
 
-    for (track_idx_t track = 0; track <= ctx.dom().nstaves() * ::mu::engraving::voices; track += ::mu::engraving::voices) {
+    for (track_idx_t track = 0; track <= ctx.dom().nstaves() * ::engrave::score::voices; track += ::engrave::score::voices) {
         Segment *clef_seg = m->find_rendered_segment_r(clef_seg_type, sig_tick);
         Segment *ks_seg = m->find_rendered_segment_r(ks_seg_type, sig_tick);
         Segment *ts_seg = m->find_rendered_segment_r(ts_seg_type, sig_tick);
@@ -1531,7 +1531,7 @@ void MeasureLayout::remove_repeat_courtesy_parentheses_measure(Measure *m, const
         if (!seg) {
             continue;
         }
-        for (track_idx_t track = 0; track <= ctx.dom().nstaves() * ::mu::engraving::voices; track += ::mu::engraving::voices) {
+        for (track_idx_t track = 0; track <= ctx.dom().nstaves() * ::engrave::score::voices; track += ::engrave::score::voices) {
             EngravingItem *item = seg->effective_element(track);
             if (!item) {
                 continue;
@@ -1695,7 +1695,7 @@ void MeasureLayout::remove_repeat_continuation_courtesies(Measure *m) {
 
 Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const Staff *staff, LayoutContext &ctx) {
     const staff_idx_t staff_idx = staff->idx();
-    const track_idx_t track = staff_idx * ::mu::engraving::voices;
+    const track_idx_t track = staff_idx * ::engrave::score::voices;
     Segment *c_segment = m->find_rendered_first_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
     const StaffType *staff_type = staff->staff_type(m->tick());
 
@@ -1764,7 +1764,7 @@ Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const St
 
 Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, const Staff *staff, LayoutContext &ctx) {
     const staff_idx_t staff_idx = staff->idx();
-    const track_idx_t track = staff_idx * ::mu::engraving::voices;
+    const track_idx_t track = staff_idx * ::engrave::score::voices;
     Segment *k_segment = m->find_rendered_first_r(SegmentType::KEY_SIG, Fraction(0, 1));
     // If we need a Key::C KeySig (which would be invisible) and there is
     // a courtesy key sig, don’t create it and switch generated flags.
@@ -1820,7 +1820,7 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
     } else if (keysig && is_pitched_staff) {
         // do not remove user modified keysigs
         bool remove = true;
-        EngravingItem *e = k_segment->effective_element(staff_idx * ::mu::engraving::voices);
+        EngravingItem *e = k_segment->effective_element(staff_idx * ::engrave::score::voices);
         Key key = staff->rendered_key(m->tick());
         if ((e && !e->generated()) || (key != key_idx.key())) {
             remove = false;
@@ -1852,7 +1852,7 @@ void MeasureLayout::add_system_header(Measure *m, bool is_first_system, LayoutCo
     Segment *c_segment = nullptr;
 
     for (const Staff *staff : ctx.dom().staves()) {
-        const int track = staff_idx * ::mu::engraving::voices;
+        const int track = staff_idx * ::engrave::score::voices;
 
         // Check if this is the first VISIBLE appearance
         bool is_first_clef = true;
@@ -1960,7 +1960,7 @@ void MeasureLayout::add_system_trailer(Measure *m, Measure *nm, LayoutContext &c
     Segment *courtesy_clef_seg = m->find_rendered_segment_r(SegmentType::CLEF, m->ticks());
     if (courtesy_clef_seg) {
         for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-            const track_idx_t track = staff_idx * ::mu::engraving::voices;
+            const track_idx_t track = staff_idx * ::engrave::score::voices;
 
             Clef *courtesy_clef = to_clef(courtesy_clef_seg->effective_element(track));
             if (courtesy_clef) {
@@ -2024,7 +2024,7 @@ void MeasureLayout::create_system_begin_bar_line(Measure *m, LayoutContext &ctx)
         if (!s) {
             s = m->get_rendered_segment_r(SegmentType::BEGIN_BAR_LINE, Fraction(0, 1));
         }
-        for (track_idx_t track = 0; track < ctx.dom().ntracks(); track += ::mu::engraving::voices) {
+        for (track_idx_t track = 0; track < ctx.dom().ntracks(); track += ::engrave::score::voices) {
             BarLine *bl = to_bar_line(s->effective_element(track));
             if (!bl) {
                 {
@@ -2116,9 +2116,9 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
             double spacing = s->spacing();
             double width_without_spacing = s->width() - spacing;
             double segment_stretch = s->stretch();
-            x += spacing * (muse::real_is_null(segment_stretch) ? 1 : segment_stretch);
+            x += spacing * (engrave::base::real_is_null(segment_stretch) ? 1 : segment_stretch);
             s->mutldata()->set_pos_x(x);
-            x += width_without_spacing * (muse::real_is_null(segment_stretch) ? 1 : segment_stretch);
+            x += width_without_spacing * (engrave::base::real_is_null(segment_stretch) ? 1 : segment_stretch);
             s = s->rendered_next_enabled();
         }
     }
@@ -2150,7 +2150,7 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
                 for (s1 = s.rendered_prev(); s1 && !s1->enabled(); s1 = s1->rendered_prev()) {}
                 Segment *s2;
                 for (s2 = s.rendered_next(); s2; s2 = s2->rendered_next()) {
-                    if (s2->enabled() && !s2->is_chord_rest_type() && s2->effective_element(staff_idx * ::mu::engraving::voices)) {
+                    if (s2->enabled() && !s2->is_chord_rest_type() && s2->effective_element(staff_idx * ::engrave::score::voices)) {
                         break;
                     }
                 }
@@ -2261,7 +2261,7 @@ void MeasureLayout::layout_partial_width(Measure *m, staff_idx_t staff_idx, Staf
     double dist = spatium_value;
     data.pos = PointF(0.0, 0.0);
     data.mask.clear();
-    data.track = staff_idx * ::mu::engraving::voices;
+    data.track = staff_idx * ::engrave::score::voices;
     data.spatium = spatium_value;
     int lines_value;
     if (s) {

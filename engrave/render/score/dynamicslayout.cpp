@@ -29,7 +29,7 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score::rendering::score;
 
 void DynamicsLayout::layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
     do_layout_dynamic(item, ldata, conf);
@@ -99,7 +99,7 @@ double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::Layout
         return 0.0;
     }
 
-    loia::String reference_string = muse::text_ops::from_utf8(Dynamic::dyn_info(item->dynamic_type()).text);
+    loia::String reference_string = engrave::base::text_ops::from_utf8(Dynamic::dyn_info(item->dynamic_type()).text);
     if (item->xml_text() == reference_string) {
         return 0.0;
     }
@@ -162,7 +162,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
     }
 
     staff_idx_t staff_idx = item->staff_idx();
-    staff_idx_t bar_line_staff = muse::nidx;
+    staff_idx_t bar_line_staff = engrave::base::nidx;
     if (item->place_above()) {
         // need to find the barline from the staff above
         // taking into account there could be invisible staves
@@ -179,7 +179,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
         bar_line_staff = staff_idx;
     }
 
-    if (bar_line_staff == muse::nidx) {
+    if (bar_line_staff == engrave::base::nidx) {
         return;
     }
 
@@ -201,7 +201,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
     }
 
     if (right_bar_line_segment) {
-        EngravingItem *e = right_bar_line_segment->effective_element(bar_line_staff * ::mu::engraving::voices);
+        EngravingItem *e = right_bar_line_segment->effective_element(bar_line_staff * ::engrave::score::voices);
         if (e) {
             double right_margin = e->ldata()->bbox().translated(e->page_pos()).left() -
                                   reference_b_box.translated(item->page_pos() - item->offset()).right() - min_bar_line_distance;
@@ -220,7 +220,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
         }
     }
     if (left_bar_line_segment) {
-        EngravingItem *e = left_bar_line_segment->effective_element(bar_line_staff * ::mu::engraving::voices);
+        EngravingItem *e = left_bar_line_segment->effective_element(bar_line_staff * ::engrave::score::voices);
         if (e) {
             double left_margin = reference_b_box.translated(item->page_pos() - item->offset()).left() -
                                  e->ldata()->bbox().translated(e->page_pos()).right() - min_bar_line_distance;

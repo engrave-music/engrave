@@ -9,11 +9,12 @@ import engrave.engraving.dom;
 import engrave.engraving.rendering;
 import engrave.iex.musicxml;
 
-namespace music {
-using namespace muse;
-using muse::io::NativeFileSystem;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base;
+using engrave::base::io::NativeFileSystem;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+
+namespace engrave::runtime {
 
 namespace {
 loia::Atomic<bool> s_context_active = false;
@@ -108,7 +109,7 @@ struct EngineContext::Impl {
     loia::Optional<loia::Box<EngravingConfiguration>> configuration;
     loia::Optional<loia::Box<rendering::score::ScoreRenderer>> renderer;
     loia::Optional<loia::Box<mpe::ArticulationProfilesRepository>> articulation_profiles;
-    loia::Optional<loia::Box<mu::iex::musicxml::MusicXmlConfiguration>> music_xml;
+    loia::Optional<loia::Box<engrave::io::musicxml::MusicXmlConfiguration>> music_xml;
     EngravingServices engraving;
     loia::Optional<loia::Box<InstrumentCatalog>> catalog;
     loia::Optional<loia::Box<ImageStore>> images;
@@ -138,7 +139,7 @@ void EngineContext::Impl::teardown() noexcept {
         assets.reset();
     }
     if (file_system) {
-        io::set_file_system(nullptr);
+        engrave::base::io::set_file_system(nullptr);
         file_system.reset();
     }
 }
@@ -157,7 +158,7 @@ engrave::Result<loia::Box<EngineContext>> EngineContext::create(loia::StrView as
     Impl &d = *context->impl_;
 
     d.file_system = loia::make_box<NativeFileSystem>(assets);
-    io::set_file_system(d.file_system->get());
+    engrave::base::io::set_file_system(d.file_system->get());
 
     d.assets = loia::make_box<RuntimeAssets>(cache_root);
     FontMetrics::set_provider(&(*d.assets)->font_engine());
@@ -166,7 +167,7 @@ engrave::Result<loia::Box<EngineContext>> EngineContext::create(loia::StrView as
     d.configuration = loia::make_box<EngravingConfiguration>();
     d.renderer = loia::make_box<rendering::score::ScoreRenderer>();
     d.articulation_profiles = loia::make_box<mpe::ArticulationProfilesRepository>(**d.file_system);
-    d.music_xml = loia::make_box<mu::iex::musicxml::MusicXmlConfiguration>();
+    d.music_xml = loia::make_box<engrave::io::musicxml::MusicXmlConfiguration>();
     d.engraving.configuration = d.configuration->get();
     d.engraving.engraving_fonts = d.engraving_fonts->get();
     d.engraving.renderer = d.renderer->get();
@@ -204,7 +205,7 @@ EngineContext::~EngineContext() {
     s_context_active = false;
 }
 
-io::NativeFileSystem &EngineContext::file_system() const { return **impl_->file_system; }
+engrave::base::io::NativeFileSystem &EngineContext::file_system() const { return **impl_->file_system; }
 
 RuntimeAssets &EngineContext::assets() const { return **impl_->assets; }
 
@@ -214,5 +215,5 @@ EngravingServices &EngineContext::engraving() const { return impl_->engraving; }
 
 const mpe::ArticulationProfilesRepository &EngineContext::articulation_profiles() const { return **impl_->articulation_profiles; }
 
-const mu::iex::musicxml::MusicXmlConfiguration &EngineContext::music_xml() const { return **impl_->music_xml; }
-} // namespace music
+const engrave::io::musicxml::MusicXmlConfiguration &EngineContext::music_xml() const { return **impl_->music_xml; }
+} // namespace engrave::runtime

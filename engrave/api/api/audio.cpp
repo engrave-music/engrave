@@ -25,7 +25,7 @@ import engrave.internal;
 namespace engrave {
 namespace {
 
-using mu::engraving::MasterScore;
+using engrave::score::MasterScore;
 
 constexpr loia::usize audio_chunk_bytes = 1 << 20;
 
@@ -120,15 +120,15 @@ struct TempFile {
 // The tracks of the selected score and its default mix, from the audiosettings
 // the document was opened with (Document::Impl::audio_defaults).
 struct MixContext {
-    loia::Vec<music::ScoreAudioTrackInfo> tracks;
-    music::ScoreAudioDefaultMix defaults;
+    loia::Vec<engrave::runtime::ScoreAudioTrackInfo> tracks;
+    engrave::runtime::ScoreAudioDefaultMix defaults;
 };
 
-MixContext resolve_mix(const music::ScoreAudioMixDefaults &audio_defaults, int excerpt_id, mu::engraving::Score &selected,
+MixContext resolve_mix(const engrave::runtime::ScoreAudioMixDefaults &audio_defaults, int excerpt_id, engrave::score::Score &selected,
                        loia::StrView excerpt_name) {
     MixContext context;
-    context.tracks = music::score_audio_track_info(&selected);
-    context.defaults = music::score_audio_default_mix(audio_defaults, context.tracks.as_span(), excerpt_id, excerpt_name);
+    context.tracks = engrave::runtime::score_audio_track_info(&selected);
+    context.defaults = engrave::runtime::score_audio_default_mix(audio_defaults, context.tracks.as_span(), excerpt_id, excerpt_name);
     return context;
 }
 
@@ -152,7 +152,7 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
     result.master = context.defaults.master;
     result.tracks.reserve(context.tracks.size());
     for (loia::usize index = 0; index < context.tracks.size(); ++index) {
-        const music::ScoreAudioTrackInfo &track = context.tracks[index];
+        const engrave::runtime::ScoreAudioTrackInfo &track = context.tracks[index];
         AudioTrackInfo info;
         info.track = static_cast<loia::i32>(index);
         info.part = static_cast<loia::i32>(track.part_index);
@@ -168,7 +168,7 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
 }
 
 struct PreparedAudio::Impl {
-    Impl(loia::Atomic<bool> &job_active, music::OfflineRenderJob job, loia::u64 revision) noexcept
+    Impl(loia::Atomic<bool> &job_active, engrave::runtime::OfflineRenderJob job, loia::u64 revision) noexcept
         : job_active(job_active), job(loia::move(job)), revision(revision) {
         // Published only after allocation succeeds so allocation failure never poisons the lane.
         job_active.store(true, loia::MemoryOrder::Release);
@@ -184,7 +184,7 @@ struct PreparedAudio::Impl {
     Impl &operator=(const Impl &) = delete;
 
     loia::Atomic<bool> &job_active;
-    music::OfflineRenderJob job;
+    engrave::runtime::OfflineRenderJob job;
     loia::u64 revision = 0;
 };
 
@@ -219,7 +219,7 @@ Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Op
     if (!impl_ || !(*impl_)->job.ready()) return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
     if (output_path.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "the audio output path is empty");
     const loia::String path = fs::to_generic(output_path);
-    return music::run_prepared_audio((*impl_)->job, path, cancelled);
+    return engrave::runtime::run_prepared_audio((*impl_)->job, path, cancelled);
 }
 
 Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
@@ -273,9 +273,9 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         by_track[static_cast<loia::usize>(track.track)] = &track;
     }
 
-    loia::Vec<music::ResolvedTrackMix> tracks(context.tracks.size());
+    loia::Vec<engrave::runtime::ResolvedTrackMix> tracks(context.tracks.size());
     for (loia::usize index = 0; index < context.tracks.size(); ++index) {
-        music::ResolvedTrackMix &track = tracks[index];
+        engrave::runtime::ResolvedTrackMix &track = tracks[index];
         track.mix = context.defaults.tracks[index];
         if (const AudioTrackOptions *override = by_track[index]) {
             track.mix.volume_db = override->volume_db.value_or(track.mix.volume_db);
@@ -288,12 +288,12 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
 
     // The audio engine is process-global and starts on first use, never at
     // Engine::create: a caller that only reads or draws pages pays nothing.
-    music::EngineAudioSetup setup;
+    engrave::runtime::EngineAudioSetup setup;
     setup.sample_rate = engine.audio_sample_rate;
     setup.audio_threads = engine.audio_threads;
     setup.soundfonts = engine.soundfont_paths();
     if (engine.manage_soundfonts && !engine.validated_soundfonts) {
-        LOIA_TRY_LET(auto validated, music::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
+        LOIA_TRY_LET(auto validated, engrave::runtime::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
         validated.remember(engine.soundfont_metadata);
         engine.validated_soundfonts = loia::move(validated);
         if (!engine.retain_startup_soundfonts) engine.startup_soundfonts.clear();
@@ -301,9 +301,9 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     if (engine.validated_soundfonts) setup.validated = &*engine.validated_soundfonts;
     // This is also a cheap no-op for an unchanged selection; a replacement is
     // refreshed here rather than by set_soundfonts().
-    LOIA_TRY_VOID(music::initialize_engine_audio((*engine.context)->audio(), setup));
-    LOIA_TRY_LET(auto job, music::prepare_score_audio((*engine.context)->audio(), &master, options, tracks.as_span(), excerpt_id,
-                                                      context.defaults.master));
+    LOIA_TRY_VOID(engrave::runtime::initialize_engine_audio((*engine.context)->audio(), setup));
+    LOIA_TRY_LET(auto job, engrave::runtime::prepare_score_audio((*engine.context)->audio(), &master, options, tracks.as_span(), excerpt_id,
+                                                                 context.defaults.master));
     return PreparedAudio(loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(job), DocAccess::impl(*this).revision));
 }
 

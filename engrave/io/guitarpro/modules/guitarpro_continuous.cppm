@@ -29,7 +29,7 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 struct ContiniousElementsBuilder {
     enum class ImportType {
         NONE,
@@ -79,7 +79,7 @@ struct ContiniousElementsBuilder {
 
     enum HarmonicMarkSubType : sub_type_t { ARTIFICIAL = 0, PINCH, TAP, SEMI, FEEDBACK };
 
-    ContiniousElementsBuilder(mu::engraving::Score *score);
+    ContiniousElementsBuilder(engrave::score::Score *score);
 
     /**
      * Making the current element of continious type (octave, let ring, trill etc.. inherited from SLine) longer or starting a new one
@@ -91,14 +91,14 @@ struct ContiniousElementsBuilder {
      * @param elemExists indicates if element exists in imported file on current beat
      * @param subType is used when elements of same MU type with different subtypes can overlap each other (ex, vibrato)
      */
-    void build_continious_element(mu::engraving::ChordRest *cr, mu::engraving::ElementType mu_type, ImportType import_type,
+    void build_continious_element(engrave::score::ChordRest *cr, engrave::score::ElementType mu_type, ImportType import_type,
                                   bool elem_exists, sub_type_t sub_type = 0);
     void notify_uncompleted_measure();
     void add_elements_to_score();
 
 private:
 
-    using track_idx_t = mu::engraving::track_idx_t;
+    using track_idx_t = engrave::score::track_idx_t;
 
     enum class ContiniousElementState {
         UNDEFINED = -1,
@@ -114,17 +114,17 @@ private:
     ContiniousElementState calculate_state(bool is_rest, bool elem_exists, bool split_by_rests, bool import_type_changed) const;
 
     struct ContiniousElement {
-        loia::Vec<mu::engraving::Spanner *> elements;
+        loia::Vec<engrave::score::Spanner *> elements;
         bool ended_on_rest = false;
     };
 
-    loia::HashMap<ImportType, loia::Vec<mu::engraving::Spanner *>> elements_by_type_;
+    loia::HashMap<ImportType, loia::Vec<engrave::score::Spanner *>> elements_by_type_;
 
-    loia::HashMap<mu::engraving::ElementType, loia::HashMap<track_idx_t, loia::HashMap<sub_type_t, ImportType>>> last_import_types_;
-    loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, loia::BTreeSet<mu::engraving::Spanner *>>> spanners_without_end_element_;
+    loia::HashMap<engrave::score::ElementType, loia::HashMap<track_idx_t, loia::HashMap<sub_type_t, ImportType>>> last_import_types_;
+    loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, loia::BTreeSet<engrave::score::Spanner *>>> spanners_without_end_element_;
     loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, ContiniousElement>> elements_to_add_to_score_;
-    loia::Vec<mu::engraving::Spanner *> ordered_added_elements_;
+    loia::Vec<engrave::score::Spanner *> ordered_added_elements_;
 
-    mu::engraving::Score *score_ = nullptr;
+    engrave::score::Score *score_ = nullptr;
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

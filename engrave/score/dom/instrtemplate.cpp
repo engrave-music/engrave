@@ -34,10 +34,9 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
 constinit InstrumentCatalog *s_instrument_catalog = nullptr;
 
@@ -117,8 +116,8 @@ static MidiArticulation search_articulation(const loia::String &name) {
 
 static int read_staff_idx(XmlReader &e) {
     int idx = e.int_attribute("staff", 1) - 1;
-    if (idx >= ::mu::engraving::max_staves) {
-        idx = ::mu::engraving::max_staves - 1;
+    if (idx >= ::engrave::score::max_staves) {
+        idx = ::engrave::score::max_staves - 1;
     }
     if (idx < 0) {
         idx = 0;
@@ -136,7 +135,7 @@ static TraitType trait_type_from_string(const loia::String &str) {
         return loia::HashMap<loia::String, TraitType>::from_span(vals);
     }();
 
-    return muse::value(types, muse::text_ops::to_lower(str), TraitType::UNKNOWN);
+    return engrave::base::value(types, engrave::base::text_ops::to_lower(str), TraitType::UNKNOWN);
 }
 
 //---------------------------------------------------------
@@ -170,7 +169,7 @@ void InstrumentGroup::read(XmlReader &e) {
                 LOGD("instrument reference not found <%s>", e.text().c_str());
             }
         } else if (tag == "name") {
-            name = muse::text_ops::from_ascii(e.read_ascii_text());
+            name = engrave::base::text_ops::from_ascii(e.read_ascii_text());
         } else if (tag == "extended") {
             extended = e.read_int();
         } else {
@@ -178,8 +177,8 @@ void InstrumentGroup::read(XmlReader &e) {
         }
     }
     if (id.empty()) {
-        id = muse::text_ops::to_lower(name);
-        muse::text_ops::replace_in_place(id, " ", "-");
+        id = engrave::base::text_ops::to_lower(name);
+        engrave::base::text_ops::replace_in_place(id, " ", "-");
     }
 
     for (const InstrumentTemplate *templ : instrument_templates) {
@@ -192,7 +191,7 @@ void InstrumentGroup::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void InstrumentGroup::clear() {
-    muse::delete_all(instrument_templates);
+    engrave::base::delete_all(instrument_templates);
     instrument_templates.clear();
 }
 
@@ -202,10 +201,10 @@ void InstrumentGroup::clear() {
 
 InstrumentTemplate::InstrumentTemplate() {
     staff_count = 1;
-    min_pitch_a = ::mu::engraving::min_pitch;
-    max_pitch_a = ::mu::engraving::max_pitch;
-    min_pitch_p = ::mu::engraving::min_pitch;
-    max_pitch_p = ::mu::engraving::max_pitch;
+    min_pitch_a = ::engrave::score::min_pitch;
+    max_pitch_a = ::engrave::score::max_pitch;
+    min_pitch_p = ::engrave::score::min_pitch;
+    max_pitch_p = ::engrave::score::max_pitch;
     staff_group = StaffGroup::STANDARD;
     staff_type_preset = 0;
     use_drumset = false;
@@ -214,7 +213,7 @@ InstrumentTemplate::InstrumentTemplate() {
     single_note_dynamics = true;
     family = nullptr;
 
-    for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
+    for (int i = 0; i < ::engrave::score::max_staves; ++i) {
         clef_types[i].concert_clef = ClefType::G;
         clef_types[i].transposing_clef = ClefType::G;
         staff_lines[i] = 5;
@@ -262,7 +261,7 @@ void InstrumentTemplate::init(const InstrumentTemplate &t) {
     glissando_style = t.glissando_style;
     barline_span = t.barline_span;
 
-    for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
+    for (int i = 0; i < ::engrave::score::max_staves; ++i) {
         clef_types[i] = t.clef_types[i];
         staff_lines[i] = t.staff_lines[i];
         small_staff[i] = t.small_staff[i];
@@ -361,11 +360,11 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
             }
         }
     }
-    if (min_pitch_a != ::mu::engraving::min_pitch || max_pitch_a != ::mu::engraving::max_pitch) {
-        xml.tag("aPitchRange", muse::text_ops::arg("%1-%2", min_pitch_a, max_pitch_a));
+    if (min_pitch_a != ::engrave::score::min_pitch || max_pitch_a != ::engrave::score::max_pitch) {
+        xml.tag("aPitchRange", engrave::base::text_ops::arg("%1-%2", min_pitch_a, max_pitch_a));
     }
-    if (min_pitch_p != ::mu::engraving::min_pitch || max_pitch_p != ::mu::engraving::max_pitch) {
-        xml.tag("pPitchRange", muse::text_ops::arg("%1-%2", min_pitch_p, max_pitch_p));
+    if (min_pitch_p != ::engrave::score::min_pitch || max_pitch_p != ::engrave::score::max_pitch) {
+        xml.tag("pPitchRange", engrave::base::text_ops::arg("%1-%2", min_pitch_p, max_pitch_p));
     }
     if (transpose.diatonic) {
         xml.tag("transposeDiatonic", transpose.diatonic);
@@ -486,9 +485,9 @@ void InstrumentTemplate::read(XmlReader &e) {
             loia::String trait_name = e.read_text();
             trait.is_default = trait_name.contains('*');
             trait.is_hidden_on_score = trait_name.contains('(') && trait_name.contains(')');
-            muse::text_ops::remove_first_char(trait_name, U'*');
-            muse::text_ops::remove_first_char(trait_name, U'(');
-            muse::text_ops::remove_first_char(trait_name, U')');
+            engrave::base::text_ops::remove_first_char(trait_name, U'*');
+            engrave::base::text_ops::remove_first_char(trait_name, U'(');
+            engrave::base::text_ops::remove_first_char(trait_name, U')');
             trait.name = loia::move(trait_name);
         } else if (tag == "StringData") {
             read::TRead::read(&string_data, e);
@@ -595,8 +594,8 @@ void InstrumentTemplate::read(XmlReader &e) {
         description = instrument_name.short_name();
     }
     if (id.empty()) {
-        id = muse::text_ops::to_lower(track_name);
-        muse::text_ops::replace_char(id, U' ', U'-');
+        id = engrave::base::text_ops::to_lower(track_name);
+        engrave::base::text_ops::replace_char(id, U' ', U'-');
     }
 
     if (staff_count == 0) {
@@ -609,23 +608,23 @@ void InstrumentTemplate::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void InstrumentTemplate::set_pitch_range(const loia::String &s, int &a, int &b) const {
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(s, '-');
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(s, '-');
     if (sl.size() != 2) {
-        a = ::mu::engraving::min_pitch;
-        b = ::mu::engraving::max_pitch;
+        a = ::engrave::score::min_pitch;
+        b = ::engrave::score::max_pitch;
         return;
     }
-    a = muse::text_ops::to_int(sl[0]);
-    b = muse::text_ops::to_int(sl[1]);
+    a = engrave::base::text_ops::to_int(sl[0]);
+    b = engrave::base::text_ops::to_int(sl[1]);
 }
 
 InstrumentCatalog::~InstrumentCatalog() {
     for (const InstrumentGroup *group : groups) {
         const_cast<InstrumentGroup *>(group)->clear();
     }
-    muse::delete_all(groups);
-    muse::delete_all(genres);
-    muse::delete_all(families);
+    engrave::base::delete_all(groups);
+    engrave::base::delete_all(genres);
+    engrave::base::delete_all(families);
     s_instrument_catalog = nullptr;
 }
 
@@ -634,7 +633,7 @@ InstrumentCatalog::~InstrumentCatalog() {
 //---------------------------------------------------------
 
 bool load_instrument_templates(loia::StrView instr_templates_path) {
-    auto data = muse::io::file_system()->read_file(instr_templates_path);
+    auto data = engrave::base::io::file_system()->read_file(instr_templates_path);
     if (!data) {
         LOGE() << "Could not load instrument templates from " << instr_templates_path << ": " << data.error().message;
         return false;
@@ -732,9 +731,9 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     }
 
     if (music_xml_id.empty()) {
-        if (muse::text_ops::contains_ignore_case(track_name, "drum")) {
+        if (engrave::base::text_ops::contains_ignore_case(track_name, "drum")) {
             music_xml_id = "drum.group.set";
-        } else if (track_name == "MusicXML Part" || muse::text_ops::contains_ignore_case(track_name, "piano")) {
+        } else if (track_name == "MusicXML Part" || engrave::base::text_ops::contains_ignore_case(track_name, "piano")) {
             music_xml_id = "keyboard.piano";
         }
     } else {
@@ -864,7 +863,7 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
         }
 
         const auto string_equals_name = [&](const loia::String &s) {
-            return case_sensitive ? s == name : muse::text_ops::equals_ignore_case(s, name);
+            return case_sensitive ? s == name : engrave::base::text_ops::equals_ignore_case(s, name);
         };
 
         for (const InstrumentGroup *g : instrument_catalog().groups) {
@@ -896,11 +895,12 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
             const auto is_drumset = [&] {
                 for (loia::usize i = 0; i + 7 <= text.size(); ++i) {
                     auto tail = text.substr(i);
-                    if (!muse::text_ops::starts_with_ignore_case(tail, "drum")) {
+                    if (!engrave::base::text_ops::starts_with_ignore_case(tail, "drum")) {
                         continue;
                     }
                     tail.remove_prefix(tail[4] == ' ' ? 5 : 4);
-                    if (muse::text_ops::starts_with_ignore_case(tail, "set") || muse::text_ops::starts_with_ignore_case(tail, "kit")) {
+                    if (engrave::base::text_ops::starts_with_ignore_case(tail, "set") ||
+                        engrave::base::text_ops::starts_with_ignore_case(tail, "kit")) {
                         return true;
                     }
                 }
@@ -910,11 +910,12 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
                 return search_template("drumset"); // Large Drum Kit
             }
 
-            if (muse::text_ops::contains_ignore_case(name, "drum") || muse::text_ops::contains_ignore_case(name, "percussion")) {
+            if (engrave::base::text_ops::contains_ignore_case(name, "drum") ||
+                engrave::base::text_ops::contains_ignore_case(name, "percussion")) {
                 return search_template("percussion-synthesizer"); // General MIDI percussion
             }
 
-            if (muse::text_ops::contains_ignore_case(name, "piano")) {
+            if (engrave::base::text_ops::contains_ignore_case(name, "piano")) {
                 return search_template("piano");
             }
         }
@@ -1084,4 +1085,4 @@ ClefType default_clef(int program) {
     }
     return ClefType::G;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

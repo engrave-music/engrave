@@ -30,9 +30,8 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
 namespace {
 template <typename T, loia::usize N, loia::usize... Is>
@@ -89,17 +88,17 @@ loia::String TConv::to_xml(const loia::Vec<int> &v) {
     loia::Vec<loia::String> sl;
     sl.reserve(v.size());
     for (int i : v) {
-        sl.push_back(muse::text_ops::number(i));
+        sl.push_back(engrave::base::text_ops::number(i));
     }
-    return muse::text_ops::join(sl.span(), ",");
+    return engrave::base::text_ops::join(sl.span(), ",");
 }
 
 loia::Vec<int> TConv::from_xml(loia::StrView tag, const loia::Vec<int> &def) {
     loia::Vec<int> list;
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(tag, ',', true);
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(tag, ',', true);
     for (loia::StrView s : sl) {
         bool ok = false;
-        int i = muse::text_ops::to_int(s, &ok);
+        int i = engrave::base::text_ops::to_int(s, &ok);
         if (!ok) {
             return def;
         }
@@ -303,7 +302,7 @@ static constexpr auto element_types = to_loia_array<XmlItem<ElementType>>({
     {ElementType::DUMMY, "Dummy"},
 });
 
-static_assert(::element_types.size() == ::mu::engraving::tot_element_types, "please update ELEMENT_TYPES");
+static_assert(::element_types.size() == ::engrave::score::tot_element_types, "please update ELEMENT_TYPES");
 
 loia::StrView TConv::to_xml(ElementType v) { return find_xml_tag_by_type<ElementType>(::element_types, v); }
 
@@ -329,19 +328,19 @@ AlignH TConv::from_xml(loia::StrView tag, AlignH def) { return find_type_by_xml_
 
 AlignV TConv::from_xml(loia::StrView tag, AlignV def) { return find_type_by_xml_tag<AlignV>(::align_v, tag, def); }
 
-loia::String TConv::to_xml(AlignH v) { return muse::text_ops::from_ascii(find_xml_tag_by_type<AlignH>(::align_h, v)); }
+loia::String TConv::to_xml(AlignH v) { return engrave::base::text_ops::from_ascii(find_xml_tag_by_type<AlignH>(::align_h, v)); }
 
-loia::String TConv::to_xml(AlignV v) { return muse::text_ops::from_ascii(find_xml_tag_by_type<AlignV>(::align_v, v)); }
+loia::String TConv::to_xml(AlignV v) { return engrave::base::text_ops::from_ascii(find_xml_tag_by_type<AlignV>(::align_v, v)); }
 
 loia::String TConv::to_xml(Align v) {
     loia::Vec<loia::String> sl;
     sl.push_back(to_xml(v.horizontal));
     sl.push_back(to_xml(v.vertical));
-    return muse::text_ops::join(sl.span(), ",");
+    return engrave::base::text_ops::join(sl.span(), ",");
 }
 
 Align TConv::from_xml(loia::StrView str, Align def) {
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(str, ',');
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(str, ',');
     if (sl.size() != 2) {
         LOGD() << "bad align value: " << str;
         return def;
@@ -375,13 +374,13 @@ static constexpr auto interval_type = to_loia_array<XmlItem<IntervalType>>({
 
 loia::String TConv::to_xml(OrnamentInterval interval) {
     loia::Vec<loia::String> sl;
-    sl.push_back(muse::text_ops::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step)));
-    sl.push_back(muse::text_ops::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type)));
-    return muse::text_ops::join(sl.span(), ",");
+    sl.push_back(engrave::base::text_ops::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step)));
+    sl.push_back(engrave::base::text_ops::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type)));
+    return engrave::base::text_ops::join(sl.span(), ",");
 }
 
 OrnamentInterval TConv::from_xml(loia::StrView str, OrnamentInterval def) {
-    loia::Vec<loia::StrView> sl = muse::text_ops::split(str, ',');
+    loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(str, ',');
     if (sl.size() != 2) {
         LOGD() << "bad ornament interval value: " << str;
         return def;
@@ -797,7 +796,7 @@ NoteHeadGroup TConv::from_xml(loia::StrView tag, NoteHeadGroup def) {
     }
 
     // compatibility
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         return static_cast<NoteHeadGroup>(*v);
     }
 
@@ -858,7 +857,7 @@ ClefType TConv::from_xml(loia::StrView tag, ClefType def) {
     }
 
     // compatibility
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         return static_cast<ClefType>(*v);
     }
 
@@ -1022,10 +1021,10 @@ loia::StrView TConv::to_xml(DynamicSpeed v) { return find_xml_tag_by_type<Dynami
 
 DynamicSpeed TConv::from_xml(loia::StrView tag, DynamicSpeed def) { return find_type_by_xml_tag<DynamicSpeed>(::dynamic_speeds, tag, def); }
 
-loia::String TConv::to_xml(HookType v) { return muse::text_ops::number(static_cast<int>(v)); }
+loia::String TConv::to_xml(HookType v) { return engrave::base::text_ops::number(static_cast<int>(v)); }
 
 HookType TConv::from_xml(loia::StrView tag, HookType def) {
-    const auto v = muse::text_ops::parse_int<int>(tag);
+    const auto v = engrave::base::text_ops::parse_int<int>(tag);
     return v ? HookType(*v) : def;
 }
 
@@ -1039,7 +1038,7 @@ loia::StrView TConv::to_xml(LineType v) { return find_xml_tag_by_type(::line_typ
 
 LineType TConv::from_xml(loia::StrView tag, LineType def) {
     // Pre-4.0 files
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         PenStyle pen_style = static_cast<PenStyle>(*v);
         switch (pen_style) {
             case PenStyle::NO_PEN: return def;
@@ -1309,7 +1308,7 @@ static double easing_factor(const double x, const ChangeMethod method) {
                 return (loia::sqrt(1.0 - loia::pow(-2 * x + 2, 2)) + 1) / 2;
             }
         case ChangeMethod::EXPONENTIAL:
-            if (muse::real_is_equal(x, 1.0)) {
+            if (engrave::base::real_is_equal(x, 1.0)) {
                 return x;
             } else {
                 return 1.0 - loia::pow(2, -10 * x);
@@ -1352,13 +1351,13 @@ loia::StrView TConv::to_xml(ChangeMethod v) { return find_xml_tag_by_type<Change
 ChangeMethod TConv::from_xml(loia::StrView tag, ChangeMethod def) { return find_type_by_xml_tag<ChangeMethod>(::change_methods, tag, def); }
 
 loia::String TConv::to_xml(const PitchValue &v) {
-    return muse::text_ops::arg("point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"", v.time, v.pitch, v.vibrato);
+    return engrave::base::text_ops::arg("point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"", v.time, v.pitch, v.vibrato);
 }
 
-loia::String TConv::to_xml(AccidentalRole v) { return muse::text_ops::number(static_cast<int>(v)); }
+loia::String TConv::to_xml(AccidentalRole v) { return engrave::base::text_ops::number(static_cast<int>(v)); }
 
 AccidentalRole TConv::from_xml(loia::StrView tag, AccidentalRole def) {
-    const auto r = muse::text_ops::parse_int<int>(tag);
+    const auto r = engrave::base::text_ops::parse_int<int>(tag);
     return r ? static_cast<AccidentalRole>(*r) : def;
 }
 
@@ -1388,10 +1387,10 @@ loia::StrView TConv::to_xml(NoteCaseType v) { return find_xml_tag_by_type(::note
 
 NoteCaseType TConv::from_xml(loia::StrView tag, NoteCaseType def) { return find_type_by_xml_tag(::note_case_types, tag, def); }
 
-loia::String TConv::to_xml(BeatsPerSecond v, int precision) { return muse::text_ops::number(v.val, precision); }
+loia::String TConv::to_xml(BeatsPerSecond v, int precision) { return engrave::base::text_ops::number(v.val, precision); }
 
 BeatsPerSecond TConv::from_xml(loia::StrView tag, BeatsPerSecond def) {
-    const auto v = muse::text_ops::parse_double(tag);
+    const auto v = engrave::base::text_ops::parse_double(tag);
     return v ? BeatsPerSecond(*v) : def;
 }
 
@@ -1577,7 +1576,7 @@ DirectionH TConv::from_xml(loia::StrView tag, DirectionH def) {
     }
 
     // compatibility
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         return static_cast<DirectionH>(*v);
     }
 
@@ -1627,7 +1626,7 @@ BeamMode TConv::from_xml(loia::StrView tag, BeamMode def) {
     }
 
     // compatibility
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         return static_cast<BeamMode>(*v);
     }
 
@@ -1683,7 +1682,7 @@ BarLineType TConv::from_xml(loia::StrView tag, BarLineType def) {
     }
 
     // compatibility
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         return static_cast<BarLineType>(*v);
     }
 
@@ -2047,10 +2046,10 @@ static constexpr auto embellishment_types = to_loia_array<loia::StrView>({
     "HA HG F HG F HG F",
 });
 
-loia::String TConv::to_xml(EmbellishmentType v) { return muse::text_ops::number(static_cast<loia::usize>(v)); }
+loia::String TConv::to_xml(EmbellishmentType v) { return engrave::base::text_ops::number(static_cast<loia::usize>(v)); }
 
 EmbellishmentType TConv::from_xml(loia::StrView tag, EmbellishmentType def) {
-    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+    if (const auto v = engrave::base::text_ops::parse_int<int>(tag)) {
         return static_cast<EmbellishmentType>(*v);
     }
     return def;
@@ -2061,7 +2060,7 @@ loia::Vec<loia::String> TConv::embellishment_notes(EmbellishmentType v) {
     if (idx >= ::embellishment_types.size()) {
         loia::panic("EmbellishmentType out of range");
     }
-    return muse::text_ops::split_strings(::embellishment_types[idx], ' ');
+    return engrave::base::text_ops::split_strings(::embellishment_types[idx], ' ');
 }
 
 loia::usize TConv::embellishments_count() { return ::embellishment_types.size(); }
@@ -2352,7 +2351,7 @@ static constexpr auto instr_labels_align = to_loia_array<XmlItem<InstrumentNames
     {InstrumentNamesAlign::LEFT_RIGHT, "left-right"},
 });
 
-loia::StrView mu::engraving::TConv::to_xml(InstrumentNamesAlign v) {
+loia::StrView engrave::score::TConv::to_xml(InstrumentNamesAlign v) {
     return find_xml_tag_by_type<InstrumentNamesAlign>(::instr_labels_align, v);
 }
 
@@ -2367,7 +2366,7 @@ static constexpr auto instr_names_format = to_loia_array<XmlItem<InstrumentNames
     {InstrumentNamesFormat::CUSTOM, "custom"},
 });
 
-loia::StrView mu::engraving::TConv::to_xml(InstrumentNamesFormat v) {
+loia::StrView engrave::score::TConv::to_xml(InstrumentNamesFormat v) {
     return find_xml_tag_by_type<InstrumentNamesFormat>(::instr_names_format, v);
 }
 

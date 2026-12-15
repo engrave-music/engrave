@@ -31,8 +31,8 @@ module muse.audio;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::audio::synth;
+using namespace engrave::base;
+using namespace engrave::base::audio::synth;
 
 static loia::Atomic<loia::u64> s_parse_count{0};
 

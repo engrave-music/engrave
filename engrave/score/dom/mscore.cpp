@@ -29,7 +29,7 @@ import :infra_id;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 bool MScore::test_mode = false;
 bool MScore::deterministic_ids = false;
 
@@ -65,4 +65,4 @@ loia::StrView MScore::error_to_string(MsError err) {
 
     return {};
 }
-} // namespace mu::engraving
+} // namespace engrave::score

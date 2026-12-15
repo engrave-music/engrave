@@ -42,10 +42,9 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 TextLineBase::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {
         Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
@@ -146,7 +145,7 @@ static constexpr loia::Array<Pid, 45> text_line_base_property_id = {{Pid::LINE_V
                                                                      Pid::END_TEXT_OFFSET,
                                                                      Pid::TEXT_SIZE_SPATIUM_DEPENDENT}};
 
-const loia::Array<Pid, 45> &TextLineBase::text_line_base_property_ids() { return ::mu::engraving::text_line_base_property_id; }
+const loia::Array<Pid, 45> &TextLineBase::text_line_base_property_ids() { return ::engrave::score::text_line_base_property_id; }
 
 void TextLineBase::reset_impl() {
     loia::String begin_text = begin_text_value;
@@ -258,7 +257,7 @@ bool TextLineBase::set_property_impl(Pid id, const PropertyValue &v) {
         case Pid::BEGIN_FONT_FACE: set_begin_font_family(v.value<loia::String>()); break;
         case Pid::BEGIN_FONT_SIZE:
             if (v.to_real() <= 0) {
-                ASSERT_X(muse::text_ops::arg("font size is %1", v.to_real()));
+                ASSERT_X(engrave::base::text_ops::arg("font size is %1", v.to_real()));
             }
             set_begin_font_size(v.to_real());
             break;
@@ -334,7 +333,7 @@ bool TextLineBase::set_property_impl(Pid id, const PropertyValue &v) {
         case Pid::FONT_SIZE: {
             const double size(v.to_real());
             if (size <= 0) {
-                ASSERT_X(muse::text_ops::arg("font size is %1", size));
+                ASSERT_X(engrave::base::text_ops::arg("font size is %1", size));
             }
             set_begin_font_size(size);
             set_continue_font_size(size);
@@ -448,4 +447,4 @@ void TextLineBase::set_property_flags_impl(Pid id, PropertyFlags f) {
         default: EngravingObject::set_property_flags_impl(id, f);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

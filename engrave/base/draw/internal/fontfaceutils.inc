@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Shared native collection-face selection for engraving metrics and Cairo.
 
-namespace muse::draw {
+namespace engrave::base::draw {
 
 // Single-face fonts retain upstream alias behavior. Collections select an exact
 // family/bold/italic key, so registering a later face never renders face zero.
@@ -39,4 +39,4 @@ static inline FT_Error new_matching_memory_face(FT_Library library, const FT_Byt
     return FT_Err_Invalid_Argument;
 }
 
-} // namespace muse::draw
+} // namespace engrave::base::draw

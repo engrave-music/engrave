@@ -9,9 +9,9 @@ import engrave.iex.midi;
 
 namespace {
 
-using mu::iex::midi::MidiEventId;
-using mu::iex::midi::MidiTimeline;
-using mu::iex::midi::ReducedFraction;
+using engrave::io::midi::MidiEventId;
+using engrave::io::midi::MidiTimeline;
+using engrave::io::midi::ReducedFraction;
 
 struct TestPayload {
     int val = 0;

@@ -33,15 +33,15 @@ import :read_internal;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::read;
+using namespace engrave::score;
+using namespace engrave::score::read;
 
 void StaffRead::read_staff(Score *score, XmlReader &e, ReadContext &ctx) {
     int staff = e.int_attribute("id", 1) - 1;
     int measure_idx = 0;
     ctx.set_current_measure_index(0);
     ctx.set_tick(Fraction(0, 1));
-    ctx.set_track(staff * ::mu::engraving::voices);
+    ctx.set_track(staff * ::engrave::score::voices);
 
     if (staff == 0) {
         while (e.read_next_start_element()) {

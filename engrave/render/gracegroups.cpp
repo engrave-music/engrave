@@ -8,8 +8,8 @@ import engrave.engraving.dom;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 struct LayoutContext::GraceGroups {
     using Groups = loia::Array<loia::Optional<loia::Box<GraceNotesGroup>>, 2>;

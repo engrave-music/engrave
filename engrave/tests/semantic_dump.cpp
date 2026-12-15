@@ -35,23 +35,23 @@ int main(int argc, char **argv) {
         loia::eprintln("semantic_dump: Cannot read {}", args[1]);
         return 1;
     }
-    auto context_res = music::EngineContext::create(args[0]);
+    auto context_res = engrave::runtime::EngineContext::create(args[0]);
     if (!context_res) {
         loia::eprintln("semantic_dump: {}", context_res.error().message);
         return 1;
     }
-    auto score = music::load_native_score(**context_res, *bytes, format);
+    auto score = engrave::runtime::load_native_score(**context_res, *bytes, format);
     if (!score) {
         loia::eprintln("semantic_dump: {}", score.error().message);
         return 1;
     }
     auto *master = score->get();
     if (generate) {
-        if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
+        if (auto res = engrave::runtime::generate_score_excerpts(master); !res.has_value()) {
             loia::eprintln("semantic_dump: {}", res.error().message);
             return 1;
         }
     }
-    loia::println("{}", music::dump_json(music::semantic_dump(master), 1));
+    loia::println("{}", engrave::runtime::dump_json(engrave::runtime::semantic_dump(master), 1));
     return 0;
 }

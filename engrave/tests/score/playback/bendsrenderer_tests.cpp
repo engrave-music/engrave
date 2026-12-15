@@ -32,9 +32,9 @@ import engrave.engraving.playback;
 import engrave.engraving.test_utils;
 import muse.mpe.test_utils;
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static constexpr duration_t quarter_note_duration = 500000; // 4/4 at 120 BPM
 static constexpr track_idx_t bends_track = staff2track(0);

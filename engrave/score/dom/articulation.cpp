@@ -48,9 +48,8 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
-using namespace muse::draw;
+using namespace engrave::score;
+using namespace engrave::base::draw;
 
 //---------------------------------------------------------
 //   articulationStyle
@@ -610,7 +609,7 @@ struct ArticulationGroup {
     }
 };
 
-namespace mu::engraving {
+namespace engrave::score {
 static const loia::HashMap<SymId, ArticulationGroup> articulation_above_split_groups = [] {
     static constexpr loia::Pair<SymId, ArticulationGroup> vals[] = {
         {SymId::ARTIC_ACCENT_STACCATO_ABOVE, {SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_ACCENT_ABOVE}},
@@ -665,16 +664,16 @@ static const loia::FlatMap<SymId, SymId> articulation_placements = [] {
 loia::FlatSet<SymId> split_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids) {
     loia::FlatSet<SymId> result;
     for (const SymId &articulation_symbol_id : articulation_symbol_ids) {
-        auto artic = ::mu::engraving::articulation_above_split_groups.find(articulation_symbol_id);
-        if (artic != ::mu::engraving::articulation_above_split_groups.end()) {
+        auto artic = ::engrave::score::articulation_above_split_groups.find(articulation_symbol_id);
+        if (artic != ::engrave::score::articulation_above_split_groups.end()) {
             // check above
             const ArticulationGroup &group = artic->second;
             result.insert(group.first);
             result.insert(group.second);
         } else {
             // check below
-            artic = ::mu::engraving::articulation_below_split_group.find(articulation_symbol_id);
-            if (artic != ::mu::engraving::articulation_below_split_group.end()) {
+            artic = ::engrave::score::articulation_below_split_group.find(articulation_symbol_id);
+            if (artic != ::engrave::score::articulation_below_split_group.end()) {
                 const ArticulationGroup &group = artic->second;
                 result.insert(group.first);
                 result.insert(group.second);
@@ -716,8 +715,8 @@ loia::FlatSet<SymId> join_articulations(const loia::FlatSet<SymId> &articulation
             }
 
             ArticulationGroup group = {vsymbol_ids[i], vsymbol_ids[j]};
-            auto join_articulation = ::mu::engraving::articulation_above_join_groups.find(group);
-            if (join_articulation != ::mu::engraving::articulation_above_join_groups.end()) {
+            auto join_articulation = ::engrave::score::articulation_above_join_groups.find(group);
+            if (join_articulation != ::engrave::score::articulation_above_join_groups.end()) {
                 result.push_back(join_articulation->second);
                 splitted_symbols.insert(vsymbol_ids[i]);
                 splitted_symbols.insert(vsymbol_ids[j]);
@@ -800,7 +799,7 @@ loia::FlatSet<SymId> flip_articulations(const loia::FlatSet<SymId> &articulation
         case PlacementV::ABOVE:
             for (const SymId &articulation_symbol_id : articulation_symbol_ids) {
                 bool found = false;
-                for (auto it = ::mu::engraving::articulation_placements.begin(); it != ::mu::engraving::articulation_placements.end();
+                for (auto it = ::engrave::score::articulation_placements.begin(); it != ::engrave::score::articulation_placements.end();
                      ++it) {
                     if (it->second == articulation_symbol_id) {
                         result.insert(it->first);
@@ -817,7 +816,7 @@ loia::FlatSet<SymId> flip_articulations(const loia::FlatSet<SymId> &articulation
         case PlacementV::BELOW:
             for (const SymId &articulation_symbol_id : articulation_symbol_ids) {
                 bool found = false;
-                for (auto it = ::mu::engraving::articulation_placements.begin(); it != ::mu::engraving::articulation_placements.end();
+                for (auto it = ::engrave::score::articulation_placements.begin(); it != ::engrave::score::articulation_placements.end();
                      ++it) {
                     if (it->first == articulation_symbol_id) {
                         result.insert(it->second);
@@ -843,4 +842,4 @@ double Articulation::LayoutData::optical_center() const {
         default: return 0.5 * bbox().width();
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

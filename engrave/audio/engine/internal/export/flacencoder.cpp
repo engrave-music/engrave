@@ -36,7 +36,7 @@ import :encoders;
 import loia;
 import muse.global;
 
-namespace muse::audio::encode {
+namespace engrave::base::audio::encode {
 struct FlacMetadataGuard {
     loia::Array<FLAC__StreamMetadata *, 2> blocks{};
 
@@ -74,7 +74,7 @@ struct FlacEncoderGuard {
 struct FlacHandler final {
     static FLAC__StreamEncoderWriteStatus write_callback(const FLAC__StreamEncoder *, const FLAC__byte buffer[], loia::usize bytes,
                                                          loia::u32, loia::u32, void *client_data) {
-        auto *out_dev = static_cast<io::IODevice *>(client_data);
+        auto *out_dev = static_cast<engrave::base::io::IODevice *>(client_data);
         if (out_dev->write(buffer, bytes) != bytes) {
             return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
         }
@@ -82,7 +82,7 @@ struct FlacHandler final {
     }
 
     static FLAC__StreamEncoderSeekStatus seek_callback(const FLAC__StreamEncoder *, FLAC__uint64 absolute_byte_offset, void *client_data) {
-        auto *out_dev = static_cast<io::IODevice *>(client_data);
+        auto *out_dev = static_cast<engrave::base::io::IODevice *>(client_data);
         if (!out_dev->seek(absolute_byte_offset)) {
             return FLAC__STREAM_ENCODER_SEEK_STATUS_ERROR;
         }
@@ -90,20 +90,20 @@ struct FlacHandler final {
     }
 
     static FLAC__StreamEncoderTellStatus tell_callback(const FLAC__StreamEncoder *, FLAC__uint64 *absolute_byte_offset, void *client_data) {
-        auto *out_dev = static_cast<io::IODevice *>(client_data);
+        auto *out_dev = static_cast<engrave::base::io::IODevice *>(client_data);
         *absolute_byte_offset = out_dev->pos();
         return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
     }
 
-    explicit FlacHandler(io::IODevice &out_dev) : out_dev(&out_dev) { DO_ASSERT(this->out_dev); }
+    explicit FlacHandler(engrave::base::io::IODevice &out_dev) : out_dev(&out_dev) { DO_ASSERT(this->out_dev); }
 
-    io::IODevice *out_dev = nullptr;
+    engrave::base::io::IODevice *out_dev = nullptr;
     // Declared before encoder so libFLAC finishes tearing down before metadata blocks are freed.
     FlacMetadataGuard metadata;
     FlacEncoderGuard encoder;
 };
 
-FlacEncoder::FlacEncoder(const SoundTrackFormat &format, io::IODevice &dst_device)
+FlacEncoder::FlacEncoder(const SoundTrackFormat &format, engrave::base::io::IODevice &dst_device)
     : format_(format), flac_{loia::make_box<FlacHandler>(dst_device)} {}
 
 FlacEncoder::~FlacEncoder() noexcept = default;
@@ -210,4 +210,4 @@ loia::Expected<void, loia::String> FlacEncoder::end() {
     if (!enc || !FLAC__stream_encoder_finish(enc)) return loia::Unexpected(loia::String("FLAC finalization failed"));
     return {};
 }
-} // namespace muse::audio::encode
+} // namespace engrave::base::audio::encode

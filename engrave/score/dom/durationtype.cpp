@@ -44,9 +44,7 @@ import :chord_note;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   dots
 //---------------------------------------------------------
@@ -72,8 +70,8 @@ static int get_dots(int base, int rest, int *dots) {
         *dots = *dots + 1;
         rest -= base / 16;
     }
-    if (*dots > ::mu::engraving::max_dots) {
-        *dots = ::mu::engraving::max_dots;
+    if (*dots > ::engrave::score::max_dots) {
+        *dots = ::engrave::score::max_dots;
     }
     return rest;
 }
@@ -83,8 +81,8 @@ static int get_dots(int base, int rest, int *dots) {
 //---------------------------------------------------------
 
 void TDuration::set_dots(int v) {
-    if (v > ::mu::engraving::max_dots) {
-        v = ::mu::engraving::max_dots;
+    if (v > ::engrave::score::max_dots) {
+        v = ::engrave::score::max_dots;
     }
     if (v < 0) {
         v = 0;
@@ -106,7 +104,7 @@ void TDuration::set_val(int ticks) {
             int t = dt.ticks().ticks();
             if (ticks / t) {
                 int remain = ticks % t;
-                const int smallest_dot_divisor = 1 << ::mu::engraving::max_dots;
+                const int smallest_dot_divisor = 1 << ::engrave::score::max_dots;
                 if ((t - remain) < (t / smallest_dot_divisor)) {
                     val_ = DurationType(i - 1);
                     return;
@@ -707,4 +705,4 @@ bool TDuration::is_valid(Fraction f) {
     t.truncate_to_fraction(f, 4);
     return t.is_valid() && (t.fraction() - f).numerator() == 0;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

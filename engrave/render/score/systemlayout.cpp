@@ -38,8 +38,8 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 //---------------------------------------------------------
 //   collectSystem
@@ -79,7 +79,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
 
     double cur_sys_width = 0.0;
     double leading_h_boxes_width = 0.0;
-    double target_system_width = ctx.conf().style_d(Sid::PAGE_PRINTABLE_WIDTH) * ::mu::engraving::dpi;
+    double target_system_width = ctx.conf().style_d(Sid::PAGE_PRINTABLE_WIDTH) * ::engrave::score::dpi;
     system->set_width(target_system_width);
 
     // save state of measure
@@ -210,7 +210,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
             break;
         }
 
-        if (old_system && system != old_system && muse::contains(ctx.state().system_list(), old_system)) {
+        if (old_system && system != old_system && engrave::base::contains(ctx.state().system_list(), old_system)) {
             old_system->clear();
         }
 
@@ -492,7 +492,7 @@ System *SystemLayout::get_next_system(LayoutContext &ctx) {
         system = Factory::create_system(ctx.mut_dom().score());
         ctx.mut_state().set_system_old_measure(nullptr);
     } else {
-        system = muse::take_first(ctx.mut_state().system_list());
+        system = engrave::base::take_first(ctx.mut_state().system_list());
         ctx.mut_state().set_system_old_measure(system->measures().empty() ? 0 : system->measures().back());
         system->clear(); // remove measures from system
     }
@@ -607,8 +607,8 @@ static bool compute_show_sys_staff(const System *system, const Staff *staff, con
                 }
 
                 for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-                        ChordRest *cr = to_chord_rest(s->effective_element(st * ::mu::engraving::voices + voice));
+                    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
+                        ChordRest *cr = to_chord_rest(s->effective_element(st * ::engrave::score::voices + voice));
                         int staff_move = cr ? cr->staff_move() : 0;
                         if (!cr || cr->is_rest() || cr->staff_move() == 0) {
                             // The case staffMove == 0 has already been checked by measure->isEmpty()
@@ -746,7 +746,7 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                 }
 
                 staff_idx_t next_vis_staff = system->next_visible_staff(staff_idx);
-                if (next_vis_staff == muse::nidx) {
+                if (next_vis_staff == engrave::base::nidx) {
                     continue;
                 }
 
@@ -776,7 +776,7 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                 }
                 Parenthesis *left_paren = time_sig->left_paren();
                 Parenthesis *right_paren = time_sig->right_paren();
-                if (!muse::contains(time_sig_to_keep, time_sig)) {
+                if (!engrave::base::contains(time_sig_to_keep, time_sig)) {
                     time_sig->mutldata()->reset(); // Eliminates the shape
                     if (left_paren) {
                         left_paren->mutldata()->reset();
@@ -841,7 +841,7 @@ void SystemLayout::clear_big_time_sig_not_shown(System *system, LayoutContext &c
                 if (!ts) {
                     continue;
                 }
-                if (!ts->show_on_this_staff() || ts->effective_staff_idx() == muse::nidx) {
+                if (!ts->show_on_this_staff() || ts->effective_staff_idx() == engrave::base::nidx) {
                     ts->mutldata()->reset(); // Deletes shape
                 }
             }
@@ -1385,12 +1385,12 @@ void SystemLayout::collect_elements_to_layout(Measure *measure, ElementsToLayout
                 if (time_sig && time_sig->show_on_this_staff()) {
                     elements.time_sig_above_staves.push_back(time_sig);
                 }
-                track += ::mu::engraving::voices;
+                track += ::engrave::score::voices;
                 continue;
             }
 
             if (!system->staff(track2staff(track))->show()) {
-                track += ::mu::engraving::voices;
+                track += ::engrave::score::voices;
                 continue;
             }
 
@@ -1398,7 +1398,7 @@ void SystemLayout::collect_elements_to_layout(Measure *measure, ElementsToLayout
                 if (BarLine *bl = to_bar_line(s->effective_element(track))) {
                     elements.barlines.push_back(bl);
                 }
-                track += ::mu::engraving::voices;
+                track += ::engrave::score::voices;
                 continue;
             }
 
@@ -1555,12 +1555,12 @@ void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, L
                 }
                 PointF p(s.pos() + m->pos());
                 if (s.is_type(SegmentType::BAR_LINE_TYPES)) {
-                    BarLine *bl = to_bar_line(s.effective_element(staff_idx * ::mu::engraving::voices));
+                    BarLine *bl = to_bar_line(s.effective_element(staff_idx * ::engrave::score::voices));
                     if (bl && bl->add_to_skyline()) {
                         skyline.add(bl->shape().translated(bl->pos() + p + bl->staff_offset()));
                     }
                 } else if (s.is_type(SegmentType::TIME_SIG_TYPES)) {
-                    TimeSig *ts = to_time_sig(s.effective_element(staff_idx * ::mu::engraving::voices));
+                    TimeSig *ts = to_time_sig(s.effective_element(staff_idx * ::engrave::score::voices));
                     if (ts && ts->add_to_skyline() && ts->show_on_this_staff()) {
                         TimeSigPlacement time_sig_placement = ts->style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>();
                         if (time_sig_placement != TimeSigPlacement::ACROSS_STAVES) {
@@ -1568,10 +1568,10 @@ void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, L
                         }
                     }
                 } else {
-                    track_idx_t strack = staff_idx * ::mu::engraving::voices;
-                    track_idx_t etrack = strack + ::mu::engraving::voices;
+                    track_idx_t strack = staff_idx * ::engrave::score::voices;
+                    track_idx_t etrack = strack + ::engrave::score::voices;
                     s.for_each_effective_element([&](EngravingItem *e) {
-                        track_idx_t effective_track = e->v_staff_idx() * ::mu::engraving::voices + e->voice();
+                        track_idx_t effective_track = e->v_staff_idx() * ::engrave::score::voices + e->voice();
                         if (effective_track < strack || effective_track >= etrack) {
                             return;
                         }
@@ -1674,7 +1674,7 @@ void SystemLayout::layout_tuplets(const loia::Vec<ChordRest *> &chord_rests, Lay
         ChordRest *cr = chord_rests[i];
         Tuplet *tuplet = cr->top_tuplet();
 
-        if (!tuplet || muse::contains(laidout_tuplets, tuplet)) {
+        if (!tuplet || engrave::base::contains(laidout_tuplets, tuplet)) {
             continue;
         }
 
@@ -1781,7 +1781,7 @@ void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia:
         SlurTieSegmentData *ss = entry.slur->slur_segment_at(entry.seg_idx);
         if (ss && ss->add_to_skyline()) {
             staff_idx_t stf_idx = ss->v_staff_idx();
-            if (stf_idx == muse::nidx) {
+            if (stf_idx == engrave::base::nidx) {
                 continue;
             }
             system->staff(stf_idx)->skyline().add(ss->shape.translated(ss->effective_pos()));
@@ -1866,13 +1866,13 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
         }
         if (prev_segment) {
             if (prev_segment->is_visible() && ss.is_visible() && prev_segment->is_harmonic_mark() && ss.is_vibrato() &&
-                muse::real_is_equal(prev_segment->x(), ss.x())) {
+                engrave::base::real_is_equal(prev_segment->x(), ss.x())) {
                 double diff = ss.bbox().bottom() - prev_segment->bbox().bottom() + prev_segment->bbox().top();
                 prev_segment->move_y(diff);
                 fixed = true;
             }
             if (prev_segment->is_visible() && ss.is_visible() && prev_segment->is_vibrato() && ss.is_harmonic_mark() &&
-                muse::real_is_equal(prev_segment->x(), ss.x())) {
+                engrave::base::real_is_equal(prev_segment->x(), ss.x())) {
                 double diff = prev_segment->bbox().bottom() - ss.bbox().bottom() + ss.bbox().top();
                 ss.move_y(diff);
                 fixed = true;
@@ -1888,7 +1888,7 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
     for (const LineSegEntry &ss : segments) {
         if (const LineSegmentDataBase *seg = ss.val_seg(); seg && seg->add_to_skyline()) {
             const staff_idx_t stf_idx = seg->effective_staff_idx(ss.value_line);
-            if (stf_idx == muse::nidx) {
+            if (stf_idx == engrave::base::nidx) {
                 continue;
             }
             system->staff(stf_idx)->skyline().add(seg->shape.translated(seg->effective_pos()));
@@ -2150,8 +2150,8 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
         double h;
         // As in layout_system, a staff without lines (Jianpu) takes the extent of a one-line staff.
         if (staff->lines(Fraction(0, 1)) <= 1) {
-            y_offset = spatium_value * ::mu::engraving::barline_span_1_linestaff_to * 0.5;
-            h = spatium_value * (::mu::engraving::barline_span_1_linestaff_to - ::mu::engraving::barline_span_1_linestaff_from) * 0.5;
+            y_offset = spatium_value * ::engrave::score::barline_span_1_linestaff_to * 0.5;
+            h = spatium_value * (::engrave::score::barline_span_1_linestaff_to - ::engrave::score::barline_span_1_linestaff_from) * 0.5;
         } else {
             y_offset = 0.0;
             h = staff->staff_height();
@@ -2245,8 +2245,8 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
 double SystemLayout::min_vert_space_for_cross_staff_beams(System *system, staff_idx_t staff_idx1, staff_idx_t staff_idx2,
                                                           LayoutContext &ctx) {
     double min_space = loia::lowest_value<double>();
-    track_idx_t start_track = staff_idx1 * ::mu::engraving::voices;
-    track_idx_t end_track = staff_idx2 * ::mu::engraving::voices + ::mu::engraving::voices;
+    track_idx_t start_track = staff_idx1 * ::engrave::score::voices;
+    track_idx_t end_track = staff_idx2 * ::engrave::score::voices + ::engrave::score::voices;
     for (MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
             continue;
@@ -2478,7 +2478,7 @@ void SystemLayout::remove_element_from_skyline(EngravingItem *element, const Sys
 
 void SystemLayout::update_skyline_for_element(EngravingItem *element, const System *system, double y_move) {
     const staff_idx_t stf_idx = element->system_flag() ? element->effective_staff_idx_on_system(system) : element->staff_idx();
-    if (stf_idx == muse::nidx) {
+    if (stf_idx == engrave::base::nidx) {
         return;
     }
     Skyline &skyline = system->staff(stf_idx)->skyline();
@@ -2532,18 +2532,18 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
     }
 
     struct GapsOfStaff {
-        loia::usize for_items_below = muse::nidx;
-        loia::usize for_items_above = muse::nidx;
+        loia::usize for_items_below = engrave::base::nidx;
+        loia::usize for_items_above = engrave::base::nidx;
     };
 
     loia::Vec<GapsOfStaff> gaps_of_staff(n_staves);
     gaps.reserve(n_staves - 1);
 
     staff_idx_t upper_staff_idx = system->first_visible_staff();
-    staff_idx_t lower_staff_idx = muse::nidx;
+    staff_idx_t lower_staff_idx = engrave::base::nidx;
     for (; upper_staff_idx < n_staves; upper_staff_idx = lower_staff_idx) {
         lower_staff_idx = system->next_visible_staff(upper_staff_idx);
-        if (lower_staff_idx == muse::nidx) {
+        if (lower_staff_idx == engrave::base::nidx) {
             break; // the last visible staff of the system
         }
 
@@ -2560,7 +2560,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
             return;
         }
         const loia::usize gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
-        if (gap_idx == muse::nidx) {
+        if (gap_idx == engrave::base::nidx) {
             // The staff is hidden, or there is no staff on that side to center against
             return;
         }
@@ -2603,7 +2603,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
                 continue;
             }
             const loia::usize gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
-            if (gap_idx == muse::nidx) {
+            if (gap_idx == engrave::base::nidx) {
                 continue;
             }
             Shape shape = seg->shape.translated(seg->pos);
@@ -2635,7 +2635,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
             continue;
         }
         const loia::usize gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
-        if (gap_idx == muse::nidx) {
+        if (gap_idx == engrave::base::nidx) {
             continue;
         }
         Shape shape = seg->shape.translated(seg->pos);
@@ -2717,7 +2717,7 @@ void SystemLayout::center_big_time_sigs_across_staves(const System *system) {
                     continue;
                 }
                 staff_idx_t this_staff_idx = time_sig->effective_staff_idx();
-                if (this_staff_idx == muse::nidx) {
+                if (this_staff_idx == engrave::base::nidx) {
                     continue;
                 }
                 staff_idx_t next_staff_idx = this_staff_idx;
@@ -2725,7 +2725,7 @@ void SystemLayout::center_big_time_sigs_across_staves(const System *system) {
                     TimeSig *next_time_sig = to_time_sig(segment.effective_element(staff2track(idx)));
                     if (next_time_sig && next_time_sig->show_on_this_staff()) {
                         staff_idx_t next_time_sig_stave = next_time_sig->effective_staff_idx();
-                        if (next_time_sig_stave != muse::nidx) {
+                        if (next_time_sig_stave != engrave::base::nidx) {
                             next_staff_idx = system->prev_visible_staff(next_time_sig_stave);
                             break;
                         }
@@ -2817,7 +2817,7 @@ bool SystemLayout::mm_rest_should_be_centered_between_staves(const MMRest *mm_re
     staff_idx_t this_staff_idx = mm_rest->staff_idx();
     staff_idx_t prev_staff_idx = system->prev_visible_staff(this_staff_idx);
 
-    return prev_staff_idx != muse::nidx && mm_rest->score()->staff(prev_staff_idx)->part() == item_part;
+    return prev_staff_idx != engrave::base::nidx && mm_rest->score()->staff(prev_staff_idx)->part() == item_part;
 }
 
 bool SystemLayout::whammy_bar_should_be_centered_between_staves(const WhammyBar *wbar, const TextLineBaseSegmentData &seg,
@@ -2865,8 +2865,9 @@ static SkylineLine skyline_facing_gap(const System *system, staff_idx_t staff_id
 
     SkylineLine filtered_skyline = skyline.get_filtered_copy([&items_to_ignore](const ShapeElement &shape_el) {
         const EngravingItem *shape_item = shape_el.item();
-        return shape_item && (muse::contains(items_to_ignore, shape_item) ||
-                              muse::contains(items_to_ignore, const_cast<const EngravingItem *>(shape_item->ownership_parent_item())));
+        return shape_item &&
+               (engrave::base::contains(items_to_ignore, shape_item) ||
+                engrave::base::contains(items_to_ignore, const_cast<const EngravingItem *>(shape_item->ownership_parent_item())));
     });
 
     if (y_shift != 0.0) {
@@ -2902,7 +2903,7 @@ void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, dou
         bool can_center_group = true;
         for (const CenterableItem &gap_item : gap.items) {
             const EngravingItem *item = gap_item.item;
-            if (!muse::contains(movable_items, item)) {
+            if (!engrave::base::contains(movable_items, item)) {
                 continue;
             }
 
@@ -2950,11 +2951,11 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
      * join the group if they overlap horizontally, or if they are snapped to each other, so that they will
      * preserve their relative positions. */
     const loia::usize n_items = items.size();
-    loia::Vec<loia::usize> group_ids = loia::Vec<loia::usize>::filled(n_items, muse::nidx);
+    loia::Vec<loia::usize> group_ids = loia::Vec<loia::usize>::filled(n_items, engrave::base::nidx);
     loia::usize n_group_ids = 0;
 
     for (loia::usize i = 0; i < n_items; ++i) {
-        if (group_ids[i] == muse::nidx) {
+        if (group_ids[i] == engrave::base::nidx) {
             group_ids[i] = n_group_ids++;
         }
         for (loia::usize j = i + 1; j < n_items; ++j) {
@@ -2968,7 +2969,7 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
             if (!must_move_together) {
                 continue;
             }
-            if (group_ids[j] == muse::nidx) {
+            if (group_ids[j] == engrave::base::nidx) {
                 group_ids[j] = group_ids[i];
             } else if (group_ids[j] != group_ids[i]) {
                 const loia::usize id_to_merge = group_ids[j];
@@ -2982,12 +2983,12 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
         }
     }
 
-    loia::Vec<loia::usize> group_id_to_index = loia::Vec<loia::usize>::filled(n_group_ids, muse::nidx);
+    loia::Vec<loia::usize> group_id_to_index = loia::Vec<loia::usize>::filled(n_group_ids, engrave::base::nidx);
     loia::Vec<loia::Vec<const CenterableItem *>> groups;
 
     for (loia::usize i = 0; i < n_items; ++i) {
         loia::usize &index = group_id_to_index[group_ids[i]];
-        if (index == muse::nidx) {
+        if (index == engrave::base::nidx) {
             index = groups.size();
             groups.emplace_back();
         }
@@ -3140,7 +3141,7 @@ void SystemLayout::center_mm_rest_between_staves(MMRest *mm_rest, const System *
     IF_ASSERT_FAILED(this_idx > 0) { return; }
 
     staff_idx_t prev_idx = system->prev_visible_staff(this_idx);
-    IF_ASSERT_FAILED(prev_idx != muse::nidx) { return; }
+    IF_ASSERT_FAILED(prev_idx != engrave::base::nidx) { return; }
 
     SysStaff *this_staff = system->staff(this_idx);
     SysStaff *prev_staff = system->staff(prev_idx);

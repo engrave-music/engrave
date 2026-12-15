@@ -8,9 +8,9 @@ import loia;
 import loia.xml;
 import muse.global;
 
-using namespace muse;
+using namespace engrave::base;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(loia::XmlNode track_node,
                                                                            [[maybe_unused]] loia::XmlNode version_node) {
     static const auto s_unused_nodes = [] {
@@ -30,7 +30,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(loia:
         return Set::from_span(entries);
     }();
 
-    int track_idx = muse::text_ops::to_int(xml_attr(track_node, "id"));
+    int track_idx = engrave::base::text_ops::to_int(xml_attr(track_node, "id"));
     auto track = loia::make_box<GPTrack>(track_idx);
     loia::XmlNode track_child_node = track_node.first_child();
 
@@ -53,9 +53,9 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(loia:
             }
         } else if (node_name == "GeneralMidi") {
             if (track_child_node.first_child()) {
-                auto programm = muse::text_ops::to_int(xml_text(track_child_node.child("Program")));
+                auto programm = engrave::base::text_ops::to_int(xml_text(track_child_node.child("Program")));
                 track->set_programm(programm);
-                int midi_channel = muse::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
+                int midi_channel = engrave::base::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
                 track->set_midi_channel(midi_channel);
             }
         } else if (node_name == "ShortName") {
@@ -94,10 +94,10 @@ void GP67DomBuilder::Impl::set_up_instrument(loia::XmlNode track_child_node, GPT
 GPTrack::SoundAutomation GP67DomBuilder::Impl::read_rse_pick_up(loia::XmlNode bank_changes_node) const {
     GPTrack::SoundAutomation result;
 
-    result.bar = muse::text_ops::to_int(xml_attr(bank_changes_node, "barIndex"));
+    result.bar = engrave::base::text_ops::to_int(xml_attr(bank_changes_node, "barIndex"));
     result.value = xml_attr(bank_changes_node, "bankId");
-    result.position = muse::text_ops::to_float(xml_attr(bank_changes_node, "tickOffset"));
+    result.position = engrave::base::text_ops::to_float(xml_attr(bank_changes_node, "tickOffset"));
 
     return result;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

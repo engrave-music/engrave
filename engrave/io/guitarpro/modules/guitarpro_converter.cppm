@@ -10,10 +10,10 @@ import :bend_import;
 import :continuous;
 import :gtp_model;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 
 struct GPConverter {
-    GPConverter(mu::engraving::Score *score, loia::Box<GPDomModel> &&input_gp_dom);
+    GPConverter(engrave::score::Score *score, loia::Box<GPDomModel> &&input_gp_dom);
 
     void convert_gp();
 
@@ -22,14 +22,14 @@ struct GPConverter {
 private:
 
     static constexpr int perc_channel = 9;
-    using track_idx_t = mu::engraving::track_idx_t;
-    using Fraction = mu::engraving::Fraction;
-    using Measure = mu::engraving::Measure;
-    using ChordRest = mu::engraving::ChordRest;
-    using Note = mu::engraving::Note;
+    using track_idx_t = engrave::score::track_idx_t;
+    using Fraction = engrave::score::Fraction;
+    using Measure = engrave::score::Measure;
+    using ChordRest = engrave::score::ChordRest;
+    using Note = engrave::score::Note;
 
-    using ChordRestContainer = loia::Vec<loia::Pair<mu::engraving::ChordRest *, const GPBeat *>>;
-    using TieMap = loia::BTreeMap<track_idx_t, loia::Vec<mu::engraving::Tie *>>;
+    using ChordRestContainer = loia::Vec<loia::Pair<engrave::score::ChordRest *, const GPBeat *>>;
+    using TieMap = loia::BTreeMap<track_idx_t, loia::Vec<engrave::score::Tie *>>;
 
     struct Context {
         loia::i32 master_bar_index = 0;
@@ -50,13 +50,13 @@ private:
     Fraction convert_beat(const GPBeat *beat, ChordRestContainer &grace_chords, Context ctx);
     void configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBeat::OttavaType type);
     void convert_notes(const loia::Vec<loia::Arc<GPNote>> &notes, ChordRest *cr);
-    void convert_note(const GPNote *note, mu::engraving::ChordRest *cr);
+    void convert_note(const GPNote *note, engrave::score::ChordRest *cr);
 
     void set_up_gp_score(const GPScore *gpscore);
     void set_up_tracks(const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks);
     void set_up_track(const loia::Box<GPTrack> &tracks);
     void collect_tempo_map(const GPMasterTracks *m_tr);
-    void collect_fermatas(const GPMasterBar *m_b, mu::engraving::Measure *measure);
+    void collect_fermatas(const GPMasterBar *m_b, engrave::score::Measure *measure);
     void fix_percussion();
 
     Measure *add_measure(const GPMasterBar *m_b);
@@ -82,7 +82,7 @@ private:
     void add_fingering(const GPNote *gpnote, Note *note);
     void add_accent(const GPNote *gpnote, Note *note);
     void add_string_number(const GPNote *gpnote, Note *note);
-    void add_tapping(const GPNote *gpnote, Note *note, engraving::TappingHand hand);
+    void add_tapping(const GPNote *gpnote, Note *note, engrave::score::TappingHand hand);
     void add_left_hand_tapping(const GPNote *gpnote);
     void add_right_hand_tapping(const GPNote *gpnote);
     void add_slide(const GPNote *gpnote, Note *note);
@@ -115,7 +115,7 @@ private:
     void add_dive(const GPBeat *beat, ChordRest *cr);
     void add_pick_scrape(const GPBeat *beat, ChordRest *cr);
     void add_harmonic_mark(const GPBeat *gpbeat, ChordRest *cr);
-    void setup_tuplet_style(mu::engraving::Tuplet *tuplet);
+    void setup_tuplet_style(engrave::score::Tuplet *tuplet);
     void add_vibrato_w_trem_bar(const GPBeat *beat, ChordRest *cr);
     void add_vibrato_left_hand(const GPBeat *beat, ChordRest *cr);
     void add_fadding(const GPBeat *beat, ChordRest *cr);
@@ -141,11 +141,11 @@ private:
     void set_beam_mode(const GPBeat *beat, ChordRest *cr, Measure *measure, Fraction tick);
     void add_tuning();
     void add_capos();
-    int capo_fret(const mu::engraving::Part *part) const;
+    int capo_fret(const engrave::score::Part *part) const;
 
-    mu::engraving::EngravingConfiguration *engraving_configuration() const;
+    engrave::score::EngravingConfiguration *engraving_configuration() const;
 
-    mu::engraving::Score *score_value;
+    engrave::score::Score *score_value;
     loia::Box<GPDomModel> gp_dom_value;
 
     enum class SlideHammerOn { LEGATO_SLIDE, SLIDE, HAMMER_ON };
@@ -163,14 +163,14 @@ private:
     TieMap ties_value;
     TieMap harmonic_ties;
     loia::HashMap<Note *, int> original_pitches_; // info of changed pitches for keeping track of ties
-    loia::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_;
-    loia::HashMap<track_idx_t, mu::engraving::Slur *> slurs; // map(track, slur)
+    loia::HashMap<engrave::score::Chord *, engrave::score::TremoloType> tremolos_in_chords_;
+    loia::HashMap<track_idx_t, engrave::score::Slur *> slurs; // map(track, slur)
     loia::HashMap<loia::u64 /* part ID */, int /* fret position */> capo_params_;
 
     mutable GPBeat *current_gp_beat_ = nullptr; // used for passing info from notes
 
     loia::HashMap<loia::u16, loia::u16> drum_extension;
-    mu::engraving::Volta *last_volta = nullptr;
+    engrave::score::Volta *last_volta = nullptr;
     int last_diagram_idx = -1;
 
     struct NextTupletInfo {
@@ -178,9 +178,9 @@ private:
         Fraction duration;               // duration of all current elements
         loia::Vec<ChordRest *> elements; // elements that will be added to tuplet
         track_idx_t track;
-        mu::engraving::Tuplet *tuplet = nullptr;
-        mu::engraving::Measure *measure = nullptr;
-        int lowest_base = ::mu::iex::guitarpro::GPConverter::NextTupletInfo::initial_lowest_base; // expected denominator
+        engrave::score::Tuplet *tuplet = nullptr;
+        engrave::score::Measure *measure = nullptr;
+        int lowest_base = ::engrave::io::guitarpro::GPConverter::NextTupletInfo::initial_lowest_base; // expected denominator
         static constexpr int initial_lowest_base = 1024;
     } next_tuplet_info_;
 
@@ -189,19 +189,19 @@ private:
     // Index is the number of sharps. Using sharp keysigs for signatures with double flats
     loia::Vec<int> sharps_to_flat_keys_converter_ = loia::Vec<int>::of(0, 1, 2, 3, 4, -7, -6, -5, -4, -3, -2, -1);
 
-    static constexpr mu::engraving::voice_idx_t voices = 4;
+    static constexpr engrave::score::voice_idx_t voices = 4;
 
     bool show_capo_ = true; // TODO-gp : settings
 
     bool chord_exists_in_bar_ = false;
-    loia::Array<bool, ::mu::iex::guitarpro::GPConverter::voices> chord_exists_for_voice_;
+    loia::Array<bool, ::engrave::io::guitarpro::GPConverter::voices> chord_exists_for_voice_;
 
-    mu::engraving::BeamMode previous_beam_mode_ = mu::engraving::BeamMode::AUTO;
+    engrave::score::BeamMode previous_beam_mode_ = engrave::score::BeamMode::AUTO;
 
     loia::Box<GPDrumSetResolver> drum_resolver;
     loia::Box<ContiniousElementsBuilder> continious_elements_builder_;
     loia::Box<GuitarBendImporter> guitar_bend_importer_;
 
-    loia::HashMap<mu::engraving::track_idx_t, const GPBeat *> last_whammy_beat_;
+    loia::HashMap<engrave::score::track_idx_t, const GPBeat *> last_whammy_beat_;
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

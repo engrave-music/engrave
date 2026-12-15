@@ -29,8 +29,8 @@ module muse.global;
 import loia;
 import loia.xml;
 
-using namespace muse;
-using namespace muse::io;
+using namespace engrave::base;
+using namespace engrave::base::io;
 
 struct XmlStreamReader::Xml {
     loia::Optional<loia::Arc<loia::XmlDocument>> doc;

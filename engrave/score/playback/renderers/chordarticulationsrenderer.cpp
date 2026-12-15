@@ -33,15 +33,15 @@ import :renderers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 const mpe::ArticulationTypeSet &ChordArticulationsRenderer::supported_types() {
     static mpe::ArticulationTypeSet supported_types;
 
     if (supported_types.empty()) {
-        supported_types = ::mu::engraving::grace_note_articulation_types;
+        supported_types = ::engrave::score::grace_note_articulation_types;
 
         supported_types.insert(OrnamentsRenderer::supported_types().cbegin(), OrnamentsRenderer::supported_types().cend());
         supported_types.insert(TremoloRenderer::supported_types().cbegin(), TremoloRenderer::supported_types().cend());
@@ -80,7 +80,7 @@ void ChordArticulationsRenderer::render_chord(const Chord *chord, const Renderin
     }
 }
 
-void ChordArticulationsRenderer::render_chord_with_grace_chords(const Chord *chord, const muse::mpe::ArticulationType type,
+void ChordArticulationsRenderer::render_chord_with_grace_chords(const Chord *chord, const engrave::base::mpe::ArticulationType type,
                                                                 const RenderingContext &ctx, const NoteEmitter &emitter) {
     const GraceChordCtx grace_chord_ctx = GraceChordCtx::build_ctx(chord, type, ctx);
 

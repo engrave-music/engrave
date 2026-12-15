@@ -25,7 +25,7 @@ import engrave.internal;
 import engrave.test_output;
 import engrave.test_source;
 
-namespace music::test::detail {
+namespace engrave::runtime::test::detail {
 
 loia::Vec<loia::u8> read_file(loia::StrView path) { return engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{}); }
 
@@ -118,9 +118,9 @@ int run_audio_probe(loia::StrView score_path, loia::StrView out_path, loia::Vec<
 
 loia::String make_audiosettings_zip(loia::StrView json) {
     loia::Vec<loia::u8> zip_bytes;
-    muse::io::Buffer buf(&zip_bytes);
-    CHECK(buf.open(muse::io::IODevice::WRITE_ONLY));
-    muse::ZipWriter writer(&buf);
+    engrave::base::io::Buffer buf(&zip_bytes);
+    CHECK(buf.open(engrave::base::io::IODevice::WRITE_ONLY));
+    engrave::base::ZipWriter writer(&buf);
     writer.add_file("audiosettings.json", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(json.data()), json.size()));
     writer.close();
     return loia::String(reinterpret_cast<const char *>(zip_bytes.data()), zip_bytes.size());
@@ -131,15 +131,15 @@ const loia::String &audio_score() {
     return name;
 }
 
-} // namespace music::test::detail
+} // namespace engrave::runtime::test::detail
 
 namespace {
 
-namespace detail = music::test::detail;
-using music::test::g_soundfonts;
+namespace detail = engrave::runtime::test::detail;
+using engrave::runtime::test::g_soundfonts;
 
 TEST("Audio/UnrenderedEditsMidiAudioAndSemanticReadsMatchEagerOutput") {
-    using mu::engraving::rendering::score::ScoreRenderer;
+    using engrave::score::rendering::score::ScoreRenderer;
     static loia::usize item_layouts = 0;
 
     struct Spy {
@@ -357,7 +357,7 @@ TEST("Audio/FailedSinkDoesNotPoisonNextRender") {
 
 TEST("Audio/OutputOpenFailureReturnsIoAndNextRenderSucceeds") {
     const auto cache = detail::temp_file("blocked-output-cache");
-    CHECK(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), cache,
+    CHECK(detail::run_audio_probe(engrave::runtime::test::corpus_file(detail::audio_score()), cache,
                                   loia::Vec<loia::String>::of(loia::String("--test-output-open-failure"))) == 0);
     CHECK(!engrave::fs::exists(cache));
 }
@@ -371,9 +371,9 @@ TEST("Audio/SecondRenderEqualsAFreshProcess") {
     REQUIRE(!first.bytes.empty());
     CHECK(second.bytes == first.bytes);
 
-    REQUIRE(engrave::fs::is_regular_file(music::test::probe_binary()));
+    REQUIRE(engrave::fs::is_regular_file(engrave::runtime::test::probe_binary()));
     const auto out = detail::temp_file("fresh.wav");
-    REQUIRE(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), out) == 0);
+    REQUIRE(detail::run_audio_probe(engrave::runtime::test::corpus_file(detail::audio_score()), out) == 0);
     const loia::Vec<loia::u8> fresh = detail::read_file(out);
     loia::ignore = engrave::fs::remove(out);
     REQUIRE(!fresh.empty());
@@ -397,7 +397,7 @@ TEST("Audio/MixedScoreOrdersEqualFreshProcesses") {
     for (const auto &order : {loia::Array<int, 3>{0, 1, 0}, loia::Array<int, 3>{1, 0, 1}}) {
         for (const int i : order) {
             INFO("{}", paths[i].c_str());
-            auto opened = music::test::g_engine->open(paths[i]);
+            auto opened = engrave::runtime::test::g_engine->open(paths[i]);
             REQUIRE(opened, "{}", opened.error().message.c_str());
             CHECK(detail::render_audio(**opened, {}).bytes == fresh[i]);
         }
@@ -426,7 +426,7 @@ TEST("Audio/TheSoundFontListSelectsTheDefaultAndPerTrack") {
     REQUIRE(!alternate.bytes.empty());
     CHECK(alternate.bytes != defaults.bytes);
 
-    choice.soundfont = loia::String(engrave::fs::stem(music::test::g_engine->capabilities().soundfonts[1]));
+    choice.soundfont = loia::String(engrave::fs::stem(engrave::runtime::test::g_engine->capabilities().soundfonts[1]));
     per_track.tracks.front() = choice;
     CHECK(detail::render_audio(**document, per_track).bytes == alternate.bytes);
 
@@ -549,8 +549,8 @@ TEST("Audio/AudioTracksReportTheDefaultsAndTheExcerpt") {
 
 TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
     // 1. Empty / non-zip and malformed audiosettings.json partial recovery.
-    CHECK(music::score_audio_mix_defaults("").is_neutral());
-    CHECK(music::score_audio_mix_defaults("not a zip archive").is_neutral());
+    CHECK(engrave::runtime::score_audio_mix_defaults("").is_neutral());
+    CHECK(engrave::runtime::score_audio_mix_defaults("not a zip archive").is_neutral());
     constexpr loia::StrView partial = R"({
         "master":{"volumeDb":"-6","balance":0.25},
         "tracks":[
@@ -560,7 +560,7 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
             {"partId":"1","instrumentId":"piano","out":{"volumeDb":12}}
         ]
     })";
-    const auto mix = music::score_audio_mix_defaults(detail::make_audiosettings_zip(partial));
+    const auto mix = engrave::runtime::score_audio_mix_defaults(detail::make_audiosettings_zip(partial));
     CHECK(mix.master.volume_db == 0.0);
     CHECK(mix.master.balance == 0.25);
     REQUIRE(mix.tracks.size() == 1u);
@@ -572,17 +572,17 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
 
     // 2. Hostile 100-deep JSON and >1 MiB uncompressed entry DoS guards.
     const loia::String nested = loia::String::repeated('[', 100) + loia::String::repeated(']', 100);
-    CHECK(music::score_audio_mix_defaults(detail::make_audiosettings_zip({nested.data(), nested.size()})).is_neutral());
+    CHECK(engrave::runtime::score_audio_mix_defaults(detail::make_audiosettings_zip({nested.data(), nested.size()})).is_neutral());
     const loia::String huge = loia::String::repeated(' ', 1024 * 1024 + 16);
-    CHECK(music::score_audio_mix_defaults(detail::make_audiosettings_zip({huge.data(), huge.size()})).is_neutral());
+    CHECK(engrave::runtime::score_audio_mix_defaults(detail::make_audiosettings_zip({huge.data(), huge.size()})).is_neutral());
 
     // 3. Default mix mutes chord-symbol tracks and preserves solo/mute state.
-    music::ScoreAudioMixDefaults defaults;
-    defaults.tracks.emplace(music::TrackIdentityKey{"1", "piano"}, engrave::AudioMix{.solo = true});
-    auto track_infos = loia::Vec<music::ScoreAudioTrackInfo>::of(
-        music::ScoreAudioTrackInfo{.part_id = "1", .instrument_id = "piano"},
-        music::ScoreAudioTrackInfo{.part_id = "1", .instrument_id = "chords", .chord_symbols = true});
-    const auto resolved = music::score_audio_default_mix(defaults, track_infos.as_span());
+    engrave::runtime::ScoreAudioMixDefaults defaults;
+    defaults.tracks.emplace(engrave::runtime::TrackIdentityKey{"1", "piano"}, engrave::AudioMix{.solo = true});
+    auto track_infos = loia::Vec<engrave::runtime::ScoreAudioTrackInfo>::of(
+        engrave::runtime::ScoreAudioTrackInfo{.part_id = "1", .instrument_id = "piano"},
+        engrave::runtime::ScoreAudioTrackInfo{.part_id = "1", .instrument_id = "chords", .chord_symbols = true});
+    const auto resolved = engrave::runtime::score_audio_default_mix(defaults, track_infos.as_span());
     CHECK(!defaults.is_neutral());
     REQUIRE(resolved.tracks.size() == 2u);
     CHECK(resolved.tracks[0].solo);
@@ -591,9 +591,9 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
 
     // 4. Instrument changes expose one track per instrument sharing the part identity.
     const auto changed_path = engrave::fs::join(engrave::test::source_root(), "engrave/tests/score/instrumentchange_data/change-ref.mscx");
-    auto changed = music::test::g_engine->open(changed_path);
+    auto changed = engrave::runtime::test::g_engine->open(changed_path);
     REQUIRE(changed, "{}", changed.error().message.c_str());
-    const auto tracks = music::score_audio_track_info(engrave::DocAccess::master_score(**changed));
+    const auto tracks = engrave::runtime::score_audio_track_info(engrave::DocAccess::master_score(**changed));
     REQUIRE(tracks.size() == 3u);
     CHECK(tracks[0].part_id == tracks[1].part_id);
     CHECK(tracks[0].instrument_id != tracks[1].instrument_id);
@@ -603,7 +603,7 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
 // fresh process renders at 48000 Hz with the same duration as the 44100 Hz render.
 TEST("Audio/TheEngineSampleRateReachesTheEncoder") {
     const auto out = detail::temp_file("48k.wav");
-    REQUIRE(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), out,
+    REQUIRE(detail::run_audio_probe(engrave::runtime::test::corpus_file(detail::audio_score()), out,
                                     loia::Vec<loia::String>::of(loia::String("--sample-rate=48000"))) == 0);
     const auto bytes = detail::read_file(out);
     loia::ignore = engrave::fs::remove(out);
@@ -638,14 +638,14 @@ TEST("Audio/AnExcerptRendersAsTheMasterWithItsOwnParts") {
 
 TEST("Audio/AnEngineWithoutSoundFontsCannotRender") {
     const auto out = detail::temp_file("nosf.wav");
-    CHECK(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), out, {}, false) == 2);
+    CHECK(detail::run_audio_probe(engrave::runtime::test::corpus_file(detail::audio_score()), out, {}, false) == 2);
     loia::ignore = engrave::fs::remove(out);
 }
 
 } // namespace
 
 TEST("Audio/ManagedSoundFontsPreserveNamesAndSeparateEqualBasenames", loia::test::Tag::Serial) {
-    using namespace music::test;
+    using namespace engrave::runtime::test;
     namespace fs = engrave::fs;
     if (g_soundfonts.size() < 2) SKIP("pass two different SoundFonts");
     const auto a_dir = detail::temp_file("first");
@@ -709,7 +709,7 @@ TEST("Audio/ManagedSoundFontsPreserveNamesAndSeparateEqualBasenames", loia::test
 }
 
 TEST("RuntimeAssets/ReplacedSoundFontsKeepTheirSourceNamesAndKind") {
-    using namespace music::test;
+    using namespace engrave::runtime::test;
     REQUIRE(!g_soundfonts.empty());
     auto document = detail::open_score(detail::audio_score());
     REQUIRE(document);
@@ -762,7 +762,7 @@ TEST("RuntimeAssets/ReplacedSoundFontsKeepTheirSourceNamesAndKind") {
 }
 
 TEST("RuntimeAssets/SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdentical") {
-    using namespace music::test;
+    using namespace engrave::runtime::test;
     if (g_soundfonts.size() < 2) SKIP("pass two different SoundFonts");
     auto document = detail::open_score(detail::audio_score());
     REQUIRE(document);
@@ -830,7 +830,7 @@ TEST("RuntimeAssets/SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdenti
 }
 
 TEST("RuntimeAssets/MissingRetainedSoundFontFailsRenderInsteadOfProducingSilence", loia::test::Tag::Serial) {
-    using namespace music::test;
+    using namespace engrave::runtime::test;
     namespace fs = engrave::fs;
     if (g_soundfonts.empty()) SKIP("pass at least one SoundFont");
     const auto copy = detail::temp_file("vanishing.sf2");

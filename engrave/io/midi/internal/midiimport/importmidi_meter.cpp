@@ -28,7 +28,7 @@ import :passes;
 import loia;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi { namespace Meter {
+namespace engrave::io::midi { namespace Meter {
 bool is_simple(const ReducedFraction &bar_fraction) // 2/2, 3/4, 4/4, ...
 {
     return bar_fraction.numerator() < 5;
@@ -116,7 +116,7 @@ DivisionInfo metric_divisions_of_tuplet(const MidiTuplet::TupletData &tuplet, in
     tuplet_div_info.on_time = tuplet.on_time;
     tuplet_div_info.len = tuplet.len;
     tuplet_div_info.is_tuplet = true;
-    tuplet_div_info.div_lengths.push_back({tuplet.len, ::mu::iex::midi::Meter::tuplet_boundary_level});
+    tuplet_div_info.div_lengths.push_back({tuplet.len, ::engrave::io::midi::Meter::tuplet_boundary_level});
     const auto div_len = tuplet.len / tuplet.tuplet_number;
     tuplet_div_info.div_lengths.push_back({div_len, tuplet_start_level--});
     while (tuplet_div_info.div_lengths.back().len >= MChord::min_allowed_duration() * 2) {
@@ -247,14 +247,14 @@ Meter::MaxLevel find_max_level_between(const ReducedFraction &start_tick_in_bar,
     for (const auto &div_info : divs_info) {
         if (div_info.is_tuplet) {
             if (start_tick_in_bar < div_info.on_time + div_info.len && end_tick_in_bar > div_info.on_time + div_info.len) {
-                level.level = ::mu::iex::midi::Meter::tuplet_boundary_level;
+                level.level = ::engrave::io::midi::Meter::tuplet_boundary_level;
                 level.level_count = 1;
                 level.pos = div_info.on_time + div_info.len;
                 break;
             }
             if (start_tick_in_bar < div_info.on_time && end_tick_in_bar > div_info.on_time &&
                 end_tick_in_bar <= div_info.on_time + div_info.len) {
-                level.level = ::mu::iex::midi::Meter::tuplet_boundary_level;
+                level.level = ::engrave::io::midi::Meter::tuplet_boundary_level;
                 level.level_count = 1;
                 level.pos = div_info.on_time;
                 break;
@@ -284,7 +284,7 @@ int tuplet_number_for_duration(const ReducedFraction &start_tick, const ReducedF
 bool is_power_of_two(unsigned int x) { return x && !(x & (x - 1)); }
 
 bool is_simple_note_duration(const ReducedFraction &duration) {
-    const auto division = ReducedFraction::from_ticks(engraving::Constants::division);
+    const auto division = ReducedFraction::from_ticks(engrave::score::Constants::division);
     auto div = (duration > division) ? duration / division : division / duration;
     if (div > ReducedFraction(0, 1)) {
         div.reduce();
@@ -356,10 +356,10 @@ ReducedFraction find_tuplet_ratio(const ReducedFraction &start_pos, const Reduce
     return tuplet_ratio;
 }
 
-loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
-                                                                               const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar,
-                                                                               bool use_dots, bool print_rest_remains) {
-    loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> result_durations;
+loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
+                                                                                    const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar,
+                                                                                    bool use_dots, bool print_rest_remains) {
+    loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> result_durations;
 
     for (auto it1 = nodes.begin(); it1 != nodes.end(); ++it1) {
         auto it2 = it1;
@@ -369,7 +369,7 @@ loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> collect_durations(c
         }
         const auto tuplet_ratio = find_tuplet_ratio(it1->first, it2->first, tuplets_in_bar);
         const auto duration = tuplet_ratio * (it2->first - it1->first);
-        auto list = mu::engraving::to_duration_list(duration.fraction(), use_dots, 1, print_rest_remains);
+        auto list = engrave::score::to_duration_list(duration.fraction(), use_dots, 1, print_rest_remains);
         for (const auto &dur : list) {
             result_durations.push_back({tuplet_ratio, dur});
         }
@@ -381,7 +381,7 @@ loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> collect_durations(c
 bool bad_level_condition(int start_level_diff, int end_level_diff, int tol) { return start_level_diff > tol || end_level_diff > tol; }
 
 int note_count(const ReducedFraction &duration, bool use_dots) {
-    return int(mu::engraving::to_duration_list(duration.fraction(), use_dots, 1, false).size());
+    return int(engrave::score::to_duration_list(duration.fraction(), use_dots, 1, false).size());
 }
 
 bool is_less_note_count(const ReducedFraction &t1, const ReducedFraction &t2, const ReducedFraction &t3, bool use_dots) {
@@ -430,7 +430,7 @@ void exclude_nodes(loia::BTreeMap<ReducedFraction, Node> &nodes, int tol, bool u
 
 int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const loia::Vec<DivisionInfo> &div_info) {
     int tuplet_level = split_point.level;
-    if (split_point.level == ::mu::iex::midi::Meter::tuplet_boundary_level) {
+    if (split_point.level == ::engrave::io::midi::Meter::tuplet_boundary_level) {
         const auto non_tuplet_divs = loia::Vec<DivisionInfo>::of(div_info.back());
         tuplet_level = level_of_tick(split_point.pos, non_tuplet_divs);
     }
@@ -445,7 +445,7 @@ int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const loia::
 // tol - max allowed difference between start/end level of duration and split point level
 //    1 for notes, 0 for rests
 
-loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>>
+loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>>
 to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
                  const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
                  bool print_rest_remains) {
@@ -500,4 +500,4 @@ to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction
 
     return collect_durations(nodes, tuplets_in_bar, use_dots, print_rest_remains);
 }
-}} // namespace mu::iex::midi::Meter
+}} // namespace engrave::io::midi::Meter

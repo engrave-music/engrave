@@ -97,13 +97,13 @@ TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
         const auto check = [&](engrave::Document &doc) {
             const auto dynamics = imported_dynamics(doc);
             REQUIRE(dynamics.size() == 1u);
-            CHECK(dynamics.front()->get_property(mu::engraving::Pid::VELOCITY).to_int() == c.direction);
+            CHECK(dynamics.front()->get_property(engrave::score::Pid::VELOCITY).to_int() == c.direction);
             const auto notes = doc.query({.types = loia::Vec<loia::String>::of("Note")});
             REQUIRE(notes);
             REQUIRE(notes->elements.size() == 1u);
             const auto note = engrave::resolve(master_of(doc), notes->elements.front().id);
             REQUIRE(note);
-            CHECK((static_cast<mu::engraving::Note *>(note->object)->user_velocity()) == c.note);
+            CHECK((static_cast<engrave::score::Note *>(note->object)->user_velocity()) == c.note);
         };
         check(**opened);
         if (c.roundtrip) {
@@ -123,7 +123,7 @@ TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
 }
 
 TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
-    using mu::engraving::DynamicType;
+    using engrave::score::DynamicType;
 
     struct LiteralCase {
         const char *children;
@@ -186,7 +186,7 @@ TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
         REQUIRE(opened);
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
         REQUIRE(saved);
-        muse::XmlStreamReader reader(*saved);
+        engrave::base::XmlStreamReader reader(*saved);
         while (!reader.at_end()) reader.read_next();
         CHECK(!reader.is_error());
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
@@ -196,7 +196,7 @@ TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
     }
 
     // Separate containers keep independent color, enclosure, placement, and direction offset.
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const loia::StrView containers = R"(<dynamics color="#FF0000" placement="above" enclosure="circle" print-object="no"><p/></dynamics>
 <dynamics color="#0000FF" placement="below" enclosure="rectangle"><f/></dynamics><dynamics/>)";
     const auto dir =
@@ -208,14 +208,14 @@ TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
     REQUIRE(sep_dyns.size() == 2u);
     for (const auto *d : sep_dyns) {
         const bool piano = d->dynamic_type() == DynamicType::P;
-        CHECK(d->color() == muse::Color::from_string(piano ? "#FF0000" : "#0000FF"));
+        CHECK(d->color() == engrave::base::Color::from_string(piano ? "#FF0000" : "#0000FF"));
         CHECK(d->frame_type() == (piano ? FrameType::CIRCLE : FrameType::RECTANGLE));
         CHECK(d->tick().ticks() == Constants::division);
     }
 }
 
 TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
-    using mu::engraving::DynamicType;
+    using engrave::score::DynamicType;
 
     struct SingleCase {
         const char *tag;
@@ -276,10 +276,10 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
     {
         auto seed = g_engine->open(as_bytes(dynamics_musicxml("", "")), {.format = engrave::Format::MUSIC_XML});
         REQUIRE(seed);
-        auto &config = const_cast<mu::iex::musicxml::MusicXmlConfiguration &>(engrave::DocAccess::context(**seed).music_xml());
+        auto &config = const_cast<engrave::io::musicxml::MusicXmlConfiguration &>(engrave::DocAccess::context(**seed).music_xml());
 
         struct RestoreInference {
-            mu::iex::musicxml::MusicXmlConfiguration &config;
+            engrave::io::musicxml::MusicXmlConfiguration &config;
             bool previous;
 
             ~RestoreInference() { config.set_infer_text_type_override(previous); }
@@ -298,7 +298,7 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
 }
 
 TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
@@ -317,7 +317,7 @@ TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
         CHECK(!first->is_used());
         REQUIRE(image.load_from_store(first->hash_name()));
         CHECK(!second->is_used());
-        CHECK(image.image_size() == muse::SizeF(31, 17));
+        CHECK(image.image_size() == engrave::base::SizeF(31, 17));
         CHECK(!(image.load_from_store("missing.svg")));
     }
     CHECK(!first->is_used());
@@ -361,11 +361,11 @@ TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
         CHECK(!file_first->is_used());
         CHECK(file_second->is_used(&master));
         rendering::score::TLayout::layout_image(&file_image, file_image.mutldata());
-        const muse::RectF bbox = file_image.ldata()->bbox();
+        const engrave::base::RectF bbox = file_image.ldata()->bbox();
         CHECK_NEAR(bbox.width(), 53.0, 1e-9);
         CHECK(!(file_image.load_from_file(engrave::fs::join(run_dir, "missing.svg"))));
         CHECK(file_image.store_item() == file_second);
-        CHECK(file_image.image_size() == muse::SizeF(53, 29));
+        CHECK(file_image.image_size() == engrave::base::SizeF(53, 29));
     }
     CHECK(!file_first->is_used());
     CHECK(!file_second->is_used());
@@ -380,7 +380,7 @@ TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
 }
 
 TEST("Read/DeleteLinkedRestsRemovesEmptySegments") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto fixture = engrave::fs::join(engrave::test::source_root(), "engrave/tests/score/parts_data/delete-linked-rests.mscx");
     for (bool from_part : {false, true}) {
         INFO("{}", from_part);
@@ -423,7 +423,7 @@ TEST("Read/DeleteLinkedRestsRemovesEmptySegments") {
 }
 
 TEST("Read/PublicStemSlashEditReachesTheRenderedGraceBeam") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto xml = legacy_segment_fixture("");
     insert_before(xml, "<Chord>", R"(<Chord><eid>D_D</eid><acciaccatura/><durationType>eighth</durationType>
 <Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
@@ -453,7 +453,7 @@ TEST("Read/PublicStemSlashEditReachesTheRenderedGraceBeam") {
 }
 
 TEST("Read/AuthoredChildOverridesSurviveLayoutDiscardAndReopen") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto xml = legacy_segment_fixture(R"(<HairPin><eid>F_F</eid><track>0</track><subtype>0</subtype>
 <startTick>0/1</startTick><ticks>1/1</ticks><track2>0</track2>
 <Segment no="0"><offset x="0.25" y="0.5"/><off2 x="-0.25" y="0"/></Segment></HairPin>)");
@@ -494,11 +494,11 @@ TEST("Read/AuthoredChildOverridesSurviveLayoutDiscardAndReopen") {
 }
 
 TEST("Read/MusicXmlPassesHaveIndependentCursorsOnOneDocument") {
-    muse::XmlStreamReader parsed("<score-partwise><part-list/><part/></score-partwise>");
+    engrave::base::XmlStreamReader parsed("<score-partwise><part-list/><part/></score-partwise>");
     REQUIRE(parsed.read_next_start_element());
     const auto root_name = parsed.name();
     REQUIRE(parsed.read_next_start_element());
-    muse::XmlStreamReader first, second;
+    engrave::base::XmlStreamReader first, second;
     first.share_document(parsed);
     second.share_document(first);
     REQUIRE(first.read_next_start_element());
@@ -527,10 +527,10 @@ TEST("Read/MusicXmlSlurStopsPrecedeStartsAtSharedChord") {
     REQUIRE(opened);
     const auto bytes = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
     REQUIRE(bytes);
-    muse::XmlStreamReader reader(*bytes);
+    engrave::base::XmlStreamReader reader(*bytes);
     loia::Vec<loia::String> marks;
     int note = 0;
-    while (reader.read_next() != muse::XmlStreamReader::INVALID) {
+    while (reader.read_next() != engrave::base::XmlStreamReader::INVALID) {
         if (!reader.is_start_element()) continue;
         if (reader.name() == "note") ++note;
         if (reader.name() == "slur") marks.push_back(loia::format("{} {} {}", note, reader.attribute("type"), reader.attribute("number")));

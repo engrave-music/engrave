@@ -34,9 +34,9 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 namespace {
 LayoutDataStore &output(EngravingItem *item) { return item->renderer()->layout_data_store(*item->score()); }
 
@@ -106,9 +106,9 @@ void remove_shared_output(EngravingItem *item) {
         auto *span = to_spanner(item);
         if (auto *parent = span->ownership_parent_item(); parent && parent->is_note()) parent->remove(span);
 
-        muse::remove(store.score_output().shared_spanners, span);
+        engrave::base::remove(store.score_output().shared_spanners, span);
     } else if (item->is_tuplet()) {
-        muse::remove(store.score_output().shared_tuplets, to_tuplet(item));
+        engrave::base::remove(store.score_output().shared_tuplets, to_tuplet(item));
     } else if (auto *parent = item->ownership_parent_item(); parent->is_segment()) {
         to_segment(parent)->remove_display_item(item);
     } else {
@@ -235,10 +235,10 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
 
     TrackGroup group;
     loia::HashSet<Note *> unison_notes;
-    track_idx_t prev_shared = muse::nidx;
+    track_idx_t prev_shared = engrave::base::nidx;
     for (const auto &[shared, origin] : by_shared_track) {
         if (shared != prev_shared) {
-            if (prev_shared != muse::nidx && track2staff(shared) == track2staff(prev_shared)) {
+            if (prev_shared != engrave::base::nidx && track2staff(shared) == track2staff(prev_shared)) {
                 if (!can_go_to_same_stave(group.back(), origin, true, ctx)) return false;
             } else if (track2voice(shared) != 0) {
                 return false;
@@ -323,20 +323,20 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     loia::HashMap<track_idx_t, TrackGroup> unisons_map;
     for (loia::usize i = 0; i < origin_tracks.size(); ++i) {
         track_idx_t track1 = origin_tracks[i];
-        if (muse::contains(processed_tracks, track1)) {
+        if (engrave::base::contains(processed_tracks, track1)) {
             continue;
         }
 
         for (loia::usize j = i + 1; j < origin_tracks.size(); ++j) {
             track_idx_t track2 = origin_tracks[j];
-            if (muse::contains(processed_tracks, track2)) {
+            if (engrave::base::contains(processed_tracks, track2)) {
                 continue;
             }
             if (is_unison(track1, track2, ctx)) {
                 processed_tracks.insert(track1);
                 processed_tracks.insert(track2);
 
-                if (!muse::contains(unisons_map, track1)) {
+                if (!engrave::base::contains(unisons_map, track1)) {
                     unisons_map[track1] = TrackGroup::of(track1, track2);
                 } else {
                     unisons_map.at(track1).push_back(track2);
@@ -348,7 +348,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     loia::HashMap<track_idx_t, TrackGroup> same_voice_map;
     for (loia::usize i = 0; i < origin_tracks.size(); ++i) {
         track_idx_t track1 = origin_tracks[i];
-        if (muse::contains(processed_tracks, track1)) {
+        if (engrave::base::contains(processed_tracks, track1)) {
             continue;
         }
         processed_tracks.insert(track1);
@@ -359,7 +359,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
         track_idx_t last_in_this_voice = track1;
         for (loia::usize j = i + 1; j < origin_tracks.size(); ++j) {
             track_idx_t track2 = origin_tracks[j];
-            if (muse::contains(processed_tracks, track2)) {
+            if (engrave::base::contains(processed_tracks, track2)) {
                 continue;
             }
             if (can_go_to_same_voice(last_in_this_voice, track2, ctx, cur_track_group, local_unison_notes)) {
@@ -393,7 +393,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     };
 
     for (track_idx_t track : origin_tracks) {
-        if (muse::contains(assigned_tracks, track)) {
+        if (engrave::base::contains(assigned_tracks, track)) {
             continue;
         }
 
@@ -403,7 +403,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
             if (used_slots[cur_shared_track - range.start_track]) {
                 ++cur_shared_track;
             } else if (!compatible(cur_shared_track, group)) {
-                cur_shared_track = track_zero_voice(cur_shared_track + ::mu::engraving::voices);
+                cur_shared_track = track_zero_voice(cur_shared_track + ::engrave::score::voices);
             } else {
                 break;
             }
@@ -424,7 +424,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
         }
 
         track2voice(cur_shared_track) == 0 ? ++cur_shared_track :
-                                             cur_shared_track = track_zero_voice(cur_shared_track + ::mu::engraving::voices);
+                                             cur_shared_track = track_zero_voice(cur_shared_track + ::engrave::score::voices);
     }
 
     return track_map;
@@ -619,7 +619,7 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
                 }
 
                 if (!n2->is_exact_unison(n1)) {
-                    if (n2->pitch() == n1->pitch() || muse::contains(local_unison_notes, n1)) {
+                    if (n2->pitch() == n1->pitch() || engrave::base::contains(local_unison_notes, n1)) {
                         return false;
                     }
 
@@ -749,7 +749,7 @@ bool StaveSharingLayout::seg_has_local_key_sig(const Segment *segment, const Sha
                 continue;
             }
 
-            const EngravingItem *item = segment->effective_element(staff->idx() * ::mu::engraving::voices);
+            const EngravingItem *item = segment->effective_element(staff->idx() * ::engrave::score::voices);
             if (!item || !item->is_key_sig()) {
                 return true;
             }
@@ -1039,7 +1039,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
     for (Segment *seg : ctx.segments_to_update) {
         for (auto *source : seg->annotations()) {
             if (source->system_flag() || source->track() < range.start_track || source->track() >= range.end_track) continue;
-            if (muse::contains(seg->ldata()->suppressed_annotations, source)) continue;
+            if (engrave::base::contains(seg->ldata()->suppressed_annotations, source)) continue;
             seg->mutldata()->suppressed_annotations.push_back(source);
             auto *copy = source->clone_layout();
             add_shared_output(copy);
@@ -1745,7 +1745,7 @@ loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const Sh
     loia::String result;
 
     loia::usize origin_unisons_count = unison_note->origin_items().size();
-    result += style.style_st(Sid::TEXT_FOR_UNISON_LABEL) + muse::text_ops::number(origin_unisons_count);
+    result += style.style_st(Sid::TEXT_FOR_UNISON_LABEL) + engrave::base::text_ops::number(origin_unisons_count);
     bool trailing_dot = false; // TODO: style
     if (trailing_dot) {
         result += '.';
@@ -1776,7 +1776,7 @@ loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const Sh
 
     if (tracks_mapped_to_this_stave.size() <= origin_unisons_count) {
         if (add_parenthesis) {
-            muse::text_ops::prepend_char(result, '(');
+            engrave::base::text_ops::prepend_char(result, '(');
             result.push_back(')');
         }
         return result;
@@ -1801,10 +1801,10 @@ loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const Sh
     loia::String prefix =
         SystemHeaderLayout::format_shared_voice_label(origin_instruments, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
 
-    muse::text_ops::prepend(result, prefix + ' ');
+    engrave::base::text_ops::prepend(result, prefix + ' ');
 
     if (add_parenthesis) {
-        muse::text_ops::prepend_char(result, '(');
+        engrave::base::text_ops::prepend_char(result, '(');
         result.push_back(')');
     }
 
@@ -1856,7 +1856,8 @@ void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(loia::
         bool voice2is_used = refers_to_voice2;
         if (!voice2is_used) {
             track_idx_t track_of_voice2 = track_zero_voice(shared_item->track()) + 1;
-            for (track_idx_t origin_track = start_origin_track; origin_track <= end_origin_track; origin_track += ::mu::engraving::voices) {
+            for (track_idx_t origin_track = start_origin_track; origin_track <= end_origin_track;
+                 origin_track += ::engrave::score::voices) {
                 if (track_map.contains(origin_track) && track_map.at(origin_track) == track_of_voice2) {
                     voice2is_used = true;
                     break;
@@ -2011,7 +2012,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
     }
 
     for (StaveSharingLabel *old_label : ctx.old_stave_sharing_labels) {
-        if (!muse::contains(ctx.updated_stave_sharing_labels, old_label)) {
+        if (!engrave::base::contains(ctx.updated_stave_sharing_labels, old_label)) {
             remove_shared_output(old_label);
         }
     }
@@ -2031,19 +2032,19 @@ void StaveSharingLayout::add_measure_rests_if_need(StaveSharingContext &ctx) {
             if (!measure->is_rendered_empty(staff_idx)) {
                 continue;
             }
-            if (ChordRest *first_cr = measure->first_chord_rest(staff_idx * ::mu::engraving::voices);
+            if (ChordRest *first_cr = measure->first_chord_rest(staff_idx * ::engrave::score::voices);
                 first_cr && first_cr->is_full_measure_rest()) {
                 continue;
             }
 
             auto *seg = measure->get_rendered_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
-            if (seg->effective_element(staff_idx * ::mu::engraving::voices)) continue;
+            if (seg->effective_element(staff_idx * ::engrave::score::voices)) continue;
             Rest *rest = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(seg->score());
                 rest = Factory::create_rest(seg);
             }
-            rest->set_track(staff_idx * ::mu::engraving::voices);
+            rest->set_track(staff_idx * ::engrave::score::voices);
             rest->set_duration_type(DurationType::V_MEASURE);
             rest->set_ticks(measure->ticks());
             add_shared_output(rest);
@@ -2053,7 +2054,7 @@ void StaveSharingLayout::add_measure_rests_if_need(StaveSharingContext &ctx) {
 
 void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
     const auto range = ctx.cur_shared_part->track_range();
-    for (track_idx_t track = range.start_track; track < range.end_track; track += ::mu::engraving::voices) {
+    for (track_idx_t track = range.start_track; track < range.end_track; track += ::engrave::score::voices) {
         const Staff *staff = ctx.score->staff(track2staff(track));
         const auto fill = [&](Measure *measure, Fraction tick, const Fraction &until) {
             const Fraction stretch = staff->rendered_time_stretch(tick);
@@ -2153,4 +2154,4 @@ void StaveSharingLayout::StaveSharingContext::collect_overlapping_spanners() {
         overlapping_spanners.push_back(i.value);
     }
 }
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

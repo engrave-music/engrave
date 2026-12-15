@@ -31,11 +31,11 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 
-MnxExporter::MnxExporter(engraving::Score *s, bool export_beams, bool export_rest_positions)
+MnxExporter::MnxExporter(engrave::score::Score *s, bool export_beams, bool export_rest_positions)
     : score_(s), export_beams_(export_beams), export_rest_positions_(export_rest_positions) {
     root_.mnx.version = model::schema_version;
 }
@@ -56,7 +56,7 @@ loia::String MnxExporter::eid_to_string(const EID &eid) {
     return loia::String(buf, static_cast<loia::usize>(last - buf));
 }
 
-model::Event *MnxExporter::mnx_event_from_cr(const engraving::ChordRest *cr) {
+model::Event *MnxExporter::mnx_event_from_cr(const engrave::score::ChordRest *cr) {
     const auto it = cr_to_mnx_event_.find(cr);
     if (it == cr_to_mnx_event_.end()) {
         return nullptr;
@@ -65,14 +65,14 @@ model::Event *MnxExporter::mnx_event_from_cr(const engraving::ChordRest *cr) {
     return event == events_by_id_.end() ? nullptr : event->second;
 }
 
-loia::usize MnxExporter::mnx_measure_index_from_measure(const engraving::Measure *measure) const {
+loia::usize MnxExporter::mnx_measure_index_from_measure(const engrave::score::Measure *measure) const {
     IF_ASSERT_FAILED(measure) { loia::panic("Measure is null while resolving MNX measure index."); }
-    const loia::usize result = muse::value(meas_to_mnx_meas_, measure, muse::nidx);
-    IF_ASSERT_FAILED(result != muse::nidx) { loia::panic("Measure is not mapped to an MNX measure index."); }
+    const loia::usize result = engrave::base::value(meas_to_mnx_meas_, measure, engrave::base::nidx);
+    IF_ASSERT_FAILED(result != engrave::base::nidx) { loia::panic("Measure is not mapped to an MNX measure index."); }
     return result;
 }
 
-loia::Pair<loia::usize, int> MnxExporter::mnx_part_staff_from_staff_idx(engraving::staff_idx_t staff_idx) const {
+loia::Pair<loia::usize, int> MnxExporter::mnx_part_staff_from_staff_idx(engrave::score::staff_idx_t staff_idx) const {
     const auto it = staff_to_part_staff_.find(staff_idx);
     IF_ASSERT_FAILED(it != staff_to_part_staff_.end()) { loia::panic("Staff index is not mapped to an MNX part/staff."); }
     return it->second;
@@ -142,4 +142,4 @@ loia::Expected<void, loia::String> MnxExporter::export_mnx() {
     /// @todo Creation of all layouts and scores, including excerpts. (Deferred to a future dev cycle.)
     return {};
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

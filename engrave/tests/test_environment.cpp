@@ -9,11 +9,11 @@ import engrave.internal;
 import engrave.engraving.test_utils;
 #endif
 
-namespace music::test {
+namespace engrave::runtime::test {
 
 namespace {
 #if defined(TEST_HAS_ENGRAVING)
-loia::Optional<loia::Box<music::EngineContext>> s_context;
+loia::Optional<loia::Box<engrave::runtime::EngineContext>> s_context;
 #endif
 
 bool is_valid_assets_dir(loia::StrView p) {
@@ -188,33 +188,33 @@ loia::Expected<void, loia::String> setup_test_environment([[maybe_unused]] const
 
     // 1. The engine context (file system, fonts, engraving services, MusicXML
     //    configuration, instrument templates), torn down by teardown_test_environment().
-    auto created = music::EngineContext::create(config.assets_dir);
+    auto created = engrave::runtime::EngineContext::create(config.assets_dir);
     if (!created) {
         return loia::Unexpected(loia::move(created.error().message));
     }
     s_context = loia::move(*created);
 
     // 2. Set MScore test flags
-    mu::engraving::MScore::test_mode = true;
-    mu::engraving::MScore::deterministic_ids = true;
+    engrave::score::MScore::test_mode = true;
+    engrave::score::MScore::deterministic_ids = true;
 
     // 3. Configure ScoreRW root path for resolving relative test score paths (e.g. playback/...)
-    mu::engraving::ScoreRW::set_root_path(config.engraving_data_dir);
+    engrave::score::ScoreRW::set_root_path(config.engraving_data_dir);
 
     // Configure the context-owned service directly; no mock or leaked service.
     (*s_context)->engraving().configuration->read_external_images = true;
 
-    mu::engraving::ScoreRW::set_services(&(*s_context)->engraving());
+    engrave::score::ScoreRW::set_services(&(*s_context)->engraving());
 #endif
     return {};
 }
 
 void teardown_test_environment() {
 #if defined(TEST_HAS_ENGRAVING)
-    mu::engraving::ScoreRW::clear_scratch();
-    mu::engraving::ScoreRW::set_services(nullptr);
+    engrave::score::ScoreRW::clear_scratch();
+    engrave::score::ScoreRW::set_services(nullptr);
     s_context.reset();
 #endif
 }
 
-} // namespace music::test
+} // namespace engrave::runtime::test

@@ -29,9 +29,9 @@ import :paint;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::ScorePaintOptions &opt) {
     if (!painter || !score || painter->has_error()) {
@@ -45,7 +45,7 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
 
     //! NOTE This is DPI of paint device,  ex screen, image, printer and etc.
     //! Should be set, but if not set, we will use our default DPI.
-    const int device_dpi = opt.device_dpi > 0 ? opt.device_dpi : mu::engraving::dpi;
+    const int device_dpi = opt.device_dpi > 0 ? opt.device_dpi : engrave::score::dpi;
 
     //! NOTE Depending on the view mode,
     //! if the view mode is PAGE, then this is one page size (ex A4),
@@ -54,7 +54,8 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
 
     painter->set_antialiasing(true);
     painter->set_viewport(RectF(0.0, 0.0, loia::lrint(page_size.width() * device_dpi), loia::lrint(page_size.height() * device_dpi)));
-    painter->set_window(RectF(0.0, 0.0, loia::lrint(page_size.width() * engraving::dpi), loia::lrint(page_size.height() * engraving::dpi)));
+    painter->set_window(
+        RectF(0.0, 0.0, loia::lrint(page_size.width() * engrave::score::dpi), loia::lrint(page_size.height() * engrave::score::dpi)));
     if (painter->has_error()) {
         return;
     }
@@ -118,7 +119,7 @@ SizeF Paint::page_size_inch(const Score *score) {
     //! then the page sizes will differ from the standard sizes (in PAGE view mode)
     if (score->npages() > 0) {
         const Page *page = score->pages().front();
-        return SizeF(page->ldata()->bbox().width() / mu::engraving::dpi, page->ldata()->bbox().height() / mu::engraving::dpi);
+        return SizeF(page->ldata()->bbox().width() / engrave::score::dpi, page->ldata()->bbox().height() / engrave::score::dpi);
     }
 
     return SizeF(score->style().style_d(Sid::PAGE_WIDTH), score->style().style_d(Sid::PAGE_HEIGHT));
@@ -134,7 +135,7 @@ PointF jianpu_duration_line_page_pos(const ChordRest *cr, const ChordRest::Jianp
     const Measure *measure = cr->measure();
     const System *system = measure ? measure->system() : nullptr;
     const staff_idx_t staff_idx = track2staff(line.track);
-    if (system && staff_idx != muse::nidx && system->staves().size() > staff_idx) {
+    if (system && staff_idx != engrave::base::nidx && system->staves().size() > staff_idx) {
         return PointF(cr->page_x() + line.pos.x(), line.pos.y() + system->staff_ypage(staff_idx));
     }
     return cr->layout_parent() ? cr->page_pos() + line.pos : line.pos;
@@ -237,7 +238,7 @@ void append_tab_duration_symbol(const ChordRest *cr, const RectF &rect, loia::Ve
         .kind = ElementType::TAB_DURATION_SYMBOL,
         .sub_index = 0,
         .z = default_z(ElementType::TAB_DURATION_SYMBOL),
-        .track = muse::nidx,
+        .track = engrave::base::nidx,
         .page_pos = page_pos,
     });
 }
@@ -419,7 +420,7 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
         return;
     }
     const auto spanner_visible_on_system = [&](const Spanner *spanner, staff_idx_t staff_idx, bool sys_flag) {
-        if (staff_idx == muse::nidx) {
+        if (staff_idx == engrave::base::nidx) {
             staff_idx = 0;
         }
         bool v = true;
@@ -501,7 +502,7 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
                 continue;
             }
             staff_idx_t staff_idx = seg->staff_idx();
-            if (staff_idx == muse::nidx) {
+            if (staff_idx == engrave::base::nidx) {
                 staff_idx = 0;
             }
             if (!((score->staff(staff_idx)->layout_show() && system->staff(staff_idx)->show()) || seg->system_flag)) {
@@ -610,7 +611,7 @@ void append_tapping_half_slurs(const Tapping *tapping, const RectF &rect, loia::
         PointF page_pos = hs->seg.effective_pos();
         page_pos.rx() += system->page_x();
         const staff_idx_t idx = hs->seg.v_staff_idx();
-        if (idx != muse::nidx && idx < system->staves().size()) {
+        if (idx != engrave::base::nidx && idx < system->staves().size()) {
             page_pos.ry() += system->staff_ypage(idx);
         }
         if (!hs->seg.bbox().translated(page_pos).intersects(rect)) {

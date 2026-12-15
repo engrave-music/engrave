@@ -13,10 +13,10 @@ import engrave.iex.midi;
 import engrave.internal;
 import engrave.test_core;
 
-namespace {
+using namespace engrave::score;
+using namespace engrave::io::midi;
 
-using namespace mu::engraving;
-using namespace mu::iex::midi;
+namespace {
 
 engrave::Engine &engine() { return *engrave::test::core_env().engine; }
 
@@ -54,8 +54,8 @@ loia::String violin_score(loia::StrView measures) {
 
 MidiFile parse_smf(loia::Span<const loia::u8> bytes) {
     auto raw = loia::Vec<loia::u8>::from_span(bytes);
-    muse::io::Buffer buf(&raw);
-    CHECK(buf.open(muse::io::IODevice::READ_ONLY));
+    engrave::base::io::Buffer buf(&raw);
+    CHECK(buf.open(engrave::base::io::IODevice::READ_ONLY));
     MidiFile mf;
     CHECK(mf.read(&buf));
     return mf;
@@ -599,7 +599,7 @@ TEST("MidiTupletVoice/SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
         MidiChord c;
         c.voice = voice;
         c.bar_index = bar;
-        c.notes.push_back(mu::iex::midi::MidiNote{.pitch = pitch, .velo = 80, .off_time = off});
+        c.notes.push_back(engrave::io::midi::MidiNote{.pitch = pitch, .velo = 80, .off_time = off});
         return chords.insert(on, c);
     };
     const auto prev_id = add_chord({3, 4}, {5, 4}, 60, 1, 0);
@@ -618,7 +618,7 @@ TEST("MidiTupletVoice/SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
     auto tuplets = loia::Vec<MidiTuplet::TupletInfo>::of(make_tuplet(1, {1, 1}, t1_id), make_tuplet(2, {3, 2}, t2_id));
     const int pending_ids[] = {1, 2};
     auto pending_tuplets = loia::BTreeSet<int>::from_span(pending_ids);
-    loia::HashSet<mu::iex::midi::MidiEventId> pending_non_tuplets;
+    loia::HashSet<engrave::io::midi::MidiEventId> pending_non_tuplets;
     loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
     loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
 

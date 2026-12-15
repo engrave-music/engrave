@@ -40,9 +40,7 @@ import :staff;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   ClefTypeList::operator==
 //---------------------------------------------------------
@@ -115,4 +113,4 @@ int ClefList::current_clef_tick(int tick) const {
     --i;
     return i->first;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -34,15 +34,15 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::write;
+using namespace engrave::score;
+using namespace engrave::score::write;
 
 void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteContext &ctx, staff_idx_t staff, bool write_system_elements,
                                  bool force_time_sig) {
     if (xml.has_error()) return;
     if (MScore::debug_mode) {
         const int mno = measure->measure_number() + 1;
-        xml.comment(muse::text_ops::arg("Measure %1", mno));
+        xml.comment(engrave::base::text_ops::arg("Measure %1", mno));
     }
     if (measure->ticks() != measure->timesig()) {
         // this is an irregular measure
@@ -52,7 +52,7 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
     }
 
     ctx.set_cur_tick(measure->tick());
-    ctx.set_cur_track(staff * ::mu::engraving::voices);
+    ctx.set_cur_track(staff * ::engrave::score::voices);
 
     if (write_system_elements) {
         TWrite::write_item_eid(measure, xml);
@@ -101,8 +101,8 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
         xml.tag("measureRepeatCount", mstaff.measure_repeat_count());
     }
 
-    track_idx_t strack = staff * ::mu::engraving::voices;
-    track_idx_t etrack = strack + ::mu::engraving::voices;
+    track_idx_t strack = staff * ::engrave::score::voices;
+    track_idx_t etrack = strack + ::engrave::score::voices;
     for (const EngravingItem *e : measure->el()) {
         if (xml.has_error()) return;
         if (e->generated()) {

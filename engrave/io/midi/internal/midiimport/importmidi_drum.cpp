@@ -34,7 +34,7 @@ import loia;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-namespace mu::iex::midi { namespace MidiDrum {
+namespace engrave::io::midi { namespace MidiDrum {
 #ifndef NDEBUG
 
 bool have_non_zero_voices(const MidiTimeline<MidiChord> &chords) {
@@ -83,7 +83,7 @@ void split_drum_voices(loia::BTreeMultiMap<int, MTrack> &tracks) {
         if (chords.empty()) {
             continue;
         }
-        const engraving::Drumset *const drumset = mtrack.mtrack->drum_track() ? engraving::sm_drumset : 0;
+        const engrave::score::Drumset *const drumset = mtrack.mtrack->drum_track() ? engrave::score::sm_drumset : 0;
         if (!drumset) {
             continue;
         }
@@ -121,7 +121,7 @@ MTrack &get_new_track(loia::BTreeMap<int, MTrack> &new_tracks, const MTrack &dru
         // Rebind to a fresh empty timeline so per-pitch tracks do not retain
         // copied slot pages from drum_track.chords.
         new_track.chords = {};
-        new_track.name = engraving::sm_drumset->name(pitch);
+        new_track.name = engrave::score::sm_drumset->name(pitch);
 
         LOIA_DEBUG_ASSERT(new_track.tuplets.empty());
     }
@@ -174,11 +174,11 @@ void split_drum_tracks(loia::BTreeMultiMap<int, MTrack> &tracks) {
     tracks.swap(split);
 }
 
-void set_bracket(engraving::Staff *&staff, int &counter) {
+void set_bracket(engrave::score::Staff *&staff, int &counter) {
     if (staff && counter > 1) {
-        engraving::Score *score = staff->score();
-        engraving::EditStaffBrackets::set_bracket_type(score, staff->idx(), 0, engraving::BracketType::NORMAL);
-        engraving::EditStaffBrackets::set_bracket_span(score, staff->idx(), 0, counter);
+        engrave::score::Score *score = staff->score();
+        engrave::score::EditStaffBrackets::set_bracket_type(score, staff->idx(), 0, engrave::score::BracketType::NORMAL);
+        engrave::score::EditStaffBrackets::set_bracket_span(score, staff->idx(), 0, counter);
     }
     if (counter) {
         counter = 0;
@@ -190,7 +190,7 @@ void set_bracket(engraving::Staff *&staff, int &counter) {
 
 void set_staff_bracket_for_drums(loia::Vec<MTrack> &tracks) {
     int counter = 0;
-    engraving::Staff *first_drum_staff = nullptr;
+    engrave::score::Staff *first_drum_staff = nullptr;
     int op_index = -1;
 
     for (const MTrack &track : tracks) {
@@ -207,4 +207,4 @@ void set_staff_bracket_for_drums(loia::Vec<MTrack> &tracks) {
     }
     set_bracket(first_drum_staff, counter);
 }
-}} // namespace mu::iex::midi::MidiDrum
+}} // namespace engrave::io::midi::MidiDrum

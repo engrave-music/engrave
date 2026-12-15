@@ -31,10 +31,10 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
-namespace mu::iex::musicxml {
+namespace engrave::io::musicxml {
 // Both passes traverse the one parsed document.
 Err import_music_xml_document(Score *score, const loia::String & /*name*/, const XmlStreamReader &parsed,
                               const MusicXmlConfiguration &configuration) {
@@ -88,4 +88,4 @@ static_assert(int(DurationType::V_BREVE) == int(DurationType::V_LONG) + 1 && int
               int(DurationType::V_256TH) == int(DurationType::V_128TH) + 1 &&
               int(DurationType::V_512TH) == int(DurationType::V_256TH) + 1 &&
               int(DurationType::V_1024TH) == int(DurationType::V_512TH) + 1);
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

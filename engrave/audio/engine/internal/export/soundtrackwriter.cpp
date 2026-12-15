@@ -30,11 +30,11 @@ import :encoders;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::soundtrack;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::soundtrack;
 
-static encode::AudioEncoder create_default_encoder(const SoundTrackFormat &format, io::IODevice &dst_device) {
+static encode::AudioEncoder create_default_encoder(const SoundTrackFormat &format, engrave::base::io::IODevice &dst_device) {
     switch (format.type) {
         case SoundTrackType::MP3: return loia::make_box<encode::Mp3Encoder>(format, dst_device);
         case SoundTrackType::OGG: return loia::make_box<encode::OggEncoder>(format, dst_device);
@@ -280,7 +280,7 @@ private:
     loia::Thread thread_;
     loia::Mutex<State> state_;
     loia::CondVar work_cv_;
-    muse::PollWait progress_;
+    engrave::base::PollWait progress_;
     loia::Array<Slot, k_slots> slots_;
     // Written once by the encoder thread before setting done, read after thread_.join().
     Outcome outcome_ = Outcome::ABORTED;
@@ -292,9 +292,9 @@ private:
 };
 
 SoundTrackWriter::SoundTrackWriter(
-    io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
-    loia::UniqueFn<void(loia::u64) const> block_completed,
-    loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
+    engrave::base::io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration,
+    engine::OfflineRenderSession *source, loia::UniqueFn<void(loia::u64) const> block_completed,
+    loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, engrave::base::io::IODevice &) const>> encoder_factory,
     loia::UniqueFn<bool() const> cancelled, loia::Atomic<bool> *encoder_stop)
     : cancelled_(loia::move(cancelled)), source_(source), block_completed_(loia::move(block_completed)), dst_device_(&dst_device),
       format_(format), encoder_factory_(encoder_factory) {

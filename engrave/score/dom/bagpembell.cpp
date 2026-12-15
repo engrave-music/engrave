@@ -27,8 +27,7 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 // Staff line and pitch for every bagpipe note
 const BagpipeNoteInfo BagpipeEmbellishment::bagpipe_noteinfo_list[] = {{"LG", 6, 65},  {"LA", 5, 67}, {"B", 4, 69},
@@ -45,12 +44,12 @@ BagpipeNoteList BagpipeEmbellishment::resolve_note_list() const {
     BagpipeNoteList nl;
 
     loia::Vec<loia::String> notes = TConv::embellishment_notes(embel_type_);
-    int note_info_size = sizeof(::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list) /
-                         sizeof(*::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list);
+    int note_info_size = sizeof(::engrave::score::BagpipeEmbellishment::bagpipe_noteinfo_list) /
+                         sizeof(*::engrave::score::BagpipeEmbellishment::bagpipe_noteinfo_list);
     for (const loia::String &note : notes) {
         // search for note in BagpipeNoteInfoList
         for (int i = 0; i < note_info_size; ++i) {
-            if (note == ::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list[i].name) {
+            if (note == ::engrave::score::BagpipeEmbellishment::bagpipe_noteinfo_list[i].name) {
                 // found it, append to list
                 nl.push_back(i);
                 break;

@@ -33,10 +33,10 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 namespace {
 int clamp_to_int(double value) {
     if (loia::is_nan(value)) {
@@ -215,10 +215,10 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     const bool staff_visible = !staff->is_lines_invisible(tick);
 
     // The font and coordinates TDraw draws the zero in.
-    muse::draw::Font font(st->jianpu_font());
+    engrave::base::draw::Font font(st->jianpu_font());
     font.set_point_size_f(font.point_size_f() * item->mag_s());
 
-    muse::draw::FontMetrics fm(font);
+    engrave::base::draw::FontMetrics fm(font);
     const double width = fm.width(loia::String("0"));
     const double height = st->jianpu_box_h() * item->mag_s();
 
@@ -397,7 +397,7 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
             continue;
         }
 
-        if (muse::contains(rest1->ldata()->merged_rests, rest2) || muse::contains(rest2->ldata()->merged_rests, rest1)) {
+        if (engrave::base::contains(rest1->ldata()->merged_rests, rest2) || engrave::base::contains(rest2->ldata()->merged_rests, rest1)) {
             continue;
         }
 
@@ -560,7 +560,7 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
 
             InterruptionPoints interruption_points = compute_interruption_points(measure, staff_idx);
 
-            for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+            for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
                 rest_groups.push_back(RestGroup());
 
                 const auto &interruption_points_on_this_voice = interruption_points[voice];
@@ -594,8 +594,8 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
 InterruptionPoints RestLayout::compute_interruption_points(const Measure *measure, staff_idx_t staff_idx) {
     InterruptionPoints interruption_points;
 
-    track_idx_t s_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t e_track = s_track + ::mu::engraving::voices;
+    track_idx_t s_track = staff_idx * ::engrave::score::voices;
+    track_idx_t e_track = s_track + ::engrave::score::voices;
 
     // Compute all-voices interruptions
     for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
@@ -611,7 +611,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
             const bool has_merged_rest = item->is_rest() && !to_rest(item)->ldata()->merged_rests.empty();
             const bool invisible = item->is_chord() ? to_chord(item)->all_elements_invisible() : !item->visible();
             if (gap_rest || has_merged_rest || invisible) {
-                for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+                for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
                     interruption_points[voice].push_back(segment->rtick());
                     interruption_points[voice].push_back(segment->rtick() + to_chord_rest(item)->actual_ticks());
                 }
@@ -647,7 +647,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
     };
 
     // Compute voice-spefic interruptions
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         track_idx_t track = s_track + voice;
         for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
             if (ChordRest *this_cr = to_chord_rest(segment->effective_element(track))) {
@@ -665,7 +665,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
         }
     }
 
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         auto &points = interruption_points[voice];
         loia::sort(points.begin(), points.end());
         points.erase(loia::unique(points.begin(), points.end()), points.end());
@@ -691,7 +691,7 @@ void RestLayout::check_full_measure_rest_collisions(const System *system, Layout
             Segment *first_cr_seg = measure->first(SegmentType::CHORD_REST);
             IF_ASSERT_FAILED(first_cr_seg) { continue; }
             track_idx_t start_track = staff2track(staff_idx);
-            track_idx_t end_track = start_track + ::mu::engraving::voices;
+            track_idx_t end_track = start_track + ::engrave::score::voices;
             for (track_idx_t track = start_track; track < end_track; ++track) {
                 EngravingItem *item = first_cr_seg->effective_element(track);
                 if (item && item->is_rest() && to_rest(item)->is_full_measure_rest()) {
@@ -822,8 +822,8 @@ int RestLayout::compute_voice_offset(const Rest *item, Rest::LayoutData *ldata) 
     if (offset_voices && item->voice() < 2) {
         // in slash notation voices 1 and 2 are not offset outside the staff
         // if the staff contains slash notation then only offset rests in voices 3 and 4
-        track_idx_t base_track = item->staff_idx() * ::mu::engraving::voices;
-        for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+        track_idx_t base_track = item->staff_idx() * ::engrave::score::voices;
+        for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
             EngravingItem *e = s->effective_element(base_track + v);
             if (e && e->is_chord() && to_chord(e)->slash()) {
                 offset_voices = false;
@@ -837,8 +837,8 @@ int RestLayout::compute_voice_offset(const Rest *item, Rest::LayoutData *ldata) 
         // this is not always the right thing to do do, but is useful in choral music
         // and can be enabled via a staff property
         bool match_found = false;
-        track_idx_t base_track = item->staff_idx() * ::mu::engraving::voices;
-        for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+        track_idx_t base_track = item->staff_idx() * ::engrave::score::voices;
+        for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
             if (v == item->voice()) {
                 continue;
             }
@@ -905,4 +905,4 @@ void RestLayout::update_symbol(const Rest *item, Rest::LayoutData *ldata) {
     ldata->sym = item->get_symbol(item->duration_type().type(), line, lines);
     fill_shape(item, ldata);
 }
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

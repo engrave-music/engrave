@@ -40,8 +40,8 @@ import :beam;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
-EngravingItem *ElementMap::find_new(EngravingItem *o) const { return muse::value(*this, o, nullptr); }
+namespace engrave::score {
+EngravingItem *ElementMap::find_new(EngravingItem *o) const { return engrave::base::value(*this, o, nullptr); }
 
 void ElementMap::add(EngravingItem *o, EngravingItem *n) { insert_or_assign(o, n); }
 
@@ -57,4 +57,4 @@ Tuplet *TupletMap::find_new(Tuplet *o) {
     }
     return 0;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

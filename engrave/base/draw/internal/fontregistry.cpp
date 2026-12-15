@@ -29,8 +29,8 @@ module muse.draw;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::draw;
+using namespace engrave::base;
+using namespace engrave::base::draw;
 
 void FontRegistry::set_default_font(Font::Type type, const FontDataKey &key) {
     defaults_[type] = key;
@@ -84,7 +84,7 @@ const FontDataKey &FontRegistry::default_font(Font::Type type) const {
 }
 
 int FontRegistry::add_font(const FontDataKey &key, loia::StrView path) {
-    io::NativeFileSystem *fs = io::file_system();
+    engrave::base::io::NativeFileSystem *fs = engrave::base::io::file_system();
     if (!fs) {
         LOGE() << "no file system for font: " << key.family().id();
         return -1;
@@ -97,8 +97,8 @@ int FontRegistry::add_font(const FontDataKey &key, loia::StrView path) {
     return add_font_bytes(key, loia::move(*data));
 }
 
-int FontRegistry::add_font(const FontDataKey &key, io::IODevice &device) {
-    if (!device.is_open() && !device.open(io::IODevice::READ_ONLY)) {
+int FontRegistry::add_font(const FontDataKey &key, engrave::base::io::IODevice &device) {
+    if (!device.is_open() && !device.open(engrave::base::io::IODevice::READ_ONLY)) {
         LOGE() << "failed open font: " << key.family().id();
         return -1;
     }

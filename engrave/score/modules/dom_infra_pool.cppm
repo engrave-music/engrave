@@ -33,7 +33,7 @@ import :fwd;
 import :infra_id;
 import :infra_geom;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // Compact 16-byte type-erased lookup descriptor into a TypedDomPool<T, ChunkSize>.
 // Kept synchronized in DomPoolStore::views_[] so hot DOM handle resolution inlines
@@ -100,9 +100,9 @@ struct alignas(16) PoolLookupView {
 
 static_assert(sizeof(PoolLookupView) == 16 && alignof(PoolLookupView) == 16);
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 template <typename T, ElementType Tag, loia::usize ChunkSize, bool IsLeaf>
 struct DomPoolEntry {
@@ -405,7 +405,7 @@ T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -417,7 +417,7 @@ extern "C" void __asan_poison_memory_region(void const volatile *addr, loia::usi
 extern "C" void __asan_unpoison_memory_region(void const volatile *addr, loia::usize size);
 #endif
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 template <typename T, typename Enable = void>
 struct DomPoolSnapshotTraits {
@@ -1030,11 +1030,11 @@ private:
     bool layout_pool_ = false;
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
 #undef ENGRAVE_DOM_POOL_ASAN
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // EIDs in the input that could not be used as they were: the text was not a valid
 // id, or another element already had it. The reader repairs both, so these count
@@ -1200,9 +1200,9 @@ private:
     loia::u64 revision_ = next_content_revision();
     mutable loia::Optional<loia::Arc<const Image>> checkpoint_image_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving::rendering::score {
+export namespace engrave::score::rendering::score {
 struct LayoutDataStore {
     explicit LayoutDataStore(Score &score);
     ~LayoutDataStore();
@@ -1283,11 +1283,11 @@ private:
     bool clearing_ = false;
     bool all_shapes_cleared_ = false;
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct LayoutBoundaries {
     loia::UniqueFn<void(Score &)> layout;
     loia::UniqueFn<rendering::score::LayoutDataStore &(Score &)> store;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

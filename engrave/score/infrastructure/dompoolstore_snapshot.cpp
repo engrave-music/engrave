@@ -6,7 +6,7 @@ module engrave.engraving.dom;
 import loia;
 import engrave.engraving.types;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 template <typename Entry>
 struct DomPoolSnapshotSlot {
@@ -48,4 +48,4 @@ void DomPoolStore::restore_snapshot(DomPoolSnapshot &&snap) {
     snap.data_.reset();
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

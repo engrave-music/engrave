@@ -28,10 +28,10 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 bool Swing::ChordDurationAdjustment::is_null() const {
-    return muse::real_is_null(remaining_duration_multiplier) && muse::real_is_null(duration_multiplier);
+    return engrave::base::real_is_null(remaining_duration_multiplier) && engrave::base::real_is_null(duration_multiplier);
 }
 
 //---------------------------------------------------------

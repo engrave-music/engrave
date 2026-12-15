@@ -34,9 +34,9 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static bool sound_flag_playable(const SoundFlag *flag) {
     if (flag && flag->play()) {
@@ -47,7 +47,7 @@ static bool sound_flag_playable(const SoundFlag *flag) {
 }
 
 static dynamic_level_t to_dynamic_level(double normalized_value) {
-    return static_cast<dynamic_level_t>(loia::lround(normalized_value * ::muse::mpe::max_dynamic_level));
+    return static_cast<dynamic_level_t>(loia::lround(normalized_value * ::engrave::base::mpe::max_dynamic_level));
 }
 
 template <typename ByTrackMap, typename ResultMap, typename MergeFn>
@@ -91,12 +91,12 @@ dynamic_level_t PlaybackContext::appliable_dynamic_level(const track_idx_t track
 
     const AutomationCurve *curve = dynamics_curve(track_idx);
     if (!curve) {
-        return ::mu::engraving::natural_dynamic_level;
+        return ::engrave::score::natural_dynamic_level;
     }
 
-    const auto it = muse::find_less_or_equal(*curve, nominal_position_tick);
+    const auto it = engrave::base::find_less_or_equal(*curve, nominal_position_tick);
     if (it == curve->cend()) {
-        return ::mu::engraving::natural_dynamic_level;
+        return ::engrave::score::natural_dynamic_level;
     }
 
     auto next = it;
@@ -108,7 +108,7 @@ dynamic_level_t PlaybackContext::appliable_dynamic_level(const track_idx_t track
     const auto span = static_cast<loia::i64>(next->first) - static_cast<loia::i64>(it->first);
     const auto offset = static_cast<loia::i64>(nominal_position_tick) - static_cast<loia::i64>(it->first);
     const real_t t = static_cast<real_t>(offset) / static_cast<real_t>(span);
-    return to_dynamic_level(muse::mpe::evaluate_at(next->second.value, it->second.value.out_value, t));
+    return to_dynamic_level(engrave::base::mpe::evaluate_at(next->second.value, it->second.value.out_value, t));
 }
 
 loia::Pair<mpe::timestamp_t, PlayingTechniqueType> PlaybackContext::playing_technique(const track_idx_t track_idx,
@@ -128,8 +128,8 @@ loia::Pair<mpe::timestamp_t, PlayingTechniqueType> PlaybackContext::playing_tech
     return {timestamp_from_ticks(score_, it->first), it->second};
 }
 
-muse::mpe::timestamp_t PlaybackContext::find_playing_technique_timestamp(const track_idx_t track_idx, PlayingTechniqueType type,
-                                                                         const int start_from_tick) const {
+engrave::base::mpe::timestamp_t PlaybackContext::find_playing_technique_timestamp(const track_idx_t track_idx, PlayingTechniqueType type,
+                                                                                  const int start_from_tick) const {
     auto map_it = play_techniques_by_track_.find(track_idx);
     if (map_it == play_techniques_by_track_.cend()) {
         return -1;
@@ -172,7 +172,7 @@ SoundPresetChangeEventList PlaybackContext::sound_presets(const track_idx_t trac
     }
 
     const SoundPresetsMap &map = presets_it->second;
-    auto it = muse::find_less_or_equal(map, nominal_position_tick);
+    auto it = engrave::base::find_less_or_equal(map, nominal_position_tick);
     if (it == map.end()) {
         return {};
     }
@@ -201,7 +201,7 @@ TextArticulationEvent PlaybackContext::text_articulation(const track_idx_t track
     }
 
     const TextArticulationMap &map = articulations_it->second;
-    auto it = muse::find_less_or_equal(map, nominal_position_tick);
+    auto it = engrave::base::find_less_or_equal(map, nominal_position_tick);
     if (it == map.end()) {
         return {};
     }
@@ -232,7 +232,7 @@ SyllableEvent PlaybackContext::syllable(const track_idx_t track_idx, const int n
     }
 
     const SyllableMap &map = syllables_it->second;
-    auto it = muse::find_less_or_equal(map, nominal_position_tick);
+    auto it = engrave::base::find_less_or_equal(map, nominal_position_tick);
     if (it == map.end()) {
         return {};
     }
@@ -269,14 +269,15 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
 
             if (curve->cbegin()->first > 0) {
                 AutomationPoint natural_point;
-                natural_point.value.out_value = real_t(::mu::engraving::natural_dynamic_level) / real_t(::muse::mpe::max_dynamic_level);
-                levels.emplace_hint(levels.end(), static_cast<muse::mpe::usecs_t>(expanded_timeline.utick2utime(0) * 1000000),
+                natural_point.value.out_value =
+                    real_t(::engrave::score::natural_dynamic_level) / real_t(::engrave::base::mpe::max_dynamic_level);
+                levels.emplace_hint(levels.end(), static_cast<engrave::base::mpe::usecs_t>(expanded_timeline.utick2utime(0) * 1000000),
                                     natural_point.value);
             }
 
             for (const auto &[tick, point] : *curve) {
                 if (checkpoint && (*checkpoint)()) return result;
-                levels.emplace_hint(levels.end(), static_cast<muse::mpe::usecs_t>(expanded_timeline.utick2utime(tick) * 1000000),
+                levels.emplace_hint(levels.end(), static_cast<engrave::base::mpe::usecs_t>(expanded_timeline.utick2utime(tick) * 1000000),
                                     point.value);
             }
             entry = converted.emplace(curve, loia::make_arc<const DynamicAutomationMap>(loia::move(levels))).first;
@@ -288,9 +289,9 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
     return result;
 }
 
-loia::Expected<bool, muse::StoreLimit> PlaybackContext::update(const track_idx_t track_from, const track_idx_t track_to,
-                                                               const int tick_from, const int tick_to, bool expand_repeats,
-                                                               loia::Optional<loia::FnRef<bool()>> checkpoint) {
+loia::Expected<bool, engrave::base::StoreLimit> PlaybackContext::update(const track_idx_t track_from, const track_idx_t track_to,
+                                                                        const int tick_from, const int tick_to, bool expand_repeats,
+                                                                        loia::Optional<loia::FnRef<bool()>> checkpoint) {
 
     IF_ASSERT_FAILED(score_) { return true; }
 
@@ -492,16 +493,17 @@ void PlaybackContext::update_syllable_map(const TextBase *text, const int segmen
 
     const staff_idx_t staff_idx = text->staff_idx();
 
-    for (voice_idx_t voice_idx = 0; voice_idx < ::mu::engraving::voices; ++voice_idx) {
+    for (voice_idx_t voice_idx = 0; voice_idx < ::engrave::score::voices; ++voice_idx) {
         track_idx_t track_idx = staff2track(staff_idx, voice_idx);
         syllable.layer_idx = static_cast<layer_idx_t>(track_idx);
         syllables_by_track_[track_idx][segment_position_tick] = syllable;
     }
 }
 
-loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_annotations(const Segment *segment, const int segment_position_tick,
-                                                                                   const track_idx_t track_from,
-                                                                                   const track_idx_t track_to) {
+loia::Expected<void, engrave::base::StoreLimit> PlaybackContext::handle_segment_annotations(const Segment *segment,
+                                                                                            const int segment_position_tick,
+                                                                                            const track_idx_t track_from,
+                                                                                            const track_idx_t track_to) {
     const auto &parts = score_->parts();
     loia::Vec<SoundFlagMap> sound_flags_by_part(parts.size());
 
@@ -532,8 +534,8 @@ loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_annotatio
                     const auto part_index = loia::find(parts.begin(), parts.end(), annotation_part) - parts.begin();
                     auto &flags = sound_flags_by_part[part_index];
                     if (loia::none_of(flags.begin(), flags.end(), [flag](const auto &entry) { return entry.first == flag->staff_idx(); })) {
-                        if (!muse::try_emplace_checked(flags, flag->staff_idx(), flag)) {
-                            return loia::Unexpected(muse::StoreLimit{});
+                        if (!engrave::base::try_emplace_checked(flags, flag->staff_idx(), flag)) {
+                            return loia::Unexpected(engrave::base::StoreLimit{});
                         }
                     }
                 }
@@ -553,10 +555,10 @@ loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_annotatio
     return {};
 }
 
-loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const Segment *segment,
-                                                                                const int segment_position_tick,
-                                                                                const track_idx_t track_from, const track_idx_t track_to,
-                                                                                loia::Vec<const MeasureRepeat *> &found_measure_repeats) {
+loia::Expected<void, engrave::base::StoreLimit>
+PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const Segment *segment, const int segment_position_tick,
+                                         const track_idx_t track_from, const track_idx_t track_to,
+                                         loia::Vec<const MeasureRepeat *> &found_measure_repeats) {
     for (track_idx_t track = track_from; track < track_to; ++track) {
         const EngravingItem *item = segment->element(track);
         if (!item) {
@@ -569,7 +571,7 @@ loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_elements(
         }
 
         if (item->is_chord_rest()) {
-            LOIA_TRY_LET(const loia::u32 _used_total, muse::try_checked_grow<track_idx_t>(used_tracks_.size(), 1));
+            LOIA_TRY_LET(const loia::u32 _used_total, engrave::base::try_checked_grow<track_idx_t>(used_tracks_.size(), 1));
             loia::ignore = _used_total;
             used_tracks_.insert(track);
 
@@ -586,7 +588,7 @@ loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_elements(
                 lyrics = chord_rest->lyrics(0);
                 if (chord_rest->lyrics().size() > 1) {
                     auto &positions = multi_verse_lyrics_position_map_[track];
-                    LOIA_TRY_LET(const loia::u32 _pos_total, muse::try_checked_grow<int>(positions.size(), 1));
+                    LOIA_TRY_LET(const loia::u32 _pos_total, engrave::base::try_checked_grow<int>(positions.size(), 1));
                     loia::ignore = _pos_total;
                     positions.insert(chord_rest->tick().ticks());
                 }
@@ -681,7 +683,7 @@ void PlaybackContext::handle_measure_repeats(const loia::Vec<const MeasureRepeat
     }
 }
 
-const mu::engraving::AutomationCurve *PlaybackContext::dynamics_curve(const track_idx_t track_idx) const {
+const engrave::score::AutomationCurve *PlaybackContext::dynamics_curve(const track_idx_t track_idx) const {
     auto cache_it = dynamics_curve_by_track_.find(track_idx);
     if (cache_it != dynamics_curve_by_track_.end()) {
         return cache_it->second;
@@ -723,7 +725,7 @@ bool PlaybackContext::has_only_one_lyrics_verse(const RepeatSegment *repeat, con
     return start == end;
 }
 
-namespace mu::engraving {
+namespace engrave::score {
 void PlaybackContext::release(loia::FnRef<void()> step) {
     drain_playback_back(used_tracks_, step);
     drain_playback_back(dynamics_curve_by_track_, step);
@@ -734,4 +736,4 @@ void PlaybackContext::release(loia::FnRef<void()> step) {
     drain_playback_back(current_verse_num_by_chord_rest_, step);
     drain_playback_back(multi_verse_lyrics_position_map_, step);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

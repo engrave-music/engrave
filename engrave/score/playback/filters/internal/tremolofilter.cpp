@@ -30,7 +30,7 @@ import :filters;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 bool TremoloFilter::is_playable(const EngravingItem *item, const RenderingContext & /*ctx*/) {
     if (!item->is_chord() && !item->is_note()) {

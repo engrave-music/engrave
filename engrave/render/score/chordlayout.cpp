@@ -38,9 +38,9 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::base;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 static constexpr Spatium stafftype_tab_defaultdotdist_x = 0.75_sp;
 
@@ -276,7 +276,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
 
             double gap_size = arpeggio_note_distance;
 
-            if (left_note && muse::real_is_null(left_note->x())) {
+            if (left_note && engrave::base::real_is_null(left_note->x())) {
                 if (downnote->line() > first_ledger_below || upnote->line() < first_ledger_above) {
                     gap_size = arpeggio_ledger_distance + ctx.conf().style_s(Sid::LEDGER_LINE_LENGTH).val() * item->spatium();
                 }
@@ -974,7 +974,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
             if (prev_visible_articulation && (prev_visible_articulation->up() == a->up())) {
                 int staff_bottom = (staff_type->lines() - 2) * 2;
                 if ((head_side && item->down_line() < staff_bottom) ||
-                    (!head_side && !muse::real_is_equal_or_more(y, (staff_bottom + 1) * line_dist_value))) {
+                    (!head_side && !engrave::base::real_is_equal_or_more(y, (staff_bottom + 1) * line_dist_value))) {
                     y += spatium_value;
                 } else {
                     y += prev_visible_articulation->height() + min_dist;
@@ -1034,7 +1034,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
                 }
             }
             if (prev_visible_articulation && (prev_visible_articulation->up() == a->up())) {
-                if ((head_side && item->up_line() > 2) || (!head_side && !muse::real_is_equal_or_less(y, 0.0))) {
+                if ((head_side && item->up_line() > 2) || (!head_side && !engrave::base::real_is_equal_or_less(y, 0.0))) {
                     y -= item->spatium();
                 } else {
                     y -= prev_visible_articulation->height() + min_dist;
@@ -1167,8 +1167,8 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
         if (a->is_staccato()) {
             stacc = a;
         } else if (stacc && a->is_accent() && stacc->up() == a->up() &&
-                   (muse::real_is_equal_or_less(stacc->ldata()->pos().y(), 0.0) ||
-                    muse::real_is_equal_or_more(stacc->ldata()->pos().y(), item->staff()->staff_height(item->tick())))) {
+                   (engrave::base::real_is_equal_or_less(stacc->ldata()->pos().y(), 0.0) ||
+                    engrave::base::real_is_equal_or_more(stacc->ldata()->pos().y(), item->staff()->staff_height(item->tick())))) {
             // obviously, the accent doesn't have a cutout, so this value just artificially moves the stacc
             // and accent closer to each other to simulate some kind of kerning. Looks great using all musescore fonts,
             // though there is a possibility that a different font which has vertically-asymmetrical accents
@@ -1541,8 +1541,9 @@ bool ChordLayout::is_chord_pos_below_beam(const Chord *item, Beam *beam) {
     PointF note_anchor = BeamLayout::chord_beam_anchor(beam, item, ChordBeamAnchorType::MIDDLE);
     double note_x = note_anchor.x();
 
-    double proportion_along_x =
-        muse::real_is_equal(start_anchor.x(), end_anchor.x()) ? 0.0 : (note_x - start_anchor.x()) / (end_anchor.x() - start_anchor.x());
+    double proportion_along_x = engrave::base::real_is_equal(start_anchor.x(), end_anchor.x()) ?
+                                    0.0 :
+                                    (note_x - start_anchor.x()) / (end_anchor.x() - start_anchor.x());
     double desired_y = proportion_along_x * (end_anchor.y() - start_anchor.y()) + start_anchor.y();
     return note_y > desired_y;
 }
@@ -1850,7 +1851,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         loia::Vec<Slur *> slurs;
         const auto collect_slurs = [&slurs](const auto &spanners) {
             for (Spanner *spanner : spanners) {
-                if (spanner->is_slur() && !muse::contains(slurs, to_slur(spanner))) {
+                if (spanner->is_slur() && !engrave::base::contains(slurs, to_slur(spanner))) {
                     slurs.push_back(to_slur(spanner));
                 }
             }
@@ -1938,7 +1939,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
                     continue;
                 }
                 for (SlurTieSegmentData &segment : to_slur(spanner)->mutldata()->slur_segments) {
-                    if (segment.system == system && !muse::contains(shifted_slur_segments, &segment)) {
+                    if (segment.system == system && !engrave::base::contains(shifted_slur_segments, &segment)) {
                         shifted_slur_segments.push_back(&segment);
                         segment.pos.ry() += dy;
                     }
@@ -1959,7 +1960,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
             slur_dy = ldata->jianpu_band_top ? band_top - *ldata->jianpu_band_top : 0.0;
         }
         ldata->jianpu_band_top = band_top;
-        if (muse::real_is_null(slur_dy)) {
+        if (engrave::base::real_is_null(slur_dy)) {
             return;
         }
         shift_chord_slurs(chord, slur_dy);
@@ -1996,7 +1997,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
 
     // Per voice, its chord rests grouped by segment, and how far its content reaches
     // above and below its baseline.
-    constexpr loia::usize voice_count = ::mu::engraving::voices;
+    constexpr loia::usize voice_count = ::engrave::score::voices;
     loia::Array<loia::Vec<loia::Vec<EngravingItem *>>, voice_count> groups_by_voice;
     loia::Array<double, voice_count> max_above{};
     loia::Array<double, voice_count> max_below{};
@@ -2072,10 +2073,10 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
             }
             const double dy = target_top ? *target_top - top : 0.0;
             for (EngravingItem *e : segment_items) {
-                if (!muse::real_is_null(dy)) {
+                if (!engrave::base::real_is_null(dy)) {
                     shift_item(e, dy);
                     Segment *segment = to_chord_rest(e)->segment();
-                    if (!muse::contains(shifted_segments, segment)) shifted_segments.push_back(segment);
+                    if (!engrave::base::contains(shifted_segments, segment)) shifted_segments.push_back(segment);
                 }
                 if (e->is_chord()) settle_chord_slurs(to_chord(e), dy);
             }
@@ -2211,7 +2212,7 @@ void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, t
         Chord::LayoutData *chord_ldata = chord->mutldata();
         // only centre chords if we are separating voices and this voice has no collision
         const bool combine_voices = chord->should_combine_voice();
-        if (!combine_voices && !muse::contains(offset_info.tracks_to_adjust, track)) {
+        if (!combine_voices && !engrave::base::contains(offset_info.tracks_to_adjust, track)) {
             if (chord->up()) {
                 chord_ldata->move_x(offset_info.center_up);
             } else {
@@ -2221,7 +2222,7 @@ void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, t
         }
 
         if (chord->up()) {
-            if (!muse::real_is_null(offset_info.up_offset)) {
+            if (!engrave::base::real_is_null(offset_info.up_offset)) {
                 offset_info.oversize_up = is_tab ? offset_info.oversize_up / 2 : offset_info.oversize_up;
                 chord_ldata->move_x(offset_info.up_offset + offset_info.center_adjust_up + offset_info.oversize_up);
                 if (pos_info.down_dots && !pos_info.up_dots) {
@@ -2231,7 +2232,7 @@ void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, t
                 chord_ldata->move_x(offset_info.center_up);
             }
         } else {
-            if (!muse::real_is_null(offset_info.down_offset)) {
+            if (!engrave::base::real_is_null(offset_info.down_offset)) {
                 chord_ldata->move_x(offset_info.down_offset + offset_info.center_adjust_down);
                 if (pos_info.up_dots && !pos_info.down_dots) {
                     chord_ldata->move_x(offset_info.dot_adjust);
@@ -2389,7 +2390,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         bool conflict_second_up_higher = false;   // second found
         bool conflict_second_down_higher = false; // second found
         int last_line = 1000;
-        track_idx_t last_track = muse::nidx;
+        track_idx_t last_track = engrave::base::nidx;
         Note *p = overlap_notes[0];
         for (loia::usize i = 0, count = overlap_notes.size(); i < count; ++i) {
             Note *n = overlap_notes[i];
@@ -2678,8 +2679,8 @@ void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx
     const Staff *staff = ctx.dom().staff(staff_idx);
     const bool is_tab = staff->is_tab_staff(segment->tick());
     const bool is_jianpu = staff->is_jianpu_staff(segment->tick());
-    const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    const track_idx_t end_track = start_track + ::mu::engraving::voices;
+    const track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    const track_idx_t end_track = start_track + ::engrave::score::voices;
     const Fraction tick = segment->tick();
     const StaffType *staff_type = staff->staff_type(segment->tick());
 
@@ -2944,7 +2945,7 @@ void ChordLayout::place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<N
                 int dot_move = other_note->dot_position() == DirectionV::UP ? -1 : 1;
                 int other_dot_loc = other_note->line() + dot_move;
                 bool added = already_added.count(other_dot_loc);
-                if (!added && muse::contains(anchored_dots, other_dot_loc)) {
+                if (!added && engrave::base::contains(anchored_dots, other_dot_loc)) {
                     dot_move = -dot_move; // if the desired space is taken, adjust opposite
                 } else if (added && already_added[other_dot_loc] != other_note) {
                     dot_move = -dot_move;
@@ -2967,7 +2968,7 @@ void ChordLayout::place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<N
                     int dot_move = other_note->dot_position() == DirectionV::DOWN ? 1 : -1;
                     int other_dot_loc = other_note->line() + dot_move;
                     bool added = already_added.count(other_dot_loc);
-                    if (!added && muse::contains(anchored_dots, other_dot_loc)) {
+                    if (!added && engrave::base::contains(anchored_dots, other_dot_loc)) {
                         dot_move = -dot_move;
                     } else if (added && already_added[other_dot_loc] != other_note) {
                         dot_move = -dot_move;
@@ -3061,7 +3062,7 @@ void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext 
     }
 }
 
-void ChordLayout::set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<double, 3 * ::mu::engraving::voices> &dot_pos,
+void ChordLayout::set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<double, 3 * ::engrave::score::voices> &dot_pos,
                             const Staff *staff, const double up_dot_pos_x, const double down_dot_pos_x) {
     // Look for conflicts in up-stem and down-stemmed chords. If conflicts, all dots are aligned
     // to the same vertical line. If no conflicts, each chords aligns the dots individually.
@@ -3092,10 +3093,10 @@ void ChordLayout::set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<
             continue;
         }
         const bool combine_voices = chord->should_combine_voice();
-        const loia::usize idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
+        const loia::usize idx = (::engrave::score::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
         if (!combine_chord_conflicts.empty()) {
             // There are conflicts
-            if (muse::contains(combine_chord_conflicts, chord->track())) {
+            if (engrave::base::contains(combine_chord_conflicts, chord->track())) {
                 // In this voice
                 chord->mutldata()->dot_pos_x = max_pos_x;
             } else {
@@ -3106,7 +3107,7 @@ void ChordLayout::set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<
         } else {
             // There are no conflicts
             if (combine_voices) {
-                if (muse::contains(separate_chord_conflicts, chord->track())) {
+                if (engrave::base::contains(separate_chord_conflicts, chord->track())) {
                     // Set to own dot pos if this is conflicting with a chord set to lay out independently
                     chord->mutldata()->dot_pos_x = dot_pos[idx];
                 } else {
@@ -3140,7 +3141,7 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
     double up_dot_pos_x = 0.0;
     double down_dot_pos_x = 0.0;
     // Track dot position of voices on this stave and possible cross voices from above & below
-    loia::Array<double, 3 * ::mu::engraving::voices> dot_pos{};
+    loia::Array<double, 3 * ::engrave::score::voices> dot_pos{};
 
     const bool is_jianpu = staff->is_jianpu_staff(tick);
 
@@ -3255,7 +3256,7 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
 
             const double dot_x = note_x + note->head_body_width() + chord->pos().x();
             if (chord->dots()) {
-                const loia::usize idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
+                const loia::usize idx = (::engrave::score::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
                 dot_pos[idx] = loia::max(dot_pos[idx], dot_x);
             }
 
@@ -3318,11 +3319,11 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
     track_idx_t start_voice = c->track() - c->voice();
     // Get the last track we need to check for cross staff notes.
     // Either 1 stave away from the stave we are laying out or the bottom staff of the part
-    track_idx_t last_voice = loia::min(c->v_staff_idx() + 2, part_bottom_staff) * ::mu::engraving::voices;
+    track_idx_t last_voice = loia::min(c->v_staff_idx() + 2, part_bottom_staff) * ::engrave::score::voices;
 
     // Check for cross staff notes on staff above without dots
     if (part_top_staff != c->v_staff_idx()) {
-        for (loia::usize i = part_top_staff * ::mu::engraving::voices; i < (part_top_staff + 1) * ::mu::engraving::voices; ++i) {
+        for (loia::usize i = part_top_staff * ::engrave::score::voices; i < (part_top_staff + 1) * ::engrave::score::voices; ++i) {
             if (Chord *voice_chord = chord_at_track(i)) {
                 if (voice_chord->v_staff_idx() == c->v_staff_idx()) {
                     has_upper_cross_notes = true;
@@ -3335,7 +3336,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
 
     // Check for cross staff notes on stave below
     if (part_bottom_staff != c->v_staff_idx()) {
-        for (loia::usize i = (c->v_staff_idx() + 1) * ::mu::engraving::voices; i < last_voice; ++i) {
+        for (loia::usize i = (c->v_staff_idx() + 1) * ::engrave::score::voices; i < last_voice; ++i) {
             if (Chord *voice_chord = chord_at_track(i)) {
                 if (voice_chord->v_staff_idx() == c->v_staff_idx()) {
                     has_lower_cross_notes = true;
@@ -3367,7 +3368,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
         // Get a list of notes in this staff that adjust dots from top down,
         // bottom up, and also start our locked-in dot list by adding all lines where dots are
         // guaranteed
-        last_voice = has_lower_cross_notes ? last_voice : (c->v_staff_idx() + 1) * ::mu::engraving::voices;
+        last_voice = has_lower_cross_notes ? last_voice : (c->v_staff_idx() + 1) * ::engrave::score::voices;
         // Check staves above and below for moved chords (If staff below is available)
         for (loia::usize i = start_voice; i < last_voice; ++i) {
             if (Chord *voice_chord = chord_at_track(i)) {

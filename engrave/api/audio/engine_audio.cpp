@@ -17,11 +17,11 @@ import engrave.engraving.dom;
 import engrave.engraving.playback;
 import engrave.internal;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::score;
 
-namespace music {
+namespace engrave::runtime {
 using engrave::ErrorCode;
 using engrave::fail;
 
@@ -54,14 +54,14 @@ struct MidiCapture {
 
 // Resources outlive services and every per-render graph.
 struct EngineAudio::State {
-    explicit State(const muse::mpe::ArticulationProfilesRepository &profiles) : profiles(profiles) {}
+    explicit State(const engrave::base::mpe::ArticulationProfilesRepository &profiles) : profiles(profiles) {}
 
-    const muse::mpe::ArticulationProfilesRepository &profiles;
+    const engrave::base::mpe::ArticulationProfilesRepository &profiles;
     MidiCapture midi_out_port;
     engine::AudioResources resources;
     loia::Optional<loia::Box<engine::AudioServices>> services;
     bool services_initialized = false;
-    int sample_rate_value = ::music::k_default_sample_rate;
+    int sample_rate_value = ::engrave::runtime::k_default_sample_rate;
     int audio_threads = 0;
     // Started by the first render that fans out; idle between renders.
     loia::Optional<loia::Box<engine::WorkerPool>> synthesis_pool;
@@ -110,7 +110,7 @@ loia::usize OfflineRenderJob::synth_track_count() const noexcept { return sessio
 
 double OfflineRenderJob::play_time_secs() const noexcept { return play_time_; }
 
-EngineAudio::EngineAudio(const muse::mpe::ArticulationProfilesRepository &profiles) : state_(loia::make_box<State>(profiles)) {}
+EngineAudio::EngineAudio(const engrave::base::mpe::ArticulationProfilesRepository &profiles) : state_(loia::make_box<State>(profiles)) {}
 
 EngineAudio::~EngineAudio() = default;
 
@@ -118,8 +118,8 @@ namespace {
 OutputSpec output_spec(int input_sample_rate) {
     OutputSpec spec;
     spec.sample_rate = input_sample_rate;
-    spec.samples_per_channel = ::music::k_samples_per_channel;
-    spec.audio_channel_count = ::music::k_audio_channel_count;
+    spec.samples_per_channel = ::engrave::runtime::k_samples_per_channel;
+    spec.audio_channel_count = ::engrave::runtime::k_audio_channel_count;
     return spec;
 }
 
@@ -195,7 +195,7 @@ const char *audio_format_name(engrave::AudioFormat format) {
 // in the native host, so the English labels are used verbatim.
 loia::String track_name(const MasterScore *master, const InstrumentTrackId &id) {
     if (id == playback_metronome_track_id()) {
-        return loia::String(::music::k_metronome_track_name);
+        return loia::String(::engrave::runtime::k_metronome_track_name);
     }
 
     const Part *part = master->part_by_id(id.part_id);
@@ -204,7 +204,7 @@ loia::String track_name(const MasterScore *master, const InstrumentTrackId &id) 
     }
 
     if (is_playback_chord_symbols_track(id)) {
-        return loia::String(::music::k_chords_track_name_prefix) + part->part_name().view();
+        return loia::String(::engrave::runtime::k_chords_track_name_prefix) + part->part_name().view();
     }
 
     const Instrument *primary = part->instrument();
@@ -235,7 +235,7 @@ void configure_master(engine::OfflineRenderSession &context, double master_volum
                                            false);
 }
 
-static_assert(::music::k_max_worker_threads == engine::WorkerPool::k_max_workers);
+static_assert(::engrave::runtime::k_max_worker_threads == engine::WorkerPool::k_max_workers);
 } // namespace
 
 void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHook hook) {
@@ -257,7 +257,7 @@ engrave::Result<ValidatedSoundFontSet> validate_engine_soundfonts(loia::Vec<Soun
             return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFont must be an existing .sf2 or .sf3 file: {}", asset.path));
         }
     }
-    if (!io::file_system()) {
+    if (!engrave::base::io::file_system()) {
         return fail(ErrorCode::INVALID_INPUT, "native runtime (NativeFileSystem) is not initialised; create the EngineContext first");
     }
     synth::initialize_fluid_globals();
@@ -399,7 +399,7 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
 engrave::Result<void> initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path) {
     EngineAudioSetup setup;
     setup.soundfonts.push_back(loia::String(soundfont_path));
-    setup.sample_rate = ::music::k_default_sample_rate;
+    setup.sample_rate = ::engrave::runtime::k_default_sample_rate;
     return initialize_engine_audio(audio, setup);
 }
 
@@ -513,15 +513,15 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
         OfflineTimer timer(OfflineTiming::current().model);
 
         OfflineCancellation::ModelScope phase;
-        muse::mpe::ArticulationProfileBundle profiles;
+        engrave::base::mpe::ArticulationProfileBundle profiles;
         profiles.repository = &state.profiles;
         PlaybackScoreBuilder builder{loia::move(profiles)};
         builder.play_repeats = options.use_repeats;
         builder.metronome_enabled = false;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         if (FlatPlaybackCapture::dump_note) {
-            builder.dump_note = [](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
-                                   const muse::mpe::ArticulationMap &articulations) {
+            builder.dump_note = [](const engrave::base::mpe::TrackEvents &track, const engrave::base::mpe::NoteRecord &note,
+                                   const engrave::base::mpe::ArticulationMap &articulations) {
                 return FlatPlaybackCapture::dump_note(track, note, articulations);
             };
         }
@@ -552,7 +552,7 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
     // length in whole milliseconds, and therefore the exact frame count.
     const int last_utick = master->repeat_list(options.use_repeats).ticks();
     const double play_time = master->utick2utime(last_utick);
-    const msecs_t total_duration_ms = msecs_t(static_cast<loia::i64>((play_time + ::music::k_playback_tail_secs) * 1000.0));
+    const msecs_t total_duration_ms = msecs_t(static_cast<loia::i64>((play_time + ::engrave::runtime::k_playback_tail_secs) * 1000.0));
     // Compare the raw value: msecs_t is a number_t<int64_t> since 5.0 and its
     // operator<=(T) / operator<=(number_t<T>) overloads are equally viable for an
     // int literal (C2666). The meaning is unchanged - a non-positive millisecond
@@ -573,7 +573,7 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
     // also covers direct callers (engine_audio_probe, tests).
     const double duration_secs_value = static_cast<double>(total_duration_ms) / 1000.0;
     const loia::u64 projected_bytes = projected_audio_bytes(options.format, duration_secs_value, state.sample_rate_value);
-    if (projected_bytes > ::music::k_audio_output_limit) {
+    if (projected_bytes > ::engrave::runtime::k_audio_output_limit) {
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("projected {} output of {} min (~{} MiB) exceeds the 1 GiB audio export limit",
                                                             audio_format_name(options.format), static_cast<int>(duration_secs_value / 60.0),
                                                             projected_bytes / (1024 * 1024)));
@@ -676,10 +676,10 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
     loia::Optional<OfflineTimer> aux_timer(loia::in_place, OfflineTiming::current().aux);
     TrackParams reverb_params;
     reverb_params.fx_chain = make_reverb_fx_chain();
-    if (const auto aux = session->add_aux_track(::music::k_reverb_track_name, reverb_params); !aux) {
+    if (const auto aux = session->add_aux_track(::engrave::runtime::k_reverb_track_name, reverb_params); !aux) {
         return fail(ErrorCode::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
     }
-    if (const auto aux = session->add_aux_track(::music::k_aux_track_name, TrackParams()); !aux) {
+    if (const auto aux = session->add_aux_track(::engrave::runtime::k_aux_track_name, TrackParams()); !aux) {
         return fail(ErrorCode::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
     }
 
@@ -741,9 +741,9 @@ engrave::Result<engrave::AudioRenderResult> run_prepared_audio(OfflineRenderJob 
         if (!removed.is_ok()) return removed.error().message;
         return loia::nullopt;
     };
-    io::StreamingFileDevice device(output_path, job.max_bytes_, job.max_write_bytes_, device_cancelled);
+    engrave::base::io::StreamingFileDevice device(output_path, job.max_bytes_, job.max_write_bytes_, device_cancelled);
 
-    if (!device.open(io::IODevice::WRITE_ONLY)) {
+    if (!device.open(engrave::base::io::IODevice::WRITE_ONLY)) {
         return fail(ErrorCode::IO, loia::format("cannot write {} output: '{}'", audio_format_name(job.format_), output_path));
     }
     auto cleanup = loia::make_defer([&] {
@@ -864,8 +864,8 @@ engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(MasterScore 
         return fail(ErrorCode::INVALID_ARGUMENT, "engine_audio_tracks: master score is null");
     }
 
-    LOIA_TRY_LET(mu::engraving::Score * selected, select_score(master, excerpt_id));
+    LOIA_TRY_LET(engrave::score::Score * selected, select_score(master, excerpt_id));
 
     return score_audio_track_info(selected);
 }
-} // namespace music
+} // namespace engrave::runtime

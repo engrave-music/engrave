@@ -56,9 +56,9 @@ void erase_block(loia::String &xml, loia::StrView open_tag, loia::StrView close_
 }
 
 loia::String native_source(engrave::Document &document) {
-    auto exported =
-        music::export_native_score(engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document),
-                                   engrave::Format::MSCX, music::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported = engrave::runtime::export_native_score(
+        engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document), engrave::Format::MSCX,
+        engrave::runtime::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
@@ -79,11 +79,11 @@ loia::String token(engrave::Document &document, const ElementId &elem_id, loia::
 
 // What layout draws of a spanner: its first segment. A query boxes the spanner itself.
 loia::Optional<engrave::LayoutBox> first_segment_box(engrave::Document &document, const ElementId &elem_id) {
-    const auto &source = static_cast<const mu::engraving::Spanner &>(engrave::harness::element(document, elem_id));
+    const auto &source = static_cast<const engrave::score::Spanner &>(engrave::harness::element(document, elem_id));
     const auto *copy = engrave::harness::master_of(document).layout_copy(source);
-    const auto &sp = static_cast<const mu::engraving::Spanner &>(copy ? *copy : source);
+    const auto &sp = static_cast<const engrave::score::Spanner &>(copy ? *copy : source);
     if (!sp.is_s_line()) return loia::nullopt;
-    const auto *line = mu::engraving::to_s_line(&sp);
+    const auto *line = engrave::score::to_s_line(&sp);
     const auto *segment = line->front_value_line_segment();
     if (!segment) return loia::nullopt;
     const auto box = segment->bbox.translated(segment->page_pos(line));

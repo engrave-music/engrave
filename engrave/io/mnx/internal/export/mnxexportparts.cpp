@@ -33,9 +33,9 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 
 void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrument, model::Part &mnx_part) {
     IF_ASSERT_FAILED(part && instrument) { return; }
@@ -58,7 +58,7 @@ void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrum
     auto &mnx_kit = ensure(mnx_part.kit);
     auto &mnx_sounds = ensure(root_.global.sounds);
 
-    for (int pitch = 0; pitch < ::mu::engraving::drum_instruments; ++pitch) {
+    for (int pitch = 0; pitch < ::engrave::score::drum_instruments; ++pitch) {
         if (!drumset->is_valid(pitch)) {
             continue;
         }
@@ -105,7 +105,7 @@ static void append_clefs_for_measure(const Part *part, const Measure *measure, m
         }
 
         const Fraction r_tick = segment->rtick();
-        for (track_idx_t track = track_range.start_track; track < track_range.end_track; track += ::mu::engraving::voices) {
+        for (track_idx_t track = track_range.start_track; track < track_range.end_track; track += ::engrave::score::voices) {
             Clef *clef = to_clef(segment->element(track));
             if (!clef || clef->is_courtesy()) {
                 continue;
@@ -123,7 +123,7 @@ static void append_clefs_for_measure(const Part *part, const Measure *measure, m
             model::PositionedClef mnx_clef;
             mnx_clef.clef = *mnx_clef_value;
             if (staves > 1) {
-                const loia::usize staff_idx = (track - track_range.start_track) / ::mu::engraving::voices;
+                const loia::usize staff_idx = (track - track_range.start_track) / ::engrave::score::voices;
                 mnx_clef.staff = static_cast<int>(staff_idx + 1);
             }
             if (r_tick.is_not_zero()) {
@@ -655,8 +655,8 @@ static bool split_dynamic_text(const Dynamic *dynamic, loia::String &prefix, loi
             }
         }
     }
-    prefix = loia::String(muse::text_ops::trim_unicode(prefix));
-    suffix = loia::String(muse::text_ops::trim_unicode(suffix));
+    prefix = loia::String(engrave::base::text_ops::trim_unicode(prefix));
+    suffix = loia::String(engrave::base::text_ops::trim_unicode(suffix));
     return true;
 }
 
@@ -694,7 +694,7 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
                 mapping = from_glyphs.value();
             }
         } else if (const auto from_letters =
-                       to_mnx_dynamic_from_letters(loia::String(muse::text_ops::trim_unicode(dynamic->plain_text())))) {
+                       to_mnx_dynamic_from_letters(loia::String(engrave::base::text_ops::trim_unicode(dynamic->plain_text())))) {
             // Ask the whole text rather than `prefix`, even though the two hold the same letters
             // here. splitDynamicText drops music-font characters that map to no SymId, so a
             // dynamic carrying one would reach `prefix` looking like a clean spelling and export
@@ -763,9 +763,9 @@ static void export_text_annotations(const Part *part, const Measure *measure, mo
     for (Segment *segment = measure->first(time_segments); segment; segment = segment->next(time_segments)) {
         const Fraction r_tick = segment->rtick();
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
-            const track_idx_t track = part_start_track + ::mu::engraving::voices * staff_idx;
+            const track_idx_t track = part_start_track + ::engrave::score::voices * staff_idx;
             for (EngravingItem *annotation : segment->annotations()) {
-                if (annotation->track() < track || annotation->track() >= track + ::mu::engraving::voices || !annotation->is_text_base()) {
+                if (annotation->track() < track || annotation->track() >= track + ::engrave::score::voices || !annotation->is_text_base()) {
                     continue;
                 }
                 switch (annotation->type()) {
@@ -919,4 +919,4 @@ bool MnxExporter::create_parts() {
 
     return has_part;
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

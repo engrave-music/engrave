@@ -30,17 +30,16 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 Ambitus::Ambitus(DummyParentOr<Segment> parent) : EngravingItem(ElementType::AMBITUS, parent, ElementFlag::ON_STAFF) {
-    note_head_group_ = ::mu::engraving::Ambitus::noteheadgroup_default;
-    note_head_type_ = ::mu::engraving::Ambitus::noteheadtype_default;
-    direction_ = ::mu::engraving::Ambitus::direction_default;
-    has_line_ = ::mu::engraving::Ambitus::hasline_default;
-    line_width_ = ::mu::engraving::Ambitus::linewidth_default;
-    top_pitch_ = ::mu::engraving::invalid_pitch;
-    bottom_pitch_ = ::mu::engraving::invalid_pitch;
+    note_head_group_ = ::engrave::score::Ambitus::noteheadgroup_default;
+    note_head_type_ = ::engrave::score::Ambitus::noteheadtype_default;
+    direction_ = ::engrave::score::Ambitus::direction_default;
+    has_line_ = ::engrave::score::Ambitus::hasline_default;
+    line_width_ = ::engrave::score::Ambitus::linewidth_default;
+    top_pitch_ = ::engrave::score::invalid_pitch;
+    bottom_pitch_ = ::engrave::score::invalid_pitch;
     top_tpc_ = Tpc::TPC_INVALID;
     bottom_tpc_ = Tpc::TPC_INVALID;
 
@@ -141,7 +140,7 @@ void Ambitus::set_top_pitch(int val, bool apply_logic) {
 
     // if pitch difference is not an integer number of octaves, adjust tpc
     // (to avoid 'wild' tpc changes with octave changes)
-    if ((val - top_pitch()) % ::mu::engraving::pitch_delta_octave != 0) {
+    if ((val - top_pitch()) % ::engrave::score::pitch_delta_octave != 0) {
         Key key = (staff() && segment()) ? staff()->key(segment()->tick()) : Key::C;
         top_tpc_ = pitch2tpc(val, key, Prefer::NEAREST);
     }
@@ -157,7 +156,7 @@ void Ambitus::set_bottom_pitch(int val, bool apply_logic) {
 
     // if pitch difference is not an integer number of octaves, adjust tpc
     // (to avoid 'wild' tpc changes with octave changes)
-    if ((val - bottom_pitch()) % ::mu::engraving::pitch_delta_octave != 0) {
+    if ((val - bottom_pitch()) % ::engrave::score::pitch_delta_octave != 0) {
         Key key = (staff() && segment()) ? staff()->key(segment()->tick()) : Key::C;
         bottom_tpc_ = pitch2tpc(val, key, Prefer::NEAREST);
     }
@@ -177,9 +176,9 @@ void Ambitus::set_top_tpc(int val, bool apply_logic) {
         return;
     }
 
-    int octave = top_pitch() / ::mu::engraving::pitch_delta_octave;
-    int new_octaved_pitch = (tpc2pitch(val) + ::mu::engraving::pitch_delta_octave) % ::mu::engraving::pitch_delta_octave;
-    top_pitch_ = (octave * ::mu::engraving::pitch_delta_octave) + new_octaved_pitch;
+    int octave = top_pitch() / ::engrave::score::pitch_delta_octave;
+    int new_octaved_pitch = (tpc2pitch(val) + ::engrave::score::pitch_delta_octave) % ::engrave::score::pitch_delta_octave;
+    top_pitch_ = (octave * ::engrave::score::pitch_delta_octave) + new_octaved_pitch;
     normalize();
 }
 
@@ -190,9 +189,9 @@ void Ambitus::set_bottom_tpc(int val, bool apply_logic) {
         return;
     }
 
-    int octave = bottom_pitch() / ::mu::engraving::pitch_delta_octave;
-    int new_octaved_pitch = (tpc2pitch(val) + ::mu::engraving::pitch_delta_octave) % ::mu::engraving::pitch_delta_octave;
-    bottom_pitch_ = (octave * ::mu::engraving::pitch_delta_octave) + new_octaved_pitch;
+    int octave = bottom_pitch() / ::engrave::score::pitch_delta_octave;
+    int new_octaved_pitch = (tpc2pitch(val) + ::engrave::score::pitch_delta_octave) % ::engrave::score::pitch_delta_octave;
+    bottom_pitch_ = (octave * ::engrave::score::pitch_delta_octave) + new_octaved_pitch;
     normalize();
 }
 
@@ -246,7 +245,7 @@ Ambitus::Ranges Ambitus::estimate_ranges() const {
 
     Segment *s = segment() ? segment()->measure()->find_segment(SegmentType::CHORD_REST, segment()->tick()) : nullptr;
     for (; s && !s->measure()->section_break(); s = s->next_cr()) {
-        for (track_idx_t t = track(); t < track() + ::mu::engraving::voices; t++) {
+        for (track_idx_t t = track(); t < track() + ::engrave::score::voices; t++) {
             EngravingItem *e = s->element(t);
             if (!e || !e->is_chord()) {
                 continue;
@@ -321,10 +320,11 @@ bool Ambitus::set_property_impl(Pid property_id, const PropertyValue &v) {
             set_bottom_pitch(v.to_int());
             break;
         case Pid::FBPARENTHESIS3: // recycled property = octave of _topPitch
-            set_top_pitch(top_pitch() % ::mu::engraving::pitch_delta_octave + (v.to_int() + 1) * ::mu::engraving::pitch_delta_octave);
+            set_top_pitch(top_pitch() % ::engrave::score::pitch_delta_octave + (v.to_int() + 1) * ::engrave::score::pitch_delta_octave);
             break;
         case Pid::FBPARENTHESIS4: // recycled property = octave of _bottomPitch
-            set_bottom_pitch(bottom_pitch() % ::mu::engraving::pitch_delta_octave + (v.to_int() + 1) * ::mu::engraving::pitch_delta_octave);
+            set_bottom_pitch(bottom_pitch() % ::engrave::score::pitch_delta_octave +
+                             (v.to_int() + 1) * ::engrave::score::pitch_delta_octave);
             break;
         case Pid::COLOR:
         case Pid::VISIBLE:
@@ -340,17 +340,17 @@ bool Ambitus::set_property_impl(Pid property_id, const PropertyValue &v) {
 
 PropertyValue Ambitus::property_default_impl(Pid id) const {
     switch (id) {
-        case Pid::HEAD_GROUP: return ::mu::engraving::Ambitus::noteheadgroup_default;
-        case Pid::HEAD_TYPE: return ::mu::engraving::Ambitus::noteheadtype_default;
-        case Pid::MIRROR_HEAD: return ::mu::engraving::Ambitus::direction_default;
-        case Pid::GHOST: return ::mu::engraving::Ambitus::hasline_default;
-        case Pid::LINE_WIDTH: return ::mu::engraving::Ambitus::linewidth_default;
+        case Pid::HEAD_GROUP: return ::engrave::score::Ambitus::noteheadgroup_default;
+        case Pid::HEAD_TYPE: return ::engrave::score::Ambitus::noteheadtype_default;
+        case Pid::MIRROR_HEAD: return ::engrave::score::Ambitus::direction_default;
+        case Pid::GHOST: return ::engrave::score::Ambitus::hasline_default;
+        case Pid::LINE_WIDTH: return ::engrave::score::Ambitus::linewidth_default;
         case Pid::TPC1: return estimate_ranges().top_tpc;
         case Pid::FBPARENTHESIS1: return estimate_ranges().bottom_tpc;
         case Pid::PITCH: return estimate_ranges().top_pitch;
         case Pid::FBPARENTHESIS2: return estimate_ranges().bottom_pitch;
-        case Pid::FBPARENTHESIS3: return int(estimate_ranges().top_pitch / ::mu::engraving::pitch_delta_octave) - 1;
-        case Pid::FBPARENTHESIS4: return int(estimate_ranges().bottom_pitch / ::mu::engraving::pitch_delta_octave) - 1;
+        case Pid::FBPARENTHESIS3: return int(estimate_ranges().top_pitch / ::engrave::score::pitch_delta_octave) - 1;
+        case Pid::FBPARENTHESIS4: return int(estimate_ranges().bottom_pitch / ::engrave::score::pitch_delta_octave) - 1;
         default: return EngravingItem::property_default_impl(id);
     }
 }

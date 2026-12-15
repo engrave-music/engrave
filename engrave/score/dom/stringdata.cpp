@@ -41,9 +41,7 @@ import :parts;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   StringData
 //---------------------------------------------------------
@@ -138,7 +136,7 @@ int StringData::get_pitch(int string, int fret, const Staff *staff) const { retu
 
 int StringData::get_pitch(int string, int fret, const Staff *staff, const Fraction &tick) const {
     const CapoParams &capo = staff->capo(tick);
-    bool ignored_string = capo.active && muse::contains(capo.ignored_strings, (string_idx_t) string);
+    bool ignored_string = capo.active && engrave::base::contains(capo.ignored_strings, (string_idx_t) string);
     return ignored_string ? get_pitch(string, fret, pitch_offset_at(staff)) : get_pitch(string, fret, pitch_offset_at(staff, tick));
 }
 
@@ -187,8 +185,8 @@ void StringData::fret_chords(Chord *chord) const {
         // scan each chord of seg from same staff as 'chord', inserting each of its notes in sortedNotes
         Segment *seg = chord->segment();
         track_idx_t trk;
-        track_idx_t trk_from = (chord->track() / ::mu::engraving::voices) * ::mu::engraving::voices;
-        track_idx_t trk_to = trk_from + ::mu::engraving::voices;
+        track_idx_t trk_from = (chord->track() / ::engrave::score::voices) * ::engrave::score::voices;
+        track_idx_t trk_to = trk_from + ::engrave::score::voices;
         for (trk = trk_from; trk < trk_to; ++trk) {
             EngravingItem *ch = seg->element(trk);
             if (ch && ch->is_chord()) {
@@ -200,8 +198,8 @@ void StringData::fret_chords(Chord *chord) const {
     for (const auto &p : sorted_notes) {
         Note *note = p.second;
         if (note->string() >= strings) {
-            note->change_property(Pid::STRING, ::mu::engraving::invalid_string_index);
-            note->change_property(Pid::FRET, ::mu::engraving::invalid_fret_index);
+            note->change_property(Pid::STRING, ::engrave::score::invalid_string_index);
+            note->change_property(Pid::FRET, ::engrave::score::invalid_fret_index);
         }
     }
 
@@ -217,13 +215,13 @@ void StringData::fret_chords(Chord *chord) const {
     int max_fret = loia::min_value<loia::i32>();
     for (const auto &p : sorted_notes) {
         Note *note = p.second;
-        if (note->string() != ::mu::engraving::invalid_string_index && note->display_fret() == Note::DisplayFretOption::NO_HARMONIC) {
+        if (note->string() != ::engrave::score::invalid_string_index && note->display_fret() == Note::DisplayFretOption::NO_HARMONIC) {
             b_used[note->string()]++;
         }
-        if (note->fret() != ::mu::engraving::invalid_fret_index && note->fret() < min_fret) {
+        if (note->fret() != ::engrave::score::invalid_fret_index && note->fret() < min_fret) {
             min_fret = note->fret();
         }
-        if (note->fret() != ::mu::engraving::invalid_fret_index && note->fret() > max_fret) {
+        if (note->fret() != ::engrave::score::invalid_fret_index && note->fret() > max_fret) {
             max_fret = note->fret();
         }
     }
@@ -242,7 +240,7 @@ void StringData::fret_chords(Chord *chord) const {
         }
         // if no fretting (any invalid fretting has been erased by sortChordNotes() )
         if (n_string ==
-            ::mu::engraving::invalid_string_index /*|| nFret == INVALID_FRET_INDEX || getPitch(nString, nFret) != note->pitch()*/) {
+            ::engrave::score::invalid_string_index /*|| nFret == INVALID_FRET_INDEX || getPitch(nString, nFret) != note->pitch()*/) {
             const CapoParams &capo = note->staff()->capo(note->tick());
             // get a new fretting
             if (convert_pitch(note->pitch(), pitch_offset_at(chord->staff(), chord->tick()), &n_new_string, &n_new_fret, capo) &&
@@ -272,7 +270,7 @@ void StringData::fret_chords(Chord *chord) const {
             for (int n_temp_string = 0; n_temp_string < strings; n_temp_string++) {
                 if (b_used[n_temp_string] < 1 &&
                     (n_temp_fret = fret(note->pitch(), n_temp_string, pitch_offset_at(chord->staff(), chord->tick(), n_temp_string))) !=
-                        ::mu::engraving::invalid_fret_index) {
+                        ::engrave::score::invalid_fret_index) {
                     b_used[n_new_string]--;  // free previous string
                     b_used[n_temp_string]++; // and occupy new string
                     n_new_fret = n_temp_fret;
@@ -350,7 +348,7 @@ int StringData::pitch_offset_at(const Staff *staff, const Fraction &tick, int st
     int transp = staff->origin_part(tick)->instrument(tick)->transpose().chromatic;
     int offset = -transp + staff->pitch_offset(tick);
     const CapoParams &capo = staff->capo(tick);
-    if (capo.active && muse::contains(capo.ignored_strings, (string_idx_t) string)) {
+    if (capo.active && engrave::base::contains(capo.ignored_strings, (string_idx_t) string)) {
         return offset;
     }
     if (capo.active) {
@@ -420,7 +418,7 @@ bool StringData::convert_pitch(int pitch, int pitch_offset, int *string, int *fr
             if (pitch >= strg.pitch) {
                 *string = strings - i - 1;
                 int fret_correction =
-                    (capo.active && muse::contains(capo.ignored_strings, (string_idx_t) *string)) ? capo.fret_position : 0;
+                    (capo.active && engrave::base::contains(capo.ignored_strings, (string_idx_t) *string)) ? capo.fret_position : 0;
                 *fret = pitch - strg.pitch + fret_correction;
                 return true;
             }
@@ -444,7 +442,7 @@ bool StringData::convert_pitch(int pitch, int pitch_offset, int *string, int *fr
 int StringData::get_pitch(int string, int fret, int pitch_offset) const {
     loia::usize strings = string_table_.size();
     if (string < 0 || string >= static_cast<int>(strings)) {
-        return ::mu::engraving::invalid_pitch;
+        return ::engrave::score::invalid_pitch;
     }
     InstrString strg = string_table_[strings - string - 1];
     int pitch = strg.pitch - pitch_offset + (strg.open ? 0 : fret);
@@ -463,11 +461,11 @@ int StringData::get_pitch(int string, int fret, int pitch_offset) const {
 int StringData::fret(int pitch, int string, int pitch_offset) const {
     int strings = static_cast<int>(string_table_.size());
     if (strings < 1) { // no strings at all!
-        return ::mu::engraving::invalid_fret_index;
+        return ::engrave::score::invalid_fret_index;
     }
 
     if (string < 0 || string >= strings) { // no such a string
-        return ::mu::engraving::invalid_fret_index;
+        return ::engrave::score::invalid_fret_index;
     }
 
     pitch += pitch_offset;
@@ -480,7 +478,7 @@ int StringData::fret(int pitch, int string, int pitch_offset) const {
 
     // fret number is invalid or string cannot be fretted
     if (fret < 0 || fret > frets_ || (fret > 0 && strg.open)) {
-        return ::mu::engraving::invalid_fret_index;
+        return ::engrave::score::invalid_fret_index;
     }
     return fret;
 }
@@ -570,15 +568,15 @@ void StringData::update_frets_on_same_strings(const Chord *chord) const {
             continue;
         }
         if (note->string() < 0) {
-            note->set_string(::mu::engraving::invalid_string_index);
-            note->set_fret(::mu::engraving::invalid_fret_index);
+            note->set_string(::engrave::score::invalid_string_index);
+            note->set_fret(::engrave::score::invalid_fret_index);
             continue;
         }
         int pitch = get_pitch(note->string(), note->fret(), chord->staff(), chord->tick());
         int new_fret = note->fret() + note->pitch() - pitch;
         if (new_fret < 0 && !note->configuration()->negative_frets_allowed()) {
-            note->set_string(::mu::engraving::invalid_string_index);
-            note->set_fret(::mu::engraving::invalid_fret_index);
+            note->set_string(::engrave::score::invalid_string_index);
+            note->set_fret(::engrave::score::invalid_fret_index);
             continue;
         }
         if (new_fret < 0) {
@@ -591,8 +589,8 @@ void StringData::update_frets_on_same_strings(const Chord *chord) const {
                 }
             }
             if (same_string_conflict) {
-                note->set_string(::mu::engraving::invalid_string_index);
-                note->set_fret(::mu::engraving::invalid_fret_index);
+                note->set_string(::engrave::score::invalid_string_index);
+                note->set_fret(::engrave::score::invalid_fret_index);
                 continue;
             }
         }
@@ -668,11 +666,11 @@ void StringData::reassign_negative_fret_notes(const Chord *chord) const {
         if (positive_on_target) {
             note->set_string(target_str);
             note->set_fret(target_fret);
-            positive_on_target->set_string(::mu::engraving::invalid_string_index);
-            positive_on_target->set_fret(::mu::engraving::invalid_fret_index);
+            positive_on_target->set_string(::engrave::score::invalid_string_index);
+            positive_on_target->set_fret(::engrave::score::invalid_fret_index);
         } else {
-            note->set_string(::mu::engraving::invalid_string_index);
-            note->set_fret(::mu::engraving::invalid_fret_index);
+            note->set_string(::engrave::score::invalid_string_index);
+            note->set_fret(::engrave::score::invalid_fret_index);
         }
     }
 }
@@ -731,14 +729,14 @@ void StringData::sort_chord_notes(loia::FlatMap<int, Note *> &sorted_notes, cons
         // if note not fretted yet or current fretting no longer valid,
         // use most convenient string as key
         if (!(skip_dead_notes && note->dead_note()) && !note->negative_fret_used() &&
-            (string <= ::mu::engraving::invalid_string_index || note_fret <= ::mu::engraving::invalid_fret_index ||
+            (string <= ::engrave::score::invalid_string_index || note_fret <= ::engrave::score::invalid_fret_index ||
              (pitch_is_valid(pitch) && pitch != note->pitch()))) {
-            note->set_string(::mu::engraving::invalid_string_index);
-            note->set_fret(::mu::engraving::invalid_fret_index);
+            note->set_string(::engrave::score::invalid_string_index);
+            note->set_fret(::engrave::score::invalid_fret_index);
         }
 
         int key = string * 100000;
-        if (string == ::mu::engraving::invalid_string_index && note->configuration()->negative_frets_allowed()) {
+        if (string == ::engrave::score::invalid_string_index && note->configuration()->negative_frets_allowed()) {
             // No string assigned yet: lower note first, then higher (transpose in one go or in steps must match).
             key += (note->pitch() + pitch_offset) * 100 + *count;
         } else {
@@ -789,4 +787,4 @@ int StringData::adjust_banjo5th_fret(int fret) const {
 //---------------------------------------------------------
 
 bool StringData::is_five_string_banjo() const { return string_table_.size() == 5 && string_table_[0].pitch > string_table_[1].pitch; }
-} // namespace mu::engraving
+} // namespace engrave::score

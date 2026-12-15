@@ -24,20 +24,20 @@ module engrave.iex.guitarpro;
 
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 GuitarBendImporter::GuitarBendImporter(Score *score) : bend_collector_(score), score_(score) {}
 
-void GuitarBendImporter::collect_bend(Note *note, const mu::engraving::PitchValues &pitch_values) {
+void GuitarBendImporter::collect_bend(Note *note, const engrave::score::PitchValues &pitch_values) {
     bend_collector_.store_bend_data(note, pitch_values);
 }
 
-void GuitarBendImporter::collect_dive(const mu::engraving::Chord *chord, const mu::engraving::PitchValues &pitch_values) {
+void GuitarBendImporter::collect_dive(const engrave::score::Chord *chord, const engrave::score::PitchValues &pitch_values) {
     dive_collector_.collect_dive_data(chord, pitch_values);
 }
 
 void GuitarBendImporter::add_elements_to_score() {
     bend_builder_.add_elements_to_score(score_, bend_collector_.collect_bend_data_context(), dive_collector_.context());
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

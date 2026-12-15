@@ -42,8 +42,8 @@ loia::String template_id(loia::StrView mscx) {
 
 // The metadata half of upstream's MasterNotation::applyOptions for a score
 // created from a template: the meta tags and the title frame's texts.
-void apply_metadata(mu::engraving::MasterScore &score, const CreateOptions &options) {
-    using mu::engraving::TextStyleType;
+void apply_metadata(engrave::score::MasterScore &score, const CreateOptions &options) {
+    using engrave::score::TextStyleType;
 
     struct Field {
         const char *tag;
@@ -59,9 +59,9 @@ void apply_metadata(mu::engraving::MasterScore &score, const CreateOptions &opti
     };
     for (const Field &field : fields) {
         if (field.value.empty()) continue;
-        const loia::String text = muse::text_ops::from_utf8(field.value);
-        score.set_meta_tag(muse::text_ops::from_utf8(field.tag), text);
-        mu::engraving::TextBase *item = score.get_text(field.style);
+        const loia::String text = engrave::base::text_ops::from_utf8(field.value);
+        score.set_meta_tag(engrave::base::text_ops::from_utf8(field.tag), text);
+        engrave::score::TextBase *item = score.get_text(field.style);
         if (!item) item = score.add_text(field.style);
         if (item) item->set_plain_text(text);
     }
@@ -72,8 +72,9 @@ struct Engine::Impl {
     loia::Arc<EngineState> state;
     mutable loia::Optional<loia::Vec<TemplateInfo>> templates;
     const loia::Vec<TemplateInfo> &template_catalog() const;
-    Result<loia::Box<Document>> finalize_document(loia::Box<mu::engraving::MasterScore> master, music::ScoreAudioMixDefaults audio_defaults,
-                                                  loia::Vec<Diagnostic> diagnostics, bool strict_ids);
+    Result<loia::Box<Document>> finalize_document(loia::Box<engrave::score::MasterScore> master,
+                                                  engrave::runtime::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics,
+                                                  bool strict_ids);
     Result<loia::Box<Document>> open_input(loia::StrView bytes, const OpenOptions &options);
 };
 
@@ -128,8 +129,8 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     }
     state->audio_sample_rate = options.audio_sample_rate;
     state->audio_threads = options.audio_threads;
-    LOIA_TRY_LET(auto context, music::EngineContext::create(state->resources.view(),
-                                                            options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
+    LOIA_TRY_LET(auto context, engrave::runtime::EngineContext::create(
+                                   state->resources.view(), options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
     state->context = loia::move(context);
     if (state->manage_soundfonts) {
         auto &assets = (*state->context)->assets();
@@ -143,7 +144,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
         }
         assets.publish_sound_fonts();
     }
-    mu::engraving::MScore::deterministic_ids = options.deterministic_ids;
+    engrave::score::MScore::deterministic_ids = options.deterministic_ids;
     for (const auto &font : options.fonts) {
         auto abs_font = fs::absolute(font);
         if (!abs_font) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_font.error().message));
@@ -195,7 +196,7 @@ loia::Vec<SoundFontInfo> Engine::soundfont_selection() const {
 Capabilities Engine::capabilities() const {
     impl_->state->check_thread();
     return {
-        .engine_version = loia::String(music::engine_version()),
+        .engine_version = loia::String(engrave::runtime::engine_version()),
         .import_formats = loia::Vec<Format>::of(Format::MSCZ, Format::MSCX, Format::MUSIC_XML, Format::MXL, Format::MIDI,
                                                 Format::GUITAR_PRO, Format::MNX),
         .export_formats = loia::Vec<Format>::of(Format::MSCX, Format::MSCZ, Format::MUSIC_XML, Format::MXL, Format::MIDI),
@@ -250,7 +251,7 @@ loia::Vec<InstrumentInfo> Engine::instruments() const {
     impl_->state->check_thread();
     loia::Vec<InstrumentInfo> result;
     loia::HashSet<loia::String> seen;
-    for (const auto *group : mu::engraving::instrument_catalog().groups) {
+    for (const auto *group : engrave::score::instrument_catalog().groups) {
         for (const auto *entry : group->instrument_templates) {
             loia::String id = entry->id;
             if (!seen.insert(id).second) continue;
@@ -264,9 +265,9 @@ loia::Vec<InstrumentInfo> Engine::instruments() const {
                 .uses_drumset = entry->use_drumset,
             };
             if (info.uses_drumset) {
-                const auto instrument = mu::engraving::Instrument::from_template(entry);
+                const auto instrument = engrave::score::Instrument::from_template(entry);
                 const auto &kit = *instrument.drumset();
-                for (int key = 0; key < mu::engraving::drum_instruments; ++key) {
+                for (int key = 0; key < engrave::score::drum_instruments; ++key) {
                     if (kit.is_valid(key)) info.drums.push_back({key, kit.line(key), kit.voice(key), kit.name(key)});
                 }
             }
@@ -283,9 +284,9 @@ Result<loia::Box<Document>> Engine::open(loia::Span<const loia::u8> data, const 
     return impl_->open_input(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()), options);
 }
 
-Result<loia::Box<Document>> Engine::Impl::finalize_document(loia::Box<mu::engraving::MasterScore> master,
-                                                            music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics,
-                                                            bool strict_ids) {
+Result<loia::Box<Document>> Engine::Impl::finalize_document(loia::Box<engrave::score::MasterScore> master,
+                                                            engrave::runtime::ScoreAudioMixDefaults audio_defaults,
+                                                            loia::Vec<Diagnostic> diagnostics, bool strict_ids) {
     if (master->is_corrupted_upon_loading())
         diagnostics.push_back({Severity::WARNING, "the score failed the engine's sanity check after loading"});
     auto repairs = id_repairs(*master);
@@ -308,15 +309,15 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     }
     if (bytes.size() > max_input_bytes && !uncompressed_xml(format))
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("the input exceeds {} bytes", max_input_bytes));
-    auto loaded = music::load_native_score(**state->context, bytes, backend_name(*format));
+    auto loaded = engrave::runtime::load_native_score(**state->context, bytes, backend_name(*format));
     if (!loaded) {
         if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
         return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as {}: {}", to_string(*format), loaded.error().message));
     }
     // An MSCZ can carry the project's default mixer settings. Read them from the
     // input, before the DOM exists and before anything can rewrite the archive.
-    music::ScoreAudioMixDefaults audio_defaults;
-    if (*format == Format::MSCZ) audio_defaults = music::score_audio_mix_defaults(bytes);
+    engrave::runtime::ScoreAudioMixDefaults audio_defaults;
+    if (*format == Format::MSCZ) audio_defaults = engrave::runtime::score_audio_mix_defaults(bytes);
     return finalize_document(loia::move(*loaded), loia::move(audio_defaults), loia::move(diagnostics), options.strict_ids);
 }
 
@@ -364,9 +365,9 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     auto abs_mscx = fs::absolute(mscx);
     if (!abs_mscx) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, abs_mscx.error().message));
 
-    const auto apply_opts = [&](mu::engraving::MasterScore &master) { apply_metadata(master, options); };
-    auto loaded = music::load_native_score_dir(**impl_->state->context, *abs_mscx,
-                                               loia::Optional<loia::FnRef<void(mu::engraving::MasterScore &)>>(apply_opts));
+    const auto apply_opts = [&](engrave::score::MasterScore &master) { apply_metadata(master, options); };
+    auto loaded = engrave::runtime::load_native_score_dir(**impl_->state->context, *abs_mscx,
+                                                          loia::Optional<loia::FnRef<void(engrave::score::MasterScore &)>>(apply_opts));
     if (!loaded) {
         if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
         return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, loaded.error().message));

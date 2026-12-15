@@ -34,8 +34,8 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 static const auto break_types = [] {
     constexpr ElementType entries[] = {
@@ -173,7 +173,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
 
     Segment *chord_rest_seg = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
     for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-        track_idx_t track = staff_idx * ::mu::engraving::voices;
+        track_idx_t track = staff_idx * ::engrave::score::voices;
         EngravingItem *existing = chord_rest_seg->effective_element(track);
         if (!existing) {
             MMRest *mmr = Factory::create_mm_rest(chord_rest_seg);
@@ -290,7 +290,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
 void MMRestLayout::copy_annotations(const Segment *source, Segment *display, const LayoutContext &ctx, bool check_visibility) {
     if (!source || !display) return;
     for (const EngravingItem *item : source->rendered_annotations()) {
-        if (!muse::contains(::break_types, item->type())) continue;
+        if (!engrave::base::contains(::break_types, item->type())) continue;
         if (const auto *existing = display->score()->layout_copy(*item); existing && existing->ownership_parent() == display) continue;
         if (check_visibility && (!item->visible() || !ctx.dom().staff(item->staff_idx())->layout_show())) continue;
         display->add_layout_annotation(display_copy(*item, *display));
@@ -343,7 +343,7 @@ bool MMRestLayout::valid_mm_rest_measure(const LayoutContext &ctx, const Measure
             if (e->staff_idx() >= nstaves || !staff_contributes_to_mm_rest(e->staff()) || !e->visible()) {
                 continue;
             }
-            if (muse::contains(::break_types, e->type()) && !s->rtick().is_zero()) {
+            if (engrave::base::contains(::break_types, e->type()) && !s->rtick().is_zero()) {
                 // play count text and fermatas are permitted at the end of a measure
                 if (!e->is_play_count_text() && !e->is_fermata()) {
                     return false;
@@ -356,8 +356,8 @@ bool MMRestLayout::valid_mm_rest_measure(const LayoutContext &ctx, const Measure
         }
         bool rest_found = false;
         for (track_idx_t track = 0; track < tracks; ++track) {
-            if ((track % ::mu::engraving::voices) == 0 && !staff_contributes_to_mm_rest(ctx.dom().staff(track2staff(track)))) {
-                track += ::mu::engraving::voices - 1;
+            if ((track % ::engrave::score::voices) == 0 && !staff_contributes_to_mm_rest(ctx.dom().staff(track2staff(track)))) {
+                track += ::engrave::score::voices - 1;
                 continue;
             }
             if (!s->element(track)) {
@@ -391,11 +391,11 @@ bool MMRestLayout::valid_mm_rest_measure(const LayoutContext &ctx, const Measure
 
 bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure, const LayoutContext &ctx) {
     auto break_for_annotation = [&](EngravingItem *e) {
-        if (muse::contains(::always_break_types, e->type())) {
+        if (engrave::base::contains(::always_break_types, e->type())) {
             return true;
         }
         bool break_for_element = e->system_flag() || (e->staff_idx() < ctx.dom().nstaves() && staff_contributes_to_mm_rest(e->staff()));
-        if (muse::contains(::conditional_break_types, e->type()) && break_for_element) {
+        if (engrave::base::contains(::conditional_break_types, e->type()) && break_for_element) {
             return true;
         }
         return false;
@@ -424,7 +424,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
             if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
                 continue;
             }
-            EngravingItem *e = s->element(staff_idx * ::mu::engraving::voices);
+            EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
             if (!e || e->generated()) {
                 continue;
             }
@@ -464,7 +464,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
             if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
                 continue;
             }
-            EngravingItem *e = s->element(staff_idx * ::mu::engraving::voices);
+            EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
             if (!e || e->generated()) {
                 continue;
             }
@@ -490,7 +490,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
     Segment *end_bar_seg = prev_measure->find_segment_r(SegmentType::END_BAR_LINE, prev_measure->ticks());
     if (end_bar_seg) {
         for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-            BarLine *bl = to_bar_line(end_bar_seg->element(staff_idx * ::mu::engraving::voices));
+            BarLine *bl = to_bar_line(end_bar_seg->element(staff_idx * ::engrave::score::voices));
             if (!bl) {
                 continue;
             }
@@ -510,7 +510,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
             if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
                 continue;
             }
-            EngravingItem *e = seg->element(staff_idx * ::mu::engraving::voices);
+            EngravingItem *e = seg->element(staff_idx * ::engrave::score::voices);
             if (e && !e->generated()) {
                 return true;
             }
@@ -574,7 +574,7 @@ bool MMRestLayout::break_multi_measure_rest(const LayoutContext &ctx, Measure *m
         Fraction measure_end = m->end_tick();
         bool spanner_starts_inside = spanner_start >= measure_start && spanner_start < measure_end;
         bool spanner_ends_inside = spanner_end >= measure_start && spanner_end < measure_end;
-        if (muse::contains(break_spanner_types, s->type()) && (spanner_starts_inside || spanner_ends_inside)) {
+        if (engrave::base::contains(break_spanner_types, s->type()) && (spanner_starts_inside || spanner_ends_inside)) {
             return true;
         }
     }
@@ -593,7 +593,7 @@ bool MMRestLayout::break_multi_measure_rest(const LayoutContext &ctx, Measure *m
             Fraction measure_end = prev_meas->end_tick();
             bool spanner_starts_inside = spanner_start > measure_start && spanner_start < measure_end;
             bool spanner_ends_inside = spanner_end > measure_start && spanner_end < measure_end;
-            if (muse::contains(break_spanner_types, s->type()) && (spanner_starts_inside || spanner_ends_inside)) {
+            if (engrave::base::contains(break_spanner_types, s->type()) && (spanner_starts_inside || spanner_ends_inside)) {
                 return true;
             }
         }
@@ -677,11 +677,11 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     loia::String s;
     if (m->mm_rest_count() > 1) {
         // middle char is an en dash (not em)
-        s = muse::text_ops::arg("%1–%2", m->measure_number() + 1, m->measure_number() + m->mm_rest_count());
+        s = engrave::base::text_ops::arg("%1–%2", m->measure_number() + 1, m->measure_number() + m->mm_rest_count());
     } else {
         // If the minimum range to create a mmrest is set to 1,
         // then simply show the measure number as there is no range
-        s = muse::text_ops::number(m->measure_number() + 1);
+        s = engrave::base::text_ops::number(m->measure_number() + 1);
     }
 
     for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {
@@ -689,7 +689,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
         MMRestRange *rr = ms.mm_range_text();
         if (!rr) {
             rr = Factory::create_mm_rest_range(m);
-            rr->set_track(staff_idx * ::mu::engraving::voices);
+            rr->set_track(staff_idx * ::engrave::score::voices);
             rr->set_generated(true);
             m->add(rr);
         }

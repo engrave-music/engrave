@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-void mu::engraving::apply_time_insertion(Score &score, Fraction tick, Fraction length, bool unmanaged) {
+void engrave::score::apply_time_insertion(Score &score, Fraction tick, Fraction length, bool unmanaged) {
     if (unmanaged) {
         for (Score *linked : score.score_list()) {
             const auto &source = linked->unmanaged_spanners();

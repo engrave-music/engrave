@@ -8,19 +8,19 @@ import engrave.test_core;
 
 namespace engrave::harness { namespace {
 
-using mu::engraving::ChordRest;
-using mu::engraving::EngravingObject;
-using mu::engraving::Note;
-using mu::engraving::Score;
-using mu::engraving::Spanner;
-using mu::engraving::Tuplet;
+using engrave::score::ChordRest;
+using engrave::score::EngravingObject;
+using engrave::score::Note;
+using engrave::score::Score;
+using engrave::score::Spanner;
+using engrave::score::Tuplet;
 
 loia::Vec<loia::Vec<ChordRest *>> tracks(Document &document) {
-    loia::FlatMap<mu::engraving::track_idx_t, loia::Vec<ChordRest *>> by_track;
+    loia::FlatMap<engrave::score::track_idx_t, loia::Vec<ChordRest *>> by_track;
     for (EngravingObject *object : document_objects(master_of(document))) {
         if (!object->is_chord_rest() || object->score() != &master_of(document)) continue;
         if (!takes_id(*object) || !object->eid().is_valid()) continue;
-        ChordRest *rest = mu::engraving::to_chord_rest(object);
+        ChordRest *rest = engrave::score::to_chord_rest(object);
         if (!rest->is_grace()) by_track[rest->track()].push_back(rest);
     }
     loia::Vec<loia::Vec<ChordRest *>> out;
@@ -42,8 +42,8 @@ Note *tiable_note(Document &document) {
     for (const auto &rests : tracks(document))
         for (ChordRest *rest : rests) {
             if (!rest->is_chord()) continue;
-            for (Note *note : mu::engraving::to_chord(rest)->notes()) {
-                Note *end = mu::engraving::search_tie_note(note);
+            for (Note *note : engrave::score::to_chord(rest)->notes()) {
+                Note *end = engrave::score::search_tie_note(note);
                 if (!note->tie_for() && !note->tie_back() && end && !end->tie_back()) return note;
             }
         }
@@ -52,12 +52,12 @@ Note *tiable_note(Document &document) {
 
 bool tuplet_fits(const ChordRest &rest, int actual, int normal) {
     if (rest.is_chord()) {
-        const auto &notes = mu::engraving::to_chord(&rest)->notes();
+        const auto &notes = engrave::score::to_chord(&rest)->notes();
         if (loia::any_of(notes.begin(), notes.end(), [](const Note *note) { return note->tie_for() || note->tie_back(); })) return false;
     }
-    const mu::engraving::Fraction base = rest.ticks().reduced() * mu::engraving::Fraction(1, normal);
-    return mu::engraving::TDuration::is_valid(base) &&
-           rest.score()->can_add_tuplet(&rest, mu::engraving::Fraction(actual, normal), mu::engraving::TDuration(base));
+    const engrave::score::Fraction base = rest.ticks().reduced() * engrave::score::Fraction(1, normal);
+    return engrave::score::TDuration::is_valid(base) &&
+           rest.score()->can_add_tuplet(&rest, engrave::score::Fraction(actual, normal), engrave::score::TDuration(base));
 }
 
 loia::Vec<ChordRest *> tuplet_rests(Document &document, loia::usize count, int actual, int normal) {
@@ -82,8 +82,8 @@ loia::Vec<ChordRest *> tuplet_rests(Document &document, loia::usize count, int a
 OpCase spanner_case(loia::String name, loia::String fixture, loia::String type, bool exact_end,
                     loia::Vec<loia::Pair<loia::String, Value>> props = {}) {
     struct Span {
-        mu::engraving::Fraction from;
-        mu::engraving::Fraction to;
+        engrave::score::Fraction from;
+        engrave::score::Fraction to;
         loia::Vec<const Spanner *> existing;
     };
 
@@ -121,8 +121,8 @@ OpCase spanner_case(loia::String name, loia::String fixture, loia::String type, 
             if (exact_end ? found->tick2() != span->to : found->tick2() < span->to)
                 return loia::format("the {} ends at another tick", type);
             for (const auto &[prop_name, value] : props) {
-                const mu::engraving::Pid pid = api::pid_of(prop_name);
-                if (api::to_value(mu::engraving::property_type(pid), found->get_property(pid)) != value)
+                const engrave::score::Pid pid = api::pid_of(prop_name);
+                if (api::to_value(engrave::score::property_type(pid), found->get_property(pid)) != value)
                     return loia::format("the {} did not take '{}'", type, prop_name);
             }
             return {};
@@ -134,8 +134,8 @@ OpCase tie_case(loia::String name, loia::String fixture) {
     struct Tied {
         ElementId start;
         ElementId end;
-        mu::engraving::Fraction tick;
-        mu::engraving::track_idx_t track = 0;
+        engrave::score::Fraction tick;
+        engrave::score::track_idx_t track = 0;
     };
 
     auto tied = loia::make_arc<Tied>();
@@ -145,7 +145,7 @@ OpCase tie_case(loia::String name, loia::String fixture) {
         .make =
             [tied](Document &document) {
                 Note *note = tiable_note(document);
-                Note *end = mu::engraving::search_tie_note(note);
+                Note *end = engrave::score::search_tie_note(note);
                 tied->start = id_of(*note);
                 tied->end = id_of(*end);
                 tied->tick = note->chord()->tick();
@@ -153,8 +153,8 @@ OpCase tie_case(loia::String name, loia::String fixture) {
                 return make_batch(AddTie{tied->start});
             },
         .expect = [tied](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
-            Note *note = mu::engraving::to_note(&element(document, tied->start));
-            Note *end = mu::engraving::to_note(&element(document, tied->end));
+            Note *note = engrave::score::to_note(&element(document, tied->start));
+            Note *end = engrave::score::to_note(&element(document, tied->end));
             if (!note->tie_for()) return "the note has no tie";
             if (note->tie_for()->end_note() != end) return "the tie ends at another note";
             if (end->tie_back() != note->tie_for()) return "the end note does not point back at the tie";
@@ -162,7 +162,7 @@ OpCase tie_case(loia::String name, loia::String fixture) {
             for (loia::usize i = 0; i < scores.size(); ++i) {
                 ChordRest *rest = scores[i]->find_cr(tied->tick, tied->track);
                 if (!rest || !rest->is_chord()) return loia::format("score {} has no chord at the tied note", i);
-                const auto &notes = mu::engraving::to_chord(rest)->notes();
+                const auto &notes = engrave::score::to_chord(rest)->notes();
                 if (loia::none_of(notes.begin(), notes.end(), [](const Note *copy) { return copy->tie_for() != nullptr; }))
                     return loia::format("score {} did not get the tie", i);
             }
@@ -173,8 +173,8 @@ OpCase tie_case(loia::String name, loia::String fixture) {
 
 OpCase tuplet_case(loia::String name, loia::String fixture, loia::usize count, int actual, int normal) {
     struct Tupleted {
-        mu::engraving::track_idx_t track = 0;
-        loia::Vec<mu::engraving::Fraction> ticks;
+        engrave::score::track_idx_t track = 0;
+        loia::Vec<engrave::score::Fraction> ticks;
     };
 
     auto tupleted = loia::make_arc<Tupleted>();
@@ -190,19 +190,19 @@ OpCase tuplet_case(loia::String name, loia::String fixture, loia::usize count, i
                 return make_batch(AddTuplet{id_of(*rests.front()), id_of(*rests.back()), actual, normal});
             },
         .expect = [tupleted, actual, normal](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
-            for (const mu::engraving::Fraction &tick : tupleted->ticks) {
+            for (const engrave::score::Fraction &tick : tupleted->ticks) {
                 for (Score *score : scores_of(document)) {
                     const Tuplet *found = nullptr;
                     for (EngravingObject *object : document_objects(master_of(document))) {
                         if (!object->is_tuplet() || object->score() != score) continue;
-                        const Tuplet *tuplet = mu::engraving::to_tuplet(object);
+                        const Tuplet *tuplet = engrave::score::to_tuplet(object);
                         if (tuplet->tick() == tick && tuplet->track() == tupleted->track) {
                             found = tuplet;
                             break;
                         }
                     }
                     if (!found) return loia::format("a score has no tuplet at tick {}", tick.to_string());
-                    if (found->ratio() != mu::engraving::Fraction(actual, normal)) return "the tuplet has another ratio";
+                    if (found->ratio() != engrave::score::Fraction(actual, normal)) return "the tuplet has another ratio";
                     if (found->elements().size() != static_cast<loia::usize>(actual))
                         return "the tuplet does not hold as many elements as asked";
                 }

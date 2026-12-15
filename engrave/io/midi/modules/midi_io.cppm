@@ -10,12 +10,12 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :file;
 
-export namespace mu::iex::midi {
+export namespace engrave::io::midi {
 //! Reads a complete SMF 0/1 or karaoke file. A failed conversion may leave the score partially populated.
-engraving::Err import_midi_from_buffer(engraving::MasterScore *score, loia::StrView bytes);
+engrave::score::Err import_midi_from_buffer(engrave::score::MasterScore *score, loia::StrView bytes);
 
 struct ExportMidi {
-    inline explicit ExportMidi(engraving::Score *s, const muse::mpe::ArticulationProfilesRepository *profiles = nullptr)
+    inline explicit ExportMidi(engrave::score::Score *s, const engrave::base::mpe::ArticulationProfilesRepository *profiles = nullptr)
         : score_(s), profiles_(profiles) {}
 
     bool write(loia::StrView name, bool midi_expand_repeats, bool export_rp_ns);
@@ -23,7 +23,7 @@ struct ExportMidi {
 
 private:
     MidiFile midi_file_;
-    engraving::Score *score_ = nullptr;
-    const muse::mpe::ArticulationProfilesRepository *profiles_ = nullptr;
+    engrave::score::Score *score_ = nullptr;
+    const engrave::base::mpe::ArticulationProfilesRepository *profiles_ = nullptr;
 };
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

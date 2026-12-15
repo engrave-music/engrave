@@ -14,7 +14,7 @@ loia::String input_file(loia::StrView name) { return engrave::fs::join(engrave::
 
 loia::Vec<int> chord_list_ids(engrave::Document &document) {
     loia::Vec<int> ids;
-    for (const auto &entry : *static_cast<const mu::engraving::Score &>(master_of(document)).chord_list()) ids.push_back(entry.first);
+    for (const auto &entry : *static_cast<const engrave::score::Score &>(master_of(document)).chord_list()) ids.push_back(entry.first);
     return ids;
 }
 

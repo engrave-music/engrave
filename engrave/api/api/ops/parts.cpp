@@ -8,12 +8,12 @@ import engrave.engraving.editing;
 namespace engrave::api {
 namespace {
 
-using mu::engraving::Excerpt;
-using mu::engraving::ID;
-using mu::engraving::MasterScore;
-using mu::engraving::Part;
-using mu::engraving::Score;
-using mu::engraving::Staff;
+using engrave::score::Excerpt;
+using engrave::score::ID;
+using engrave::score::MasterScore;
+using engrave::score::Part;
+using engrave::score::Score;
+using engrave::score::Staff;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
@@ -21,14 +21,14 @@ Result<Part *> part_at(EditContext &context, const Target &target) {
     auto object = context.object(target);
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_part()) return invalid(loia::format("{} is not a part", (*object)->type_name()));
-    return mu::engraving::to_part(*object);
+    return engrave::score::to_part(*object);
 }
 
 Result<Staff *> staff_at(EditContext &context, const Target &target) {
     auto object = context.object(target);
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_staff()) return invalid(loia::format("{} is not a staff", (*object)->type_name()));
-    return mu::engraving::to_staff(*object);
+    return engrave::score::to_staff(*object);
 }
 
 // The part of a score that carries this id: an excerpt's copy of a master part.
@@ -55,7 +55,8 @@ struct Excerpts {
 } // namespace
 
 Result<Step> prepare(EditContext &context, const AddPart &op) {
-    const mu::engraving::InstrumentIndex found = mu::engraving::search_template_index_for_id(muse::text_ops::from_utf8(op.instrument_id));
+    const engrave::score::InstrumentIndex found =
+        engrave::score::search_template_index_for_id(engrave::base::text_ops::from_utf8(op.instrument_id));
     if (!found.instr_template) return invalid(loia::format("no instrument '{}'", op.instrument_id));
     loia::Optional<Target> before;
     if (op.before) {
@@ -63,7 +64,7 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
         if (!target) return loia::Unexpected(target.error());
         before = *target;
     }
-    const mu::engraving::InstrumentTemplate *templ = found.instr_template;
+    const engrave::score::InstrumentTemplate *templ = found.instr_template;
     return [templ, before](EditContext &context) -> Result<void> {
         MasterScore &master = context.master();
         loia::usize at = master.parts().size();
@@ -73,14 +74,14 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
             if ((*part)->score() != &master) return invalid("only a part of the master score is ordered here");
             at = static_cast<loia::usize>(loia::find(master.parts().begin(), master.parts().end(), *part) - master.parts().begin());
         }
-        Part *part = mu::engraving::Factory::create_part(&master);
+        Part *part = engrave::score::Factory::create_part(&master);
         part->init_from_instr_template(templ);
         master.insert_part_tracked(part, at);
         context.created(part);
         // The staves follow their part: the engine's own helper inserts them first,
         // when the part is not in the score yet, which lands them at the end.
         for (loia::usize i = 0; i < templ->staff_count; ++i) {
-            Staff *staff = mu::engraving::Factory::create_staff(part);
+            Staff *staff = engrave::score::Factory::create_staff(part);
             master.insert_staff_tracked(staff, i);
             staff->init(templ, nullptr, i);
             context.created(staff);
@@ -106,14 +107,14 @@ Result<Step> prepare(EditContext &context, const RemovePart &op) {
         MasterScore &master = context.master();
         const ID id = part->id();
         const Excerpts excerpts(master, id);
-        mu::engraving::EditPart::remove_parts(&master, loia::Vec<Part *>::of(part));
-        for (Excerpt *excerpt : excerpts.initial) mu::engraving::mutate_excerpt_membership(excerpt, false);
+        engrave::score::EditPart::remove_parts(&master, loia::Vec<Part *>::of(part));
+        for (Excerpt *excerpt : excerpts.initial) engrave::score::mutate_excerpt_membership(excerpt, false);
         for (Excerpt *excerpt : excerpts.guests) {
             Score *excerpt_score = excerpt->excerpt_score();
             Part *copy = copy_of(*excerpt_score, id);
             if (!copy) continue;
-            mu::engraving::EditPart::remove_parts(excerpt_score, loia::Vec<Part *>::of(copy));
-            if (excerpt->parts().empty()) mu::engraving::mutate_excerpt_membership(excerpt, false);
+            engrave::score::EditPart::remove_parts(excerpt_score, loia::Vec<Part *>::of(copy));
+            if (excerpt->parts().empty()) engrave::score::mutate_excerpt_membership(excerpt, false);
         }
         return {};
     };
@@ -137,7 +138,7 @@ Result<Step> prepare(EditContext &context, const AddStaff &op) {
                     return invalid("an excerpt shows this part: a staff added to it does not survive a save");
             }
         }
-        Staff *staff = mu::engraving::EditPart::append_staff(score, part);
+        Staff *staff = engrave::score::EditPart::append_staff(score, part);
         if (!staff) return invalid("the engine added no staff");
         context.created(staff);
         return {};
@@ -155,12 +156,12 @@ Result<Step> prepare(EditContext &context, const RemoveStaff &op) {
         Score *score = staff->score();
         if (staff->part()->nstaves() <= 1) return invalid("an instrument's last staff goes with the instrument");
         const ID id = staff->id();
-        mu::engraving::EditPart::remove_staves(score, loia::Vec<Staff *>::of(staff));
+        engrave::score::EditPart::remove_staves(score, loia::Vec<Staff *>::of(staff));
         if (!score->is_master()) return {};
         // The excerpts link to this staff: the copies go with it.
         for (Excerpt *excerpt : context.master().excerpts()) {
             if (Staff *copy = excerpt->excerpt_score()->staff_by_id(id))
-                mu::engraving::EditPart::remove_staves(excerpt->excerpt_score(), loia::Vec<Staff *>::of(copy));
+                engrave::score::EditPart::remove_staves(excerpt->excerpt_score(), loia::Vec<Staff *>::of(copy));
         }
         return {};
     };

@@ -18,13 +18,13 @@
 #define MUSE_DEBUG_ASSERT(cond) MUSE_DETAIL_DEBUG_ASSERT(cond, #cond)
 
 // Formatting remains lazy even when a failed condition is checked in release.
-#define MUSE_ASSERT_DIAGNOSTIC_IMPL(msg, stream_name)                                      \
-    do {                                                                                   \
-        if (::muse::diagnostics::assertion_diagnostics_enabled()) {                        \
-            ::muse::logger::Stream stream_name;                                            \
-            stream_name << msg;                                                            \
-            ::muse::diagnostics::assertion_failure(stream_name.str(), __FILE__, __LINE__); \
-        }                                                                                  \
+#define MUSE_ASSERT_DIAGNOSTIC_IMPL(msg, stream_name)                                               \
+    do {                                                                                            \
+        if (::engrave::base::diagnostics::assertion_diagnostics_enabled()) {                        \
+            ::engrave::base::logger::Stream stream_name;                                            \
+            stream_name << msg;                                                                     \
+            ::engrave::base::diagnostics::assertion_failure(stream_name.str(), __FILE__, __LINE__); \
+        }                                                                                           \
     } while (false)
 
 #define MUSE_ASSERT_DIAGNOSTIC(msg) MUSE_ASSERT_DIAGNOSTIC_IMPL(msg, UNIQUE_VAR_NAME(muse_assert_message_))
@@ -53,11 +53,11 @@
 #define IF_ASSERT_FAILED_X(cond, msg) IF_ASSERT_FAILED_X_IMPL(cond, msg, UNIQUE_VAR_NAME(if_assert_failed_))
 #define IF_ASSERT_FAILED(cond) IF_ASSERT_FAILED_X(cond, #cond)
 
-#define IF_FAILED_IMPL(cond, var_name)                                     \
-    const bool var_name = static_cast<bool>(cond);                         \
-    if (!(var_name)) {                                                     \
-        ::muse::diagnostics::assertion_failure(#cond, __FILE__, __LINE__); \
-    }                                                                      \
+#define IF_FAILED_IMPL(cond, var_name)                                              \
+    const bool var_name = static_cast<bool>(cond);                                  \
+    if (!(var_name)) {                                                              \
+        ::engrave::base::diagnostics::assertion_failure(#cond, __FILE__, __LINE__); \
+    }                                                                               \
     if (!(var_name))
 
 #define IF_FAILED(cond) IF_FAILED_IMPL(cond, UNIQUE_VAR_NAME(if_failed_))
@@ -71,20 +71,20 @@
 #endif
 
 #define LOGE_T(tag) \
-    if (::muse::logger::enabled(::muse::logger::Level::Normal)) ::muse::logger::LogInput("ERROR").stream
+    if (::engrave::base::logger::enabled(::engrave::base::logger::Level::Normal)) ::engrave::base::logger::LogInput("ERROR").stream
 #define LOGW_T(tag) \
-    if (::muse::logger::enabled(::muse::logger::Level::Normal)) ::muse::logger::LogInput("WARN").stream
+    if (::engrave::base::logger::enabled(::engrave::base::logger::Level::Normal)) ::engrave::base::logger::LogInput("WARN").stream
 #define LOGI_T(tag) \
-    if (::muse::logger::enabled(::muse::logger::Level::Normal)) ::muse::logger::LogInput("INFO").stream
+    if (::engrave::base::logger::enabled(::engrave::base::logger::Level::Normal)) ::engrave::base::logger::LogInput("INFO").stream
 #define LOGD_T(tag) \
-    if (::muse::logger::enabled(::muse::logger::Level::Debug)) ::muse::logger::LogInput("DEBUG").stream
+    if (::engrave::base::logger::enabled(::engrave::base::logger::Level::Debug)) ::engrave::base::logger::LogInput("DEBUG").stream
 
 #define LOGE LOGE_T(LOG_TAG)
 #define LOGW LOGW_T(LOG_TAG)
 #define LOGI LOGI_T(LOG_TAG)
 #define LOGD LOGD_T(LOG_TAG)
 #define LOGN \
-    if constexpr (false) ::muse::logger::LogInput("DEBUG").stream
+    if constexpr (false) ::engrave::base::logger::LogInput("DEBUG").stream
 
 #define UNREACHABLE                                                   \
     do {                                                              \
@@ -95,9 +95,9 @@
 #define MUSE_NOT_IMPLEMENTED LOGD() << "Not implemented!!"
 #define MUSE_NOT_SUPPORTED LOGW() << "Not supported!!"
 
-#define DECLARE_FLAGS(Name, Enum) using Name = ::muse::Flags<Enum>;
+#define DECLARE_FLAGS(Name, Enum) using Name = ::engrave::base::Flags<Enum>;
 
-#define DECLARE_OPERATORS_FOR_FLAGS(Name)                                                               \
-    constexpr inline ::muse::Flags<Name::enum_type> operator|(Name::enum_type f1, Name::enum_type f2) { \
-        return ::muse::Flags<Name::enum_type>(f1) | f2;                                                 \
+#define DECLARE_OPERATORS_FOR_FLAGS(Name)                                                                        \
+    constexpr inline ::engrave::base::Flags<Name::enum_type> operator|(Name::enum_type f1, Name::enum_type f2) { \
+        return ::engrave::base::Flags<Name::enum_type>(f1) | f2;                                                 \
     }

@@ -45,12 +45,12 @@ constexpr loia::StrView split_tuplet_xml = R"(<museScore version="4.60"><Score><
 </voice></Measure>
 </Staff></Score></museScore>)";
 
-bool is_note_owned_line(const mu::engraving::EngravingObject *object) {
+bool is_note_owned_line(const engrave::score::EngravingObject *object) {
     return object->is_glissando() || object->is_guitar_bend() || object->is_note_line();
 }
 
-loia::Vec<mu::engraving::Spanner *> live_note_lines(mu::engraving::Score &score) {
-    using namespace mu::engraving;
+loia::Vec<engrave::score::Spanner *> live_note_lines(engrave::score::Score &score) {
+    using namespace engrave::score;
     loia::Vec<Spanner *> lines;
     auto collect = [&](const Chord *chord) {
         for (const Note *note : chord->notes()) {
@@ -69,19 +69,19 @@ loia::Vec<mu::engraving::Spanner *> live_note_lines(mu::engraving::Score &score)
     return lines;
 }
 
-loia::usize parked_note_lines(mu::engraving::Score &score) {
+loia::usize parked_note_lines(engrave::score::Score &score) {
     const auto &owned = score.dummy()->owned();
     return loia::count_if(owned.begin(), owned.end(), is_note_owned_line);
 }
 
-mu::engraving::Chord *chord_at(mu::engraving::Score &score, mu::engraving::Fraction tick, mu::engraving::track_idx_t track = 0) {
-    mu::engraving::ChordRest *cr = score.find_cr(tick, track);
-    return cr && cr->is_chord() && cr->tick() == tick ? mu::engraving::to_chord(cr) : nullptr;
+engrave::score::Chord *chord_at(engrave::score::Score &score, engrave::score::Fraction tick, engrave::score::track_idx_t track = 0) {
+    engrave::score::ChordRest *cr = score.find_cr(tick, track);
+    return cr && cr->is_chord() && cr->tick() == tick ? engrave::score::to_chord(cr) : nullptr;
 }
 
-void expect_line_on(const mu::engraving::Spanner *line, int start_pitch, mu::engraving::Fraction start_tick, int end_pitch,
-                    mu::engraving::Fraction end_tick) {
-    using namespace mu::engraving;
+void expect_line_on(const engrave::score::Spanner *line, int start_pitch, engrave::score::Fraction start_tick, int end_pitch,
+                    engrave::score::Fraction end_tick) {
+    using namespace engrave::score;
     REQUIRE((line->start_element() && line->start_element()->is_note()));
     REQUIRE((line->end_element() && line->end_element()->is_note()));
     const Note *start = to_note(line->start_element());
@@ -97,12 +97,12 @@ void expect_line_on(const mu::engraving::Spanner *line, int start_pitch, mu::eng
     CHECK(loia::count(back_lines.begin(), back_lines.end(), line) == 1u);
 }
 
-bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
-    using namespace mu::engraving;
+bool split_tuplet_into_two_four(engrave::score::MasterScore &master) {
+    using namespace engrave::score;
     Command cmd(master);
     Measure *m1 = master.first_measure();
     if (Segment *old_ts = m1->find_segment(SegmentType::TIME_SIG, Fraction(0, 1))) master.remove_element_linked(old_ts);
-    if (!EditTimeSig::rewrite_measures(&master, m1, m1, Fraction(2, 4), muse::nidx)) return false;
+    if (!EditTimeSig::rewrite_measures(&master, m1, m1, Fraction(2, 4), engrave::base::nidx)) return false;
     Segment *ts_seg = master.first_measure()->ensure_segment(SegmentType::TIME_SIG, Fraction(0, 1));
     TimeSig *ts = Factory::create_time_sig(ts_seg);
     ts->set_sig(Fraction(2, 4));
@@ -115,7 +115,7 @@ bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
 } // namespace
 
 TEST("Read/TimeSigRewriteReanchorsNoteLinesAndGeneratedTies") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     // Cross-boundary Glissando, GuitarBend, and NoteLine re-anchor cleanly when rewriting m2 into 3/4.
     {
@@ -211,7 +211,7 @@ TEST("Read/TimeSigRewriteReanchorsNoteLinesAndGeneratedTies") {
 }
 
 TEST("Read/TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(as_bytes(note_line_rewrite_xml));
     REQUIRE(opened, "{}", opened.error().message.c_str());
     auto &document = **opened;
@@ -314,7 +314,7 @@ TEST("Read/TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines") {
 }
 
 TEST("Read/TimeSigRewritePreservesGraceTiesAndSplitTupletLines") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     // After-grace tied from a note split at a barline moves to the last fragment with its tie and note line intact.
     {
@@ -402,7 +402,7 @@ TEST("Read/TimeSigRewritePreservesGraceTiesAndSplitTupletLines") {
 }
 
 TEST("Read/TupletAddDoesNotDuplicateExistingElement") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName><instrumentId>keyboard.piano</instrumentId></Instrument></Part>
 <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
@@ -450,7 +450,7 @@ TEST("Read/TupletAddDoesNotDuplicateExistingElement") {
 }
 
 TEST("Read/NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     // Inserting a measure shifts ticks; normalize_score repairs grace-tie and note-line ticks without layout.
     {

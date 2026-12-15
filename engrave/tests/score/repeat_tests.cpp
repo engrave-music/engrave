@@ -10,7 +10,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.test_utils;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 struct RepeatCase {
@@ -98,7 +98,7 @@ constexpr RepeatCase k_repeat_cases[] = {
 TEST("EngravingRepeatTests/RepeatCases") {
     const loia::String dir("repeat_data/");
     for (const RepeatCase &c : k_repeat_cases) {
-        DeletePtr<MasterScore> score(ScoreRW::read_score(dir + muse::text_ops::from_utf8(c.file)));
+        DeletePtr<MasterScore> score(ScoreRW::read_score(dir + engrave::base::text_ops::from_utf8(c.file)));
         REQUIRE(score, "{}", c.file);
         score->set_expand_repeats(true);
 
@@ -106,7 +106,7 @@ TEST("EngravingRepeatTests/RepeatCases") {
         for (const RepeatSegment *rs : score->repeat_list()) {
             const int end_tick = rs->end_tick();
             for (const Measure *m = score->tick2measure(Fraction::from_ticks(rs->tick)); m; m = m->next_measure()) {
-                measures.push_back(muse::text_ops::number(m->measure_number() + 1));
+                measures.push_back(engrave::base::text_ops::number(m->measure_number() + 1));
                 if (m->end_tick().ticks() >= end_tick) {
                     break;
                 }
@@ -114,7 +114,7 @@ TEST("EngravingRepeatTests/RepeatCases") {
         }
 
         loia::String expected(c.expected);
-        muse::text_ops::remove_all(expected, " ");
-        CHECK(muse::text_ops::join(measures.span(), ";") == expected, "{}", c.file);
+        engrave::base::text_ops::remove_all(expected, " ");
+        CHECK(engrave::base::text_ops::join(measures.span(), ";") == expected, "{}", c.file);
     }
 }

@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void EditChord::add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
     if (notes.empty()) {
@@ -205,13 +205,13 @@ void EditChord::clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, c
     }
 }
 
-void mu::engraving::apply_change_span_arpeggio(Chord *chord, Arpeggio *span_arpeggio) {
+void engrave::score::apply_change_span_arpeggio(Chord *chord, Arpeggio *span_arpeggio) {
     note_change(chord);
 
     chord->set_span_arpeggio(span_arpeggio);
 }
 
-void mu::engraving::apply_add_note_parenthesis_info(Chord *chord, NoteParenthesisInfo note_paren_info) {
+void engrave::score::apply_add_note_parenthesis_info(Chord *chord, NoteParenthesisInfo note_paren_info) {
     note_change(chord);
 
     chord->add_note_parenthesis_info(loia::move(note_paren_info));
@@ -219,7 +219,7 @@ void mu::engraving::apply_add_note_parenthesis_info(Chord *chord, NoteParenthesi
     chord->trigger_layout();
 }
 
-void mu::engraving::apply_remove_note_parenthesis_info(Chord *chord, const NoteParenthesisInfo *note_paren_info) {
+void engrave::score::apply_remove_note_parenthesis_info(Chord *chord, const NoteParenthesisInfo *note_paren_info) {
     note_change(chord);
 
     chord->remove_note_parenthesis_info(note_paren_info);
@@ -227,7 +227,7 @@ void mu::engraving::apply_remove_note_parenthesis_info(Chord *chord, const NoteP
     chord->trigger_layout();
 }
 
-void mu::engraving::apply_remove_single_note_parentheses(Chord *chord, Note *note, const NoteParenthesisInfo *group) {
+void engrave::score::apply_remove_single_note_parentheses(Chord *chord, Note *note, const NoteParenthesisInfo *group) {
     note_change(chord);
 
     chord->remove_note_from_parenthesis_info(note, group);

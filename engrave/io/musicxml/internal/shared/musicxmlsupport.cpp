@@ -37,10 +37,10 @@ import engrave.engraving.dom;
  MusicXML support.
  */
 
-using namespace muse;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::score;
 
-namespace mu::iex::musicxml {
+namespace engrave::io::musicxml {
 
 loia::String strip_formatting_tags(const loia::String &text) {
     const auto view = text.view();
@@ -53,7 +53,7 @@ loia::String strip_formatting_tags(const loia::String &text) {
             break;
         }
         if (view[*end] == '>') {
-            result += muse::text_ops::mid(text, copied, *opening - copied);
+            result += engrave::base::text_ops::mid(text, copied, *opening - copied);
             copied = *end + 1;
         }
         opening = view.find('<', *end + 1);
@@ -61,7 +61,7 @@ loia::String strip_formatting_tags(const loia::String &text) {
     if (copied == 0) {
         return text;
     }
-    result += muse::text_ops::mid(text, copied);
+    result += engrave::base::text_ops::mid(text, copied);
     return result;
 }
 
@@ -70,20 +70,21 @@ loia::String strip_formatting_tags(const loia::String &text) {
 //---------------------------------------------------------
 
 loia::String error_string_with_location(loia::i64 byte_offset, const loia::String &error) {
-    return muse::text_ops::arg("byte offset %1:", byte_offset) + " " + error;
+    return engrave::base::text_ops::arg("byte offset %1:", byte_offset) + " " + error;
 }
 
 //---------------------------------------------------------
 //   checkAtEndElement
 //---------------------------------------------------------
 
-loia::String check_at_end_element(const muse::XmlStreamReader &e, const loia::String &exp_name) {
+loia::String check_at_end_element(const engrave::base::XmlStreamReader &e, const loia::String &exp_name) {
     if (e.is_end_element() && e.name() == exp_name.view()) {
         return loia::String();
     }
 
-    loia::String res = muse::text_ops::arg("expected token type and name ‘EndElement %1’, actual ‘%2 %3’", exp_name,
-                                           muse::text_ops::from_ascii(e.token_string()), muse::text_ops::from_ascii(e.name()));
+    loia::String res =
+        engrave::base::text_ops::arg("expected token type and name ‘EndElement %1’, actual ‘%2 %3’", exp_name,
+                                     engrave::base::text_ops::from_ascii(e.token_string()), engrave::base::text_ops::from_ascii(e.name()));
     return res;
 }
 
@@ -103,9 +104,9 @@ loia::String check_at_end_element(const muse::XmlStreamReader &e, const loia::St
 int MusicXmlSupport::string_to_int(const loia::String &s, bool *ok) {
     loia::StrView str = s.view();
     if (str.ends_with(".0")) {
-        str = muse::text_ops::left(str, str.size() - 2);
+        str = engrave::base::text_ops::left(str, str.size() - 2);
     }
-    return muse::text_ops::to_int(str, ok);
+    return engrave::base::text_ops::to_int(str, ok);
 }
 
 //---------------------------------------------------------
@@ -241,7 +242,9 @@ loia::String acc_sym_id2_music_xml_string(const SymId id) {
 //   accSymId2SmuflMusicXmlString
 //---------------------------------------------------------
 
-loia::String acc_sym_id2_smufl_music_xml_string(const SymId id) { return muse::text_ops::from_ascii(SymNames::name_for_sym_id(id)); }
+loia::String acc_sym_id2_smufl_music_xml_string(const SymId id) {
+    return engrave::base::text_ops::from_ascii(SymNames::name_for_sym_id(id));
+}
 
 //---------------------------------------------------------
 //   musicXmlString2accSymId
@@ -434,7 +437,7 @@ static const loia::FlatMap<loia::String, AccidentalType> smufl_accidental_types 
 //---------------------------------------------------------
 
 loia::String accidental_type2_smufl_music_xml_string(const AccidentalType type) {
-    return muse::key(::mu::iex::musicxml::smufl_accidental_types, type);
+    return engrave::base::key(::engrave::io::musicxml::smufl_accidental_types, type);
 }
 
 //---------------------------------------------------------
@@ -506,8 +509,8 @@ AccidentalType music_xml_string2accidental_type(const loia::String mxml_name, co
     auto it = map.find(mxml_name);
     if (it != map.end()) {
         return it->second;
-    } else if (mxml_name == "other" && muse::contains(::mu::iex::musicxml::smufl_accidental_types, smufl)) {
-        return ::mu::iex::musicxml::smufl_accidental_types.at(smufl);
+    } else if (mxml_name == "other" && engrave::base::contains(::engrave::io::musicxml::smufl_accidental_types, smufl)) {
+        return ::engrave::io::musicxml::smufl_accidental_types.at(smufl);
     } else {
         LOGD("musicXmlString2accidentalType: unknown accidental '%s'", mxml_name.c_str());
     }
@@ -552,20 +555,20 @@ loia::String music_xml_accidental_text_to_char(const loia::String mxml_name) {
  */
 
 AccidentalType microtonal_guess(double val) {
-    if (muse::real_is_equal(val, -1.5)) {
+    if (engrave::base::real_is_equal(val, -1.5)) {
         return AccidentalType::MIRRORED_FLAT2;
-    } else if (muse::real_is_equal(val, -0.5)) {
+    } else if (engrave::base::real_is_equal(val, -0.5)) {
         return AccidentalType::MIRRORED_FLAT;
-    } else if (muse::real_is_equal(val, 0.5)) {
+    } else if (engrave::base::real_is_equal(val, 0.5)) {
         return AccidentalType::SHARP_SLASH;
-    } else if (muse::real_is_equal(val, 1.5)) {
+    } else if (engrave::base::real_is_equal(val, 1.5)) {
         return AccidentalType::SHARP_SLASH4;
     }
 
     for (int i = 1; i < static_cast<int>(AccidentalType::END); ++i) {
         AccidentalType type = static_cast<AccidentalType>(i);
         double alt_val = static_cast<int>(Accidental::subtype2value(type)) + Accidental::subtype2cent_offset(type) / 100.0;
-        if (muse::real_is_equal(val, alt_val)) {
+        if (engrave::base::real_is_equal(val, alt_val)) {
             return type;
         }
     }
@@ -581,7 +584,7 @@ AccidentalType microtonal_guess(double val) {
 
 bool is_laissez_vibrer(const SymId id) { return id == SymId::ARTIC_LAISSEZ_VIBRER_ABOVE || id == SymId::ARTIC_LAISSEZ_VIBRER_BELOW; }
 
-loia::String harmony_xml_kind(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_kind(const engrave::score::HarmonyInfo *h) {
     if (!h) {
         return loia::String();
     }
@@ -589,7 +592,7 @@ loia::String harmony_xml_kind(const engraving::HarmonyInfo *h) {
     return cd ? cd->xml_kind : loia::String();
 }
 
-loia::String harmony_xml_text(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_text(const engrave::score::HarmonyInfo *h) {
     if (!h) {
         return loia::String();
     }
@@ -597,7 +600,7 @@ loia::String harmony_xml_text(const engraving::HarmonyInfo *h) {
     return cd ? cd->xml_text : loia::String();
 }
 
-loia::String harmony_xml_symbols(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_symbols(const engrave::score::HarmonyInfo *h) {
     if (!h) {
         return loia::String();
     }
@@ -605,7 +608,7 @@ loia::String harmony_xml_symbols(const engraving::HarmonyInfo *h) {
     return cd ? cd->xml_symbols : loia::String();
 }
 
-loia::String harmony_xml_parens(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_parens(const engrave::score::HarmonyInfo *h) {
     if (!h) {
         return loia::String();
     }
@@ -613,7 +616,7 @@ loia::String harmony_xml_parens(const engraving::HarmonyInfo *h) {
     return cd ? cd->xml_parens : loia::String();
 }
 
-loia::Vec<loia::String> harmony_xml_degrees(const engraving::HarmonyInfo *h) {
+loia::Vec<loia::String> harmony_xml_degrees(const engrave::score::HarmonyInfo *h) {
     if (!h) {
         return loia::Vec<loia::String>();
     }
@@ -621,9 +624,9 @@ loia::Vec<loia::String> harmony_xml_degrees(const engraving::HarmonyInfo *h) {
     return cd ? cd->xml_degrees : loia::Vec<loia::String>();
 }
 
-const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const loia::String &kind,
+const ChordDescription *harmony_from_xml(engrave::score::HarmonyInfo *info, engrave::score::Score *score, const loia::String &kind,
                                          const loia::String &kind_text, const loia::String &symbols, const loia::String &parens,
-                                         const loia::Vec<engraving::HDegree> &dl) {
+                                         const loia::Vec<engrave::score::HDegree> &dl) {
     if (!info) {
         return nullptr;
     }
@@ -634,7 +637,7 @@ const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving
     return cd;
 }
 
-loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h, engraving::Key key) {
+loia::String harmony_xml_function(const engrave::score::HarmonyInfo *info, const engrave::score::Harmony *h, engrave::score::Key key) {
     if (!info || !tpc_is_valid(info->root_tpc())) {
         return loia::String();
     }
@@ -645,7 +648,7 @@ loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engr
     return tpc2_function(info->root_tpc(), key);
 }
 
-loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h) {
+loia::String harmony_xml_function(const engrave::score::HarmonyInfo *info, const engrave::score::Harmony *h) {
     if (!info || !tpc_is_valid(info->root_tpc())) {
         return loia::String();
     }
@@ -654,7 +657,7 @@ loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engr
     return tpc2_function(info->root_tpc(), key);
 }
 
-void set_harmony_root_tpc_from_function(HarmonyInfo *info, const Harmony *h, const loia::String &s, engraving::Key key) {
+void set_harmony_root_tpc_from_function(HarmonyInfo *info, const Harmony *h, const loia::String &s, engrave::score::Key key) {
     if (!info) {
         return;
     }
@@ -664,4 +667,4 @@ void set_harmony_root_tpc_from_function(HarmonyInfo *info, const Harmony *h, con
     }
     info->set_root_tpc(function2_tpc(s, key));
 }
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

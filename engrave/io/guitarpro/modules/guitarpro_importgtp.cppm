@@ -33,7 +33,7 @@ import :gtp_model;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 inline constexpr int gp_max_lyric_lines = 5;
 export inline constexpr int gp_max_track_number = 32;
 inline constexpr int gp_max_string_number = 7;
@@ -42,7 +42,7 @@ inline constexpr int gp_invalid_keysig = 127;
 inline constexpr int gp_volta_binary = 1;
 inline constexpr int gp_volta_flags = 2;
 
-export mu::engraving::Err import_gtp(mu::engraving::MasterScore *score, muse::io::IODevice *io, bool experimental);
+export engrave::score::Err import_gtp(engrave::score::MasterScore *score, engrave::base::io::IODevice *io, bool experimental);
 
 struct GpTrack {
     int patch;
@@ -73,7 +73,7 @@ struct GPFermata {
 
 struct GPLyrics {
     loia::Vec<loia::String> lyrics;
-    loia::Vec<mu::engraving::Segment *> segments;
+    loia::Vec<engrave::score::Segment *> segments;
     loia::Vec<loia::usize> lyric_pos;
     loia::usize from_beat = 0;
     loia::usize beat_counter_value = 0;
@@ -81,12 +81,12 @@ struct GPLyrics {
 };
 
 struct GpBar {
-    mu::engraving::Fraction timesig = mu::engraving::Fraction(4, 4);
+    engrave::score::Fraction timesig = engrave::score::Fraction(4, 4);
     bool free_time = false;
-    int keysig = ::mu::iex::guitarpro::gp_invalid_keysig;
+    int keysig = ::engrave::io::guitarpro::gp_invalid_keysig;
     loia::String marker;
-    mu::engraving::BarLineType bar_line = mu::engraving::BarLineType::NORMAL;
-    mu::engraving::Repeat repeat_flags = mu::engraving::Repeat::NONE;
+    engrave::score::BarLineType bar_line = engrave::score::BarLineType::NORMAL;
+    engrave::score::Repeat repeat_flags = engrave::score::Repeat::NONE;
     int repeats = 2;
     GPVolta volta;
     loia::String direction;
@@ -100,17 +100,17 @@ struct GpBar {
 //---------------------------------------------------------
 
 struct GuitarPro {
-    mu::engraving::EngravingConfiguration *engraving_configuration() const;
+    engrave::score::EngravingConfiguration *engraving_configuration() const;
 
 protected:
 
-    using staff_idx_t = mu::engraving::staff_idx_t;
-    using track_idx_t = mu::engraving::track_idx_t;
-    using Fraction = mu::engraving::Fraction;
-    using Measure = mu::engraving::Measure;
-    using ChordRest = mu::engraving::ChordRest;
-    using Chord = mu::engraving::Chord;
-    using Note = mu::engraving::Note;
+    using staff_idx_t = engrave::score::staff_idx_t;
+    using track_idx_t = engrave::score::track_idx_t;
+    using Fraction = engrave::score::Fraction;
+    using Measure = engrave::score::Measure;
+    using ChordRest = engrave::score::ChordRest;
+    using Chord = engrave::score::Chord;
+    using Note = engrave::score::Note;
 
     enum class TabImportOption { STANDARD = 1, TAB = 2, BOTH = 3 };
 
@@ -213,14 +213,14 @@ protected:
     int version = 0;
     int key = 0;
 
-    mu::engraving::Segment *last_segment = nullptr;
+    engrave::score::Segment *last_segment = nullptr;
     Measure *last_measure = nullptr;
     int last_tempo = -1;
 
-    loia::Vec<mu::engraving::Ottava *> ottava;   /// will be removed
-    mu::engraving::Hairpin **hairpins = nullptr; /// will be removed
-    mu::engraving::MasterScore *score = nullptr;
-    muse::io::IODevice *f = nullptr;
+    loia::Vec<engrave::score::Ottava *> ottava;   /// will be removed
+    engrave::score::Hairpin **hairpins = nullptr; /// will be removed
+    engrave::score::MasterScore *score = nullptr;
+    engrave::base::io::IODevice *f = nullptr;
     int cur_pos = 0;
     int previous_tempo = -1;
     loia::Vec<int> previous_dynamic_by_track;
@@ -232,7 +232,7 @@ protected:
     GPLyrics gp_lyrics;
     int slide = 0;
     int volta_sequence = 0;
-    loia::Vec<mu::engraving::Slur *> slurs;
+    loia::Vec<engrave::score::Slur *> slurs;
     loia::Optional<loia::String> read_error_;
 
     void set_read_error(loia::StrView msg);
@@ -248,21 +248,21 @@ protected:
     loia::String read_delphi_string();
     void read_volta(GPVolta *, Measure *);
     void read_bend(Note *);
-    loia::Vec<mu::engraving::PitchValue> read_bend_data_from_file();
-    void create_bend(Note *note, loia::Vec<mu::engraving::PitchValue> &bend_data);
+    loia::Vec<engrave::score::PitchValue> read_bend_data_from_file();
+    void create_bend(Note *note, loia::Vec<engrave::score::PitchValue> &bend_data);
     virtual bool read_mix_change(Measure *measure);
-    virtual int read_beat_effects(int track, mu::engraving::Segment *) = 0;
+    virtual int read_beat_effects(int track, engrave::score::Segment *) = 0;
     void read_lyrics();
     void read_channels();
-    void set_tuplet(mu::engraving::Tuplet *tuplet, int tuple);
-    void setup_tuplet_style(mu::engraving::Tuplet *tuplet);
+    void set_tuplet(engrave::score::Tuplet *tuplet, int tuple);
+    void setup_tuplet_style(engrave::score::Tuplet *tuplet);
     Fraction len2fraction(int len);
     void add_dynamic(Note *, int d);
     void create_measures();
-    void apply_beat_effects(mu::engraving::Chord *, int input_beat_effects, bool &has_vibrato_left_hand, bool &has_vibrato_w_trem_bar);
-    void read_tremolo_bar(int track, mu::engraving::Segment *);
-    void read_chord(mu::engraving::Segment *seg, int track, int num_strings, loia::String name, bool gp_header);
-    void rests_for_empty_beats(mu::engraving::Segment *seg, Measure *measure, ChordRest *cr, Fraction &l, int track, const Fraction &tick);
+    void apply_beat_effects(engrave::score::Chord *, int input_beat_effects, bool &has_vibrato_left_hand, bool &has_vibrato_w_trem_bar);
+    void read_tremolo_bar(int track, engrave::score::Segment *);
+    void read_chord(engrave::score::Segment *seg, int track, int num_strings, loia::String name, bool gp_header);
+    void rests_for_empty_beats(engrave::score::Segment *seg, Measure *measure, ChordRest *cr, Fraction &l, int track, const Fraction &tick);
     void create_slur(bool has_slur, staff_idx_t staff_idx, ChordRest *cr);
     void create_slide(int slide, ChordRest *cr, int staff_idx, Note *note = nullptr);
     /// GP4 and GP5 store a shift or legato slide on its start note only. It ends on the note on
@@ -270,7 +270,7 @@ protected:
     /// barlines in between do not stop it.
     static Note *slide_end_note(const Note &start, loia::usize max_chords);
     void add_text_to_note(loia::String text, Note *note);
-    void add_text_articulation(Note *note, mu::engraving::ArticulationTextType type);
+    void add_text_articulation(Note *note, engrave::score::ArticulationTextType type);
     void add_palm_mute(ChordRest *cr, bool has_palm_mute);
     void add_let_ring(ChordRest *cr, bool has_palm_mute);
     void add_trill(ChordRest *cr, bool has_trill);
@@ -296,7 +296,7 @@ public:
     void set_tempo(int n, Measure *measure);
     loia::String title, subtitle, artist, album, composer, poet;
     loia::Vec<loia::String> comments;
-    loia::Array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
+    loia::Array<GpTrack, ::engrave::io::guitarpro::gp_max_track_number * 2> channel_defaults;
     loia::usize staves = 0;
     loia::usize measures = 0;
     loia::Vec<GpBar> bars;
@@ -305,17 +305,17 @@ public:
 
     enum class GuitarProError : char { GP_NO_ERROR, GP_UNKNOWN_FORMAT, GP_EOF, GP_BAD_NUMBER_OF_STRINGS };
 
-    GuitarPro(mu::engraving::MasterScore *, int v);
+    GuitarPro(engrave::score::MasterScore *, int v);
 
     virtual inline ~GuitarPro() {}
 
-    virtual bool read(muse::io::IODevice *) = 0;
+    virtual bool read(engrave::base::io::IODevice *) = 0;
 
     inline bool has_read_error() const { return read_error_.has_value(); }
 
     inline const loia::Optional<loia::String> &read_error() const { return read_error_; }
 
-    inline loia::String error(GuitarProError n) const { return muse::text_ops::from_utf8(errmsg[int(n)]); }
+    inline loia::String error(GuitarProError n) const { return engrave::base::text_ops::from_utf8(errmsg[int(n)]); }
 };
 
 //---------------------------------------------------------
@@ -324,13 +324,13 @@ public:
 
 struct GuitarPro1 : GuitarPro {
 protected:
-    ReadNoteResult read_note(int string, mu::engraving::Note *note);
-    int read_beat_effects(int track, mu::engraving::Segment *) override;
+    ReadNoteResult read_note(int string, engrave::score::Note *note);
+    int read_beat_effects(int track, engrave::score::Segment *) override;
 
 public:
-    inline GuitarPro1(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro1(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
 };
 
 //---------------------------------------------------------
@@ -338,9 +338,9 @@ public:
 //---------------------------------------------------------
 
 struct GuitarPro2 : GuitarPro1 {
-    inline GuitarPro2(mu::engraving::MasterScore *s, int v) : GuitarPro1(s, v) {}
+    inline GuitarPro2(engrave::score::MasterScore *s, int v) : GuitarPro1(s, v) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
 };
 
 //---------------------------------------------------------
@@ -349,12 +349,12 @@ struct GuitarPro2 : GuitarPro1 {
 
 export struct GuitarPro3 : GuitarPro1 {
 private:
-    int read_beat_effects(int track, mu::engraving::Segment *segment) override;
+    int read_beat_effects(int track, engrave::score::Segment *segment) override;
 
 public:
-    inline GuitarPro3(mu::engraving::MasterScore *s, int v) : GuitarPro1(s, v) {}
+    inline GuitarPro3(engrave::score::MasterScore *s, int v) : GuitarPro1(s, v) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
 };
 
 //---------------------------------------------------------
@@ -367,14 +367,14 @@ private:
     loia::Vec<int> tuple_kind;
     void read_info();
     ReadNoteResult read_note(int string, int staff_idx, Note *note);
-    int read_beat_effects(int track, mu::engraving::Segment *segment) override;
-    bool read_mix_change(mu::engraving::Measure *measure) override;
+    int read_beat_effects(int track, engrave::score::Segment *segment) override;
+    bool read_mix_change(engrave::score::Measure *measure) override;
     int convert_g_p4_slide_num(int slide);
 
 public:
-    inline GuitarPro4(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro4(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
 };
 
 //---------------------------------------------------------
@@ -385,29 +385,29 @@ struct GuitarPro5 : GuitarPro {
 private:
     loia::HashMap<loia::Pair<int, int>, bool> dead_end;
     int beat_counter_value{0};
-    loia::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_; // for adding tremolo for tied notes
-    loia::HashMap<Note *, Note *> harmonic_notes_;                                         // for adding ties for harmonic notes
+    loia::HashMap<engrave::score::Chord *, engrave::score::TremoloType> tremolos_in_chords_; // for adding tremolo for tied notes
+    loia::HashMap<Note *, Note *> harmonic_notes_;                                           // for adding ties for harmonic notes
     bool current_beat_has_rasgueado_ = false;
     loia::HashSet<ChordRest *> let_ring_for_chords_; // fixing gp5 bug with no storing let ring for tied notes
     loia::Vec<loia::Pair<Note *, Note *>> glissando_note_pairs_;
 
     void read_info();
     void read_page_setup();
-    int read_beat_effects(int track, mu::engraving::Segment *segment) override;
+    int read_beat_effects(int track, engrave::score::Segment *segment) override;
     ReadNoteResult read_note(int string, Note *note);
     bool read_mix_change(Measure *measure) override;
-    void read_measure(Measure *measure, int staff_idx, mu::engraving::Tuplet *[], bool mix_change);
+    void read_measure(Measure *measure, int staff_idx, engrave::score::Tuplet *[], bool mix_change);
     bool read_tracks();
     void read_measures(int starting_tempo);
-    Fraction read_beat(const Fraction &tick, int voice, Measure *measure, int staff_idx, mu::engraving::Tuplet **tuplets, bool mix_change);
+    Fraction read_beat(const Fraction &tick, int voice, Measure *measure, int staff_idx, engrave::score::Tuplet **tuplets, bool mix_change);
     ReadNoteResult read_note_effects(Note *);
     float natural_harmonic_from_fret(int fret);
     void add_glissandos();
 
 public:
-    inline GuitarPro5(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro5(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
 };
 
 //---------------------------------------------------------
@@ -438,7 +438,7 @@ private:
     void read_drum_note(Note *note, int element, int variation);
     void make_tie(Note *note);
 
-    inline int read_beat_effects(int /*track*/, mu::engraving::Segment *) override { return 0; }
+    inline int read_beat_effects(int /*track*/, engrave::score::Segment *) override { return 0; }
 
     loia::HashMap<loia::Pair<int, int>, Note *> slide_map;
 
@@ -450,11 +450,11 @@ protected:
     virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
 
 public:
-    inline GuitarPro6(mu::engraving::MasterScore *s) : GuitarPro(s, 6) {}
+    inline GuitarPro6(engrave::score::MasterScore *s) : GuitarPro(s, 6) {}
 
-    inline GuitarPro6(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro6(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
 };
 
 struct GuitarPro7 : GuitarPro6 {
@@ -462,9 +462,9 @@ private:
     virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
 
 public:
-    inline GuitarPro7(mu::engraving::MasterScore *s) : GuitarPro6(s, 7) {}
+    inline GuitarPro7(engrave::score::MasterScore *s) : GuitarPro6(s, 7) {}
 
-    bool read(muse::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *) override;
     GPProperties read_properties(loia::Vec<loia::u8> *data);
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

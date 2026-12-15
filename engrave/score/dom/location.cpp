@@ -44,10 +44,9 @@ import :chord_note;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static constexpr Location abs_defaults = Location::absolute();
 
 //---------------------------------------------------------
@@ -55,10 +54,10 @@ static constexpr Location abs_defaults = Location::absolute();
 //---------------------------------------------------------
 
 int Location::track() const {
-    if ((staff_ == ::mu::engraving::abs_defaults.staff_) || (voice_ == ::mu::engraving::abs_defaults.voice_)) {
+    if ((staff_ == ::engrave::score::abs_defaults.staff_) || (voice_ == ::engrave::score::abs_defaults.voice_)) {
         return loia::min_value<int>();
     }
-    return static_cast<int>(::mu::engraving::voices) * staff_ + voice_;
+    return static_cast<int>(::engrave::score::voices) * staff_ + voice_;
 }
 
 //---------------------------------------------------------
@@ -66,8 +65,8 @@ int Location::track() const {
 //---------------------------------------------------------
 
 void Location::set_track(int track) {
-    staff_ = track / ::mu::engraving::voices;
-    voice_ = track % ::mu::engraving::voices;
+    staff_ = track / ::engrave::score::voices;
+    voice_ = track % ::engrave::score::voices;
 }
 
 //---------------------------------------------------------
@@ -116,13 +115,13 @@ void Location::fill_position_for_element(const EngravingItem *e, bool absfrac) {
         LOGW("Location::fillPositionForElement: element is nullptr");
         return;
     }
-    if (track() == ::mu::engraving::abs_defaults.track()) {
+    if (track() == ::engrave::score::abs_defaults.track()) {
         set_track(track(e));
     }
-    if (frac() == ::mu::engraving::abs_defaults.frac()) {
+    if (frac() == ::engrave::score::abs_defaults.frac()) {
         set_frac(absfrac ? e->tick() : e->rtick());
     }
-    if (measure() == ::mu::engraving::abs_defaults.measure()) {
+    if (measure() == ::engrave::score::abs_defaults.measure()) {
         set_measure(absfrac ? 0 : measure(e));
     }
 }
@@ -207,7 +206,7 @@ int Location::grace_index(const EngravingItem *e) {
             return static_cast<int>(ch->grace_index());
         }
     }
-    return ::mu::engraving::abs_defaults.grace_index();
+    return ::engrave::score::abs_defaults.grace_index();
 }
 
 //---------------------------------------------------------
@@ -229,7 +228,7 @@ int Location::note(const EngravingItem *e) {
         }
         return static_cast<int>(note_idx);
     }
-    return ::mu::engraving::abs_defaults.note();
+    return ::engrave::score::abs_defaults.note();
 }
 
 //---------------------------------------------------------
@@ -242,9 +241,9 @@ PropertyValue Location::get_location_property(Pid pid, const EngravingItem *star
     }
     switch (pid) {
         case Pid::LOCATION_STAVES:
-            return (track(start) / static_cast<int>(::mu::engraving::voices)) - (track(end) / static_cast<int>(::mu::engraving::voices));
+            return (track(start) / static_cast<int>(::engrave::score::voices)) - (track(end) / static_cast<int>(::engrave::score::voices));
         case Pid::LOCATION_VOICES:
-            return (track(start) % static_cast<int>(::mu::engraving::voices)) - (track(end) % static_cast<int>(::mu::engraving::voices));
+            return (track(start) % static_cast<int>(::engrave::score::voices)) - (track(end) % static_cast<int>(::engrave::score::voices));
         case Pid::LOCATION_MEASURES: return measure(end) - measure(start);
         case Pid::LOCATION_FRACTIONS: return end->rtick() - start->rtick();
         case Pid::LOCATION_GRACE: return grace_index(start) - grace_index(end);
@@ -262,4 +261,4 @@ bool Location::operator==(const Location &pi2) const {
     return (pi1.frac_ == pi2.frac_) && (pi1.measure_ == pi2.measure_) && (pi1.voice_ == pi2.voice_) && (pi1.staff_ == pi2.staff_) &&
            (pi1.grace_index_ == pi2.grace_index_) && (pi1.note_ == pi2.note_);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

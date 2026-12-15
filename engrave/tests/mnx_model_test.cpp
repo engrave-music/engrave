@@ -10,7 +10,7 @@ import engrave.fs;
 import engrave.mnx.model;
 import engrave.test_source;
 
-namespace model = mu::iex::mnxio::model;
+namespace model = engrave::io::mnx::model;
 
 namespace {
 

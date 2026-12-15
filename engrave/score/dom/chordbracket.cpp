@@ -17,13 +17,13 @@ import :item_bases;
 import :measure;
 import :chord_note;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle chord_bracket_style = ElementStyle::of(StyledProperty{Sid::CHORD_BRACKET_HOOK_LEN, Pid::BRACKET_HOOK_LEN});
 
 ChordBracket::ChordBracket(DummyParentOr<Chord> parent) : Arpeggio(parent, ElementType::CHORD_BRACKET) {
     set_arpeggio_type(ArpeggioType::BRACKET);
 
-    init_element_style(&::mu::engraving::chord_bracket_style);
+    init_element_style(&::engrave::score::chord_bracket_style);
 }
 
 ChordBracket::ChordBracket(const ChordBracket &cb)
@@ -79,4 +79,4 @@ void ChordBracket::reset_impl() {
 
     Arpeggio::reset_impl();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

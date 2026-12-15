@@ -24,9 +24,9 @@ import :score;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-using namespace muse::draw;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 CharFormat ValueTextData::base_format() const {
     CharFormat fmt;
     fmt.set_style(font_style);
@@ -40,11 +40,11 @@ double ValueTextData::resolved_spatium(const EngravingItem *ctx_owner) const {
     if (!ctx_owner) {
         return 1.0;
     }
-    if (ctx_owner->system_flag() || (track == muse::nidx && element_type == ElementType::GUITAR_BEND_TEXT)) {
+    if (ctx_owner->system_flag() || (track == engrave::base::nidx && element_type == ElementType::GUITAR_BEND_TEXT)) {
         return ctx_owner->style().spatium();
     }
     const Score *sc = ctx_owner->score();
-    if (sc && track != muse::nidx) {
+    if (sc && track != engrave::base::nidx) {
         if (const Staff *st = sc->staff(track2staff(track))) {
             return st->spatium(ctx_owner->tick());
         }
@@ -83,4 +83,4 @@ Font ValueTextData::base_font(const EngravingItem *ctx_owner) const {
     }
     return f;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

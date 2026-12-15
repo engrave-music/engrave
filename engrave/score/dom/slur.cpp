@@ -29,11 +29,10 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
-using namespace muse::draw;
+using namespace engrave::score;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 Slur::Slur(const Slur &s) : Slur(ElementType::SLUR, s) {}
 
 Slur::Slur(ElementType type, const Slur &s) : SlurTie(type, s) {
@@ -227,4 +226,4 @@ bool Slur::set_property_impl(Pid property_id, const PropertyValue &v) {
     trigger_layout();
     return true;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

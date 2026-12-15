@@ -31,7 +31,7 @@ import :meter_quant;
 import loia;
 import engrave.engraving.dom;
 
-namespace mu::iex::midi { namespace MidiTuplet {
+namespace engrave::io::midi { namespace MidiTuplet {
 bool is_more_tuplet_voices_allowed(int voices_in_use, int available_voices) {
     return !(voices_in_use >= available_voices || voices_in_use >= tuplet_voice_limit());
 }
@@ -388,7 +388,7 @@ bool validate_selected_tuplets(Iter begin_it, Iter end_it, const loia::Vec<Tuple
             bool is_first_chord = (tuplet.first_chord_index == 0 && it == tuplet.chords.begin());
             const auto fit = used_chords.find(it->second);
             if (fit == used_chords.end()) {
-                used_chords.emplace(it->second, is_first_chord ? 1 : engraving::voices);
+                used_chords.emplace(it->second, is_first_chord ? 1 : engrave::score::voices);
             } else {
                 if (!is_first_chord) {
                     return false;
@@ -664,4 +664,4 @@ void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord
 
     loia::swap(tuplets, new_tuplets);
 }
-}} // namespace mu::iex::midi::MidiTuplet
+}} // namespace engrave::io::midi::MidiTuplet

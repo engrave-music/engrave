@@ -5,7 +5,7 @@ import engrave.mnx.model.codecs;
 import loia;
 import loia.reflect;
 
-namespace mu::iex::mnxio::model {
+namespace engrave::io::mnx::model {
 
 loia::Expected<Root, ReadError> read_document(loia::StrView text) {
     loia::usize skipped = 0;
@@ -40,4 +40,4 @@ loia::Expected<ValidatedMnxIndex, LoadError> load_document(loia::StrView text, c
     return loia::move(*validated);
 }
 
-} // namespace mu::iex::mnxio::model
+} // namespace engrave::io::mnx::model

@@ -47,10 +47,9 @@ import :page_layout;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   BSymbol
 //---------------------------------------------------------
@@ -118,7 +117,7 @@ void BSymbol::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
 void BSymbol::remove_impl(EngravingItem *e) {
     if (e->is_symbol() || e->is_image()) {
-        if (!e->dom_id().is_null() && muse::remove(leafs_, EngravingObject::dom_handle(e))) {
+        if (!e->dom_id().is_null() && engrave::base::remove(leafs_, EngravingObject::dom_handle(e))) {
             source_child_removed(*this, e);
             e->removed();
         } else {
@@ -171,4 +170,4 @@ PointF BSymbol::canvas_pos_impl() const {
         return EngravingItem::canvas_pos_impl();
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

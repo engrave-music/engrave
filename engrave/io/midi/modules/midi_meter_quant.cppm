@@ -11,7 +11,7 @@ import :timeline;
 import :chord;
 import :tuplet;
 
-namespace mu::iex::midi {
+namespace engrave::io::midi {
 namespace MidiOperations {
 // All enums below keep 0-based default indexes matching the UI/operations model.
 enum class QuantValue { Q_4 = 0, Q_8, Q_16, Q_32, Q_64, Q_128, Q_256, Q_512, Q_1024, Q_INVALID = -1 };
@@ -75,7 +75,7 @@ bool is_simple_note_duration(const ReducedFraction &duration); // quarter, half,
 loia::Vec<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &bar_fraction);
 
 // duration and all tuplets should belong to the same voice; nested tuplets are not allowed
-loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>>
+loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>>
 to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
                  const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
                  bool print_rest_remains = true);
@@ -133,7 +133,7 @@ ReducedFraction quant_for_len(const ReducedFraction &note_len, const ReducedFrac
 ReducedFraction quantize_to_large(const ReducedFraction &time, const ReducedFraction &quant);
 
 void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                     const engraving::TimeSigMap *sigmap, const ReducedFraction &basic_quant);
+                     const engrave::score::TimeSigMap *sigmap, const ReducedFraction &basic_quant);
 } // namespace Quantize
 
 namespace MidiCharset {
@@ -146,10 +146,10 @@ loia::String from_uchar(const unsigned char *text);
 } // namespace MidiCharset
 
 namespace MidiBar {
-ReducedFraction find_bar_start(const ReducedFraction &time, const engraving::TimeSigMap *sigmap);
+ReducedFraction find_bar_start(const ReducedFraction &time, const engrave::score::TimeSigMap *sigmap);
 } // namespace MidiBar
 
 namespace MidiDuration {
-double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> &durations);
+double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> &durations);
 } // namespace MidiDuration
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

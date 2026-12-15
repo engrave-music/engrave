@@ -8,7 +8,7 @@ import engrave.test_json;
 
 // Test-only score inspection, JSON metadata/position builders, semantic dump,
 // and excerpt generation/listing helpers.
-export namespace music {
+export namespace engrave::runtime {
 
 struct ExcerptInfo {
     int id = 0;
@@ -21,12 +21,12 @@ struct ExcerptInfo {
 // Returns true only when excerpts were added. Existing excerpts, including
 // excerpts loaded from a file, are left untouched, so repeated calls are
 // idempotent. Returns INVALID_ARGUMENT when score is null.
-engrave::Result<bool> generate_score_excerpts(mu::engraving::MasterScore *score);
+engrave::Result<bool> generate_score_excerpts(engrave::score::MasterScore *score);
 
 // Lists excerpts in MasterScore::excerpts() order. "pages" is the excerpt
 // score's current layout page count (0 when that score has no layout). This
 // never generates excerpts. Returns INVALID_ARGUMENT when score is null.
-engrave::Result<loia::Vec<ExcerptInfo>> list_score_excerpts(mu::engraving::MasterScore *score);
+engrave::Result<loia::Vec<ExcerptInfo>> list_score_excerpts(engrave::score::MasterScore *score);
 
 // One audio/instrument track descriptor supplied by the caller. IDs must name
 // an existing InstrumentTrackId in the score; this layer never derives names
@@ -65,11 +65,11 @@ struct ScoreMetadataTrack {
 // has no audiosettings.json context, so it reports neutral output values and
 // marks chord-symbol pseudo tracks muted. Returns an empty object when score
 // is null.
-Json score_metadata(mu::engraving::Score *score);
+Json score_metadata(engrave::score::Score *score);
 
 // Emits score metadata with "tracks" populated from explicit track descriptors and
 // mix parameters. Returns an empty object when score is null.
-Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataTrack> tracks);
+Json score_metadata(engrave::score::Score *score, loia::Span<const ScoreMetadataTrack> tracks);
 
 // Same JSON as score_metadata(score), with "tracks" built from the supplied
 // descriptors. Every descriptor must reference an existing part in score and
@@ -85,7 +85,7 @@ Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataT
 // Returns INVALID_ARGUMENT for a malformed/unknown part ID, an unknown
 // instrument ID, a duplicate pair, or non-empty tracks with a null score.
 // Excerpts are handled as documented for the base overload.
-engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks);
+engrave::Result<Json> score_metadata(engrave::score::Score *score, loia::Span<const MetadataTrack> tracks);
 
 // Upstream webmscore titleFilenameSafe(), converted to UTF-8 loia::String:
 //   title.replace(/[\s<>:{}"/\\|?*~.\0\cA-\cZ]+/g, '_')
@@ -93,12 +93,12 @@ engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<con
 // whitespace plus U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
 // U+205F, U+3000 and U+FEFF. Matching is by Unicode code point, not UTF-8
 // byte. Returns an empty string when score is null.
-loia::String score_title_filename_safe(const mu::engraving::Score *score);
+loia::String score_title_filename_safe(const engrave::score::Score *score);
 
 // Adapted from partitioncloud/webmscore web/importexport/positionjsonwriter.cpp.
 // Layout coordinates use the upstream 1200-DPI units; event times are milliseconds.
 // Requires a laid-out score and execution on its owner thread. IDs are local to this result.
-engrave::Result<Json> score_positions(mu::engraving::Score *score, bool segments);
+engrave::Result<Json> score_positions(engrave::score::Score *score, bool segments);
 
 // Format-independent semantic dump of a score (musical content).
 // Walks the in-memory DOM, not a serialized file, so the dump stays comparable
@@ -108,6 +108,6 @@ engrave::Result<Json> score_positions(mu::engraving::Score *score, bool segments
 // generated (layout-created header clefs, courtesy signatures) are skipped.
 // Requires the owner thread; the score is not modified, except that
 // repeatList() is rebuilt with repeats expanded.
-Json semantic_dump(mu::engraving::MasterScore *score);
+Json semantic_dump(engrave::score::MasterScore *score);
 
-} // namespace music
+} // namespace engrave::runtime

@@ -12,7 +12,7 @@ import muse.global;
 import muse.draw;
 import engrave.fs;
 
-namespace music {
+namespace engrave::runtime {
 namespace {
 namespace efs = engrave::fs;
 
@@ -35,7 +35,7 @@ struct SoundFontRecord {
 
 struct FontRecord {
     RuntimeFontInfo info;
-    muse::draw::FontDataKey key;
+    engrave::base::draw::FontDataKey key;
     loia::Arc<const loia::Vec<loia::u8>> bytes;
 };
 } // namespace
@@ -157,7 +157,7 @@ private:
 
 namespace {
 
-namespace draw = muse::draw;
+namespace draw = engrave::base::draw;
 
 constexpr loia::u64 k_max_font_file_bytes = 64ull * 1024ull * 1024ull;
 constexpr loia::u64 k_max_sound_font_file_bytes = 128ull * 1024ull * 1024ull;
@@ -492,7 +492,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     Impl &d = *impl_;
     d.check_owner();
 
-    auto loaded_bytes = read_resource_file(source_path, ::music::k_max_font_file_bytes, "Font");
+    auto loaded_bytes = read_resource_file(source_path, ::engrave::runtime::k_max_font_file_bytes, "Font");
     if (!loaded_bytes) return loia::Unexpected(loia::move(loaded_bytes.error()));
     loia::Vec<loia::u8> bytes = loia::move(*loaded_bytes);
 
@@ -507,14 +507,16 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     const draw::ParsedFontMeta &parsed = *parsed_result;
 
     const loia::usize retained_bytes = d.retained_resource_bytes();
-    if (d.retained_fonts.size() >= ::music::k_max_retained_fonts) {
+    if (d.retained_fonts.size() >= ::engrave::runtime::k_max_retained_fonts) {
         return loia::Unexpected(loia::String("Maximum number of retained runtime fonts (32) exceeded"));
     }
-    if (bytes.size() > ::music::k_max_retained_bytes || retained_bytes > ::music::k_max_retained_bytes - bytes.size()) {
+    if (bytes.size() > ::engrave::runtime::k_max_retained_bytes ||
+        retained_bytes > ::engrave::runtime::k_max_retained_bytes - bytes.size()) {
         return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
     }
 
-    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(muse::text_ops::from_utf8(parsed.family)), parsed.bold, parsed.italic);
+    const engrave::base::draw::FontDataKey key(engrave::base::draw::Font::FontFamily(engrave::base::text_ops::from_utf8(parsed.family)),
+                                               parsed.bold, parsed.italic);
 
     // Non-cryptographic content identity only; this is not a security hash.
     const loia::String content_hash_value = content_fingerprint(bytes);
@@ -613,10 +615,11 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_fo
         }
     }
     if (enforce_limits) {
-        if (d.budgeted_sound_font_count() >= ::music::k_max_retained_sound_fonts) {
+        if (d.budgeted_sound_font_count() >= ::engrave::runtime::k_max_retained_sound_fonts) {
             return loia::Unexpected(loia::String("Maximum number of retained SoundFonts (32) exceeded"));
         }
-        if (summary.size > ::music::k_max_retained_bytes || d.retained_resource_bytes() > ::music::k_max_retained_bytes - summary.size) {
+        if (summary.size > ::engrave::runtime::k_max_retained_bytes ||
+            d.retained_resource_bytes() > ::engrave::runtime::k_max_retained_bytes - summary.size) {
             return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
         }
     }
@@ -685,4 +688,4 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_f
     return staged;
 }
 
-} // namespace music
+} // namespace engrave::runtime

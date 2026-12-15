@@ -25,8 +25,8 @@ module muse.draw;
 import loia;
 import muse.global;
 
-using namespace muse;
-using namespace muse::draw;
+using namespace engrave::base;
+using namespace engrave::base::draw;
 
 Font::Font(const FontFamily &family, Type type) : family_(family), type_(type) {}
 

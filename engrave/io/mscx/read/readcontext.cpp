@@ -35,8 +35,8 @@ import :read_internal;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::read;
+using namespace engrave::score;
+using namespace engrave::score::read;
 
 ReadContext::ReadContext(Score *score, int format_version, bool paste_mode)
     : score_(score), format_version_(format_version), paste_mode_value(paste_mode) {}

@@ -29,20 +29,20 @@ void save(loia::StrView path, loia::Span<const loia::u8> bytes) {
     expect(bool(engrave::fs::write_file_bytes(path, bytes)), "Cannot write test output");
 }
 
-loia::Vec<loia::u8> finalized_native_export(const music::EngineContext &context, mu::engraving::MasterScore &master) {
+loia::Vec<loia::u8> finalized_native_export(const engrave::runtime::EngineContext &context, engrave::score::MasterScore &master) {
     engrave::assign_missing_ids(master);
-    return music::export_native_score(context, master, engrave::Format::MSCZ).value();
+    return engrave::runtime::export_native_score(context, master, engrave::Format::MSCZ).value();
 }
 
-loia::Vec<loia::u8> export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
+loia::Vec<loia::u8> export_selection(const engrave::runtime::EngineContext &context, engrave::score::Score *score, bool midi) {
     loia::Vec<loia::u8> bytes;
-    muse::io::Buffer buffer(&bytes);
-    buffer.open(muse::io::IODevice::WRITE_ONLY);
+    engrave::base::io::Buffer buffer(&bytes);
+    buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
     if (midi) {
-        mu::iex::midi::ExportMidi writer(score, &context.articulation_profiles());
+        engrave::io::midi::ExportMidi writer(score, &context.articulation_profiles());
         expect(writer.write(&buffer, true, true), "Excerpt MIDI export failed");
     } else
-        expect(mu::iex::musicxml::save_xml(score, &buffer, context.music_xml()), "Excerpt XML export failed");
+        expect(engrave::io::musicxml::save_xml(score, &buffer, context.music_xml()), "Excerpt XML export failed");
     return bytes;
 }
 
@@ -63,9 +63,9 @@ loia::String chordline_mscx(bool enabled) {
         enabled ? 1 : 0);
 }
 
-mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, bool enabled, const char *stage) {
-    using namespace mu::engraving;
-    using namespace muse::mpe;
+engrave::score::ChordLine *check_chordline_playback(engrave::score::Score *score, bool enabled, const char *stage) {
+    using namespace engrave::score;
+    using namespace engrave::base::mpe;
     const auto check = [=](bool value, const char *message) {
         if (!value) loia::panic(loia::format("{} {}: {}", enabled ? "Enabled" : "Disabled", stage, message));
     };
@@ -79,9 +79,10 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
 
     auto profile = loia::make_arc<ArticulationsProfile>();
     ArticulationPattern pattern;
-    pattern.emplace(0, ArticulationPatternSegment(
-                           ArrangementPattern(::muse::mpe::hundred_percent, 0), PitchPattern(2, ::muse::mpe::hundred_percent, 0),
-                           ExpressionPattern(2, ::muse::mpe::hundred_percent, dynamic_level_from_type(muse::mpe::DynamicType::NATURAL))));
+    pattern.emplace(0, ArticulationPatternSegment(ArrangementPattern(::engrave::base::mpe::hundred_percent, 0),
+                                                  PitchPattern(2, ::engrave::base::mpe::hundred_percent, 0),
+                                                  ExpressionPattern(2, ::engrave::base::mpe::hundred_percent,
+                                                                    dynamic_level_from_type(engrave::base::mpe::DynamicType::NATURAL))));
     profile->set_pattern(ArticulationType::FALL, pattern);
     auto playback = loia::make_arc<PlaybackContext>(score);
     const auto rendering = build_rendering_ctx(chord, 0, profile, playback);
@@ -93,25 +94,25 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
     return line;
 }
 
-void test_chordline_playback(const music::EngineContext &context, bool enabled) {
-    auto master_box = music::load_native_score(context, chordline_mscx(enabled), "mscx").value();
+void test_chordline_playback(const engrave::runtime::EngineContext &context, bool enabled) {
+    auto master_box = engrave::runtime::load_native_score(context, chordline_mscx(enabled), "mscx").value();
     auto *master = master_box.get();
-    expect(music::list_score_excerpts(master).value().empty(), "Chordline fixture already has excerpts");
+    expect(engrave::runtime::list_score_excerpts(master).value().empty(), "Chordline fixture already has excerpts");
     auto *original = check_chordline_playback(master, enabled, "master before generation");
-    expect(music::generate_score_excerpts(master).value(), "Chordline excerpt was not generated");
-    expect(music::list_score_excerpts(master).value().size() == 1, "Expected one chordline excerpt");
+    expect(engrave::runtime::generate_score_excerpts(master).value(), "Chordline excerpt was not generated");
+    expect(engrave::runtime::list_score_excerpts(master).value().size() == 1, "Expected one chordline excerpt");
     expect(check_chordline_playback(master, enabled, "master after generation") == original, "Generation replaced the master chordline");
-    auto *excerpt = music::select_score(master, 0).value();
+    auto *excerpt = engrave::runtime::select_score(master, 0).value();
     expect(excerpt != master, "Expected a separate excerpt score");
     expect(check_chordline_playback(excerpt, enabled, "generated excerpt") != original, "Expected a cloned chordline in excerpt");
 
     const auto archive = finalized_native_export(context, *master);
-    auto reopened = music::load_native_score(context, archive, "mscz").value();
+    auto reopened = engrave::runtime::load_native_score(context, archive, "mscz").value();
     auto *reopened_master = reopened.get();
-    expect(music::list_score_excerpts(reopened_master).value().size() == 1, "Saved chordline excerpt lost");
-    expect(!music::generate_score_excerpts(reopened_master).value(), "Saved chordline excerpt regenerated");
+    expect(engrave::runtime::list_score_excerpts(reopened_master).value().size() == 1, "Saved chordline excerpt lost");
+    expect(!engrave::runtime::generate_score_excerpts(reopened_master).value(), "Saved chordline excerpt regenerated");
     check_chordline_playback(reopened_master, enabled, "reopened master");
-    check_chordline_playback(music::select_score(reopened_master, 0).value(), enabled, "reopened excerpt");
+    check_chordline_playback(engrave::runtime::select_score(reopened_master, 0).value(), enabled, "reopened excerpt");
 }
 
 // Clarinet transposition makes written D5 sound as C5 (MIDI 72).
@@ -120,20 +121,20 @@ const char *transposing_fixture = R"(<score-partwise version="4.0"><part-list>
 </part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
 <part id="P2"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>)";
 
-mu::engraving::Note *first_measure_note(mu::engraving::Score *score, mu::engraving::track_idx_t track) {
-    auto *chord = score->first_measure()->find_chord(mu::engraving::Fraction(0, 1), track);
+engrave::score::Note *first_measure_note(engrave::score::Score *score, engrave::score::track_idx_t track) {
+    auto *chord = score->first_measure()->find_chord(engrave::score::Fraction(0, 1), track);
     expect(chord && chord->notes().size() == 1, "Transposing fixture note is missing");
     return chord->notes().front();
 }
 
 // Headless excerpts have no open view; MutationSession::end alone must propagate linked master edits.
-void test_unopened_excerpt_follows_master_edit(const music::EngineContext &context) {
-    using namespace mu::engraving;
-    auto master_box = music::load_native_score(context, transposing_fixture, "musicxml").value();
+void test_unopened_excerpt_follows_master_edit(const engrave::runtime::EngineContext &context) {
+    using namespace engrave::score;
+    auto master_box = engrave::runtime::load_native_score(context, transposing_fixture, "musicxml").value();
     auto *master = master_box.get();
-    expect(music::generate_score_excerpts(master).value(), "Transposing excerpts were not generated");
-    expect(music::list_score_excerpts(master).value().size() == 2, "Expected one excerpt per transposing fixture part");
-    expect(!music::select_score(master, 1).value()->is_open(), "Generated excerpt unexpectedly has an open view");
+    expect(engrave::runtime::generate_score_excerpts(master).value(), "Transposing excerpts were not generated");
+    expect(engrave::runtime::list_score_excerpts(master).value().size() == 2, "Expected one excerpt per transposing fixture part");
+    expect(!engrave::runtime::select_score(master, 1).value()->is_open(), "Generated excerpt unexpectedly has an open view");
 
     Note *clarinet_note = first_measure_note(master, staff2track(master->parts()[1]->staff(0)->idx()));
     expect(clarinet_note->pitch() == 72, "Clarinet fixture note does not sound C5");
@@ -141,19 +142,19 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
     EditNote::change_pitch(master, clarinet_note, 73, Tpc::TPC_C_S, Tpc::TPC_D_S);
     master->mutation_session()->end();
 
-    music::ScoreWriteOptions clarinet_excerpt;
+    engrave::runtime::ScoreWriteOptions clarinet_excerpt;
     clarinet_excerpt.excerpt_id = 1;
-    const auto xml = music::export_native_score(context, *master, engrave::Format::MUSIC_XML, clarinet_excerpt).value();
-    auto reopened = music::load_native_score(context, xml, "musicxml").value();
+    const auto xml = engrave::runtime::export_native_score(context, *master, engrave::Format::MUSIC_XML, clarinet_excerpt).value();
+    auto reopened = engrave::runtime::load_native_score(context, xml, "musicxml").value();
     expect(reopened->parts().size() == 1, "Excerpt export contained other parts");
     const Note *exported = first_measure_note(reopened.get(), 0);
     expect(exported->pitch() == 73, "Unopened excerpt export lost the linked pitch edit");
     expect(exported->tpc2() == Tpc::TPC_D_S, "Unopened excerpt export lost the written D#5 spelling");
 }
 
-void test_instrument_lifetimes(const music::EngineContext &context) {
-    using namespace mu::engraving;
-    auto master_box = music::load_native_score(context, fixture, "musicxml").value();
+void test_instrument_lifetimes(const engrave::runtime::EngineContext &context) {
+    using namespace engrave::score;
+    auto master_box = engrave::runtime::load_native_score(context, fixture, "musicxml").value();
     auto *master = master_box.get();
     auto *part = master->parts().front();
     auto *old_playback = master->playback_channel(part->instrument()->channel(0));
@@ -178,16 +179,16 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
     expect(part->instrument(segment->tick())->channel(0)->program() == 71, "Reinserting change lost its clarinet channel");
     master->rebuild_midi_mapping();
 
-    expect(music::generate_score_excerpts(master).value(), "Missing instrument-change excerpt");
-    auto *excerpt_part = music::select_score(master, 0).value()->parts().front();
+    expect(engrave::runtime::generate_score_excerpts(master).value(), "Missing instrument-change excerpt");
+    auto *excerpt_part = engrave::runtime::select_score(master, 0).value()->parts().front();
     expect(excerpt_part->instrument()->channel(0)->program() == 73, "Excerpt lost the initial flute");
     expect(excerpt_part->instrument(segment->tick())->channel(0)->program() == 71, "Excerpt lost the clarinet change");
     part->instrument()->channel(0)->set_program(74);
     expect(excerpt_part->instrument()->channel(0)->program() == 73, "Excerpt shares the master's primary instrument");
 }
 
-void expect_invalid_metadata(mu::engraving::Score *score, loia::Span<const music::MetadataTrack> tracks, const char *message) {
-    const auto res = music::score_metadata(score, tracks);
+void expect_invalid_metadata(engrave::score::Score *score, loia::Span<const engrave::runtime::MetadataTrack> tracks, const char *message) {
+    const auto res = engrave::runtime::score_metadata(score, tracks);
     expect(!res && res.error().code == engrave::ErrorCode::INVALID_ARGUMENT, message);
 }
 
@@ -202,64 +203,64 @@ int main(int argc, char **argv) {
     expect(bool(abs_out), "Cannot resolve output directory");
     const loia::String out = *abs_out;
     expect(engrave::fs::create_directories(out).is_ok(), "Cannot create output directory");
-    auto context_res = music::EngineContext::create(argv[1]);
+    auto context_res = engrave::runtime::EngineContext::create(argv[1]);
     expect(bool(context_res), "Cannot create EngineContext");
-    music::EngineContext &context = **context_res;
+    engrave::runtime::EngineContext &context = **context_res;
     test_instrument_lifetimes(context);
     test_chordline_playback(context, false);
     test_chordline_playback(context, true);
     test_unopened_excerpt_follows_master_edit(context);
 
     // Emit CLI-contract artifacts inspected by tests/integration/test_excerpts.py.
-    auto master_box = music::load_native_score(context, fixture, "musicxml").value();
+    auto master_box = engrave::runtime::load_native_score(context, fixture, "musicxml").value();
     auto *master = master_box.get();
-    expect(music::generate_score_excerpts(master).value(), "No excerpts generated");
+    expect(engrave::runtime::generate_score_excerpts(master).value(), "No excerpts generated");
     for (int i = 0; i < 2; ++i) {
-        auto *selected = music::select_score(master, i).value();
+        auto *selected = engrave::runtime::select_score(master, i).value();
         selected->ensure_layout();
         save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
         save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
         save(engrave::fs::join(out, loia::format("part{}.svg", i)),
-             music::render_score(context, selected, engrave::RenderFormat::SVG).value());
+             engrave::runtime::render_score(context, selected, engrave::RenderFormat::SVG).value());
     }
     const auto archive = finalized_native_export(context, *master);
     save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
-    auto reopened = music::load_native_score(context, archive, "mscz").value();
+    auto reopened = engrave::runtime::load_native_score(context, archive, "mscz").value();
     for (int i = 0; i < 2; ++i) {
-        auto *selected = music::select_score(reopened.get(), i).value();
+        auto *selected = engrave::runtime::select_score(reopened.get(), i).value();
         selected->ensure_layout();
         save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
     }
 
     // Unicode filename-safe title and track metadata validation.
-    master->set_meta_tag("workTitle", muse::text_ops::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
-                                                                "A.B\xEF\xBB\xBF"
-                                                                "C"));
-    expect(music::score_title_filename_safe(master) == "\xE4\xB8\xAD\xE6\x96\x87"
-                                                       "_A_B_C",
+    master->set_meta_tag("workTitle", engrave::base::text_ops::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
+                                                                         "A.B\xEF\xBB\xBF"
+                                                                         "C"));
+    expect(engrave::runtime::score_title_filename_safe(master) == "\xE4\xB8\xAD\xE6\x96\x87"
+                                                                  "_A_B_C",
            "Unicode filename-safe title mismatch");
-    music::MetadataTrack binding;
+    engrave::runtime::MetadataTrack binding;
     binding.part_id = master->parts()[0]->id().to_string();
     binding.instrument_id = master->parts()[0]->instrument_id();
     binding.type = "fluid_soundfont";
     binding.name = "Test preset";
     binding.sound_id = "test-resource-id";
     binding.vendor = "must be omitted for Fluid";
-    const music::MetadataTrack single_binding[] = {binding};
-    const auto metadata_res = music::score_metadata(master, single_binding);
+    const engrave::runtime::MetadataTrack single_binding[] = {binding};
+    const auto metadata_res = engrave::runtime::score_metadata(master, single_binding);
     expect(bool(metadata_res), "Single binding score_metadata failed");
     const auto &metadata = *metadata_res;
-    const auto &metadata_tracks = music::json_at(metadata, "tracks");
+    const auto &metadata_tracks = engrave::runtime::json_at(metadata, "tracks");
     expect(metadata_tracks.size() == 1 && !metadata_tracks[0].contains("vendor"), "Track metadata incorrect");
-    const music::MetadataTrack dup_bindings[] = {binding, binding};
+    const engrave::runtime::MetadataTrack dup_bindings[] = {binding, binding};
     expect_invalid_metadata(master, dup_bindings, "Duplicate metadata track accepted");
-    save(engrave::fs::join(out, "metadata.json"), music::dump_json(metadata, 2));
+    save(engrave::fs::join(out, "metadata.json"), engrave::runtime::dump_json(metadata, 2));
 
-    auto track_score_box = music::load_native_score(context, fixture, "musicxml").value();
+    auto track_score_box = engrave::runtime::load_native_score(context, fixture, "musicxml").value();
     auto *tracks_score = track_score_box.get();
-    tracks_score->parts()[0]->set_id(muse::ID(loia::u64(10)));
-    tracks_score->parts()[1]->set_id(muse::ID(loia::u64(2)));
-    music::MetadataTrack upper = binding, lower = binding;
+    tracks_score->parts()[0]->set_id(engrave::base::ID(loia::u64(10)));
+    tracks_score->parts()[1]->set_id(engrave::base::ID(loia::u64(2)));
+    engrave::runtime::MetadataTrack upper = binding, lower = binding;
     upper.part_id = "10";
     upper.instrument_id = tracks_score->parts()[0]->instrument_id();
     lower.part_id = "2";
@@ -268,31 +269,31 @@ int main(int argc, char **argv) {
     lower.vendor = "Actual test vendor";
     lower.sound_id = lower.name;
     lower.category = lower.name;
-    const music::MetadataTrack two_tracks[] = {upper, lower};
-    const auto sorted_metadata_res = music::score_metadata(tracks_score, two_tracks);
+    const engrave::runtime::MetadataTrack two_tracks[] = {upper, lower};
+    const auto sorted_metadata_res = engrave::runtime::score_metadata(tracks_score, two_tracks);
     expect(bool(sorted_metadata_res), "Sorted score_metadata failed");
     const auto &sorted_metadata = *sorted_metadata_res;
-    const auto &sorted = music::json_at(sorted_metadata, "tracks");
-    expect(music::json_as<loia::String>(music::json_at(sorted[0], "partId")) == "2" &&
-               music::json_as<loia::String>(music::json_at(sorted[1], "partId")) == "10",
+    const auto &sorted = engrave::runtime::json_at(sorted_metadata, "tracks");
+    expect(engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(sorted[0], "partId")) == "2" &&
+               engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(sorted[1], "partId")) == "10",
            "Metadata track order is not numeric");
-    expect(music::json_as<loia::String>(music::json_at(sorted[0], "vendor")) == "Actual test vendor" && !sorted[0].contains("soundId") &&
-               !sorted[0].contains("category"),
+    expect(engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(sorted[0], "vendor")) == "Actual test vendor" &&
+               !sorted[0].contains("soundId") && !sorted[0].contains("category"),
            "Metadata optional resource fields mismatch");
     for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {
         auto bad = lower;
         bad.part_id = bad_part;
-        const music::MetadataTrack bad_tracks[] = {bad};
+        const engrave::runtime::MetadataTrack bad_tracks[] = {bad};
         expect_invalid_metadata(tracks_score, bad_tracks, "Invalid metadata part accepted");
     }
     lower.instrument_id = "not-an-instrument";
-    const music::MetadataTrack bad_inst[] = {lower};
+    const engrave::runtime::MetadataTrack bad_inst[] = {lower};
     expect_invalid_metadata(tracks_score, bad_inst, "Invalid metadata instrument accepted");
-    tracks_score->set_meta_tag("workTitle", muse::text_ops::from_utf8("A\xC2\x85\xE1\xA0\x8E"
-                                                                      "B\xE2\x80\xA8"
-                                                                      "C"));
-    expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
-                                                             "B_C",
+    tracks_score->set_meta_tag("workTitle", engrave::base::text_ops::from_utf8("A\xC2\x85\xE1\xA0\x8E"
+                                                                               "B\xE2\x80\xA8"
+                                                                               "C"));
+    expect(engrave::runtime::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
+                                                                        "B_C",
            "Non-JS whitespace was replaced");
     loia::println("Excerpt playback/lifetime/CLI-export and Unicode title/track metadata passed");
     return 0;

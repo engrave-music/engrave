@@ -31,7 +31,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 static ChordRest *chord_or_rest(EngravingItem *el) {
     if (el) {
@@ -185,7 +185,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
         case TextStyleType::HARMONY_A:
         case TextStyleType::HARMONY_ROMAN:
         case TextStyleType::HARMONY_NASHVILLE: {
-            track_idx_t track = muse::nidx;
+            track_idx_t track = engrave::base::nidx;
             EngravingItem *new_parent = nullptr;
             if (destination_element && destination_element->is_fret_diagram()) {
                 FretDiagram *fret_diagram = to_fret_diagram(destination_element);
@@ -199,7 +199,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
                 }
             }
 
-            if (track == muse::nidx || !new_parent) {
+            if (track == engrave::base::nidx || !new_parent) {
                 break;
             }
 
@@ -504,7 +504,7 @@ void Score::delete_item(EngravingItem *el) {
                     rest->change_property(Pid::BEAM_MODE, BeamMode::AUTO);
                     for (EngravingObject *r : el->link_list()) {
                         Rest *rr = to_rest(r);
-                        if (rr->track() % ::mu::engraving::voices) {
+                        if (rr->track() % ::engrave::score::voices) {
                             rr->change_property(Pid::GAP, true);
                         }
                     }
@@ -749,4 +749,4 @@ void Score::rebuild_fret_box() {
     fret_box->trigger_layout();
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

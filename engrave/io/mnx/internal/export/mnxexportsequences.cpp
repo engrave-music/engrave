@@ -32,9 +32,9 @@ import muse.global;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 
 static void export_accidental_details(model::Note &mnx_note, const Note *note) {
     if (Accidental *acc = note->accidental()) {
@@ -77,7 +77,7 @@ static int calc_written_diatonic_delta(const Note *note) {
     }
     int delta = abs_step(written_tpc, written_pitch) - abs_step(expected_written_tpc, written_pitch);
 
-    static constexpr int max_delta = ::mu::engraving::step_delta_octave / 2;
+    static constexpr int max_delta = ::engrave::score::step_delta_octave / 2;
     if (loia::abs(delta) > max_delta) {
         LOGW() << "Skipping written pitch override with large diatonic delta:"
                << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true)
@@ -881,8 +881,8 @@ void MnxExporter::create_sequences(const Part *part, const Measure *measure, mod
     auto &mnx_sequences = mnx_measure.sequences;
 
     for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
-        for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-            const track_idx_t cur_track_idx = part_start_track + ::mu::engraving::voices * staff_idx + voice;
+        for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
+            const track_idx_t cur_track_idx = part_start_track + ::engrave::score::voices * staff_idx + voice;
             loia::Vec<ChordRest *> chord_rests;
 
             for (Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
@@ -941,4 +941,4 @@ void MnxExporter::create_sequences(const Part *part, const Measure *measure, mod
         }
     }
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

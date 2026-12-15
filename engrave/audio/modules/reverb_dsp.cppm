@@ -18,7 +18,7 @@ import muse.global;
 // inside add().
 //
 
-namespace muse::audio::fx { namespace vo {
+namespace engrave::base::audio::fx { namespace vo {
 template <class T>
 void copy(const T *src, T *dst, loia::i32 n) {
     loia::mem_copy(dst, src, static_cast<loia::usize>(n) * sizeof(T));
@@ -56,7 +56,7 @@ template <class T>
 void set_to_zero(T *dst, loia::i32 n) {
     loia::fill(dst, dst + n, 0.f);
 }
-}} // namespace muse::audio::fx::vo
+}} // namespace engrave::base::audio::fx::vo
 
 /*
  * Utility buffer class for delay-based effects
@@ -64,7 +64,7 @@ void set_to_zero(T *dst, loia::i32 n) {
  * It can read and write to past and future samples, but does not check for overlaps
  */
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 template <typename SampleT>
 struct CircularSampleBuffer {
     CircularSampleBuffer() = default;
@@ -147,9 +147,9 @@ private:
     int allocated_size_ = 0;   // 2^n buffer size
     int buffer_size_mask_ = 0; // 2^n-1 buffer mask
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 template <typename SampleT, int maxNumChannels>
 struct SampleDelay {
     SampleDelay() {}
@@ -211,9 +211,9 @@ private:
     CircularSampleBuffer<SampleT> buffer_[maxNumChannels];
     int delay_samples_ = 0;
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 struct SparseFirFilter {
     inline SparseFirFilter() {}
 
@@ -272,9 +272,9 @@ private:
     int max_allowed_offset_ = 0;
     CircularSampleBuffer<float> buffer_;
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 struct ImprovedVelvetNoiseDecorrelation {
     inline void configure(int sequence_number, double samplerate, int max_block_size) {
         MUSE_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
@@ -295,14 +295,14 @@ struct ImprovedVelvetNoiseDecorrelation {
 private:
     SparseFirFilter filter_;
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
 /**
  * Biquad filter routines with per-sample processing
  * and not containing any allocation/deallocation
  */
 
-namespace muse::audio::fx { namespace IirBiquadFilter {
+namespace engrave::base::audio::fx { namespace IirBiquadFilter {
 template <typename T>
 T inline sq(T x) {
     return x * x;
@@ -700,9 +700,9 @@ inline void create3_band_tone_control4_p(T xover_freq_lm, T xover_freq_mh, T gai
     cf2.b1 *= gain_l;
     cf2.b2 *= gain_l;
 }
-}} // namespace muse::audio::fx::IirBiquadFilter
+}} // namespace engrave::base::audio::fx::IirBiquadFilter
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 struct AllPassDispersion {
     inline AllPassDispersion() {
         // these values have been manually tuned to produce a 50-sample IR that has a (low) peak of 0.453731
@@ -738,9 +738,9 @@ struct AllPassDispersion {
 private:
     loia::Array<IirBiquadFilter::DF1Processor<double>, 2> processor_;
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 struct AllPassModulatedDelay {
     inline AllPassModulatedDelay() {}
 
@@ -797,9 +797,9 @@ private:
     CircularSampleBuffer<float> buffer_;
     float y1_ = 0.f;
 };
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-namespace muse::audio::fx::reverbfilters {
+namespace engrave::base::audio::fx::reverbfilters {
 template <typename T>
 struct OneZeroCoeffs {
     T b0 = T(1), b1 = T(0);
@@ -887,9 +887,9 @@ struct OnePoleFilter {
 private:
     T y1_ = T(0), x1 = T(0);
 };
-} // namespace muse::audio::fx::reverbfilters
+} // namespace engrave::base::audio::fx::reverbfilters
 
-namespace muse::audio::fx { namespace reverb_matrices {
+namespace engrave::base::audio::fx { namespace reverb_matrices {
 template <int n>
 inline void hadamard([[maybe_unused]] const float i[n], [[maybe_unused]] float o[n]) {
 
@@ -1025,9 +1025,9 @@ inline void hadamard<24>(const float i[24], float o[24]) {
     o[22] = fact * (-c[0] + d[3] - e[7] - f[7] + g[2] + h[1]);
     o[23] = fact * (-c[0] - d[3] - e[4] - f[4] - g[3] + h[0]);
 }
-}} // namespace muse::audio::fx::reverb_matrices
+}} // namespace engrave::base::audio::fx::reverb_matrices
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 /// helper logic to apply gain ramps to blocks of audio
 inline void apply_smooth_gain(dsp::SmoothLinearValue<float> &smooth_value, float **s_in, float **s_out, int num_channels, int num_s) {
     if (smooth_value.is_at_target_value()) {
@@ -1043,4 +1043,4 @@ inline void apply_smooth_gain(dsp::SmoothLinearValue<float> &smooth_value, float
         }
     }
 }
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx

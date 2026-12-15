@@ -13,7 +13,7 @@ import engrave.engraving.playback;
 import engrave.test_core;
 
 TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView source = R"([{"type":"Tempo","points":[
         {"tick":2.5,"outValue":0.123456789,"inValueKind":"FromPrevious"},
         {"tick":480,"outValue":"wrong type","inValue":0.75,"generated":"yes"},
@@ -58,7 +58,7 @@ TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {
 }
 
 TEST("AutomationJson/SkipsMalformedCurvesAndTicks") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView source = R"([
         {"type":"Tempo"},
         {"type":"Tempo","points":null},
@@ -85,7 +85,7 @@ TEST("AutomationJson/SkipsMalformedCurvesAndTicks") {
     CHECK_NEAR(arrival->value.raw(), 1, 1e-9);
     CHECK(arrival->ease.is_none());
 
-    const auto staff_wide = AutomationCurveKey::staff(AutomationType::DYNAMICS, muse::ID(17));
+    const auto staff_wide = AutomationCurveKey::staff(AutomationType::DYNAMICS, engrave::base::ID(17));
     const auto &staff_curve = data.curve(staff_wide);
     REQUIRE(staff_curve.size() == 1u);
     REQUIRE(staff_curve.contains(100));
@@ -94,7 +94,7 @@ TEST("AutomationJson/SkipsMalformedCurvesAndTicks") {
 }
 
 TEST("AutomationJson/WritesScopedCurvesAndPreservesWideIntegers") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView source = R"([
         {"type":"Volume","partId":"4294967296","instrumentId":"flute/\"\n\u007f","points":[
             {"tick":0,"outValue":2147483648.0,"inValue":2147483647,"ease":[{"t":0.25,"value":-2147483648}]}
@@ -107,8 +107,8 @@ TEST("AutomationJson/WritesScopedCurvesAndPreservesWideIntegers") {
     AutomationData data;
     AutomationRW::read(data, handles_test::as_bytes(source));
     const auto instrument =
-        AutomationCurveKey::instrument(AutomationType::VOLUME, {muse::ID(4294967296ULL), loia::String("flute/\"\n\x7f")});
-    const auto staff = AutomationCurveKey::staff(AutomationType::DYNAMICS, muse::ID(17), 2);
+        AutomationCurveKey::instrument(AutomationType::VOLUME, {engrave::base::ID(4294967296ULL), loia::String("flute/\"\n\x7f")});
+    const auto staff = AutomationCurveKey::staff(AutomationType::DYNAMICS, engrave::base::ID(17), 2);
     const auto &volume = data.curve(instrument);
     REQUIRE(volume.contains(0));
     CHECK_NEAR(volume.at(0).value.out_value.raw(), 2147483648.0, 1e-9);
@@ -168,14 +168,15 @@ TEST("AutomationJson/WritesScopedCurvesAndPreservesWideIntegers") {
 }
 
 TEST("AutomationJson/BoundaryTicksAreOverflowSafeInTimelineAndPlayback") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr int k_min = loia::min_value<int>();
     constexpr int k_max = loia::max_value<int>();
 
     AutomationCurve tempo_curve;
-    tempo_curve.emplace(k_min, AutomationPoint{{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = muse::real_t(0.5)}});
-    tempo_curve.emplace(k_max,
-                        AutomationPoint{{.in_value = AutomationPoint::ExplicitArrival{muse::real_t(0.8)}, .out_value = muse::real_t(0.5)}});
+    tempo_curve.emplace(k_min,
+                        AutomationPoint{{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = engrave::base::real_t(0.5)}});
+    tempo_curve.emplace(k_max, AutomationPoint{{.in_value = AutomationPoint::ExplicitArrival{engrave::base::real_t(0.8)},
+                                                .out_value = engrave::base::real_t(0.5)}});
 
     TempoTimeline timeline;
     timeline.rebuild(tempo_curve, {});
@@ -213,9 +214,10 @@ TEST("AutomationJson/BoundaryTicksAreOverflowSafeInTimelineAndPlayback") {
 
     const auto staff_key = AutomationCurveKey::staff(AutomationType::DYNAMICS, master.staff(0)->id());
     AutomationCurve dynamics_curve;
-    dynamics_curve.emplace(k_min, AutomationPoint{{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = muse::real_t(0.2)}});
-    dynamics_curve.emplace(
-        k_max, AutomationPoint{{.in_value = AutomationPoint::ExplicitArrival{muse::real_t(0.8)}, .out_value = muse::real_t(0.8)}});
+    dynamics_curve.emplace(k_min,
+                           AutomationPoint{{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = engrave::base::real_t(0.2)}});
+    dynamics_curve.emplace(k_max, AutomationPoint{{.in_value = AutomationPoint::ExplicitArrival{engrave::base::real_t(0.8)},
+                                                   .out_value = engrave::base::real_t(0.8)}});
     AutomationCurveMap curves;
     curves.emplace(staff_key, loia::move(dynamics_curve));
     auto automation = loia::make_arc<AutomationData>();
@@ -224,5 +226,5 @@ TEST("AutomationJson/BoundaryTicksAreOverflowSafeInTimelineAndPlayback") {
 
     PlaybackContext context(&master);
     const auto midpoint = context.appliable_dynamic_level(0, 0);
-    CHECK_NEAR(midpoint, static_cast<muse::mpe::dynamic_level_t>(0.5 * muse::mpe::max_dynamic_level), 1);
+    CHECK_NEAR(midpoint, static_cast<engrave::base::mpe::dynamic_level_t>(0.5 * engrave::base::mpe::max_dynamic_level), 1);
 }

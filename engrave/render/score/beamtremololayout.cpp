@@ -32,9 +32,8 @@ import :items;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 constexpr loia::Array max_slopes = {0, 1, 2, 3, 4, 5, 6, 7};
 
@@ -154,7 +153,7 @@ void BeamTremoloLayout::offset_beam_to_remove_collisions(const BeamBase *item, c
 
         // avoid division by zero for zero-length beams (can exist as a pre-layout state used
         // for horizontal spacing computations)
-        if (!muse::real_is_equal(end_x, start_x)) {
+        if (!engrave::base::real_is_equal(end_x, start_x)) {
             const double proportion_along_x = (anchor.x() - start_x) / (end_x - start_x);
             while (true) {
                 const int slope = loia::abs(dictator - pointer);
@@ -170,8 +169,8 @@ void BeamTremoloLayout::offset_beam_to_remove_collisions(const BeamBase *item, c
                 }
                 // Ensure the beam clears the anchor's height and inner note's stem minimum stem length is enforced
                 const double desired_y = proportion_along_x * (end_y - start_y) + start_y; // start note stem len + extra for slope
-                const bool beam_clears_anchor = (ldata->up && muse::real_is_equal_or_less(desired_y, anchor.y() + reduction)) ||
-                                                (!ldata->up && muse::real_is_equal_or_more(desired_y, anchor.y() - reduction));
+                const bool beam_clears_anchor = (ldata->up && engrave::base::real_is_equal_or_less(desired_y, anchor.y() + reduction)) ||
+                                                (!ldata->up && engrave::base::real_is_equal_or_more(desired_y, anchor.y() - reduction));
 
                 const Note *note = ldata->up ? to_chord(chord_rest)->down_note() : to_chord(chord_rest)->up_note();
                 const double note_anchor =
@@ -1080,7 +1079,7 @@ bool BeamTremoloLayout::no_slope(const Beam *beam) {
 int BeamTremoloLayout::get_target_staff_line(const BeamBase::LayoutData *ldata, const LayoutContext &ctx, const ChordRest *start_chord,
                                              const ChordRest *end_chord, const int staff_lines, const staff_idx_t beam_closest_staff_idx,
                                              const staff_idx_t actual_beam_staff_idx) {
-    bool is_full_size = muse::real_is_equal(ldata->mag(), 1.0) && !ldata->is_grace;
+    bool is_full_size = engrave::base::real_is_equal(ldata->mag(), 1.0) && !ldata->is_grace;
     bool use_wide_beams = ctx.conf().style_b(Sid::USE_WIDE_BEAMS);
     int start_beams = stroke_count(ldata, start_chord);
     int end_beams = stroke_count(ldata, end_chord);
@@ -1247,10 +1246,10 @@ SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutDa
                         elements[chord_count - 2]->is_chord() ? to_chord(elements[chord_count - 2]) : nullptr;
                     const BeamBase::NotePosition second_note_pos =
                         second_note ? BeamBase::NotePosition(second_note->down_line(), second_note->v_staff_idx()) :
-                                      BeamBase::NotePosition(0, muse::nidx);
+                                      BeamBase::NotePosition(0, engrave::base::nidx);
                     const BeamBase::NotePosition second_to_last_note_pos =
                         second_to_last_note ? BeamBase::NotePosition(second_to_last_note->down_line(), second_to_last_note->v_staff_idx()) :
-                                              BeamBase::NotePosition(0, muse::nidx);
+                                              BeamBase::NotePosition(0, engrave::base::nidx);
 
                     bool second_note_same_height_as_lower_end = start_pos.line > end_pos.line && second_note_pos == lower_end;
                     bool second_to_last_note_same_height_as_lower_end =

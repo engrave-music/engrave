@@ -47,7 +47,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 loia::Atomic<loia::u64> next_document{1};

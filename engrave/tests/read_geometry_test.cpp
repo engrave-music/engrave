@@ -9,7 +9,7 @@ import engrave.test_core;
 using namespace read_test;
 
 TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto fixture =
         engrave::fs::join(engrave::test::source_root(),
                           "engrave/tests/score/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
@@ -34,12 +34,12 @@ TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
         REQUIRE(part != nullptr);
         REQUIRE((*opened)->edit({loia::Vec<engrave::Op>::of(
             engrave::SetProperty{engrave::from_engine(source->eid()), "BEAM_POS", engrave::Point{5.25, 6.75}})}));
-        CHECK(part->beam_pos() == muse::PairF(5.25, 6.75));
+        CHECK(part->beam_pos() == engrave::base::PairF(5.25, 6.75));
         REQUIRE(part->is_position_linked_to_master());
         auto *target = from_part ? part : source;
         REQUIRE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::ResetProperty{engrave::from_engine(target->eid()), "BEAM_POS"})}));
-        CHECK(source->beam_pos() == (from_part ? muse::PairF(5.25, 6.75) : muse::PairF(0.0, 0.0)));
-        CHECK(part->beam_pos() == muse::PairF(0.0, 0.0));
+        CHECK(source->beam_pos() == (from_part ? engrave::base::PairF(5.25, 6.75) : engrave::base::PairF(0.0, 0.0)));
+        CHECK(part->beam_pos() == engrave::base::PairF(0.0, 0.0));
         CHECK(part->is_position_linked_to_master() == !from_part);
         CHECK(target->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, loia::u8(target->direction_idx())}, Pid::BEAM_POS) ==
               nullptr);
@@ -54,18 +54,19 @@ TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
         auto *restored_part = find_tremolo(*copy.excerpts().front()->excerpt_score());
         REQUIRE(restored_source != nullptr);
         REQUIRE(restored_part != nullptr);
-        CHECK(restored_source->beam_pos() == muse::PairF(-1.25, -2.5));
-        CHECK(restored_part->beam_pos() == (from_part ? muse::PairF(0.0, 0.0) : muse::PairF(-1.25, -2.5)));
+        CHECK(restored_source->beam_pos() == engrave::base::PairF(-1.25, -2.5));
+        CHECK(restored_part->beam_pos() == (from_part ? engrave::base::PairF(0.0, 0.0) : engrave::base::PairF(-1.25, -2.5)));
         CHECK(restored_part->is_position_linked_to_master() == !from_part);
     }
 }
 
 TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto fixture = chordline_offset_fixture();
-    const loia::Array<muse::PointF, 4> expected_offsets = {muse::PointF(0.25, -0.5), muse::PointF(0.5, 0.25), muse::PointF(-0.25, 0.75),
-                                                           muse::PointF(1.0, 0.5)};
-    const loia::Array<muse::PointF, 4> defaults = {muse::PointF(), muse::PointF(0.6, 0.0), muse::PointF(1.2, 0.5), muse::PointF(1.2, 1.0)};
+    const loia::Array<engrave::base::PointF, 4> expected_offsets = {engrave::base::PointF(0.25, -0.5), engrave::base::PointF(0.5, 0.25),
+                                                                    engrave::base::PointF(-0.25, 0.75), engrave::base::PointF(1.0, 0.5)};
+    const loia::Array<engrave::base::PointF, 4> defaults = {engrave::base::PointF(), engrave::base::PointF(0.6, 0.0),
+                                                            engrave::base::PointF(1.2, 0.5), engrave::base::PointF(1.2, 1.0)};
 
     for (const bool mm_units : {false, true}) {
         auto xml = fixture;
@@ -132,7 +133,7 @@ TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
 }
 
 TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto xml = chordline_offset_fixture();
     const auto cl_begin = position_of(xml, "<ChordLine>");
     erase_range(xml, cl_begin, position_of(xml, "</ChordLine>", cl_begin) + 12 - cl_begin);
@@ -152,7 +153,7 @@ TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
     CHECK_NEAR(chord->stem_user_length().val(), 2.5, 1e-9);
     REQUIRE((*opened)->page_count());
     REQUIRE(!chord->layout_parentheses().empty());
-    CHECK(chord->layout_parentheses().front().left.offset == muse::PointF(0.25, -0.5) * master.style().spatium());
+    CHECK(chord->layout_parentheses().front().left.offset == engrave::base::PointF(0.25, -0.5) * master.style().spatium());
     REQUIRE(chord->stem() != nullptr);
     engrave::DocAccess::impl(**opened).discard_layout_output(master);
     CHECK(chord->layout_parentheses().empty());
@@ -166,7 +167,7 @@ TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
     auto *restored = to_chord(restored_master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     CHECK_NEAR(restored->stem_user_length().val(), 2.5, 1e-9);
     REQUIRE(!restored->layout_parentheses().empty());
-    CHECK(restored->layout_parentheses().front().left.offset == muse::PointF(0.25, -0.5) * restored_master.style().spatium());
+    CHECK(restored->layout_parentheses().front().left.offset == engrave::base::PointF(0.25, -0.5) * restored_master.style().spatium());
 
     constexpr loia::StrView rest_xml = R"(<museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
@@ -189,12 +190,12 @@ TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
     CHECK(restored_rest->parentheses_mode() == ParenthesesMode::BOTH);
     REQUIRE(restored_rest->left_paren() != nullptr);
     REQUIRE(restored_rest->right_paren() != nullptr);
-    CHECK(restored_rest->left_paren()->color() == muse::draw::Color(24, 80, 120));
+    CHECK(restored_rest->left_paren()->color() == engrave::base::draw::Color(24, 80, 120));
     CHECK(restored_rest->left_paren()->offset() / copy.style().spatium() == PointF(0.5, -0.25));
 }
 
 TEST("Read/FretDiagramUnnamedHarmonyUsesDeterministicSimplerName") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     FretDiagram::clear_harmony_caches();
     auto opened = g_engine->open(as_bytes(read_text(write470_fixture())), {.format = engrave::Format::MSCX});
     REQUIRE(opened);
@@ -225,7 +226,7 @@ TEST("Read/FretDiagramUnnamedHarmonyUsesDeterministicSimplerName") {
 }
 
 TEST("Read/MusicXmlInvalidHarpPedalsKeepDefaultStateWithoutTrapping") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr const char *xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Harp</part-name></score-part></part-list>
@@ -273,7 +274,7 @@ TEST("Read/MusicXmlInvalidHarpPedalsKeepDefaultStateWithoutTrapping") {
 }
 
 TEST("Read/MscxInvalidHarpPedalStateValuesAreIgnoredWithoutTrapping") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto xml = read_text(write470_fixture());
     const auto at = xml.find("<Chord>");
     REQUIRE(at.has_value());
@@ -312,7 +313,7 @@ TEST("Read/MscxInvalidHarpPedalStateValuesAreIgnoredWithoutTrapping") {
 }
 
 TEST("Read/MscxNonPositiveSmallNoteMagDoesNotPanicChordLine") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto xml = read_text(write470_fixture());
     const auto style_pos = xml.find("<Style>");
     REQUIRE(style_pos.has_value());

@@ -39,7 +39,7 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle triplet_feel_style =
     ElementStyle::of(StyledProperty{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
                      StyledProperty{Sid::TEMPO_FONT_STYLE, Pid::FONT_STYLE});
@@ -120,7 +120,7 @@ TripletFeel::TripletFeel(DummyParentOr<Segment> parent, TripletFeelType triplet_
     : SystemText(parent, TextStyleType::SYSTEM, ElementType::TRIPLET_FEEL) {
     triplet_feel_type_ = triplet_fill_type;
     set_triplet_property();
-    init_element_style(&::mu::engraving::triplet_feel_style);
+    init_element_style(&::engrave::score::triplet_feel_style);
 }
 
 TripletFeel::TripletFeel(const TripletFeel &tf) : SystemText(ElementType::TRIPLET_FEEL, tf), triplet_feel_type_(tf.triplet_feel_type_) {}
@@ -130,40 +130,40 @@ void TripletFeel::set_triplet_property() {
 
     switch (triplet_feel_type_) {
         case TripletFeelType::TRIPLET_8TH:
-            set_swing_parameters(Constants::division / ::mu::engraving::TripletFeel::eight_division,
-                                 ::mu::engraving::TripletFeel::triplet_ratio);
+            set_swing_parameters(Constants::division / ::engrave::score::TripletFeel::eight_division,
+                                 ::engrave::score::TripletFeel::triplet_ratio);
             break;
 
         case TripletFeelType::TRIPLET_16TH:
-            set_swing_parameters(Constants::division / ::mu::engraving::TripletFeel::sixteenth_division,
-                                 ::mu::engraving::TripletFeel::triplet_ratio);
+            set_swing_parameters(Constants::division / ::engrave::score::TripletFeel::sixteenth_division,
+                                 ::engrave::score::TripletFeel::triplet_ratio);
             break;
 
         case TripletFeelType::DOTTED_8TH:
-            set_swing_parameters(Constants::division / ::mu::engraving::TripletFeel::eight_division,
-                                 ::mu::engraving::TripletFeel::dotted_ratio);
+            set_swing_parameters(Constants::division / ::engrave::score::TripletFeel::eight_division,
+                                 ::engrave::score::TripletFeel::dotted_ratio);
             break;
 
         case TripletFeelType::DOTTED_16TH:
-            set_swing_parameters(Constants::division / ::mu::engraving::TripletFeel::sixteenth_division,
-                                 ::mu::engraving::TripletFeel::dotted_ratio);
+            set_swing_parameters(Constants::division / ::engrave::score::TripletFeel::sixteenth_division,
+                                 ::engrave::score::TripletFeel::dotted_ratio);
             break;
 
         case TripletFeelType::SCOTTISH_8TH:
-            set_swing_parameters(Constants::division / ::mu::engraving::TripletFeel::eight_division,
-                                 ::mu::engraving::TripletFeel::scottish_ratio);
+            set_swing_parameters(Constants::division / ::engrave::score::TripletFeel::eight_division,
+                                 ::engrave::score::TripletFeel::scottish_ratio);
             break;
 
         case TripletFeelType::SCOTTISH_16TH:
-            set_swing_parameters(Constants::division / ::mu::engraving::TripletFeel::sixteenth_division,
-                                 ::mu::engraving::TripletFeel::scottish_ratio);
+            set_swing_parameters(Constants::division / ::engrave::score::TripletFeel::sixteenth_division,
+                                 ::engrave::score::TripletFeel::scottish_ratio);
             break;
 
-        case TripletFeelType::NONE: set_swing_parameters(0, ::mu::engraving::TripletFeel::zero_ratio); break;
+        case TripletFeelType::NONE: set_swing_parameters(0, ::engrave::score::TripletFeel::zero_ratio); break;
     }
 
-    if (auto it = ::mu::engraving::tuplet_symbols.find(triplet_feel_type_); it != ::mu::engraving::tuplet_symbols.end()) {
-        set_xml_text(muse::text_ops::arg(it->second, "<sym>staffPosLower3</sym><sym>", "</sym>"));
+    if (auto it = ::engrave::score::tuplet_symbols.find(triplet_feel_type_); it != ::engrave::score::tuplet_symbols.end()) {
+        set_xml_text(engrave::base::text_ops::arg(it->second, "<sym>staffPosLower3</sym><sym>", "</sym>"));
     }
 }
 
@@ -196,4 +196,4 @@ Sid TripletFeel::get_property_style_impl(Pid id) const {
     return SystemText::get_property_style_impl(id);
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

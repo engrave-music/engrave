@@ -38,7 +38,7 @@ import :lines;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle note_line_style = ElementStyle::of(
     StyledProperty{Sid::NOTE_LINE_PLACEMENT, Pid::PLACEMENT}, StyledProperty{Sid::NOTE_LINE_FONT_FACE, Pid::BEGIN_FONT_FACE},
     StyledProperty{Sid::NOTE_LINE_FONT_FACE, Pid::CONTINUE_FONT_FACE}, StyledProperty{Sid::NOTE_LINE_FONT_FACE, Pid::END_FONT_FACE},
@@ -67,7 +67,7 @@ static const ElementStyle note_line_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE, parent, ElementFlag::NOTHING) {
-    init_element_style(&::mu::engraving::note_line_style);
+    init_element_style(&::engrave::score::note_line_style);
 
     static const loia::Array<Pid, 18> properties_to_initialise{Pid::BEGIN_TEXT,
                                                                Pid::CONTINUE_TEXT,
@@ -144,4 +144,4 @@ void NoteLine::reset_impl() {
     reset_property_linked(Pid::NOTELINE_PLACEMENT);
     TextLineBase::reset_impl();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

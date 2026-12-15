@@ -43,10 +43,9 @@ import :slurs;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   MeasureRepeat
 //---------------------------------------------------------
@@ -60,8 +59,8 @@ MeasureRepeat::MeasureRepeat(const MeasureRepeat &r)
     : Rest(ElementType::MEASURE_REPEAT, r, false), num_measures_(r.num_measures_), number_offset_(r.number_offset_) {}
 
 void MeasureRepeat::set_num_measures(int n) {
-    IF_ASSERT_FAILED(n <= ::mu::engraving::MeasureRepeat::max_num_measures) {
-        num_measures_ = ::mu::engraving::MeasureRepeat::max_num_measures;
+    IF_ASSERT_FAILED(n <= ::engrave::score::MeasureRepeat::max_num_measures) {
+        num_measures_ = ::engrave::score::MeasureRepeat::max_num_measures;
         return;
     }
 
@@ -169,4 +168,4 @@ Fraction MeasureRepeat::ticks_impl() const {
     }
     return Fraction(0, 1);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

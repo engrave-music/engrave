@@ -8,12 +8,12 @@ import engrave.engraving.dom;
 import :fraction;
 import :timeline;
 
-export namespace mu::iex::midi {
+export namespace engrave::io::midi {
 struct MidiNote {
     int pitch = 0;
     int velo = 0;
     ReducedFraction off_time;
-    engraving::Tie *tie = nullptr;
+    engrave::score::Tie *tie = nullptr;
     bool staccato = false;
     bool is_in_tuplet = false;
     // for offTime quantization
@@ -41,4 +41,4 @@ struct MidiChord {
         return false;
     }
 };
-} // namespace mu::iex::midi
+} // namespace engrave::io::midi

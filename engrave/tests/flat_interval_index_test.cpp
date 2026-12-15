@@ -7,10 +7,10 @@ import loia.initializer_list;
 import loia.test;
 import engrave.engraving.dom;
 
-using mu::engraving::FlatInterval;
-using mu::engraving::FlatIntervalIndex;
-using mu::engraving::Spanner;
-using mu::engraving::SpannerMap;
+using engrave::score::FlatInterval;
+using engrave::score::FlatIntervalIndex;
+using engrave::score::Spanner;
+using engrave::score::SpannerMap;
 
 namespace {
 

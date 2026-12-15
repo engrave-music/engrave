@@ -30,9 +30,9 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::musicxml {
+namespace engrave::io::musicxml {
 //---------------------------------------------------------
 //   noteTypeToFraction
 //---------------------------------------------------------
@@ -128,8 +128,8 @@ loia::String MusicXmlNoteDuration::check_timing(const loia::String &type, const 
 
     if (spec_dura_.is_valid() && calc_dura_.is_valid()) {
         if (spec_dura_ != calc_dura_) {
-            error_str = muse::text_ops::arg("calculated duration (%1) not equal to specified duration (%2)", calc_dura_.to_string(),
-                                            spec_dura_.to_string());
+            error_str = engrave::base::text_ops::arg("calculated duration (%1) not equal to specified duration (%2)",
+                                                     calc_dura_.to_string(), spec_dura_.to_string());
 
             if (rest && type == "whole" && spec_dura_.is_valid()) {
                 // Sibelius whole measure rest (not an error)
@@ -191,7 +191,7 @@ loia::String MusicXmlNoteDuration::check_timing(const loia::String &type, const 
  Parse the /score-partwise/part/measure/note/duration node.
  */
 
-void MusicXmlNoteDuration::duration(muse::XmlStreamReader &e) {
+void MusicXmlNoteDuration::duration(engrave::base::XmlStreamReader &e) {
     logger_->log_debug_trace("MusicXmlParserPass1::duration", &e);
 
     spec_dura_.set(0, 0); // invalid unless set correctly
@@ -208,7 +208,7 @@ void MusicXmlNoteDuration::duration(muse::XmlStreamReader &e) {
  Return true if handled.
  */
 
-bool MusicXmlNoteDuration::read_properties(muse::XmlStreamReader &e) {
+bool MusicXmlNoteDuration::read_properties(engrave::base::XmlStreamReader &e) {
     const loia::StrView tag(e.name());
     if (tag == "dot") {
         dots_++;
@@ -232,7 +232,7 @@ bool MusicXmlNoteDuration::read_properties(muse::XmlStreamReader &e) {
  Parse the /score-partwise/part/measure/note/time-modification node.
  */
 
-void MusicXmlNoteDuration::time_modification(muse::XmlStreamReader &e) {
+void MusicXmlNoteDuration::time_modification(engrave::base::XmlStreamReader &e) {
     logger_->log_debug_trace("MusicXmlParserPass1::timeModification", &e);
 
     int int_actual = 0;
@@ -254,18 +254,19 @@ void MusicXmlNoteDuration::time_modification(muse::XmlStreamReader &e) {
                 normal_type_.set_type(TConv::from_xml(str_normal_type.view(), DurationType::V_INVALID));
             }
         } else {
-            logger_->log_debug_info(muse::text_ops::arg("skipping '%1'", muse::text_ops::from_ascii(e.name())), &e);
+            logger_->log_debug_info(engrave::base::text_ops::arg("skipping '%1'", engrave::base::text_ops::from_ascii(e.name())), &e);
             e.skip_current_element();
         }
     }
 
-    int_actual = muse::text_ops::to_int(str_actual);
-    int_normal = muse::text_ops::to_int(str_normal);
+    int_actual = engrave::base::text_ops::to_int(str_actual);
+    int_normal = engrave::base::text_ops::to_int(str_normal);
     if (int_actual > 0 && int_normal > 0) {
         time_mod_.set(int_normal, int_actual);
     } else {
         time_mod_.set(1, 1);
-        logger_->log_error(muse::text_ops::arg("illegal time-modification: actual-notes %1 normal-notes %2", str_actual, str_normal), &e);
+        logger_->log_error(
+            engrave::base::text_ops::arg("illegal time-modification: actual-notes %1 normal-notes %2", str_actual, str_normal), &e);
     }
 }
-} // namespace mu::iex::musicxml
+} // namespace engrave::io::musicxml

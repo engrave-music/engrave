@@ -13,25 +13,25 @@ import engrave.engraving.dom;
 extern "C++" {
 // SPDX-License-Identifier: GPL-3.0-only
 
-namespace mu::engraving::write {
+namespace engrave::score::write {
 namespace {
 using ::engrave::ExportWarning;
 using ::engrave::ExportWarningObject;
 using ::engrave::ErrorCode;
 
 bool budget_failed() noexcept {
-    auto *budget = muse::io::active_write_budget;
+    auto *budget = engrave::base::io::active_write_budget;
     return budget && budget->failed();
 }
 
 bool poll() {
-    muse::io::count_write_stage_unit();
-    auto *budget = muse::io::active_write_budget;
+    engrave::base::io::count_write_stage_unit();
+    auto *budget = engrave::base::io::active_write_budget;
     return !budget || budget->poll();
 }
 
 bool charge(loia::usize bytes) {
-    auto *budget = muse::io::active_write_budget;
+    auto *budget = engrave::base::io::active_write_budget;
     return !budget || budget->charge(bytes);
 }
 
@@ -209,7 +209,7 @@ void warn_active_instrument_groups(const Score &score, LossySink &sink) {
         for (loia::usize index = 0; index < grouped.size(); ++index) {
             if (!poll()) return;
             const auto *part = score.parts()[index];
-            const auto *instrument = part->instrument(mu::engraving::Fraction::from_ticks(tick));
+            const auto *instrument = part->instrument(engrave::score::Fraction::from_ticks(tick));
             const auto &label = instrument->instrument_label();
             if (part->is_shared_part() || !label.allow_group_name()) {
                 group_start = nullptr;
@@ -403,23 +403,23 @@ bool is_valid_xml_fragment(loia::StrView fragment) {
     wrapped.append("<n>");
     wrapped.append(fragment);
     wrapped.append("</n>");
-    muse::XmlStreamReader reader(wrapped.view());
+    engrave::base::XmlStreamReader reader(wrapped.view());
     if (reader.is_error()) return false;
-    if (reader.read_next() != muse::XmlStreamReader::START_ELEMENT || reader.name() != "n") return false;
+    if (reader.read_next() != engrave::base::XmlStreamReader::START_ELEMENT || reader.name() != "n") return false;
     int depth = 1;
     while (depth > 0) {
         if (!poll()) return false;
         const auto tok = reader.read_next();
         if (reader.is_error()) return false;
         switch (tok) {
-            case muse::XmlStreamReader::START_ELEMENT: ++depth; break;
-            case muse::XmlStreamReader::END_ELEMENT: --depth; break;
-            case muse::XmlStreamReader::CHARACTERS:
-            case muse::XmlStreamReader::COMMENT: break;
+            case engrave::base::XmlStreamReader::START_ELEMENT: ++depth; break;
+            case engrave::base::XmlStreamReader::END_ELEMENT: --depth; break;
+            case engrave::base::XmlStreamReader::CHARACTERS:
+            case engrave::base::XmlStreamReader::COMMENT: break;
             default: return false;
         }
     }
-    return reader.read_next() == muse::XmlStreamReader::END_DOCUMENT && !reader.is_error();
+    return reader.read_next() == engrave::base::XmlStreamReader::END_DOCUMENT && !reader.is_error();
 }
 
 loia::String &resolve_instrument_name_tokens(loia::String &str, const loia::String &name, const loia::String &transposition,
@@ -428,17 +428,17 @@ loia::String &resolve_instrument_name_tokens(loia::String &str, const loia::Stri
     static constexpr loia::StrView transp = "$transposition";
     static constexpr loia::StrView number_value = "$number";
 
-    muse::text_ops::replace_in_place(str, name_value, name);
-    muse::text_ops::replace_in_place(str, transp, transposition);
+    engrave::base::text_ops::replace_in_place(str, name_value, name);
+    engrave::base::text_ops::replace_in_place(str, transp, transposition);
 
     if (!number.empty()) {
-        muse::text_ops::replace_in_place(str, number_value, number);
+        engrave::base::text_ops::replace_in_place(str, number_value, number);
     } else if (str.contains(" $number")) {
-        muse::text_ops::remove_all(str, " $number");
+        engrave::base::text_ops::remove_all(str, " $number");
     } else if (str.contains("$number ")) {
-        muse::text_ops::remove_all(str, "$number ");
+        engrave::base::text_ops::remove_all(str, "$number ");
     } else if (str.contains("$number")) {
-        muse::text_ops::remove_all(str, "$number");
+        engrave::base::text_ops::remove_all(str, "$number");
     }
 
     return str;
@@ -459,7 +459,7 @@ loia::String formatted_instrument_name_470(const Instrument &instrument, const M
     const loia::String transposition = show_transpo ? instrument.transposition() : loia::String();
 
     const bool show_number = long_names ? label.show_number_long() : label.show_number_short();
-    loia::String number = instrument.number() > 0 && show_number ? muse::text_ops::number(instrument.number()) : loia::String();
+    loia::String number = instrument.number() > 0 && show_number ? engrave::base::text_ops::number(instrument.number()) : loia::String();
 
     const InstrumentNamesFormat name_format =
         style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
@@ -487,7 +487,7 @@ loia::String formatted_instrument_name_470(const Instrument &instrument, const M
             return transposition + " " + instr_name + (number.empty() ? loia::String() : " " + number);
         default: {
             // Style custom format strings are stored as plain text; escape literals before substituting XML-escaped label tokens.
-            loia::String result = muse::text_ops::xml_escape(
+            loia::String result = engrave::base::text_ops::xml_escape(
                 style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT));
             return resolve_instrument_name_tokens(result, instr_name, transposition, number);
         }
@@ -583,8 +583,8 @@ struct ScorePlanner {
                 AuthoredChildKey existing{role, prior, 0, 1};
                 if (auto *first = table.carrier(existing)) {
                     if (!kept.is_valid()) kept = first->legacy_eid;
-                    if (carrier && carrier->track != muse::nidx && first->track != muse::nidx && carrier->track != chord.track() &&
-                        first->track != chord.track() && carrier->track != first->track)
+                    if (carrier && carrier->track != engrave::base::nidx && first->track != engrave::base::nidx &&
+                        carrier->track != chord.track() && first->track != chord.track() && carrier->track != first->track)
                         conflict();
                 }
                 for (const auto &entry : table.entries) {
@@ -722,7 +722,7 @@ struct ScorePlanner {
         }
         auto add = [&](bool long_name, int pos, loia::String value) {
             if (stopped() || value.empty()) return;
-            muse::text_ops::replace_in_place(value, "\n", "<br/>");
+            engrave::base::text_ops::replace_in_place(value, "\n", "<br/>");
             const bool valid = is_valid_xml_fragment(value.view());
             if (stopped()) return;
             if (!valid) {
@@ -797,7 +797,7 @@ struct ScorePlanner {
                         if (bracket->bracket_type() < BracketType::NORMAL || bracket->bracket_type() > BracketType::LINE)
                             reject(*staff, "BracketItem/type");
                         const auto color = bracket->color();
-                        if (color != bracket->property_default(Pid::COLOR).value<muse::Color>())
+                        if (color != bracket->property_default(Pid::COLOR).value<engrave::base::Color>())
                             plan.bracket_colors.emplace(
                                 bracket,
                                 color.alpha() == 255 ?
@@ -1306,7 +1306,7 @@ struct ScorePlanner {
                 }
                 const auto *first = to_note(start);
                 if (back && (back != end || (sp.is_tie() ? first->tie_for_non_partial() != &sp :
-                                                           !muse::contains(first->spanner_for_ids(), SpannerId{sp.dom_id()})))) {
+                                                           !engrave::base::contains(first->spanner_for_ids(), SpannerId{sp.dom_id()})))) {
                     reject(sp, endpoint_detail());
                     return;
                 }
@@ -1394,11 +1394,11 @@ bool legacy_excerpt_tracks(const Excerpt &excerpt, Write470ScorePlan &plan) {
     const auto source_track_count = master->nstaves() * voices;
     const auto destination_track_count = score.nstaves() * voices;
     if (!charge(destination_track_count * sizeof(track_idx_t) + master->nstaves())) return false;
-    auto source_tracks = loia::Vec<track_idx_t>::filled(destination_track_count, muse::nidx);
+    auto source_tracks = loia::Vec<track_idx_t>::filled(destination_track_count, engrave::base::nidx);
     for (auto [src, dst] : tracks) {
         if (!poll()) return false;
         plan.legacy_excerpt_tracks.push_back({src, dst});
-        if (src >= source_track_count || dst >= destination_track_count || source_tracks[dst] != muse::nidx) return false;
+        if (src >= source_track_count || dst >= destination_track_count || source_tracks[dst] != engrave::base::nidx) return false;
         source_tracks[dst] = src;
     }
 
@@ -1431,7 +1431,7 @@ bool legacy_excerpt_tracks(const Excerpt &excerpt, Write470ScorePlan &plan) {
             }
         }
         for (; next < first + voices; ++next)
-            if (source_tracks[next] != muse::nidx) return false;
+            if (source_tracks[next] != engrave::base::nidx) return false;
     }
     return true;
 }
@@ -1463,7 +1463,7 @@ Write470Plan invalid_plan(loia::String message) {
 
 Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470Validator> style,
                                  loia::Optional<Write470Validator> chord_list) {
-    muse::io::WriteStageScope progress(muse::io::WriteBudget::Stage::CONVERTING);
+    engrave::base::io::WriteStageScope progress(engrave::base::io::WriteBudget::Stage::CONVERTING);
     Write470Plan result;
     if (!poll()) return Write470Plan{};
     if (auto &fault = ::engrave::write470::warning_identity_test_fault(); fault) {
@@ -1600,7 +1600,7 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
     if (budget_failed()) return Write470Plan{};
     return result;
 }
-} // namespace mu::engraving::write
+} // namespace engrave::score::write
 
 namespace engrave::write470 {
 loia::Optional<ExportWarning> &warning_identity_test_fault() {

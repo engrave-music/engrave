@@ -35,10 +35,9 @@ extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 XmlReader::~XmlReader() {}
 
 PointF XmlReader::read_point() {
@@ -125,10 +124,10 @@ Fraction XmlReader::read_fraction() {
     loia::StrView s = read_ascii_text();
     if (!s.empty()) {
         if (auto i = s.find('/')) {
-            z = muse::text_ops::parse_int<int>(s.substr(0, *i)).value_or(0);
-            n = muse::text_ops::parse_int<int>(s.substr(*i + 1)).value_or(0);
+            z = engrave::base::text_ops::parse_int<int>(s.substr(0, *i)).value_or(0);
+            n = engrave::base::text_ops::parse_int<int>(s.substr(*i + 1)).value_or(0);
         } else {
-            return Fraction::from_ticks(muse::text_ops::parse_int<int>(s).value_or(0));
+            return Fraction::from_ticks(engrave::base::text_ops::parse_int<int>(s).value_or(0));
         }
     }
     return Fraction(z, n);
@@ -167,9 +166,9 @@ double XmlReader::read_double(double min, double max) {
 
 void XmlReader::html_to_string(int level, loia::String *s) {
     bool self_closing = no_children();
-    *s += '<' + muse::text_ops::from_ascii(name());
+    *s += '<' + engrave::base::text_ops::from_ascii(name());
     for (const Attribute &a : attributes()) {
-        *s += ' ' + muse::text_ops::from_ascii(a.name) + "=\"" + a.value + '\"';
+        *s += ' ' + engrave::base::text_ops::from_ascii(a.name) + "=\"" + a.value + '\"';
     }
     *s += self_closing ? "/>" : ">";
     ++level;
@@ -179,13 +178,13 @@ void XmlReader::html_to_string(int level, loia::String *s) {
             case XmlStreamReader::START_ELEMENT: html_to_string(level, s); break;
             case XmlStreamReader::END_ELEMENT:
                 if (!self_closing) {
-                    *s += "</" + muse::text_ops::from_ascii(name()) + '>';
+                    *s += "</" + engrave::base::text_ops::from_ascii(name()) + '>';
                 }
                 --level;
                 return;
             case XmlStreamReader::CHARACTERS:
                 if (!s->empty() || !is_whitespace()) {
-                    *s += muse::text_ops::xml_escape(text());
+                    *s += engrave::base::text_ops::xml_escape(text());
                 } else {
                     LOGD() << "ignoring whitespace";
                 }
@@ -211,7 +210,7 @@ loia::String XmlReader::read_xml() {
             case XmlStreamReader::END_ELEMENT: break;
             case XmlStreamReader::CHARACTERS:
                 if (!is_whitespace()) {
-                    s += muse::text_ops::xml_escape(text());
+                    s += engrave::base::text_ops::xml_escape(text());
                 }
                 break;
             case XmlStreamReader::COMMENT: break;
@@ -221,5 +220,5 @@ loia::String XmlReader::read_xml() {
     }
     return s;
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 } // extern "C++"

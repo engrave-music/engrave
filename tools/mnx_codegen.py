@@ -109,7 +109,7 @@ for marking in (
 ):
     DEFAULTS[(marking, "orient")] = "Orientation::AUTO"
 CPP_KEYWORDS = {"default", "class", "operator", "union", "template", "new", "delete", "register", "signed", "unsigned"}
-NAMESPACE = "mu::iex::mnxio::model"
+NAMESPACE = "engrave::io::mnx::model"
 
 
 def camel(name):

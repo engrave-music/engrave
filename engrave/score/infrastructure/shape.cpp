@@ -43,10 +43,9 @@ import :slurs;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
 ShapeElement::ShapeElement(const RectF &f, const EngravingItem *p, bool ignore_for_layout) noexcept
     : RectF(f), item_(p), type_(p ? p->type() : ElementType::INVALID), ignore_for_layout_(ignore_for_layout) {}
@@ -177,7 +176,7 @@ Shape Shape::padded(double p) const {
     return s;
 }
 
-mu::engraving::Shape &mu::engraving::Shape::transform(const muse::draw::Transform &t) {
+engrave::score::Shape &engrave::score::Shape::transform(const engrave::base::draw::Transform &t) {
     for (ShapeElement &el : elements_) {
         static_cast<RectF &>(el) = t.map(el);
     }
@@ -185,7 +184,7 @@ mu::engraving::Shape &mu::engraving::Shape::transform(const muse::draw::Transfor
     return *this;
 }
 
-Shape Shape::transformed(const muse::draw::Transform &t) {
+Shape Shape::transformed(const engrave::base::draw::Transform &t) {
     Shape s(*this);
     return s.transform(t);
 }
@@ -250,7 +249,7 @@ double Shape::min_vertical_distance(const Shape &a, double min_horizontal_cleara
             }
             double ax1 = r1.left();
             double ax2 = r1.right();
-            if (mu::engraving::intersects(ax1, ax2, bx1, bx2, min_horizontal_clearance)) {
+            if (engrave::score::intersects(ax1, ax2, bx1, bx2, min_horizontal_clearance)) {
                 dist = loia::max(dist, r1.bottom() - r2.top());
             }
         }
@@ -284,7 +283,7 @@ double Shape::vertical_clearance(const Shape &a, double min_horizontal_distance)
             }
             double ax1 = r1.left();
             double ax2 = r1.right();
-            if (mu::engraving::intersects(ax1, ax2, bx1, bx2, min_horizontal_distance)) {
+            if (engrave::score::intersects(ax1, ax2, bx1, bx2, min_horizontal_distance)) {
                 dist = loia::min(dist, r2.top() - r1.bottom());
             }
         }
@@ -301,7 +300,7 @@ double Shape::vertical_clearance(const Shape &a, double min_horizontal_distance)
 bool Shape::clears_vertically(const Shape &a) const {
     for (const RectF &r1 : a.elements_) {
         for (const RectF &r2 : elements_) {
-            if (mu::engraving::intersects(r1.left(), r1.right(), r2.left(), r2.right())) {
+            if (engrave::score::intersects(r1.left(), r1.right(), r2.left(), r2.right())) {
                 if (loia::min(r1.top(), r1.bottom()) <= loia::max(r2.top(), r2.bottom())) {
                     return false;
                 }
@@ -440,7 +439,7 @@ double Shape::left_most_edge_at_top() const {
     double edge = loia::max_value<double>();
     const double shape_top = top();
     for (const ShapeElement &sh : elements_) {
-        if (muse::real_is_equal(sh.top(), shape_top)) {
+        if (engrave::base::real_is_equal(sh.top(), shape_top)) {
             edge = loia::min(edge, sh.left());
         }
     }
@@ -561,15 +560,15 @@ loia::Vec<RectF> Shape::to_rects() const {
 }
 
 void Shape::remove_invisibles() {
-    muse::remove_if(elements_, [](ShapeElement &shape_element) {
+    engrave::base::remove_if(elements_, [](ShapeElement &shape_element) {
         return (!shape_element.item() && shape_element.type() == ElementType::INVALID) || !shape_element.visible();
     });
 }
 
 void Shape::remove_types(const loia::FlatSet<ElementType> &types) {
-    muse::remove_if(elements_, [&types](ShapeElement &shape_element) {
+    engrave::base::remove_if(elements_, [&types](ShapeElement &shape_element) {
         const ElementType type = shape_element.type();
-        return type != ElementType::INVALID && muse::contains(types, type);
+        return type != ElementType::INVALID && engrave::base::contains(types, type);
     });
 }
 
@@ -622,15 +621,15 @@ bool Shape::intersects_translated(const PointF &offset, const Shape &other, cons
     return false;
 }
 
-void mu::engraving::dump(const ShapeElement &se, loia::String &out) {
+void engrave::score::dump(const ShapeElement &se, loia::String &out) {
     const RectF *r = &se;
     out += "item: ";
     out += se.item() ? se.item()->type_name() : "no";
     out += " rect: ";
-    muse::dump(*r, out);
+    engrave::base::dump(*r, out);
 }
 
-void mu::engraving::dump(const Shape &sh, loia::String &out) {
+void engrave::score::dump(const Shape &sh, loia::String &out) {
     out += "Shape size: ";
     out += loia::format("{}", sh.size());
     out += "\n";
@@ -641,7 +640,7 @@ void mu::engraving::dump(const Shape &sh, loia::String &out) {
     }
 }
 
-loia::String mu::engraving::dump(const Shape &sh) {
+loia::String engrave::score::dump(const Shape &sh) {
     loia::String out;
     dump(sh, out);
     return out;

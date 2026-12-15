@@ -8,7 +8,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import :api;
 
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 struct PassBase {
     virtual ~PassBase() = default;
 
@@ -92,10 +92,10 @@ private:
     static bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const LayoutContext &ctx);
     static bool break_multi_measure_rest(const LayoutContext &ctx, Measure *m);
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score
 
 // Display-element maintenance. Source repairs live in normalization/normalize.cpp.
-namespace mu::engraving::rendering::score {
+namespace engrave::score::rendering::score {
 struct ModifyDom {
 
     static void create_stems(const Measure *measure, LayoutContext &ctx);
@@ -422,8 +422,8 @@ private:
 
     // The space between two vertically adjacent visible staves
     struct Gap {
-        staff_idx_t upper_staff_idx = muse::nidx;
-        staff_idx_t lower_staff_idx = muse::nidx;
+        staff_idx_t upper_staff_idx = engrave::base::nidx;
+        staff_idx_t lower_staff_idx = engrave::base::nidx;
         double y_staff_diff =
             0.0; // Inside a gap, everything is expressed relative to its upper staff, so we need the y diff between staves
         loia::Vec<CenterableItem> items;
@@ -476,4 +476,4 @@ struct PassResetLayoutData : PassBase {
 private:
     void do_run(Score *score, LayoutContext &ctx) override;
 };
-} // namespace mu::engraving::rendering::score
+} // namespace engrave::score::rendering::score

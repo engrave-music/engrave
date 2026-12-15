@@ -44,7 +44,7 @@ import :object;
 import :item_bases;
 import :measure;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   Text
 //---------------------------------------------------------
@@ -79,9 +79,9 @@ inline const Text *to_text(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_text());
     return static_cast<const Text *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct StaffText final : StaffTextBase {
 private:
     DECLARE_CLASSOF(ElementType::STAFF_TEXT)
@@ -128,9 +128,9 @@ inline const StaffText *to_staff_text(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_staff_text());
     return static_cast<const StaffText *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   SystemText
 //---------------------------------------------------------
@@ -162,9 +162,9 @@ inline const SystemText *to_system_text(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_system_text());
     return static_cast<const SystemText *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   MeasureNumberBase
 ///   The basic element making measure numbers.
@@ -178,9 +178,9 @@ public:
 
     inline Measure *measure() const { return to_measure(ownership_parent()); }
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   MeasureNumber
 //---------------------------------------------------------
@@ -205,9 +205,9 @@ inline const MeasureNumber *to_measure_number(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_measure_number());
     return static_cast<const MeasureNumber *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class MMRestRangeBracketType : unsigned char { BRACKETS, PARENTHESES, NONE };
 
 struct MMRestRange : MeasureNumberBase {
@@ -236,9 +236,9 @@ inline const MMRestRange *to_mm_rest_range(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_mm_rest_range());
     return static_cast<const MMRestRange *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   @@ RehearsalMark
 //---------------------------------------------------------
@@ -277,9 +277,9 @@ inline const RehearsalMark *to_rehearsal_mark(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_rehearsal_mark());
     return static_cast<const RehearsalMark *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct PlayCountText final : TextBase {
 private:
@@ -319,9 +319,9 @@ inline const PlayCountText *to_play_count_text(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_play_count_text());
     return static_cast<const PlayCountText *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   InstrumentName
 //---------------------------------------------------------
@@ -365,7 +365,7 @@ public:
 
     private:
         int column_ = 0;
-        staff_idx_t end_idx_of_group_ = muse::nidx; // one-after last spanned staff (for GROUP types)
+        staff_idx_t end_idx_of_group_ = engrave::base::nidx; // one-after last spanned staff (for GROUP types)
     };
     DECLARE_LAYOUTDATA_METHODS(InstrumentName)
 
@@ -385,9 +385,9 @@ inline const InstrumentName *to_instrument_name(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_instrument_name());
     return static_cast<const InstrumentName *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct StaveSharingLabel final : StaffTextBase {
 private:
     DECLARE_CLASSOF(ElementType::STAVE_SHARING_LABEL)
@@ -405,9 +405,9 @@ inline const StaveSharingLabel *to_stave_sharing_label(const EngravingObject *e)
     LOIA_DEBUG_ASSERT(!e || e->is_stave_sharing_label());
     return static_cast<const StaveSharingLabel *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class TripletFeelType : unsigned char { NONE, TRIPLET_8TH, TRIPLET_16TH, DOTTED_8TH, DOTTED_16TH, SCOTTISH_8TH, SCOTTISH_16TH };
 
 //---------------------------------------------------------
@@ -449,9 +449,9 @@ inline const TripletFeel *to_triplet_feel(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_triplet_feel());
     return static_cast<const TripletFeel *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class TempoTextType : signed char {
     NORMAL,
     A_TEMPO,
@@ -549,9 +549,9 @@ inline const TempoText *to_tempo_text(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_tempo_text());
     return static_cast<const TempoText *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 ///    Jump label
 //
 //   @P continueAt  string
@@ -619,9 +619,9 @@ struct JumpTypeTableItem {
 };
 
 extern const loia::Vec<JumpTypeTableItem> jump_type_table;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //
 //   @P label       string
 //   @P markerType  enum (Marker.CODA, .CODETTA, .FINE, .SEGNO, .TOCODA, .USER, .VARCODA, .VARSEGNO)
@@ -649,7 +649,7 @@ public:
                marker_type_ == MarkerType::DA_DBLCODA;
     }
 
-    inline bool is_right_marker() const { return muse::contains(Marker::right_markers, marker_type_); }
+    inline bool is_right_marker() const { return engrave::base::contains(Marker::right_markers, marker_type_); }
 
     inline Measure *measure() const { return (Measure *) ownership_parent(); }
 
@@ -696,4 +696,4 @@ struct MarkerTypeTableItem {
 };
 
 extern const loia::Vec<MarkerTypeTableItem> marker_type_table;
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -44,7 +44,7 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 //---------------------------------------------------------
 //   Page
@@ -60,8 +60,8 @@ EngravingItem *Page::layout_parent_impl() const {
 }
 
 Page::~Page() {
-    muse::delete_all(header_texts_);
-    muse::delete_all(footer_texts_);
+    engrave::base::delete_all(header_texts_);
+    engrave::base::delete_all(footer_texts_);
     for (System *s : systems_) {
         if (s->page() == this) {
             s->set_page(nullptr);
@@ -123,12 +123,12 @@ void Page::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
     func(this);
 
-    for (int i = 0; i < ::mu::engraving::max_headers; i++) {
+    for (int i = 0; i < ::engrave::score::max_headers; i++) {
         if (Text *t = header_text(i)) {
             func(t);
         }
     }
-    for (int i = 0; i < ::mu::engraving::max_footers; i++) {
+    for (int i = 0; i < ::engrave::score::max_footers; i++) {
         if (Text *t = footer_text(i)) {
             func(t);
         }
@@ -160,7 +160,7 @@ loia::Vec<EngravingItem *> Page::elements() const { return get_children(false); 
 double Page::tm() const {
     return ((!style().style_b(Sid::PAGE_TWOSIDED) || is_odd()) ? style().style_d(Sid::PAGE_ODD_TOP_MARGIN) :
                                                                  style().style_d(Sid::PAGE_EVEN_TOP_MARGIN)) *
-           ::mu::engraving::dpi;
+           ::engrave::score::dpi;
 }
 
 //---------------------------------------------------------
@@ -170,7 +170,7 @@ double Page::tm() const {
 double Page::bm() const {
     return ((!style().style_b(Sid::PAGE_TWOSIDED) || is_odd()) ? style().style_d(Sid::PAGE_ODD_BOTTOM_MARGIN) :
                                                                  style().style_d(Sid::PAGE_EVEN_BOTTOM_MARGIN)) *
-           ::mu::engraving::dpi;
+           ::engrave::score::dpi;
 }
 
 //---------------------------------------------------------
@@ -180,7 +180,7 @@ double Page::bm() const {
 double Page::lm() const {
     return ((!style().style_b(Sid::PAGE_TWOSIDED) || is_odd()) ? style().style_d(Sid::PAGE_ODD_LEFT_MARGIN) :
                                                                  style().style_d(Sid::PAGE_EVEN_LEFT_MARGIN)) *
-           ::mu::engraving::dpi;
+           ::engrave::score::dpi;
 }
 
 //---------------------------------------------------------
@@ -188,7 +188,7 @@ double Page::lm() const {
 //---------------------------------------------------------
 
 double Page::rm() const {
-    return (style().style_d(Sid::PAGE_WIDTH) - style().style_d(Sid::PAGE_PRINTABLE_WIDTH)) * ::mu::engraving::dpi - lm();
+    return (style().style_d(Sid::PAGE_WIDTH) - style().style_d(Sid::PAGE_PRINTABLE_WIDTH)) * ::engrave::score::dpi - lm();
 }
 
 //---------------------------------------------------------

@@ -33,9 +33,9 @@ import :renderers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static constexpr bool ignore_unplayable = false;
 
@@ -102,13 +102,13 @@ void BendsRenderer::render(const Note *note, const RenderingContext &ctx, const 
     }
 
     if (const GuitarBend *bend_back = note->bend_back()) {
-        static constexpr auto should_render_note_with_bend_back = mu::engraving::sorted_values<GuitarBendType>({
+        static constexpr auto should_render_note_with_bend_back = engrave::score::sorted_values<GuitarBendType>({
             GuitarBendType::PRE_BEND,
             GuitarBendType::PRE_DIVE,
             GuitarBendType::SCOOP,
         });
 
-        if (!muse::contains(should_render_note_with_bend_back, bend_back->bend_type())) {
+        if (!engrave::base::contains(should_render_note_with_bend_back, bend_back->bend_type())) {
             return;
         }
     }
@@ -292,8 +292,8 @@ RenderingContext BendsRenderer::build_rendering_context(const Note *note, const 
         inherited.erase(type);
     }
 
-    RenderingContext ctx = engraving::build_rendering_ctx(chord, initial_ctx.position_tick_offset, initial_ctx.profile,
-                                                          initial_ctx.playback_ctx, loia::move(inherited));
+    RenderingContext ctx = engrave::score::build_rendering_ctx(chord, initial_ctx.position_tick_offset, initial_ctx.profile,
+                                                               initial_ctx.playback_ctx, loia::move(inherited));
 
     ChordArticulationsParser::build_chord_articulation_map(chord, ctx, ctx.common_articulations);
 
@@ -341,7 +341,7 @@ void BendsRenderer::emit_bend(const Note *start_note, const RenderingContext &st
 loia::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestamp, duration_t note_duration,
                                                        const PitchOffsets &pitch_offsets, const BendTimeFactorMap &time_factor_map) {
     auto find_factors_at_time = [&time_factor_map](mpe::timestamp_t time) -> const BendTimeFactors & {
-        auto it = muse::find_less_or_equal(time_factor_map, time);
+        auto it = engrave::base::find_less_or_equal(time_factor_map, time);
         if (it == time_factor_map.end()) {
             static const BendTimeFactors dummy;
             return dummy;

@@ -31,11 +31,10 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   tremoloStyle
 //---------------------------------------------------------
@@ -47,7 +46,7 @@ static const ElementStyle tremolo_style = ElementStyle::of(StyledProperty{Sid::T
 //---------------------------------------------------------
 
 TremoloTwoChord::TremoloTwoChord(DummyParentOr<Chord> parent) : BeamBase(ElementType::TREMOLO_TWOCHORD, parent, ElementFlag::NOTHING) {
-    init_element_style(&::mu::engraving::tremolo_style);
+    init_element_style(&::engrave::score::tremolo_style);
 }
 
 TremoloTwoChord::TremoloTwoChord(const TremoloTwoChord &t) : BeamBase(t) {
@@ -356,7 +355,7 @@ int TremoloTwoChord::min_cr_move_impl() const {
 // used for palettes
 PainterPath TremoloTwoChord::base_path(double stretch) const {
     bool trad_alternate = style_ == TremoloStyle::TRADITIONAL_ALTERNATE;
-    if (trad_alternate && muse::real_is_equal(stretch, 0.)) {
+    if (trad_alternate && engrave::base::real_is_equal(stretch, 0.)) {
         // this shape will have to be constructed after the stretch
         // is known
         return PainterPath();
@@ -408,4 +407,4 @@ void TremoloTwoChord::compute_shape() {
     path_ = base_path();
     setbbox(path_.bounding_rect());
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -15,24 +15,24 @@ import engrave.internal;
 namespace engrave {
 namespace {
 
-using mu::engraving::ChordRest;
-using mu::engraving::EngravingItem;
-using mu::engraving::EngravingObject;
-using mu::engraving::MasterScore;
-using mu::engraving::Measure;
-using mu::engraving::MeasureBase;
-using mu::engraving::Page;
-using mu::engraving::Part;
-using mu::engraving::Pid;
-using mu::engraving::Score;
-using mu::engraving::Segment;
-using mu::engraving::Spanner;
-using mu::engraving::Staff;
-using mu::engraving::StaffGroup;
-using mu::engraving::StaffType;
+using engrave::score::ChordRest;
+using engrave::score::EngravingItem;
+using engrave::score::EngravingObject;
+using engrave::score::MasterScore;
+using engrave::score::Measure;
+using engrave::score::MeasureBase;
+using engrave::score::Page;
+using engrave::score::Part;
+using engrave::score::Pid;
+using engrave::score::Score;
+using engrave::score::Segment;
+using engrave::score::Spanner;
+using engrave::score::Staff;
+using engrave::score::StaffGroup;
+using engrave::score::StaffType;
 
 // Ticks per whole note: the engine divides a quarter note into Constants::DIVISION.
-constexpr loia::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
+constexpr loia::i64 whole_note_ticks = 4 * engrave::score::Constants::division;
 
 // Outline positions retain their tick-grid representation.
 Fraction whole_notes(int ticks) { return {ticks, whole_note_ticks}; }
@@ -41,18 +41,18 @@ Fraction whole_notes(int ticks) { return {ticks, whole_note_ticks}; }
 // the full int64 range without overflowing on unreduced fractions.
 bool before(const Fraction &a, const Fraction &b) noexcept { return a < b; }
 
-Fraction fraction_of(const mu::engraving::Fraction &value) { return {value.numerator64(), value.denominator64()}; }
+Fraction fraction_of(const engrave::score::Fraction &value) { return {value.numerator64(), value.denominator64()}; }
 
-Fraction musical_time(mu::engraving::Fraction value) {
+Fraction musical_time(engrave::score::Fraction value) {
     value.reduce();
     return fraction_of(value);
 }
 
 loia::String plain_text(const loia::String &text) { return text; }
 
-PropertyRead finish_property_read(Pid pid, const mu::engraving::PropertyValue &actual, const mu::engraving::PropertyValue &fallback,
+PropertyRead finish_property_read(Pid pid, const engrave::score::PropertyValue &actual, const engrave::score::PropertyValue &fallback,
                                   bool styled) {
-    const mu::engraving::PType type = mu::engraving::property_type(pid);
+    const engrave::score::PType type = engrave::score::property_type(pid);
     PropertyRead read;
     read.name = api::name_of(pid);
     read.value = api::to_value(type, actual);
@@ -75,26 +75,26 @@ PropertyRead finish_property_read(Pid pid, const mu::engraving::PropertyValue &a
 
 PropertyRead read_property(const EngravingObject &object, Pid pid) {
     const auto actual = object.get_property(pid);
-    const mu::engraving::PropertyValue fallback = object.property_default(pid);
+    const engrave::score::PropertyValue fallback = object.property_default(pid);
     bool styled = object.is_styled(pid);
     if (styled && pid == Pid::PLACEMENT && object.is_engraving_item() &&
-        mu::engraving::to_engraving_item(&object)->has_voice_assignment_properties()) {
-        styled = object.get_property(Pid::DIRECTION).value<mu::engraving::DirectionV>() == mu::engraving::DirectionV::AUTO;
+        engrave::score::to_engraving_item(&object)->has_voice_assignment_properties()) {
+        styled = object.get_property(Pid::DIRECTION).value<engrave::score::DirectionV>() == engrave::score::DirectionV::AUTO;
     }
     return finish_property_read(pid, actual, fallback, styled);
 }
 
-mu::engraving::PropertyValue scaled_override_value(const Spanner &spanner, const mu::engraving::AuthoredOverrideEntry &entry) {
-    if (entry.unit == mu::engraving::AuthoredOverrideUnit::NATIVE) return entry.value;
-    const double scale = entry.unit == mu::engraving::AuthoredOverrideUnit::SPATIUM ? spanner.style().spatium() : mu::engraving::dpmm;
-    if (mu::engraving::property_type(entry.pid) == mu::engraving::PType::POINT) {
-        return entry.value.value<mu::engraving::PointF>() * scale;
+engrave::score::PropertyValue scaled_override_value(const Spanner &spanner, const engrave::score::AuthoredOverrideEntry &entry) {
+    if (entry.unit == engrave::score::AuthoredOverrideUnit::NATIVE) return entry.value;
+    const double scale = entry.unit == engrave::score::AuthoredOverrideUnit::SPATIUM ? spanner.style().spatium() : engrave::score::dpmm;
+    if (engrave::score::property_type(entry.pid) == engrave::score::PType::POINT) {
+        return entry.value.value<engrave::score::PointF>() * scale;
     }
     return entry.value.to_double() * scale;
 }
 
-loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
-    using mu::engraving::ElementType;
+loia::Vec<Pid> spanner_segment_pids(engrave::score::ElementType segment_type) {
+    using engrave::score::ElementType;
     switch (segment_type) {
         case ElementType::SLUR_SEGMENT:
         case ElementType::TIE_SEGMENT:
@@ -205,19 +205,19 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
             for (const Pid pid : k_pids) out.push_back(pid);
             return out;
         }
-        default: return api::pids_of(mu::engraving::TConv::to_xml(segment_type));
+        default: return api::pids_of(engrave::score::TConv::to_xml(segment_type));
     }
 }
 
-PropertyRead read_spanner_segment_property(const Spanner &spanner, loia::u32 index, mu::engraving::ElementType segment_type, Pid pid) {
-    using mu::engraving::AuthoredChildKey;
-    using mu::engraving::AuthoredChildRole;
-    using mu::engraving::ElementType;
-    using mu::engraving::PlacementV;
-    using mu::engraving::PointF;
-    using mu::engraving::PropertyFlags;
-    using mu::engraving::PropertyValue;
-    using mu::engraving::Sid;
+PropertyRead read_spanner_segment_property(const Spanner &spanner, loia::u32 index, engrave::score::ElementType segment_type, Pid pid) {
+    using engrave::score::AuthoredChildKey;
+    using engrave::score::AuthoredChildRole;
+    using engrave::score::ElementType;
+    using engrave::score::PlacementV;
+    using engrave::score::PointF;
+    using engrave::score::PropertyFlags;
+    using engrave::score::PropertyValue;
+    using engrave::score::Sid;
 
     const AuthoredChildKey key{AuthoredChildRole::SPANNER_SEGMENT, index};
     const auto *entry = spanner.authored_overrides.find(key, pid);
@@ -271,12 +271,12 @@ PropertyRead read_spanner_segment_property(const Spanner &spanner, loia::u32 ind
             }
             break;
         case Pid::HAS_PARENTHESES:
-            actual = PropertyValue::from_value(mu::engraving::ParenthesesMode::NONE);
+            actual = PropertyValue::from_value(engrave::score::ParenthesesMode::NONE);
             fallback = actual;
             break;
         case Pid::MIN_DISTANCE: {
-            const Sid sid = mu::engraving::spanner_segment_min_distance_sid(segment_type, spanner.system_flag());
-            fallback = sid != Sid::NOSTYLE ? spanner.style_value(pid, sid) : PropertyValue(mu::engraving::Spatium(0.0));
+            const Sid sid = engrave::score::spanner_segment_min_distance_sid(segment_type, spanner.system_flag());
+            fallback = sid != Sid::NOSTYLE ? spanner.style_value(pid, sid) : PropertyValue(engrave::score::Spatium(0.0));
             actual = override_or(fallback, fallback);
             styled = sid != Sid::NOSTYLE && (!entry || entry->flags == PropertyFlags::STYLED);
             break;
@@ -298,7 +298,7 @@ PropertyRead read_spanner_segment_property(const Spanner &spanner, loia::u32 ind
             } else {
                 fallback = PropertyValue::from_value(PlacementV::BELOW);
                 const bool system_s_line =
-                    mu::engraving::spanner_segment_min_distance_sid(segment_type, spanner.system_flag()) != Sid::NOSTYLE;
+                    engrave::score::spanner_segment_min_distance_sid(segment_type, spanner.system_flag()) != Sid::NOSTYLE;
                 PlacementV place =
                     system_s_line ? spanner.placement() : override_or(spanner.get_property(pid), fallback).value<PlacementV>();
                 if (place == PlacementV::ABOVE && spanner.is_system_object_below_bottom_staff()) {
@@ -332,7 +332,7 @@ PropertyRead read_spanner_segment_property(const Spanner &spanner, loia::u32 ind
             fallback = spanner.property_default(pid);
             break;
         case Pid::Z: {
-            const int def_z = mu::engraving::default_z(segment_type);
+            const int def_z = engrave::score::default_z(segment_type);
             fallback = def_z;
             const int z = override_or(spanner.z(), fallback).to_int();
             actual = z == -1 ? def_z : z;
@@ -399,11 +399,11 @@ struct MeasureLookup {
     }
 };
 
-mu::engraving::Fraction duration_of(const EngravingItem &item) {
+engrave::score::Fraction duration_of(const EngravingItem &item) {
     if (item.is_chord_rest()) {
         const auto &rest = static_cast<const ChordRest &>(item);
         // A grace note has no length of its own in this model.
-        if (rest.is_chord() && mu::engraving::to_chord(&rest)->is_grace()) return {};
+        if (rest.is_chord() && engrave::score::to_chord(&rest)->is_grace()) return {};
         return rest.actual_ticks();
     }
     if (item.is_spanner()) return static_cast<const Spanner &>(item).ticks();
@@ -422,7 +422,7 @@ struct Where {
 Where where_of(const EngravingObject &object, const MeasureLookup &index) {
     Where where;
     if (object.is_measure()) {
-        const Measure *measure = mu::engraving::to_measure(&object);
+        const Measure *measure = engrave::score::to_measure(&object);
         where.tick = musical_time(measure->tick());
         where.duration = musical_time(measure->ticks());
         where.measure_index = index.index_of(measure);
@@ -432,14 +432,15 @@ Where where_of(const EngravingObject &object, const MeasureLookup &index) {
         where.duration = musical_time(duration_of(item));
         const auto *barline_segment = item.is_segment() ? &item : item.is_bar_line() ? item.ownership_parent() : nullptr;
         const bool end_barline =
-            barline_segment && barline_segment->is_segment() && mu::engraving::to_segment(barline_segment)->is_end_bar_line_type();
+            barline_segment && barline_segment->is_segment() && engrave::score::to_segment(barline_segment)->is_end_bar_line_type();
         where.measure_index = index.index_of_tick(where.tick, end_barline);
     } else {
         return where; // the score, a part or a staff: not at a position
     }
     if (where.measure_index >= 0) {
         const Measure *measure = index.measures[static_cast<loia::usize>(where.measure_index)];
-        where.offset = object.is_measure() ? Fraction{} : musical_time(mu::engraving::to_engraving_item(&object)->tick() - measure->tick());
+        where.offset =
+            object.is_measure() ? Fraction{} : musical_time(engrave::score::to_engraving_item(&object)->tick() - measure->tick());
         if (measure->eid().is_valid()) where.measure = from_engine(measure->eid());
     }
     return where;
@@ -449,15 +450,15 @@ Where where_of(const EngravingObject &object, const MeasureLookup &index) {
 loia::Pair<loia::i32, loia::i32> staff_and_voice(const EngravingObject &object) {
     if (!object.is_engraving_item()) return {-1, -1};
     const auto track = static_cast<const EngravingItem &>(object).track();
-    if (track == muse::nidx) return {-1, -1};
-    return {static_cast<loia::i32>(track / mu::engraving::voices), static_cast<loia::i32>(track % mu::engraving::voices)};
+    if (track == engrave::base::nidx) return {-1, -1};
+    return {static_cast<loia::i32>(track / engrave::score::voices), static_cast<loia::i32>(track % engrave::score::voices)};
 }
 
 // The nearest element above this one that has an id.  The score itself is not one:
 // it is the document, not the element's parent.
 loia::Optional<ElementId> parent_of(const EngravingObject &object) {
     for (EngravingObject *parent = object.ownership_parent(); parent; parent = parent->ownership_parent()) {
-        if (parent->type() == mu::engraving::ElementType::SCORE) return loia::nullopt;
+        if (parent->type() == engrave::score::ElementType::SCORE) return loia::nullopt;
         if (parent->eid().is_valid()) return from_engine(parent->eid());
     }
     return loia::nullopt;
@@ -484,9 +485,9 @@ loia::Optional<LayoutBox> box_of(const EngravingItem &source, const Score &score
     const MeasureBase *base = const_cast<EngravingItem &>(item).find_measure_base();
     const Page *page = base ? base->page() : nullptr;
     if (!page) return loia::nullopt;
-    const mu::engraving::page_idx_t index = score.page_idx(page);
-    if (index == muse::nidx) return loia::nullopt;
-    const mu::engraving::RectF box = item.page_bounding_rect(mu::engraving::LdAccess::MAYBE_NOTINITED);
+    const engrave::score::page_idx_t index = score.page_idx(page);
+    if (index == engrave::base::nidx) return loia::nullopt;
+    const engrave::score::RectF box = item.page_bounding_rect(engrave::score::LdAccess::MAYBE_NOTINITED);
     return LayoutBox{static_cast<loia::i32>(index), box.x(), box.y(), box.width(), box.height()};
 }
 
@@ -518,7 +519,7 @@ void fill_parts(Outline &outline, Score &score) {
             if (staff->eid().is_valid()) row.id = from_engine(staff->eid());
             row.index = static_cast<loia::i32>(staff->idx());
             row.part = part_index(score, part);
-            const StaffType *type = staff->staff_type(mu::engraving::Fraction(0, 1));
+            const StaffType *type = staff->staff_type(engrave::score::Fraction(0, 1));
             if (type) {
                 row.group = staff_group(type->group());
                 row.lines = type->lines();
@@ -551,12 +552,12 @@ void fill_signatures(Outline &outline, Score &score) {
                     if (!item || item->generated()) continue;
                     SignatureInfo info;
                     if (item->is_time_sig()) {
-                        const auto *time = mu::engraving::to_time_sig(item);
+                        const auto *time = engrave::score::to_time_sig(item);
                         if (time->is_courtesy()) continue;
                         info.type = "TimeSig";
                         info.timesig = fraction_of(time->sig());
                     } else if (item->is_key_sig()) {
-                        const auto *key = mu::engraving::to_key_sig(item);
+                        const auto *key = engrave::score::to_key_sig(item);
                         if (key->is_courtesy()) continue;
                         info.type = "KeySig";
                         info.key = static_cast<loia::i32>(key->concert_key());
@@ -571,7 +572,7 @@ void fill_signatures(Outline &outline, Score &score) {
             }
             for (EngravingItem *item : segment->annotations()) {
                 if (!item || item->generated() || !item->is_tempo_text()) continue;
-                const auto *tempo = mu::engraving::to_tempo_text(item);
+                const auto *tempo = engrave::score::to_tempo_text(item);
                 SignatureInfo info;
                 info.type = "Tempo";
                 info.tick = whole_notes(item->tick().ticks());
@@ -597,7 +598,7 @@ loia::Optional<loia::i32> current_pages(const Score &score, loia::u64 revision, 
 }
 
 void fill_excerpts(Outline &outline, MasterScore &master, loia::u64 revision, loia::u64 font_generation) {
-    for (const mu::engraving::Excerpt *excerpt : master.excerpts()) {
+    for (const engrave::score::Excerpt *excerpt : master.excerpts()) {
         Score *score = excerpt ? excerpt->excerpt_score() : nullptr;
         if (!score) continue;
         ExcerptInfo info;
@@ -628,11 +629,11 @@ Result<MeasureWindow> measure_window(const Query &request, Score &score, MasterS
     const auto index_of = [&](const ElementId &id, loia::StrView what) -> Result<loia::i32> {
         const Result<Resolved> found = resolve(master, id);
         if (!found) return loia::Unexpected(found.error());
-        if (found->object->type() != mu::engraving::ElementType::MEASURE) {
+        if (found->object->type() != engrave::score::ElementType::MEASURE) {
             return fail(ErrorCode::INVALID_ARGUMENT, loia::format("{} is not a measure", what));
         }
         const MeasureLookup index(score);
-        const auto position = index.index_of(mu::engraving::to_measure(found->object));
+        const auto position = index.index_of(engrave::score::to_measure(found->object));
         if (position < 0) return fail(ErrorCode::INVALID_ARGUMENT, loia::format("{} is not a measure of the score", what));
         return position;
     };
@@ -704,7 +705,7 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     // The engine's own metadata derivation (title recognition, the tempo and time
     // signature summary, the measure count), read directly rather than through the
     // full metadata JSON, which would also extract lyrics, parts and frame text.
-    music::ScoreSummary summary = music::score_summary(score);
+    engrave::runtime::ScoreSummary summary = engrave::runtime::score_summary(score);
     outline.title = loia::move(summary.title);
     outline.subtitle = loia::move(summary.subtitle);
     outline.composer = loia::move(summary.composer);
@@ -758,8 +759,8 @@ Result<QueryResult> Document::query(const Query &request) {
         }
     }
     for (const loia::i32 voice : request.voices) {
-        if (voice < 0 || voice >= static_cast<loia::i32>(mu::engraving::voices)) {
-            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("voice {} is not in 0..{}", voice, mu::engraving::voices - 1));
+        if (voice < 0 || voice >= static_cast<loia::i32>(engrave::score::voices)) {
+            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("voice {} is not in 0..{}", voice, engrave::score::voices - 1));
         }
     }
     if (request.from_offset || request.to_offset) {
@@ -884,7 +885,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
             DocAccess::impl(*this).ensure_layout(*spanner->object->score());
             const Result<ResolvedSpannerSegment> resolved = resolve_spanner_segment(master, *spanner_seg);
             if (!resolved) return loia::Unexpected(resolved.error());
-            const loia::StrView type_name = mu::engraving::TConv::to_xml(resolved->segment_type);
+            const loia::StrView type_name = engrave::score::TConv::to_xml(resolved->segment_type);
             const loia::Vec<Pid> known = spanner_segment_pids(resolved->segment_type);
             Result<loia::Vec<Pid>> named = props.empty() ? Result<loia::Vec<Pid>>(known) : named_pids(props);
             if (!named) return loia::Unexpected(named.error());

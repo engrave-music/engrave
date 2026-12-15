@@ -36,9 +36,9 @@ Result<void> configure_soundfonts(Engine &engine, const loia::Vec<loia::String> 
         staged.push_back({loia::move(frozen->path), loia::move(*abs), frozen->id, frozen->content_id, state.manage_soundfonts});
     }
 
-    music::ValidatedSoundFontSet next;
+    engrave::runtime::ValidatedSoundFontSet next;
     if (!staged.empty()) {
-        LOIA_TRY_ASSIGN(next, music::validate_engine_soundfonts(loia::move(staged), state.soundfont_metadata));
+        LOIA_TRY_ASSIGN(next, engrave::runtime::validate_engine_soundfonts(loia::move(staged), state.soundfont_metadata));
     }
     assets.publish_sound_fonts();
     discard.dismiss();

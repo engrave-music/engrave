@@ -13,8 +13,8 @@ using engrave::Format;
 using engrave::PositionKind;
 using engrave::harness::open_golden;
 using engrave::harness::reopen_doc;
-using mu::engraving::MStyle;
-using mu::engraving::Sid;
+using engrave::score::MStyle;
+using engrave::score::Sid;
 
 const MStyle &style_of(engrave::Document &document) { return engrave::harness::master_of(document).style(); }
 

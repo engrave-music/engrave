@@ -34,7 +34,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace {
 
@@ -54,10 +54,10 @@ loia::StrView automation_type_name(AutomationType type) {
     return {};
 }
 
-muse::ID read_id(loia::JsonRef field) {
+engrave::base::ID read_id(loia::JsonRef field) {
     const loia::StrView text = field.str_or();
     const auto parsed = loia::from_chars<loia::u64>(text);
-    return parsed ? muse::ID(*parsed) : muse::ID{};
+    return parsed ? engrave::base::ID(*parsed) : engrave::base::ID{};
 }
 
 AutomationCurveKey read_key(loia::JsonRef curve) {
@@ -72,13 +72,13 @@ AutomationCurveKey read_key(loia::JsonRef curve) {
 
     if (const loia::JsonRef part = curve["partId"]) {
         const loia::StrView inst = curve["instrumentId"].str_or();
-        return AutomationCurveKey::instrument(type, {read_id(part), muse::text_ops::from_utf8(inst)});
+        return AutomationCurveKey::instrument(type, {read_id(part), engrave::base::text_ops::from_utf8(inst)});
     }
     if (const loia::JsonRef staff = curve["staffId"]) {
         loia::Optional<loia::usize> voice_idx;
         if (const loia::JsonRef voice_field = curve["voiceId"]) {
             const auto voice = voice_field.try_f64();
-            if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || loia::trunc(*voice) != *voice) {
+            if (!voice || *voice < 0 || *voice >= ::engrave::score::voices || loia::trunc(*voice) != *voice) {
                 return {};
             }
             voice_idx = static_cast<loia::usize>(*voice);
@@ -210,7 +210,7 @@ void AutomationRW::read(AutomationData &data, loia::Span<const loia::u8> bytes) 
             const loia::JsonRef tick_field = point["tick"];
             const auto tick_num = tick_field.try_f64();
             if (!tick_num || *tick_num < 0.0) continue;
-            const auto tick = muse::json::rounded_int(tick_field);
+            const auto tick = engrave::base::json::rounded_int(tick_field);
             if (!tick) continue;
 
             AutomationCurve &curve = curves[key];
@@ -222,10 +222,10 @@ void AutomationRW::read(AutomationData &data, loia::Span<const loia::u8> bytes) 
 }
 
 loia::Expected<loia::Vec<loia::u8>, loia::String> AutomationRW::write(const AutomationData &data, bool write_generated) {
-    auto *budget = muse::io::active_write_budget;
+    auto *budget = engrave::base::io::active_write_budget;
     if (budget && !budget->archive_entry) budget = nullptr;
     auto budget_error = [budget]() -> loia::Unexpected<loia::String> {
-        if (budget && budget->failure == muse::io::WriteBudget::Failure::CANCELLED) {
+        if (budget && budget->failure == engrave::base::io::WriteBudget::Failure::CANCELLED) {
             return loia::err(loia::String("Automation write cancelled"));
         }
         return loia::err(loia::String("Automation write budget exceeded"));
@@ -235,7 +235,7 @@ loia::Expected<loia::Vec<loia::u8>, loia::String> AutomationRW::write(const Auto
     constexpr loia::u64 curve_workspace = 512;
     constexpr loia::u64 point_workspace = 8 * 320 + 256;
 
-    loia::JsonWriter writer(muse::json::k_pretty_archive_opts);
+    loia::JsonWriter writer(engrave::base::json::k_pretty_archive_opts);
     writer.begin_array();
     for (const auto &[key, curve] : data.curves()) {
         IF_ASSERT_FAILED(key.is_valid()) { continue; }

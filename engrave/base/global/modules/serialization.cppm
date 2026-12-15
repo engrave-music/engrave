@@ -28,7 +28,7 @@ import loia;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 namespace io {
 struct IODevice;
 struct WriteBudget;
@@ -36,10 +36,10 @@ struct WriteBudget;
 
 struct TextStream {
     TextStream();
-    explicit TextStream(io::IODevice *device);
+    explicit TextStream(engrave::base::io::IODevice *device);
     ~TextStream();
 
-    void set_device(io::IODevice *device);
+    void set_device(engrave::base::io::IODevice *device);
 
     inline void set_round_trip_doubles(bool value) { round_trip_doubles_ = value; }
 
@@ -64,18 +64,18 @@ struct TextStream {
 
 private:
     void write(const char *ch, loia::usize len);
-    io::IODevice *device_ = nullptr;
-    io::WriteBudget *budget_ = nullptr;
+    engrave::base::io::IODevice *device_ = nullptr;
+    engrave::base::io::WriteBudget *budget_ = nullptr;
     loia::Vec<loia::u8> buf_;
     bool round_trip_doubles_ = false;
     bool failed_ = false;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === json_archive ===
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace muse::json {
+export namespace engrave::base::json {
 
 inline constexpr loia::JsonWriteOptions k_pretty_archive_opts{
     .indent = 2,
@@ -94,7 +94,7 @@ inline constexpr loia::JsonWriteOptions k_pretty_archive_opts{
     return loia::nullopt;
 }
 
-} // namespace muse::json
+} // namespace engrave::base::json
 
 // === xmlstreamreader ===
 /*
@@ -119,7 +119,7 @@ inline constexpr loia::JsonWriteOptions k_pretty_archive_opts{
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 struct XmlStreamReader {
 
     enum TokenType { NO_TOKEN = 0, INVALID, START_DOCUMENT, END_DOCUMENT, START_ELEMENT, END_ELEMENT, CHARACTERS, COMMENT, DTD, UNKNOWN };
@@ -132,7 +132,7 @@ struct XmlStreamReader {
     };
 
     XmlStreamReader();
-    explicit XmlStreamReader(io::IODevice *device);
+    explicit XmlStreamReader(engrave::base::io::IODevice *device);
     explicit XmlStreamReader(loia::Span<const loia::u8> data);
     explicit XmlStreamReader(loia::StrView data);
     ~XmlStreamReader();
@@ -206,7 +206,7 @@ private:
 
     loia::FlatMap<loia::String, loia::String> entities_;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === xmlstreamwriter ===
 /*
@@ -231,12 +231,12 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 struct TextStream;
 
 struct XmlStreamWriter {
     XmlStreamWriter();
-    explicit XmlStreamWriter(io::IODevice *dev);
+    explicit XmlStreamWriter(engrave::base::io::IODevice *dev);
     ~XmlStreamWriter();
 
     XmlStreamWriter(const XmlStreamWriter &) = delete;
@@ -266,7 +266,7 @@ struct XmlStreamWriter {
         }
     };
 
-    void set_device(io::IODevice *dev);
+    void set_device(engrave::base::io::IODevice *dev);
     void flush();
     bool has_error() const noexcept;
     void set_error() noexcept;
@@ -324,7 +324,7 @@ private:
     struct Impl;
     loia::Box<Impl> impl_;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === zipcontainer ===
 /*
@@ -349,11 +349,11 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 struct ZipContainer {
     static bool starts_with_entry(const loia::u8 *data, loia::usize size, loia::Span<const loia::u8> name);
 
-    explicit ZipContainer(io::IODevice *device);
+    explicit ZipContainer(engrave::base::io::IODevice *device);
     ~ZipContainer();
 
     ZipContainer(const ZipContainer &) = delete;
@@ -397,7 +397,7 @@ private:
     struct Impl;
     loia::Box<Impl> p;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === zipreader ===
 /*
@@ -422,7 +422,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 struct ZipReader {
 
     struct FileInfo {
@@ -438,7 +438,7 @@ struct ZipReader {
     static bool starts_with_entry(loia::Span<const loia::u8> data, loia::Span<const loia::u8> name);
 
     explicit ZipReader(loia::StrView file_path);
-    explicit ZipReader(io::IODevice *device);
+    explicit ZipReader(engrave::base::io::IODevice *device);
     ~ZipReader();
 
     ZipReader(const ZipReader &) = delete;
@@ -457,7 +457,7 @@ private:
     loia::Box<Impl> impl_;
     loia::String file_path_;
 };
-} // namespace muse
+} // namespace engrave::base
 
 // === zipwriter ===
 /*
@@ -482,7 +482,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace muse {
+export namespace engrave::base {
 namespace io {
 struct IODevice;
 } // namespace io
@@ -490,7 +490,7 @@ struct IODevice;
 struct ZipWriter {
     enum class Compression { DEFLATE, STORE };
 
-    explicit ZipWriter(io::IODevice *device, Compression compression = Compression::DEFLATE);
+    explicit ZipWriter(engrave::base::io::IODevice *device, Compression compression = Compression::DEFLATE);
     ~ZipWriter();
 
     ZipWriter(const ZipWriter &) = delete;
@@ -507,6 +507,6 @@ private:
 
     struct Impl;
     loia::Box<Impl> impl_;
-    io::IODevice *device_ = nullptr;
+    engrave::base::io::IODevice *device_ = nullptr;
 };
-} // namespace muse
+} // namespace engrave::base

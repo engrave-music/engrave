@@ -31,10 +31,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   Acc
 //---------------------------------------------------------
@@ -228,7 +227,7 @@ static const Acc acc_list[] = {
 //---------------------------------------------------------
 
 AccidentalVal sym2accidental_val(SymId id) {
-    for (const Acc &a : ::mu::engraving::acc_list) {
+    for (const Acc &a : ::engrave::score::acc_list) {
         if (a.sym == id) {
             return a.offset;
         }
@@ -251,7 +250,7 @@ Note *Accidental::note() const {
 //   symbol
 //---------------------------------------------------------
 
-SymId Accidental::sym_id() const { return ::mu::engraving::acc_list[int(accidental_type())].sym; }
+SymId Accidental::sym_id() const { return ::engrave::score::acc_list[int(accidental_type())].sym; }
 
 bool Accidental::parent_note_has_parentheses() const {
     const EngravingObject *owner = ownership_parent();
@@ -265,29 +264,29 @@ bool Accidental::parent_note_has_parentheses() const {
 //    returns the resulting pitch offset
 //---------------------------------------------------------
 
-AccidentalVal Accidental::subtype2value(AccidentalType st) { return ::mu::engraving::acc_list[int(st)].offset; }
+AccidentalVal Accidental::subtype2value(AccidentalType st) { return ::engrave::score::acc_list[int(st)].offset; }
 
 //---------------------------------------------------------
 //   subtype2name
 //---------------------------------------------------------
 
-loia::StrView Accidental::subtype2name(AccidentalType st) { return SymNames::name_for_sym_id(::mu::engraving::acc_list[int(st)].sym); }
+loia::StrView Accidental::subtype2name(AccidentalType st) { return SymNames::name_for_sym_id(::engrave::score::acc_list[int(st)].sym); }
 
 //---------------------------------------------------------
 //   subtype2symbol
 //---------------------------------------------------------
 
-SymId Accidental::subtype2symbol(AccidentalType st) { return ::mu::engraving::acc_list[int(st)].sym; }
+SymId Accidental::subtype2symbol(AccidentalType st) { return ::engrave::score::acc_list[int(st)].sym; }
 
 //---------------------------------------------------------
 //   subtype2centoffset
 //---------------------------------------------------------
 
-double Accidental::subtype2cent_offset(AccidentalType st) { return ::mu::engraving::acc_list[int(st)].cent_offset; }
+double Accidental::subtype2cent_offset(AccidentalType st) { return ::engrave::score::acc_list[int(st)].cent_offset; }
 
 AccidentalType Accidental::cent_offset2_subtype(double cent_offset) {
     for (int i = 0; i < static_cast<int>(AccidentalType::END); ++i) {
-        if (muse::real_is_equal(::mu::engraving::acc_list[i].cent_offset, cent_offset)) {
+        if (engrave::base::real_is_equal(::engrave::score::acc_list[i].cent_offset, cent_offset)) {
             return static_cast<AccidentalType>(i);
         }
     }
@@ -330,7 +329,7 @@ AccidentalType Accidental::name2subtype(loia::StrView tag) {
         // LOGD("no symbol found");
     } else {
         int i = 0;
-        for (const Acc &acc : ::mu::engraving::acc_list) {
+        for (const Acc &acc : ::engrave::score::acc_list) {
             if (acc.sym == sym_id) {
                 return AccidentalType(i);
             }
@@ -374,7 +373,7 @@ AccidentalType Accidental::value2subtype(AccidentalVal v) {
         case AccidentalVal::FLAT: return AccidentalType::FLAT;
         case AccidentalVal::FLAT2: return AccidentalType::FLAT2;
         case AccidentalVal::FLAT3: return AccidentalType::FLAT3;
-        default: ASSERT_X("value2subtype: illegal accidental val: " + muse::text_ops::number(int(v)));
+        default: ASSERT_X("value2subtype: illegal accidental val: " + engrave::base::text_ops::number(int(v)));
     }
     return AccidentalType::NONE;
 }
@@ -426,4 +425,4 @@ bool Accidental::set_property_impl(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

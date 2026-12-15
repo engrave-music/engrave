@@ -2,7 +2,7 @@ module engrave.iex.guitarpro;
 
 import loia;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 loia::Pair<int, GPRhythm::RhytmType> GPBeat::lenth() const {
     if (!rhythm) {
         return {0, GPRhythm::RhytmType::QUARTER};
@@ -29,4 +29,4 @@ void GPBeat::add_harmonic_mark_type(GPBeat::HarmonicMarkType type) {
 }
 
 void GPBeat::sort_gp_notes() { loia::sort(notes_value.begin(), notes_value.end(), compare_pitch); }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

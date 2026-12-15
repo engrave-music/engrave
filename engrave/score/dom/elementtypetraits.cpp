@@ -17,7 +17,7 @@ import :item_bases;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
 
 static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
@@ -283,4 +283,4 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
 
 constinit const loia::Array<ElementTypeTraits, 256> g_element_type_traits = make_element_type_traits_table();
 
-} // namespace mu::engraving
+} // namespace engrave::score

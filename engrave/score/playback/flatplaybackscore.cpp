@@ -13,9 +13,9 @@ import :mapping;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
-template <class Store, class Profiles = muse::mpe::ArticulationProfileBundle>
+template <class Store, class Profiles = engrave::base::mpe::ArticulationProfileBundle>
 struct PlaybackWalk {
     using ChangedTrackIdSet = InstrumentTrackIdSet;
 
@@ -29,7 +29,7 @@ struct PlaybackWalk {
     bool metronome_enabled = true;
     Store &store;
     mutable bool cancelled = false;
-    loia::Optional<muse::StoreLimit> limit_error;
+    loia::Optional<engrave::base::StoreLimit> limit_error;
 
     bool checkpoint() const {
         if (cancelled || limit_error.has_value() || store.stopped()) {
@@ -56,8 +56,8 @@ struct PlaybackWalk {
         return score->repeat_list();
     }
 
-    muse::mpe::ArticulationsProfilePtr default_articulation_profile(const InstrumentTrackId &track_id) const {
-        const muse::mpe::PlaybackSetupData *setup_data = store.find_setup(track_id);
+    engrave::base::mpe::ArticulationsProfilePtr default_articulation_profile(const InstrumentTrackId &track_id) const {
+        const engrave::base::mpe::PlaybackSetupData *setup_data = store.find_setup(track_id);
         if (!setup_data) {
             return loia::nullopt;
         }
@@ -88,7 +88,7 @@ struct PlaybackWalk {
                     continue;
                 }
 
-                store.resolve_setup(track_id, [&](muse::mpe::PlaybackSetupData &setup_data) {
+                store.resolve_setup(track_id, [&](engrave::base::mpe::PlaybackSetupData &setup_data) {
                     setup_resolver.resolve_setup_data(pair.second, setup_data);
                     setup_data.score_id = score_id;
                 });
@@ -97,7 +97,7 @@ struct PlaybackWalk {
 
             const auto chords = playback_chord_symbols_track_id(part->id());
             if (store.selected(chords) && part->has_chord_symbol()) {
-                store.resolve_setup(chords, [&](muse::mpe::PlaybackSetupData &setup_data) {
+                store.resolve_setup(chords, [&](engrave::base::mpe::PlaybackSetupData &setup_data) {
                     setup_resolver.resolve_chord_symbols_setup_data(part->instrument(), setup_data);
                     setup_data.score_id = score_id;
                 });
@@ -105,7 +105,7 @@ struct PlaybackWalk {
             }
         }
 
-        store.resolve_setup(playback_metronome_track_id(), [&](muse::mpe::PlaybackSetupData &setup_data) {
+        store.resolve_setup(playback_metronome_track_id(), [&](engrave::base::mpe::PlaybackSetupData &setup_data) {
             setup_resolver.resolve_metronome_setup_data(setup_data);
             setup_data.score_id = score_id;
         });
@@ -186,7 +186,7 @@ struct PlaybackWalk {
             const auto track_id = playback_chord_symbols_track_id(item->part()->id());
             if (!store.selected(track_id)) continue;
 
-            muse::mpe::ArticulationsProfilePtr profile = default_articulation_profile(track_id);
+            engrave::base::mpe::ArticulationsProfilePtr profile = default_articulation_profile(track_id);
             if (!profile) {
                 LOGE() << "unsupported instrument family: " << item->part()->id().to_uint64();
                 continue;
@@ -251,7 +251,7 @@ struct PlaybackWalk {
             // event at its source tick, after walking the repeat with its time offset.
             if (item->is_rest_family() || !store.selected(track_id)) continue;
 
-            muse::mpe::ArticulationsProfilePtr profile = default_articulation_profile(track_id);
+            engrave::base::mpe::ArticulationsProfilePtr profile = default_articulation_profile(track_id);
             if (!profile) {
                 LOGE() << "unsupported instrument family: " << item->part()->id().to_uint64();
                 continue;
@@ -311,13 +311,13 @@ struct PlaybackWalk {
         const auto dom_staves = score->staff_idx_set_from_range(track_from, track_to, [](const Staff &staff) {
             return staff.is_primary_staff(); // skip linked staves
         });
-        if (const auto grown = muse::try_checked_grow<staff_idx_t>(0, dom_staves.size()); !grown) {
+        if (const auto grown = engrave::base::try_checked_grow<staff_idx_t>(0, dom_staves.size()); !grown) {
             limit_error = grown.error();
             return false;
         }
         loia::FlatSet<staff_idx_t> staff_to_process_idx_set(dom_staves.begin(), dom_staves.end());
 
-        const muse::mpe::ArticulationsProfilePtr metronome_profile = default_articulation_profile(playback_metronome_track_id());
+        const engrave::base::mpe::ArticulationsProfilePtr metronome_profile = default_articulation_profile(playback_metronome_track_id());
         // Keep an empty metronome track even when metronome rendering is disabled.
         store.touch(playback_metronome_track_id());
         if (store.stopped()) return false;
@@ -416,14 +416,14 @@ struct PlaybackWalk {
     }
 };
 
-bool track_less(const loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents> &entry, const InstrumentTrackId &id) noexcept {
+bool track_less(const loia::Pair<InstrumentTrackId, engrave::base::mpe::TrackEvents> &entry, const InstrumentTrackId &id) noexcept {
     return entry.first < id;
 }
 
 struct FlatStore {
     PlaybackScore &score;
     const loia::Optional<PlaybackScope> &scope;
-    muse::mpe::FreezeProgress progress;
+    engrave::base::mpe::FreezeProgress progress;
     loia::Optional<loia::FnRef<bool()>> on_grow = loia::nullopt;
     bool budget_stopped = false;
 
@@ -452,23 +452,23 @@ struct FlatStore {
         check_grow();
     }
 
-    const muse::mpe::PlaybackSetupData *find_setup(const InstrumentTrackId &track_id) const {
-        const muse::mpe::TrackEvents *track = score.find(track_id);
+    const engrave::base::mpe::PlaybackSetupData *find_setup(const InstrumentTrackId &track_id) const {
+        const engrave::base::mpe::TrackEvents *track = score.find(track_id);
         return track ? &track->setup : nullptr;
     }
 
     template <class Walk>
     void apply_context(const InstrumentTrackId &track_id, const PlaybackPartData &data, const Walk &walk, bool) {
         if (stopped() || !selected(track_id)) return;
-        muse::mpe::TrackEvents &track = score.track(track_id);
-        muse::mpe::freeze_dynamics(track, data.dynamics, progress);
+        engrave::base::mpe::TrackEvents &track = score.track(track_id);
+        engrave::base::mpe::freeze_dynamics(track, data.dynamics, progress);
         check_grow();
         if (stopped()) return;
 
         const auto append_events = [&](const auto &events) {
             for (const auto &pair : events) {
                 if (walk.checkpoint() || stopped()) return;
-                muse::mpe::freeze_cold_events(track, pair.first, loia::Span{pair.second}, progress);
+                engrave::base::mpe::freeze_cold_events(track, pair.first, loia::Span{pair.second}, progress);
                 check_grow();
                 if (stopped()) return;
             }
@@ -490,18 +490,19 @@ struct FlatStore {
     }
 };
 
-loia::u64 track_working_bytes(const muse::mpe::TrackEvents &track) {
-    return static_cast<loia::u64>(track.notes.capacity()) * sizeof(muse::mpe::NoteRecord) +
-           static_cast<loia::u64>(track.articulations.capacity()) * sizeof(muse::mpe::ArticulationRecord) +
-           static_cast<loia::u64>(track.curve_points.capacity()) * sizeof(muse::mpe::CurvePoint) +
-           static_cast<loia::u64>(track.dynamic_layers.capacity()) * sizeof(muse::mpe::DynamicLayer) +
-           static_cast<loia::u64>(track.dynamic_points.capacity()) * sizeof(muse::mpe::DynamicPoint) +
-           static_cast<loia::u64>(track.empty_groups.capacity()) * sizeof(muse::mpe::EmptyGroup) +
-           static_cast<loia::u64>(track.cold.capacity()) * sizeof(muse::mpe::ColdEvent);
+loia::u64 track_working_bytes(const engrave::base::mpe::TrackEvents &track) {
+    return static_cast<loia::u64>(track.notes.capacity()) * sizeof(engrave::base::mpe::NoteRecord) +
+           static_cast<loia::u64>(track.articulations.capacity()) * sizeof(engrave::base::mpe::ArticulationRecord) +
+           static_cast<loia::u64>(track.curve_points.capacity()) * sizeof(engrave::base::mpe::CurvePoint) +
+           static_cast<loia::u64>(track.dynamic_layers.capacity()) * sizeof(engrave::base::mpe::DynamicLayer) +
+           static_cast<loia::u64>(track.dynamic_points.capacity()) * sizeof(engrave::base::mpe::DynamicPoint) +
+           static_cast<loia::u64>(track.empty_groups.capacity()) * sizeof(engrave::base::mpe::EmptyGroup) +
+           static_cast<loia::u64>(track.cold.capacity()) * sizeof(engrave::base::mpe::ColdEvent);
 }
 
 loia::u64 score_working_bytes(const PlaybackScore &score) {
-    loia::u64 total = static_cast<loia::u64>(score.tracks.capacity()) * sizeof(loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>);
+    loia::u64 total =
+        static_cast<loia::u64>(score.tracks.capacity()) * sizeof(loia::Pair<InstrumentTrackId, engrave::base::mpe::TrackEvents>);
     for (const auto &[id, events] : score.tracks) {
         total += track_working_bytes(events);
     }
@@ -509,15 +510,15 @@ loia::u64 score_working_bytes(const PlaybackScore &score) {
 }
 } // namespace
 
-muse::mpe::TrackEvents &PlaybackScore::track(const InstrumentTrackId &id) {
+engrave::base::mpe::TrackEvents &PlaybackScore::track(const InstrumentTrackId &id) {
     auto it = loia::lower_bound(tracks.begin(), tracks.end(), id, track_less);
     if (it == tracks.end() || it->first != id) {
-        it = tracks.insert(it, loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>{id, muse::mpe::TrackEvents{}});
+        it = tracks.insert(it, loia::Pair<InstrumentTrackId, engrave::base::mpe::TrackEvents>{id, engrave::base::mpe::TrackEvents{}});
     }
     return it->second;
 }
 
-const muse::mpe::TrackEvents *PlaybackScore::find(const InstrumentTrackId &id) const {
+const engrave::base::mpe::TrackEvents *PlaybackScore::find(const InstrumentTrackId &id) const {
     const auto it = loia::lower_bound(tracks.begin(), tracks.end(), id, track_less);
     return it == tracks.end() || it->first != id ? nullptr : &it->second;
 }
@@ -600,8 +601,8 @@ loia::Expected<PlaybackScore, PlaybackBuildError> PlaybackScoreBuilder::build(Sc
     FlatStore store{result, scope, {}, on_grow};
     store.progress.checkpoint = active_checkpoint;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-    auto dump_note_cb = [this](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
-                               const muse::mpe::ArticulationMap &articulations) { return dump_note(track, note, articulations); };
+    auto dump_note_cb = [this](const engrave::base::mpe::TrackEvents &track, const engrave::base::mpe::NoteRecord &note,
+                               const engrave::base::mpe::ArticulationMap &articulations) { return dump_note(track, note, articulations); };
     if (dump_note) {
         store.progress.dump_note.emplace(dump_note_cb);
     }
@@ -651,4 +652,4 @@ loia::Expected<PlaybackScore, PlaybackBuildError> PlaybackScoreBuilder::build(Sc
     guard.committed = true;
     return result;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -8,10 +8,10 @@ import engrave.internal;
 namespace engrave {
 namespace {
 
-using Tick = mu::engraving::Fraction;
-using mu::engraving::Measure;
-using mu::engraving::Staff;
-using mu::engraving::TDuration;
+using Tick = engrave::score::Fraction;
+using engrave::score::Measure;
+using engrave::score::Staff;
+using engrave::score::TDuration;
 
 constexpr int shortest_denominator = 1024;
 
@@ -62,10 +62,10 @@ Result<Pitch> entry_pitch(const EntryPitch &entry, const Staff &staff, Tick tick
     return api::entry_pitch(Pitch{.spelled = *spelled}, staff, tick, domain);
 }
 
-Result<DrumKey> entry_drum(const EntryPitch &entry, const mu::engraving::Drumset &kit) {
+Result<DrumKey> entry_drum(const EntryPitch &entry, const engrave::score::Drumset &kit) {
     const auto *drum = loia::get_if<DrumKey>(&entry);
     if (!drum) return invalid("a drumset staff requires a drum key");
-    if (!mu::engraving::pitch_is_valid(drum->key) || !kit.is_valid(drum->key))
+    if (!engrave::score::pitch_is_valid(drum->key) || !kit.is_valid(drum->key))
         return invalid(loia::format("key {} is absent from the staff's drumset", drum->key));
     return *drum;
 }
@@ -94,7 +94,7 @@ struct ChordRefs {
 };
 
 struct Rhythm {
-    mu::engraving::track_idx_t track;
+    engrave::score::track_idx_t track;
     Tick start;
     ChordRefs chord;
 };
@@ -112,7 +112,7 @@ struct PhraseBatch {
         return index;
     }
 
-    Result<void> add_ties(const mu::engraving::Score &score) {
+    Result<void> add_ties(const engrave::score::Score &score) {
         loia::sort(rhythms.begin(), rhythms.end(),
                    [](const Rhythm &a, const Rhythm &b) noexcept { return a.track != b.track ? a.track < b.track : a.start < b.start; });
         for (auto it = rhythms.begin(); it != rhythms.end(); ++it) {
@@ -130,13 +130,13 @@ struct PhraseBatch {
                 }
                 auto *measure = score.tick2measure(it->start);
                 if (measure && measure->tick() == it->start) measure = measure->prev_measure();
-                mu::engraving::Note *source = nullptr;
+                engrave::score::Note *source = nullptr;
                 if (measure) {
-                    for (auto *seg = measure->first(mu::engraving::SegmentType::CHORD_REST); seg && seg->tick() < it->start;
-                         seg = seg->next(mu::engraving::SegmentType::CHORD_REST)) {
+                    for (auto *seg = measure->first(engrave::score::SegmentType::CHORD_REST); seg && seg->tick() < it->start;
+                         seg = seg->next(engrave::score::SegmentType::CHORD_REST)) {
                         auto *item = seg->element(it->track);
                         if (!item || !item->is_chord()) continue;
-                        auto *prior = mu::engraving::to_chord(item);
+                        auto *prior = engrave::score::to_chord(item);
                         if (prior->end_tick() == it->start) source = prior->find_note(key);
                     }
                 }
@@ -150,7 +150,7 @@ struct PhraseBatch {
                 if (!following || !following->is_chord() || following->tick() != chord.end)
                     return invalid(chord.location.prefix() + "a tie needs a next contiguous chord on the same track");
                 for (const auto &source : chord.ties) {
-                    auto *note = mu::engraving::to_chord(following)->find_note(chord.keys[source.item - 1]);
+                    auto *note = engrave::score::to_chord(following)->find_note(chord.keys[source.item - 1]);
                     if (!note) return invalid(chord.location.prefix() + "the next chord has no note of the same pitch");
                     append(AddTie{source, from_engine(note->eid())}, chord.location);
                 }
@@ -196,7 +196,7 @@ struct LaneBuilder {
         if (change != instruments.end() && public_fraction(Tick::from_ticks(change->first)) < public_fraction(to))
             return invalid("an event cannot sustain across an instrument change inside a measure");
         if (staff.part()->is_shared_part()) {
-            for (const auto &[tick, state] : mu::engraving::to_shared_part(staff.part())->authored_states()) {
+            for (const auto &[tick, state] : engrave::score::to_shared_part(staff.part())->authored_states()) {
                 const auto position = public_fraction(tick);
                 if (public_fraction(from) < position && position < public_fraction(to) && staff.origin_part(tick) != origin)
                     return invalid("an event cannot sustain across a staff-sharing change inside a measure");
@@ -238,13 +238,13 @@ struct LaneBuilder {
     }
 
     Result<void> check_tuplet_overlap(Tick end) const {
-        const auto track = mu::engraving::staff2track(staff_index, voice);
+        const auto track = engrave::score::staff2track(staff_index, voice);
         for (auto *measure = cursor.measure; measure && measure->tick() < end; measure = measure->next_measure()) {
-            for (auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < end;
-                 segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
+            for (auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < end;
+                 segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
                 const auto *item = segment->element(track);
                 if (!item || !item->is_chord_rest()) continue;
-                const auto *rhythm = mu::engraving::to_chord_rest(item);
+                const auto *rhythm = engrave::score::to_chord_rest(item);
                 if (rhythm->tuplet() && rhythm->end_tick() > cursor.tick) return invalid("the event overlaps an existing tuplet");
             }
         }
@@ -303,7 +303,7 @@ struct LaneBuilder {
             if (continue_ties || event.notes[i].tie_to_next) result.ties.push_back({result.entry_op, i + 1});
         }
         const auto entry = result.entry_op;
-        batch.rhythms.push_back({mu::engraving::staff2track(staff_index, voice), cursor.tick, loia::move(result)});
+        batch.rhythms.push_back({engrave::score::staff2track(staff_index, voice), cursor.tick, loia::move(result)});
         return entry;
     }
 
@@ -374,7 +374,7 @@ struct LaneBuilder {
         const auto base = checked_tick(sum / group.actual);
         const auto placeholder = base ? checked_tick(*base * group.normal) : loia::nullopt;
         if (!placeholder) return invalid_tick();
-        if (!TDuration::is_valid(*base) || *placeholder < Tick(1, 512) || mu::engraving::to_duration_list(*placeholder, true).size() != 1)
+        if (!TDuration::is_valid(*base) || *placeholder < Tick(1, 512) || engrave::score::to_duration_list(*placeholder, true).size() != 1)
             return invalid("the ratio and member durations do not give one notated span for a tuplet");
         return *placeholder;
     }
@@ -410,7 +410,7 @@ struct LaneBuilder {
 };
 
 struct LaneInterval {
-    mu::engraving::track_idx_t track;
+    engrave::score::track_idx_t track;
     Tick start;
     Tick end;
     loia::usize lane;
@@ -475,7 +475,7 @@ Result<void> check_overlaps(loia::Vec<LaneInterval> &intervals) {
     return {};
 }
 
-Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &score, mu::engraving::MasterScore &master, loia::usize index,
+Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &score, engrave::score::MasterScore &master, loia::usize index,
                         PhraseBatch &batch, loia::Vec<LaneInterval> &intervals) {
     const auto &start = lane.start;
     const PhraseLocation location{index};
@@ -488,13 +488,13 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
     if (lane.domain != PitchDomain::Concert && lane.domain != PitchDomain::Written)
         return invalid(location.prefix() + "unknown pitch domain");
     if (start.staff < 0 || static_cast<loia::usize>(start.staff) >= score.nstaves() || start.voice < 0 ||
-        start.voice >= mu::engraving::voices)
+        start.voice >= engrave::score::voices)
         return invalid(location.prefix() + "the staff or voice is outside the score");
     auto resolved = resolve(master, start.measure);
     if (!resolved) return prefix_error(loia::move(resolved.error()), location);
     if (!resolved->object->is_measure() || resolved->object->score() != &score)
         return invalid(location.prefix() + "the starting measure must belong to the selected score");
-    const auto *measure = mu::engraving::to_measure(resolved->object);
+    const auto *measure = engrave::score::to_measure(resolved->object);
     const auto offset = as_tick(start.offset);
     if (!offset || public_fraction(*offset) >= public_fraction(measure->ticks()))
         return invalid(location.prefix() + "the offset is outside the starting measure");
@@ -505,9 +505,9 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
     const auto &staff = *score.staff(start.staff);
     auto linked_staff = staff.idx();
     for (const auto *link : staff.link_list()) {
-        if (link->score() == &score) linked_staff = loia::min(linked_staff, mu::engraving::to_staff(link)->idx());
+        if (link->score() == &score) linked_staff = loia::min(linked_staff, engrave::score::to_staff(link)->idx());
     }
-    const auto linked_track = mu::engraving::staff2track(linked_staff, start.voice);
+    const auto linked_track = engrave::score::staff2track(linked_staff, start.voice);
     LaneBuilder builder{staff, start.staff, start.voice, lane.domain, {measure, *tick}, batch, location};
     auto run_start = *tick;
     auto flush = [&] {

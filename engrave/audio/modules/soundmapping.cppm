@@ -6,7 +6,7 @@ import loia;
 import loia.initializer_list;
 import muse.mpe;
 
-export namespace muse::audio::synth {
+export namespace engrave::base::audio::synth {
 struct SoundMappingKey {
     using SubCategories = mpe::SoundSubCategories;
 
@@ -130,4 +130,4 @@ private:
     midi::Programs standard_programs_;
     ArticulationMapping articulation_mapping_;
 };
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth

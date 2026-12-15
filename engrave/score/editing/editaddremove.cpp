@@ -33,7 +33,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 void Score::change_style_val(Sid idx, const PropertyValue &v) {
     const StyleValue value{idx, v};
@@ -118,7 +118,7 @@ void Score::change_parent(EngravingItem *element, EngravingItem *parent, staff_i
                 }
 
                 new_item->set_ownership_parent(linked_parent);
-                new_item->set_track(linked_score->staff_idx(linked_dest) * ::mu::engraving::voices);
+                new_item->set_track(linked_score->staff_idx(linked_dest) * ::engrave::score::voices);
                 new_item->set_offset(PointF());
                 linked_parent->add_element_linked(new_item, false);
             }
@@ -168,7 +168,7 @@ void Score::update_instrument_change_transpositions(KeySigEvent &key, Staff *sta
                 }
                 Measure *m = tick2measure(Fraction::from_ticks(next_tick));
                 Segment *s = m ? m->tick2segment(Fraction::from_ticks(next_tick), SegmentType::KEY_SIG) : nullptr;
-                track_idx_t track = staff->idx() * ::mu::engraving::voices;
+                track_idx_t track = staff->idx() * ::engrave::score::voices;
                 KeySig *key_sig = nullptr;
                 EngravingItem *key_sig_elem = s ? s->element(track) : nullptr;
                 if (key_sig_elem && key_sig_elem->is_key_sig()) {
@@ -191,12 +191,12 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
     track_idx_t strack = c->track();
 
     if (se) {
-        strack = muse::key(se->tracks_mapping(), strack);
+        strack = engrave::base::key(se->tracks_mapping(), strack);
     }
-    track_idx_t dtrack = nstaff->idx() * ::mu::engraving::voices + strack % ::mu::engraving::voices;
+    track_idx_t dtrack = nstaff->idx() * ::engrave::score::voices + strack % ::engrave::score::voices;
 
     if (de) {
-        loia::Vec<track_idx_t> l = muse::values(de->tracks_mapping(), strack);
+        loia::Vec<track_idx_t> l = engrave::base::values(de->tracks_mapping(), strack);
         if (l.empty()) {
             // simply return the first linked chord whose staff is equal to nstaff
             for (EngravingObject *ee : c->link_list()) {
@@ -208,7 +208,7 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
             return nullptr;
         }
         for (track_idx_t i : l) {
-            if (nstaff->idx() * ::mu::engraving::voices <= i && (nstaff->idx() + 1) * ::mu::engraving::voices > i) {
+            if (nstaff->idx() * ::engrave::score::voices <= i && (nstaff->idx() + 1) * ::engrave::score::voices > i) {
                 dtrack = i;
                 break;
             }
@@ -247,7 +247,7 @@ void Score::insert_part_tracked(Part *part, loia::usize target_part_index) { mut
 
 void Score::remove_staff_tracked(Staff *staff) {
     const staff_idx_t staff_index = staff->idx();
-    LOIA_DEBUG_ASSERT(staff_index != muse::nidx);
+    LOIA_DEBUG_ASSERT(staff_index != engrave::base::nidx);
 
     loia::Vec<Spanner *> spanners_to_remove;
 
@@ -282,7 +282,7 @@ void Score::remove_staff_tracked(Staff *staff) {
 
     staff->unlink_tracked();
 
-    mutate_staff_membership(staff, muse::nidx, false);
+    mutate_staff_membership(staff, engrave::base::nidx, false);
 }
 
 //    idx - index of staff in part
@@ -347,7 +347,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
             for (Score *s : score_list()) {
                 staff_list.push_back(s->staff(0)); // system objects always appear on the top staff
                 for (Staff *staff : s->system_object_staves()) {
-                    IF_ASSERT_FAILED(staff->idx() != muse::nidx) { continue; }
+                    IF_ASSERT_FAILED(staff->idx() != engrave::base::nidx) { continue; }
 
                     staff_list.push_back(staff);
                 }
@@ -355,7 +355,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
         }
 
         if (element_to_relink) {
-            muse::remove(staff_list, ostaff);
+            engrave::base::remove(staff_list, ostaff);
         }
 
         const Score *origin = element->score();
@@ -369,7 +369,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
 
             Score *score = staff->score();
             staff_idx_t staff_idx = staff->idx();
-            loia::usize ntrack = staff_idx * ::mu::engraving::voices;
+            loia::usize ntrack = staff_idx * ::engrave::score::voices;
             EngravingItem *ne;
 
             // The original must attach to the originating score, even when another score was visited first.
@@ -537,7 +537,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
     }
 
     if (element_to_relink) {
-        muse::remove(staves, ostaff);
+        engrave::base::remove(staves, ostaff);
     }
 
     for (Staff *staff : staves) {
@@ -577,8 +577,8 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
         static const loia::FlatSet<ElementType> voic_e1_copy_types = loia::FlatSet<ElementType>::from_span(voic_e1_copy_type_vals);
 
         track_idx_t linked_track = ostaff->get_linked_track_in_staff(staff, strack);
-        if (linked_track == muse::nidx) {
-            if (track2voice(strack) == 0 && muse::contains(voic_e1_copy_types, et)) {
+        if (linked_track == engrave::base::nidx) {
+            if (track2voice(strack) == 0 && engrave::base::contains(voic_e1_copy_types, et)) {
                 linked_track = staff2track(staff_idx);
             } else {
                 continue;
@@ -727,7 +727,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
                 if (string_tunings->string_data()->is_null()) {
                     const StringData *string_data = string_tunings->origin_part()->string_data(tick, staff->idx());
                     int frets = string_data->frets();
-                    loia::Vec<mu::engraving::InstrString> string_list = string_data->string_list();
+                    loia::Vec<engrave::score::InstrString> string_list = string_data->string_list();
 
                     string_tunings->set_string_data(StringData(frets, string_list));
                 }
@@ -958,7 +958,7 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
     for (const Staff *staff : ostaff->staff_list()) {
         track_idx_t linked_track = ostaff->get_linked_track_in_staff(staff, strack);
 
-        if (linked_track == muse::nidx) {
+        if (linked_track == engrave::base::nidx) {
             continue;
         }
 
@@ -1014,7 +1014,7 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
             tuplet_above = tuplet_above->tuplet();
         }
 
-        if (newcr->is_rest() && (to_rest(newcr)->is_gap()) && !(to_rest(newcr)->track() % ::mu::engraving::voices)) {
+        if (newcr->is_rest() && (to_rest(newcr)->is_gap()) && !(to_rest(newcr)->track() % ::engrave::score::voices)) {
             to_rest(newcr)->set_gap(false);
         }
 
@@ -1043,7 +1043,7 @@ void Score::remove_element_linked(EngravingItem *element, bool remove_linked) {
 
             if (parent && parent->is_segment()) {
                 Segment *s = to_segment(parent);
-                if (!muse::contains(segments, s)) {
+                if (!engrave::base::contains(segments, s)) {
                     segments.push_back(s);
                 }
             }
@@ -1068,4 +1068,4 @@ void Score::remove_element_linked(EngravingItem *element, bool remove_linked) {
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

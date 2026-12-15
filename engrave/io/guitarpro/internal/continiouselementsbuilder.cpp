@@ -30,12 +30,12 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 ContiniousElementsBuilder::ContiniousElementsBuilder(Score *score) : score_(score) {}
 
-static mu::engraving::ElementType mu_type_from_import_type(ContiniousElementsBuilder::ImportType import_type) {
+static engrave::score::ElementType mu_type_from_import_type(ContiniousElementsBuilder::ImportType import_type) {
     using import_t = ContiniousElementsBuilder::ImportType;
 
     switch (import_type) {
@@ -94,7 +94,7 @@ static loia::String harmonic_text(ContiniousElementsBuilder::ImportType type) {
     return loia::String();
 }
 
-static mu::engraving::VibratoType vibrato_type_from_import_type(ContiniousElementsBuilder::ImportType type) {
+static engrave::score::VibratoType vibrato_type_from_import_type(ContiniousElementsBuilder::ImportType type) {
     static const auto names = [] {
         using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, VibratoType>;
         const Map::value_type entries[] = {
@@ -114,13 +114,13 @@ static mu::engraving::VibratoType vibrato_type_from_import_type(ContiniousElemen
     return VibratoType::GUITAR_VIBRATO;
 }
 
-static loia::Pair<bool, mu::engraving::OttavaType> ottava_type(ContiniousElementsBuilder::ImportType type) {
+static loia::Pair<bool, engrave::score::OttavaType> ottava_type(ContiniousElementsBuilder::ImportType type) {
     static const auto types = [] {
-        using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, mu::engraving::OttavaType>;
-        const Map::value_type entries[] = {{ContiniousElementsBuilder::ImportType::OTTAVA_VA8, mu::engraving::OttavaType::OTTAVA_8VA},
-                                           {ContiniousElementsBuilder::ImportType::OTTAVA_VB8, mu::engraving::OttavaType::OTTAVA_8VB},
-                                           {ContiniousElementsBuilder::ImportType::OTTAVA_MA15, mu::engraving::OttavaType::OTTAVA_15MA},
-                                           {ContiniousElementsBuilder::ImportType::OTTAVA_MB15, mu::engraving::OttavaType::OTTAVA_15MB}};
+        using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, engrave::score::OttavaType>;
+        const Map::value_type entries[] = {{ContiniousElementsBuilder::ImportType::OTTAVA_VA8, engrave::score::OttavaType::OTTAVA_8VA},
+                                           {ContiniousElementsBuilder::ImportType::OTTAVA_VB8, engrave::score::OttavaType::OTTAVA_8VB},
+                                           {ContiniousElementsBuilder::ImportType::OTTAVA_MA15, engrave::score::OttavaType::OTTAVA_15MA},
+                                           {ContiniousElementsBuilder::ImportType::OTTAVA_MB15, engrave::score::OttavaType::OTTAVA_15MB}};
         return Map::from_span(entries);
     }();
 
@@ -129,11 +129,11 @@ static loia::Pair<bool, mu::engraving::OttavaType> ottava_type(ContiniousElement
         return {true, it->second};
     }
 
-    return {false, mu::engraving::OttavaType::OTTAVA_8VA};
+    return {false, engrave::score::OttavaType::OTTAVA_8VA};
 }
 
 /// whenever the continious line elements should end on rest or rest should be included in it
-static bool should_split_by_rests(mu::engraving::ElementType mu_type) {
+static bool should_split_by_rests(engrave::score::ElementType mu_type) {
     switch (mu_type) {
         case ElementType::PICK_SCRAPE:
         case ElementType::TRILL:
@@ -396,4 +396,4 @@ void ContiniousElementsBuilder::setup_added_element(track_idx_t track_idx, Impor
         default: break;
     }
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

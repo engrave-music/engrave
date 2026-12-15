@@ -40,11 +40,11 @@ bool props_sorted(const Props &props) {
 }
 
 using engrave::ValueKind;
-using mu::engraving::ElementType;
-using mu::engraving::EngravingObject;
-using mu::engraving::PType;
-using mu::engraving::Pid;
-using mu::engraving::PropertyValue;
+using engrave::score::ElementType;
+using engrave::score::EngravingObject;
+using engrave::score::PType;
+using engrave::score::Pid;
+using engrave::score::PropertyValue;
 
 auto &g_assets = engrave::test::core_env().assets;
 auto &g_corpus_files = engrave::test::core_env().inputs_corpus;
@@ -69,7 +69,7 @@ const char *backend_name(engrave::Format format) {
 
 // One loaded corpus score per file, with the first live instance of each type.
 struct Corpus {
-    loia::Vec<loia::Box<mu::engraving::MasterScore>> scores;
+    loia::Vec<loia::Box<engrave::score::MasterScore>> scores;
     loia::HashMap<ElementType, EngravingObject *> instances;
     loia::Vec<loia::String> unreadable;
 
@@ -78,33 +78,33 @@ struct Corpus {
     // The engine's scanElements visits an item's children, not the item, so the
     // walk adds every level itself: the score's parts and staves, then each
     // measure's segments and their elements.
-    void add_score(mu::engraving::Score *score) {
+    void add_score(engrave::score::Score *score) {
         // This corpus check covers display types as well as authored elements.
         score->ensure_layout();
         add(score);
-        for (mu::engraving::Part *part : score->parts()) {
+        for (engrave::score::Part *part : score->parts()) {
             add(part);
-            for (mu::engraving::Staff *staff : part->staves()) add(staff);
+            for (engrave::score::Staff *staff : part->staves()) add(staff);
         }
-        const auto scan = [this](mu::engraving::EngravingItem *item) {
+        const auto scan = [this](engrave::score::EngravingItem *item) {
             add(item);
-            item->scan_elements([this](mu::engraving::EngravingItem *child) { add(child); });
+            item->scan_elements([this](engrave::score::EngravingItem *child) { add(child); });
         };
-        for (mu::engraving::MeasureBase *base = score->first(); base; base = base->next()) {
+        for (engrave::score::MeasureBase *base = score->first(); base; base = base->next()) {
             add(base);
             if (!base->is_measure()) continue;
-            auto *measure = mu::engraving::to_measure(base);
+            auto *measure = engrave::score::to_measure(base);
             add(measure);
-            for (mu::engraving::Segment *segment = measure->first(); segment; segment = segment->next()) {
+            for (engrave::score::Segment *segment = measure->first(); segment; segment = segment->next()) {
                 add(segment);
-                for (mu::engraving::track_idx_t track = 0; track < score->nstaves() * mu::engraving::voices; ++track)
-                    if (mu::engraving::EngravingItem *item = segment->element(track)) scan(item);
-                for (mu::engraving::EngravingItem *item : segment->annotations()) scan(item);
+                for (engrave::score::track_idx_t track = 0; track < score->nstaves() * engrave::score::voices; ++track)
+                    if (engrave::score::EngravingItem *item = segment->element(track)) scan(item);
+                for (engrave::score::EngravingItem *item : segment->annotations()) scan(item);
             }
         }
         // The engine's own walk reaches the system-level items (pages, systems,
         // instrument names, brackets) that the measure walk above does not.
-        score->scan_elements([this](mu::engraving::EngravingItem *item) { add(item); });
+        score->scan_elements([this](engrave::score::EngravingItem *item) { add(item); });
     }
 
     void load(const loia::String &file) {
@@ -114,16 +114,16 @@ struct Corpus {
             unreadable.push_back(file);
             return;
         }
-        auto loaded = music::load_native_score(engrave::DocAccess::context(engrave::test::core_env().ensure_describe_anchor()), bytes,
-                                               backend_name(*format));
+        auto loaded = engrave::runtime::load_native_score(engrave::DocAccess::context(engrave::test::core_env().ensure_describe_anchor()),
+                                                          bytes, backend_name(*format));
         if (!loaded) {
             unreadable.push_back(file);
             return;
         }
         scores.push_back(loia::move(*loaded));
-        mu::engraving::MasterScore *master = scores.back().get();
+        engrave::score::MasterScore *master = scores.back().get();
         add_score(master);
-        for (mu::engraving::Excerpt *excerpt : master->excerpts()) add_score(excerpt->excerpt_score());
+        for (engrave::score::Excerpt *excerpt : master->excerpts()) add_score(excerpt->excerpt_score());
     }
 };
 
@@ -179,17 +179,17 @@ Value sample(PType type) {
 // A property value each Opaque kind maps from.
 PropertyValue opaque_sample(PType type) {
     switch (type) {
-        case PType::DRAW_PATH: return PropertyValue(muse::draw::PainterPath());
-        case PType::GROUPS: return PropertyValue(mu::engraving::GroupNodes());
-        case PType::PITCH_VALUES: return PropertyValue(mu::engraving::PitchValues());
-        case PType::DURATION_TYPE_WITH_DOTS: return PropertyValue(mu::engraving::DurationTypeWithDots());
+        case PType::DRAW_PATH: return PropertyValue(engrave::base::draw::PainterPath());
+        case PType::GROUPS: return PropertyValue(engrave::score::GroupNodes());
+        case PType::PITCH_VALUES: return PropertyValue(engrave::score::PitchValues());
+        case PType::DURATION_TYPE_WITH_DOTS: return PropertyValue(engrave::score::DurationTypeWithDots());
         default: return PropertyValue();
     }
 }
 
-ElementType element_type(loia::StrView name) { return mu::engraving::TConv::from_xml(name, ElementType::INVALID); }
+ElementType element_type(loia::StrView name) { return engrave::score::TConv::from_xml(name, ElementType::INVALID); }
 
-PType value_type(loia::StrView name) { return mu::engraving::property_type(engrave::api::pid_of(name)); }
+PType value_type(loia::StrView name) { return engrave::score::property_type(engrave::api::pid_of(name)); }
 
 bool contains(const loia::Vec<loia::String> &list, loia::StrView text) {
     for (const auto &item : list) {
@@ -362,7 +362,7 @@ TEST("Describe/UnknownTypeIsNotFound") {
 
 TEST("Describe/StylesCoverEveryStyleId") {
     const auto styles = g_engine->describe_styles();
-    REQUIRE(styles.size() == loia::usize(mu::engraving::Sid::STYLES));
+    REQUIRE(styles.size() == loia::usize(engrave::score::Sid::STYLES));
     loia::HashSet<loia::String> names;
     int with_value = 0;
     for (loia::usize i = 0; i < styles.size(); ++i) {
@@ -371,8 +371,8 @@ TEST("Describe/StylesCoverEveryStyleId") {
         CHECK(!style.name.empty());
         if (loia::holds_alternative<loia::Monostate>(style.default_value)) continue;
         ++with_value;
-        CHECK(style.kind == engrave::api::kind_of(mu::engraving::StyleDef::style_values[i].value_type()), "{}", style.name.c_str());
-        CHECK(style.unit == engrave::api::unit_of(mu::engraving::StyleDef::style_values[i].value_type()), "{}", style.name.c_str());
+        CHECK(style.kind == engrave::api::kind_of(engrave::score::StyleDef::style_values[i].value_type()), "{}", style.name.c_str());
+        CHECK(style.unit == engrave::api::unit_of(engrave::score::StyleDef::style_values[i].value_type()), "{}", style.name.c_str());
     }
     CHECK(with_value > 200, "styles with a default value");
     CHECK(names.contains("spatium"));
@@ -385,7 +385,7 @@ TEST("Describe/StylesCoverEveryStyleId") {
 // slots (116, 117). The 5.00 types take upstream 08d70c1a6a's ordinals, which move
 // ROOT_ITEM and DUMMY up past the deleted STAVE_SHARING_CHANGE slot (154).
 TEST("Describe/DefaultStackingOrderIsPinned") {
-    using mu::engraving::default_z;
+    using engrave::score::default_z;
     CHECK(default_z(ElementType::INVALID) == 0);
     CHECK(default_z(ElementType::HOOK) == 2800);
     CHECK(default_z(ElementType::TAB_DURATION_SYMBOL) == 11900);
@@ -426,7 +426,7 @@ TEST("Corpus/EveryPropertyOfEveryCorpusTypeReads") {
                 without_value.push_back(type.type + " / " + prop.name);
                 continue;
             }
-            const Value mapped = engrave::api::to_value(mu::engraving::property_type(pid), value);
+            const Value mapped = engrave::api::to_value(engrave::score::property_type(pid), value);
             CHECK(!(loia::holds_alternative<loia::Monostate>(mapped)), "{} / {}", type.type.c_str(), prop.name.c_str());
             if (const auto *token = loia::get_if<Enum>(&mapped); token && !prop.enum_tokens.empty()) {
                 CHECK(contains(prop.enum_tokens, token->token), "{} / {}: token '{}' is not in the table", type.type.c_str(),

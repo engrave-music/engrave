@@ -87,15 +87,15 @@ loia::String formatted_text_fixture() {
     return source;
 }
 
-mu::engraving::TextBase *staff_text_of(MasterScore &master) {
-    for (auto *item : master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST)->annotations()) {
-        if (item->is_staff_text()) return mu::engraving::to_text_base(item);
+engrave::score::TextBase *staff_text_of(MasterScore &master) {
+    for (auto *item : master.first_measure()->first(engrave::score::SegmentType::CHORD_REST)->annotations()) {
+        if (item->is_staff_text()) return engrave::score::to_text_base(item);
     }
     return nullptr;
 }
 
-mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving::NoteType type) {
-    using namespace mu::engraving;
+engrave::score::Chord *add_test_grace(engrave::score::Chord *chord, engrave::score::NoteType type) {
+    using namespace engrave::score;
     Chord *grace = Factory::copy_chord(*chord);
     grace->set_note_type(type);
     grace->set_duration_type(DurationType::V_EIGHTH);
@@ -104,8 +104,8 @@ mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving:
     return grace;
 }
 
-const char *type_name(const music::Json &kind) {
-    const loia::StrView value = music::json_as<loia::StrView>(kind);
+const char *type_name(const engrave::runtime::Json &kind) {
+    const loia::StrView value = engrave::runtime::json_as<loia::StrView>(kind);
     if (value == "chord") return "Chord";
     if (value == "rest") return "Rest";
     if (value == "measureRepeat") return "MeasureRepeat";
@@ -120,37 +120,38 @@ Row note_row(int tick, loia::usize staff, loia::usize voice, int pitch) {
     return loia::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch);
 }
 
-loia::String value_text(const music::Json &value) {
-    return value.is_string() ? music::json_as<loia::String>(value) : music::dump_json(value);
+loia::String value_text(const engrave::runtime::Json &value) {
+    return value.is_string() ? engrave::runtime::json_as<loia::String>(value) : engrave::runtime::dump_json(value);
 }
 
 // The rows the semantic dump reports for one score body.
-void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows) {
-    const music::Json &events = music::json_at(body, "events");
+void oracle_rows(const engrave::runtime::Json &body, loia::BTreeMultiSet<Row> &rows) {
+    const engrave::runtime::Json &events = engrave::runtime::json_at(body, "events");
     for (loia::usize staff = 0; staff < events.size(); ++staff) {
         for (loia::usize voice = 0; voice < events[staff].size(); ++voice) {
-            for (const music::Json &item : events[staff][voice].elements()) {
-                const int tick = music::json_as<int>(music::json_at(item, "tick"));
-                const int ticks = music::json_as<int>(music::json_at(item, "ticks"));
-                rows.insert(event_row(type_name(music::json_at(item, "kind")), tick, staff, voice, ticks));
+            for (const engrave::runtime::Json &item : events[staff][voice].elements()) {
+                const int tick = engrave::runtime::json_as<int>(engrave::runtime::json_at(item, "tick"));
+                const int ticks = engrave::runtime::json_as<int>(engrave::runtime::json_at(item, "ticks"));
+                rows.insert(event_row(type_name(engrave::runtime::json_at(item, "kind")), tick, staff, voice, ticks));
                 if (!item.contains("notes")) continue;
-                for (const music::Json &note : music::json_at(item, "notes").elements()) {
-                    rows.insert(note_row(tick, staff, voice, music::json_as<int>(music::json_at(note, "pitch"))));
+                for (const engrave::runtime::Json &note : engrave::runtime::json_at(item, "notes").elements()) {
+                    rows.insert(note_row(tick, staff, voice, engrave::runtime::json_as<int>(engrave::runtime::json_at(note, "pitch"))));
                 }
             }
         }
     }
-    for (const music::Json &signature : music::json_at(body, "signatures").elements()) {
-        const loia::String type = music::json_as<loia::String>(music::json_at(signature, "type"));
-        const int tick = music::json_as<int>(music::json_at(signature, "tick"));
-        const loia::usize staff = music::json_as<loia::usize>(music::json_at(signature, "staff"));
+    for (const engrave::runtime::Json &signature : engrave::runtime::json_at(body, "signatures").elements()) {
+        const loia::String type = engrave::runtime::json_as<loia::String>(engrave::runtime::json_at(signature, "type"));
+        const int tick = engrave::runtime::json_as<int>(engrave::runtime::json_at(signature, "tick"));
+        const loia::usize staff = engrave::runtime::json_as<loia::usize>(engrave::runtime::json_at(signature, "staff"));
         if (type == "Clef") {
             // The clef token depends on the score's concert pitch setting; the tick and
             // the staff are what the walk has to agree on.
             rows.insert(loia::format("Clef tick={} staff={}", tick, staff));
             continue;
         }
-        rows.insert(loia::format("{} tick={} staff={} value={}", type, tick, staff, value_text(music::json_at(signature, "value"))));
+        rows.insert(
+            loia::format("{} tick={} staff={} value={}", type, tick, staff, value_text(engrave::runtime::json_at(signature, "value"))));
     }
 }
 
@@ -274,7 +275,7 @@ loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type) {
     return loia::nullopt;
 }
 
-loia::u64 layout_count(const mu::engraving::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
+loia::u64 layout_count(const engrave::score::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
 
 loia::String dynamics_musicxml(loia::StrView direction, loia::StrView notations, loia::StrView note_attributes) {
     return loia::format(R"xml(<score-partwise version="4.0">
@@ -286,17 +287,17 @@ loia::String dynamics_musicxml(loia::StrView direction, loia::StrView notations,
                         direction, note_attributes, notations);
 }
 
-loia::Vec<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document) {
+loia::Vec<engrave::score::Dynamic *> imported_dynamics(engrave::Document &document) {
     engrave::Query query;
     query.types = loia::Vec<loia::String>::of("Dynamic");
     const auto result = document.query(query);
     CHECK(result);
-    loia::Vec<mu::engraving::Dynamic *> dynamics;
+    loia::Vec<engrave::score::Dynamic *> dynamics;
     if (!result) return dynamics;
     for (const auto &row : result->elements) {
         const auto element = engrave::resolve(master_of(document), row.id);
         CHECK(element);
-        if (element) dynamics.push_back(static_cast<mu::engraving::Dynamic *>(element->object));
+        if (element) dynamics.push_back(static_cast<engrave::score::Dynamic *>(element->object));
     }
     return dynamics;
 }
@@ -312,7 +313,7 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
         CHECK(as_text(*saved).contains(loia::format("<text>{}</text>", expected_text)));
     }
     if (format == engrave::Format::MSCX) {
-        muse::XmlStreamReader reader(*saved);
+        engrave::base::XmlStreamReader reader(*saved);
         while (!reader.at_end()) reader.read_next();
         CHECK(!reader.is_error(), "{}", reader.error_string().c_str());
     }
@@ -325,10 +326,10 @@ loia::String chordline_offset_fixture() {
     return read_text(engrave::fs::join(engrave::test::source_root(), "engrave/tests/data/chordline-offsets/offsets-500.mscx"));
 }
 
-loia::Vec<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score) {
-    loia::Vec<mu::engraving::ChordLine *> lines;
-    score.scan_elements([&](mu::engraving::EngravingItem *item) {
-        if (item->is_chord_line()) lines.push_back(mu::engraving::to_chord_line(item));
+loia::Vec<engrave::score::ChordLine *> offset_test_lines(engrave::score::Score &score) {
+    loia::Vec<engrave::score::ChordLine *> lines;
+    score.scan_elements([&](engrave::score::EngravingItem *item) {
+        if (item->is_chord_line()) lines.push_back(engrave::score::to_chord_line(item));
     });
     return lines;
 }
@@ -373,12 +374,12 @@ loia::String s18_break_fixture(loia::StrView breaks) {
 
 loia::String s18_break_xml(loia::StrView type) { return loia::String("<LayoutBreak><subtype>") + type + "</subtype></LayoutBreak>"; }
 
-void expect_s18_breaks(mu::engraving::Measure *measure, loia::InitList<mu::engraving::LayoutBreakType> expected) {
-    expect_s18_breaks(measure, loia::Span<const mu::engraving::LayoutBreakType>(expected.begin(), expected.end()));
+void expect_s18_breaks(engrave::score::Measure *measure, loia::InitList<engrave::score::LayoutBreakType> expected) {
+    expect_s18_breaks(measure, loia::Span<const engrave::score::LayoutBreakType>(expected.begin(), expected.end()));
 }
 
-void expect_s18_breaks(mu::engraving::Measure *measure, loia::Span<const mu::engraving::LayoutBreakType> expected) {
-    using namespace mu::engraving;
+void expect_s18_breaks(engrave::score::Measure *measure, loia::Span<const engrave::score::LayoutBreakType> expected) {
+    using namespace engrave::score;
     loia::Vec<LayoutBreakType> actual;
     for (auto *item : measure->el())
         if (item->is_layout_break()) actual.push_back(to_layout_break(item)->layout_break_type());
@@ -392,9 +393,9 @@ void expect_s18_breaks(mu::engraving::Measure *measure, loia::Span<const mu::eng
 
 // Compare the output across an explicit ownership boundary, not only a reflow
 // which can reuse surviving payloads. Source shells remain transitional L3-L6.
-void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::Score &score, const engrave::ScoreSel &selection,
+void expect_discard_rebuild_parity(engrave::Document &document, engrave::score::Score &score, const engrave::ScoreSel &selection,
                                    bool require_chord_overrides) {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const engrave::RenderOptions render{.score = selection, .format = engrave::RenderFormat::SVG};
     const engrave::ExportOptions save{.format = engrave::Format::MSCX, .score = selection};
     const auto native = document.export_score(save);
@@ -420,7 +421,7 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
         return values;
     };
     const auto prepared_positions = positions();
-    const auto source = music::dump_json(music::semantic_dump(score.master_score()), 1);
+    const auto source = engrave::runtime::dump_json(engrave::runtime::semantic_dump(score.master_score()), 1);
     const auto revision = document.revision();
     auto *store = score.layout_data_store();
     REQUIRE(store != nullptr);
@@ -437,7 +438,7 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
     }
     const auto check_source = [&] {
         CHECK(document.revision() == revision);
-        CHECK(music::dump_json(music::semantic_dump(score.master_score()), 1) == source);
+        CHECK(engrave::runtime::dump_json(engrave::runtime::semantic_dump(score.master_score()), 1) == source);
         for (const auto &[owner, before] : overrides) {
             const auto *after = authored_override_table(owner);
             REQUIRE(after != nullptr);

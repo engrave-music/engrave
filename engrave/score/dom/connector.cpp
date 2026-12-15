@@ -47,10 +47,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   ConnectorInfo
 //---------------------------------------------------------
@@ -280,4 +279,4 @@ ConnectorInfo *ConnectorInfo::end() {
     }
     return i;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

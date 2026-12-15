@@ -33,9 +33,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse;
-using namespace mu::engraving;
-using namespace mu::engraving::write;
+using namespace engrave::base;
+using namespace engrave::score;
+using namespace engrave::score::write;
 
 void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext &ctx) {
     if (xml.has_error()) [[unlikely]]
@@ -315,7 +315,7 @@ void write_authored_property(const EngravingItem *owner, AuthoredChildKey child,
     PropertyValue value = entry->value;
     PropertyValue d;
     const double unit = entry->unit == AuthoredOverrideUnit::SPATIUM    ? owner->style().spatium() :
-                        entry->unit == AuthoredOverrideUnit::MILLIMETRE ? ::mu::engraving::dpmm :
+                        entry->unit == AuthoredOverrideUnit::MILLIMETRE ? ::engrave::score::dpmm :
                                                                           1.0;
     if (entry->unit != AuthoredOverrideUnit::NATIVE) {
         if (property_type(pid) == PType::POINT) {
@@ -333,7 +333,7 @@ void write_authored_property(const EngravingItem *owner, AuthoredChildKey child,
         xml.tag("strike", style & FontStyle::STRIKE);
         return;
     }
-    double point_unit = entry->unit == AuthoredOverrideUnit::MILLIMETRE ? ::mu::engraving::dpmm : owner->style().spatium();
+    double point_unit = entry->unit == AuthoredOverrideUnit::MILLIMETRE ? ::engrave::score::dpmm : owner->style().spatium();
     const auto *carrier = table->carrier(child);
     if (property_type(pid) == PType::POINT && child.role == AuthoredChildRole::SEGMENT_TEXT && carrier &&
         carrier->type == ElementType::GUITAR_BEND_TEXT && !table->find(child, Pid::SIZE_SPATIUM_DEPENDENT)) {
@@ -342,7 +342,7 @@ void write_authored_property(const EngravingItem *owner, AuthoredChildKey child,
         // The wire follows the current style; stored point units survive style edits.
         for (const auto &property : *text_style(type))
             if (property.pid == Pid::SIZE_SPATIUM_DEPENDENT)
-                point_unit = owner->style().style_b(property.sid) ? owner->style().spatium() : ::mu::engraving::dpmm;
+                point_unit = owner->style().style_b(property.sid) ? owner->style().spatium() : ::engrave::score::dpmm;
     }
     write_property_value(xml, pid, value, d, source_spatium(*owner), point_unit);
 }
@@ -423,8 +423,8 @@ void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, X
         tag_eid(xml, "linkedTo", linked);
     }
     if (carrier) {
-        const auto track = carrier->track == muse::nidx ? owner->track() : carrier->track;
-        if (track != ctx.cur_track() && track != muse::nidx) xml.tag("track", static_cast<int>(track) + ctx.track_diff());
+        const auto track = carrier->track == engrave::base::nidx ? owner->track() : carrier->track;
+        if (track != ctx.cur_track() && track != engrave::base::nidx) xml.tag("track", static_cast<int>(track) + ctx.track_diff());
     }
     write_authored_unit(owner, child, xml);
     for (auto pid : loia::Array{Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER,
@@ -518,8 +518,8 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
 
     for (unsigned ord : source_ordinals) {
         if (const auto *carrier = table.carrier({role, ord, 0, 1})) {
-            const auto track = carrier->track == muse::nidx ? owner->track() : carrier->track;
-            if (track != ctx.cur_track() && track != muse::nidx) {
+            const auto track = carrier->track == engrave::base::nidx ? owner->track() : carrier->track;
+            if (track != ctx.cur_track() && track != engrave::base::nidx) {
                 xml.tag("track", static_cast<int>(track) + ctx.track_diff());
                 break;
             }
@@ -629,7 +629,7 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
                 const auto *entry = table.find(key, pid);
                 if (!entry) continue;
                 PointF point = entry->value.value<PointF>();
-                if (entry && entry->unit == AuthoredOverrideUnit::MILLIMETRE) point *= ::mu::engraving::dpmm / owner->style().spatium();
+                if (entry && entry->unit == AuthoredOverrideUnit::MILLIMETRE) point *= ::engrave::score::dpmm / owner->style().spatium();
                 if (ctx.transaction_snapshot() || xml.round_trip_doubles()) point *= owner->style().spatium();
                 xml.tag_point(pid == Pid::OFFSET ? "offset" : "off2", point);
             }
@@ -679,7 +679,7 @@ void TWrite::write_property(const EngravingItem *item, XmlWriter &xml, Pid pid, 
     if (item->is_image() && pid == Pid::SIZE) {
         const auto *image = to_image(item);
         p = PropertyValue::from_value(image->source_size(spatium));
-        if (!force) d = PropertyValue::from_value(image->image_size() / (image->size_is_spatium() ? spatium : ::mu::engraving::dpmm));
+        if (!force) d = PropertyValue::from_value(image->image_size() / (image->size_is_spatium() ? spatium : ::engrave::score::dpmm));
     } else {
         p = pid == Pid::AUTOPLACE ? PropertyValue(!item->flag(ElementFlag::NO_AUTOPLACE)) : item->get_property(pid);
         if (!force) d = item->property_default(pid);
@@ -689,7 +689,7 @@ void TWrite::write_property(const EngravingItem *item, XmlWriter &xml, Pid pid, 
         return;
     }
 
-    write_property_value(xml, pid, p, d, spatium, item->offset_is_spatium_dependent() ? item->style().spatium() : ::mu::engraving::dpmm);
+    write_property_value(xml, pid, p, d, spatium, item->offset_is_spatium_dependent() ? item->style().spatium() : ::engrave::score::dpmm);
 }
 
 void TWrite::write_page_locks(const Score *score, XmlWriter &xml) {
@@ -886,7 +886,7 @@ void TWrite::write_item_properties(const EngravingItem *item, XmlWriter &xml, Wr
                                       (to_spanner(item)->anchor() == Spanner::Anchor::SEGMENT && ctx.clipboardmode()));
     const bool suppress_470_lyrics_line_track = ctx.is_470() && item->type() == ElementType::LYRICSLINE;
     if (!suppress_470_lyrics_line_track &&
-        ((item->track() != ctx.cur_track() && item->track() != muse::nidx && !item->is_beam() && !item->is_tuplet()) ||
+        ((item->track() != ctx.cur_track() && item->track() != engrave::base::nidx && !item->is_beam() && !item->is_tuplet()) ||
          write_spanner_track)) {
         // Writing track number for beams and tuplets is redundant as it is calculated
         // during layout.
@@ -1397,7 +1397,7 @@ static loia::Optional<loia::String> chord_line_number_text(double value) {
     if (!written) {
         return loia::nullopt;
     }
-    return muse::text_ops::from_ascii(written->data(), written->size());
+    return engrave::base::text_ops::from_ascii(written->data(), written->size());
 }
 
 void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
@@ -1586,7 +1586,7 @@ void TWrite::write(const FiguredBassItem *item, XmlWriter &xml, WriteContext &) 
     if (item->prefix() != FiguredBassItem::Modifier::NONE) {
         xml.tag("prefix", int(item->prefix()));
     }
-    if (item->digit() != ::mu::engraving::fbi_digit_none) {
+    if (item->digit() != ::engrave::score::fbi_digit_none) {
         xml.tag("digit", item->digit());
     }
     if (item->suffix() != FiguredBassItem::Modifier::NONE) {
@@ -2008,16 +2008,16 @@ void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, co
 
     //      if (!_trackName.empty())
     xml.tag("trackName", item->track_name());
-    if (item->min_pitch_p() > ::mu::engraving::min_pitch) {
+    if (item->min_pitch_p() > ::engrave::score::min_pitch) {
         xml.tag("minPitchP", item->min_pitch_p());
     }
-    if (item->max_pitch_p() < ::mu::engraving::max_pitch) {
+    if (item->max_pitch_p() < ::engrave::score::max_pitch) {
         xml.tag("maxPitchP", item->max_pitch_p());
     }
-    if (item->min_pitch_a() > ::mu::engraving::min_pitch) {
+    if (item->min_pitch_a() > ::engrave::score::min_pitch) {
         xml.tag("minPitchA", item->min_pitch_a());
     }
-    if (item->max_pitch_a() < ::mu::engraving::max_pitch) {
+    if (item->max_pitch_a() < ::engrave::score::max_pitch) {
         xml.tag("maxPitchA", item->max_pitch_a());
     }
     if (item->transpose().diatonic) {
@@ -2953,7 +2953,7 @@ void TWrite::write_properties(const StaffTextBase *item, XmlWriter &xml, WriteCo
             xml.tag("MidiAction", {{"channel", channel}, {"name", name}});
         }
     }
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         if (!item->channel_name(voice).empty()) {
             xml.tag("channelSwitch", {{"voice", voice}, {"name", item->channel_name(voice)}});
         }
@@ -3147,7 +3147,7 @@ void TWrite::write(const FSymbol *item, XmlWriter &xml, WriteContext &ctx) {
 void TWrite::write(const System *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     const auto *score = item->score();
-    const auto index = muse::index_of(score->systems(), item);
+    const auto index = engrave::base::index_of(score->systems(), item);
     for (auto side : loia::Array{SystemDividerType::LEFT, SystemDividerType::RIGHT}) {
         if (const auto *authored = score->system_divider(index, side)) write(authored, xml, ctx);
     }
@@ -3178,7 +3178,7 @@ void TWrite::write(const SoundFlag *item, XmlWriter &xml, WriteContext &) {
     write_property(item, xml, Pid::PLAY);
 
     if (!item->sound_presets().empty()) {
-        xml.tag("presets", muse::text_ops::join(item->sound_presets(), ","));
+        xml.tag("presets", engrave::base::text_ops::join(item->sound_presets(), ","));
     }
 
     if (!item->playing_technique().empty()) {
@@ -3355,16 +3355,16 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
             write_authored_property(item, number_key, xml, ctx, Pid::TEXT);
         } else {
             loia::String text = item->number_type() == TupletNumberType::SHOW_NUMBER ?
-                                    muse::text_ops::arg("%1", item->ratio().numerator()) :
-                                    muse::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
+                                    engrave::base::text_ops::arg("%1", item->ratio().numerator()) :
+                                    engrave::base::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
             if (item->style().style_b(Sid::TUPLET_USE_SYMBOLS)) {
                 loia::String symbols;
                 for (const auto step : loia::utf8::codepoints(text.view())) {
                     symbols.append("<sym>tuplet");
-                    muse::text_ops::append_char(symbols, step.cp);
+                    engrave::base::text_ops::append_char(symbols, step.cp);
                     symbols.append("</sym>");
                 }
-                text = muse::text_ops::replace_all(symbols, ":", "Colon");
+                text = engrave::base::text_ops::replace_all(symbols, ":", "Colon");
             }
             xml.tag_property(Pid::TEXT, text, PropertyValue());
         }
@@ -3579,10 +3579,10 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
             //               - part (excerpt) staff starts after
             //                 barline element
             bool need_move = (segment->tick() != ctx.cur_tick() || (static_cast<int>(track) > last_track_written));
-            if ((segment->is_end_bar_line_type()) && !e && write_system_elements && ((track % ::mu::engraving::voices) == 0)) {
+            if ((segment->is_end_bar_line_type()) && !e && write_system_elements && ((track % ::engrave::score::voices) == 0)) {
                 // search barline:
-                for (int idx = static_cast<int>(track - ::mu::engraving::voices); idx >= 0;
-                     idx -= static_cast<int>(::mu::engraving::voices)) {
+                for (int idx = static_cast<int>(track - ::engrave::score::voices); idx >= 0;
+                     idx -= static_cast<int>(::engrave::score::voices)) {
                     if (segment->element(idx)) {
                         int o_diff = ctx.track_diff();
                         ctx.set_track_diff(idx); // staffIdx should be zero

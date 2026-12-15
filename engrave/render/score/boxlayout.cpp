@@ -33,9 +33,9 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
-using namespace muse::draw;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
+using namespace engrave::base::draw;
 
 void BoxLayout::layout_box(const Box *item, Box::LayoutData *ldata, const LayoutContext &ctx) {
     switch (item->type()) {
@@ -65,11 +65,11 @@ void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const La
 
         LD_CONDITION(parent_v_box->ldata()->is_set_bbox());
 
-        double x = parent_v_box->left_margin() * ::mu::engraving::dpmm;
-        double y = parent_v_box->top_margin() * ::mu::engraving::dpmm;
+        double x = parent_v_box->left_margin() * ::engrave::score::dpmm;
+        double y = parent_v_box->top_margin() * ::engrave::score::dpmm;
         double w = item->absolute_from_spatium(item->box_width());
         double h =
-            parent_v_box->ldata()->bbox().height() - (parent_v_box->top_margin() + parent_v_box->bottom_margin()) * ::mu::engraving::dpmm;
+            parent_v_box->ldata()->bbox().height() - (parent_v_box->top_margin() + parent_v_box->bottom_margin()) * ::engrave::score::dpmm;
         ldata->set_pos(x, y);
         ldata->set_bbox(0.0, 0.0, w, h);
     } else if (item->system()) {
@@ -286,7 +286,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
     }
 
     double height = bottom_y + bottom_margin;
-    if (muse::real_is_null(height)) {
+    if (engrave::base::real_is_null(height)) {
         height = item->min_height();
     }
 
@@ -311,9 +311,9 @@ void BoxLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const La
     } else {
         h = text_ld->bbox().height();
     }
-    double y = item->top_margin() * ::mu::engraving::dpmm;
-    text_ld->set_pos(item->left_margin() * ::mu::engraving::dpmm, y);
-    h += item->top_margin() * ::mu::engraving::dpmm + item->bottom_margin() * ::mu::engraving::dpmm;
+    double y = item->top_margin() * ::engrave::score::dpmm;
+    text_ld->set_pos(item->left_margin() * ::engrave::score::dpmm, y);
+    h += item->top_margin() * ::engrave::score::dpmm + item->bottom_margin() * ::engrave::score::dpmm;
     ldata->set_bbox(0.0, 0.0, item->system()->width(), h);
 
     TLayout::layout_base_measure_base(item, ldata, ctx);

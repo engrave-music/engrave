@@ -33,8 +33,7 @@ import :filters;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 bool SpannerFilter::is_playable(const EngravingItem *item, const RenderingContext &ctx) {
     IF_ASSERT_FAILED(item->is_spanner()) { return false; }

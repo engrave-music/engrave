@@ -47,7 +47,7 @@ import :measure;
  Definition of classes Clef
 */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 inline const int no_clef = -1000;
 
@@ -63,15 +63,15 @@ struct ClefInfo {
     SymId sym_id_ = SymId::NO_SYM;
     StaffGroup staff_group_ = StaffGroup::STANDARD;
 
-    static inline int line(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].line_; }
+    static inline int line(ClefType t) { return ::engrave::score::ClefInfo::clef_table[int(t)].line_; }
 
-    static inline int pitch_offset(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].pitch_offset_; }
+    static inline int pitch_offset(ClefType t) { return ::engrave::score::ClefInfo::clef_table[int(t)].pitch_offset_; }
 
-    static inline SymId sym_id(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].sym_id_; }
+    static inline SymId sym_id(ClefType t) { return ::engrave::score::ClefInfo::clef_table[int(t)].sym_id_; }
 
-    static inline const signed char *lines(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].lines_; }
+    static inline const signed char *lines(ClefType t) { return ::engrave::score::ClefInfo::clef_table[int(t)].lines_; }
 
-    static inline StaffGroup staff_group(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].staff_group_; }
+    static inline StaffGroup staff_group(ClefType t) { return ::engrave::score::ClefInfo::clef_table[int(t)].staff_group_; }
 };
 
 ///    Graphic representation of a clef.
@@ -178,9 +178,9 @@ inline const Clef *to_clef(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_clef());
     return static_cast<const Clef *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   ClefList
 //---------------------------------------------------------
@@ -194,9 +194,9 @@ public:
     int next_clef_tick(int tick) const;
     int current_clef_tick(int tick) const;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct KeySig final : EngravingItem {
 private:
@@ -304,9 +304,9 @@ inline const KeySig *to_key_sig(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_key_sig());
     return static_cast<const KeySig *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class TimeSigType : unsigned char {
     NORMAL,     // use sz/sn text
@@ -445,9 +445,9 @@ inline const TimeSig *to_time_sig(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_time_sig());
     return static_cast<const TimeSig *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 inline constexpr int min_barline_fromto_dist = 2;
 inline constexpr int min_barline_span_fromto = -2;
@@ -577,9 +577,9 @@ inline const BarLine *to_bar_line(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_bar_line());
     return static_cast<const BarLine *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct Ambitus final : EngravingItem {
 private:
@@ -616,9 +616,9 @@ public:
 
     inline Spatium line_width() const { return line_width_; }
 
-    inline int top_octave() const { return (top_pitch_ / ::mu::engraving::pitch_delta_octave) - 1; }
+    inline int top_octave() const { return (top_pitch_ / ::engrave::score::pitch_delta_octave) - 1; }
 
-    inline int bottom_octave() const { return (bottom_pitch_ / ::mu::engraving::pitch_delta_octave) - 1; }
+    inline int bottom_octave() const { return (bottom_pitch_ / ::engrave::score::pitch_delta_octave) - 1; }
 
     inline int top_pitch() const { return top_pitch_; }
 
@@ -691,20 +691,20 @@ private:
     struct Ranges {
         int top_tpc = Tpc::TPC_INVALID;
         int bottom_tpc = Tpc::TPC_INVALID;
-        int top_pitch = ::mu::engraving::invalid_pitch;
-        int bottom_pitch = ::mu::engraving::max_pitch + 1;
+        int top_pitch = ::engrave::score::invalid_pitch;
+        int bottom_pitch = ::engrave::score::max_pitch + 1;
     };
 
     Ranges estimate_ranges() const; // scan staff up to next section break and update range pitches
 
-    NoteHeadGroup note_head_group_ = ::mu::engraving::Ambitus::noteheadgroup_default;
-    NoteHeadType note_head_type_ = ::mu::engraving::Ambitus::noteheadtype_default;
-    DirectionH direction_ = ::mu::engraving::Ambitus::direction_default;
-    bool has_line_ = ::mu::engraving::Ambitus::hasline_default;
+    NoteHeadGroup note_head_group_ = ::engrave::score::Ambitus::noteheadgroup_default;
+    NoteHeadType note_head_type_ = ::engrave::score::Ambitus::noteheadtype_default;
+    DirectionH direction_ = ::engrave::score::Ambitus::direction_default;
+    bool has_line_ = ::engrave::score::Ambitus::hasline_default;
     Spatium line_width_;
     AccidentalId top_accidental_{};
     AccidentalId bottom_accidental_{};
-    int top_pitch_ = ::mu::engraving::invalid_pitch, bottom_pitch_ = ::mu::engraving::invalid_pitch;
+    int top_pitch_ = ::engrave::score::invalid_pitch, bottom_pitch_ = ::engrave::score::invalid_pitch;
     int top_tpc_ = Tpc::TPC_INVALID, bottom_tpc_ = Tpc::TPC_INVALID;
 };
 
@@ -717,9 +717,9 @@ inline const Ambitus *to_ambitus(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_ambitus());
     return static_cast<const Ambitus *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 ///    Global staff data not directly related to drawing.
 
@@ -981,7 +981,7 @@ private:
     void set_voice_visible(voice_idx_t voice, bool visible);
     void update_visibility_voices(const Staff *master_staff, const TracksMap &tracks);
 
-    ID id_ = ::mu::engraving::invalid_id;
+    ID id_ = ::engrave::score::invalid_id;
     PartId part_{};
 
     ClefList clefs_;
@@ -1005,12 +1005,12 @@ private:
 
     StaffTypeList staff_type_list_;
 
-    loia::BTreeMap<int, int> channel_list_[::mu::engraving::voices];
+    loia::BTreeMap<int, int> channel_list_[::engrave::score::voices];
     loia::BTreeMap<int, SwingParameters> swing_map_;
     loia::BTreeMap<int, CapoParams> capo_map_;
     loia::BTreeMap<int, int> pitch_offset_map_;
-    bool playback_voice_[::mu::engraving::voices]{true, true, true, true};
-    loia::Array<bool, ::mu::engraving::voices> visibility_voices_{true, true, true, true};
+    bool playback_voice_[::engrave::score::voices]{true, true, true, true};
+    loia::Array<bool, ::engrave::score::voices> visibility_voices_{true, true, true, true};
 
     bool reflect_transposition_in_linked_tab_ = true;
 
@@ -1026,9 +1026,9 @@ inline const Staff *to_staff(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_staff());
     return static_cast<const Staff *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ StaffTypeChange
@@ -1087,9 +1087,9 @@ inline const StaffTypeChange *to_staff_type_change(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_staff_type_change());
     return static_cast<const StaffTypeChange *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   BracketItem
@@ -1145,7 +1145,7 @@ private:
     BracketType bracket_type_ = BracketType::NO_BRACKET;
     loia::usize column_ = 0;
     loia::usize bracket_span_ = 0;
-    staff_idx_t start_staff_idx_ = muse::nidx;
+    staff_idx_t start_staff_idx_ = engrave::base::nidx;
 
     StaffLabel name_ = StaffLabel(loia::String("GROUP"), loia::String("GR."));
     bool show_text_ = true;
@@ -1161,4 +1161,4 @@ inline const BracketItem *to_bracket_item(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_bracket_item());
     return static_cast<const BracketItem *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

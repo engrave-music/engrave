@@ -52,10 +52,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag) noexcept {
     switch (segment_type) {
         case ElementType::HAIRPIN_SEGMENT: return Sid::HAIRPIN_MIN_DISTANCE;
@@ -244,9 +243,9 @@ PropertyValue Spanner::get_property_impl(Pid property_id) const {
         case Pid::SPANNER_TICKS: return ticks_;
         case Pid::SPANNER_TRACK2: return track2();
         case Pid::LOCATION_STAVES:
-            return static_cast<int>(track2() / ::mu::engraving::voices) - static_cast<int>(track() / ::mu::engraving::voices);
+            return static_cast<int>(track2() / ::engrave::score::voices) - static_cast<int>(track() / ::engrave::score::voices);
         case Pid::LOCATION_VOICES:
-            return static_cast<int>(track2() % ::mu::engraving::voices) - static_cast<int>(track() % ::mu::engraving::voices);
+            return static_cast<int>(track2() % ::engrave::score::voices) - static_cast<int>(track() % ::engrave::score::voices);
         case Pid::LOCATION_FRACTIONS: return ticks_;
         case Pid::LOCATION_MEASURES:
         case Pid::LOCATION_GRACE:
@@ -897,7 +896,7 @@ void Spanner::set_track2(track_idx_t v) {
     track2_ = v;
 }
 
-track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != muse::nidx ? track2_ : track_; }
+track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != engrave::base::nidx ? track2_ : track_; }
 
 void Spanner::trigger_layout_impl() const {
     // Don't trigger layout until the tick is correctly set, otherwise is triggers layout of the entire score
@@ -953,4 +952,4 @@ void Spanner::erase_detached_segments() {
         static_cast<SLine *>(this)->erase_detached_value_line_segments();
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

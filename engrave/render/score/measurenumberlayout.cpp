@@ -29,8 +29,8 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score;
+using namespace engrave::score::rendering::score;
 
 void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx) {
     MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
@@ -186,14 +186,14 @@ void MeasureNumberLayout::check_barline_collisions(const MeasureNumber *item, co
 
     const RectF &item_b_box = ldata->bbox();
     staff_idx_t staff_idx = item->staff_idx();
-    staff_idx_t barline_staff = muse::nidx;
+    staff_idx_t barline_staff = engrave::base::nidx;
     System *system = item->measure()->system();
     if (item->get_property(Pid::PLACEMENT).value<PlacementV>() == PlacementV::ABOVE) {
         barline_staff = system->prev_visible_staff(staff_idx);
     } else {
         barline_staff = staff_idx;
     }
-    if (barline_staff == muse::nidx) {
+    if (barline_staff == engrave::base::nidx) {
         return;
     }
 

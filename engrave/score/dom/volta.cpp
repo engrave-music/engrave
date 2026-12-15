@@ -44,10 +44,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle volta_style = ElementStyle::of(
     StyledProperty{Sid::VOLTA_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::VOLTA_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::VOLTA_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::VOLTA_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -71,7 +70,7 @@ static const ElementStyle volta_style = ElementStyle::of(
 
 Volta::Volta(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::VOLTA, parent, ElementFlag::SYSTEM) {
     set_placement(PlacementV::ABOVE);
-    init_element_style(&::mu::engraving::volta_style);
+    init_element_style(&::engrave::score::volta_style);
 
     set_begin_text_place(TextPlace::BELOW);
     set_continue_text_place(TextPlace::BELOW);
@@ -218,7 +217,7 @@ void Volta::set_channel() const {
         Fraction start_tick = start_measure->tick() - Fraction::eps();
         Fraction end_tick = end_measure->end_tick() - Fraction::eps();
         Staff *st = staff();
-        for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+        for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
             int channel = st->channel(start_tick, voice);
             st->insert_into_channel_list(voice, end_tick, channel);
         }
@@ -288,7 +287,7 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
     } else {
         if ((*system) && segment->tick() == (*system)->end_tick()) {
             staff_idx_t si = effective_staff_idx_on_system(*system);
-            if (si == muse::nidx) {
+            if (si == engrave::base::nidx) {
                 return PointF(x, 0.0);
             }
             x += segment->staff_shape(si).right();
@@ -318,4 +317,4 @@ void Volta::set_volta_type(Type val) { set_end_hook_type(Type::CLOSED == val ? H
 //---------------------------------------------------------
 
 Volta::Type Volta::volta_type() const { return end_hook_type() != HookType::NONE ? Type::CLOSED : Type::OPEN; }
-} // namespace mu::engraving
+} // namespace engrave::score

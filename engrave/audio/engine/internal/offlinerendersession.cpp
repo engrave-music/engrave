@@ -13,9 +13,9 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-using namespace muse;
-using namespace muse::audio;
-using namespace muse::audio::engine;
+using namespace engrave::base;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::engine;
 
 void OfflineRenderSession::Levels::observe(loia::Span<float> samples) {
     for (float &sample : samples) {
@@ -319,7 +319,7 @@ loia::Expected<void, loia::String> OfflineRenderSession::mix(float *out, samples
         for (loia::usize i = 0; i < size; ++i) out[i] += in.buffer[i];
         if (!has_reverb_ || track.sends.empty()) continue;
         const auto &send = track.sends[0];
-        if (!send.active || muse::is_zero(send.signal_amount)) continue;
+        if (!send.active || engrave::base::is_zero(send.signal_amount)) continue;
         for (loia::usize i = 0; i < size; ++i) reverb.buffer[i] += in.buffer[i] * send.signal_amount;
         reverb.processed = true;
     }

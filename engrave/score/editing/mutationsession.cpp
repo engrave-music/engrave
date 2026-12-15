@@ -7,7 +7,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 
 extern "C++" {
-namespace mu::engraving {
+namespace engrave::score {
 
 loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
     loia::Vec<EngravingObject *> objects;
@@ -355,7 +355,7 @@ void MutationSession::cleanup_detached() {
     }
     for (auto &root : roots)
         if (auto *excerpt = loia::get_if<Excerpt *>(&root.object))
-            if (!muse::contains(master_score_->excerpts(), *excerpt)) delete *excerpt;
+            if (!engrave::base::contains(master_score_->excerpts(), *excerpt)) delete *excerpt;
 }
 
 void MutationSession::run(loia::FnRef<void()> func) {
@@ -435,5 +435,5 @@ void MutationSession::end_for_rollback() {
     active_ = false;
     master_score_->cmd_state().reset();
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 } // extern "C++"

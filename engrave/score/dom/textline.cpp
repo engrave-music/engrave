@@ -28,9 +28,7 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle text_line_style = ElementStyle::of(
     StyledProperty{Sid::TEXT_LINE_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::TEXT_LINE_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::TEXT_LINE_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::TEXT_LINE_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -133,7 +131,7 @@ TextLine::TextLine(const TextLine &tl) : TextLineBase(tl) {}
 void TextLine::init_style() { init_element_style(&style_for_system(system_flag())); }
 
 const ElementStyle &TextLine::style_for_system(bool system) {
-    return system ? ::mu::engraving::system_text_line_style : ::mu::engraving::text_line_style;
+    return system ? ::engrave::score::system_text_line_style : ::engrave::score::text_line_style;
 }
 
 PropertyValue TextLine::property_default_impl(Pid property_id) const {
@@ -159,7 +157,7 @@ PropertyValue TextLine::property_default_impl(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool TextLine::set_property_impl(Pid id, const engraving::PropertyValue &v) {
+bool TextLine::set_property_impl(Pid id, const engrave::score::PropertyValue &v) {
     switch (id) {
         case Pid::PLAY: break;
         case Pid::PLACEMENT: set_placement(v.value<PlacementV>()); break;
@@ -185,11 +183,11 @@ PropertyValue TextLine::get_property_impl(Pid id) const {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void TextLine::change_property_impl(Pid id, const engraving::PropertyValue &v, PropertyFlags ps) {
+void TextLine::change_property_impl(Pid id, const engrave::score::PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::SYSTEM_FLAG) {
         mutate_text_line_property(*this, v);
         return;
     }
     TextLineBase::change_property_impl(id, v, ps);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

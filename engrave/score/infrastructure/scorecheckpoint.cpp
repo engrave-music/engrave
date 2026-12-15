@@ -12,7 +12,7 @@ import engrave.engraving.playback;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-namespace mu::engraving {
+namespace engrave::score {
 
 struct CheckpointAccess::Impl {
     enum class InstrumentOwnerKind : loia::u8 {
@@ -859,4 +859,4 @@ void ScoreCheckpoint::rollback(MasterScore &master) && {
     CheckpointAccess::Impl::rollback(master, loia::move(owned->state));
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

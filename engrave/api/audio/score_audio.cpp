@@ -12,13 +12,13 @@ import muse.global;
 import engrave.engraving.dom;
 import engrave.engraving.playback;
 
-namespace music {
+namespace engrave::runtime {
 namespace {
 
-using mu::engraving::Instrument;
-using mu::engraving::InstrumentTrackId;
-using mu::engraving::Part;
-using mu::engraving::Score;
+using engrave::score::Instrument;
+using engrave::score::InstrumentTrackId;
+using engrave::score::Part;
+using engrave::score::Score;
 
 // audiosettings.json is tiny; reject pathological archives before parsing.
 constexpr loia::usize max_audio_settings_bytes = 1024 * 1024;
@@ -86,7 +86,7 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
 
         if (part->has_chord_symbol()) {
             ScoreAudioTrackInfo info;
-            info.id = mu::engraving::playback_chord_symbols_track_id(part->id());
+            info.id = engrave::score::playback_chord_symbols_track_id(part->id());
             info.part_id = part->id().to_string();
             info.instrument_id = info.id.instrument_id;
             info.part_name = part->part_name();
@@ -105,7 +105,7 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
 
 namespace {
 
-const muse::ZipReader::FileInfo *find_zip_entry(loia::Span<const muse::ZipReader::FileInfo> entries, loia::StrView name) {
+const engrave::base::ZipReader::FileInfo *find_zip_entry(loia::Span<const engrave::base::ZipReader::FileInfo> entries, loia::StrView name) {
     for (const auto &entry : entries) {
         if (loia::StrView(entry.file_path) == name) {
             return &entry;
@@ -114,7 +114,7 @@ const muse::ZipReader::FileInfo *find_zip_entry(loia::Span<const muse::ZipReader
     return nullptr;
 }
 
-loia::Optional<loia::Json> read_audio_settings(muse::ZipReader &zip, loia::Span<const muse::ZipReader::FileInfo> entries,
+loia::Optional<loia::Json> read_audio_settings(engrave::base::ZipReader &zip, loia::Span<const engrave::base::ZipReader::FileInfo> entries,
                                                loia::StrView file_path) {
     const auto *entry = find_zip_entry(entries, file_path);
     if (!entry || entry->size > max_audio_settings_bytes) return loia::nullopt;
@@ -132,9 +132,10 @@ loia::Optional<loia::Json> read_audio_settings(muse::ZipReader &zip, loia::Span<
 ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
     ScoreAudioMixDefaults result;
     if (mscz_bytes.size() < 4) return result;
-    muse::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(mscz_bytes.data()), mscz_bytes.size()));
-    if (!buffer.open(muse::io::IODevice::READ_ONLY)) return result;
-    muse::ZipReader zip(&buffer);
+    engrave::base::io::ByteView buffer(
+        loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(mscz_bytes.data()), mscz_bytes.size()));
+    if (!buffer.open(engrave::base::io::IODevice::READ_ONLY)) return result;
+    engrave::base::ZipReader zip(&buffer);
     if (zip.has_error()) return result;
 
     const auto file_infos = zip.file_info_list();
@@ -230,4 +231,4 @@ ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioMixDefaults &defaul
     return mix;
 }
 
-} // namespace music
+} // namespace engrave::runtime

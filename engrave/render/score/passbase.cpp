@@ -29,6 +29,6 @@ import :system;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving::rendering::score;
+using namespace engrave::score::rendering::score;
 
 void PassBase::run(Score *score, LayoutContext &ctx) { do_run(score, ctx); }

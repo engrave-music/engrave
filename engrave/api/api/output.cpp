@@ -12,13 +12,13 @@ import engrave.internal;
 namespace engrave {
 
 ExportProgress export_progress() noexcept {
-    const auto *budget = muse::io::active_write_budget;
+    const auto *budget = engrave::base::io::active_write_budget;
     if (!budget) return {};
     ExportProgress progress;
     switch (budget->stage) {
-        case muse::io::WriteBudget::Stage::NONE: break;
-        case muse::io::WriteBudget::Stage::CONVERTING: progress.stage = ExportProgress::Stage::CONVERTING; break;
-        case muse::io::WriteBudget::Stage::SERIALIZING: progress.stage = ExportProgress::Stage::SERIALIZING; break;
+        case engrave::base::io::WriteBudget::Stage::NONE: break;
+        case engrave::base::io::WriteBudget::Stage::CONVERTING: progress.stage = ExportProgress::Stage::CONVERTING; break;
+        case engrave::base::io::WriteBudget::Stage::SERIALIZING: progress.stage = ExportProgress::Stage::SERIALIZING; break;
     }
     if (progress.stage != ExportProgress::Stage::NONE) progress.units = budget->stage_units;
     progress.working_bytes = budget->charged;
@@ -40,7 +40,7 @@ struct PngEncodersShared {
     loia::Vec<loia::Vec<loia::u8>> encoded;
     loia::Vec<double> encode_seconds;
     // in_flight counts surfaces queued or being encoded.
-    loia::Vec<music::PngRaster> queue;
+    loia::Vec<engrave::runtime::PngRaster> queue;
     loia::usize in_flight = 0, in_flight_bytes = 0;
     bool closed = false;
     bool limit_exceeded = false;
@@ -81,7 +81,7 @@ struct PngEncoders {
 
     void loop(int first) {
         for (;;) {
-            music::PngRaster raster;
+            engrave::runtime::PngRaster raster;
             {
                 auto guard = shared.lock();
                 work.wait(guard, [&](const Shared &s) { return stop.load(loia::MemoryOrder::Relaxed) || s.closed || !s.queue.empty(); });
@@ -93,14 +93,14 @@ struct PngEncoders {
             const auto index = static_cast<loia::usize>(raster.page - first);
             auto result = raster.encode(max_bytes, &encoded_bytes, &stop);
             loia::Vec<loia::u8> page_bytes;
-            auto status = music::PngRaster::EncodeStatus::OK;
+            auto status = engrave::runtime::PngRaster::EncodeStatus::OK;
             double seconds = 0.0;
             loia::Optional<Error> failure;
             if (!result) {
                 failure = loia::move(result.error());
             } else {
                 status = result->status;
-                if (status == music::PngRaster::EncodeStatus::OK) {
+                if (status == engrave::runtime::PngRaster::EncodeStatus::OK) {
                     page_bytes = loia::move(result->bytes);
                     seconds = raster.encode_seconds;
                 }
@@ -112,10 +112,10 @@ struct PngEncoders {
                 if (failure) {
                     if (!guard->error) guard->error = loia::move(failure);
                     stop.store(true, loia::MemoryOrder::Relaxed);
-                } else if (status == music::PngRaster::EncodeStatus::LIMIT_EXCEEDED) {
+                } else if (status == engrave::runtime::PngRaster::EncodeStatus::LIMIT_EXCEEDED) {
                     guard->limit_exceeded = true;
                     stop.store(true, loia::MemoryOrder::Relaxed);
-                } else if (status == music::PngRaster::EncodeStatus::OK && !stop.load(loia::MemoryOrder::Relaxed)) {
+                } else if (status == engrave::runtime::PngRaster::EncodeStatus::OK && !stop.load(loia::MemoryOrder::Relaxed)) {
                     guard->encoded[index] = loia::move(page_bytes);
                     guard->encode_seconds[index] = seconds;
                 }
@@ -127,16 +127,16 @@ struct PngEncoders {
     loia::Optional<loia::u64> max_bytes;
     loia::Mutex<Shared> shared;
     loia::CondVar work;
-    muse::PollWait progress;
+    engrave::base::PollWait progress;
     loia::Vec<loia::Thread> threads;
     loia::Atomic<bool> stop{false};
     loia::Atomic<loia::u64> encoded_bytes{0};
 };
 
 // Empty when no worker thread could start.
-loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext &context, mu::engraving::Score &score,
-                                                      music::RenderRequest &backend, loia::i32 first, loia::i32 last, loia::usize workers,
-                                                      loia::Optional<loia::u64> max_bytes) {
+loia::Optional<Result<RenderOutput>> render_png_pages(const engrave::runtime::EngineContext &context, engrave::score::Score &score,
+                                                      engrave::runtime::RenderRequest &backend, loia::i32 first, loia::i32 last,
+                                                      loia::usize workers, loia::Optional<loia::u64> max_bytes) {
     const auto count = static_cast<loia::usize>(last - first + 1);
     PngEncoders encoders(count, max_bytes);
     workers = encoders.start(workers, first);
@@ -162,7 +162,7 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
     for (loia::i32 page = first; page <= last; ++page) {
         if (encoders.stop.load(loia::MemoryOrder::Relaxed)) break;
         backend.page = page;
-        auto raster = music::rasterize_png(context, &score, backend);
+        auto raster = engrave::runtime::rasterize_png(context, &score, backend);
         if (!raster) return loia::Unexpected(loia::move(raster.error()));
         const auto index = static_cast<loia::usize>(page - first);
         raster_seconds[index] = raster->raster_seconds;
@@ -196,7 +196,7 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
     if (state.limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit");
     RenderOutput output;
     output.pages = loia::move(state.encoded);
-    if (music::render_timing_enabled()) {
+    if (engrave::runtime::render_timing_enabled()) {
         for (loia::usize i = 0; i < count; ++i)
             loia::eprintln("render_seconds format=png page={} dpi={} raster={:.9f} encode={:.9f} bytes={}", first + static_cast<int>(i),
                            dpis[i], raster_seconds[i], state.encode_seconds[i], output.pages[i].size());
@@ -208,7 +208,7 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
 
 Result<loia::i32> Document::page_count(const ScoreSel &selection) {
     DocAccess::impl(*this).engine->check_thread();
-    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).master, selection);
+    const Result<engrave::score::Score *> selected = select_score(*DocAccess::impl(*this).master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     DocAccess::impl(*this).ensure_layout(**selected);
     return static_cast<loia::i32>((*selected)->npages());
@@ -227,7 +227,7 @@ Result<loia::Vec<PageLayout>> Document::layout(const ScoreSel &selection) {
             const auto first = next_measure;
             for (const auto *item : system->measures()) {
                 if (!item->is_measure()) continue;
-                const auto *measure = mu::engraving::to_measure(item);
+                const auto *measure = engrave::score::to_measure(item);
                 next_measure += measure->is_mm_rest() ? measure->mm_rest_count() : 1;
             }
             // Title frames also occupy systems, but contain no bars.
@@ -242,9 +242,9 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     DocAccess::impl(*this).engine->check_thread();
     if (options.format != RenderFormat::PDF && options.format != RenderFormat::PNG && options.format != RenderFormat::SVG)
         return fail(ErrorCode::INVALID_ARGUMENT, "Unsupported render format");
-    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).master, options.score);
+    const Result<engrave::score::Score *> selected = select_score(*DocAccess::impl(*this).master, options.score);
     if (!selected) return loia::Unexpected(selected.error());
-    mu::engraving::Score &score = **selected;
+    engrave::score::Score &score = **selected;
 
     if (options.dpi < min_render_dpi || options.dpi > max_render_dpi) {
         return fail(ErrorCode::INVALID_ARGUMENT,
@@ -265,7 +265,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
                     loia::format("the page range {}..{} is outside the score's 0..{}", first, last, npages - 1));
     }
 
-    music::RenderRequest backend;
+    engrave::runtime::RenderRequest backend;
     backend.png_dpi = options.dpi;
     backend.draw_page_background = options.background;
     backend.transparent = options.transparent;
@@ -275,7 +275,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     RenderOutput output;
     if (options.format == RenderFormat::PDF) {
         backend.max_bytes = options.max_bytes;
-        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, options.format, backend);
+        auto data = engrave::runtime::render_score(**DocAccess::impl(*this).engine->context, &score, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         output.document = loia::move(*data);
         return output;
@@ -283,12 +283,12 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     const auto started = loia::SteadyClock::now();
     loia::usize workers = 1;
     const auto report_wall = [&] {
-        if (options.format != RenderFormat::PNG || last == first || !music::render_timing_enabled()) return;
+        if (options.format != RenderFormat::PNG || last == first || !engrave::runtime::render_timing_enabled()) return;
         loia::eprintln("render_wall format=png pages={}-{} dpi={} workers={} seconds={:.9f}", first, last, options.dpi, workers,
                        (loia::SteadyClock::now() - started).as_s_f64());
     };
     if (options.format == RenderFormat::PNG && last > first) {
-        workers = loia::min(music::render_worker_threads(DocAccess::impl(*this).engine->audio_threads),
+        workers = loia::min(engrave::runtime::render_worker_threads(DocAccess::impl(*this).engine->audio_threads),
                             static_cast<loia::usize>(last - first + 1));
         if (workers > 1) {
             if (auto encoded =
@@ -304,7 +304,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     for (loia::i32 page = first; page <= last; ++page) {
         backend.page = page;
         if (options.max_bytes) backend.max_bytes = *options.max_bytes - total_bytes;
-        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, options.format, backend);
+        auto data = engrave::runtime::render_score(**DocAccess::impl(*this).engine->context, &score, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         total_bytes += data->size();
         output.pages.push_back(loia::move(*data));
@@ -345,29 +345,30 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
             ++items;
             return true;
         };
-        LOIA_TRY_LET(const auto size, music::visit_score_positions(*selected, segments,
-                                                                   {[&](int, double, double, double, double, int) {
-                                                                        return count(sizeof(PositionElement), element_count);
-                                                                    },
-                                                                    [&](int, int) { return count(sizeof(PositionEvent), event_count); }},
-                                                                   false));
+        LOIA_TRY_LET(const auto size,
+                     engrave::runtime::visit_score_positions(
+                         *selected, segments,
+                         {[&](int, double, double, double, double, int) { return count(sizeof(PositionElement), element_count); },
+                          [&](int, int) { return count(sizeof(PositionEvent), event_count); }},
+                         false));
         if (limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "position capture byte limit exceeded");
         if (!size) return fail(ErrorCode::CANCELLED, "position capture cancelled");
         result.elements.reserve(element_count);
         result.events.reserve(event_count);
     }
-    LOIA_TRY_LET(const auto emitted, music::visit_score_positions(*selected, segments,
-                                                                  {[&](int id, double x, double y, double sx, double sy, int page) {
-                                                                       if (cancelled()) return false;
-                                                                       result.elements.push_back({id, x, y, sx, sy, page});
-                                                                       return true;
-                                                                   },
-                                                                   [&](int id, int time) {
-                                                                       if (cancelled()) return false;
-                                                                       result.events.push_back({id, time});
-                                                                       return true;
-                                                                   }},
-                                                                  true, element_count));
+    LOIA_TRY_LET(const auto emitted,
+                 engrave::runtime::visit_score_positions(*selected, segments,
+                                                         {[&](int id, double x, double y, double sx, double sy, int page) {
+                                                              if (cancelled()) return false;
+                                                              result.elements.push_back({id, x, y, sx, sy, page});
+                                                              return true;
+                                                          },
+                                                          [&](int id, int time) {
+                                                              if (cancelled()) return false;
+                                                              result.events.push_back({id, time});
+                                                              return true;
+                                                          }},
+                                                         true, element_count));
     if (!emitted || cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
     result.page_width = emitted->first;
     result.page_height = emitted->second;

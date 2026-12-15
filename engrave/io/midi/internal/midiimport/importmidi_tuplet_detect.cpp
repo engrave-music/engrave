@@ -32,7 +32,7 @@ import :passes;
 
 import loia;
 
-namespace mu::iex::midi { namespace MidiTuplet {
+namespace engrave::io::midi { namespace MidiTuplet {
 bool is_tuplet_allowed(const TupletInfo &tuplet_info, const MidiTimeline<MidiChord> &chords) {
     {
         // special check for duplets and triplets
@@ -391,4 +391,4 @@ loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId
 
     return tuplets;
 }
-}} // namespace mu::iex::midi::MidiTuplet
+}} // namespace engrave::io::midi::MidiTuplet

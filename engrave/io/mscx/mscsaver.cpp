@@ -32,11 +32,10 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::io;
-using namespace mu::engraving;
-using namespace mu::engraving::rw;
+using namespace engrave::base;
+using namespace engrave::base::io;
+using namespace engrave::score;
+using namespace engrave::score::rw;
 
 namespace {
 struct EntryBuffer final : Buffer {
@@ -115,7 +114,8 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 IF_ASSERT_FAILED(part_score && part_score != score) { return ExcerptData(); }
 
                 ExcerptData data;
-                data.file_name = muse::text_ops::arg("%1_%2", muse::text_ops::number(excerpt_index), escape_file_name(excerpt->name()));
+                data.file_name = engrave::base::text_ops::arg("%1_%2", engrave::base::text_ops::number(excerpt_index),
+                                                              escape_file_name(excerpt->name()));
 
                 EntryBuffer style_buf(IODevice::WRITE_ONLY, data.style_data);
                 if (!part_score->style().write(&style_buf, transaction_snapshot) || budget_failed()) {

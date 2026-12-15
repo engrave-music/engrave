@@ -53,7 +53,7 @@ import :parts;
 import :page_layout;
 import :score;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class SegmentType;
 enum class TripletFeelType : unsigned char;
@@ -306,9 +306,9 @@ private:
     template <typename T, typename... Args>
     static T *alloc_copy(const T &src, Args &&...args);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct TConv {
     TConv() = default;
 
@@ -554,9 +554,9 @@ struct TConv {
     static loia::StrView to_xml(InstrumentNamesFormat v);
     static InstrumentNamesFormat from_xml(loia::StrView str, InstrumentNamesFormat def);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 template <typename Fn>
 void for_each_layout_payload_child(const EngravingItem &owner, const EngravingItem::LayoutData &data, Fn &&visit) {
@@ -640,7 +640,7 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
             auto *orn = to_ornament(&item);
             auto *cue = orn->cue_note_chord();
             visit(cue);
-            if (auto *above = orn->note_above(); above && (!cue || !muse::contains(cue->notes(), above))) visit(above);
+            if (auto *above = orn->note_above(); above && (!cue || !engrave::base::contains(cue->notes(), above))) visit(above);
             visit(orn->note_below());
             visit(orn->accidental_above());
             visit(orn->accidental_below());
@@ -680,8 +680,8 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         }
         case ElementType::PAGE: {
             auto *page = to_page(&item);
-            for (int i = 0; i < ::mu::engraving::max_headers; ++i) visit(page->header_text(i));
-            for (int i = 0; i < ::mu::engraving::max_footers; ++i) visit(page->footer_text(i));
+            for (int i = 0; i < ::engrave::score::max_headers; ++i) visit(page->header_text(i));
+            for (int i = 0; i < ::engrave::score::max_footers; ++i) visit(page->footer_text(i));
             break;
         }
         case ElementType::SYSTEM: {
@@ -705,9 +705,9 @@ void for_each_owned_item_child(const EngravingItem &item, Fn &&visit) {
                               [&](EngravingItem *child) { visit(static_cast<const EngravingItem *>(child)); });
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct CheckpointAccess {
     struct Impl;
@@ -837,4 +837,4 @@ T *alloc_dom(Score *sc, bool layout_owned, Args &&...args) {
     });
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

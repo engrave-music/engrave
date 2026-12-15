@@ -29,8 +29,8 @@ module muse.audio;
 import :dsp;
 import loia;
 
-int muse::audio::codec::decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
-                                             unsigned int *sample_rate) {
+int engrave::base::audio::codec::decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
+                                                      unsigned int *sample_rate) {
     int channels_value = 0;
     int sample_rate_value = 0;
     int samples = stb_vorbis_decode_memory(mem, len, &channels_value, &sample_rate_value, output);

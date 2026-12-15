@@ -41,10 +41,9 @@ import :slurs;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
+using namespace engrave::base::draw;
 
-namespace mu::engraving {
+namespace engrave::score {
 void Skyline::add(const ShapeElement &r) {
     if (r.ignore_for_layout()) {
         return;
@@ -130,14 +129,14 @@ void SkylineLine::add(const ShapeElement &r) {
     double staff_lines_bottom = staff_lines_bottom_at_x(x);
 
     if (r.is_type(ElementType::STAFF_LINES)) {
-        if (!(muse::real_is_equal(top, staff_lines_top) && muse::real_is_equal(bottom, staff_lines_bottom))) {
+        if (!(engrave::base::real_is_equal(top, staff_lines_top) && engrave::base::real_is_equal(bottom, staff_lines_bottom))) {
             staff_line_edges_.emplace(loia::round(x), StaffLineEdge(top, bottom));
         }
     } else if (has_valid_staff_line_edges()) {
-        if (is_north_ && muse::real_is_equal_or_more(top, staff_lines_top)) {
+        if (is_north_ && engrave::base::real_is_equal_or_more(top, staff_lines_top)) {
             return; // Only add if it pokes above the staff
         }
-        if (!is_north_ && muse::real_is_equal_or_less(bottom, staff_lines_bottom)) {
+        if (!is_north_ && engrave::base::real_is_equal_or_less(bottom, staff_lines_bottom)) {
             return; // Only add if it pokes below the staff
         }
     }
@@ -251,4 +250,4 @@ double SkylineLine::bottom(double start_x, double end_x) {
 }
 
 double SkylineLine::max() const { return is_north_ ? shape_.top() : shape_.bottom(); }
-} // namespace mu::engraving
+} // namespace engrave::score

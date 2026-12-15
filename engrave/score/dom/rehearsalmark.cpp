@@ -39,9 +39,7 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   rehearsalMarkStyle
 //---------------------------------------------------------
@@ -63,7 +61,7 @@ static const ElementStyle additional_rehearsal_mark_style =
 
 RehearsalMark::RehearsalMark(DummyParentOr<Segment> parent)
     : TextBase(ElementType::REHEARSAL_MARK, parent, TextStyleType::REHEARSAL_MARK, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::rehearsal_mark_style);
+    init_element_style(&::engrave::score::rehearsal_mark_style);
     set_system_flag(true);
 }
 
@@ -81,7 +79,7 @@ void RehearsalMark::set_type(RehearsalMark::Type type) {
 
 void RehearsalMark::apply_type_style() {
     const auto &elem_style_map =
-        (type_ == Type::MAIN ? ::mu::engraving::main_rehearsal_mark_style : ::mu::engraving::additional_rehearsal_mark_style);
+        (type_ == Type::MAIN ? ::engrave::score::main_rehearsal_mark_style : ::engrave::score::additional_rehearsal_mark_style);
     for (const auto &elem : elem_style_map) {
         if (property_flags(elem.pid) == PropertyFlags::STYLED) {
             set_property(elem.pid, style().style_v(elem.sid));
@@ -98,11 +96,11 @@ void RehearsalMark::style_changed_impl() {
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue RehearsalMark::property_default_impl(Pid id) const {
+engrave::score::PropertyValue RehearsalMark::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::REHEARSAL_MARK;
         case Pid::PLACEMENT: return style().style_v(Sid::REHEARSAL_MARK_PLACEMENT);
         default: return TextBase::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

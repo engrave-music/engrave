@@ -11,11 +11,11 @@ import loia;
 import muse.global;
 import muse.mpe;
 
-namespace muse::audio::fx {
+namespace engrave::base::audio::fx {
 struct ReverbProcessor;
-} // namespace muse::audio::fx
+} // namespace engrave::base::audio::fx
 
-export namespace muse::audio::synth {
+export namespace engrave::base::audio::synth {
 
 struct Fluid;
 
@@ -120,9 +120,9 @@ private:
     bool flush_sound_requested_ = false;
 };
 
-} // namespace muse::audio::synth
+} // namespace engrave::base::audio::synth
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct FluidTrackSource {
     // Resources outlive this concrete per-track owner.
     FluidTrackSource(AudioResources &resources, const OfflineRenderSettings &config, const OutputSpec &spec, MidiEventSink sink,
@@ -166,9 +166,9 @@ private:
     loia::Optional<loia::Box<synth::FluidTrack>> synth_;
 };
 
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct OfflineControl {
 
     void set_playhead_position(const TimePosition *playhead_position);
@@ -206,9 +206,9 @@ private:
     loia::Optional<secs_t> last_gains_pos_;
 };
 
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 struct OfflineSignal {
 
     bool is_silent() const;
@@ -232,9 +232,9 @@ private:
     bool is_silent_ = true;
 };
 
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::engine {
+export namespace engrave::base::audio::engine {
 // All state belongs to this export; borrowed resources outlive it; render settings are owned values.
 // Each track's synth, effects and buffer are touched by one thread per block; summing, the reverb
 // and the master stages run on the calling thread in track order, so output is independent of the
@@ -359,9 +359,9 @@ private:
     loia::TimePoint prefetch_start_{};
     loia::Optional<StoreLimit> store_limit_;
 };
-} // namespace muse::audio::engine
+} // namespace engrave::base::audio::engine
 
-export namespace muse::audio::soundtrack {
+export namespace engrave::base::audio::soundtrack {
 // Renders and encodes on the calling thread, or, given `encoder_stop`, hands
 // rendered blocks through a bounded ring to an encoder thread that creates,
 // begins, feeds and ends the encoder; that thread and the device then observe
@@ -371,11 +371,11 @@ export namespace muse::audio::soundtrack {
 // thread has joined and any prefetched synthesis has been drained.
 struct SoundTrackWriter {
 
-    SoundTrackWriter(
-        io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
-        loia::UniqueFn<void(loia::u64) const> block_completed = {},
-        loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
-        loia::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
+    SoundTrackWriter(engrave::base::io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration,
+                     engine::OfflineRenderSession *source, loia::UniqueFn<void(loia::u64) const> block_completed = {},
+                     loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, engrave::base::io::IODevice &) const>>
+                         encoder_factory = loia::nullopt,
+                     loia::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
     loia::Expected<void, loia::String> write();
@@ -398,9 +398,9 @@ private:
     engine::OfflineRenderSession *source_;
     loia::UniqueFn<void(loia::u64) const> block_completed_;
 
-    io::IODevice *dst_device_ = nullptr;
+    engrave::base::io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;
-    loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
+    loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, engrave::base::io::IODevice &) const>> encoder_factory_;
     loia::Atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.
@@ -414,4 +414,4 @@ private:
 
     loia::Atomic<bool> is_aborted_{false};
 };
-} // namespace muse::audio::soundtrack
+} // namespace engrave::base::audio::soundtrack

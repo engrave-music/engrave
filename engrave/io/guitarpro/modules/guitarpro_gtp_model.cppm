@@ -7,7 +7,7 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.rw;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 struct GPDrum {
     loia::i32 pitch = -1;
     loia::i32 element = -1;
@@ -240,7 +240,7 @@ private:
     TieType tie{TieType::NONE};
     MidiPitch midi_pitch_value;
 
-    int accidental_value = ::mu::iex::guitarpro::GPNote::invalid_accidental;
+    int accidental_value = ::engrave::io::guitarpro::GPNote::invalid_accidental;
     Harmonic harmonic_value;
     loia::Optional<loia::Box<Bend>> bend_value;
     bool let_ring_value{false};
@@ -1031,4 +1031,4 @@ private:
     loia::BTreeMap<int, loia::Box<GPTrack>> tracks_value;
     loia::Vec<loia::Box<GPMasterBar>> master_bars_value;
 };
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

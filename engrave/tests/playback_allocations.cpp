@@ -13,7 +13,7 @@
 import loia;
 import muse.audio;
 
-using Metrics = muse::audio::test::AllocationMetrics;
+using Metrics = engrave::base::audio::test::AllocationMetrics;
 
 namespace {
 auto original_malloc = &::malloc;

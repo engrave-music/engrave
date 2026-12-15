@@ -31,10 +31,9 @@ import engrave.engraving.rendering;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 double LineSegmentDataBase::mag_s(const Score *score) const noexcept {
     return score ? mag * (score->style().spatium() / score->style().default_spatium()) : mag;
 }
@@ -54,10 +53,10 @@ PointF LineSegmentDataBase::page_pos(const SLine *owner) const {
     if (on_staff) {
         p.rx() += system->page_x();
         staff_idx_t idx = effective_staff_idx(owner);
-        if (idx == muse::nidx) {
+        if (idx == engrave::base::nidx) {
             idx = staff_idx();
         }
-        if (idx != muse::nidx && idx < system->staves().size()) {
+        if (idx != engrave::base::nidx && idx < system->staves().size()) {
             p.ry() += system->staff_ypage(idx);
         }
     } else if (system->page()) {
@@ -598,7 +597,7 @@ Note *SLine::guess_final_note(Note *start_note) {
         }
         // normal case: try to return the note in the next chord that is in the
         // same position as the start note relative to the end chord
-        loia::usize start_note_idx = muse::index_of(chord->notes(), start_note);
+        loia::usize start_note_idx = engrave::base::index_of(chord->notes(), start_note);
         loia::usize end_note_idx = loia::min(start_note_idx, target->notes().size() - 1);
         return target->notes()[end_note_idx];
     }
@@ -606,4 +605,4 @@ Note *SLine::guess_final_note(Note *start_note) {
     LOGD("no second note for note anchored line found");
     return nullptr;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

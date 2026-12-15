@@ -7,13 +7,13 @@ import loia.test;
 import muse.global;
 import engrave.fs;
 
-static_assert(!__is_polymorphic(muse::TextStream));
-static_assert(!__is_polymorphic(muse::XmlStreamReader));
-static_assert(!__is_polymorphic(muse::XmlStreamWriter));
+static_assert(!__is_polymorphic(engrave::base::TextStream));
+static_assert(!__is_polymorphic(engrave::base::XmlStreamReader));
+static_assert(!__is_polymorphic(engrave::base::XmlStreamWriter));
 
 TEST("ByteView/BorrowsBytesAndPreservesSeekBounds") {
     const loia::Array<loia::u8, 5> data{0, 0xff, 3, 4, 5};
-    muse::io::ByteView view(data);
+    engrave::base::io::ByteView view(data);
     REQUIRE(view.open());
     CHECK(view.read_data() == data.data());
     CHECK(view.size() == data.size());
@@ -26,14 +26,14 @@ TEST("ByteView/BorrowsBytesAndPreservesSeekBounds") {
     CHECK(view.seek(0));
     CHECK(view.read_all().size() == data.size());
     view.close();
-    CHECK(!view.open(muse::io::IODevice::WRITE_ONLY));
-    CHECK(!view.open(muse::io::IODevice::READ_WRITE));
+    CHECK(!view.open(engrave::base::io::IODevice::WRITE_ONLY));
+    CHECK(!view.open(engrave::base::io::IODevice::READ_WRITE));
     REQUIRE(view.open());
     CHECK(view.pos() == 0u);
 }
 
 TEST("ByteView/EmptyInput") {
-    muse::io::ByteView view(loia::Span<const loia::u8>{});
+    engrave::base::io::ByteView view(loia::Span<const loia::u8>{});
     REQUIRE(view.open());
     CHECK(view.seek(0));
     CHECK(!view.seek(1));
@@ -52,8 +52,8 @@ TEST("StreamingFile/UnicodePathAndHeaderSeek") {
         ~Cleanup() { loia::ignore = engrave::fs::remove(p); }
     } cleanup{path};
 
-    muse::io::StreamingFileDevice out(path);
-    REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+    engrave::base::io::StreamingFileDevice out(path);
+    REQUIRE(out.open(engrave::base::io::IODevice::WRITE_ONLY));
     const loia::u8 data[]{1, 2, 3, 4};
     REQUIRE(out.write(data, 4) == 4u);
     REQUIRE(out.seek(0));
@@ -79,8 +79,8 @@ TEST("StreamingFile/LimitsApplyBeforeWritesAndCountRewrites") {
 
     const loia::u8 data[]{1, 2, 3, 4};
     {
-        muse::io::StreamingFileDevice out(path, 4);
-        REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+        engrave::base::io::StreamingFileDevice out(path, 4);
+        REQUIRE(out.open(engrave::base::io::IODevice::WRITE_ONLY));
         REQUIRE(out.write(data, 4) == 4u);
         CHECK(out.write(data, 1) == 0u);
         CHECK(out.limit_exceeded());
@@ -88,8 +88,8 @@ TEST("StreamingFile/LimitsApplyBeforeWritesAndCountRewrites") {
         CHECK(engrave::fs::file_size(path).value_or(0) == 4u);
     }
     {
-        muse::io::StreamingFileDevice out(path, 4, 5);
-        REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+        engrave::base::io::StreamingFileDevice out(path, 4, 5);
+        REQUIRE(out.open(engrave::base::io::IODevice::WRITE_ONLY));
         REQUIRE(out.write(data, 4) == 4u);
         REQUIRE(out.seek(0));
         CHECK(out.write(data, 2) == 0u);
@@ -101,8 +101,8 @@ TEST("StreamingFile/LimitsApplyBeforeWritesAndCountRewrites") {
 
 #ifndef _WIN32
 TEST("StreamingFile/FinalizationFailurePropagates") {
-    muse::io::StreamingFileDevice out("/dev/full");
-    REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+    engrave::base::io::StreamingFileDevice out("/dev/full");
+    REQUIRE(out.open(engrave::base::io::IODevice::WRITE_ONLY));
     const loia::u8 value = 1;
     out.write(&value, 1);
     out.close();
@@ -111,7 +111,7 @@ TEST("StreamingFile/FinalizationFailurePropagates") {
 #endif
 
 TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
-    struct BorrowOnlyBuffer : muse::io::Buffer {
+    struct BorrowOnlyBuffer : engrave::base::io::Buffer {
         using Buffer::Buffer;
 
         loia::Vec<loia::u8> do_read_all() override {
@@ -127,7 +127,7 @@ TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
     BorrowOnlyBuffer device(&bytes);
     REQUIRE(device.open());
     REQUIRE(device.seek(4));
-    muse::XmlStreamReader xml(&device);
+    engrave::base::XmlStreamReader xml(&device);
     CHECK(device.pos() == device.size());
     REQUIRE(xml.read_next_start_element());
     CHECK(xml.name() == "root");
@@ -139,8 +139,8 @@ TEST("ZipBuffer/IncompressibleEntriesAreStoredAndIndexedByNormalizedName") {
     const loia::Vec<loia::u8> small = loia::Vec<loia::u8>::of(0x80, 0xff, 0, 1);
     const loia::Vec<loia::u8> repeated(512);
     loia::Vec<loia::u8> archive;
-    auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
-    muse::ZipWriter writer(&out);
+    auto out = engrave::base::io::Buffer::opened(engrave::base::io::IODevice::WRITE_ONLY, &archive);
+    engrave::base::ZipWriter writer(&out);
     writer.add_file("./dir/first", small);
     writer.add_file("dir/first", repeated);
     writer.add_file("last", repeated);
@@ -149,9 +149,9 @@ TEST("ZipBuffer/IncompressibleEntriesAreStoredAndIndexedByNormalizedName") {
     REQUIRE(archive.size() > 30u);
     CHECK(archive[8] == 0);
     CHECK(archive[9] == 0);
-    muse::io::ByteView input(archive);
+    engrave::base::io::ByteView input(archive);
     REQUIRE(input.open());
-    muse::ZipReader reader(&input);
+    engrave::base::ZipReader reader(&input);
     CHECK(!reader.file_exists("absent"));
     CHECK(reader.file_data("missing").empty());
     CHECK(reader.file_exists("last"));
@@ -162,10 +162,10 @@ TEST("ZipBuffer/IncompressibleEntriesAreStoredAndIndexedByNormalizedName") {
 }
 
 TEST("ZipBuffer/StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation") {
-    constexpr muse::ZipContainer::CompressionPolicy policies[] = {
-        muse::ZipContainer::NEVER_COMPRESS,
-        muse::ZipContainer::AUTO_COMPRESS,
-        muse::ZipContainer::ALWAYS_COMPRESS,
+    constexpr engrave::base::ZipContainer::CompressionPolicy policies[] = {
+        engrave::base::ZipContainer::NEVER_COMPRESS,
+        engrave::base::ZipContainer::AUTO_COMPRESS,
+        engrave::base::ZipContainer::ALWAYS_COMPRESS,
     };
     constexpr const char *inputs[] = {"", "input bytes"};
     for (const auto policy : policies) {
@@ -174,20 +174,20 @@ TEST("ZipBuffer/StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation") {
             loia::Vec<loia::u8> archive(reinterpret_cast<const loia::u8 *>(text.data()),
                                         reinterpret_cast<const loia::u8 *>(text.data()) + text.size());
             const auto expected = archive;
-            muse::io::Buffer device(&archive);
-            REQUIRE(device.open(muse::io::IODevice::READ_WRITE));
+            engrave::base::io::Buffer device(&archive);
+            REQUIRE(device.open(engrave::base::io::IODevice::READ_WRITE));
             {
-                muse::ZipContainer writer(&device);
+                engrave::base::ZipContainer writer(&device);
                 writer.set_compression_policy(policy);
                 writer.add_file("self", archive);
                 writer.close();
-                REQUIRE(writer.status() == muse::ZipContainer::NO_ERROR);
+                REQUIRE(writer.status() == engrave::base::ZipContainer::NO_ERROR);
             }
             device.close();
             REQUIRE(device.open());
-            muse::ZipContainer reader(&device);
+            engrave::base::ZipContainer reader(&device);
             CHECK(reader.file_data("self") == expected);
-            CHECK(reader.status() == muse::ZipContainer::NO_ERROR);
+            CHECK(reader.status() == engrave::base::ZipContainer::NO_ERROR);
         }
     }
 }
@@ -195,7 +195,7 @@ TEST("ZipBuffer/StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation") {
 TEST("TextStream/ClosedAndNullDeviceLatchFailureAndClearBuffer") {
     // Null device: writing immediately latches failure.
     {
-        muse::TextStream stream(nullptr);
+        engrave::base::TextStream stream(nullptr);
         stream << "hello";
         CHECK(stream.has_error());
     }
@@ -203,10 +203,10 @@ TEST("TextStream/ClosedAndNullDeviceLatchFailureAndClearBuffer") {
     // Closed device: both small and multi-buffer writes latch failure without writing or buffering.
     {
         loia::Vec<loia::u8> bytes;
-        muse::io::Buffer closed_buf(&bytes);
+        engrave::base::io::Buffer closed_buf(&bytes);
         REQUIRE(!closed_buf.is_open());
 
-        muse::TextStream stream(&closed_buf);
+        engrave::base::TextStream stream(&closed_buf);
         stream << "small";
         CHECK(stream.has_error());
 
@@ -221,10 +221,10 @@ TEST("TextStream/ClosedAndNullDeviceLatchFailureAndClearBuffer") {
     // Device closed after buffering but before flush: flush latches failure and clears pending data.
     {
         loia::Vec<loia::u8> bytes;
-        muse::io::Buffer buf(&bytes);
-        REQUIRE(buf.open(muse::io::IODevice::WRITE_ONLY));
+        engrave::base::io::Buffer buf(&bytes);
+        REQUIRE(buf.open(engrave::base::io::IODevice::WRITE_ONLY));
 
-        muse::TextStream stream(&buf);
+        engrave::base::TextStream stream(&buf);
         stream << "pending";
         CHECK(!stream.has_error());
 

@@ -7,22 +7,22 @@ import engrave.engraving.editing;
 
 namespace engrave::api {
 namespace {
-using mu::engraving::ArticulationTextType;
-using mu::engraving::BarLineType;
-using mu::engraving::Chord;
-using mu::engraving::Factory;
-using mu::engraving::Pid;
-using mu::engraving::SegmentType;
-using mu::engraving::TConv;
-using mu::engraving::TremoloType;
+using engrave::score::ArticulationTextType;
+using engrave::score::BarLineType;
+using engrave::score::Chord;
+using engrave::score::Factory;
+using engrave::score::Pid;
+using engrave::score::SegmentType;
+using engrave::score::TConv;
+using engrave::score::TremoloType;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
 loia::Optional<loia::i64> hairpin_index(loia::StrView name) {
-    for (int i = 0; i <= int(mu::engraving::HairpinType::DIM_LINE); ++i)
-        if (hairpin_token(mu::engraving::HairpinType(i)) == name) return i;
+    for (int i = 0; i <= int(engrave::score::HairpinType::DIM_LINE); ++i)
+        if (hairpin_token(engrave::score::HairpinType(i)) == name) return i;
     return loia::nullopt;
 }
 
@@ -124,8 +124,8 @@ Result<Step> prepare_line(EditContext &context, const AddMarking &mark, loia::St
         int i = 0;
         const int count = trill ? 4 : 6;
         for (; i < count; ++i) {
-            const auto token = trill ? TConv::to_xml(mu::engraving::TrillType(i)) :
-                                       loia::StrView(mu::engraving::Ottava::ottava_type_name(mu::engraving::OttavaType(i)));
+            const auto token = trill ? TConv::to_xml(engrave::score::TrillType(i)) :
+                                       loia::StrView(engrave::score::Ottava::ottava_type_name(engrave::score::OttavaType(i)));
             if (token == subtype) break;
         }
         if (i == count) return invalid(loia::format("invalid {} subtype", name));
@@ -150,7 +150,7 @@ Result<Step> paired_tremolo(EditContext &context, const AddMarking &mark, Tremol
             auto object = context.object(target);
             if (!object) return loia::Unexpected(object.error());
             if (!(*object)->is_chord()) return rejected("a paired tremolo needs principal chords");
-            auto *item = mu::engraving::to_chord(*object);
+            auto *item = engrave::score::to_chord(*object);
             if (item->is_grace() || item->tremolo_single_chord() || item->tremolo_two_chord())
                 return rejected("a paired tremolo needs principal chords without tremolos");
             return item;
@@ -211,7 +211,7 @@ Result<Step> barline(EditContext &context, const AddMarking &mark) {
     return [target = *target, at, type, props = loia::move(*checked)](EditContext &context) -> Result<void> {
         auto object = context.object(target);
         if (!object) return loia::Unexpected(object.error());
-        auto *measure = mu::engraving::to_measure(*object);
+        auto *measure = engrave::score::to_measure(*object);
         auto *score = measure->score();
         const auto offset = at.offset_explicit ? to_reduced_engine_fraction(at.at.offset) : loia::Optional{measure->ticks()};
         if (!offset || offset->numerator() <= 0 || *offset > measure->ticks())
@@ -223,18 +223,18 @@ Result<Step> barline(EditContext &context, const AddMarking &mark) {
         const auto first = at.staff_explicit ? static_cast<loia::usize>(at.at.staff) : 0;
         if (first >= score->nstaves()) return rejected("barline staff outside the score");
         const auto last = at.staff_explicit ? first + 1 : score->nstaves();
-        loia::FlatSet<mu::engraving::Staff *> visited;
+        loia::FlatSet<engrave::score::Staff *> visited;
         for (auto i = first; i < last; ++i) {
             auto *staff = score->staff(i);
             if (visited.contains(staff)) continue;
-            mu::engraving::BarLine *source = nullptr;
+            engrave::score::BarLine *source = nullptr;
             for (auto *peer : staff->staff_list()) {
                 if (!visited.insert(peer).second) continue;
                 auto *bar = peer->score()->tick2measure(measure->tick());
                 if (!bar || bar->tick() != measure->tick()) continue;
-                const auto track = mu::engraving::staff2track(peer->idx());
+                const auto track = engrave::score::staff2track(peer->idx());
                 auto *segment = bar->ensure_segment_r(kind, *offset);
-                auto *line = mu::engraving::to_bar_line(segment->element(track));
+                auto *line = engrave::score::to_bar_line(segment->element(track));
                 if (!line) {
                     line = Factory::create_bar_line(segment);
                     line->set_track(track);
@@ -245,14 +245,14 @@ Result<Step> barline(EditContext &context, const AddMarking &mark) {
                     line->set_generated(false);
                     peer->score()->add_element_tracked(line);
                 } else {
-                    mu::engraving::mutate_property(line, Pid::GENERATED, false);
-                    mu::engraving::mutate_property(line, Pid::BARLINE_TYPE, PropertyValue::from_value(type));
-                    mu::engraving::mutate_property(line, Pid::GENERATED, false);
+                    engrave::score::mutate_property(line, Pid::GENERATED, false);
+                    engrave::score::mutate_property(line, Pid::BARLINE_TYPE, PropertyValue::from_value(type));
+                    engrave::score::mutate_property(line, Pid::GENERATED, false);
                 }
                 if (!source)
                     source = line;
                 else if (!line->has_links())
-                    mu::engraving::mutate_link_objects(line, source);
+                    engrave::score::mutate_link_objects(line, source);
                 change_settings(*line, props);
                 if (peer->score() == score) context.created(line);
             }
@@ -273,7 +273,7 @@ Result<Step> prepare(EditContext &context, const AddMarking &op) {
         tremolo = TConv::from_xml(*mark.subtype, tremolo);
         if (tremolo == TremoloType::INVALID_TREMOLO) return invalid("unknown tremolo subtype");
     }
-    const bool paired = mu::engraving::is_tremolo_two_chord(tremolo);
+    const bool paired = engrave::score::is_tremolo_two_chord(tremolo);
     if (auto valid = check_fields(mark, line, paired); !valid) return loia::Unexpected(valid.error());
     if (mark.scope) {
         loia::String assignment;
@@ -326,7 +326,7 @@ Result<Step> prepare(EditContext &context, const AddMarking &op) {
         add.type = "Arpeggio";
         const auto name = mark.subtype.value_or("normal");
         int index = 0;
-        while (index < 6 && arpeggio_token(mu::engraving::ArpeggioType(index)) != name) ++index;
+        while (index < 6 && arpeggio_token(engrave::score::ArpeggioType(index)) != name) ++index;
         if (index == 6) return invalid("invalid arpeggio subtype");
         add.props.emplace_back("ARPEGGIO_TYPE", loia::i64(index));
     } else if (type == "tremolo") {

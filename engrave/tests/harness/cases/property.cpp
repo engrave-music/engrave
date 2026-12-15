@@ -7,18 +7,18 @@ import engrave.test_core;
 
 namespace engrave::harness { namespace {
 
-using mu::engraving::EngravingObject;
+using engrave::score::EngravingObject;
 
 loia::String expect_property(Document &document, const ElementId &id, loia::StrView name, const Value &value) {
     if (property(document, id, name) != value) return loia::format("{} did not take the value", name);
-    const mu::engraving::Pid pid = api::pid_of(name);
+    const engrave::score::Pid pid = api::pid_of(name);
     EngravingObject &target = element(document, id);
     if (!target.is_engraving_item()) return {};
-    const auto &item = static_cast<const mu::engraving::EngravingItem &>(target);
+    const auto &item = static_cast<const engrave::score::EngravingItem &>(target);
     for (const EngravingObject *linked : target.link_list_for_property_propagation()) {
         if (linked == &target || !linked->is_engraving_item()) continue;
-        const auto &copy = static_cast<const mu::engraving::EngravingItem &>(*linked);
-        if (item.property_propagation(&copy, pid) == mu::engraving::PropertyPropagation::PROPAGATE &&
+        const auto &copy = static_cast<const engrave::score::EngravingItem &>(*linked);
+        if (item.property_propagation(&copy, pid) == engrave::score::PropertyPropagation::PROPAGATE &&
             copy.get_property(pid) != item.get_property(pid))
             return loia::format("a linked copy kept its old {}", name);
     }
@@ -39,7 +39,7 @@ OpCase property_case(loia::String name, loia::String fixture, loia::String type,
             },
         .expect = [target, prop, value](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             if (value) return expect_property(document, *target, prop, *value);
-            const mu::engraving::Pid pid = api::pid_of(prop);
+            const engrave::score::Pid pid = api::pid_of(prop);
             const EngravingObject &obj = element(document, *target);
             return obj.get_property(pid) == obj.property_default(pid) ? loia::String{} :
                                                                         loia::format("{} is not back at its default", prop);
@@ -57,17 +57,17 @@ OpCase style_case(loia::String name, loia::String fixture, loia::Optional<loia::
                 return make_batch(SetStyle{score, loia::String(style), value});
             },
         .expect = [excerpt_index, style, value](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
-            mu::engraving::Score *score = excerpt_index ? master_of(document).excerpts()[*excerpt_index]->excerpt_score() :
-                                                          static_cast<mu::engraving::Score *>(&master_of(document));
-            const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(loia::String(style));
-            if (api::to_value(mu::engraving::MStyle::value_type(sid), score->style().style_v(sid)) != value)
+            engrave::score::Score *score = excerpt_index ? master_of(document).excerpts()[*excerpt_index]->excerpt_score() :
+                                                           static_cast<engrave::score::Score *>(&master_of(document));
+            const engrave::score::Sid sid = engrave::score::MStyle::style_idx(loia::String(style));
+            if (api::to_value(engrave::score::MStyle::value_type(sid), score->style().style_v(sid)) != value)
                 return style + " did not take the value";
             return {};
         },
     };
 }
 
-bool hidden(const EngravingObject &object) { return !object.get_property(mu::engraving::Pid::VISIBLE).to_bool(); }
+bool hidden(const EngravingObject &object) { return !object.get_property(engrave::score::Pid::VISIBLE).to_bool(); }
 
 const bool registered = register_cases({
     property_case("SetProperty linked note color", "linked_parts.mscx", "Note", "color", Color{0, 0, 255}),

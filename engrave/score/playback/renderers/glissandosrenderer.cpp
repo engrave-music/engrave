@@ -30,9 +30,9 @@ import :renderers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static loia::Vec<int> pitch_steps(const Note *note) {
     const Glissando *glissando = nullptr;
@@ -53,7 +53,7 @@ static loia::Vec<int> pitch_steps(const Note *note) {
     return pitch_steps;
 }
 
-muse::mpe::duration_t GlissandosRenderer::discrete_glissando_step_duration(const Note *note, const duration_t note_duration) {
+engrave::base::mpe::duration_t GlissandosRenderer::discrete_glissando_step_duration(const Note *note, const duration_t note_duration) {
     const loia::Vec<int> steps = pitch_steps(note);
     if (steps.empty()) {
         return 0;

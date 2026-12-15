@@ -11,7 +11,7 @@ import engrave.engraving.dom;
 
 export extern "C++" {
 
-    namespace mu::engraving {
+    namespace engrave::score {
 
     struct StyleValue {
         Sid id;
@@ -113,10 +113,10 @@ export extern "C++" {
         MutationSession *session_ = nullptr;
     };
 
-    } // namespace mu::engraving
+    } // namespace engrave::score
 } // extern "C++"
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 void validate_element_add(EngravingItem &item);
 void prepare_element_removal(EngravingItem &item);
@@ -127,7 +127,7 @@ void apply_element_reparent(EngravingItem &item, EngravingItem &parent, track_id
 void apply_segment_reparent(Segment &segment, Measure &parent, Fraction tick);
 
 struct EditStyle {
-    static bool load_style(Score *score, muse::io::IODevice &dev, bool ign = false, bool overlap = false);
+    static bool load_style(Score *score, engrave::base::io::IODevice &dev, bool ign = false, bool overlap = false);
 };
 
 struct EditVisibility {
@@ -139,4 +139,4 @@ struct Reset {
     static void reset_all_positions(Score *score);
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score

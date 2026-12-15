@@ -6,7 +6,7 @@ module engrave.engraving.dom;
 import loia;
 import engrave.engraving.types;
 
-namespace mu::engraving {
+namespace engrave::score {
 namespace {
 
 template <typename T>
@@ -146,4 +146,4 @@ MasterScore *resolve_dom_master_score(const Score *score, DomId id) noexcept {
     return sc && sc->is_master() ? static_cast<MasterScore *>(sc) : nullptr;
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

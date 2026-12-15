@@ -28,13 +28,13 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct ScoreComp {
     static loia::Vec<loia::u8> canonical_ids(loia::Span<const loia::u8> xml);
     static bool save_compare_score(Score *, const loia::String &save_name, const loia::String &compare_with_local_path);
     static bool compare_files(const loia::String &full_path1, const loia::String &full_path2);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -58,7 +58,7 @@ struct ScoreComp {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct ScoreRW {
     ScoreRW() = default;
 
@@ -89,7 +89,7 @@ private:
     static loia::String root_path_;
     static const EngravingServices *services_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -113,7 +113,7 @@ private:
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 template <typename T>
 class DeletePtr {
 public:
@@ -176,4 +176,4 @@ struct TestUtils {
     static Score *create_empty_part(MasterScore *master_score);
     static void create_parts(MasterScore *master_score, loia::usize number_of_parts);
 };
-} // namespace mu::engraving
+} // namespace engrave::score

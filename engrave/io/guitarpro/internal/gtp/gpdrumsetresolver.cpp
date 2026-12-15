@@ -7,7 +7,7 @@ module engrave.iex.guitarpro;
 import loia;
 import muse.global;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 void GPDrumSetResolver::init_gp_drum() {
     add_drum(GPDrum(35, 0, 0));
     add_drum(GPDrum(36, 0, 0));
@@ -185,4 +185,4 @@ loia::i32 GPDrumSetResolver::pitch(loia::i32 element, loia::i32 variation, const
 }
 
 void GPDrumSetResolver::add_drum(const GPDrum &drum) { drum_value[drum.name_value].push_back(drum); }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

@@ -3,7 +3,7 @@ export module muse.audio:smooth;
 
 import loia;
 
-namespace muse::audio::dsp {
+namespace engrave::base::audio::dsp {
 template <typename ValueT, int _initialSteps = 1024, typename StepT = double>
 struct SmoothLinearValue {
     SmoothLinearValue(const ValueT &start_value = ValueT(0)) {
@@ -124,4 +124,4 @@ protected:
     StepT target_steps_;
     StepT current_steps_;
 };
-} // namespace muse::audio::dsp
+} // namespace engrave::base::audio::dsp

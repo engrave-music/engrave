@@ -26,7 +26,7 @@ import loia;
 import muse.global;
 import muse.draw;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class Err {
     UNDEFINED = -1,
     NO_ERROR = 0,
@@ -68,9 +68,11 @@ struct EID {
     // max size of base64 string of 64-bit int is ceil(log(2^64) / log(64)) = 11
     static constexpr loia::usize max_uin_t64_bas_e64_size = 11;
     // 2 * uint64_t as base64 + separator
-    static constexpr loia::usize max_str_size = 2 * ::mu::engraving::EID::max_uin_t64_bas_e64_size + 1;
+    static constexpr loia::usize max_str_size = 2 * ::engrave::score::EID::max_uin_t64_bas_e64_size + 1;
 
-    inline bool is_valid() const { return first_ != ::mu::engraving::EID::invalid_value || second_ != ::mu::engraving::EID::invalid_value; }
+    inline bool is_valid() const {
+        return first_ != ::engrave::score::EID::invalid_value || second_ != ::engrave::score::EID::invalid_value;
+    }
 
     inline bool operator==(const EID &other) const noexcept { return first_ == other.first_ && second_ == other.second_; }
 
@@ -93,7 +95,7 @@ struct EID {
 
     static EID new_unique();
 
-    static inline EID invalid() { return EID(::mu::engraving::EID::invalid_value, ::mu::engraving::EID::invalid_value); }
+    static inline EID invalid() { return EID(::engrave::score::EID::invalid_value, ::engrave::score::EID::invalid_value); }
 
     // Sequential ids for MScore::deterministic_ids.
     static EID new_unique_sequential(loia::u64 &max_val);
@@ -106,30 +108,30 @@ private:
 
     static constexpr loia::u64 invalid_value = loia::u64(-1);
 
-    loia::u64 first_ = ::mu::engraving::EID::invalid_value;
-    loia::u64 second_ = ::mu::engraving::EID::invalid_value;
+    loia::u64 first_ = ::engrave::score::EID::invalid_value;
+    loia::u64 second_ = ::engrave::score::EID::invalid_value;
 
     friend struct loia::Hash<EID>;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
 export namespace loia {
 template <>
-struct Hash<mu::engraving::EID> {
+struct Hash<engrave::score::EID> {
     using is_avalanching = void;
 
-    [[nodiscard]] inline u64 operator()(const mu::engraving::EID &eid) const noexcept {
+    [[nodiscard]] inline u64 operator()(const engrave::score::EID &eid) const noexcept {
         return hash_combine(hash_u64(eid.first_), hash_u64(eid.second_));
     }
 };
 } // namespace loia
 
-export inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const mu::engraving::EID &v) {
+export inline engrave::base::logger::Stream &operator<<(engrave::base::logger::Stream &s, const engrave::score::EID &v) {
     s << v.to_string();
     return s;
 }
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   LayoutMode
 //    PAGE   The normal page view, honors page and line breaks.
@@ -196,7 +198,7 @@ enum EventType {
 //   Midi Meta Events
 //---------------------------------------------------------
 
-enum {
+enum MidiMetaEvent {
     META_SEQUENCE_NUMBER = 0,
     META_TEXT = 1,
     META_COPYRIGHT = 2,
@@ -651,20 +653,20 @@ using ElementTypeSet = loia::HashSet<ElementType>;
 
 // ========================================
 // ========================================
-using real_t = muse::real_t;
-using ID = muse::ID;
+using real_t = engrave::base::real_t;
+using ID = engrave::base::ID;
 
-using Point = muse::Point;
-using PointF = muse::PointF; // P_TYPE::POINT
-using RectF = muse::RectF;
-using LineF = muse::LineF;
-using SizeF = muse::SizeF;                   // P_TYPE::SIZE
-using PainterPath = muse::draw::PainterPath; // P_TYPE::PATH
-using ScaleF = muse::ScaleF;                 // P_TYPE::SCALE
-using PairF = muse::PairF;                   // P_TYPE::PAIR_REAL
-using PolygonF = muse::PolygonF;
+using Point = engrave::base::Point;
+using PointF = engrave::base::PointF; // P_TYPE::POINT
+using RectF = engrave::base::RectF;
+using LineF = engrave::base::LineF;
+using SizeF = engrave::base::SizeF;                   // P_TYPE::SIZE
+using PainterPath = engrave::base::draw::PainterPath; // P_TYPE::PATH
+using ScaleF = engrave::base::ScaleF;                 // P_TYPE::SCALE
+using PairF = engrave::base::PairF;                   // P_TYPE::PAIR_REAL
+using PolygonF = engrave::base::PolygonF;
 
-using Color = muse::draw::Color; // P_TYPE::COLOR
+using Color = engrave::base::draw::Color; // P_TYPE::COLOR
 
 enum class OrnamentStyle : unsigned char { DEFAULT, BAROQUE };
 
@@ -1065,7 +1067,7 @@ struct OrnamentInterval {
     static inline bool is_perfect_step(IntervalStep step) {
         static constexpr IntervalStep vals[] = {IntervalStep::UNISON, IntervalStep::FOURTH, IntervalStep::FIFTH, IntervalStep::OCTAVE};
         static const loia::HashSet<IntervalStep> perfect_steps = loia::HashSet<IntervalStep>::from_span(vals);
-        return muse::contains(perfect_steps, step);
+        return engrave::base::contains(perfect_steps, step);
     }
 
     inline bool is_perfect() const { return is_perfect_step(step); }
@@ -1341,7 +1343,7 @@ enum class LHTappingShowItems : unsigned char {
 };
 
 struct InstrumentTrackId {
-    muse::ID part_id = 0;
+    engrave::base::ID part_id = 0;
     loia::String instrument_id;
 
     inline bool operator==(const InstrumentTrackId &other) const noexcept {
@@ -1604,21 +1606,21 @@ enum class LayoutFlag : unsigned char {
     REBUILD_MIDI_MAPPING = 4,
 };
 
-typedef muse::Flags<LayoutFlag> LayoutFlags;
+typedef engrave::base::Flags<LayoutFlag> LayoutFlags;
 
 enum class LoopBoundaryType : signed char { UNKNOWN = -1, LOOP_IN = 0, LOOP_OUT = 1 };
 
 enum class TupletNumberType : unsigned char { SHOW_NUMBER, SHOW_RELATION, NO_TEXT };
 
 enum class TupletBracketType : unsigned char { AUTO_BRACKET, SHOW_BRACKET, SHOW_NO_BRACKET };
-} // namespace mu::engraving
+} // namespace engrave::score
 
 export namespace loia {
 template <>
-struct Hash<mu::engraving::InstrumentTrackId> {
+struct Hash<engrave::score::InstrumentTrackId> {
     using is_avalanching = void;
 
-    [[nodiscard]] inline u64 operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
+    [[nodiscard]] inline u64 operator()(const engrave::score::InstrumentTrackId &s) const noexcept {
         return hash_combine(hash_u64(s.part_id.to_uint64()), Hash<loia::String>{}(s.instrument_id));
     }
 };

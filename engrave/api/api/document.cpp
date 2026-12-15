@@ -141,19 +141,20 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     const auto selected = select_score(*st.master, options.score);
     if (!selected) return loia::Unexpected(selected.error());
     if (!native && options.format != Format::MIDI) st.ensure_layout(**selected);
-    music::ScoreWriteOptions backend;
+    engrave::runtime::ScoreWriteOptions backend;
     backend.excerpt_id = *excerpt;
     backend.standalone_score = true;
     backend.midi_expand_repeats = options.midi_expand_repeats;
     backend.midi_export_rpns = options.midi_rpns;
     if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) {
-        if (options.native_version == "4.70") return music::export_native_score_470(**selected, options.format, options.fail_on_loss);
-        auto data = music::export_native_score(**st.engine->context, *st.master, options.format, backend);
+        if (options.native_version == "4.70")
+            return engrave::runtime::export_native_score_470(**selected, options.format, options.fail_on_loss);
+        auto data = engrave::runtime::export_native_score(**st.engine->context, *st.master, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         return ExportOutput{loia::move(*data), {}};
     }
     const auto cancelled_poll = [&]() -> bool { return options.capture.cancelled && (*options.capture.cancelled)(); };
-    muse::io::WriteBudget budget;
+    engrave::base::io::WriteBudget budget;
     if (options.capture.max_bytes) budget.output = *options.capture.max_bytes;
     if (options.capture.max_working_bytes) budget.working = *options.capture.max_working_bytes;
     if (options.capture.cancelled) {
@@ -162,19 +163,19 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     if (!budget.working && budget.output) {
         budget.working = default_score_capture_working_bytes(*budget.output);
     }
-    muse::io::WriteBudgetScope scope(budget);
+    engrave::base::io::WriteBudgetScope scope(budget);
     const auto stopped = [&]() -> loia::Unexpected<Error> {
-        if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
+        if (budget.failure == engrave::base::io::WriteBudget::Failure::CANCELLED)
             return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
     if (options.native_version == "4.70") {
-        auto result = music::export_native_score_470(**selected, options.format, options.fail_on_loss);
+        auto result = engrave::runtime::export_native_score_470(**selected, options.format, options.fail_on_loss);
         if (budget.failed() || !budget.poll()) return stopped();
         if (result && !budget.output_size(result->bytes.size())) return stopped();
         return result;
     }
-    auto data = music::export_native_score(**st.engine->context, *st.master, options.format, backend);
+    auto data = engrave::runtime::export_native_score(**st.engine->context, *st.master, options.format, backend);
     if (budget.failed() || !budget.poll()) return stopped();
     if (!data) return loia::Unexpected(loia::move(data.error()));
     if (!budget.output_size(data->size())) return stopped();
@@ -188,8 +189,8 @@ Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> 
 Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
     auto &st = *impl_->state;
     st.engine->check_thread();
-    loia::Optional<mu::engraving::ScoreCheckpoint> checkpoint;
-    loia::Optional<mu::engraving::ScopedDeferCleanupDetached> defer_cleanup;
+    loia::Optional<engrave::score::ScoreCheckpoint> checkpoint;
+    loia::Optional<engrave::score::ScopedDeferCleanupDetached> defer_cleanup;
     loia::u64 saved_revision = st.revision;
     const auto attempt = [&]() -> Result<EditResult> {
         api::BatchGuard guard(*this);
@@ -207,7 +208,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
                     Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
             if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
             saved_revision = st.revision;
-            checkpoint.emplace(mu::engraving::ScoreCheckpoint::capture(master));
+            checkpoint.emplace(engrave::score::ScoreCheckpoint::capture(master));
             defer_cleanup.emplace(master.mutation_session());
         }
         return guard.execute(loia::move(*steps), options.mode);

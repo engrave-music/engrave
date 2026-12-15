@@ -33,9 +33,9 @@ import engrave.engraving.editing;
 // "Inferring Score Level Musical Information From Low-Level Musical Data", 2004
 // by Jürgen Kilian
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiKey {
+namespace engrave::io::midi { namespace MidiKey {
 struct KeyData {
     KeyData(Key key, int count) : key_(key), count_(count) {}
 
@@ -59,7 +59,7 @@ private:
 
 void assign_key_list_to_staff(const KeyList &kl, Staff *staff) {
     Score *score = staff->score();
-    const track_idx_t track = staff->idx() * ::mu::engraving::voices;
+    const track_idx_t track = staff->idx() * ::engrave::score::voices;
     Key pkey = Key::C;
 
     for (auto it = kl.begin(); it != kl.end(); ++it) {
@@ -165,4 +165,4 @@ void recognize_main_key_sig(loia::Vec<MTrack> &tracks) {
         }
     }
 }
-}} // namespace mu::iex::midi::MidiKey
+}} // namespace engrave::io::midi::MidiKey

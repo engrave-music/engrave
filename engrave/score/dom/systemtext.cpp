@@ -39,9 +39,7 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   systemStyle
 //---------------------------------------------------------
@@ -55,7 +53,7 @@ static const ElementStyle system_style = ElementStyle::of(StyledProperty{Sid::SY
 
 SystemText::SystemText(DummyParentOr<Segment> parent, TextStyleType tid, ElementType type)
     : StaffTextBase(type, parent, tid, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {
-    init_element_style_as<SystemText>(&::mu::engraving::system_style);
+    init_element_style_as<SystemText>(&::engrave::score::system_style);
     reset_property_as<SystemText>(Pid::MUSIC_SYMBOL_SIZE);
 }
 
@@ -67,12 +65,14 @@ SystemText::SystemText(ElementType type, const SystemText &st) : StaffTextBase(t
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue SystemText::property_default_with_style(Pid id, Sid sid) const {
+engrave::score::PropertyValue SystemText::property_default_with_style(Pid id, Sid sid) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::SYSTEM;
         default: return TextBase::property_default_with_style(id, sid);
     }
 }
 
-engraving::PropertyValue SystemText::property_default_impl(Pid id) const { return property_default_with_style(id, get_property_style(id)); }
-} // namespace mu::engraving
+engrave::score::PropertyValue SystemText::property_default_impl(Pid id) const {
+    return property_default_with_style(id, get_property_style(id));
+}
+} // namespace engrave::score

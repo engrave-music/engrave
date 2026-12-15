@@ -8,11 +8,11 @@ module engrave.internal;
 import loia;
 import engrave.engraving.dom;
 
-namespace music {
+namespace engrave::runtime {
 namespace {
-using mu::engraving::Excerpt;
-using mu::engraving::MasterScore;
-using mu::engraving::Score;
+using engrave::score::Excerpt;
+using engrave::score::MasterScore;
+using engrave::score::Score;
 } // namespace
 
 engrave::Result<Score *> select_score(MasterScore *score, int excerpt_id) {
@@ -47,4 +47,4 @@ engrave::Result<Score *> select_score(MasterScore *score, int excerpt_id) {
 
     return selected;
 }
-} // namespace music
+} // namespace engrave::runtime

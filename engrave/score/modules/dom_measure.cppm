@@ -41,7 +41,7 @@ import :infra_harmony;
 import :object;
 import :item_bases;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class CrossMeasure : signed char { UNKNOWN = -1, NONE = 0, FIRST, SECOND };
 
 struct BeamletRef {
@@ -223,7 +223,7 @@ public:
         double line_width = 0.0;
         double len = 0.0;
         Color color;
-        track_idx_t track = muse::nidx;
+        track_idx_t track = engrave::base::nidx;
         bool visible = true;
     };
 
@@ -289,9 +289,9 @@ inline const ChordRest *to_chord_rest(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_chord_rest());
     return static_cast<const ChordRest *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //
 //    Type values determine the order of segments for a given tick
@@ -417,7 +417,7 @@ public:
     Segment *prev1(SegmentType) const;
     Segment *prev1_mm(SegmentType) const;
 
-    Segment *next_cr(track_idx_t track = muse::nidx, bool same_staff = false) const;
+    Segment *next_cr(track_idx_t track = engrave::base::nidx, bool same_staff = false) const;
 
     ChordRest *next_chord_rest(track_idx_t track, bool backwards = false, bool stop_at_measure_boundary = false) const;
 
@@ -511,7 +511,7 @@ public:
             for (auto *item : annotations()) fn(item);
         } else {
             for (auto *item : annotations())
-                if (!muse::contains(ld->suppressed_annotations, item)) fn(item);
+                if (!engrave::base::contains(ld->suppressed_annotations, item)) fn(item);
         }
         for (auto *item : ld->display_annotations) fn(item);
     }
@@ -612,11 +612,11 @@ public:
     bool has_elements(track_idx_t min_track, track_idx_t max_track) const;
 
     inline bool has_elements(staff_idx_t staff_idx) const {
-        static_assert(::mu::engraving::voices == 4);
-        if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
+        static_assert(::engrave::score::voices == 4);
+        if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::engrave::score::voices - 1) / ::engrave::score::voices) {
             return false;
         }
-        const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
+        const track_idx_t start_track = staff_idx * ::engrave::score::voices;
         const loia::usize word = start_track >> 6;
         const unsigned shift = static_cast<unsigned>(start_track & 63);
         return (elist_mask_[word] & (loia::u64{0xF} << shift)) != 0;
@@ -859,9 +859,9 @@ inline const Segment *to_segment(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_segment());
     return static_cast<const Segment *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct SegmentKey {
     Fraction rtick;
@@ -1001,14 +1001,14 @@ private:
     loia::Vec<SegmentId> items_;
     loia::Vec<SegmentKey> keys_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
 /**
  \file
  Definition of class Measure.
 */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class MeasureNumberMode : char {
     AUTO, // show measure number depending on style
@@ -1114,7 +1114,7 @@ struct StaffLinesData {
     double lw = 0.0;
     double spatium = 0.0;
     double mag = 1.0;
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
     bool visible = true;
 };
 
@@ -1162,7 +1162,7 @@ public:
     bool has_voices(staff_idx_t staff_idx) const;
     void set_has_voices(staff_idx_t staff_idx, bool v);
 
-    using StaffLinesData = ::mu::engraving::StaffLinesData;
+    using StaffLinesData = ::engrave::score::StaffLinesData;
 
     const StaffLinesData *staff_lines(staff_idx_t staff_idx) const;
     double staff_lines_y(staff_idx_t staff_idx) const;
@@ -1526,9 +1526,9 @@ inline const Measure *to_measure(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_measure());
     return static_cast<const Measure *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct EditTimeTickAnchors {
 
@@ -1580,9 +1580,9 @@ inline const TimeTickAnchor *to_time_tick_anchor(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_time_tick_anchor());
     return static_cast<const TimeTickAnchor *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct RestVerticalClearance {
 public:
@@ -1731,9 +1731,9 @@ inline const Rest *to_rest(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
     return static_cast<const Rest *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct MMRest final : Rest {
 private:
     DECLARE_CLASSOF(ElementType::MMREST)
@@ -1771,7 +1771,7 @@ public:
 
         ld_field<double> rest_width = {"[MMRest] restWidth", 0.0}; // width of multimeasure rest
 
-        inline void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
+        inline void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(engrave::base::text_ops::number(n)); }
     };
     DECLARE_LAYOUTDATA_METHODS(MMRest)
 
@@ -1789,9 +1789,9 @@ inline const MMRest *to_mm_rest(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_mm_rest());
     return static_cast<const MMRest *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct MeasureRepeat final : Rest {
 private:
@@ -1837,7 +1837,7 @@ public:
 
         inline void set_sym_id(SymId id) { sym_id = id; }
 
-        inline void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
+        inline void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(engrave::base::text_ops::number(n)); }
 
         inline void set_number_sym(const loia::String &s) { number_sym = time_sig_sym_ids_from_string(s); }
 
@@ -1862,4 +1862,4 @@ inline const MeasureRepeat *to_measure_repeat(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_measure_repeat());
     return static_cast<const MeasureRepeat *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score

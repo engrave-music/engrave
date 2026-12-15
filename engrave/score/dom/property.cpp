@@ -33,10 +33,9 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   PropertyMetaData
 //---------------------------------------------------------
@@ -518,7 +517,7 @@ static constexpr PropertyMetaData property_list[] = {
 
 static constexpr bool is_property_list_consistent() {
     for (int i = 0; i <= int(Pid::END); ++i) {
-        if (::mu::engraving::property_list[i].id != Pid(i)) {
+        if (::engrave::score::property_list[i].id != Pid(i)) {
             return false;
         }
     }
@@ -532,7 +531,7 @@ static_assert(is_property_list_consistent(), "propertyList is not consistent wit
 //---------------------------------------------------------
 
 Pid property_id(loia::StrView s) {
-    for (const PropertyMetaData &pd : ::mu::engraving::property_list) {
+    for (const PropertyMetaData &pd : ::engrave::score::property_list) {
         if (s == pd.name) {
             return pd.id;
         }
@@ -544,15 +543,15 @@ Pid property_id(loia::StrView s) {
 //   propertyType
 //---------------------------------------------------------
 
-PType property_type(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].type; }
+PType property_type(Pid id) { return ::engrave::score::property_list[loia::usize(id)].type; }
 
-PropertyGroup property_group(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].group; }
+PropertyGroup property_group(Pid id) { return ::engrave::score::property_list[loia::usize(id)].group; }
 
 //---------------------------------------------------------
 //   propertyLink
 //---------------------------------------------------------
 
-bool property_link(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].link; }
+bool property_link(Pid id) { return ::engrave::score::property_list[loia::usize(id)].link; }
 
 //---------------------------------------------------------
 //   propertyLinkSameScore
@@ -575,7 +574,7 @@ bool property_link_same_score(Pid id) {
 //   propertyName
 //---------------------------------------------------------
 
-const char *property_name(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].name; }
+const char *property_name(Pid id) { return ::engrave::score::property_list[loia::usize(id)].name; }
 
 //---------------------------------------------------------
 //   propertyToString
@@ -589,12 +588,12 @@ loia::String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
 
     switch (id) {
         case Pid::SYSTEM_BRACKET: // system bracket type
-            return muse::text_ops::from_ascii(TConv::to_xml(BracketType(value.to_int())));
-        case Pid::ACCIDENTAL_TYPE: return muse::text_ops::from_ascii(Accidental::subtype2name(AccidentalType(value.to_int())));
-        case Pid::OTTAVA_TYPE: return muse::text_ops::from_ascii(Ottava::ottava_type_name(OttavaType(value.to_int())));
-        case Pid::TREMOLO_TYPE: return muse::text_ops::from_ascii(TConv::to_xml(TremoloType(value.to_int())));
-        case Pid::TRILL_TYPE: return muse::text_ops::from_ascii(TConv::to_xml(TrillType(value.to_int())));
-        case Pid::VIBRATO_TYPE: return muse::text_ops::from_ascii(TConv::to_xml(VibratoType(value.to_int())));
+            return engrave::base::text_ops::from_ascii(TConv::to_xml(BracketType(value.to_int())));
+        case Pid::ACCIDENTAL_TYPE: return engrave::base::text_ops::from_ascii(Accidental::subtype2name(AccidentalType(value.to_int())));
+        case Pid::OTTAVA_TYPE: return engrave::base::text_ops::from_ascii(Ottava::ottava_type_name(OttavaType(value.to_int())));
+        case Pid::TREMOLO_TYPE: return engrave::base::text_ops::from_ascii(TConv::to_xml(TremoloType(value.to_int())));
+        case Pid::TRILL_TYPE: return engrave::base::text_ops::from_ascii(TConv::to_xml(TrillType(value.to_int())));
+        case Pid::VIBRATO_TYPE: return engrave::base::text_ops::from_ascii(TConv::to_xml(VibratoType(value.to_int())));
         default: break;
     }
 
@@ -613,11 +612,13 @@ loia::String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
         switch (value.type()) {
             case PType::POINT: {
                 const PointF p(value.value<PointF>());
-                return muse::text_ops::arg("%1;%2", muse::text_ops::number(p.x()), muse::text_ops::number(p.y()));
+                return engrave::base::text_ops::arg("%1;%2", engrave::base::text_ops::number(p.x()),
+                                                    engrave::base::text_ops::number(p.y()));
             }
             case PType::SIZE: {
                 const SizeF s(value.value<SizeF>());
-                return muse::text_ops::arg("%1x%2", muse::text_ops::number(s.width()), muse::text_ops::number(s.height()));
+                return engrave::base::text_ops::arg("%1x%2", engrave::base::text_ops::number(s.width()),
+                                                    engrave::base::text_ops::number(s.height()));
             }
             case PType::STRING: {
                 return value.value<loia::String>();
@@ -628,4 +629,4 @@ loia::String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
 
     return loia::String();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

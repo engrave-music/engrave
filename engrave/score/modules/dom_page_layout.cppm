@@ -42,7 +42,7 @@ import :item_bases;
 import :measure;
 import :staff;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ Page
@@ -146,8 +146,8 @@ private:
     loia::Vec<System *> systems_;
     page_idx_t page_number_ = 0;
 
-    loia::Array<Text *, ::mu::engraving::max_headers> header_texts_{};
-    loia::Array<Text *, ::mu::engraving::max_footers> footer_texts_{};
+    loia::Array<Text *, ::engrave::score::max_headers> header_texts_{};
+    loia::Array<Text *, ::engrave::score::max_footers> footer_texts_{};
 };
 
 inline Page *to_page(EngravingObject *e) {
@@ -159,14 +159,14 @@ inline const Page *to_page(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_page());
     return static_cast<const Page *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 /**
  \file
  Definition of classes SysStaff and System
 */
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   SystemDivider
 //---------------------------------------------------------
@@ -217,9 +217,9 @@ inline const SystemDivider *to_system_divider(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_system_divider());
     return static_cast<const SystemDivider *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 ///  One staff in a System.
 
@@ -333,7 +333,7 @@ public:
     void remove_staff(int);
     void adjust_staves_number(loia::usize nstaves);
 
-    staff_idx_t search_staff(double y, staff_idx_t preferred_staff = muse::nidx, double spacing_factor = 0.5) const;
+    staff_idx_t search_staff(double y, staff_idx_t preferred_staff = engrave::base::nidx, double spacing_factor = 0.5) const;
     Fraction snap(const Fraction &tick, const PointF p) const;
     Fraction snap_note(const Fraction &tick, const PointF p, int staff) const;
 
@@ -379,7 +379,7 @@ public:
         double magx = 1.0;
         double bracket_height = 0.0;
         double bracket_width = 0.0;
-        muse::draw::PainterPath path;
+        engrave::base::draw::PainterPath path;
         Shape shape;
         Shape mask;
         RectF bbox;
@@ -387,7 +387,7 @@ public:
         PointF text_rel_pos;
         Color color;
         int z = default_z(ElementType::BRACKET);
-        track_idx_t track = muse::nidx;
+        track_idx_t track = engrave::base::nidx;
         bool visible = true;
         bool has_bracket_height = false;
         OwnedPtr<Text> text;
@@ -421,7 +421,7 @@ public:
         RectF bbox;
         Color color;
         int z = default_z(ElementType::SYSTEM_DIVIDER);
-        track_idx_t track = muse::nidx;
+        track_idx_t track = engrave::base::nidx;
         bool visible = true;
 
         inline PointF effective_pos() const noexcept { return pos + offset; }
@@ -584,9 +584,9 @@ inline const System *to_system(const EngravingObject *e) {
 
 typedef loia::Vec<System *>::iterator iSystem;
 typedef loia::Vec<System *>::const_iterator ciSystem;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //   virtual base class for frames "boxes"
 
 struct Box : MeasureBase {
@@ -854,9 +854,9 @@ inline const TBox *to_t_box(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_t_box());
     return static_cast<const TBox *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class ImageType : char { NONE, RASTER, SVG };
 
@@ -938,14 +938,14 @@ public:
 
     inline bool is_valid() const { return raster_doc_.has_value() || (image_type_ == ImageType::SVG && store_item_ != nullptr); }
 
-    inline const muse::draw::Pixmap *raster_image() const { return raster_doc_ ? raster_doc_->get() : nullptr; }
+    inline const engrave::base::draw::Pixmap *raster_image() const { return raster_doc_ ? raster_doc_->get() : nullptr; }
 
     SizeF pixel2size(const SizeF &s) const;
     SizeF size2pixel(const SizeF &s) const;
 
-    inline const muse::draw::Pixmap &buffer() const { return buffer_; }
+    inline const engrave::base::draw::Pixmap &buffer() const { return buffer_; }
 
-    inline void set_buffer(const muse::draw::Pixmap &p) const { buffer_ = p; }
+    inline void set_buffer(const engrave::base::draw::Pixmap &p) const { buffer_ = p; }
 
     inline bool dirty() const { return dirty_; }
 
@@ -955,15 +955,15 @@ private:
     void set_store_item(ImageStoreItem *item);
 
     ImageStoreItem *store_item_ = nullptr;
-    loia::String store_path_;           // the path of the img in the ImageStore
-    mutable muse::draw::Pixmap buffer_; // cached rendering
-    SizeF size_;                        // in absolute or spatium units
+    loia::String store_path_;                    // the path of the img in the ImageStore
+    mutable engrave::base::draw::Pixmap buffer_; // cached rendering
+    SizeF size_;                                 // in absolute or spatium units
     bool lock_aspect_ratio_ = false;
     bool auto_scale_ = false; // fill parent frame
     bool size_is_spatium_ = false;
     mutable bool dirty_ = false;
 
-    loia::Optional<loia::Box<muse::draw::Pixmap>> raster_doc_;
+    loia::Optional<loia::Box<engrave::base::draw::Pixmap>> raster_doc_;
 
     ImageType image_type_ = ImageType::NONE;
 };
@@ -977,9 +977,9 @@ inline const Image *to_image(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_image());
     return static_cast<const Image *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 constexpr bool breaks_coexist(LayoutBreakType a, LayoutBreakType b) {
     return (a == LayoutBreakType::PAGE && b == LayoutBreakType::SECTION) || (a == LayoutBreakType::SECTION && b == LayoutBreakType::PAGE);
@@ -1060,9 +1060,9 @@ inline const LayoutBreak *to_layout_break(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_layout_break());
     return static_cast<const LayoutBreak *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   SpacerType
@@ -1124,9 +1124,9 @@ inline const Spacer *to_spacer(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_spacer());
     return static_cast<const Spacer *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct RangeLock {
     RangeLock() noexcept = default;
@@ -1190,4 +1190,4 @@ private:
 
     loia::BTreeMap<MeasureBaseId, RangeLock, Ordering> range_locks_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score

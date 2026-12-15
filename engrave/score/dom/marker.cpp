@@ -39,10 +39,9 @@ import :text;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle marker_style = ElementStyle::of(StyledProperty{Sid::REPEAT_LEFT_PLACEMENT, Pid::PLACEMENT},
                                                           StyledProperty{Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
@@ -61,7 +60,7 @@ Marker::Marker(DummyParentOr<EngravingItem> parent) : Marker(parent, TextStyleTy
 
 Marker::Marker(DummyParentOr<EngravingItem> parent, TextStyleType tid)
     : TextBase(ElementType::MARKER, parent, tid, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
-    init_element_style(&::mu::engraving::marker_style);
+    init_element_style(&::engrave::score::marker_style);
     reset_property(Pid::MUSIC_SYMBOL_SIZE);
     marker_type_ = MarkerType::FINE;
 }
@@ -69,7 +68,7 @@ Marker::Marker(DummyParentOr<EngravingItem> parent, TextStyleType tid)
 void Marker::set_marker_type(MarkerType t) {
     bool change_label = get_property(Pid::LABEL) == property_default(Pid::LABEL);
     marker_type_ = t;
-    for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
+    for (const MarkerTypeTableItem &p : ::engrave::score::marker_type_table) {
         if (p.type == t) {
             if (empty()) {
                 set_xml_text(loia::String(p.text));
@@ -115,7 +114,7 @@ bool Marker::set_property_impl(Pid property_id, const PropertyValue &v) {
 PropertyValue Marker::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LABEL:
-            for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
+            for (const MarkerTypeTableItem &p : ::engrave::score::marker_type_table) {
                 if (marker_type_ == p.type) {
                     return loia::String(p.label);
                 }
@@ -145,4 +144,4 @@ loia::String Marker::symbol_string() const {
 
     return loia::String();
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -294,21 +294,24 @@ int main(int argc, char **argv) {
             const auto positions = (*document)->positions(kind);
             if (!positions) return report_failure(positions.error().message);
             loia::JsonObject result = loia::JsonObject::sorted();
-            result.set("page_size", music::sorted_json_obj({{"width", positions->page_width}, {"height", positions->page_height}}));
+            result.set("page_size",
+                       engrave::runtime::sorted_json_obj({{"width", positions->page_width}, {"height", positions->page_height}}));
             loia::JsonArray elements;
             for (const auto &element : positions->elements)
-                elements.push_back(music::sorted_json_obj({{"id", element.id},
-                                                           {"x", element.x},
-                                                           {"y", element.y},
-                                                           {"sx", element.sx},
-                                                           {"sy", element.sy},
-                                                           {"page", element.page}}));
+                elements.push_back(engrave::runtime::sorted_json_obj({{"id", element.id},
+                                                                      {"x", element.x},
+                                                                      {"y", element.y},
+                                                                      {"sx", element.sx},
+                                                                      {"sy", element.sy},
+                                                                      {"page", element.page}}));
             loia::JsonArray events;
             for (const auto &event : positions->events)
-                events.push_back(music::sorted_json_obj({{"elid", event.elid}, {"position", event.position}}));
+                events.push_back(engrave::runtime::sorted_json_obj({{"elid", event.elid}, {"position", event.position}}));
             result.set("elements", loia::move(elements));
             result.set("events", loia::move(events));
-            if (auto ok = efs::write_file_string(efs::join(out, filename), music::dump_json(music::Json(loia::move(result)))); !ok)
+            if (auto ok = efs::write_file_string(efs::join(out, filename),
+                                                 engrave::runtime::dump_json(engrave::runtime::Json(loia::move(result))));
+                !ok)
                 return report_failure("cannot write positions");
         }
         return 0;

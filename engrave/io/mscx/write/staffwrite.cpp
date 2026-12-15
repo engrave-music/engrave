@@ -30,8 +30,8 @@ import :write_internal;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace mu::engraving::write;
+using namespace engrave::score;
+using namespace engrave::score::write;
 
 static void write_measure(XmlWriter &xml, WriteContext &ctx, MeasureBase *m, staff_idx_t staff_idx, bool write_system_elements,
                           bool force_time_sig) {
@@ -53,7 +53,7 @@ void StaffWrite::write_staff(const Staff *staff, XmlWriter &xml, write::WriteCon
 
     ctx.set_cur_tick(measure_start->tick());
     ctx.set_tick_diff(ctx.cur_tick());
-    ctx.set_cur_track(staff_idx * ::mu::engraving::voices);
+    ctx.set_cur_track(staff_idx * ::engrave::score::voices);
     bool write_system_elements = (staff_idx == staff_start);
     bool first_measure_written = false;
     bool force_time_sig = false;

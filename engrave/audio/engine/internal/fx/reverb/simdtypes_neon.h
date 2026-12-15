@@ -30,7 +30,7 @@
   Neon version of SIMD types.
  */
 
-namespace muse::audio::fx::simd {
+namespace engrave::base::audio::fx::simd {
 struct FloatX4 {
     float32x4_t s;
 
@@ -78,4 +78,4 @@ __finl FloatX4 __vecc operator+(FloatX4 a, FloatX4 b) { return vaddq_f32(a.s, b.
 __finl FloatX4 __vecc operator-(FloatX4 a, FloatX4 b) { return vsubq_f32(a.s, b.s); }
 
 __finl FloatX4 __vecc operator*(FloatX4 a, FloatX4 b) { return vmulq_f32(a.s, b.s); }
-} // namespace muse::audio::fx::simd
+} // namespace engrave::base::audio::fx::simd

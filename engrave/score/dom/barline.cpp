@@ -49,10 +49,9 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
 BarLine::BarLine(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BAR_LINE, parent) {}
 
@@ -127,7 +126,7 @@ static staff_idx_t prev_visible_spanned_staff(const BarLine *bl) {
     int staff_idx = static_cast<int>(bl->staff_idx());
     Segment *segment = bl->segment();
     for (int i = staff_idx - 1; i >= 0; --i) {
-        BarLine *nbl = to_bar_line(segment->effective_element(i * ::mu::engraving::voices));
+        BarLine *nbl = to_bar_line(segment->effective_element(i * ::engrave::score::voices));
         if (!nbl || !nbl->span_staff()) {
             break;
         }
@@ -164,7 +163,7 @@ static loia::usize next_visible_spanned_staff(const BarLine *bl) {
                 }
             }
         }
-        BarLine *nbl = to_bar_line(segment->effective_element(i * ::mu::engraving::voices));
+        BarLine *nbl = to_bar_line(segment->effective_element(i * ::engrave::score::voices));
         if (!nbl || !nbl->span_staff()) {
             break;
         }
@@ -202,9 +201,9 @@ void BarLine::calc_y() {
     int to = span_to_;
 
     if (one_line && span_from_ == 0 && span_to_ == 0) {
-        from = ::mu::engraving::barline_span_1_linestaff_from;
+        from = ::engrave::score::barline_span_1_linestaff_from;
         if (!span_staff) {
-            to = ::mu::engraving::barline_span_1_linestaff_to;
+            to = ::engrave::score::barline_span_1_linestaff_to;
         }
     }
 
@@ -229,7 +228,7 @@ void BarLine::calc_y() {
 
         // if bottom staff is single line, set span-to zeropoint to the top of the standard barline
         if (staff_type2->lines() <= 1) {
-            y2 += ::mu::engraving::barline_span_1_linestaff_from * line_distance2 * 0.5;
+            y2 += ::engrave::score::barline_span_1_linestaff_from * line_distance2 * 0.5;
         }
     }
 
@@ -246,9 +245,9 @@ void BarLine::calc_y() {
                 to = span_to_;
             }
             if (one_line_next && span_from_ == 0 && span_to_ == 0) {
-                from = ::mu::engraving::barline_span_1_linestaff_from;
+                from = ::engrave::score::barline_span_1_linestaff_from;
                 if (!span_staff) {
-                    to = ::mu::engraving::barline_span_1_linestaff_to;
+                    to = ::engrave::score::barline_span_1_linestaff_to;
                 }
             }
             double spatium1_next = staff_type1_next->spatium();
@@ -357,7 +356,7 @@ void BarLine::remove_impl(EngravingItem *e) {
         case ElementType::ARTICULATION:
         case ElementType::SYMBOL:
         case ElementType::IMAGE:
-            if (!e || e->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(e))) {
+            if (!e || e->dom_id().is_null() || !engrave::base::remove(el_, EngravingObject::dom_handle(e))) {
                 LOGD("BarLine::remove(): cannot find %s", e ? e->type_name() : "null");
             } else {
                 source_child_removed(*this, e);

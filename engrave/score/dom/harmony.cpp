@@ -34,11 +34,10 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const char *fallback_symboltext_font = "Bravura Text";
 
 //---------------------------------------------------------
@@ -187,7 +186,7 @@ loia::String Harmony::harmony_name() const {
         if (!info->text_name().empty()) {
             e = info->text_name();
             if (harmony_type_ != HarmonyType::ROMAN) {
-                muse::text_ops::remove_first_char(e, U'=');
+                engrave::base::text_ops::remove_first_char(e, U'=');
             }
         } else if (!degree_list_.empty()) {
             hc.add(degree_list_);
@@ -289,7 +288,7 @@ Harmony::Harmony(EngravingObject *parent) : TextBase(ElementType::HARMONY, paren
     harmony_type_ = HarmonyType::STANDARD;
     play_ = true;
     realized_harmony_ = RealizedHarmony(this);
-    init_element_style(&::mu::engraving::chord_symbol_style);
+    init_element_style(&::engrave::score::chord_symbol_style);
 }
 
 Harmony::Harmony(const Harmony &h) : TextBase(h) {
@@ -433,19 +432,19 @@ const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const loia::Str
     loia::String s = ss;
     if (s.starts_with('(')) {
         set_parentheses_mode(right_paren() ? ParenthesesMode::BOTH : ParenthesesMode::LEFT, true, false);
-        muse::text_ops::remove_range(s, 0, 1);
+        engrave::base::text_ops::remove_range(s, 0, 1);
     } else {
         set_parentheses_mode(right_paren() ? ParenthesesMode::RIGHT : ParenthesesMode::NONE, true, false);
     }
 
-    if (s.ends_with(')') && muse::text_ops::count(s, U'(') < muse::text_ops::count(s, U')')) {
+    if (s.ends_with(')') && engrave::base::text_ops::count(s, U'(') < engrave::base::text_ops::count(s, U')')) {
         set_parentheses_mode(left_paren() ? ParenthesesMode::BOTH : ParenthesesMode::RIGHT, true, false);
         s.pop_back();
     } else {
         set_parentheses_mode(left_paren() ? ParenthesesMode::LEFT : ParenthesesMode::NONE, true, false);
     }
 
-    muse::delete_all(chords_);
+    engrave::base::delete_all(chords_);
     chords_.clear();
 
     loia::Vec<const ChordDescription *> descriptions;
@@ -453,7 +452,7 @@ const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const loia::Str
         return descriptions;
     }
 
-    loia::Vec<loia::String> chords = muse::text_ops::split_strings(s, '|');
+    loia::Vec<loia::String> chords = engrave::base::text_ops::split_strings(s, '|');
 
     for (const loia::String &sub_chord : chords) {
         if (sub_chord.empty()) {
@@ -485,7 +484,8 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
 
     // pre-process for lower case minor chords
     bool prefer_minor;
-    if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS) && muse::text_ops::is_lower_char(muse::text_ops::first_codepoint(s))) {
+    if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS) &&
+        engrave::base::text_ops::is_lower_char(engrave::base::text_ops::first_codepoint(s))) {
         prefer_minor = true;
     } else {
         prefer_minor = false;
@@ -503,7 +503,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
         r = function2_tpc(s, key, idx);
     }
     if (!tpc_is_valid(r)) {
-        if (muse::text_ops::first_codepoint(s) == U'/') {
+        if (engrave::base::text_ops::first_codepoint(s) == U'/') {
             idx = 0;
         } else {
             LOGD("failed <%s>", ss.c_str());
@@ -514,8 +514,8 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
     info->set_root_tpc(r);
     info->set_bass_tpc(Tpc::TPC_INVALID);
     if (const auto slash = s.rfind('/')) {
-        loia::String bs(muse::text_ops::mid(s, *slash + 1));
-        s = loia::String(muse::text_ops::mid(s, idx, *slash - idx));
+        loia::String bs(engrave::base::text_ops::mid(s, *slash + 1));
+        s = loia::String(engrave::base::text_ops::mid(s, idx, *slash - idx));
         loia::usize idx2 = 0;
         if (harmony_type_ == HarmonyType::STANDARD) {
             info->set_bass_tpc(convert_note(bs, spelling, bass_case_, idx2));
@@ -532,7 +532,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
             s = s + "/" + bs;
         }
     } else {
-        s = loia::String(muse::text_ops::mid(s, idx)); // don't simplify; keep leading space before extension if present
+        s = loia::String(engrave::base::text_ops::mid(s, idx)); // don't simplify; keep leading space before extension if present
     }
 
     const ChordList *cl = static_cast<const Score *>(score())->chord_list();
@@ -692,7 +692,7 @@ loia::String HDegree::text() const {
         case 1: degree += "#"; break;
         default: break;
     }
-    loia::String s = muse::text_ops::number(value_);
+    loia::String s = engrave::base::text_ops::number(value_);
     loia::String ss = degree + s;
     return ss;
 }
@@ -910,7 +910,7 @@ RectF TextSegment::tight_bounding_rect() const { return FontMetrics::tight_bound
 
 RectF TextSegment::bounding_rect() const { return FontMetrics::bounding_rect(font_, text_); }
 
-void TextSegment::set_font(const muse::draw::Font &f) {
+void TextSegment::set_font(const engrave::base::draw::Font &f) {
     font_ = f;
     if (f.type() != Font::Type::MUSIC_SYMBOL_TEXT) {
         return;
@@ -927,7 +927,7 @@ void TextSegment::set_font(const muse::draw::Font &f) {
     }
     // Fallback to default musical text font
     if (fail) {
-        font_.set_family(muse::text_ops::from_utf8(fallback_symboltext_font), Font::Type::MUSIC_SYMBOL_TEXT);
+        font_.set_family(engrave::base::text_ops::from_utf8(fallback_symboltext_font), Font::Type::MUSIC_SYMBOL_TEXT);
     }
 }
 
@@ -1116,4 +1116,4 @@ HarmonyInfo::~HarmonyInfo() {
         delete parsed_chord_;
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

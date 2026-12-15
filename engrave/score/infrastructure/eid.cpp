@@ -30,7 +30,7 @@ import muse.mpe;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static constexpr char separator_constant = '_';
 
@@ -139,7 +139,7 @@ static bool base64_str_to_int64(const loia::StrView s, loia::u64 &result) {
 }
 
 char *EID::to_chars(char *const first, char *const last) const {
-    IF_ASSERT_FAILED(static_cast<loia::usize>(last - first) >= ::mu::engraving::EID::max_str_size) { return first; }
+    IF_ASSERT_FAILED(static_cast<loia::usize>(last - first) >= ::engrave::score::EID::max_str_size) { return first; }
 
     char *it = to_base64_chars(first, last, first_);
     *it++ = ::separator_constant;
@@ -149,7 +149,7 @@ char *EID::to_chars(char *const first, char *const last) const {
 }
 
 loia::String EID::to_string() const {
-    char buf[::mu::engraving::EID::max_str_size];
+    char buf[::engrave::score::EID::max_str_size];
     const char *last = to_chars(buf, buf + sizeof(buf));
     return loia::String(buf, static_cast<loia::usize>(last - buf));
 }

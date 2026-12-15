@@ -30,16 +30,16 @@ import loia;
 import muse.global;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 static void fill_chord_durations_from_bend_diagram(BendDataContextSplitChord &bend_data_ctx, Fraction total_duration,
                                                    const ImportedBendInfo &imported_info);
 
 static void fill_bend_data_for_note(BendDataContextSplitChord &bend_data_ctx, const ImportedBendInfo &imported_info,
                                     int note_index_in_chord);
 
-void BendDataCollectorSplitChord::store_bend_data(const mu::engraving::Note *note, const mu::engraving::PitchValues &pitch_values) {
+void BendDataCollectorSplitChord::store_bend_data(const engrave::score::Note *note, const engrave::score::PitchValues &pitch_values) {
     if (!pitch_values.empty()) {
         auto &[bends, index_by_note] = bend_info_for_note_[note->track()][note->tick()];
         auto [it, added] = index_by_note.try_emplace(note, bends.size());
@@ -115,7 +115,7 @@ static void fill_bend_data_for_note(BendDataContextSplitChord &bend_data_ctx, co
         BendChordData &bend_chord_data = bend_data_ctx.bend_data_by_end_tick[note->track()][(current_tick + tick_duration).ticks()];
         bend_chord_data.start_tick = current_tick;
         SegmentData bend_note_data;
-        bend_note_data.quarter_tones = seg.end_pitch / ::mu::iex::guitarpro::gp_pitch_per_quartertone;
+        bend_note_data.quarter_tones = seg.end_pitch / ::engrave::io::guitarpro::gp_pitch_per_quartertone;
         bend_chord_data.note_data_by_idx[note_index_in_chord] = loia::move(bend_note_data);
 
         current_tick += tick_duration;
@@ -128,7 +128,7 @@ void BendDataCollectorSplitChord::fill_bend_data(BendDataContextSplitChord &bend
             for (const auto &data_by_note : tick_info.bends) {
                 const Note *note = data_by_note.note;
                 Chord *chord = note->chord();
-                int idx = static_cast<int>(muse::index_of(chord->notes(), note));
+                int idx = static_cast<int>(engrave::base::index_of(chord->notes(), note));
                 fill_bend_data_for_note(bend_data_ctx, data_by_note, idx);
             }
         }
@@ -154,7 +154,7 @@ static const ImportedBendInfo &top_bend(const loia::Vec<ImportedBendInfo> &bends
 }
 
 void BendDataCollectorSplitChord::fill_bends_durations(BendDataContextSplitChord &bend_data_ctx) {
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<Fraction, loia::Vec<const Chord *>>> tied_notes_after_bend;
+    loia::BTreeMap<engrave::score::track_idx_t, loia::BTreeMap<Fraction, loia::Vec<const Chord *>>> tied_notes_after_bend;
     for (const auto &[track, track_info] : bend_info_for_note_) {
         for (const auto &[main_tick, tick_info] : track_info) {
             const Note *current_note = top_bend(tick_info.bends).note;
@@ -290,4 +290,4 @@ static void fill_chord_durations_from_bend_diagram(BendDataContextSplitChord &be
 
     split_bend_chord_durations(bend_data_ctx, total_duration, imported_info);
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

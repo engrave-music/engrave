@@ -11,18 +11,19 @@ import engrave.engraving.dom;
 import engrave.iex.musicxml;
 import engrave.engraving.test_utils;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mx = mu::iex::musicxml;
+namespace mx = engrave::io::musicxml;
 
 TEST("TextParsing/DecimalXmlEntities") {
-    CHECK(muse::text_ops::decode_xml_entities("é &#65;&#00066; &#65; &#9837;") == "é AB A ♭");
-    CHECK(muse::text_ops::decode_xml_entities("&#; &#x41; &amp; &#-1; &#65 &#１２;") == "&#; &#x41; &amp; &#-1; &#65 &#１２;");
-    CHECK(muse::text_ops::decode_xml_entities("&#2147483648;&#999999999999999999999;&#67;") == "&#2147483648;&#999999999999999999999;C");
-    CHECK(muse::text_ops::decode_xml_entities("&#38;#68;") == "&#68;");
-    CHECK(muse::text_ops::decode_xml_entities("&#38;#68; &#68;") == "&#68; D");
-    CHECK(muse::text_ops::decode_xml_entities("&#119070; &#55296; &#1114112;") == "\U0001D11E &#55296; &#1114112;");
-    const auto zero = muse::text_ops::decode_xml_entities("a&#0;b");
+    CHECK(engrave::base::text_ops::decode_xml_entities("é &#65;&#00066; &#65; &#9837;") == "é AB A ♭");
+    CHECK(engrave::base::text_ops::decode_xml_entities("&#; &#x41; &amp; &#-1; &#65 &#１２;") == "&#; &#x41; &amp; &#-1; &#65 &#１２;");
+    CHECK(engrave::base::text_ops::decode_xml_entities("&#2147483648;&#999999999999999999999;&#67;") ==
+          "&#2147483648;&#999999999999999999999;C");
+    CHECK(engrave::base::text_ops::decode_xml_entities("&#38;#68;") == "&#68;");
+    CHECK(engrave::base::text_ops::decode_xml_entities("&#38;#68; &#68;") == "&#68; D");
+    CHECK(engrave::base::text_ops::decode_xml_entities("&#119070; &#55296; &#1114112;") == "\U0001D11E &#55296; &#1114112;");
+    const auto zero = engrave::base::text_ops::decode_xml_entities("a&#0;b");
     CHECK(zero.view() == loia::StrView("a\0b", 3));
 }
 

@@ -34,7 +34,7 @@ import muse.mpe;
 import engrave.engraving.types;
 import :fwd;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class AuthoredChildRole : loia::u8 {
     NONE,
     STEM,
@@ -88,7 +88,7 @@ struct AuthoredOverrideCarrier {
     AuthoredChildKey child;
     ElementType type = ElementType::INVALID;
     EID legacy_eid = EID::invalid();
-    track_idx_t track = muse::nidx;
+    track_idx_t track = engrave::base::nidx;
 };
 
 struct AuthoredOverrideTable {
@@ -126,9 +126,9 @@ void apply_guitar_bend_hold_overrides(const GuitarBend &bend);
 void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, loia::u32 seg_idx, GuitarBendHoldSegmentData &seg);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 static_assert(tot_element_types <= 255, "ElementType must fit in the 8-bit DomId type tag");
 
@@ -368,28 +368,28 @@ private:
     loia::Span<const DomHandle<T>> handles_{};
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
 export namespace loia {
 template <>
-struct Hash<mu::engraving::DomId> {
+struct Hash<engrave::score::DomId> {
     using is_avalanching = void;
 
-    [[nodiscard]] inline u64 operator()(const mu::engraving::DomId &id) const noexcept {
+    [[nodiscard]] inline u64 operator()(const engrave::score::DomId &id) const noexcept {
         const u64 packed = (static_cast<u64>(id.gen_type) << 32) | static_cast<u64>(id.slot);
         return hash_u64(packed);
     }
 };
 
 template <typename T>
-struct Hash<mu::engraving::DomHandle<T>> {
+struct Hash<engrave::score::DomHandle<T>> {
     using is_avalanching = void;
 
-    [[nodiscard]] u64 operator()(const mu::engraving::DomHandle<T> &h) const noexcept { return Hash<mu::engraving::DomId>{}(h.id); }
+    [[nodiscard]] u64 operator()(const engrave::score::DomHandle<T> &h) const noexcept { return Hash<engrave::score::DomId>{}(h.id); }
 };
 } // namespace loia
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct ElementTypeTraits {
     bool is_engraving_item = true;
@@ -410,9 +410,9 @@ inline const ElementTypeTraits &element_type_traits(ElementType type) noexcept {
     return g_element_type_traits[static_cast<unsigned char>(type)];
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   Location
@@ -491,21 +491,25 @@ private:
     bool rel_ = false;
     bool is_time_tick_ = false;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 inline constexpr loia::usize voices = 4;
 
 inline constexpr track_idx_t staff2track(staff_idx_t staff_idx, voice_idx_t voice_idx = 0) {
-    return staff_idx != muse::nidx ? staff_idx * ::mu::engraving::voices + voice_idx : muse::nidx;
+    return staff_idx != engrave::base::nidx ? staff_idx * ::engrave::score::voices + voice_idx : engrave::base::nidx;
 }
 
-inline constexpr staff_idx_t track2staff(track_idx_t track) { return track != muse::nidx ? track / ::mu::engraving::voices : muse::nidx; }
+inline constexpr staff_idx_t track2staff(track_idx_t track) {
+    return track != engrave::base::nidx ? track / ::engrave::score::voices : engrave::base::nidx;
+}
 
-inline constexpr voice_idx_t track2voice(track_idx_t track) { return track != muse::nidx ? track % ::mu::engraving::voices : muse::nidx; }
+inline constexpr voice_idx_t track2voice(track_idx_t track) {
+    return track != engrave::base::nidx ? track % ::engrave::score::voices : engrave::base::nidx;
+}
 
 inline constexpr track_idx_t track_zero_voice(track_idx_t track) {
-    return track != muse::nidx ? (track / ::mu::engraving::voices) * ::mu::engraving::voices : muse::nidx;
+    return track != engrave::base::nidx ? (track / ::engrave::score::voices) * ::engrave::score::voices : engrave::base::nidx;
 }
 
 inline constexpr bool is_up_voice(voice_idx_t voice_idx) { return !(voice_idx & 1); }
@@ -521,14 +525,14 @@ inline constexpr double ppi = 72.0;  // typographical points per inch
 
 // INTERNAL DRAWING UNITS
 inline constexpr double dpi = 1200;
-inline constexpr double dpmm = ::mu::engraving::dpi / ::mu::engraving::inch;
+inline constexpr double dpmm = ::engrave::score::dpi / ::engrave::score::inch;
 
 inline constexpr int max_staves = 4;
 
 inline constexpr int invalid_string_index = -1; // no ordinal for a physical string (0 = topmost in instrument)
 inline constexpr int invalid_fret_index = -1;   // no ordinal for a fret
 
-inline constexpr muse::ID invalid_id = 0;
+inline constexpr engrave::base::ID invalid_id = 0;
 
 //---------------------------------------------------------
 //   TransposeDirection
@@ -617,15 +621,15 @@ struct MScore {
 
     static constexpr bool no_images = false;
 
-    static constexpr double vertical_page_gap = 0.35 * ::mu::engraving::dpmm;
-    static constexpr double horizontal_page_gap_even = 0.07 * ::mu::engraving::dpmm;
-    static constexpr double horizontal_page_gap_odd = 3.5 * ::mu::engraving::dpmm;
+    static constexpr double vertical_page_gap = 0.35 * ::engrave::score::dpmm;
+    static constexpr double horizontal_page_gap_even = 0.07 * ::engrave::score::dpmm;
+    static constexpr double horizontal_page_gap_odd = 3.5 * ::engrave::score::dpmm;
 
     static loia::StrView error_to_string(MsError err);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 template <typename Data>
 struct Notifier;
 
@@ -777,9 +781,9 @@ void swap(Listener<Data> &l1, Listener<Data> &l2) {
     l1.set_notifier(n2);
     l2.set_notifier(n1);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // Move-only pointer owning an object allocated with `new` (e.g. Factory / clone).
 // Uses `delete` rather than `loia::free_bytes` so allocator pairing stays exact,
@@ -858,9 +862,9 @@ template <typename T, typename... Args>
 [[nodiscard]] OwnedPtr<T> make_owned(Args &&...args) {
     return OwnedPtr<T>(new T(static_cast<Args &&>(args)...));
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct SmallLinkList {
     static constexpr loia::usize inline_capacity = 8;
@@ -973,9 +977,9 @@ private:
     loia::Vec<EngravingObject *> overflow_;
     loia::usize size_ = 0;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // The engine services a score uses. The engine context owns the only instance
 // and outlives every score built with it; scores keep a reference.
@@ -985,9 +989,9 @@ struct EngravingServices {
     EngravingFontsProvider *engraving_fonts = nullptr;
     rendering::score::ScoreRenderer *renderer = nullptr;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 void report_bad_cast(const char *from, const char *to, const char *file, int line);
 
 template <typename T>
@@ -1154,9 +1158,9 @@ To item_cast(From from, CastMode mode = CastMode::CHECK) noexcept {
         return casted;
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving::rtti {
+export namespace engrave::score::rtti {
 /* ===============================================
 This visitor to foreaching the list of given types
 How to use:
@@ -1220,9 +1224,9 @@ private:
         return found;
     }
 };
-} // namespace mu::engraving::rtti
+} // namespace engrave::score::rtti
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // Process-wide unique stamps: equal stamps imply equal content, even across
 // copies, rollbacks and different scores.
@@ -1259,9 +1263,9 @@ private:
     loia::Optional<loia::Box<Data>> data_;
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct EngravingConfiguration {
     bool read_external_images = false;
 
@@ -1291,9 +1295,9 @@ struct EngravingConfiguration {
 private:
     bool multi_voice_ = false;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum struct SourceCollection { SEGMENTS, MEASURES, STAVES };
 
@@ -1321,20 +1325,20 @@ bool source_attached(EngravingObject &item);
 bool source_object(const EngravingObject &item);
 void source_collection_cleared(EngravingObject &owner, SourceCollection collection);
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
 export namespace loia {
 template <>
-struct Hash<mu::engraving::SourceHandle> {
+struct Hash<engrave::score::SourceHandle> {
     using is_avalanching = void;
 
-    [[nodiscard]] inline u64 operator()(const mu::engraving::SourceHandle &h) const noexcept {
-        return hash_combine(hash_u64(h.document), Hash<mu::engraving::DomId>{}(h.id));
+    [[nodiscard]] inline u64 operator()(const engrave::score::SourceHandle &h) const noexcept {
+        return hash_combine(hash_u64(h.document), Hash<engrave::score::DomId>{}(h.id));
     }
 };
 } // namespace loia
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ ConnectorInfo
@@ -1412,9 +1416,9 @@ private:
     bool current_updated_ = false;
     const Score *score_ = nullptr;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct LinkGroup {
     loia::SmallVec<DomId, 2> members;
@@ -1456,4 +1460,4 @@ private:
     loia::u32 live_group_count_ = 0;
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score

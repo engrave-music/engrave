@@ -33,13 +33,13 @@ import engrave.mnx.model;
 import engrave.engraving.dom;
 import engrave.engraving.editing;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::mnxio {
+namespace engrave::io::mnx {
 namespace {
 struct LyricLineInterval {
-    engraving::Fraction start;
-    engraving::Fraction end;
+    engrave::score::Fraction start;
+    engrave::score::Fraction end;
 };
 
 // The lines of an event's lyrics in line id order, which is how they used to be read.
@@ -86,7 +86,7 @@ static bool tuplet_has_only_spaces_and_graces(const model::Tuplet &tuplet) {
     return true;
 }
 
-void MnxImporter::create_slur(const model::Slur &mnx_slur, engraving::ChordRest *start_cr) {
+void MnxImporter::create_slur(const model::Slur &mnx_slur, engrave::score::ChordRest *start_cr) {
     ChordRest *target_cr = mnx_event_id_to_cr(mnx_slur.target);
     if (!target_cr) {
         LOGW() << "slur target was event with eventId " << mnx_slur.target << " that was not mapped.";
@@ -185,7 +185,7 @@ void MnxImporter::build_lyric_line_verse_map() {
     }
 }
 
-void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordRest *cr) {
+void MnxImporter::create_lyrics(const model::Event &mnx_event, engrave::score::ChordRest *cr) {
     /// @todo import lyric line metadata (i.e., language code) somehow?
     if (!mnx_event.lyrics || !mnx_event.lyrics->lines) {
         return;
@@ -209,7 +209,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
             Lyrics *lyric = Factory::create_lyrics(cr);
             lyric->set_track(cr->track());
             lyric->set_verse(verse);
-            lyric->set_xml_text(muse::text_ops::from_utf8(line->text));
+            lyric->set_xml_text(engrave::base::text_ops::from_utf8(line->text));
             lyric->set_syllabic(to_muse_score_lyrics_syllabic(line->type_or_default()));
             /// @todo styled text when supported by MNX.
             /// @todo word extension span, if mnx ever provides it
@@ -232,15 +232,16 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
             }
         }
         lyric->set_verse(verse);
-        lyric->set_xml_text(muse::text_ops::from_utf8(line.text));
+        lyric->set_xml_text(engrave::base::text_ops::from_utf8(line.text));
         lyric->set_syllabic(to_muse_score_lyrics_syllabic(line.type_or_default()));
         /// @todo import word extension span, if mnx ever provides it
         cr->add(lyric);
     }
 }
 
-void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, const model::Sequence &sequence, engraving::Measure *measure,
-                                                    engraving::track_idx_t cur_track_idx, const model::Rational &start_tick) {
+void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, const model::Sequence &sequence,
+                                                    engrave::score::Measure *measure, engrave::score::track_idx_t cur_track_idx,
+                                                    const model::Rational &start_tick) {
     if (!event.lyrics || !event.lyrics->lines) {
         return;
     }
@@ -253,7 +254,7 @@ void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, c
     if (!score_->staff(target_staff_idx)) {
         target_staff_idx = base_staff_idx;
     }
-    const engraving::Fraction tick = measure->tick() + to_muse_score_fraction(start_tick);
+    const engrave::score::Fraction tick = measure->tick() + to_muse_score_fraction(start_tick);
     auto &line_usage = lyric_line_usage_[target_staff_idx];
     for (const auto &[line_id, line] : *event.lyrics->lines) {
         if (line.text.empty()) {
@@ -273,7 +274,7 @@ void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, c
     }
 }
 
-void MnxImporter::create_ties(const loia::Vec<model::Tie> &ties, engraving::Note *start_note) {
+void MnxImporter::create_ties(const loia::Vec<model::Tie> &ties, engrave::score::Note *start_note) {
     bool created_non_jump_tie = false;
     for (const model::Tie &mnx_tie : ties) {
         if (mnx_tie.target_type == model::TieTargetType::CROSS_JUMP) {
@@ -484,8 +485,8 @@ Tuplet *MnxImporter::create_tuplet(const model::Tuplet &mnx_tuplet, Measure *mea
 void MnxImporter::create_tremolo(const model::MultiNoteTremolo &mnx_tremolo, Measure *measure, track_idx_t cur_track_idx,
                                  const model::Rational &start_tick, const model::Rational &end_tick) {
     const model::Rational start_tick2 = start_tick + (end_tick - start_tick) / model::Rational(2);
-    engraving::Chord *c1 = measure->find_chord(measure->tick() + to_muse_score_fraction(start_tick), cur_track_idx);
-    engraving::Chord *c2 = measure->find_chord(measure->tick() + to_muse_score_fraction(start_tick2), cur_track_idx);
+    engrave::score::Chord *c1 = measure->find_chord(measure->tick() + to_muse_score_fraction(start_tick), cur_track_idx);
+    engrave::score::Chord *c2 = measure->find_chord(measure->tick() + to_muse_score_fraction(start_tick2), cur_track_idx);
     // Rests, or events of different lengths, cannot form a MuseScore two-chord tremolo.
     if (!c1 || !c2 || c1->ticks() != c2->ticks()) {
         LOGW() << "Unable to import tremolo at tick " << to_muse_score_fraction(start_tick).to_string() << " of measure "
@@ -537,7 +538,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
         return nullptr;
     }
     const model::EventEntry &entry = *indexed;
-    const engraving::Fraction event_tick = to_muse_score_fraction(start_tick);
+    const engrave::score::Fraction event_tick = to_muse_score_fraction(start_tick);
     const model::Sequence &sequence = root().parts[entry.part].measures[entry.measure].sequences[entry.sequence];
 
     ChordRest *cr = nullptr;
@@ -574,7 +575,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
         const auto &notes = event.notes;
         const auto &kit_notes = event.kit_notes;
         if ((notes && !notes->empty()) || (kit_notes && !kit_notes->empty())) {
-            engraving::Chord *chord = Factory::create_chord(segment);
+            engrave::score::Chord *chord = Factory::create_chord(segment);
             if (notes) {
                 for (const auto &mnx_note : *notes) {
                     create_note(mnx_note, entry, chord, base_staff, segment->tick(), cur_track_idx);
@@ -600,7 +601,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
                     if (drumset && drumset->is_valid(midi_pitch)) {
                         nval.head_group = drumset->note_head(midi_pitch);
                     }
-                    engraving::Note *note = Factory::create_note(chord);
+                    engrave::score::Note *note = Factory::create_note(chord);
                     note->set_track(cur_track_idx);
                     note->set_nval(nval);
                     chord->add(note);
@@ -778,15 +779,15 @@ void MnxImporter::import_grace_events(const model::Sequence &sequence, const mod
             return true;
         }
         const model::Grace &grace = *current_grace;
-        auto [left_neighbor, right_neighbor] = muse::value(grace_neighbors, &grace);
+        auto [left_neighbor, right_neighbor] = engrave::base::value(grace_neighbors, &grace);
         const bool use_right = right_neighbor && right_neighbor->is_chord();
         const bool use_left = !use_right && left_neighbor && left_neighbor->is_chord();
         if (use_right || use_left) {
             if (ChordRest *cr = import_event(event, cur_track_idx, measure, start_tick, actual_duration, {}, nullptr)) {
-                engraving::Chord *gc = to_chord(cr);
+                engrave::score::Chord *gc = to_chord(cr);
                 TDuration d = gc->duration_type();
                 if (use_right && grace.slash_or_default() && grace.content.size() == 1) {
-                    gc->set_note_type(engraving::NoteType::ACCIACCATURA);
+                    gc->set_note_type(engrave::score::NoteType::ACCIACCATURA);
                 } else {
                     gc->set_note_type(dura_type_to_grace_note_type(d.type(), use_left));
                     gc->set_show_stem_slash(grace.slash_or_default());
@@ -838,7 +839,7 @@ void MnxImporter::import_sequences(loia::usize part_index, loia::usize measure_i
         const staff_idx_t cur_staff_idx = *sequence_staff_idx;
         auto &staff_voice_map = staff_voice_maps[static_cast<loia::usize>(sequence_staff - 1)];
         const track_idx_t voice_id = staff_voice_map.size();
-        if (voice_id >= ::mu::engraving::voices) {
+        if (voice_id >= ::engrave::score::voices) {
             LOGW() << "Part " << part_index << " measure " << measure_index << " contains too many voices for staff " << sequence_staff
                    << ". Sequence " << sequence_index << " is skipped.";
             continue;
@@ -954,11 +955,11 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
     const bool is_accent = mnx_dynamic.type == model::DynamicGroupType::ACCENT;
     const loia::Optional<model::DynamicValue> residual_value = is_accent ? mnx_dynamic.residual_value : loia::nullopt;
 
-    loia::String dynamic_text = mnx_dynamic.prefix ? muse::text_ops::from_utf8(*mnx_dynamic.prefix) : loia::String();
+    loia::String dynamic_text = mnx_dynamic.prefix ? engrave::base::text_ops::from_utf8(*mnx_dynamic.prefix) : loia::String();
     auto append_glyph = [&](loia::StrView glyph_name) {
         if (!glyph_name.empty()) {
             dynamic_text.append("<sym>");
-            dynamic_text.append(muse::text_ops::from_utf8(glyph_name).view());
+            dynamic_text.append(engrave::base::text_ops::from_utf8(glyph_name).view());
             dynamic_text.append("</sym>");
         }
     };
@@ -1001,7 +1002,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
         if (!dynamic_text.empty()) {
             dynamic_text += " ";
         }
-        dynamic_text += muse::text_ops::from_utf8(*mnx_dynamic.suffix);
+        dynamic_text += engrave::base::text_ops::from_utf8(*mnx_dynamic.suffix);
     }
 
     dyn->set_dynamic_type(dynamic_text);
@@ -1046,7 +1047,7 @@ void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment
     track_idx_t end_track_idx = cur_track_idx;
     if (const auto staff_end = mnx_hairpin.staff_end) {
         if (const auto end_staff_idx = bindings_.staff(part_index, *staff_end)) {
-            end_track_idx = staff2track(*end_staff_idx, cur_track_idx % ::mu::engraving::voices);
+            end_track_idx = staff2track(*end_staff_idx, cur_track_idx % ::engrave::score::voices);
         } else {
             LOGW() << "hairpin ends on staff " << *staff_end << ", which part " << part_index << " does not have.";
         }
@@ -1162,7 +1163,7 @@ void MnxImporter::create_ottavas(loia::usize part_index, const model::PartMeasur
         if (!ends_on_barline) {
             // ottavas in MNX include any event that starts on the endTick
             ChordRest *end_cr = nullptr;
-            for (track_idx_t voice_idx = 0; voice_idx < ::mu::engraving::voices; voice_idx++) {
+            for (track_idx_t voice_idx = 0; voice_idx < ::engrave::score::voices; voice_idx++) {
                 ChordRest *cr = score_->find_cr(end_tick, cur_track_idx + voice_idx);
                 if (!cr) {
                     continue;
@@ -1523,4 +1524,4 @@ void MnxImporter::import_part_measures() {
         }
     }
 }
-} // namespace mu::iex::mnxio
+} // namespace engrave::io::mnx

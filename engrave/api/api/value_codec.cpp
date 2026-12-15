@@ -4,7 +4,7 @@ import loia;
 import muse.global;
 import engrave.engraving.types;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 namespace engrave::api {
 namespace {
@@ -78,7 +78,7 @@ Result<PropertyValue> enum_value(loia::StrView token, T fallback) {
 // Align and OrnamentInterval take their token as a StrView.
 template <typename T>
 Result<PropertyValue> enum_value_text(loia::StrView token, T fallback) {
-    const T parsed = TConv::from_xml(muse::text_ops::from_utf8(token), fallback);
+    const T parsed = TConv::from_xml(engrave::base::text_ops::from_utf8(token), fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
         return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("unknown token '{}'", token)});
     }
@@ -630,11 +630,11 @@ Value to_value(PType type, const PropertyValue &value) {
             return Size{scale.width(), scale.height()};
         }
         case PType::COLOR: {
-            const mu::engraving::Color color = value.value<mu::engraving::Color>();
+            const engrave::score::Color color = value.value<engrave::score::Color>();
             return Color{loia::u8(color.red()), loia::u8(color.green()), loia::u8(color.blue()), loia::u8(color.alpha())};
         }
         case PType::FRACTION: {
-            const mu::engraving::Fraction fraction = value.value<mu::engraving::Fraction>();
+            const engrave::score::Fraction fraction = value.value<engrave::score::Fraction>();
             return engrave::Fraction{fraction.numerator(), fraction.denominator()};
         }
         case PType::ALIGN_H: return Enum{token_of(TConv::to_xml(value.value<AlignH>()))};
@@ -751,7 +751,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             return fail(ValueKind::REAL);
         case PType::STRING:
             if (const auto *v = loia::get_if<loia::String>(&value)) {
-                return PropertyValue(muse::text_ops::from_utf8(*v));
+                return PropertyValue(engrave::base::text_ops::from_utf8(*v));
             }
             return fail(ValueKind::STRING);
         case PType::POINT:
@@ -767,12 +767,12 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *v = loia::get_if<Size>(&value)) return PropertyValue(ScaleF(v->w, v->h));
             return fail(ValueKind::SIZE);
         case PType::COLOR:
-            if (const auto *v = loia::get_if<engrave::Color>(&value)) return PropertyValue(mu::engraving::Color(v->r, v->g, v->b, v->a));
+            if (const auto *v = loia::get_if<engrave::Color>(&value)) return PropertyValue(engrave::score::Color(v->r, v->g, v->b, v->a));
             return fail(ValueKind::COLOR);
         case PType::FRACTION:
             if (const auto *v = loia::get_if<engrave::Fraction>(&value)) {
                 if (!fits_int(v->num) || !fits_int(v->den)) return out_of_range("a fraction term");
-                return PropertyValue(mu::engraving::Fraction(int(v->num), int(v->den)));
+                return PropertyValue(engrave::score::Fraction(int(v->num), int(v->den)));
             }
             return fail(ValueKind::FRACTION);
         case PType::ALIGN_H:
@@ -957,7 +957,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_INTERVAL:
             if (const auto *token = loia::get_if<Enum>(&value))
-                return enum_value_text<OrnamentInterval>(token->token, ::mu::engraving::default_ornament_interval);
+                return enum_value_text<OrnamentInterval>(token->token, ::engrave::score::default_ornament_interval);
             return fail(ValueKind::ENUM);
         case PType::ALIGN:
             if (const auto *token = loia::get_if<Enum>(&value)) return enum_value_text<Align>(token->token, Align());

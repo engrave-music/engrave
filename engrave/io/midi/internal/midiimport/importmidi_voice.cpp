@@ -33,9 +33,9 @@ import :passes;
 import loia;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::midi { namespace MidiVoice {
+namespace engrave::io::midi { namespace MidiVoice {
 // no more than VOICES
 
 loia::usize to_int_voice_count(MidiOperations::VoiceCount value) {
@@ -45,7 +45,7 @@ loia::usize to_int_voice_count(MidiOperations::VoiceCount value) {
         case MidiOperations::VoiceCount::V_3: return 3;
         case MidiOperations::VoiceCount::V_4: return 4;
     }
-    return ::mu::engraving::voices;
+    return ::engrave::score::voices;
 }
 
 int voice_limit() {
@@ -53,7 +53,7 @@ int voice_limit() {
     const int current_track = midi_import_operations.current_track();
     const loia::usize allowed_voice_count = to_int_voice_count(opers.max_voice_count.value(current_track));
 
-    LOIA_DEBUG_ASSERT(allowed_voice_count <= ::mu::engraving::voices);
+    LOIA_DEBUG_ASSERT(allowed_voice_count <= ::engrave::score::voices);
 
     return static_cast<int>(allowed_voice_count);
 }
@@ -380,7 +380,7 @@ int find_prev_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTime
             return loia::abs(MChord::chord_average_pitch(chords.event(it).notes) - average_pitch);
         }
     }
-    return ::mu::iex::midi::MidiVoice::max_pitch_dist;
+    return ::engrave::io::midi::MidiVoice::max_pitch_dist;
 }
 
 int find_next_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTimeline<MidiChord> &chords, int voice) {
@@ -389,7 +389,7 @@ int find_next_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTime
             return loia::abs(MChord::chord_average_pitch(entry.event.notes) - average_pitch);
         }
     }
-    return ::mu::iex::midi::MidiVoice::max_pitch_dist;
+    return ::engrave::io::midi::MidiVoice::max_pitch_dist;
 }
 
 int find_min_pitch_dist(int average_pitch, const int voice, MidiEventId chord_id, const MidiTimeline<MidiChord> &chords) {
@@ -397,7 +397,7 @@ int find_min_pitch_dist(int average_pitch, const int voice, MidiEventId chord_id
     const int prev_pitch_dist = find_prev_pitch_dist(chord_id, average_pitch, chords, voice);
     const int next_pitch_dist = find_next_pitch_dist(chord_id, average_pitch, chords, voice);
 
-    int pitch_dist = ::mu::iex::midi::MidiVoice::max_pitch_dist;
+    int pitch_dist = ::engrave::io::midi::MidiVoice::max_pitch_dist;
 
     if (prev_pitch_dist < next_pitch_dist && prev_pitch_dist <= octave) {
         pitch_dist = prev_pitch_dist;
@@ -913,4 +913,4 @@ bool separate_voices(loia::BTreeMultiMap<int, MTrack> &tracks, const TimeSigMap 
 
     return changed;
 }
-}} // namespace mu::iex::midi::MidiVoice
+}} // namespace engrave::io::midi::MidiVoice

@@ -36,10 +36,9 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static loia::Vec<FiguredBassFont> g_fb_fonts;
 
 const loia::Vec<FiguredBassFont> &FiguredBass::fb_fonts() { return g_fb_fonts; }
@@ -58,7 +57,7 @@ const char FiguredBassItem::norm_parenth_to_char[int(FiguredBassItem::Parenthesi
 
 FiguredBassItem::FiguredBassItem(FiguredBass *parent, int l) : EngravingItem(ElementType::FIGURED_BASS_ITEM, parent), ord_(l) {
     prefix_ = suffix_ = Modifier::NONE;
-    digit_ = ::mu::engraving::fbi_digit_none;
+    digit_ = ::engrave::score::fbi_digit_none;
     parenth_[0] = parenth_[1] = parenth_[2] = parenth_[3] = parenth_[4] = Parenthesis::NONE;
     cont_line_ = ContLine::NONE;
 }
@@ -104,15 +103,15 @@ bool FiguredBassItem::parse(loia::String &str) {
     parse_parenthesis(str, 3);
     // check for a possible cont. line symbol(s)
     cont_line_ = ContLine::NONE; // contLine
-    if (!str.empty() &&
-        (muse::text_ops::first_codepoint(str) == U'-' || muse::text_ops::first_codepoint(str) == U'_')) { // 1 symbol: simple continuation
+    if (!str.empty() && (engrave::base::text_ops::first_codepoint(str) == U'-' ||
+                         engrave::base::text_ops::first_codepoint(str) == U'_')) { // 1 symbol: simple continuation
         cont_line_ = ContLine::SIMPLE;
-        muse::text_ops::remove_range(str, 0, 1);
+        engrave::base::text_ops::remove_range(str, 0, 1);
     }
-    while (!str.empty() && (muse::text_ops::first_codepoint(str) == U'-' ||
-                            muse::text_ops::first_codepoint(str) == U'_')) { // more than 1 symbol: extended continuation
+    while (!str.empty() && (engrave::base::text_ops::first_codepoint(str) == U'-' ||
+                            engrave::base::text_ops::first_codepoint(str) == U'_')) { // more than 1 symbol: extended continuation
         cont_line_ = ContLine::EXTENDED;
-        muse::text_ops::remove_range(str, 0, 1);
+        engrave::base::text_ops::remove_range(str, 0, 1);
     }
     parse_parenthesis(str, 4);
 
@@ -121,7 +120,7 @@ bool FiguredBassItem::parse(loia::String &str) {
         parenth_[1] = parenth_[0];
         parenth_[0] = Parenthesis::NONE;
     }
-    if (digit_ == ::mu::engraving::fbi_digit_none && parenth_[2] == Parenthesis::NONE) {
+    if (digit_ == ::engrave::score::fbi_digit_none && parenth_[2] == Parenthesis::NONE) {
         parenth_[2] = parenth_[1];
         parenth_[1] = Parenthesis::NONE;
     }
@@ -143,10 +142,10 @@ bool FiguredBassItem::parse(loia::String &str) {
     // prefix, digit, suffix and cont.line cannot be ALL empty
     // suffix cannot combine with empty digit
     if ((prefix_ != Modifier::NONE && suffix_ != Modifier::NONE) ||
-        (prefix_ == Modifier::NONE && digit_ == ::mu::engraving::fbi_digit_none && suffix_ == Modifier::NONE &&
+        (prefix_ == Modifier::NONE && digit_ == ::engrave::score::fbi_digit_none && suffix_ == Modifier::NONE &&
          cont_line_ == ContLine::NONE) ||
         ((suffix_ == Modifier::CROSS || suffix_ == Modifier::BACKSLASH || suffix_ == Modifier::SLASH) &&
-         digit_ == ::mu::engraving::fbi_digit_none)) {
+         digit_ == ::engrave::score::fbi_digit_none)) {
         return false;
     }
     return true;
@@ -164,12 +163,12 @@ int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
     Modifier *dest = b_prefix ? &prefix_ : &suffix_;
     bool done = false;
     loia::usize size = str.size();
-    str = loia::String(muse::text_ops::trim_unicode(str));
+    str = loia::String(engrave::base::text_ops::trim_unicode(str));
 
     *dest = Modifier::NONE;
 
     while (!str.empty()) {
-        switch (muse::text_ops::first_codepoint(str)) {
+        switch (engrave::base::text_ops::first_codepoint(str)) {
             case 'b':
                 if (*dest != Modifier::NONE) {
                     if (*dest == Modifier::FLAT) { // FLAT may double a previous FLAT
@@ -225,7 +224,7 @@ int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
         if (done) {
             break;
         }
-        muse::text_ops::remove_range(str, 0, 1); // 'eat' the char and continue
+        engrave::base::text_ops::remove_range(str, 0, 1); // 'eat' the char and continue
     }
 
     return static_cast<int>(size - str.size()); // return how many chars we had read into prefix/suffix
@@ -241,19 +240,19 @@ int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
 
 int FiguredBassItem::parse_digit(loia::String &str) {
     loia::usize size = str.size();
-    str = loia::String(muse::text_ops::trim_unicode(str));
+    str = loia::String(engrave::base::text_ops::trim_unicode(str));
 
-    digit_ = ::mu::engraving::fbi_digit_none;
+    digit_ = ::engrave::score::fbi_digit_none;
 
     while (!str.empty()) {
-        const char32_t ch = muse::text_ops::first_codepoint(str);
+        const char32_t ch = engrave::base::text_ops::first_codepoint(str);
         // any digit acceptable
         if (ch >= U'0' && ch <= U'9') {
-            if (digit_ == ::mu::engraving::fbi_digit_none) {
+            if (digit_ == ::engrave::score::fbi_digit_none) {
                 digit_ = 0;
             }
             digit_ = digit_ * 10 + static_cast<int>(ch - U'0');
-            muse::text_ops::remove_range(str, 0, 1);
+            engrave::base::text_ops::remove_range(str, 0, 1);
         }
         // anything else: no longer in digit part
         else {
@@ -276,7 +275,7 @@ int FiguredBassItem::parse_parenthesis(loia::String &str, int parenth_idx) {
         return 0;
     }
 
-    char32_t c = muse::text_ops::first_codepoint(str);
+    char32_t c = engrave::base::text_ops::first_codepoint(str);
     Parenthesis code = Parenthesis::NONE;
     switch (c) {
         case '(': code = Parenthesis::ROUNDOPEN; break;
@@ -287,7 +286,7 @@ int FiguredBassItem::parse_parenthesis(loia::String &str, int parenth_idx) {
     }
     parenth_[parenth_idx] = code;
     if (code != Parenthesis::NONE) {
-        muse::text_ops::remove_range(str, 0, 1);
+        engrave::base::text_ops::remove_range(str, 0, 1);
         return 1;
     }
     return 0;
@@ -301,7 +300,7 @@ int FiguredBassItem::parse_parenthesis(loia::String &str, int parenth_idx) {
 loia::String FiguredBassItem::normalized_text() const {
     loia::String str;
     if (parenth_[0] != Parenthesis::NONE) {
-        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[0])]);
+        str.push_back(::engrave::score::FiguredBassItem::norm_parenth_to_char[int(parenth_[0])]);
     }
 
     if (prefix_ != Modifier::NONE) {
@@ -317,16 +316,16 @@ loia::String FiguredBassItem::normalized_text() const {
     }
 
     if (parenth_[1] != Parenthesis::NONE) {
-        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[1])]);
+        str.push_back(::engrave::score::FiguredBassItem::norm_parenth_to_char[int(parenth_[1])]);
     }
 
     // digit
-    if (digit_ != ::mu::engraving::fbi_digit_none) {
-        str.append(muse::text_ops::number(digit_));
+    if (digit_ != ::engrave::score::fbi_digit_none) {
+        str.append(engrave::base::text_ops::number(digit_));
     }
 
     if (parenth_[2] != Parenthesis::NONE) {
-        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[2])]);
+        str.push_back(::engrave::score::FiguredBassItem::norm_parenth_to_char[int(parenth_[2])]);
     }
 
     // suffix
@@ -345,7 +344,7 @@ loia::String FiguredBassItem::normalized_text() const {
     }
 
     if (parenth_[3] != Parenthesis::NONE) {
-        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[3])]);
+        str.push_back(::engrave::score::FiguredBassItem::norm_parenth_to_char[int(parenth_[3])]);
     }
     if (cont_line_ > ContLine::NONE) {
         str.push_back('_');
@@ -354,7 +353,7 @@ loia::String FiguredBassItem::normalized_text() const {
         }
     }
     if (parenth_[4] != Parenthesis::NONE) {
-        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[4])]);
+        str.push_back(::engrave::score::FiguredBassItem::norm_parenth_to_char[int(parenth_[4])]);
     }
 
     return str;
@@ -439,7 +438,7 @@ PropertyValue FiguredBassItem::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::FBPREFIX:
         case Pid::FBSUFFIX: return int(Modifier::NONE);
-        case Pid::FBDIGIT: return ::mu::engraving::fbi_digit_none;
+        case Pid::FBDIGIT: return ::engrave::score::fbi_digit_none;
         case Pid::FBCONTINUATIONLINE: return static_cast<int>(ContLine::NONE);
         default: return EngravingItem::property_default_impl(id);
     }
@@ -454,7 +453,7 @@ bool FiguredBassItem::starts_with_parenthesis() const {
     if (prefix_ != Modifier::NONE) {
         return parenth_[0] != Parenthesis::NONE;
     }
-    if (digit_ != ::mu::engraving::fbi_digit_none) {
+    if (digit_ != ::engrave::score::fbi_digit_none) {
         return parenth_[1] != Parenthesis::NONE;
     }
     if (suffix_ != Modifier::NONE) {
@@ -466,7 +465,7 @@ bool FiguredBassItem::starts_with_parenthesis() const {
 //   F I G U R E D   B A S S
 
 FiguredBass::FiguredBass(DummyParentOr<Segment> parent) : TextBase(ElementType::FIGURED_BASS, parent, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::figured_bass_style);
+    init_element_style(&::engrave::score::figured_bass_style);
     // figured bass inherits from TextBase for layout purposes
     // but there is no specific text style to use as a basis for styled properties
     // (this is true for historical reasons due to the special layout of figured bass)
@@ -474,7 +473,7 @@ FiguredBass::FiguredBass(DummyParentOr<Segment> parent) : TextBase(ElementType::
     for (const auto &p : *text_style(text_style_type())) {
         set_property_flags(p.pid, PropertyFlags::NOSTYLE);
     }
-    for (const StyledProperty &p : ::mu::engraving::figured_bass_text_style) {
+    for (const StyledProperty &p : ::engrave::score::figured_bass_text_style) {
         set_property_flags(p.pid, PropertyFlags::STYLED);
         set_property(p.pid, style_value(p.pid, p.sid));
     }
@@ -512,7 +511,7 @@ FiguredBass::~FiguredBass() { delete_owned_items(); }
 Sid FiguredBass::get_property_style_impl(Pid id) const {
     // do not use TextBase::getPropertyStyle
     // as most text style properties do not apply
-    for (const StyledProperty &p : ::mu::engraving::figured_bass_text_style) {
+    for (const StyledProperty &p : ::engrave::score::figured_bass_text_style) {
         if (p.pid == id) {
             return p.sid;
         }
@@ -531,7 +530,7 @@ void FiguredBass::regenerate_text() {
     }
 
     // split text into lines and create an item for each line
-    loia::Vec<loia::String> list = muse::text_ops::split_strings(txt, '\n', true);
+    loia::Vec<loia::String> list = engrave::base::text_ops::split_strings(txt, '\n', true);
     clear_items();
     loia::String normalized_text;
     int idx = 0;
@@ -614,7 +613,7 @@ double FiguredBass::additional_cont_line_x(double page_pos_y) const {
     for (FiguredBassItem *fbi : items()) {
         // if item has cont.line but nothing before it
         // and item Y coord near enough to pagePosY
-        if (fbi->cont_line() != FiguredBassItem::ContLine::NONE && fbi->digit() == ::mu::engraving::fbi_digit_none &&
+        if (fbi->cont_line() != FiguredBassItem::ContLine::NONE && fbi->digit() == ::engrave::score::fbi_digit_none &&
             fbi->prefix() == FiguredBassItem::Modifier::NONE && fbi->suffix() == FiguredBassItem::Modifier::NONE &&
             fbi->parenth4() == FiguredBassItem::Parenthesis::NONE && loia::abs(pg_pos.y() + fbi->ldata()->pos().y() - page_pos_y) < 0.05) {
             return pg_pos.x() + fbi->ldata()->pos().x();
@@ -705,14 +704,14 @@ void FiguredBass::add_item_to_linked(FiguredBassItem *item) {
 //    FiguredBass elements are created and looked for only in the first track of the staff.
 
 FiguredBass *FiguredBass::add_figured_bass_to_segment(Segment *seg, track_idx_t track, const Fraction &ext_ticks, bool *p_new) {
-    Fraction end_tick;                                   // where this FB is initially assumed to end
-    staff_idx_t staff = track / ::mu::engraving::voices; // convert track to staff
-    track = staff * ::mu::engraving::voices;             // first track for this staff
+    Fraction end_tick;                                    // where this FB is initially assumed to end
+    staff_idx_t staff = track / ::engrave::score::voices; // convert track to staff
+    track = staff * ::engrave::score::voices;             // first track for this staff
 
     // scan segment annotations for an existing FB element in the same staff
     FiguredBass *fb = 0;
     for (EngravingItem *e : seg->annotations()) {
-        if (e->is_figured_bass() && (e->track() / ::mu::engraving::voices) == staff) {
+        if (e->is_figured_bass() && (e->track() / ::engrave::score::voices) == staff) {
             // an FB already exists in segment: re-use it
             fb = to_figured_bass(e);
             *p_new = false;
@@ -727,7 +726,7 @@ FiguredBass *FiguredBass::add_figured_bass_to_segment(Segment *seg, track_idx_t 
         // locate next SegChordRest in the same staff to estimate presumed duration of element
         end_tick = Fraction::max();
         Segment *next_segm;
-        for (voice_idx_t i_voice = 0; i_voice < ::mu::engraving::voices; i_voice++) {
+        for (voice_idx_t i_voice = 0; i_voice < ::engrave::score::voices; i_voice++) {
             next_segm = seg->next_cr(track + i_voice);
             if (next_segm && next_segm->tick() < end_tick) {
                 end_tick = next_segm->tick();
@@ -740,8 +739,8 @@ FiguredBass *FiguredBass::add_figured_bass_to_segment(Segment *seg, track_idx_t 
         fb->set_ticks(end_tick - seg->tick());
 
         // set onNote status
-        fb->set_on_note(false);                                                 // assume not onNote
-        for (track_idx_t i = track; i < track + ::mu::engraving::voices; i++) { // if segment has chord in staff, set onNote
+        fb->set_on_note(false);                                                  // assume not onNote
+        for (track_idx_t i = track; i < track + ::engrave::score::voices; i++) { // if segment has chord in staff, set onNote
             if (seg->element(i) && seg->element(i)->is_chord()) {
                 fb->set_on_note(true);
                 break;
@@ -790,29 +789,29 @@ bool FiguredBassFont::read(XmlReader &e) {
         } else if (tag == "defaultLineHeight") {
             def_line_height = e.read_double();
         } else if (tag == "parenthesisRoundOpen") {
-            display_parenthesis[1] = muse::text_ops::first_codepoint(e.read_text());
+            display_parenthesis[1] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "parenthesisRoundClosed") {
-            display_parenthesis[2] = muse::text_ops::first_codepoint(e.read_text());
+            display_parenthesis[2] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "parenthesisSquareOpen") {
-            display_parenthesis[3] = muse::text_ops::first_codepoint(e.read_text());
+            display_parenthesis[3] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "parenthesisSquareClosed") {
-            display_parenthesis[4] = muse::text_ops::first_codepoint(e.read_text());
+            display_parenthesis[4] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "doubleflat") {
-            display_accidental[int(FiguredBassItem::Modifier::DOUBLEFLAT)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::DOUBLEFLAT)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "flat") {
-            display_accidental[int(FiguredBassItem::Modifier::FLAT)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::FLAT)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "natural") {
-            display_accidental[int(FiguredBassItem::Modifier::NATURAL)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::NATURAL)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "sharp") {
-            display_accidental[int(FiguredBassItem::Modifier::SHARP)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::SHARP)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "doublesharp") {
-            display_accidental[int(FiguredBassItem::Modifier::DOUBLESHARP)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::DOUBLESHARP)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "cross") {
-            display_accidental[int(FiguredBassItem::Modifier::CROSS)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::CROSS)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "backslash") {
-            display_accidental[int(FiguredBassItem::Modifier::BACKSLASH)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::BACKSLASH)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "slash") {
-            display_accidental[int(FiguredBassItem::Modifier::SLASH)] = muse::text_ops::first_codepoint(e.read_text());
+            display_accidental[int(FiguredBassItem::Modifier::SLASH)] = engrave::base::text_ops::first_codepoint(e.read_text());
         } else if (tag == "digit") {
             int digit = e.int_attribute("value");
             if (digit < 0 || digit > 9) {
@@ -822,28 +821,28 @@ bool FiguredBassFont::read(XmlReader &e) {
                 const loia::StrView t(e.name());
                 if (t == "simple") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "crossed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::CROSSED)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "backslashed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::BACKSLASHED)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "slashed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SLASHED)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "simpleHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "crossedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::CROSSED)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "backslashedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::BACKSLASHED)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else if (t == "slashedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::SLASHED)] =
-                        muse::text_ops::first_codepoint(e.read_text());
+                        engrave::base::text_ops::first_codepoint(e.read_text());
                 } else {
                     e.unknown();
                     return false;
@@ -873,7 +872,7 @@ bool FiguredBass::read_config_file(const loia::String &file_name) {
         path = file_name;
     }
 
-    auto data = muse::io::file_system()->read_file(path);
+    auto data = engrave::base::io::file_system()->read_file(path);
     if (!data) {
         LOGE() << "Cannot open figured bass description: " << path << ": " << data.error().message;
         return false;
@@ -950,4 +949,4 @@ bool FiguredBass::parentheses_mode() const {
     }
     return false;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

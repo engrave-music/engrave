@@ -31,9 +31,7 @@ import :infra_harmony;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   NoteEventList
 //---------------------------------------------------------
@@ -45,4 +43,4 @@ NoteEventList::NoteEventList() : loia::Vec<NoteEvent>() {}
 //---------------------------------------------------------
 
 bool NoteEvent::operator==(const NoteEvent &e) const noexcept { return (e.pitch_ == pitch_) && (e.ontime_ == ontime_) && (e.len_ == len_); }
-} // namespace mu::engraving
+} // namespace engrave::score

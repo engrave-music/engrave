@@ -31,9 +31,7 @@ import engrave.engraving.rw;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   write
 //---------------------------------------------------------
@@ -64,7 +62,7 @@ void SynthesizerState::read(XmlReader &e) {
     loia::Vec<SynthesizerGroup> temp_groups;
     while (e.read_next_start_element()) {
         SynthesizerGroup group;
-        group.set_name(muse::text_ops::from_ascii(e.name()));
+        group.set_name(engrave::base::text_ops::from_ascii(e.name()));
 
         while (e.read_next_start_element()) {
             if (e.name() == "val") {
@@ -127,14 +125,14 @@ int SynthesizerState::cc_to_use() const {
 
     for (const IdValue &id_val : g) {
         if (id_val.id == 4) {
-            method = muse::text_ops::to_int(id_val.data);
+            method = engrave::base::text_ops::to_int(id_val.data);
         } else if (id_val.id == 5) {
-            switch (muse::text_ops::to_int(id_val.data)) {
+            switch (engrave::base::text_ops::to_int(id_val.data)) {
                 case 0: cc = 1; break;
                 case 1: cc = 2; break;
                 case 2: cc = 4; break;
                 case 3: cc = 11; break;
-                default: LOGW("Unrecognised CCToUse index from synthesizer: %d", muse::text_ops::to_int(id_val.data));
+                default: LOGW("Unrecognised CCToUse index from synthesizer: %d", engrave::base::text_ops::to_int(id_val.data));
             }
         }
     }
@@ -157,11 +155,11 @@ int SynthesizerState::method() const {
 
     for (const IdValue &id_val : g) {
         if (id_val.id == 4) {
-            method = muse::text_ops::to_int(id_val.data);
+            method = engrave::base::text_ops::to_int(id_val.data);
             break;
         }
     }
 
     return method;
 }
-} // namespace mu::engraving
+} // namespace engrave::score

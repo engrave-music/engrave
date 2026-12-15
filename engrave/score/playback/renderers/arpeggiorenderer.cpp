@@ -33,9 +33,9 @@ import :renderers;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
-using namespace muse;
-using namespace muse::mpe;
+using namespace engrave::score;
+using namespace engrave::base;
+using namespace engrave::base::mpe;
 
 static bool is_direction_up(const mpe::ArticulationType type) {
     switch (type) {
@@ -48,7 +48,7 @@ static bool is_direction_up(const mpe::ArticulationType type) {
     }
 }
 
-static muse::mpe::usecs_t timestamp_offset_step(const RenderingContext &ctx, int step_count) {
+static engrave::base::mpe::usecs_t timestamp_offset_step(const RenderingContext &ctx, int step_count) {
     constexpr int max_timestamp_offset_step = 60000;
     const int offset_step = ctx.nominal_duration / step_count;
 
@@ -81,7 +81,7 @@ void ArpeggioRenderer::do_render(const EngravingItem *item, const mpe::Articulat
     IF_ASSERT_FAILED(arpeggio) { return; }
 
     const int steps_count = static_cast<int>(chord->notes().size());
-    const muse::mpe::usecs_t offset_step = timestamp_offset_step(ctx, steps_count);
+    const engrave::base::mpe::usecs_t offset_step = timestamp_offset_step(ctx, steps_count);
     const double stretch = arpeggio->stretch();
 
     auto render_event = [&](const Note *note, const int step_number) {

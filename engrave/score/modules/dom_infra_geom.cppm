@@ -32,7 +32,7 @@ import engrave.engraving.types;
 import :fwd;
 import :infra_id;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct CloneDispatch {
     static EngravingItem *clone(const EngravingItem &item);
@@ -40,9 +40,9 @@ struct CloneDispatch {
 private:
     struct Impl;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct DestroyDispatch {
     static void destroy(EngravingObject *o) noexcept;
@@ -50,9 +50,9 @@ struct DestroyDispatch {
 private:
     struct Impl;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   ElementMap
@@ -65,9 +65,9 @@ public:
     EngravingItem *find_new(EngravingItem *o) const;
     void add(EngravingItem *o, EngravingItem *n);
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 template <typename Value, typename Scalar = int>
 struct FlatInterval {
@@ -296,9 +296,9 @@ private:
     loia::u64 max_trim_ = 0;
 };
 
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct GeometryDispatch {
     static double mag(const EngravingItem &item);
@@ -319,9 +319,9 @@ struct GeometryDispatch {
 private:
     struct Impl;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct MutationDispatch {
     static void reset(EngravingObject &obj);
@@ -338,9 +338,9 @@ struct MutationDispatch {
 private:
     struct Impl;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct PropertyDispatch {
     static EngravingObject *property_delegate(const EngravingObject &obj, Pid id);
@@ -352,9 +352,9 @@ struct PropertyDispatch {
 private:
     struct Impl;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 struct TreeDispatch {
     static void scan_elements(EngravingObject &obj, loia::FnRef<void(EngravingItem *)> func);
@@ -370,9 +370,9 @@ struct TreeDispatch {
 private:
     struct Impl;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   Tuplet2
@@ -399,9 +399,9 @@ struct TupletMap {
 private:
     loia::Vec<Tuplet2> map_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //! NOTE Enum for detect layoutdata bad access errors
 enum class LdAccess : unsigned char {
     CHECK = 0,       // should be correct; assert if still not
@@ -502,9 +502,9 @@ private:
 
 template <typename T>
 using ld_field = LdField<T>;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   ShapeElement
@@ -646,8 +646,8 @@ struct Shape {
     Shape adjusted(double xp1, double yp1, double xp2, double yp2) const;
     Shape &pad(double p);
     Shape padded(double p) const;
-    Shape &transform(const muse::draw::Transform &t);
-    Shape transformed(const muse::draw::Transform &t);
+    Shape &transform(const engrave::base::draw::Transform &t);
+    Shape transformed(const engrave::base::draw::Transform &t);
 
     RectF bbox() const;
     double min_vertical_distance(const Shape &, double min_horizontal_clearance = 0.0) const;
@@ -692,9 +692,9 @@ inline bool intersects(double a, double b, double c, double d, double min_cleara
     }
     return (b + min_clearance > c) && (a < d + min_clearance);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   TieMap
@@ -708,9 +708,9 @@ public:
 
     inline void add(Tie *input_o, Tie *n) { ElementMap::add((EngravingItem *) input_o, (EngravingItem *) n); }
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   SpannerMap
@@ -889,9 +889,9 @@ private:
     mutable IdIntervalList id_results_;
     mutable IntervalList results_;
 };
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   SkylineLine
@@ -993,4 +993,4 @@ public:
 
     inline const SkylineLine &south() const { return south_value; }
 };
-} // namespace mu::engraving
+} // namespace engrave::score

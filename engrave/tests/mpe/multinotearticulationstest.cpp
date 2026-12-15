@@ -8,8 +8,8 @@ import loia.test;
 import muse.mpe;
 import muse.mpe.test_utils;
 
-using namespace muse::mpe;
-using namespace muse::mpe::tests;
+using namespace engrave::base::mpe;
+using namespace engrave::base::mpe::tests;
 
 namespace {
 struct NoteSeed {

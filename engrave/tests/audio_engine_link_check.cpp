@@ -8,20 +8,20 @@ import loia;
 import muse.audio;
 
 int main() {
-    muse::audio::engine::AudioResources resources;
-    muse::audio::engine::AudioServices setup;
+    engrave::base::audio::engine::AudioResources resources;
+    engrave::base::audio::engine::AudioServices setup;
 
-    muse::audio::OutputSpec spec;
+    engrave::base::audio::OutputSpec spec;
     spec.sample_rate = 44100;
     spec.samples_per_channel = 4096;
     spec.audio_channel_count = 2;
 
-    muse::audio::AudioEngineConfig config;
+    engrave::base::audio::AudioEngineConfig config;
     config.use_sound_font_low_pass_filter = true;
     auto configuration = &setup.configuration();
     configuration->set_config(config);
 
-    muse::audio::engine::OfflineRenderSession session(spec, resources, configuration->render_settings(), {});
+    engrave::base::audio::engine::OfflineRenderSession session(spec, resources, configuration->render_settings(), {});
 
     loia::println("audio engine linked");
     return 0;

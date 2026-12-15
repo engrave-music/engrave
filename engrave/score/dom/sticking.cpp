@@ -41,9 +41,7 @@ import :notation;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-
-namespace mu::engraving {
+namespace engrave::score {
 //---------------------------------------------------------
 //   stickingStyle
 //---------------------------------------------------------
@@ -57,17 +55,17 @@ static const ElementStyle sticking_style = ElementStyle::of(StyledProperty{Sid::
 
 Sticking::Sticking(DummyParentOr<Segment> parent)
     : TextBase(ElementType::STICKING, parent, TextStyleType::STICKING, ElementFlag::ON_STAFF) {
-    init_element_style(&::mu::engraving::sticking_style);
+    init_element_style(&::engrave::score::sticking_style);
 }
 
 //---------------------------------------------------------
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Sticking::property_default_impl(Pid id) const {
+engrave::score::PropertyValue Sticking::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::STICKING;
         default: return TextBase::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

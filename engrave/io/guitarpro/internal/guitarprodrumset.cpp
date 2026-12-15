@@ -27,17 +27,17 @@ import :drumset;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-namespace mu::iex::guitarpro::drumset {
+namespace engrave::io::guitarpro::drumset {
 //---------------------------------------------------------
 //   initGuitarProDrumset
 //---------------------------------------------------------
 
 void init_guitar_pro_drumset() {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     if (!gp_drumset) {
         gp_drumset = new Drumset();
-        for (int i = 0; i < ::mu::engraving::drum_instruments; ++i) {
+        for (int i = 0; i < ::engrave::score::drum_instruments; ++i) {
             gp_drumset->drum(i).name.clear();
             gp_drumset->drum(i).notehead = NoteHeadGroup::HEAD_INVALID;
             gp_drumset->drum(i).line = 0;
@@ -128,7 +128,7 @@ void init_guitar_pro_drumset() {
 }
 
 void init_guitar_pro_percussion_set(const GpDrumSet &ds) {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     switch (ds.idx) {
         case DrumSetType::DRUMS: break;
         case DrumSetType::AGOGO:
@@ -278,7 +278,7 @@ void init_guitar_pro_percussion_set(const GpDrumSet &ds) {
     }
 }
 
-void set_instrument_drumset(mu::engraving::Instrument *instrument, const GpDrumSet &ds) {
+void set_instrument_drumset(engrave::score::Instrument *instrument, const GpDrumSet &ds) {
     switch (ds.idx) {
         case DrumSetType::DRUMS: instrument->set_drumset(gp_drumset); break;
         case DrumSetType::AGOGO: instrument->set_drumset(gp_agogo_set); break;
@@ -304,4 +304,4 @@ void set_instrument_drumset(mu::engraving::Instrument *instrument, const GpDrumS
         case DrumSetType::SURDO: instrument->set_drumset(gp_surdo_set); break;
     }
 }
-} // namespace mu::iex::guitarpro::drumset
+} // namespace engrave::io::guitarpro::drumset

@@ -34,9 +34,9 @@ import engrave.engraving.editing;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace muse::draw;
-using namespace mu::engraving;
-using namespace mu::engraving::read;
+using namespace engrave::base::draw;
+using namespace engrave::score;
+using namespace engrave::score::read;
 
 void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
     switch (item->type()) {
@@ -156,7 +156,7 @@ PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx)
         case PType::SYMID: return PropertyValue(TConv::from_xml(e.read_ascii_text(), SymId::NO_SYM));
         case PType::COLOR: return PropertyValue::from_value(e.read_color());
         case PType::ORNAMENT_STYLE: return PropertyValue::from_value(TConv::from_xml(e.read_ascii_text(), OrnamentStyle::DEFAULT));
-        case PType::ORNAMENT_INTERVAL: return PropertyValue(TConv::from_xml(e.read_text(), ::mu::engraving::default_ornament_interval));
+        case PType::ORNAMENT_INTERVAL: return PropertyValue(TConv::from_xml(e.read_text(), ::engrave::score::default_ornament_interval));
         case PType::ORNAMENT_SHOW_ACCIDENTAL: return OrnamentShowAccidental(e.read_int());
         case PType::POINT: return PropertyValue::from_value(e.read_point());
         case PType::SCALE: return PropertyValue::from_value(e.read_scale());
@@ -245,7 +245,7 @@ void TRead::read_property(EngravingItem *item, XmlReader &xml, ReadContext &ctx,
             if (item->offset_is_spatium_dependent()) {
                 v = v.value<PointF>() * spatium;
             } else {
-                v = v.value<PointF>() * ::mu::engraving::dpmm;
+                v = v.value<PointF>() * ::engrave::score::dpmm;
             }
             break;
         default: break;
@@ -301,7 +301,7 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
                 finish_child_read(*item, ctx, false);
                 auto carrier = *table->carrier(read_child_key(*item, ctx));
                 const auto *owner = read_child_owner(*item, ctx);
-                carrier.track = owner && item->track() == owner->track() ? muse::nidx : item->track();
+                carrier.track = owner && item->track() == owner->track() ? engrave::base::nidx : item->track();
                 table->set_carrier(carrier);
             }
         }
@@ -367,7 +367,7 @@ bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView 
         case PType::ABSOLUTE: v = ctx.transaction_snapshot ? v.value<Spatium>().val() : v.value<Spatium>().to_absolute(spatium); break;
         case PType::POINT:
             if (ctx.transaction_snapshot) break;
-            v = v.value<PointF>() * (state.offset_is_spatium_dependent ? spatium : ::mu::engraving::dpmm);
+            v = v.value<PointF>() * (state.offset_is_spatium_dependent ? spatium : ::engrave::score::dpmm);
             break;
         default: break;
     }
@@ -379,7 +379,7 @@ bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView 
             const Sid style_id = state.place_above ? offsets.above : offsets.below;
             if (style_id != Sid::NOSTYLE) {
                 PointF default_pos = state.owner->style().value(style_id).value<PointF>();
-                default_pos *= state.offset_is_spatium_dependent ? state.owner->spatium() : ::mu::engraving::dpmm;
+                default_pos *= state.offset_is_spatium_dependent ? state.owner->spatium() : ::engrave::score::dpmm;
                 v = v.value<PointF>() - default_pos;
             }
         }
@@ -411,7 +411,7 @@ bool TRead::read_authored_item_property(AuthoredChildReadState &state, XmlReader
     } else if (read_authored_property(state, tag, e, ctx, Pid::AUTOPLACE)) {
     } else if (tag == "track") {
         const track_idx_t track = static_cast<track_idx_t>(e.read_int() + ctx.track_offset());
-        state.track = state.owner && track == state.owner->track() ? muse::nidx : track;
+        state.track = state.owner && track == state.owner->track() ? engrave::base::nidx : track;
     } else if (tag == "color") {
         record_authored_child_property(state, Pid::COLOR, PropertyValue::from_value(e.read_color()), PropertyFlags::NOSTYLE);
     } else if (tag == "visible") {
@@ -743,7 +743,7 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     }
     // check sanity
     if (t->xml_text().empty()) {
-        t->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(loia::lrint(t->tempo().to_bpm().val))));
+        t->set_xml_text(engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(loia::lrint(t->tempo().to_bpm().val))));
         t->set_visible(false);
     }
 
@@ -828,12 +828,12 @@ bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
         e.read_next();
     } else if (tag == "channelSwitch" || tag == "articulationChange") {
         voice_idx_t voice = static_cast<voice_idx_t>(e.int_attribute("voice", -1));
-        if (voice < ::mu::engraving::voices) {
+        if (voice < ::engrave::score::voices) {
             t->set_channel_name(voice, e.attribute("name"));
-        } else if (voice == muse::nidx) {
+        } else if (voice == engrave::base::nidx) {
             // no voice applies channel to all voices for
             // compatibility
-            for (voice_idx_t i = 0; i < ::mu::engraving::voices; ++i) {
+            for (voice_idx_t i = 0; i < ::engrave::score::voices; ++i) {
                 t->set_channel_name(i, e.attribute("name"));
             }
         }
@@ -1052,7 +1052,7 @@ void TRead::read(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part) {
 
     if (item->channel().empty()) { // for backward compatibility
         auto fallback_channel = loia::make_box<InstrChannel>();
-        fallback_channel->set_name(muse::text_ops::from_utf8(InstrChannel::default_name));
+        fallback_channel->set_name(engrave::base::text_ops::from_utf8(InstrChannel::default_name));
         fallback_channel->set_program(item->recognize_midi_program());
         item->append_channel(loia::move(fallback_channel));
     } else if (item->channel(0)->program() == -1) {
@@ -1162,7 +1162,7 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
     // synti = 0;
     item->set_name(e.attribute("name"));
     if (item->name() == "") {
-        item->set_name(muse::text_ops::from_utf8(InstrChannel::default_name));
+        item->set_name(engrave::base::text_ops::from_utf8(InstrChannel::default_name));
     }
 
     int midi_port = -1;
@@ -1238,15 +1238,15 @@ void TRead::read(MidiArticulation *item, XmlReader &e) {
         if (tag == "velocity") {
             loia::String text(e.read_text());
             if (text.ends_with("%")) {
-                muse::text_ops::chop(text, 1);
+                engrave::base::text_ops::chop(text, 1);
             }
-            item->velocity = muse::text_ops::to_int(text);
+            item->velocity = engrave::base::text_ops::to_int(text);
         } else if (tag == "gateTime") {
             loia::String text(e.read_text());
             if (text.ends_with("%")) {
-                muse::text_ops::chop(text, 1);
+                engrave::base::text_ops::chop(text, 1);
             }
-            item->gate_time = muse::text_ops::to_int(text);
+            item->gate_time = engrave::base::text_ops::to_int(text);
         } else if (tag == "descr") {
             item->descr = e.read_text();
         } else {
@@ -1327,7 +1327,7 @@ void TRead::read(KeySig *s, XmlReader &e, ReadContext &ctx) {
                 const loia::StrView t(e.name());
                 if (t == "sym") {
                     loia::StrView val(e.read_ascii_text());
-                    auto parsed = muse::text_ops::parse_int<int>(val);
+                    auto parsed = engrave::base::text_ops::parse_int<int>(val);
                     SymId id = parsed ? SymId(*parsed) : SymNames::sym_id_by_name(val);
                     cd.sym = id;
                 } else if (t == "def") {
@@ -1489,7 +1489,7 @@ void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
     while (e.read_next_start_element()) {
         const loia::StrView tag = e.name();
         if (tag == "name" || tag == "title") {
-            item->set_name(loia::String(muse::text_ops::trim_unicode(e.read_text())), /*saveAndNotify=*/false);
+            item->set_name(loia::String(engrave::base::text_ops::trim_unicode(e.read_text())), /*saveAndNotify=*/false);
         } else if (tag == "part") {
             loia::usize part_idx = static_cast<loia::usize>(e.read_int());
             if (part_idx >= pl.size()) {
@@ -1745,7 +1745,7 @@ void TRead::read(Marker *m, XmlReader &e, ReadContext &ctx) {
         const loia::StrView tag(e.name());
         if (tag == "label") {
             loia::StrView s(e.read_ascii_text());
-            m->set_label(muse::text_ops::from_ascii(s));
+            m->set_label(engrave::base::text_ops::from_ascii(s));
         } else if (read_property(m, tag, e, ctx, Pid::MARKER_TYPE)) {
         } else if (read_property(m, tag, e, ctx, Pid::MARKER_CENTER_ON_SYMBOL)) {
         } else if (tag == "musicSymbolSize") {
@@ -2310,7 +2310,7 @@ void TRead::read(SoundFlag *item, XmlReader &xml, ReadContext &) {
         if (tag == "play") {
             item->set_play(xml.read_bool());
         } else if (tag == "presets") {
-            item->set_sound_presets(muse::text_ops::split_strings(xml.read_text(), ","));
+            item->set_sound_presets(engrave::base::text_ops::split_strings(xml.read_text(), ","));
         } else if (tag == "playingTechnique") {
             item->set_playing_technique(xml.read_text());
         } else if (tag == "applyToAllStaves") {
@@ -2658,19 +2658,19 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
         return;
     }
     if (invalid_offsets) {
-        e.raise_error(muse::text_ops::from_utf8("ChordLine offsets require complete finite numeric coordinates (no underflow)"));
+        e.raise_error(engrave::base::text_ops::from_utf8("ChordLine offsets require complete finite numeric coordinates (no underflow)"));
         return;
     }
     if (has_offsets && has_path) {
-        e.raise_error(muse::text_ops::from_utf8("ChordLine cannot mix legacy Path and o1-o4 offsets"));
+        e.raise_error(engrave::base::text_ops::from_utf8("ChordLine cannot mix legacy Path and o1-o4 offsets"));
         return;
     }
-    const double point_unit = ctx.transaction_snapshot ? 1.0 : (l->offset_is_spatium_dependent() ? ctx.spatium() : ::mu::engraving::dpmm);
+    const double point_unit = ctx.transaction_snapshot ? 1.0 : (l->offset_is_spatium_dependent() ? ctx.spatium() : ::engrave::score::dpmm);
     if (has_position && !ctx.should_skip_property(Pid::OFFSET)) {
         const PointF physical = position * point_unit;
         if (!loia::is_finite(physical.x()) || !loia::is_finite(physical.y()) || loia::abs(physical.x()) > 1000000.0 ||
             loia::abs(physical.y()) > 1000000.0) {
-            e.raise_error(muse::text_ops::from_utf8("ChordLine position exceeds supported geometry range"));
+            e.raise_error(engrave::base::text_ops::from_utf8("ChordLine position exceeds supported geometry range"));
             return;
         }
         l->set_property(Pid::OFFSET, physical);
@@ -2682,7 +2682,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
         // Decode using score units only. Local staff context is deliberately
         // deferred to layout/validation after the entire document has been read.
         if (auto res = l->read_source_offsets(offsets, point_unit); !res) {
-            e.raise_error(muse::text_ops::from_utf8(res.error()));
+            e.raise_error(engrave::base::text_ops::from_utf8(res.error()));
         }
     }
 }
@@ -3417,10 +3417,10 @@ bool TRead::read_properties(Ottava *o, XmlReader &e, ReadContext &ctx) {
     if (tag == "subtype") {
         loia::String s = e.read_text();
         bool ok;
-        int idx = muse::text_ops::to_int(s, &ok);
+        int idx = engrave::base::text_ops::to_int(s, &ok);
         if (!ok) {
             o->set_ottava_type(OttavaType::OTTAVA_8VA);
-            for (OttavaDefault d : ::mu::engraving::ottava_default) {
+            for (OttavaDefault d : ::engrave::score::ottava_default) {
                 if (s == d.name) {
                     o->set_ottava_type(d.type);
                     break;
@@ -3773,7 +3773,7 @@ bool TRead::read_properties(SlurTie *s, XmlReader &e, ReadContext &ctx) {
 
 loia::String TRead::line_break_from_tag(const loia::String &str) {
     // Raw newlines appearing next to tags (<font size="10> or <sym>...) get eaten by XML readers.
-    return muse::text_ops::replace_all(str, "<br/>", "\n");
+    return engrave::base::text_ops::replace_all(str, "<br/>", "\n");
 }
 
 void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
@@ -4447,7 +4447,7 @@ void TRead::read(System *s, XmlReader &e, ReadContext &ctx) {
         if (tag == "SystemDivider") {
             OwnedPtr<SystemDivider> sd(Factory::create_system_divider(s->score()->dummy()));
             TRead::read(sd.get(), e, ctx);
-            if (loia::usize system_idx = muse::index_of(s->score()->systems(), s); system_idx != muse::nidx) {
+            if (loia::usize system_idx = engrave::base::index_of(s->score()->systems(), s); system_idx != engrave::base::nidx) {
                 s->score()->add_system_divider(system_idx, loia::move(sd));
             }
         } else {

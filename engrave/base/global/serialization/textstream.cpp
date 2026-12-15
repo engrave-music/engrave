@@ -28,13 +28,15 @@ module muse.global;
 
 import loia;
 
-using namespace muse;
+using namespace engrave::base;
 
 static constexpr loia::usize textstream_buffersize = 16384;
 
-TextStream::TextStream() : budget_(io::active_write_budget) {}
+TextStream::TextStream() : budget_(engrave::base::io::active_write_budget) {}
 
-TextStream::TextStream(io::IODevice *device) : device_(device), budget_(io::active_write_budget) { buf_.reserve(::textstream_buffersize); }
+TextStream::TextStream(engrave::base::io::IODevice *device) : device_(device), budget_(engrave::base::io::active_write_budget) {
+    buf_.reserve(::textstream_buffersize);
+}
 
 TextStream::~TextStream() {
     if (!failed_) {
@@ -42,9 +44,9 @@ TextStream::~TextStream() {
     }
 }
 
-void TextStream::set_device(io::IODevice *device) {
+void TextStream::set_device(engrave::base::io::IODevice *device) {
     device_ = device;
-    budget_ = io::active_write_budget;
+    budget_ = engrave::base::io::active_write_budget;
 }
 
 bool TextStream::has_error() const noexcept { return failed_ || (budget_ && budget_->failed()) || (device_ && device_->has_error()); }

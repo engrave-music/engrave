@@ -34,8 +34,7 @@ import :infra_style;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
 void EngravingFontsProvider::deinit() {
     symbol_fonts_.clear();
@@ -51,19 +50,19 @@ void EngravingFontsProvider::add_internal_font(loia::StrView name, loia::StrView
 
 void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, loia::StrView file_path,
                                                loia::StrView metadata_path) {
-    external_symbol_fonts_.emplace(muse::text_ops::to_lower_ascii(name),
+    external_symbol_fonts_.emplace(engrave::base::text_ops::to_lower_ascii(name),
                                    loia::make_arc<EngravingFont>(font_engine_, *this, name, family, file_path, metadata_path));
 }
 
 EngravingFont *EngravingFontsProvider::do_font_by_name(loia::StrView name) const {
     // External fonts should have higher priority than internal fonts
-    const loia::String name_lo = muse::text_ops::to_lower_ascii(name);
+    const loia::String name_lo = engrave::base::text_ops::to_lower_ascii(name);
     auto it = external_symbol_fonts_.find(name_lo);
     if (it != external_symbol_fonts_.end()) {
         return it->second.get();
     }
     for (const loia::Arc<EngravingFont> &f : symbol_fonts_) {
-        if (muse::text_ops::equals_ignore_case(f->name(), name_lo)) {
+        if (engrave::base::text_ops::equals_ignore_case(f->name(), name_lo)) {
             return f.get();
         }
     }
@@ -83,7 +82,7 @@ EngravingFontPtr EngravingFontsProvider::font_by_name(loia::StrView name) const 
 loia::Vec<EngravingFontPtr> EngravingFontsProvider::fonts() const {
     loia::Vec<EngravingFontPtr> fs;
     for (const loia::Arc<EngravingFont> &f : symbol_fonts_) {
-        const loia::String name_lo = muse::text_ops::to_lower_ascii(f->name());
+        const loia::String name_lo = engrave::base::text_ops::to_lower_ascii(f->name());
         if (external_symbol_fonts_.find(name_lo) == external_symbol_fonts_.end()) {
             fs.push_back(f.get());
         }

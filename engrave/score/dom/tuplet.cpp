@@ -32,10 +32,9 @@ import engrave.engraving.types;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static const ElementStyle tuplet_style = ElementStyle::of(
     StyledProperty{Sid::TUPLET_DIRECTION, Pid::DIRECTION}, StyledProperty{Sid::TUPLET_NUMBER_TYPE, Pid::NUMBER_TYPE},
     StyledProperty{Sid::TUPLET_BRACKET_TYPE, Pid::BRACKET_TYPE}, StyledProperty{Sid::TUPLET_BRACKET_WIDTH, Pid::LINE_WIDTH},
@@ -52,7 +51,7 @@ Tuplet::Tuplet(DummyParentOr<Measure> parent) : DurationElement(ElementType::TUP
     ratio_ = Fraction(1, 1);
     // Styled setters trigger a layout at tick(); tick 0 would widen the range to the score start.
     tick_ = parent.as<Measure>() ? parent.as<Measure>()->tick() : Fraction(0, 1);
-    init_element_style(&::mu::engraving::tuplet_style);
+    init_element_style(&::engrave::score::tuplet_style);
 }
 
 Tuplet::Tuplet(const Tuplet &t) : DurationElement(t) {
@@ -332,7 +331,7 @@ bool Tuplet::cross() const {
 staff_idx_t Tuplet::v_staff_idx_impl() const {
     auto els = elements();
     if (els.empty()) {
-        return muse::nidx;
+        return engrave::base::nidx;
     }
 
     const DurationElement *cr = els.front();
@@ -340,7 +339,7 @@ staff_idx_t Tuplet::v_staff_idx_impl() const {
         const Tuplet *t = to_tuplet(cr);
         els = t->elements();
         if (els.empty()) {
-            return muse::nidx;
+            return engrave::base::nidx;
         }
         cr = els.front();
     }
@@ -609,4 +608,4 @@ int Tuplet::compute_tuplet_denominator(int numerator, Fraction total_duration) {
     return ratio.numerator();
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

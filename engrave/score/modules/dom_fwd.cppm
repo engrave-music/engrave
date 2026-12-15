@@ -29,38 +29,38 @@ export import loia.new_ops;
 
 export extern "C++" {
 
-    namespace mu::engraving {
+    namespace engrave::score {
     struct PaddingTables;
     struct MutationSession;
     struct ScoreAutomationController;
     struct XmlReader;
     struct XmlWriter;
     struct MscLoader;
-    } // namespace mu::engraving
+    } // namespace engrave::score
 
-    namespace mu::engraving::rendering::score {
+    namespace engrave::score::rendering::score {
     struct ScoreRenderer;
-    } // namespace mu::engraving::rendering::score
+    } // namespace engrave::score::rendering::score
 
-    namespace mu::engraving::rw {
+    namespace engrave::score::rw {
     struct ReadInOutData;
     struct Reader;
-    } // namespace mu::engraving::rw
+    } // namespace engrave::score::rw
 
-    namespace mu::engraving::write {
+    namespace engrave::score::write {
     struct Writer;
     struct WriteContext;
     struct Write470Features;
     struct MeasureWrite;
-    } // namespace mu::engraving::write
+    } // namespace engrave::score::write
 
-    namespace mu::engraving::compat {
+    namespace engrave::score::compat {
     struct ReadChordListHook;
-    } // namespace mu::engraving::compat
+    } // namespace engrave::score::compat
 
 } // extern "C++"
 
-export namespace mu::engraving {
+export namespace engrave::score {
 // Map from origin track to shared track
 using SharedTrackMap = loia::BTreeMap<track_idx_t, track_idx_t>;
 
@@ -72,9 +72,9 @@ struct RenderedStaveSharingState {
 };
 
 using RenderedStaveSharingStates = loia::FlatMap<Fraction, RenderedStaveSharingState>;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 struct Accidental;
 struct AccidentalState;
 struct Ambitus;
@@ -433,8 +433,8 @@ struct ValueTextFontParams;
 struct Vibrato;
 struct Volta;
 struct WhammyBar;
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 enum class ArticulationsUpdateMode : unsigned char { INSERT, REMOVE };
-} // namespace mu::engraving
+} // namespace engrave::score

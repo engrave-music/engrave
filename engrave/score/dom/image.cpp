@@ -47,21 +47,20 @@ import :score;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu;
-using namespace muse::draw;
-using namespace mu::engraving;
+using namespace engrave::base::draw;
+using namespace engrave::score;
 
-namespace mu::engraving {
+namespace engrave::score {
 static bool default_auto_scale = false;
 static bool default_lock_aspect_ratio = true;
 static bool default_size_is_spatium = true;
 
-static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
-    muse::XmlStreamReader xml(data);
+static engrave::base::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
+    engrave::base::XmlStreamReader xml(data);
     if (!xml.read_next_start_element() || xml.name() != "svg") return {};
     const auto length = [](loia::StrView value) {
-        value = muse::text_ops::trim_unicode(value);
-        const auto unit = muse::text_ops::right(value, 2);
+        value = engrave::base::text_ops::trim_unicode(value);
+        const auto unit = engrave::base::text_ops::right(value, 2);
         double scale = 1.0;
         if (unit == "in")
             scale = 96.0;
@@ -73,16 +72,16 @@ static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
             scale = 96.0 / 72.0;
         else if (unit == "pc")
             scale = 16.0;
-        if (scale != 1.0 || unit == "px") value = muse::text_ops::left(value, value.size() - 2);
+        if (scale != 1.0 || unit == "px") value = engrave::base::text_ops::left(value, value.size() - 2);
         bool ok = false;
-        const double result = muse::text_ops::to_double(value, &ok) * scale;
+        const double result = engrave::base::text_ops::to_double(value, &ok) * scale;
         return ok && loia::is_finite(result) && result > 0.0 ? result : 0.0;
     };
     double width = length(xml.attribute("width"));
     double height = length(xml.attribute("height"));
     loia::String view_box = xml.attribute("viewBox");
-    muse::text_ops::replace_in_place(view_box, ",", " ");
-    const auto box = muse::text_ops::split(view_box, ' ');
+    engrave::base::text_ops::replace_in_place(view_box, ",", " ");
+    const auto box = engrave::base::text_ops::split(view_box, ' ');
     if (box.size() == 4) {
         const double box_width = length(box[2]);
         const double box_height = length(box[3]);
@@ -96,7 +95,7 @@ static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
                 height = width * box_height / box_width;
         }
     }
-    return muse::SizeF(width, height);
+    return engrave::base::SizeF(width, height);
 }
 
 Image::Image(DummyParentOr<EngravingItem> parent) : BSymbol(ElementType::IMAGE, parent, ElementFlag::NOTHING) {
@@ -156,14 +155,14 @@ void Image::set_image_type(ImageType t) {
     }
 }
 
-muse::SizeF Image::image_size() const {
+engrave::base::SizeF Image::image_size() const {
     if (!is_valid()) {
-        return muse::SizeF();
+        return engrave::base::SizeF();
     }
 
     if (image_type_ == ImageType::RASTER) {
-        muse::Size raster_size = (*raster_doc_)->size();
-        return muse::SizeF(raster_size.width(), raster_size.height());
+        engrave::base::Size raster_size = (*raster_doc_)->size();
+        return engrave::base::SizeF(raster_size.width(), raster_size.height());
     }
 
     return svg_intrinsic_size(store_item_->buffer());
@@ -263,7 +262,7 @@ bool Image::load_from_file(loia::StrView path) {
         }
     }
 
-    auto data = muse::io::file_system()->read_file(resolved);
+    auto data = engrave::base::io::file_system()->read_file(resolved);
     if (!data) {
         LOGD() << "failed load file: " << resolved << ": " << data.error().message;
         return false;
@@ -290,12 +289,12 @@ bool Image::load_from_data(loia::StrView name, loia::Span<const loia::u8> ba) {
 }
 
 SizeF Image::source_size(double spatium) const {
-    return size_.is_null() ? image_size() / (size_is_spatium_ ? spatium : ::mu::engraving::dpmm) : size_;
+    return size_.is_null() ? image_size() / (size_is_spatium_ ? spatium : ::engrave::score::dpmm) : size_;
 }
 
-SizeF Image::pixel2size(const SizeF &s) const { return s / (size_is_spatium_ ? spatium() : ::mu::engraving::dpmm); }
+SizeF Image::pixel2size(const SizeF &s) const { return s / (size_is_spatium_ ? spatium() : ::engrave::score::dpmm); }
 
-SizeF Image::size2pixel(const SizeF &s) const { return s * (size_is_spatium_ ? spatium() : ::mu::engraving::dpmm); }
+SizeF Image::size2pixel(const SizeF &s) const { return s * (size_is_spatium_ ? spatium() : ::engrave::score::dpmm); }
 
 void Image::init() {}
 
@@ -346,4 +345,4 @@ PropertyValue Image::property_default_impl(Pid id) const {
         default: return EngravingItem::property_default_impl(id);
     }
 }
-} // namespace mu::engraving
+} // namespace engrave::score

@@ -5,7 +5,7 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 
-namespace mu::engraving {
+namespace engrave::score {
 
 bool source_object(const EngravingObject &item) {
     // Output remains outside membership even when it is parented to source.
@@ -199,4 +199,4 @@ void source_collection_cleared(EngravingObject &owner, SourceCollection collecti
     }
 }
 
-} // namespace mu::engraving
+} // namespace engrave::score

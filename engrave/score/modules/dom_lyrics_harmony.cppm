@@ -45,7 +45,7 @@ import :item_bases;
 import :measure;
 import :chord_note;
 
-export namespace mu::engraving {
+export namespace engrave::score {
 //---------------------------------------------------------
 //   Lyrics
 //---------------------------------------------------------
@@ -274,9 +274,9 @@ inline const PartialLyricsLine *to_partial_lyrics_line(const EngravingObject *e)
     LOIA_DEBUG_ASSERT(!e || e->is_partial_lyrics_line());
     return static_cast<const PartialLyricsLine *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 //---------------------------------------------------------
 //   @@ Fingering
@@ -319,9 +319,9 @@ inline const Fingering *to_fingering(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_fingering());
     return static_cast<const Fingering *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 /*---------------------------------------------------------
 NOTE ON ARCHITECTURE
@@ -620,9 +620,9 @@ inline const FiguredBass *to_figured_bass(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_figured_bass());
     return static_cast<const FiguredBass *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 // Keep this in order - not used directly for comparisons, but the dots will appear in
 // this order in fret multidot mode. See fretproperties.cpp.
@@ -795,8 +795,8 @@ public:
 
     inline const MarkerMap &markers() const { return markers_; }
 
-    muse::draw::Font fret_num_font() const;
-    muse::draw::Font fingering_font() const;
+    engrave::base::draw::Font fret_num_font() const;
+    engrave::base::draw::Font fingering_font() const;
 
     void init(StringData *, Chord *);
     void add_impl(EngravingItem *);
@@ -903,9 +903,9 @@ inline const FretDiagram *to_fret_diagram(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_fret_diagram());
     return static_cast<const FretDiagram *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
-export namespace mu::engraving {
+export namespace engrave::score {
 
 enum class HarmonyType : unsigned char { STANDARD, ROMAN, NASHVILLE };
 
@@ -986,9 +986,9 @@ struct TextSegment : HarmonyRenderItemCommon {
 
     inline const loia::String &text() const noexcept { return text_; }
 
-    inline const muse::draw::Font &font() const noexcept { return font_; }
+    inline const engrave::base::draw::Font &font() const noexcept { return font_; }
 
-    void set_font(const muse::draw::Font &f);
+    void set_font(const engrave::base::draw::Font &f);
 
     inline double left_padding() const noexcept { return 0.0; }
 
@@ -998,14 +998,14 @@ struct TextSegment : HarmonyRenderItemCommon {
 
     inline HarmonyRenderItemType type() const noexcept { return HarmonyRenderItemType::TEXT; }
 
-    inline TextSegment(const loia::String &s, const muse::draw::Font &f, double input_x, double input_y, bool align)
+    inline TextSegment(const loia::String &s, const engrave::base::draw::Font &f, double input_x, double input_y, bool align)
         : HarmonyRenderItemCommon(align, input_x, input_y) {
         set_text(s);
         set_font(f);
     }
 
 private:
-    muse::draw::Font font_;
+    engrave::base::draw::Font font_;
     loia::String text_;
 };
 
@@ -1337,7 +1337,7 @@ public:
         ld_field<loia::Vec<LineF>> polychord_divider_lines = {"[Harmony] polychordDividerLine", loia::Vec<LineF>()};
         ld_field<double> polychord_divider_offset = {"[Harmony] polychordDividerOffset", 0.0};
         ld_field<double> baseline = {"[Harmony] baseline", 0.0};
-        ld_field<loia::Vec<muse::draw::Font>> font_list = "[Harmony] fontList"; // temp values used in render()
+        ld_field<loia::Vec<engrave::base::draw::Font>> font_list = "[Harmony] fontList"; // temp values used in render()
         HarmonyRenderItems render_item_list;
     };
     DECLARE_LAYOUTDATA_METHODS(Harmony)
@@ -1384,11 +1384,11 @@ inline const Harmony *to_harmony(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_harmony());
     return static_cast<const Harmony *>(e);
 }
-} // namespace mu::engraving
+} // namespace engrave::score
 
 // SPDX-License-Identifier: GPL-3.0-only
 
-export namespace mu::engraving {
+export namespace engrave::score {
 // Callers resolve the source key, including a mapped origin for display copies.
 loia::String harmony_display_name(const Harmony &harmony, Key source_key, loia::Vec<loia::Vec<Harmony::DisplayAction>> *output = nullptr);
-} // namespace mu::engraving
+} // namespace engrave::score

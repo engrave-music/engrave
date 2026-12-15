@@ -16,7 +16,7 @@ struct alignas(8) SlabValue {
 };
 
 struct ReentrantSlabValue;
-using ReentrantSlabPool = muse::SlabPool<ReentrantSlabValue, int, 16>;
+using ReentrantSlabPool = engrave::base::SlabPool<ReentrantSlabValue, int, 16>;
 
 struct ReentrantSlabState {
     ReentrantSlabPool *pool;
@@ -41,7 +41,7 @@ struct ReentrantSlabValue {
 TEST("LayoutDataSlabPool/GrowthKeepsPayloadsStableAndVisitsOnlyLiveSlots") {
     loia::Array<loia::usize, 300> owners{};
     loia::Array<SlabValue *, owners.size()> payloads{};
-    muse::SlabPool<SlabValue, loia::usize, 64> pool;
+    engrave::base::SlabPool<SlabValue, loia::usize, 64> pool;
     for (loia::usize i = 0; i < owners.size(); ++i) {
         owners[i] = i;
         const auto [slot, data] = pool.emplace(&owners[i]);
@@ -110,7 +110,7 @@ TEST("LayoutDataSlabPool/DestructorDrainsSlotsEmplacedByPayloadDestructors") {
 
 TEST("LayoutDataSlabPool/VisitsSkipEmptyLeadingChunkAndKeepTheHighBitLive") {
     loia::Array<loia::u32, 130> owners{};
-    muse::SlabPool<SlabValue, loia::u32, 64> pool;
+    engrave::base::SlabPool<SlabValue, loia::u32, 64> pool;
     for (loia::u32 i = 0; i < owners.size(); ++i) {
         owners[i] = i;
         pool.emplace(&owners[i], i + 1000u);
@@ -145,7 +145,7 @@ TEST("LayoutDataSlabPool/VisitsSkipEmptyLeadingChunkAndKeepTheHighBitLive") {
 
 TEST("LayoutDataSlabPool/ReleaseAllChunksDuringConstructionIsRejected") {
     struct ReleasingSlabValue;
-    using Pool = muse::SlabPool<ReleasingSlabValue, int, 16>;
+    using Pool = engrave::base::SlabPool<ReleasingSlabValue, int, 16>;
 
     struct alignas(8) ReleasingSlabValue {
         loia::usize tag = 0;
@@ -186,10 +186,10 @@ TEST("LayoutDataStore/DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput") {
     auto opened = g_engine->open(as_bytes(input));
     REQUIRE(opened);
     auto &document = **opened;
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto &master = master_of(document);
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    REQUIRE(set_child_override(*chord, {AuthoredChildRole::STEM}, Pid::OFFSET, PropertyValue(muse::PointF(0.25, -0.5)),
+    REQUIRE(set_child_override(*chord, {AuthoredChildRole::STEM}, Pid::OFFSET, PropertyValue(engrave::base::PointF(0.25, -0.5)),
                                PropertyFlags::NOSTYLE));
     REQUIRE(!chord->authored_overrides.entries.empty());
     REQUIRE(document.page_count());
@@ -217,7 +217,7 @@ TEST("LayoutDataStore/DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput") {
 }
 
 TEST("LayoutDataStore/RangePassCompletesOnlyDirtyCompositeShapesWithFullLayoutParity") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/evening.musicxml"));
     REQUIRE(opened);
     auto &document = **opened;
@@ -295,7 +295,7 @@ TEST("LayoutDataStore/RangePassCompletesOnlyDirtyCompositeShapesWithFullLayoutPa
 }
 
 TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
@@ -310,7 +310,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
         note->mutldata()->set_pos(3.25, 4.5);
     }
     CHECK(!note->has_layout_data());
-    CHECK(note->ldata()->pos(LdAccess::MAYBE_NOTINITED) == muse::PointF());
+    CHECK(note->ldata()->pos(LdAccess::MAYBE_NOTINITED) == engrave::base::PointF());
     note.reset();
 
     // Erasing a Measure with a layout-owned MMRest preserves live siblings and reuses both slab slots.
@@ -333,7 +333,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
     CHECK(!outer->has_layout_data());
     CHECK(scratch.size() == 1u);
     CHECK(scratch.find(*sibling) == sibling_data);
-    CHECK(sibling->ldata()->pos() == muse::PointF(3.0, 4.0));
+    CHECK(sibling->ldata()->pos() == engrave::base::PointF(3.0, 4.0));
 
     DeletePtr<Measure> replacement(Factory::create_measure(&master));
     CHECK(scratch.mut_data(*outer) == outer_data);
@@ -345,7 +345,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
 }
 
 TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/slurs.mscz"));
     REQUIRE(opened);
     auto &document = **opened;
@@ -470,7 +470,7 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
 }
 
 TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     const auto input_path = engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/slurs.mscz");
     auto opened = g_engine->open(input_path);
     REQUIRE(opened);
@@ -524,7 +524,7 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
 }
 
 TEST("DestroyDispatch/NonPolymorphicDomAndDestroyingDelete") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
@@ -577,7 +577,7 @@ TEST("DestroyDispatch/NonPolymorphicDomAndDestroyingDelete") {
 }
 
 TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr staff_idx_t score_staves = 24;
     constexpr staff_idx_t initial_staves = 20;
     loia::String mscx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -650,7 +650,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
             CHECK(seg->first_element(s) == first_on_staff, "staff={}", s);
         }
         CHECK(!seg->has_elements(nstaves));
-        CHECK(!seg->has_elements(muse::nidx));
+        CHECK(!seg->has_elements(engrave::base::nidx));
         CHECK(seg->first_element(nstaves) == nullptr);
     };
 
@@ -779,7 +779,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
 }
 
 TEST("MeasureOps/RemoveMeasuresPreservesFirstKeySigAndRestoresFollowingTimeSig") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
@@ -847,7 +847,7 @@ TEST("MeasureOps/RemoveMeasuresPreservesFirstKeySigAndRestoresFollowingTimeSig")
 }
 
 TEST("MeasureOps/SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMeter") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
 
     struct Case {
         const char *name;
@@ -933,7 +933,7 @@ TEST("MeasureOps/SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMe
 }
 
 TEST("LayoutOwnership/BirthInvariantsAndLayoutDataOwnedTexts") {
-    using namespace mu::engraving;
+    using namespace engrave::score;
     constexpr loia::StrView xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>

@@ -11,7 +11,7 @@ import engrave.engraving.dom;
 import engrave.engraving.editing;
 import engrave.engraving.test_utils;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static const loia::String parts_data_dir("parts_data/");
 

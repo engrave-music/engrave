@@ -3,7 +3,7 @@ import loia.test;
 import engrave.test_env;
 
 int main(int argc, char **argv) {
-    if (auto err = music::test::setup_test_environment(&argc, argv); !err) {
+    if (auto err = engrave::runtime::test::setup_test_environment(&argc, argv); !err) {
         loia::eprintln("[test_environment] Initialization failed: {}", err.error().c_str());
         return 1;
     }
@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
 
     const int code = loia::test::run_all(static_cast<int>(args.size()), args.data());
 
-    music::test::teardown_test_environment();
+    engrave::runtime::test::teardown_test_environment();
 
     return code;
 }

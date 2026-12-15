@@ -33,9 +33,9 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
-namespace mu::iex::guitarpro {
+namespace engrave::io::guitarpro {
 namespace {
 bool ptb_has_error() noexcept { return loia::has_diag<loia::String>(); }
 
@@ -625,14 +625,14 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
         if (beat.notes.empty()) {
             auto rest = Factory::create_rest(segment);
             cr = rest;
-            rest->set_track(staff * ::mu::engraving::voices);
+            rest->set_track(staff * ::engrave::score::voices);
             rest->set_ticks(l);
             rest->set_duration_type(d);
             segment->add(rest);
         } else {
             Chord *chord = Factory::create_chord(segment);
             cr = chord;
-            chord->set_track(staff * ::mu::engraving::voices);
+            chord->set_track(staff * ::engrave::score::voices);
             chord->set_ticks(l);
             chord->set_duration_type(d);
             segment->add(chord);
@@ -697,8 +697,8 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
 
                 if (false && n.slide) {
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
-                    st->set_xml_text(muse::text_ops::arg("SLIDE %1", n.slide));
-                    st->set_track(staff * ::mu::engraving::voices);
+                    st->set_xml_text(engrave::base::text_ops::arg("SLIDE %1", n.slide));
+                    st->set_track(staff * ::engrave::score::voices);
                     chord->notes().front()->add(st);
                 }
 
@@ -720,7 +720,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
                 delete chord;
                 auto rest = Factory::create_rest(segment);
                 cr = rest;
-                rest->set_track(staff * ::mu::engraving::voices);
+                rest->set_track(staff * ::engrave::score::voices);
                 rest->set_ticks(l);
                 rest->set_duration_type(d);
                 segment->add(rest);
@@ -735,13 +735,13 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
                     slur->set_end_element(cr2);
                     slur->set_tick(cr1->tick());
                     slur->set_tick2(tick);
-                    slur->set_track(staff * ::mu::engraving::voices);
-                    slur->set_track2(staff * ::mu::engraving::voices);
+                    slur->set_track(staff * ::engrave::score::voices);
+                    slur->set_track2(staff * ::engrave::score::voices);
                     score->add_element(slur);
 
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
                     st->set_xml_text("H");
-                    st->set_track(staff * ::mu::engraving::voices);
+                    st->set_track(staff * ::engrave::score::voices);
                     cr1->notes().front()->add(st);
                 }
                 if (has_hammer) {
@@ -773,7 +773,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
     if (tick == measure->tick()) {
         Segment *seg = measure->get_segment(SegmentType::CHORD_REST, tick);
         auto rest = Factory::create_rest(seg);
-        rest->set_track(staff * ::mu::engraving::voices);
+        rest->set_track(staff * ::engrave::score::voices);
         auto ts = measure->timesig();
         rest->set_ticks(ts);
         rest->set_duration_type(TDuration(ts));
@@ -845,7 +845,7 @@ void PowerTab::add_to_score(PtSection &sec) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         TempoText *tt = Factory::create_tempo_text(segment);
         tt->set_tempo(double(sec.tempo) / 60.0f);
-        tt->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", sec.tempo));
+        tt->set_xml_text(engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", sec.tempo));
         tt->set_track(0);
         segment->add(tt);
     }
@@ -854,13 +854,13 @@ void PowerTab::add_to_score(PtSection &sec) {
         auto seg = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         RehearsalMark *t = Factory::create_rehearsal_mark(seg);
         t->set_frame_type(FrameType::RECTANGLE);
-        t->set_plain_text(muse::text_ops::from_ascii(&sec.part_marker, 1));
+        t->set_plain_text(engrave::base::text_ops::from_ascii(&sec.part_marker, 1));
         t->set_track(0);
         seg->add(t);
 
         t = Factory::create_rehearsal_mark(seg);
         t->set_frame_type(FrameType::NO_FRAME);
-        t->set_plain_text(muse::text_ops::from_utf8(sec.part_name));
+        t->set_plain_text(engrave::base::text_ops::from_utf8(sec.part_name));
         t->set_offset(PointF(10.0, 0.0));
         t->set_track(0);
         seg->add(t);
@@ -871,13 +871,13 @@ void PowerTab::add_to_score(PtSection &sec) {
             Segment *s = measure->get_segment(SegmentType::KEY_SIG, tick);
             KeySig *t = Factory::create_key_sig(s);
             t->set_key(Key(keysig));
-            t->set_track(staff_idx * ::mu::engraving::voices);
+            t->set_track(staff_idx * ::engrave::score::voices);
             s->add(t);
 
             ClefType clef_id = staff_idx >= staff_inc ? ClefType::F8_VB : ClefType::G15_MB;
             s = measure->get_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
             auto clef = Factory::create_clef(s);
-            clef->set_track(staff_idx * ::mu::engraving::voices);
+            clef->set_track(staff_idx * ::engrave::score::voices);
             clef->set_clef_type(clef_id);
             s->add(clef);
         }
@@ -912,7 +912,7 @@ void PowerTab::add_to_score(PtSection &sec) {
                 if (staff_type->gen_timesig()) {
                     Segment *s = measure->get_segment(SegmentType::TIME_SIG, measure->tick());
                     auto t = Factory::create_time_sig(s);
-                    t->set_track(staff_idx * ::mu::engraving::voices);
+                    t->set_track(staff_idx * ::engrave::score::voices);
                     t->set_sig(last_ts);
                     s->add(t);
                 }
@@ -1273,7 +1273,7 @@ Err PowerTab::read() {
     loia::String name = song.info.name;
     if (!name.empty()) {
         Text *s = Factory::create_text(m, TextStyleType::TITLE);
-        s->set_plain_text(muse::text_ops::from_utf8(name));
+        s->set_plain_text(engrave::base::text_ops::from_utf8(name));
         m->add(s);
     }
     for (Part *part : score->parts()) {
@@ -1283,4 +1283,4 @@ Err PowerTab::read() {
     }
     return Err::NO_ERROR;
 }
-} // namespace mu::iex::guitarpro
+} // namespace engrave::io::guitarpro

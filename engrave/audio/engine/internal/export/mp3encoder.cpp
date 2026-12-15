@@ -35,8 +35,8 @@ import :encoders;
 import loia;
 import muse.global;
 
-using namespace muse::audio;
-using namespace muse::audio::encode;
+using namespace engrave::base::audio;
+using namespace engrave::base::audio::encode;
 
 struct LameHandler {
     explicit LameHandler(const SoundTrackFormat &format) {
@@ -58,7 +58,7 @@ struct LameHandler {
     lame_global_flags *flags = lame_init();
 };
 
-Mp3Encoder::Mp3Encoder(const SoundTrackFormat &format, io::IODevice &dst_device)
+Mp3Encoder::Mp3Encoder(const SoundTrackFormat &format, engrave::base::io::IODevice &dst_device)
     : format_(format), handler_{loia::make_box<LameHandler>(format)}, dst_device_{&dst_device} {
     DO_ASSERT(dst_device_);
 }

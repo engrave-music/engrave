@@ -8,22 +8,22 @@ import engrave.engraving.editing;
 namespace engrave::api {
 namespace {
 
-using mu::engraving::Clef;
-using mu::engraving::ClefType;
-using mu::engraving::ElementType;
-using mu::engraving::EngravingItem;
-using mu::engraving::Key;
-using mu::engraving::KeySigEvent;
-using mu::engraving::LayoutBreakType;
-using mu::engraving::Measure;
-using mu::engraving::MeasureBase;
-using mu::engraving::Score;
-using mu::engraving::Segment;
-using mu::engraving::SegmentType;
-using mu::engraving::Staff;
-using mu::engraving::TConv;
-using mu::engraving::TimeSig;
-using mu::engraving::TimeSigType;
+using engrave::score::Clef;
+using engrave::score::ClefType;
+using engrave::score::ElementType;
+using engrave::score::EngravingItem;
+using engrave::score::Key;
+using engrave::score::KeySigEvent;
+using engrave::score::LayoutBreakType;
+using engrave::score::Measure;
+using engrave::score::MeasureBase;
+using engrave::score::Score;
+using engrave::score::Segment;
+using engrave::score::SegmentType;
+using engrave::score::Staff;
+using engrave::score::TConv;
+using engrave::score::TimeSig;
+using engrave::score::TimeSigType;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
@@ -44,17 +44,17 @@ Result<Measure *> measure_of(const EditContext &context, const Target &target) {
     auto object = context.object(target);
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_measure()) return invalid(loia::format("a {} is not a measure", (*object)->type_name()));
-    return mu::engraving::to_measure(*object);
+    return engrave::score::to_measure(*object);
 }
 
 // The clef a staff shows at a tick: the last clef at or before it, in this score.
-Clef *clef_in_effect(Score *score, const mu::engraving::Fraction &tick, mu::engraving::track_idx_t track) {
+Clef *clef_in_effect(Score *score, const engrave::score::Fraction &tick, engrave::score::track_idx_t track) {
     for (Measure *measure = score->tick2measure(tick); measure; measure = measure->prev_measure()) {
         for (Segment *segment = measure->last(); segment; segment = segment->prev()) {
             if (!(segment->segment_type() & (SegmentType::CLEF | SegmentType::HEADER_CLEF))) continue;
             if (segment->tick() > tick) continue;
             EngravingItem *item = segment->element(track);
-            if (item && item->is_clef()) return mu::engraving::to_clef(item);
+            if (item && item->is_clef()) return engrave::score::to_clef(item);
         }
     }
     return nullptr;
@@ -89,13 +89,13 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
                 return invalid(loia::format("a {} is not a measure or a frame", (*object)->type_name()));
             }
             if ((*object)->score() != &context.master()) return invalid("before: the measure or frame must belong to the master score");
-            at = mu::engraving::to_measure_base(*object);
+            at = engrave::score::to_measure_base(*object);
         }
         // The master inserts a measure into every score of the document; a frame goes
         // into the master only, which is what the editor does.
         Score *score = &context.master();
         if (at && at->is_measure()) {
-            auto *measure = mu::engraving::to_measure(at);
+            auto *measure = engrave::score::to_measure(at);
             if (measure->is_mm_rest()) measure = measure->mm_rest_first();
             for (loia::usize staff = 0; staff < score->nstaves(); ++staff)
                 if (measure->is_measure_repeat_group_with_prev_m(staff)) return refused("a measure repeat group cannot be split");
@@ -121,8 +121,8 @@ Result<Step> prepare(EditContext &context, const RemoveMeasures &op) {
     if (first->object && first->object->score() != &context.master()) return invalid("first: the measure must belong to the master score");
     if (last->object && last->object->score() != &context.master()) return invalid("last: the measure must belong to the master score");
     if (first->object && last->object) {
-        auto *start = mu::engraving::to_measure(first->object);
-        auto *end = mu::engraving::to_measure(last->object);
+        auto *start = engrave::score::to_measure(first->object);
+        auto *end = engrave::score::to_measure(last->object);
         if (end->tick() < start->tick()) return invalid("the range ends before it starts");
     }
     return [first = *first, last = *last](EditContext &context) -> Result<void> {
@@ -151,39 +151,39 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
         for (Score *score : (*measure)->score()->score_list()) {
             Measure *linked = score->tick2measure((*measure)->tick());
             if (!linked || linked->tick() != (*measure)->tick()) return refused("the linked measure could not be found");
-            for (auto staff = mu::engraving::staff_idx_t{0}; staff < score->nstaves(); ++staff) {
+            for (auto staff = engrave::score::staff_idx_t{0}; staff < score->nstaves(); ++staff) {
                 if ((start.value_or(false) && linked->is_measure_repeat_group_with_prev_m(staff)) ||
                     (end.value_or(false) && linked->is_measure_repeat_group_with_next_m(staff))) {
                     return refused("a repeat barline cannot split a measure repeat group");
                 }
             }
-            if (start.has_value()) linked->change_property(mu::engraving::Pid::REPEAT_START, *start);
-            if (end.has_value()) linked->change_property(mu::engraving::Pid::REPEAT_END, *end);
-            if (count) linked->change_property(mu::engraving::Pid::REPEAT_COUNT, *count);
+            if (start.has_value()) linked->change_property(engrave::score::Pid::REPEAT_START, *start);
+            if (end.has_value()) linked->change_property(engrave::score::Pid::REPEAT_END, *end);
+            if (count) linked->change_property(engrave::score::Pid::REPEAT_COUNT, *count);
             if (end.has_value()) score->update_play_count_text(linked);
         }
         return {};
     };
 }
 
-Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bool pickup) {
-    using mu::engraving::Pid;
+Result<void> resize_measure(Measure &measure, engrave::score::Fraction length, bool pickup) {
+    using engrave::score::Pid;
     if (length.numerator64() <= 0 || length.denominator64() <= 0) return invalid("the measure length must be a positive fraction");
     const auto start = measure.tick();
     const auto end = start + length;
     const auto old_end = measure.end_tick();
     loia::Vec<Measure *> measures;
-    loia::Vec<mu::engraving::ChordRest *> full_rests;
-    loia::Vec<mu::engraving::ChordRest *> trailing_rests;
+    loia::Vec<engrave::score::ChordRest *> full_rests;
+    loia::Vec<engrave::score::ChordRest *> trailing_rests;
 
     struct Extension {
         Measure *bar;
-        mu::engraving::track_idx_t track;
-        mu::engraving::Fraction duration;
+        engrave::score::track_idx_t track;
+        engrave::score::Fraction duration;
     };
 
     loia::Vec<Extension> extensions;
-    loia::HashSet<const mu::engraving::EngravingObject *> seen;
+    loia::HashSet<const engrave::score::EngravingObject *> seen;
 
     // Check every voice in every score before touching a linked object. Excerpts can
     // contain independent music, and changing a bar moves all later tick lookups.
@@ -193,11 +193,11 @@ Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bo
         measures.push_back(bar);
         if (end > old_end) {
             for (loia::usize i = 0; i < score->nstaves(); ++i) {
-                const auto track = mu::engraving::staff2track(i);
+                const auto track = engrave::score::staff2track(i);
                 const auto *first = bar->find_chord_rest(start, track);
                 if (first && first->is_rest() && first->is_full_measure_rest()) continue;
                 const auto duration = ((end - old_end) * score->staff(i)->time_stretch(start)).reduced();
-                const auto shortest = mu::engraving::TDuration(mu::engraving::DurationType::V_1024TH).fraction();
+                const auto shortest = engrave::score::TDuration(engrave::score::DurationType::V_1024TH).fraction();
                 if (shortest.denominator() % duration.denominator() != 0) return refused("the extension cannot be notated");
                 extensions.push_back({bar, track, duration});
             }
@@ -216,16 +216,16 @@ Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bo
                         return refused("the new measure length would truncate an authored element");
                     continue;
                 }
-                auto *cr = mu::engraving::to_chord_rest(item);
+                auto *cr = engrave::score::to_chord_rest(item);
                 if (cr->is_rest() && cr->is_full_measure_rest() && s->tick() == start) {
                     full_rests.push_back(cr);
                 } else if (s->tick() >= end || cr->end_tick() > end) {
                     if (!cr->is_rest() || cr->tuplet()) return refused("the new measure length would truncate music");
-                    if (has_authored_attachments(*mu::engraving::to_rest(cr)))
+                    if (has_authored_attachments(*engrave::score::to_rest(cr)))
                         return refused("the new measure length would truncate a rest with authored attachments");
                     if (s->tick() < end) {
                         const auto kept = ((end - s->tick()) * cr->staff()->time_stretch(s->tick())).reduced();
-                        const auto shortest = mu::engraving::TDuration(mu::engraving::DurationType::V_1024TH).fraction();
+                        const auto shortest = engrave::score::TDuration(engrave::score::DurationType::V_1024TH).fraction();
                         if (shortest.denominator() % kept.denominator() != 0) return refused("the shortened rest cannot be notated");
                     }
                     if (seen.insert(cr).second) {
@@ -253,7 +253,7 @@ Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bo
     for (auto *bar : measures) {
         auto *score = bar->score();
         score->update_ticks_and_time_sig_map();
-        if (!delta.is_zero()) mu::engraving::mutate_insert_time(*score, change_at, delta);
+        if (!delta.is_zero()) engrave::score::mutate_insert_time(*score, change_at, delta);
     }
     for (const auto &[bar, track, duration] : extensions) {
         // set_rest propagates to linked staves. Fill independent tracks only once.
@@ -284,18 +284,18 @@ Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
     if (op.sig.num <= 0 || op.sig.den <= 0) return invalid("a time signature is a positive fraction");
     if (op.sig.num > loia::max_value<loia::i32>() || op.sig.den > loia::max_value<loia::i32>())
         return invalid("the time signature does not fit in an int");
-    const mu::engraving::Fraction sig(int(op.sig.num), int(op.sig.den));
+    const engrave::score::Fraction sig(int(op.sig.num), int(op.sig.den));
     return [measure = *measure, sig](EditContext &context) -> Result<void> {
         auto target = measure_of(context, measure);
         if (!target) return loia::Unexpected(target.error());
         Score *score = (*target)->score();
         // The engine's own measure rewrite: takes a temporary signature, applies it to
         // every score and staff, and rewrites the measures up to the next signature.
-        TimeSig *temp = mu::engraving::Factory::create_time_sig(score->dummy());
+        TimeSig *temp = engrave::score::Factory::create_time_sig(score->dummy());
         temp->set_sig(sig, TimeSigType::NORMAL);
         const loia::usize before = pushed(context);
-        mu::engraving::EditTimeSig::add_time_sig(score, *target, 0, temp, false);
-        if (context.master().cmd_state().error != mu::engraving::MsError::MS_NO_ERROR) return {};
+        engrave::score::EditTimeSig::add_time_sig(score, *target, 0, temp, false);
+        if (context.master().cmd_state().error != engrave::score::MsError::MS_NO_ERROR) return {};
         if (pushed(context) <= before) return refused("the engine kept the existing time signature");
         return {};
     };
@@ -325,11 +325,11 @@ Result<Step> prepare(EditContext &context, const SetKeySig &op) {
             auto object = context.object(*staff);
             if (!object) return loia::Unexpected(object.error());
             if (!(*object)->is_staff()) return invalid(loia::format("a {} is not a staff", (*object)->type_name()));
-            Staff *one = mu::engraving::to_staff(*object);
+            Staff *one = engrave::score::to_staff(*object);
             if (one->score() != score) return invalid("the staff is not in the measure's score");
-            mu::engraving::EditKeySig::change_key_sig(score, one, (*target)->tick(), event);
+            engrave::score::EditKeySig::change_key_sig(score, one, (*target)->tick(), event);
         } else {
-            for (Staff *each : score->staves()) mu::engraving::EditKeySig::change_key_sig(score, each, (*target)->tick(), event);
+            for (Staff *each : score->staves()) engrave::score::EditKeySig::change_key_sig(score, each, (*target)->tick(), event);
         }
         return {};
     };
@@ -344,7 +344,7 @@ Result<Step> prepare(EditContext &context, const InsertClef &op) {
 Result<Step> prepare_clef(EditContext &, Target target, loia::String name, const Props &props) {
     auto checked = settings(props, "Clef");
     if (!checked) return loia::Unexpected(checked.error());
-    auto value = from_value(mu::engraving::PType::CLEF_TYPE, Enum{name});
+    auto value = from_value(engrave::score::PType::CLEF_TYPE, Enum{name});
     if (!value) return loia::Unexpected(value.error());
     const ClefType clef = value->value<ClefType>();
     return [target = loia::move(target), clef, props = loia::move(*checked)](EditContext &context) -> Result<void> {
@@ -359,18 +359,18 @@ Result<Step> prepare_clef(EditContext &, Target target, loia::String name, const
         Segment *segment = at->segment;
         if (!segment) return invalid("clef anchor has no segment");
         Score *score = segment->score();
-        const auto staff = mu::engraving::track2staff(at->track);
-        const auto voice = mu::engraving::track2voice(at->track);
-        Staff *staff_of = score->staff(mu::engraving::staff_idx_t(staff));
+        const auto staff = engrave::score::track2staff(at->track);
+        const auto voice = engrave::score::track2voice(at->track);
+        Staff *staff_of = score->staff(engrave::score::staff_idx_t(staff));
         EngravingItem *before =
-            segment->element(mu::engraving::staff2track(mu::engraving::staff_idx_t(staff), mu::engraving::voice_idx_t(voice)));
+            segment->element(engrave::score::staff2track(engrave::score::staff_idx_t(staff), engrave::score::voice_idx_t(voice)));
         if (!before) before = segment;
-        const mu::engraving::Fraction tick = before->tick();
-        Clef *was = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff)));
-        mu::engraving::EditClef::change_clef(score, staff_of, before, clef);
+        const engrave::score::Fraction tick = before->tick();
+        Clef *was = clef_in_effect(score, tick, engrave::score::staff2track(engrave::score::staff_idx_t(staff)));
+        engrave::score::EditClef::change_clef(score, staff_of, before, clef);
         // A clef that the change put in place of nothing, or of another clef, is what
         // the operation created; a clef that changed in place was already the caller's.
-        if (Clef *now = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff))); now) {
+        if (Clef *now = clef_in_effect(score, tick, engrave::score::staff2track(engrave::score::staff_idx_t(staff))); now) {
             change_settings(*now, props);
             if (now != was) context.created(now);
         }
@@ -390,7 +390,7 @@ Result<Step> prepare(EditContext &context, const SetLayoutBreak &op) {
         if (!(*object)->is_measure_base()) {
             return invalid(loia::format("a {} is not a measure or a frame", (*object)->type_name()));
         }
-        auto *mb = mu::engraving::to_measure_base(*object);
+        auto *mb = engrave::score::to_measure_base(*object);
         mb->change_break(on, kind);
         return {};
     };

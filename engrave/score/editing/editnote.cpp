@@ -28,7 +28,7 @@ import engrave.engraving.dom;
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-using namespace mu::engraving;
+using namespace engrave::score;
 
 static void apply_change_pitch(Note *note, int pitch, int tpc1, int tpc2) {
     if (note->pitch() == pitch && note->tpc1() == tpc1 && note->tpc2() == tpc2) return;
