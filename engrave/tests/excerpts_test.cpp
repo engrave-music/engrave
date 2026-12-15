@@ -29,12 +29,12 @@ void save(loia::StrView path, loia::Span<const loia::u8> bytes) {
     expect(bool(engrave::fs::write_file_bytes(path, bytes)), "Cannot write test output");
 }
 
-loia::Vec<loia::u8> finalized_native_export(const engrave::runtime::EngineContext &context, engrave::score::MasterScore &master) {
+loia::Vec<loia::u8> finalized_native_export(engrave::runtime::EngineContext &context, engrave::score::MasterScore &master) {
     engrave::assign_missing_ids(master);
     return engrave::runtime::export_native_score(context, master, engrave::Format::MSCZ).value();
 }
 
-loia::Vec<loia::u8> export_selection(const engrave::runtime::EngineContext &context, engrave::score::Score *score, bool midi) {
+loia::Vec<loia::u8> export_selection(engrave::runtime::EngineContext &context, engrave::score::Score *score, bool midi) {
     loia::Vec<loia::u8> bytes;
     engrave::base::io::Buffer buffer(&bytes);
     buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
@@ -94,7 +94,7 @@ engrave::score::ChordLine *check_chordline_playback(engrave::score::Score *score
     return line;
 }
 
-void test_chordline_playback(const engrave::runtime::EngineContext &context, bool enabled) {
+void test_chordline_playback(engrave::runtime::EngineContext &context, bool enabled) {
     auto master_box = engrave::runtime::load_native_score(context, chordline_mscx(enabled), "mscx").value();
     auto *master = master_box.get();
     expect(engrave::runtime::list_score_excerpts(master).value().empty(), "Chordline fixture already has excerpts");
@@ -128,7 +128,7 @@ engrave::score::Note *first_measure_note(engrave::score::Score *score, engrave::
 }
 
 // Headless excerpts have no open view; MutationSession::end alone must propagate linked master edits.
-void test_unopened_excerpt_follows_master_edit(const engrave::runtime::EngineContext &context) {
+void test_unopened_excerpt_follows_master_edit(engrave::runtime::EngineContext &context) {
     using namespace engrave::score;
     auto master_box = engrave::runtime::load_native_score(context, transposing_fixture, "musicxml").value();
     auto *master = master_box.get();
@@ -152,7 +152,7 @@ void test_unopened_excerpt_follows_master_edit(const engrave::runtime::EngineCon
     expect(exported->tpc2() == Tpc::TPC_D_S, "Unopened excerpt export lost the written D#5 spelling");
 }
 
-void test_instrument_lifetimes(const engrave::runtime::EngineContext &context) {
+void test_instrument_lifetimes(engrave::runtime::EngineContext &context) {
     using namespace engrave::score;
     auto master_box = engrave::runtime::load_native_score(context, fixture, "musicxml").value();
     auto *master = master_box.get();

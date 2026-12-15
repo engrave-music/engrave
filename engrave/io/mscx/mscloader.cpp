@@ -49,7 +49,7 @@ static EngravingResult<void> validate_reader_version(int version, bool ignore_ve
     return {};
 }
 
-EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader, rw::ReadInOutData *in_out,
+EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, MscReader &msc_reader, rw::ReadInOutData *in_out,
                                            bool ignore_version_error) {
 
     IF_ASSERT_FAILED(msc_reader.is_opened()) { return make_error(Err::FILE_OPEN_ERROR, msc_reader.params().file_path.view()); }
@@ -60,7 +60,7 @@ EngravingResult<void> MscLoader::load_mscx(MasterScore *score, loia::Span<const 
     return load(score, nullptr, xml, out, false);
 }
 
-EngravingResult<void> MscLoader::load(MasterScore *master_score, const MscReader *reader, loia::Span<const loia::u8> score_data,
+EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *reader, loia::Span<const loia::u8> score_data,
                                       rw::ReadInOutData *in_out, bool ignore_version_error) {
     // A standalone MSCX has the same defaults as a container with no sidecars.
     if (!reader || reader->is_container()) {

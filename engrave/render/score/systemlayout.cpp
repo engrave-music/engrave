@@ -2367,7 +2367,7 @@ void SystemLayout::set_measure_height(System *system, double height, const Layou
 //    bottom   - bottom system
 //---------------------------------------------------------
 
-double SystemLayout::min_distance(const System *top, const System *bottom, const LayoutContext &ctx) {
+double SystemLayout::min_distance(System *top, const System *bottom, const LayoutContext &ctx) {
 
     const LayoutConfiguration &conf = ctx.conf();
     const DomAccessor &dom = ctx.dom();

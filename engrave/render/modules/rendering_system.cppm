@@ -310,7 +310,7 @@ struct SystemLayout {
     static void restore_layout2(System *system, LayoutContext &ctx);
     static void set_measure_height(System *system, double height, const LayoutContext &ctx);
 
-    static double min_distance(const System *top, const System *bottom, const LayoutContext &ctx);
+    static double min_distance(System *top, const System *bottom, const LayoutContext &ctx);
 
     static void center_elements_between_staves(const System *system);
     /* Centers the systems which were laid out during this layout but whose page was not

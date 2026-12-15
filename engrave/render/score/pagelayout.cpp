@@ -150,7 +150,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         //
         double distance;
         if (ctx.state().prev_system()) {
-            distance = SystemLayout::min_distance(ctx.state().prev_system(), ctx.state().cur_system(), ctx);
+            distance = SystemLayout::min_distance(ctx.mut_state().prev_system(), ctx.state().cur_system(), ctx);
         } else {
             // this is the first system on page
             // get page lock here
@@ -238,8 +238,8 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
             !ctx.state().cur_system() || (break_pages && (ctx.state().prev_system()->page_break() || end_of_page_lock || page_lock_start));
 
         if (!is_page_break && !page_lock) {
-            double dist =
-                SystemLayout::min_distance(ctx.state().prev_system(), ctx.state().cur_system(), ctx) + ctx.state().cur_system()->height();
+            double dist = SystemLayout::min_distance(ctx.mut_state().prev_system(), ctx.state().cur_system(), ctx) +
+                          ctx.state().cur_system()->height();
             Box *vbox = ctx.state().cur_system()->vbox();
             if (vbox) {
                 if (footer_extension > 0) {

@@ -844,8 +844,8 @@ struct SpannerMap {
 
     inline explicit SpannerMap(const Score *score = nullptr) noexcept : score_(score) {}
 
-    const IntervalList &find_contained(int start, int stop, bool exclude_collisions = false) const;
-    const IntervalList &find_overlapping(int start, int stop, bool exclude_collisions = false) const;
+    IntervalList find_contained(int start, int stop, bool exclude_collisions = false) const;
+    IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) const;
 
     inline MapView map() const noexcept { return MapView{&map_, score_}; }
 
@@ -881,14 +881,9 @@ struct SpannerMap {
         members_.clear();
         index_.clear();
         collision_free_index_.clear();
-        id_results_.clear();
-        results_.clear();
-        dirty_ = true;
     }
 
-    void update() const;
-
-    inline void set_dirty() const noexcept { dirty_ = true; } // must be called if a spanner changes start/length
+    void update();
 #ifndef NDEBUG
     void dump() const;
 #endif
@@ -896,7 +891,7 @@ struct SpannerMap {
 private:
     friend struct CheckpointAccess;
     static Spanner *resolve_spanner(const Score *score, SpannerId id) noexcept;
-    void populate_results() const;
+    IntervalList resolve_intervals(const IdIntervalList &ids) const;
 
     const Score *score_ = nullptr;
     StorageMap map_;
@@ -909,11 +904,8 @@ private:
 
     loia::HashMap<SpannerId, Membership> members_;
     void index_member(SpannerId id, int tick);
-    mutable bool dirty_ = true;
-    mutable FlatIntervalIndex<SpannerId> index_;
-    mutable FlatIntervalIndex<SpannerId> collision_free_index_;
-    mutable IdIntervalList id_results_;
-    mutable IntervalList results_;
+    FlatIntervalIndex<SpannerId> index_;
+    FlatIntervalIndex<SpannerId> collision_free_index_;
 };
 } // namespace engrave::score
 

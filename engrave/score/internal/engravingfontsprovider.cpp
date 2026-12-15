@@ -45,13 +45,14 @@ void EngravingFontsProvider::deinit() {
 void EngravingFontsProvider::add_internal_font(loia::StrView name, loia::StrView family, loia::StrView file_path) {
     const loia::String metadata_path = loia::path::join(loia::path::parent(file_path), "metadata.json");
     symbol_fonts_.push_back(loia::make_arc<EngravingFont>(font_engine_, *this, name, family, file_path, metadata_path));
-    fallback_.font = nullptr;
+    fallback_.font = do_font_by_name(fallback_.name);
 }
 
 void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, loia::StrView file_path,
                                                loia::StrView metadata_path) {
     external_symbol_fonts_.emplace(engrave::base::text_ops::to_lower_ascii(name),
                                    loia::make_arc<EngravingFont>(font_engine_, *this, name, family, file_path, metadata_path));
+    fallback_.font = do_font_by_name(fallback_.name);
 }
 
 EngravingFont *EngravingFontsProvider::do_font_by_name(loia::StrView name) const {
@@ -95,14 +96,11 @@ loia::Vec<EngravingFontPtr> EngravingFontsProvider::fonts() const {
 
 void EngravingFontsProvider::set_fallback_font(loia::StrView name) {
     fallback_.name = name;
-    fallback_.font = nullptr;
+    fallback_.font = do_font_by_name(fallback_.name);
 }
 
 EngravingFont *EngravingFontsProvider::do_fallback_font() const {
-    if (!fallback_.font) {
-        fallback_.font = do_font_by_name(fallback_.name);
-        IF_ASSERT_FAILED(fallback_.font) { return nullptr; }
-    }
+    IF_ASSERT_FAILED(fallback_.font) { return nullptr; }
 
     return fallback_.font;
 }
@@ -117,7 +115,7 @@ bool EngravingFontsProvider::is_fallback_font(const EngravingFont *f) const { re
 
 void EngravingFontsProvider::clear_external_fonts() {
     external_symbol_fonts_.clear();
-    fallback_.font = nullptr;
+    fallback_.font = do_font_by_name(fallback_.name);
 }
 
 void EngravingFontsProvider::load_all_fonts() {

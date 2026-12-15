@@ -205,15 +205,15 @@ EngineContext::~EngineContext() {
     s_context_active = false;
 }
 
-engrave::base::io::NativeFileSystem &EngineContext::file_system() const { return **impl_->file_system; }
+engrave::base::io::NativeFileSystem &EngineContext::file_system() { return **impl_->file_system; }
 
-RuntimeAssets &EngineContext::assets() const { return **impl_->assets; }
+RuntimeAssets &EngineContext::assets() { return **impl_->assets; }
 
-FontRegistry &EngineContext::fonts_database() const { return (*impl_->assets)->fonts_database(); }
+FontRegistry &EngineContext::fonts_database() { return (*impl_->assets)->fonts_database(); }
 
-EngravingServices &EngineContext::engraving() const { return impl_->engraving; }
+EngravingServices &EngineContext::engraving() { return impl_->engraving; }
 
-const mpe::ArticulationProfilesRepository &EngineContext::articulation_profiles() const { return **impl_->articulation_profiles; }
+mpe::ArticulationProfilesRepository &EngineContext::articulation_profiles() { return **impl_->articulation_profiles; }
 
 const engrave::io::musicxml::MusicXmlConfiguration &EngineContext::music_xml() const { return **impl_->music_xml; }
 } // namespace engrave::runtime

@@ -329,7 +329,7 @@ extern engrave::Engine *g_engine;
 
 /// Owns a `new`-allocated object and deletes it on scope exit.
 template <typename T>
-class DeletePtr {
+struct DeletePtr {
 public:
     DeletePtr() = default;
 

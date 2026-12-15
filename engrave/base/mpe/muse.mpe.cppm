@@ -2257,14 +2257,14 @@ struct ArticulationProfilesRepository {
     inline explicit ArticulationProfilesRepository(engrave::base::io::NativeFileSystem &file_system) : file_system_(file_system) {}
 
     ArticulationsProfilePtr create_new() const;
-    ArticulationsProfilePtr default_profile(const ArticulationFamily family) const;
+    ArticulationsProfilePtr default_profile(const ArticulationFamily family);
     ArticulationsProfilePtr load_profile(loia::StrView path) const;
 
 private:
     inline engrave::base::io::NativeFileSystem *file_system() const { return &file_system_; }
 
     // optional preserves cached load failures (a cached nullopt is still a cache hit).
-    mutable loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<loia::usize>(SoundCategory::LAST)> default_profiles_;
+    loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<loia::usize>(SoundCategory::LAST)> default_profiles_;
 
     engrave::base::io::NativeFileSystem &file_system_;
 };
@@ -2276,20 +2276,13 @@ private:
 export namespace engrave::base::mpe {
 // Owner-thread lookup at first use; direct population needs no repository.
 struct ArticulationProfileBundle {
-    mutable loia::Array<ArticulationsProfilePtr, static_cast<loia::usize>(SoundCategory::LAST)> profiles;
-    const ArticulationProfilesRepository *repository = nullptr;
+    loia::Array<ArticulationsProfilePtr, static_cast<loia::usize>(SoundCategory::LAST)> profiles;
+    ArticulationProfilesRepository *repository = nullptr;
 
     inline ArticulationsProfilePtr default_profile(ArticulationFamily family) const {
         const auto index = static_cast<loia::usize>(family);
         if (index >= profiles.size()) return loia::nullopt;
-        if (repository && !resolved_[index]) {
-            profiles[index] = repository->ArticulationProfilesRepository::default_profile(family);
-            resolved_[index] = true;
-        }
-        return profiles[index];
+        return repository ? repository->default_profile(family) : profiles[index];
     }
-
-private:
-    mutable loia::Array<bool, static_cast<loia::usize>(SoundCategory::LAST)> resolved_{};
 };
 } // namespace engrave::base::mpe

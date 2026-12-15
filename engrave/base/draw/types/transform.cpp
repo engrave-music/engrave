@@ -30,20 +30,22 @@ using namespace engrave::base::draw;
 
 static constexpr double near_clip = 0.000001;
 
-Transform::Transform(double h11, double h12, double h21, double h22, double dx, double dy) noexcept
-    : affine_(h11, h12, h21, h22, dx, dy), dirty_(TransformationType::SHEAR) {}
+Transform::Transform(double h11, double h12, double h21, double h22, double dx, double dy) noexcept : affine_(h11, h12, h21, h22, dx, dy) {
+    update_type();
+}
 
 Transform::Transform(double h11, double h12, double h13, double h21, double h22, double h23, double h31, double h32, double h33) noexcept
-    : affine_(h11, h12, h21, h22, h31, h32), m13_(h13), m23_(h23), m33_(h33), type_(TransformationType::NONE),
-      dirty_(TransformationType::PROJECT) {}
+    : affine_(h11, h12, h21, h22, h31, h32), m13_(h13), m23_(h23), m33_(h33) {
+    update_type();
+}
 
 Transform Transform::operator*(const Transform &m) const noexcept {
-    const TransformationType other_type = m.inline_type();
+    const TransformationType other_type = m.type_;
 
     if (other_type == TransformationType::NONE) {
         return *this;
     }
-    const TransformationType this_type = inline_type();
+    const TransformationType this_type = type_;
     if (this_type == TransformationType::NONE) {
         return m;
     }
@@ -103,17 +105,16 @@ Transform Transform::operator*(const Transform &m) const noexcept {
             t.m33_ = m33;
         }
     }
-    t.dirty_ = type;
-    t.type_ = type;
+    t.update_type();
     return t;
 }
 
 Transform &Transform::operator*=(const Transform &o) noexcept {
-    const TransformationType other_type = o.inline_type();
+    const TransformationType other_type = o.type_;
     if (other_type == TransformationType::NONE) {
         return *this;
     }
-    const TransformationType this_type = inline_type();
+    const TransformationType this_type = type_;
     if (this_type == TransformationType::NONE) {
         return operator=(o);
     }
@@ -173,8 +174,7 @@ Transform &Transform::operator*=(const Transform &o) noexcept {
             m33_ = m33;
         }
     }
-    dirty_ = t;
-    type_ = t;
+    update_type();
     return *this;
 }
 
@@ -189,10 +189,11 @@ void Transform::set_matrix(double m11, double m12, double m13, double m21, doubl
     affine_.dx_ = m31;
     affine_.dy_ = m32;
     m33_ = m33;
-    dirty_ = TransformationType::PROJECT;
+    update_type();
 }
 
 void Transform::reset() noexcept {
+    type_ = TransformationType::NONE;
     affine_.m11_ = affine_.m22_ = m33_ = 1.0;
     affine_.m12_ = m13_ = affine_.m21_ = m23_ = affine_.dx_ = affine_.dy_ = 0.0;
 }
@@ -211,52 +212,26 @@ Transform Transform::adjoint() const noexcept {
     return Transform(h11, h12, h13, h21, h22, h23, h31, h32, h33);
 }
 
-Transform::TransformationType Transform::type() const noexcept {
-    if (dirty_ == TransformationType::NONE || dirty_ < type_) {
-        return type_;
+void Transform::update_type() noexcept {
+    if (!real_is_null(m13_) || !real_is_null(m23_) || !real_is_null(m33_ - 1)) {
+        type_ = TransformationType::PROJECT;
+    } else if (!real_is_null(affine_.m12_) || !real_is_null(affine_.m21_)) {
+        const double dot = affine_.m11_ * affine_.m12_ + affine_.m21_ * affine_.m22_;
+        type_ = real_is_null(dot) ? TransformationType::ROTATE : TransformationType::SHEAR;
+    } else if (!real_is_null(affine_.m11_ - 1) || !real_is_null(affine_.m22_ - 1)) {
+        type_ = TransformationType::SCALE;
+    } else if (!real_is_null(affine_.dx_) || !real_is_null(affine_.dy_)) {
+        type_ = TransformationType::TRANSLATE;
+    } else {
+        type_ = TransformationType::NONE;
     }
-    switch (dirty_) {
-        case TransformationType::PROJECT:
-            if (!real_is_null(m13_) || !real_is_null(m23_) || !real_is_null(m33_ - 1)) {
-                type_ = TransformationType::PROJECT;
-                break;
-            }
-        // fall through
-        case TransformationType::SHEAR:
-        case TransformationType::ROTATE:
-            if (!real_is_null(affine_.m12_) || !real_is_null(affine_.m21_)) {
-                const double dot = affine_.m11_ * affine_.m12_ + affine_.m21_ * affine_.m22_;
-                if (real_is_null(dot)) {
-                    type_ = TransformationType::ROTATE;
-                } else {
-                    type_ = TransformationType::SHEAR;
-                }
-                break;
-            }
-        // fall through
-        case TransformationType::SCALE:
-            if (!real_is_null(affine_.m11_ - 1) || !real_is_null(affine_.m22_ - 1)) {
-                type_ = TransformationType::SCALE;
-                break;
-            }
-        // fall through
-        case TransformationType::TRANSLATE:
-            if (!real_is_null(affine_.dx_) || !real_is_null(affine_.dy_)) {
-                type_ = TransformationType::TRANSLATE;
-                break;
-            }
-        // fall through
-        case TransformationType::NONE: type_ = TransformationType::NONE; break;
-    }
-    dirty_ = TransformationType::NONE;
-    return type_;
 }
 
 PointF Transform::map(const PointF &p) const noexcept {
     double fx = p.x();
     double fy = p.y();
     double x = 0.0, y = 0.0;
-    TransformationType t = inline_type();
+    TransformationType t = type_;
     switch (t) {
         case TransformationType::NONE:
             x = fx;
@@ -290,7 +265,7 @@ LineF Transform::map(const LineF &l) const noexcept {
     double fx2 = l.x2();
     double fy2 = l.y2();
     double x1 = 0.0, y1 = 0.0, x2 = 0.0, y2 = 0.0;
-    TransformationType t = inline_type();
+    TransformationType t = type_;
     switch (t) {
         case TransformationType::NONE:
             x1 = fx1;
@@ -337,7 +312,7 @@ static inline bool needs_perspective_clipping(const RectF &rect, const Transform
 }
 
 RectF Transform::map(const RectF &rect) const {
-    TransformationType t = inline_type();
+    TransformationType t = type_;
     if (t <= TransformationType::TRANSLATE) {
         return rect.translated(affine_.dx_, affine_.dy_);
     }
@@ -397,7 +372,7 @@ RectF Transform::map(const RectF &rect) const {
 }
 
 PainterPath Transform::map(const PainterPath &path) const {
-    TransformationType t = inline_type();
+    TransformationType t = type_;
     if (t == TransformationType::NONE || path.element_count() == 0) {
         return path;
     }
@@ -440,7 +415,7 @@ Transform &Transform::rotate(double a) noexcept {
         sina = loia::sin(b);
         cosa = loia::cos(b);
     }
-    switch (inline_type()) {
+    switch (type_) {
         case TransformationType::NONE:
         case TransformationType::TRANSLATE:
             affine_.m11_ = cosa;
@@ -479,9 +454,7 @@ Transform &Transform::rotate(double a) noexcept {
             break;
         }
     }
-    if (dirty_ < TransformationType::ROTATE) {
-        dirty_ = TransformationType::ROTATE;
-    }
+    update_type();
 
     return *this;
 }
@@ -489,7 +462,7 @@ Transform &Transform::rotate(double a) noexcept {
 Transform &Transform::rotate_radians(double a) noexcept {
     double sina = loia::sin(a);
     double cosa = loia::cos(a);
-    switch (inline_type()) {
+    switch (type_) {
         case TransformationType::NONE:
         case TransformationType::TRANSLATE:
             affine_.m11_ = cosa;
@@ -528,9 +501,7 @@ Transform &Transform::rotate_radians(double a) noexcept {
             break;
         }
     }
-    if (dirty_ < TransformationType::ROTATE) {
-        dirty_ = TransformationType::ROTATE;
-    }
+    update_type();
 
     return *this;
 }
@@ -539,7 +510,7 @@ Transform &Transform::translate(double dx, double dy) noexcept {
     if (real_is_null(dx) && real_is_null(dy)) {
         return *this;
     }
-    switch (inline_type()) {
+    switch (type_) {
         case TransformationType::NONE:
             affine_.dx_ = dx;
             affine_.dy_ = dy;
@@ -560,9 +531,7 @@ Transform &Transform::translate(double dx, double dy) noexcept {
             affine_.dy_ += dy * affine_.m22_ + dx * affine_.m12_;
             break;
     }
-    if (dirty_ < TransformationType::TRANSLATE) {
-        dirty_ = TransformationType::TRANSLATE;
-    }
+    update_type();
     return *this;
 }
 
@@ -570,7 +539,7 @@ Transform &Transform::scale(double sx, double sy) noexcept {
     if (real_is_equal(sx, 1) && real_is_equal(sy, 1)) {
         return *this;
     }
-    switch (inline_type()) {
+    switch (type_) {
         case TransformationType::NONE:
         case TransformationType::TRANSLATE:
             affine_.m11_ = sx;
@@ -586,9 +555,7 @@ Transform &Transform::scale(double sx, double sy) noexcept {
             affine_.m22_ *= sy;
             break;
     }
-    if (dirty_ < TransformationType::SCALE) {
-        dirty_ = TransformationType::SCALE;
-    }
+    update_type();
     return *this;
 }
 
@@ -596,7 +563,7 @@ Transform &Transform::shear(double sh, double sv) noexcept {
     if (real_is_null(sh) && real_is_null(sv)) {
         return *this;
     }
-    switch (inline_type()) {
+    switch (type_) {
         case TransformationType::NONE:
         case TransformationType::TRANSLATE:
             affine_.m12_ = sv;
@@ -626,16 +593,14 @@ Transform &Transform::shear(double sh, double sv) noexcept {
             break;
         }
     }
-    if (dirty_ < TransformationType::SHEAR) {
-        dirty_ = TransformationType::SHEAR;
-    }
+    update_type();
     return *this;
 }
 
 Transform Transform::inverted() const noexcept {
     Transform invert;
     bool inv = true;
-    switch (inline_type()) {
+    switch (type_) {
         case TransformationType::NONE: break;
         case TransformationType::TRANSLATE:
             invert.affine_.dx_ = -affine_.dx_;
@@ -664,9 +629,7 @@ Transform Transform::inverted() const noexcept {
     }
 
     if (inv) {
-        // inverting doesn't change the type
-        invert.type_ = type_;
-        invert.dirty_ = dirty_;
+        invert.update_type();
     }
     return invert;
 }

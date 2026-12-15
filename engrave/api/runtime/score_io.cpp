@@ -160,9 +160,8 @@ engrave::Result<void> import_guitarpro_score(engrave::score::MasterScore *score,
 
 } // namespace
 
-engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const EngineContext &context, loia::StrView input,
-                                                                          loia::StrView format, bool transaction_snapshot,
-                                                                          loia::Vec<loia::String> *consumed) {
+engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(EngineContext &context, loia::StrView input, loia::StrView format,
+                                                                          bool transaction_snapshot, loia::Vec<loia::String> *consumed) {
     const auto limit =
         format == "mscx" || format == "musicxml" || format == "xml" ? engrave::max_uncompressed_file_bytes : engrave::max_input_bytes;
     if (input.empty() || (!transaction_snapshot && input.size() > limit))
@@ -260,7 +259,7 @@ engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const 
 }
 
 engrave::Result<loia::Box<engrave::score::MasterScore>>
-load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
+load_native_score_dir(EngineContext &context, loia::StrView mscx_path,
                       loia::Optional<loia::FnRef<void(engrave::score::MasterScore &)>> before_finish) {
     auto master = loia::make_box<engrave::score::MasterScore>(context.engraving());
     master->set_file_path("Untitled.mscz");
@@ -277,7 +276,7 @@ load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
     return master;
 }
 
-engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, engrave::score::MasterScore &master,
+engrave::Result<loia::Vec<loia::u8>> export_native_score(EngineContext &context, engrave::score::MasterScore &master,
                                                          engrave::Format format, const ScoreWriteOptions &options) {
     using engrave::Format;
     engrave::score::Score *score = &master;

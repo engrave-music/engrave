@@ -167,7 +167,7 @@ private:
     loia::HashMap<track_idx_t, engrave::score::Slur *> slurs; // map(track, slur)
     loia::HashMap<loia::u64 /* part ID */, int /* fret position */> capo_params_;
 
-    mutable GPBeat *current_gp_beat_ = nullptr; // used for passing info from notes
+    GPBeat *current_gp_beat_ = nullptr; // used for passing info from notes
 
     loia::HashMap<loia::u16, loia::u16> drum_extension;
     engrave::score::Volta *last_volta = nullptr;

@@ -188,7 +188,7 @@ struct Engine {
 
     // The templates listed in resources/templates/categories.json, in that
     // file's order.
-    loia::Vec<TemplateInfo> templates() const;
+    loia::Vec<TemplateInfo> templates();
 
     // Catalog order, with the first definition of each ID used by AddPart.
     loia::Vec<InstrumentInfo> instruments() const;

@@ -1992,9 +1992,9 @@ private:
     int harmonic_pitch_offset_ = 0;
     DisplayFretOption display_fret_ = DisplayFretOption::NO_HARMONIC;
     int string_ = -1;
-    mutable int tpc_[2] = {Tpc::TPC_INVALID, Tpc::TPC_INVALID}; // tonal pitch class  (concert/transposing)
-    mutable int pitch_ = 0;                                     // Note pitch as midi value (0 - 127).
-    mutable double cent_offset_ = 0.0;                          // Pitch offset in cents (100 cents = 1 semitone)
+    int tpc_[2] = {Tpc::TPC_INVALID, Tpc::TPC_INVALID}; // tonal pitch class  (concert/transposing)
+    int pitch_ = 0;                                     // Note pitch as midi value (0 - 127).
+    double cent_offset_ = 0.0;                          // Pitch offset in cents (100 cents = 1 semitone)
 
     int user_velocity_ = 0; // velocity user offset in percent, or absolute velocity for this note
     int fixed_line_ = 0;    // fixed line number if _fixed == true

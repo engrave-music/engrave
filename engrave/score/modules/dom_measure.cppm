@@ -570,7 +570,7 @@ public:
         return flag(ElementFlag::END_OF_MEASURE_CHANGE);
     } // Key/time sigs which should be placed at the end of the measure
 
-    inline void set_end_of_measure_change(bool val) const { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
+    inline void set_end_of_measure_change(bool val) { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
 
     void fix_staff_idx();
 
@@ -784,7 +784,7 @@ public:
 
     bool goes_before(const Segment *next_segment, bool rendered = false) const;
 
-    void check_empty() const;
+    void check_empty();
 
     double x_pos_in_system_coords() const;
     void set_x_pos_in_system_coords(double x);
@@ -807,7 +807,7 @@ private:
     void init();
     void check_element(EngravingItem *, track_idx_t track);
 
-    inline void set_empty(bool val) const { set_flag(ElementFlag::EMPTY, val); }
+    inline void set_empty(bool val) { set_flag(ElementFlag::EMPTY, val); }
 
     SegmentType segment_type_ = SegmentType::INVALID;
     loia::u32 seg_index_ = invalid_seg_index;
@@ -1268,7 +1268,7 @@ public:
 
     inline bool end_of_measure_change() const { return flag(ElementFlag::END_OF_MEASURE_CHANGE); }
 
-    inline void set_end_of_measure_change(bool val) const { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
+    inline void set_end_of_measure_change(bool val) { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
 
     inline Segment *first() const { return segments_.first(); }
 

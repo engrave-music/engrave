@@ -298,6 +298,9 @@ loia::Expected<bool, engrave::base::StoreLimit> PlaybackContext::update(const tr
     IF_ASSERT_FAILED(track_from <= track_to) { return true; }
 
     dynamics_curve_by_track_.clear();
+    for (track_idx_t track = track_from; track < track_to; ++track) {
+        dynamics_curve_by_track_.emplace(track, dynamics_curve(track));
+    }
 
     for (const RepeatSegment *repeat_segment : score_->repeat_list(expand_repeats)) {
         if (checkpoint && (*checkpoint)()) return false;
@@ -703,7 +706,6 @@ const engrave::score::AutomationCurve *PlaybackContext::dynamics_curve(const tra
         }
     }
 
-    dynamics_curve_by_track_.emplace(track_idx, curve);
     return curve;
 }
 

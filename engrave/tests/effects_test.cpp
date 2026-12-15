@@ -57,6 +57,23 @@ bool same_error(const engrave::Error &a, const engrave::Error &b) {
 
 } // namespace
 
+TEST("Painter/TransformTracksMatrixChanges") {
+    using engrave::base::PointF;
+    using engrave::base::draw::Transform;
+    const PointF point(2.0, 4.0);
+    Transform transform;
+    transform.translate(5.0, 7.0).scale(2.0, 3.0);
+    CHECK(transform.map(point) == PointF(9.0, 19.0));
+    transform.rotate(90.0);
+    CHECK(transform.inverted().map(transform.map(point)) == point);
+    transform.reset();
+    CHECK(transform.map(point) == point);
+    transform *= 2.0;
+    CHECK(transform.map(point) == point);
+    transform.set_matrix(1.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+    CHECK(transform.map(point) == PointF(1.0, 2.0));
+}
+
 TEST("Painter/MissingFontFailsAndRegisteredFaceOutlivesItsCache") {
     auto font_bytes = engrave::fs::read_file_bytes(engrave::fs::join(g_assets, "fonts/FreeSerif.ttf"));
     REQUIRE(font_bytes, "{}", font_bytes.error().message.c_str());

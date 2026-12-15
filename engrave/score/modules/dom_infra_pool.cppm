@@ -1198,7 +1198,7 @@ private:
 
     loia::u64 max_sequential_val_ = 0;
     loia::u64 revision_ = next_content_revision();
-    mutable loia::Optional<loia::Arc<const Image>> checkpoint_image_;
+    loia::Optional<loia::Arc<const Image>> checkpoint_image_;
 };
 } // namespace engrave::score
 

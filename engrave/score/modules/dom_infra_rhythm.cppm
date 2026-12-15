@@ -432,13 +432,13 @@ public:
 private:
     void clear_segments();
     void collect_repeat_list_elements();
-    loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
-    find_marker(loia::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
-                RepeatListElementList::const_iterator reference_repeat_list_element_it) const;
+    loia::Pair<loia::Vec<RepeatListElementList>::iterator, RepeatListElementList::iterator>
+    find_marker(loia::String label, loia::Vec<RepeatListElementList>::iterator reference_section_it,
+                RepeatListElementList::iterator reference_repeat_list_element_it);
 
-    void perform_jump(loia::Vec<RepeatListElementList>::const_iterator section_it,
-                      RepeatListElementList::const_iterator repeat_list_element_target_it, bool with_repeats, int *const playback_count,
-                      Volta const **const active_volta, RepeatListElement const **const start_repeat_reference) const;
+    void perform_jump(loia::Vec<RepeatListElementList>::iterator section_it, RepeatListElementList::iterator repeat_list_element_target_it,
+                      bool with_repeats, int *const playback_count, Volta const **const active_volta,
+                      RepeatListElement const **const start_repeat_reference) const;
     void unwind();
     void flatten();
 
@@ -849,7 +849,7 @@ struct ScoreRange {
 
     ~ScoreRange();
     void read(Segment *first, Segment *last, bool read_spanner = true);
-    engrave::Result<void> write(Score *, const Fraction &) const;
+    engrave::Result<void> write(Score *, const Fraction &);
     Fraction ticks() const;
 
     inline Segment *first() const { return first_; }
@@ -861,7 +861,7 @@ struct ScoreRange {
 
 protected:
     loia::Vec<Spanner *> spanner_;
-    mutable loia::Vec<Annotation> annotations_;
+    loia::Vec<Annotation> annotations_;
 
 private:
     struct BarLinesBackup {
@@ -972,7 +972,7 @@ private:
     friend struct TrackList;
 
     loia::Vec<TrackList *> tracks_;
-    mutable loia::Vec<Tie *> start_ties_;
+    loia::Vec<Tie *> start_ties_;
     loia::Vec<SpacerBackup> spacers_;
     loia::Vec<JumpsMarkersBackup> jumps_markers_;
     loia::HashMap<const Chord *, const Chord *> read_chords_;

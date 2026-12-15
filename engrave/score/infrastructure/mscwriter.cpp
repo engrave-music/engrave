@@ -81,7 +81,7 @@ bool MscWriter::has_error() const noexcept { return had_error_ || (writer_ && wr
 
 void MscWriter::set_error() noexcept { had_error_ = true; }
 
-MscWriter::Writer *MscWriter::writer() const {
+MscWriter::Writer *MscWriter::writer() {
     if (!writer_) {
         switch (params_.mode) {
             case MscIoMode::ZIP: writer_ = new Writer(loia::in_place_type<ZipFileWriter>, params_.compress); break;

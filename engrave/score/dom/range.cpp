@@ -1267,7 +1267,7 @@ void ScoreRange::restore_volta(Score *score, const Fraction &tick, Volta *v) con
 //   write
 //---------------------------------------------------------
 
-engrave::Result<void> ScoreRange::write(Score *score, const Fraction &tick) const {
+engrave::Result<void> ScoreRange::write(Score *score, const Fraction &tick) {
     TrackList::WrittenChordMap written_chords;
     for (TrackList *dl : tracks_) {
         track_idx_t track = dl->track();

@@ -736,7 +736,7 @@ TEST("EngineLifecycle/CairoContextKeepsItsFontUsableAfterEngineTeardown") {
     {
         auto context_res = engrave::runtime::EngineContext::create(g_resources);
         REQUIRE(context_res, "{}", context_res.error().message.c_str());
-        const engrave::runtime::EngineContext &context = **context_res;
+        engrave::runtime::EngineContext &context = **context_res;
         Painter painter(cr, context.assets().cairo_fonts(), 72);
         Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);

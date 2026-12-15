@@ -30,9 +30,9 @@ Result<DocumentMix> DocumentState::mix_for(const ScoreSel &selection, loia::Span
             effective->reverb = project->reverb;
             effective->reverb_send = project->reverb_send;
             for (const auto &track : project->tracks) {
-                const auto part = resolve(*master, track.track.part);
-                if (!part || !part->object->is_part()) continue;
-                const auto id = score::to_part(part->object)->id().to_string();
+                const auto *part = find_published_item(*master, track.track.part);
+                if (!part || !part->is_part()) continue;
+                const auto id = score::to_part(part)->id().to_string();
                 effective->tracks[{id, track.track.instrument_id}] = {track.gain_db, track.pan, track.mute, track.solo};
             }
         }

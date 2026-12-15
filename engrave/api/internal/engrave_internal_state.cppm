@@ -226,8 +226,7 @@ struct DocumentState {
     };
 
     Result<Snapshot> capture_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled = loia::nullopt,
-                                      loia::usize byte_limit = 128 * 1024 * 1024,
-                                      loia::Optional<loia::usize> checkpoint_name_size = {}) const;
+                                      loia::usize byte_limit = 128 * 1024 * 1024, loia::Optional<loia::usize> checkpoint_name_size = {});
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
     void rollback_score_checkpoint(engrave::score::ScoreCheckpoint checkpoint, loia::u64 saved_revision);
     Result<void> apply_restored_score(loia::Box<engrave::score::MasterScore> restored, const SnapshotMeta &meta, bool advance_revision);
@@ -241,7 +240,7 @@ struct DocumentState {
     // Declared before master: payloads remain available throughout DOM teardown.
     using LayoutOutputs = loia::Vec<loia::Box<engrave::score::rendering::score::LayoutDataStore>>;
     LayoutOutputs layout_outputs;
-    mutable loia::Box<engrave::score::MasterScore> master;
+    loia::Box<engrave::score::MasterScore> master;
     // The source MSCZ's audiosettings.json, read before the DOM exists; a
     // document from any other format, or from a template, has neutral values.
     engrave::runtime::ScoreAudioMixDefaults audio_defaults;

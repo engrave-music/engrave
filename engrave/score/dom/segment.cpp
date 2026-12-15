@@ -1326,7 +1326,7 @@ void Segment::fix_staff_idx() {
     LOIA_DEBUG_ASSERT(rank == elist_.size());
 }
 
-void Segment::check_empty() const { set_empty(annotations_.empty() && elist_.empty()); }
+void Segment::check_empty() { set_empty(annotations_.empty() && elist_.empty()); }
 
 double Segment::x_pos_in_system_coords() const { return ldata()->pos().x() + measure()->x(); }
 

@@ -471,7 +471,7 @@ public:
 
     inline bool has_fixed_down_distance() const { return fixed_down_distance_; }
 
-    inline void set_fixed_down_distance(bool val) const { fixed_down_distance_ = val; }
+    inline void set_fixed_down_distance(bool val) { fixed_down_distance_ = val; }
 
     staff_idx_t first_visible_staff() const;
     staff_idx_t next_visible_staff(staff_idx_t) const;
@@ -567,7 +567,7 @@ private:
     loia::Vec<SpannerSegmentRef> segment_refs_;
 
     double left_margin_ = 0.0; // left margin for instrument name, brackets etc.
-    mutable bool fixed_down_distance_ = false;
+    bool fixed_down_distance_ = false;
     double distance_ = 0.0; // temp. variable used during layout
     double system_height_ = 0.0;
 };
@@ -945,23 +945,23 @@ public:
 
     inline const engrave::base::draw::Pixmap &buffer() const { return buffer_; }
 
-    inline void set_buffer(const engrave::base::draw::Pixmap &p) const { buffer_ = p; }
+    inline void set_buffer(const engrave::base::draw::Pixmap &p) { buffer_ = p; }
 
     inline bool dirty() const { return dirty_; }
 
-    inline void set_dirty(bool val) const { dirty_ = val; }
+    inline void set_dirty(bool val) { dirty_ = val; }
 
 private:
     void set_store_item(ImageStoreItem *item);
 
     ImageStoreItem *store_item_ = nullptr;
-    loia::String store_path_;                    // the path of the img in the ImageStore
-    mutable engrave::base::draw::Pixmap buffer_; // cached rendering
-    SizeF size_;                                 // in absolute or spatium units
+    loia::String store_path_;            // the path of the img in the ImageStore
+    engrave::base::draw::Pixmap buffer_; // cached rendering
+    SizeF size_;                         // in absolute or spatium units
     bool lock_aspect_ratio_ = false;
     bool auto_scale_ = false; // fill parent frame
     bool size_is_spatium_ = false;
-    mutable bool dirty_ = false;
+    bool dirty_ = false;
 
     loia::Optional<loia::Box<engrave::base::draw::Pixmap>> raster_doc_;
 

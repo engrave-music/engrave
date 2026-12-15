@@ -35,7 +35,7 @@ void patch_switches(loia::Json &output, bool mute, bool solo) {
     output.try_object()->set("solo", solo);
 }
 
-loia::Optional<loia::String> patch_audio(const ArchiveExtra *original, const DocumentMix &mix, engrave::score::Score &score) {
+loia::Optional<loia::String> patch_audio(const ArchiveExtra *original, const DocumentMix &mix, const engrave::score::Score &score) {
     auto settings = loia::Json::object();
     if (original) {
         const auto &bytes = original->bytes;

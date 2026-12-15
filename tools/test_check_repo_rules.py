@@ -98,9 +98,9 @@ class OwnedSourceTest(unittest.TestCase):
         self.assertTrue(rules.is_owned_source("engrave/base/global/modules/io.cppm"))
         self.assertTrue(rules.is_owned_source("engrave/api/api/audio.cpp"))
         self.assertFalse(rules.is_owned_source("engrave/io/mnx/thirdparty/music_theory/x.hpp"))
-        self.assertFalse(rules.is_owned_source("engrave/tests/api_test.cpp"))
-        self.assertFalse(rules.is_owned_source("engrave/tests/score/x_test.cpp"))
-        self.assertFalse(rules.is_owned_source("engrave/score/test/x.cpp"))
+        self.assertTrue(rules.is_owned_source("engrave/tests/api_test.cpp"))
+        self.assertTrue(rules.is_owned_source("engrave/tests/score/x_test.cpp"))
+        self.assertTrue(rules.is_owned_source("engrave/score/test/x.cpp"))
         self.assertFalse(rules.is_owned_source("tools/x.cpp"))
         self.assertFalse(rules.is_owned_source("engrave/score/dom/notes.txt"))
 
@@ -169,13 +169,30 @@ class CppRulesTest(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertTrue(errors[0].startswith(f"engrave/score/dom/{filename}:"), errors)
 
-    def test_rules_skip_thirdparty_and_tests(self) -> None:
-        bad = "class Widget { virtual void f(); };\nstd::vector<int> v;\nvoid g(int x) { (void)x; }\n"
+    def test_declaration_rules_include_tests_but_skip_thirdparty(self) -> None:
+        bad = "class Widget { mutable int x; virtual void f(); };\nstd::vector<int> v;\nvoid g(int x) { (void)x; }\n"
         with EngineTree() as tree:
             write(tree.root, "engrave/io/mnx/thirdparty/lib/lib.hpp", bad)
             write(tree.root, "engrave/tests/api_test.cpp", bad)
             write(tree.root, "engrave/tests/score/x_test.cpp", bad)
-            self.assertEqual(tree.audit(), [])
+            errors = tree.audit()
+            self.assertEqual(len(errors), 4, errors)
+            for path in ("engrave/tests/api_test.cpp", "engrave/tests/score/x_test.cpp"):
+                self.assertTrue(any(e.startswith(path) and "class Widget" in e for e in errors))
+                self.assertTrue(any(e.startswith(path) and "mutable" in e for e in errors))
+
+    def test_mutable_member_and_lambda(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "engrave/score/field.cpp",
+                "struct A { mutable /* field */\n int n; }; // mutable int ignored;\n"
+                "auto fn = [x = 0]() mutable noexcept -> int { return ++x; };\n"
+                'auto other = []() mutable {}; const char *s = "mutable int n;";\n',
+            )
+            errors = tree.audit()
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("field.cpp:1: forbidden 'mutable' data member", errors[0])
 
     def test_anonymous_namespace_allowed_in_implementation_units(self) -> None:
         with EngineTree() as tree:

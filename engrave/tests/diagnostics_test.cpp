@@ -38,7 +38,7 @@ int fd_of(FILE *stream) { return ::fileno(stream); }
 #endif
 
 // Redirects the CRT stderr descriptor (what the logger writes to) into a temporary file until take() or destruction.
-class StderrCapture {
+struct StderrCapture {
 public:
     StderrCapture() {
         const auto temp = engrave::fs::temp_directory_path();

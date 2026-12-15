@@ -303,9 +303,6 @@ NamedEventList *Instrument::midi_action(const loia::String &s, int channel_idx) 
 //---------------------------------------------------------
 
 InstrChannel::InstrChannel() {
-    for (int i = 0; i < int(A::INIT_COUNT); ++i) {
-        init_.push_back(MidiCoreEvent());
-    }
     synti_ = "Fluid"; // default synthesizer
     channel_ = -1;
     program_ = -1;
@@ -318,18 +315,6 @@ InstrChannel::InstrChannel() {
 }
 
 //---------------------------------------------------------
-//   initList
-//---------------------------------------------------------
-
-loia::Vec<MidiCoreEvent> &InstrChannel::init_list() const {
-    if (must_update_init_) {
-        update_init_list();
-        must_update_init_ = false;
-    }
-    return init_;
-}
-
-//---------------------------------------------------------
 //   setVolume
 //---------------------------------------------------------
 
@@ -338,7 +323,6 @@ void InstrChannel::set_volume(char value) {
         volume_ = value;
         fire_property_changed(Prop::VOLUME);
     }
-    must_update_init_ = true;
 }
 
 //---------------------------------------------------------
@@ -350,7 +334,6 @@ void InstrChannel::set_pan(char value) {
         pan_ = value;
         fire_property_changed(Prop::PAN);
     }
-    must_update_init_ = true;
 }
 
 //---------------------------------------------------------
@@ -362,7 +345,6 @@ void InstrChannel::set_chorus(char value) {
         chorus_ = value;
         fire_property_changed(Prop::CHORUS);
     }
-    must_update_init_ = true;
 }
 
 //---------------------------------------------------------
@@ -374,7 +356,6 @@ void InstrChannel::set_reverb(char value) {
         reverb_ = value;
         fire_property_changed(Prop::REVERB);
     }
-    must_update_init_ = true;
 }
 
 //---------------------------------------------------------
@@ -419,7 +400,6 @@ void InstrChannel::set_program(int value) {
         program_ = value;
         fire_property_changed(Prop::PROGRAM);
     }
-    must_update_init_ = true;
 }
 
 //---------------------------------------------------------
@@ -431,7 +411,6 @@ void InstrChannel::set_bank(int value) {
         bank_ = value;
         fire_property_changed(Prop::BANK);
     }
-    must_update_init_ = true;
 }
 
 //---------------------------------------------------------
@@ -457,35 +436,39 @@ void InstrChannel::set_user_bank_controller(bool val) {
 }
 
 //---------------------------------------------------------
-//   updateInitList
+//   initList
 //---------------------------------------------------------
 
-void InstrChannel::update_init_list() const {
+loia::Vec<MidiCoreEvent> InstrChannel::init_list() const {
+    loia::Vec<MidiCoreEvent> events;
+    events.resize(int(A::INIT_COUNT));
     MidiCoreEvent e;
     if (program_ != -1) {
         e.set_type(ME_CONTROLLER);
         e.set_data_a(CTRL_PROGRAM);
         e.set_data_b(program_);
-        init_[int(A::PROGRAM)] = e;
+        events[int(A::PROGRAM)] = e;
     }
 
     e.set_data(ME_CONTROLLER, CTRL_HBANK, (bank_ >> 7) & 0x7f);
-    init_[int(A::HBANK)] = e;
+    events[int(A::HBANK)] = e;
 
     e.set_data(ME_CONTROLLER, CTRL_LBANK, bank_ & 0x7f);
-    init_[int(A::LBANK)] = e;
+    events[int(A::LBANK)] = e;
 
     e.set_data(ME_CONTROLLER, CTRL_VOLUME, volume());
-    init_[int(A::VOLUME)] = e;
+    events[int(A::VOLUME)] = e;
 
     e.set_data(ME_CONTROLLER, CTRL_PANPOT, pan());
-    init_[int(A::PAN)] = e;
+    events[int(A::PAN)] = e;
 
     e.set_data(ME_CONTROLLER, CTRL_CHORUS_SEND, chorus());
-    init_[int(A::CHORUS)] = e;
+    events[int(A::CHORUS)] = e;
 
     e.set_data(ME_CONTROLLER, CTRL_REVERB_SEND, reverb());
-    init_[int(A::REVERB)] = e;
+    events[int(A::REVERB)] = e;
+    events.append_range(extra_init_.as_span());
+    return events;
 }
 
 //---------------------------------------------------------
@@ -695,35 +678,13 @@ bool Instrument::operator==(const Instrument &i) const {
 bool Instrument::is_different_instrument(const Instrument &i) const { return *this != i; }
 
 loia::String Instrument::family() const {
-    static const loia::String no_family = "-";
-
-    if (family_cache_.empty()) {
-        auto search = search_template_index_for_id(id_);
-
-        if (search.instr_template) {
-            family_cache_ = search.instr_template->family_id();
-        } else {
-            family_cache_ = no_family;
-        }
-    }
-
-    return family_cache_ == no_family ? loia::String() : family_cache_;
+    const auto search = search_template_index_for_id(id_);
+    return search.instr_template ? search.instr_template->family_id() : loia::String{};
 }
 
 loia::String Instrument::group() const {
-    static const loia::String no_group = "-";
-
-    if (group_cache_.empty()) {
-        auto search = search_template_index_for_id(id_);
-
-        if (search.instr_template) {
-            group_cache_ = search.instr_template->group_id;
-        } else {
-            group_cache_ = no_group;
-        }
-    }
-
-    return group_cache_ == no_group ? loia::String() : group_cache_;
+    const auto search = search_template_index_for_id(id_);
+    return search.instr_template ? search.instr_template->group_id : loia::String{};
 }
 
 //---------------------------------------------------------

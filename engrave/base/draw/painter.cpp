@@ -310,7 +310,7 @@ struct CachedFont {
     CachedFont &operator=(const CachedFont &) = delete;
 
     loia::Arc<FtFaceEntry> entry = loia::make_arc<FtFaceEntry>();
-    mutable loia::Array<cairo_font_face_t *, 4> cairo_faces{};
+    loia::Array<cairo_font_face_t *, 4> cairo_faces{};
 
     ~CachedFont() {
         for (cairo_font_face_t *face : cairo_faces) {
@@ -318,7 +318,7 @@ struct CachedFont {
         }
     }
 
-    loia::Expected<cairo_font_face_t *, loia::String> cairo_face(bool synth_bold, bool synth_italic) const {
+    loia::Expected<cairo_font_face_t *, loia::String> cairo_face(bool synth_bold, bool synth_italic) {
         const loia::usize index = (synth_bold ? 1u : 0u) | (synth_italic ? 2u : 0u);
         cairo_font_face_t *&slot = cairo_faces[index];
         if (slot) {
@@ -654,11 +654,11 @@ private:
                                            bool anywhere);
     loia::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, loia::StrView text, const RectF &rect,
                                        TextFlags text_flags);
-    bool apply_font_state(const CachedFont &cached, const Font &font, double pixel_size);
-    const loia::Vec<SymbolGlyph> *shape_symbol(const CachedFont &cached, char32_t ucs4_code);
-    void draw_symbol_glyphs(const CachedFont &cached, const Font &font, const PointF &point, char32_t ucs4_code);
+    bool apply_font_state(CachedFont &cached, const Font &font, double pixel_size);
+    const loia::Vec<SymbolGlyph> *shape_symbol(CachedFont &cached, char32_t ucs4_code);
+    void draw_symbol_glyphs(CachedFont &cached, const Font &font, const PointF &point, char32_t ucs4_code);
     void draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline, double width);
-    void draw_shaped_line(const CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline, bool justify,
+    void draw_shaped_line(CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline, bool justify,
                           double target_width);
     void draw_text_at_point(const Font &font, const PointF &point, loia::StrView text);
     void draw_text_in_rect(const Font &font, const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text);
@@ -1714,7 +1714,7 @@ loia::Vec<ShapedLine> Painter::Impl::layout_lines(const FtFaceEntry &entry, cons
     return lines;
 }
 
-bool Painter::Impl::apply_font_state(const CachedFont &cached, const Font &font, double pixel_size) {
+bool Painter::Impl::apply_font_state(CachedFont &cached, const Font &font, double pixel_size) {
     const FtFaceEntry &entry = *cached.entry;
     const bool face_bold = (entry.ft->style_flags & FT_STYLE_FLAG_BOLD) != 0;
     const bool face_italic = (entry.ft->style_flags & FT_STYLE_FLAG_ITALIC) != 0;
@@ -1788,8 +1788,8 @@ void Painter::Impl::draw_text_decorations(const FtFaceEntry &entry, const Font &
     ensure_ok("text decoration");
 }
 
-void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline,
-                                     bool justify, double target_width) {
+void Painter::Impl::draw_shaped_line(CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline, bool justify,
+                                     double target_width) {
     if (line.glyphs.empty()) {
         return;
     }
@@ -1975,7 +1975,7 @@ void Painter::Impl::draw_text(const RectF &rect, Alignment alignment, TextFlags 
     ensure_ok("drawText");
 }
 
-const loia::Vec<Painter::Impl::SymbolGlyph> *Painter::Impl::shape_symbol(const CachedFont &cached, char32_t ucs4_code) {
+const loia::Vec<Painter::Impl::SymbolGlyph> *Painter::Impl::shape_symbol(CachedFont &cached, char32_t ucs4_code) {
     const FtFaceEntry &entry = *cached.entry;
     SymbolFace *face = nullptr;
     for (SymbolFace &candidate : symbol_faces) {
@@ -2011,7 +2011,7 @@ const loia::Vec<Painter::Impl::SymbolGlyph> *Painter::Impl::shape_symbol(const C
 // draw_text_at_point() for a one-line, one-code-point text with its shaping cached:
 // the same glyph positions, font state, colour and decorations, without the text,
 // paragraph and HarfBuzz buffers of the general path.
-void Painter::Impl::draw_symbol_glyphs(const CachedFont &cached, const Font &font, const PointF &point, char32_t ucs4_code) {
+void Painter::Impl::draw_symbol_glyphs(CachedFont &cached, const Font &font, const PointF &point, char32_t ucs4_code) {
     const FtFaceEntry &entry = *cached.entry;
     const auto pixel_size = font_size_pixels(font);
     if (!pixel_size) {

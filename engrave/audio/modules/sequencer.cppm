@@ -156,7 +156,7 @@ protected:
     static loia::Expected<void, StoreLimit> collect_slices(MidiTimeline &timeline, TimelineStream stream, mpe::timestamp_t limit,
                                                            Buf<ChunkSlice> &plan);
 
-    mutable msecs_t playback_position_ = 0;
+    msecs_t playback_position_ = 0;
 
     MidiTimeline main_stream_events_;
     Buf<ChunkSlice> chunk_plan_;
@@ -226,7 +226,7 @@ private:
     int expression_level(mpe::dynamic_level_t dynamic_level) const;
     int pitch_bend_level(mpe::pitch_level_t pitch_level) const;
 
-    mutable ChannelMap channels_;
+    ChannelMap channels_;
     bool use_dynamic_events_ = false;
     int last_staff_ = -1;
 };

@@ -5,7 +5,7 @@ import engrave.draw;
 import engrave.api.internal.audio;
 
 namespace engrave::runtime {
-EngineAudio &EngineContext::audio() const {
+EngineAudio &EngineContext::audio() {
     if (!audio_) {
         audio_ = loia::make_box<EngineAudio>(articulation_profiles()).into_raw();
         // Re-adopt the Box so destruction follows its exact contract. The deleter is

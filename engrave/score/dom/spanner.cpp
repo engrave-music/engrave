@@ -846,8 +846,8 @@ void Spanner::set_tick(const Fraction &v) {
 
     Score *score = this->score();
 
-    if (score && is_in_spanner_map()) {
-        score->spanner_map().set_dirty();
+    if (score && is_in_spanner_map() && score->spanner_map().contains(SpannerId{dom_id()})) {
+        score->spanner_map().update();
     }
 }
 
@@ -872,8 +872,8 @@ void Spanner::set_ticks(const Fraction &f) {
 
     Score *score = this->score();
 
-    if (score && is_in_spanner_map()) {
-        score->spanner_map().set_dirty();
+    if (score && is_in_spanner_map() && score->spanner_map().contains(SpannerId{dom_id()})) {
+        score->spanner_map().update();
     }
 }
 

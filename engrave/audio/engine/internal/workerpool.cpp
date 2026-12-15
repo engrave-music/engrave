@@ -22,7 +22,7 @@ WorkerPool::~WorkerPool() {
     for (auto &thread : threads) thread.join();
 }
 
-loia::usize WorkerPool::started_threads() const { return state_.lock()->threads.size(); }
+loia::usize WorkerPool::started_threads() { return state_.lock()->threads.size(); }
 
 void WorkerPool::grow_locked(State &state, loia::usize target) {
     target = loia::min(target, k_max_workers);

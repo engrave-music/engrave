@@ -276,7 +276,7 @@ struct WorkerPool {
     // Readable from tasks: the only cross-thread cancellation signal.
     inline bool stopping() const noexcept { return stop_.load(loia::MemoryOrder::Relaxed); }
 
-    loia::usize started_threads() const;
+    loia::usize started_threads();
 private:
     using State = detail::WorkerPoolState;
 
@@ -284,7 +284,7 @@ private:
     void loop(loia::usize index);
     loia::Optional<loia::String> end_block_locked(State &state);
 
-    mutable loia::Mutex<State> state_;
+    loia::Mutex<State> state_;
     engrave::base::PollWait drained_;
     loia::CondVar work_cv_;
     loia::Atomic<bool> stop_{false};

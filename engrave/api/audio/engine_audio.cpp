@@ -54,9 +54,9 @@ struct MidiCapture {
 
 // Resources outlive services and every per-render graph.
 struct EngineAudio::State {
-    explicit State(const engrave::base::mpe::ArticulationProfilesRepository &profiles) : profiles(profiles) {}
+    explicit State(engrave::base::mpe::ArticulationProfilesRepository &profiles) : profiles(profiles) {}
 
-    const engrave::base::mpe::ArticulationProfilesRepository &profiles;
+    engrave::base::mpe::ArticulationProfilesRepository &profiles;
     MidiCapture midi_out_port;
     engine::AudioResources resources;
     loia::Optional<loia::Box<engine::AudioServices>> services;
@@ -110,7 +110,7 @@ loia::usize OfflineRenderJob::synth_track_count() const noexcept { return sessio
 
 double OfflineRenderJob::play_time_secs() const noexcept { return play_time_; }
 
-EngineAudio::EngineAudio(const engrave::base::mpe::ArticulationProfilesRepository &profiles) : state_(loia::make_box<State>(profiles)) {}
+EngineAudio::EngineAudio(engrave::base::mpe::ArticulationProfilesRepository &profiles) : state_(loia::make_box<State>(profiles)) {}
 
 EngineAudio::~EngineAudio() = default;
 
@@ -410,8 +410,8 @@ bool engine_audio_initialized(const EngineAudio &audio) {
 
 bool engine_audio_render_active(const EngineAudio &audio) { return audio.state().render_active.load(loia::MemoryOrder::Acquire); }
 
-loia::usize engine_audio_worker_threads(const EngineAudio &audio) {
-    const auto &pool = audio.state().synthesis_pool;
+loia::usize engine_audio_worker_threads(EngineAudio &audio) {
+    auto &pool = audio.state().synthesis_pool;
     return pool ? (*pool)->started_threads() : 0;
 }
 

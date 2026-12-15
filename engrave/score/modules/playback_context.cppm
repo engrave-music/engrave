@@ -278,7 +278,7 @@ private:
     const Score *score_ = nullptr;
 
     loia::FlatSet<track_idx_t> used_tracks_;
-    mutable loia::HashMap<track_idx_t, const AutomationCurve *> dynamics_curve_by_track_;
+    loia::HashMap<track_idx_t, const AutomationCurve *> dynamics_curve_by_track_;
     SoundPresetsByTrack sound_presets_by_track_;
     TextArticulationsByTrack text_articulations_by_track_;
     SyllablesByTrack syllables_by_track_;

@@ -363,7 +363,7 @@ public:
     void remove_staff_tracked(Staff *staff);
     void insert_staff_tracked(Staff *staff, staff_idx_t idx, bool create_rests = true);
 
-    MutationSession *mutation_session() const;
+    MutationSession *mutation_session();
     void remove_measures(Measure *, Measure *, bool preserve_ties = false, bool move_staff_type_changes = true);
     void change_measure_repeat_count(Measure *m, int count, staff_idx_t staff_idx);
     void insert_time_linked(const Fraction &tick, const Fraction &len);
@@ -947,9 +947,9 @@ private:
     loia::u64 chord_list_revision_ = next_content_revision();
     // Images the last ScoreCheckpoint captured. Later checkpoints share them
     // while style_ and chord_list_ still carry the captured revisions.
-    mutable loia::Optional<loia::Arc<const MStyle>> checkpoint_style_;
-    mutable loia::Optional<loia::Arc<const ChordList>> checkpoint_chord_list_;
-    mutable loia::u64 checkpoint_chord_list_revision_ = 0;
+    loia::Optional<loia::Arc<const MStyle>> checkpoint_style_;
+    loia::Optional<loia::Arc<const ChordList>> checkpoint_chord_list_;
+    loia::u64 checkpoint_chord_list_revision_ = 0;
 
     bool show_invisible_ = true;
     bool show_unprintable_ = true;
@@ -1064,7 +1064,9 @@ public:
 
     inline void set_read_only(bool ro) { read_only_ = ro; }
 
-    inline MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
+    inline MutationSession *mutation_session() { return mutation_session_ ? mutation_session_->get() : nullptr; }
+
+    inline const MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
 
     inline loia::u64 source_revision() const { return source_revision_; }
 
@@ -1207,7 +1209,7 @@ private:
     void init_parts(Excerpt *);
 
     EIDRegister eid_register_;
-    mutable loia::Optional<loia::Box<MutationSession>> mutation_session_;
+    loia::Optional<loia::Box<MutationSession>> mutation_session_;
     loia::u64 source_revision_ = 0;
     loia::u64 projection_epoch_ = 0;
     loia::u64 saved_revision_ = 0;

@@ -88,7 +88,7 @@ struct InstrChannel {
 
     enum class Prop : char { VOLUME, PAN, CHORUS, REVERB, NAME, PROGRAM, BANK, COLOR, SYNTI, CHANNEL, USER_BANK_CONTROL };
 
-    loia::Vec<MidiCoreEvent> &init_list() const;
+    loia::Vec<MidiCoreEvent> init_list() const;
 
     inline loia::String name() const { return name_; }
 
@@ -118,9 +118,7 @@ struct InstrChannel {
 
     void set_reverb(char value);
 
-    inline void add_to_init(const MidiCoreEvent &e) { init_.push_back(e); }
-
-    inline void set_must_update_init(bool arg) { must_update_init_ = arg; }
+    inline void add_to_init(const MidiCoreEvent &e) { extra_init_.push_back(e); }
 
     inline int program() const { return program_; }
 
@@ -145,8 +143,6 @@ struct InstrChannel {
     loia::Vec<MidiArticulation> articulation;
 
     InstrChannel();
-
-    void update_init_list() const;
 
     inline bool operator==(const InstrChannel &c) const noexcept { return (name_ == c.name_) && (channel_ == c.channel_); }
 
@@ -188,8 +184,7 @@ private:
     bool user_bank_controller_ = false; // if the user has changed the bank controller
     //bool _switchedToExpressive = false;   // if the patch has been automatically switched to an expr variant
 
-    mutable loia::Vec<MidiCoreEvent> init_;
-    mutable bool must_update_init_ = true;
+    loia::Vec<MidiCoreEvent> extra_init_;
 };
 
 //---------------------------------------------------------
@@ -449,9 +444,6 @@ private:
 
     Trait trait_;
     bool is_primary_ = false;
-
-    mutable loia::String family_cache_;
-    mutable loia::String group_cache_;
 
     GlissandoStyle glissando_style_ = GlissandoStyle::CHROMATIC;
 };

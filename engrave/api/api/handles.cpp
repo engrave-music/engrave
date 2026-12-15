@@ -462,9 +462,8 @@ IdDiff batch_id_diff(MasterScore &master) {
     return diff_ids(before.as_span(), after.as_span());
 }
 
-Result<Resolved> resolve(MasterScore &master, const ElementId &id) {
+static Result<Resolved> resolve_id(const engrave::score::EIDRegister &registry, const ElementId &id) {
     const engrave::score::EID eid = to_engine(id);
-    auto &registry = *master.eid_register();
     const auto handle = registry.handle_from_eid(eid);
     if (!handle.is_valid()) return fail(ErrorCode::NOT_FOUND, loia::format("no element has id {}", to_string(id)));
     EngravingObject *object = registry.live_item(handle);
@@ -474,6 +473,13 @@ Result<Resolved> resolve(MasterScore &master, const ElementId &id) {
     return Resolved{object, true};
 }
 
+const EngravingObject *find_published_item(const MasterScore &master, const ElementId &id) {
+    const auto item = resolve_id(*master.eid_register(), id);
+    return item ? item->object : nullptr;
+}
+
+Result<Resolved> resolve(MasterScore &master, const ElementId &id) { return resolve_id(*master.eid_register(), id); }
+
 ScoreSel selection_of(const Score &score) {
     ScoreSel selection;
     if (!score.is_master()) selection.excerpt = from_engine(score.eid());
@@ -481,15 +487,22 @@ ScoreSel selection_of(const Score &score) {
 }
 
 // The score a selection names.
-Result<Score *> select_score(MasterScore &master, const ScoreSel &selection) {
+template <class ScoreType>
+static Result<ScoreType *> select_score_impl(auto &master, const ScoreSel &selection) {
     if (!selection.excerpt) return &master;
-    const Result<Resolved> found = resolve(master, *selection.excerpt);
+    const Result<Resolved> found = resolve_id(*master.eid_register(), *selection.excerpt);
     if (!found) return loia::Unexpected(found.error());
     if (found->object->type() != ElementType::SCORE) {
         return loia::Unexpected(
             Error{ErrorCode::INVALID_ARGUMENT, loia::format("the selection names a {}, not a score", found->object->type_name())});
     }
     return engrave::score::to_score(found->object);
+}
+
+Result<Score *> select_score(MasterScore &master, const ScoreSel &selection) { return select_score_impl<Score>(master, selection); }
+
+Result<const Score *> select_score(const MasterScore &master, const ScoreSel &selection) {
+    return select_score_impl<const Score>(master, selection);
 }
 
 loia::Optional<engrave::score::Fraction> to_reduced_engine_fraction(Fraction value) {

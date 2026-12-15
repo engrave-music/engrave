@@ -313,7 +313,7 @@ struct RepeatListElement {
     EngravingItem const *const element;
     Measure const *const measure; // convenience, should be measure containing element
 private:
-    mutable int repeat_count;
+    int repeat_count;
 
 public:
     RepeatListElement(RepeatListElementType type, EngravingItem const *const el, Measure const *const m)
@@ -325,7 +325,7 @@ public:
 
     int get_repeat_count() const { return repeat_count; }
 
-    void add_to_repeat_count(int add) const { repeat_count += add; }
+    void add_to_repeat_count(int add) { repeat_count += add; }
 };
 
 RepeatList::RepeatList(Score *s) : score_(s) {}
@@ -592,12 +592,12 @@ void RepeatList::collect_repeat_list_elements() {
 ///         "start" will result in start of current section
 ///         "end" will result in end of current section
 ///
-loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
-RepeatList::find_marker(loia::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
-                        RepeatListElementList::const_iterator reference_repeat_list_element_it) const {
+loia::Pair<loia::Vec<RepeatListElementList>::iterator, RepeatListElementList::iterator>
+RepeatList::find_marker(loia::String label, loia::Vec<RepeatListElementList>::iterator reference_section_it,
+                        RepeatListElementList::iterator reference_repeat_list_element_it) {
     bool found = false;
-    loia::Vec<RepeatListElementList>::const_iterator found_section_it;
-    RepeatListElementList::const_iterator found_repeat_list_element_it;
+    loia::Vec<RepeatListElementList>::iterator found_section_it;
+    RepeatListElementList::iterator found_repeat_list_element_it;
 
     // Start in the current section
     found_section_it = reference_section_it;
@@ -681,11 +681,10 @@ RepeatList::find_marker(loia::String label, loia::Vec<RepeatListElementList>::co
 /// \param activeVolta               [out]  Contains a reference to the active Volta for jump target
 /// \param startRepeatReference      [out]  Reference point to return to and compare against for jump target
 ///
-void RepeatList::perform_jump(loia::Vec<RepeatListElementList>::const_iterator section_it,
-                              RepeatListElementList::const_iterator repeat_list_element_target_it, bool with_repeats,
-                              int *const playback_count, Volta const **const active_volta,
-                              RepeatListElement const **const start_repeat_reference) const {
-    RepeatListElementList::const_iterator repeat_list_element_it;
+void RepeatList::perform_jump(loia::Vec<RepeatListElementList>::iterator section_it,
+                              RepeatListElementList::iterator repeat_list_element_target_it, bool with_repeats, int *const playback_count,
+                              Volta const **const active_volta, RepeatListElement const **const start_repeat_reference) const {
+    RepeatListElementList::iterator repeat_list_element_it;
     // Fast forward processing up to our desired marker
     *active_volta = nullptr;
     *start_repeat_reference = section_it->front().get();
@@ -750,16 +749,15 @@ void RepeatList::unwind() {
     // Therefor they are declared outside of the loop
     int playback_count;
     Volta const *active_volta = nullptr;
-    loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> play_until{rl_elements_.end(),
-                                                                                                                   rl_elements_[0].end()};
-    loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> continue_at{rl_elements_.end(),
-                                                                                                                    rl_elements_[0].end()};
+    loia::Pair<loia::Vec<RepeatListElementList>::iterator, RepeatListElementList::iterator> play_until{rl_elements_.end(),
+                                                                                                       rl_elements_[0].end()};
+    loia::Pair<loia::Vec<RepeatListElementList>::iterator, RepeatListElementList::iterator> continue_at{rl_elements_.end(),
+                                                                                                        rl_elements_[0].end()};
     Jump const *active_jump = nullptr;
     bool force_final_repeat = false; // Used during jump processing
-    RepeatListElementList::const_iterator repeat_list_element_it;
+    RepeatListElementList::iterator repeat_list_element_it;
 
-    for (loia::Vec<RepeatListElementList>::const_iterator section_it = rl_elements_.begin(); section_it != rl_elements_.end();
-         ++section_it) {
+    for (loia::Vec<RepeatListElementList>::iterator section_it = rl_elements_.begin(); section_it != rl_elements_.end(); ++section_it) {
         // Unwind this section
         RepeatListElement const *start_repeat_reference;
         playback_count = 1;
@@ -817,7 +815,7 @@ void RepeatList::unwind() {
                             }
                         } while ((*repeat_list_element_it)->repeat_list_element_type != RepeatListElementType::VOLTA_END);
 
-                        RepeatListElementList::const_iterator after_volta_end_it = repeat_list_element_it + 1;
+                        RepeatListElementList::iterator after_volta_end_it = repeat_list_element_it + 1;
                         const bool volta_ended_by_section_end =
                             (after_volta_end_it == section_it->end()) ||
                             ((*after_volta_end_it)->repeat_list_element_type == RepeatListElementType::SECTION_BREAK);
@@ -890,7 +888,7 @@ void RepeatList::unwind() {
                             // Processing it now
                             jumps_taken_.insert(jump_occurrence);
                             // Find the jump targets
-                            loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> jump_to =
+                            loia::Pair<loia::Vec<RepeatListElementList>::iterator, RepeatListElementList::iterator> jump_to =
                                 find_marker(jump_occurrence.first->jump_to(), section_it, repeat_list_element_it);
                             play_until = find_marker(jump_occurrence.first->play_until(), section_it, repeat_list_element_it);
                             continue_at = find_marker(jump_occurrence.first->continue_at(), section_it, repeat_list_element_it);
@@ -927,7 +925,7 @@ void RepeatList::unwind() {
                                     // all voltas related to this startRepeatReference
                                     if (playback_count < start_repeat_reference->get_repeat_count()) {
                                         // test::repeat52 and test::repeat53
-                                        RepeatListElementList::const_iterator find_repeat_it = repeat_list_element_it;
+                                        RepeatListElementList::iterator find_repeat_it = repeat_list_element_it;
                                         do {
                                             --find_repeat_it;
                                         } while (find_repeat_it->get() != start_repeat_reference);

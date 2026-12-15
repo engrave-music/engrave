@@ -115,7 +115,7 @@ private:
 
 export namespace engrave::score {
 template <typename T>
-class DeletePtr {
+struct DeletePtr {
 public:
     constexpr DeletePtr() noexcept = default;
 

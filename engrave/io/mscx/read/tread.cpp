@@ -1231,8 +1231,6 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
         }
     }
 
-    item->set_must_update_init(true);
-
     item->set_notify_about_changed_enabled(true);
 
     if ((midi_port != -1 || midi_channel != -1) && part && part->score()->is_master()) {

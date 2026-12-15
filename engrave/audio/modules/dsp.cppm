@@ -209,7 +209,7 @@ private:
     const static unsigned int fir_length = 33;
     unsigned int m_ = 1, l_ = 1;
     loia::Vec<float> fir_;
-    mutable loia::Vec<float> y_;
+    loia::Vec<float> y_;
 
     unsigned int channels_count_ = 0;
     unsigned int sample_rate_in_ = 0;

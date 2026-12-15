@@ -134,7 +134,7 @@ struct PngEncoders {
 };
 
 // Empty when no worker thread could start.
-loia::Optional<Result<RenderOutput>> render_png_pages(const engrave::runtime::EngineContext &context, engrave::score::Score &score,
+loia::Optional<Result<RenderOutput>> render_png_pages(engrave::runtime::EngineContext &context, engrave::score::Score &score,
                                                       engrave::runtime::RenderRequest &backend, loia::i32 first, loia::i32 last,
                                                       loia::usize workers, loia::Optional<loia::u64> max_bytes) {
     const auto count = static_cast<loia::usize>(last - first + 1);

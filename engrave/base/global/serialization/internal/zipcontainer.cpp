@@ -351,13 +351,13 @@ LocalFileHeader CentralFileHeader::to_local_header() const {
 struct ZipContainer::Impl {
     IODevice *device = nullptr;
 
-    mutable bool dirty_file_tree = true;
-    mutable loia::Vec<FileHeader> file_headers;
-    mutable loia::HashMap<loia::String, loia::usize> file_index;
-    mutable loia::Vec<loia::u8> comment;
-    mutable uint start_of_directory = 0;
-    mutable ZipContainer::Status status = ZipContainer::NO_ERROR;
-    mutable loia::u64 total_decompressed_bytes = 0;
+    bool dirty_file_tree = true;
+    loia::Vec<FileHeader> file_headers;
+    loia::HashMap<loia::String, loia::usize> file_index;
+    loia::Vec<loia::u8> comment;
+    uint start_of_directory = 0;
+    ZipContainer::Status status = ZipContainer::NO_ERROR;
+    loia::u64 total_decompressed_bytes = 0;
 
     ZipContainer::CompressionPolicy compression_policy = ZipContainer::ALWAYS_COMPRESS;
 
@@ -369,14 +369,14 @@ struct ZipContainer::Impl {
 
     Impl(IODevice *d) : device(d) {}
 
-    void scan_files() const;
-    const FileHeader *find_file(loia::StrView name) const;
+    void scan_files();
+    const FileHeader *find_file(loia::StrView name);
     ZipContainer::FileInfo fill_file_info(loia::usize index) const;
 
     loia::String fix_file_path(loia::Span<const loia::u8> path) const;
 };
 
-void ZipContainer::Impl::scan_files() const {
+void ZipContainer::Impl::scan_files() {
     if (!dirty_file_tree) {
         return;
     }
@@ -789,7 +789,7 @@ ZipContainer::ZipContainer(IODevice *device) : p(loia::make_box<Impl>(device)) {
 
 ZipContainer::~ZipContainer() { close(); }
 
-loia::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
+loia::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() {
     p->scan_files();
     loia::Vec<FileInfo> files;
     const loia::usize num_file_headers = p->file_headers.size();
@@ -800,12 +800,12 @@ loia::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
     return files;
 }
 
-int ZipContainer::count() const {
+int ZipContainer::count() {
     p->scan_files();
     return (int) p->file_headers.size();
 }
 
-const FileHeader *ZipContainer::Impl::find_file(loia::StrView name) const {
+const FileHeader *ZipContainer::Impl::find_file(loia::StrView name) {
     scan_files();
     if (status != ZipContainer::NO_ERROR || file_headers.empty()) return nullptr;
     // Listing or validating an archive alone needs no index. Preserve the first
@@ -820,9 +820,9 @@ const FileHeader *ZipContainer::Impl::find_file(loia::StrView name) const {
     return it == file_index.end() ? nullptr : &file_headers[it->second];
 }
 
-bool ZipContainer::file_exists(loia::StrView input_file_name) const { return p->find_file(input_file_name) != nullptr; }
+bool ZipContainer::file_exists(loia::StrView input_file_name) { return p->find_file(input_file_name) != nullptr; }
 
-loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const {
+loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) {
     const FileHeader *found = p->find_file(input_file_name);
     if (!found) return {};
 

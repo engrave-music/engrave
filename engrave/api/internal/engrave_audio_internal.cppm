@@ -83,7 +83,7 @@ struct ScoreAudioTrackInfo {
 // Describes every instrument track of the selected score, including one entry
 // per instrument of a multi-instrument part and instrument change, and the
 // chord-symbol pseudo track. Panics for a null score.
-loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(engrave::score::Score *score);
+loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const engrave::score::Score *score);
 
 using TrackIdentityKey = loia::Pair<loia::String, loia::String>;
 
@@ -157,7 +157,7 @@ export namespace engrave::runtime {
 // the only instance and creates it idle; initialize_engine_audio() builds the
 // services on first use. profiles must outlive it.
 struct EngineAudio {
-    explicit EngineAudio(const engrave::base::mpe::ArticulationProfilesRepository &profiles);
+    explicit EngineAudio(engrave::base::mpe::ArticulationProfilesRepository &profiles);
     ~EngineAudio();
 
     EngineAudio(const EngineAudio &) = delete;
@@ -248,7 +248,7 @@ bool engine_audio_initialized(const EngineAudio &audio);
 bool engine_audio_render_active(const EngineAudio &audio);
 // Threads the synthesis pool has started. Renders reuse them, so the count only
 // grows until the EngineAudio is destroyed.
-loia::usize engine_audio_worker_threads(const EngineAudio &audio);
+loia::usize engine_audio_worker_threads(EngineAudio &audio);
 
 // SoundFont identity of the successfully initialised engine's default (first)
 // font (empty when not initialised). The URI is the encoded "file://" form used

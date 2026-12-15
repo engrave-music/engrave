@@ -431,19 +431,19 @@ struct MscReader {
     bool is_container() const;
     bool has_error() const;
 
-    loia::Vec<loia::u8> read_style_file() const;
-    loia::Vec<loia::u8> read_score_file() const;
+    loia::Vec<loia::u8> read_style_file();
+    loia::Vec<loia::u8> read_score_file();
 
-    loia::Vec<loia::String> excerpt_file_names() const;
-    loia::Vec<loia::u8> read_excerpt_style_file(const loia::String &excerpt_file_name) const;
-    loia::Vec<loia::u8> read_excerpt_file(const loia::String &excerpt_file_name) const;
+    loia::Vec<loia::String> excerpt_file_names();
+    loia::Vec<loia::u8> read_excerpt_style_file(const loia::String &excerpt_file_name);
+    loia::Vec<loia::u8> read_excerpt_file(const loia::String &excerpt_file_name);
 
-    loia::Vec<loia::u8> read_chord_list_file() const;
+    loia::Vec<loia::u8> read_chord_list_file();
 
-    loia::Vec<loia::String> image_file_names() const;
-    loia::Vec<loia::u8> read_image_file(const loia::String &file_name) const;
+    loia::Vec<loia::String> image_file_names();
+    loia::Vec<loia::u8> read_image_file(const loia::String &file_name);
 
-    loia::Vec<loia::u8> read_automation_json_file() const;
+    loia::Vec<loia::u8> read_automation_json_file();
 
 private:
 
@@ -523,14 +523,14 @@ private:
         loia::Variant<ZipFileReader, DirReader, XmlFileReader> implementation;
     };
 
-    Reader *reader() const;
-    bool file_exists(const loia::String &file_name) const;
-    loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
+    Reader *reader();
+    bool file_exists(const loia::String &file_name);
+    loia::Vec<loia::u8> file_data(const loia::String &file_name);
 
     loia::String main_file_name() const;
 
     Params params_;
-    mutable Reader *reader_ = nullptr;
+    Reader *reader_ = nullptr;
 };
 } // namespace engrave::score
 
@@ -648,7 +648,7 @@ private:
         loia::Variant<ZipFileWriter, DirWriter, XmlFileWriter> implementation;
     };
 
-    Writer *writer() const;
+    Writer *writer();
 
     bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data);
 
@@ -658,7 +658,7 @@ private:
     loia::String main_file_name() const;
 
     Params params_;
-    mutable Writer *writer_ = nullptr;
+    Writer *writer_ = nullptr;
     Meta meta_;
     bool had_error_ = false;
 };
@@ -750,7 +750,7 @@ private:
     const EngravingFontsProvider *engraving_fonts_ = nullptr;
     bool loaded_ = false;
     loia::Vec<Sym> symbols_;
-    mutable engrave::base::draw::Font font_;
+    engrave::base::draw::Font font_;
 
     loia::String name_;
     loia::String family_;
@@ -827,7 +827,7 @@ private:
     };
 
     engrave::base::draw::FontEngine &font_engine_;
-    mutable Fallback fallback_;
+    Fallback fallback_;
     loia::Vec<loia::Arc<EngravingFont>> symbol_fonts_;
     loia::HashMap<loia::String, loia::Arc<EngravingFont>> external_symbol_fonts_;
 };

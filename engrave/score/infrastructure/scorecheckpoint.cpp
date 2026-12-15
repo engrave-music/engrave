@@ -171,7 +171,7 @@ struct CheckpointAccess::Impl {
 
     // Style and chord list images are reused while the live values keep the
     // revision of the last capture; only a changed value is copied again.
-    static void capture_score(const Score &score, ScoreSnapshot &out, ScoreCheckpoint::Stats &stats) {
+    static void capture_score(Score &score, ScoreSnapshot &out, ScoreCheckpoint::Stats &stats) {
         out.element_style = score.element_style_;
         out.property_flags = score.property_flags_;
         out.parent = score.parent_;
@@ -301,6 +301,7 @@ struct CheckpointAccess::Impl {
     }
 
     static void restore_score_post(Score &score, const ScoreSnapshot &snap) {
+        score.spanner_.update();
         score.system_locks_.clear();
         for (const RangeLock &lock : snap.system_locks) {
             score.system_locks_.range_locks_.insert_or_assign(lock.start_mb_id(), lock);
@@ -403,7 +404,7 @@ struct CheckpointAccess::Impl {
         {
             // Layout clones in side slots are purged at rollback, which knows the
             // restored score set; the image itself is the live register verbatim.
-            const EIDRegister &reg = master.eid_register_;
+            EIDRegister &reg = master.eid_register_;
             if (!reg.checkpoint_image_ || (*reg.checkpoint_image_)->revision != reg.revision_) {
                 auto image = loia::make_arc<EIDRegister::Image>();
                 image->pool_slots = reg.pool_slots_;

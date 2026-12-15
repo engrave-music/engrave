@@ -1249,14 +1249,7 @@ private:
 
     Transform adjoint() const noexcept;
 
-    Transform::TransformationType type() const noexcept;
-
-    inline Transform::TransformationType inline_type() const noexcept {
-        if (dirty_ == TransformationType::NONE) {
-            return type_;
-        }
-        return type();
-    }
+    void update_type() noexcept;
 
     void map_element(double &nx, double &ny, TransformationType t) const noexcept;
 
@@ -1265,8 +1258,7 @@ private:
     double m23_ = 0.0;
     double m33_ = 1.0;
 
-    mutable TransformationType type_ = TransformationType::NONE;
-    mutable TransformationType dirty_ = TransformationType::NONE;
+    TransformationType type_ = TransformationType::NONE;
 };
 
 inline Transform &Transform::operator*=(double num) noexcept {
@@ -1282,9 +1274,7 @@ inline Transform &Transform::operator*=(double num) noexcept {
     affine_.dx_ *= num;
     affine_.dy_ *= num;
     m33_ *= num;
-    if (dirty_ < TransformationType::SCALE) {
-        dirty_ = TransformationType::SCALE;
-    }
+    update_type();
     return *this;
 }
 

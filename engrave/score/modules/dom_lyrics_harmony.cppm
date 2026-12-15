@@ -1250,7 +1250,7 @@ public:
     Fraction ticks_till_next(int utick, bool stop_at_measure_end = false) const;
 
     RealizedHarmony &realized_harmony();
-    const RealizedHarmony &get_realized_harmony() const;
+    RealizedHarmony get_realized_harmony() const;
 
     bool is_playable_impl() const;
 
@@ -1355,7 +1355,7 @@ private:
     bool is_misspelled_ = false;                       // show spell check warning
     HarmonyType harmony_type_ = HarmonyType::STANDARD; // used to control rendering, transposition, export, etc.
 
-    mutable RealizedHarmony realized_harmony_; // the realized harmony used for playback
+    RealizedHarmony realized_harmony_; // the realized harmony used for playback
 
     loia::Vec<HDegree> degree_list_;
 

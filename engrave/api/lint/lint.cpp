@@ -5,8 +5,8 @@ import engrave.score.dom;
 import engrave.api.internal;
 
 namespace engrave {
-Result<LintReport> Document::lint(const LintOptions &options) const {
-    const auto &state = DocAccess::impl(*this);
+Result<LintReport> Document::lint(const LintOptions &options) {
+    auto &state = DocAccess::impl(*this);
     state.engine->check_thread();
     Result<engrave::score::Score *> selected = nullptr;
     int first = 0;
@@ -31,7 +31,7 @@ Result<LintReport> Document::lint(const LintOptions &options) const {
         report.findings = api::source_findings(**selected, first, last);
     }
     if (options.geometry) {
-        const_cast<DocumentState &>(state).ensure_layout(**selected);
+        state.ensure_layout(**selected);
         auto geom = api::geometry_findings(**selected, first, last);
         report.findings.append_range(geom.as_span());
     } else {

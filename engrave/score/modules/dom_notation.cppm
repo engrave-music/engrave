@@ -640,7 +640,6 @@ private:
     DynamicType dynamic_type_ = DynamicType::OTHER;
     bool play_dynamic_ = true;
 
-    mutable PointF drag_offset_;
     int velocity_ = -1; // associated midi velocity 0-127
 
     int change_in_velocity_ = 128;

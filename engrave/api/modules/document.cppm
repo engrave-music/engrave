@@ -102,7 +102,7 @@ struct Document {
 
     // Previews conflicts that LockSystems would encounter without mutating the score.
     // Mode::CURRENT_LAYOUT prepares geometry; Mode::EXPLICIT and unlock stay layout-free.
-    Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op) const;
+    Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op);
 
     // Opt-in incremental range layout (default OFF; falls back conservatively to full layout).
     void set_incremental_layout(bool enabled);
@@ -120,7 +120,7 @@ struct Document {
     Result<AudioTracks> audio_tracks(const ScoreSel &score = {});
     Result<DocumentMix> audio_mix(const ScoreSel &score = {}) const;
     Result<EditResult> set_audio_mix(const SetAudioMix &mix, const EditOptions &options = {});
-    Result<LintReport> lint(const LintOptions &options = {}) const;
+    Result<LintReport> lint(const LintOptions &options = {});
 
     // Renders the selected score's audio and hands the encoded stream to the sink
     // in chunks. Unsupported when the current SoundFont selection is empty, for

@@ -94,8 +94,8 @@ struct engrave::base::draw::FData {
     loia::Span<const loia::u8> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
-    mutable loia::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
-    mutable loia::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
+    loia::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
+    loia::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
     FT_Size_Metrics metrics;
     HeightMetrics height_metrics;
 };
@@ -225,7 +225,7 @@ const FaceKey &FontFaceFT::key() const { return key_; }
 
 bool FontFaceFT::is_symbol_mode() const { return is_symbol_mode_; }
 
-loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length) const {
+loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length) {
     if (text_length < 1) {
         return {};
     }
@@ -292,7 +292,7 @@ glyph_idx_t FontFaceFT::glyph_index(char32_t ucs4) const {
     return static_cast<glyph_idx_t>(index);
 }
 
-FBBox FontFaceFT::glyph_bbox(glyph_idx_t idx) const {
+FBBox FontFaceFT::glyph_bbox(glyph_idx_t idx) {
     if (idx == 0) {
         return is_symbol_mode() ? dummy_glyph().sym_bbox : dummy_glyph().text_bbox;
     }
@@ -324,7 +324,7 @@ FBBox FontFaceFT::glyph_bbox(glyph_idx_t idx) const {
     }
 }
 
-f26dot6_t FontFaceFT::glyph_advance(glyph_idx_t idx) const {
+f26dot6_t FontFaceFT::glyph_advance(glyph_idx_t idx) {
     if (idx == 0) {
         return is_symbol_mode() ? dummy_glyph().sym_advance : dummy_glyph().text_advance;
     }
@@ -348,7 +348,7 @@ f26dot6_t FontFaceFT::ascent() const { return data_->height_metrics.ascent; }
 
 f26dot6_t FontFaceFT::descent() const { return data_->height_metrics.descent; }
 
-f26dot6_t FontFaceFT::x_height() const {
+f26dot6_t FontFaceFT::x_height() {
     TT_OS2 *os2 = (TT_OS2 *) FT_Get_Sfnt_Table(data_->face, ft_sfnt_os2);
     if (os2 && os2->sxHeight) {
         f26dot6_t result = loia::round(os2->sxHeight * data_->face->size->metrics.y_ppem * 64.0 / (double) data_->face->units_per_EM);
@@ -365,7 +365,7 @@ f26dot6_t FontFaceFT::x_height() const {
     return gm->bbox.height();
 }
 
-f26dot6_t FontFaceFT::cap_height() const {
+f26dot6_t FontFaceFT::cap_height() {
     TT_OS2 *os2 = (TT_OS2 *) FT_Get_Sfnt_Table(data_->face, ft_sfnt_os2);
     if (os2 && os2->sCapHeight) {
         f26dot6_t result = loia::round(os2->sCapHeight * data_->face->size->metrics.y_ppem * 64.0 / (double) data_->face->units_per_EM);
@@ -390,7 +390,7 @@ f26dot6_t FontFaceFT::underline_pos() const {
 
 f26dot6_t FontFaceFT::line_width() const { return FT_MulFix(data_->face->underline_thickness, data_->face->size->metrics.y_scale); }
 
-GlyphMetrics *FontFaceFT::glyph_metrics(glyph_idx_t idx) const {
+GlyphMetrics *FontFaceFT::glyph_metrics(glyph_idx_t idx) {
     if (data_->glyphs_metrics.find(idx) != data_->glyphs_metrics.end()) {
         return &data_->glyphs_metrics.at(idx);
     }
@@ -427,7 +427,7 @@ GlyphMetrics *FontFaceFT::glyph_metrics(glyph_idx_t idx) const {
     return &gm;
 }
 
-SymbolMetrics *FontFaceFT::symbol_metrics(glyph_idx_t idx) const {
+SymbolMetrics *FontFaceFT::symbol_metrics(glyph_idx_t idx) {
     if (data_->symbol_metrics.find(idx) != data_->symbol_metrics.end()) {
         return &data_->symbol_metrics.at(idx);
     }

@@ -74,8 +74,8 @@ engrave::score::rendering::score::LayoutDataStore &DocumentState::adopt_layout_o
     return *result;
 }
 
-Result<int> excerpt_id_of(engrave::score::MasterScore &master, const ScoreSel &selection) {
-    const Result<engrave::score::Score *> selected = select_score(master, selection);
+Result<int> excerpt_id_of(const engrave::score::MasterScore &master, const ScoreSel &selection) {
+    const auto selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     if ((*selected)->is_master()) return -1;
     const auto &excerpts = master.excerpts();
@@ -354,7 +354,7 @@ void DocumentState::discard_layout_output(engrave::score::Score &score) {
 }
 
 Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled, loia::usize byte_limit,
-                                                                loia::Optional<loia::usize> checkpoint_name_size) const {
+                                                                loia::Optional<loia::usize> checkpoint_name_size) {
     engrave::base::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return (*cancelled)(); };
     if (cancelled) budget.cancelled = loia::FnRef<bool() const>(poll);

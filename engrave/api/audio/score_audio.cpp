@@ -55,7 +55,7 @@ void for_each_track(loia::JsonRef settings, Fn apply) {
 
 } // namespace
 
-loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
+loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const Score *score) {
 
     if (!score) {
         loia::panic("score_audio: score must not be null");

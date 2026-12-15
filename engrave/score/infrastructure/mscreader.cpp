@@ -90,7 +90,7 @@ bool MscReader::has_error() const {
     return zip && zip->has_error();
 }
 
-MscReader::Reader *MscReader::reader() const {
+MscReader::Reader *MscReader::reader() {
     if (!reader_) {
         switch (params_.mode) {
             case MscIoMode::ZIP: reader_ = new Reader(loia::in_place_type<ZipFileReader>); break;
@@ -103,14 +103,14 @@ MscReader::Reader *MscReader::reader() const {
     return reader_;
 }
 
-bool MscReader::file_exists(const loia::String &file_name) const { return reader()->file_exists(file_name); }
+bool MscReader::file_exists(const loia::String &file_name) { return reader()->file_exists(file_name); }
 
-loia::Vec<loia::u8> MscReader::file_data(const loia::String &file_name) const {
+loia::Vec<loia::u8> MscReader::file_data(const loia::String &file_name) {
     if (params_.consumed && reader()->file_exists(file_name)) params_.consumed->push_back(file_name);
     return reader()->file_data(file_name);
 }
 
-loia::Vec<loia::u8> MscReader::read_style_file() const {
+loia::Vec<loia::u8> MscReader::read_style_file() {
     if (!file_exists("score_style.mss")) {
         return {};
     }
@@ -135,7 +135,7 @@ loia::String MscReader::main_file_name() const {
     return complete_base_name + ".mscx";
 }
 
-loia::Vec<loia::u8> MscReader::read_score_file() const {
+loia::Vec<loia::u8> MscReader::read_score_file() {
     const loia::String mscx_file_name = main_file_name();
     loia::Vec<loia::u8> data = file_data(mscx_file_name);
     if (data.empty() && !has_error() && reader()->is_container()) {
@@ -152,7 +152,7 @@ loia::Vec<loia::u8> MscReader::read_score_file() const {
     return data;
 }
 
-loia::Vec<loia::String> MscReader::excerpt_file_names() const {
+loia::Vec<loia::String> MscReader::excerpt_file_names() {
     if (!reader()->is_container()) {
         MUSE_NOT_SUPPORTED << " not container";
         return {};
@@ -168,26 +168,26 @@ loia::Vec<loia::String> MscReader::excerpt_file_names() const {
     return names;
 }
 
-loia::Vec<loia::u8> MscReader::read_excerpt_style_file(const loia::String &excerpt_file_name) const {
+loia::Vec<loia::u8> MscReader::read_excerpt_style_file(const loia::String &excerpt_file_name) {
     loia::String file_name = excerpt_file_name + ".mss";
     return file_data("Excerpts/" + excerpt_file_name + "/" + file_name);
 }
 
-loia::Vec<loia::u8> MscReader::read_excerpt_file(const loia::String &excerpt_file_name) const {
+loia::Vec<loia::u8> MscReader::read_excerpt_file(const loia::String &excerpt_file_name) {
     loia::String file_name = excerpt_file_name + ".mscx";
     return file_data("Excerpts/" + excerpt_file_name + "/" + file_name);
 }
 
-loia::Vec<loia::u8> MscReader::read_chord_list_file() const {
+loia::Vec<loia::u8> MscReader::read_chord_list_file() {
     if (!file_exists("chordlist.xml")) {
         return {};
     }
     return file_data("chordlist.xml");
 }
 
-loia::Vec<loia::u8> MscReader::read_image_file(const loia::String &file_name) const { return file_data("Pictures/" + file_name); }
+loia::Vec<loia::u8> MscReader::read_image_file(const loia::String &file_name) { return file_data("Pictures/" + file_name); }
 
-loia::Vec<loia::String> MscReader::image_file_names() const {
+loia::Vec<loia::String> MscReader::image_file_names() {
     if (!reader()->is_container()) {
         // NOT_SUPPORTED << " not container";
         return {};
@@ -203,7 +203,7 @@ loia::Vec<loia::String> MscReader::image_file_names() const {
     return names;
 }
 
-loia::Vec<loia::u8> MscReader::read_automation_json_file() const {
+loia::Vec<loia::u8> MscReader::read_automation_json_file() {
     if (!file_exists("automation.json")) {
         return {};
     }

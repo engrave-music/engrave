@@ -53,18 +53,19 @@ namespace engrave::score {
 
 Spanner *SpannerMap::resolve_spanner(const Score *score, SpannerId id) noexcept { return score ? score->resolve(id) : nullptr; }
 
-void SpannerMap::populate_results() const {
-    results_.clear();
-    results_.reserve(id_results_.size());
-    for (const IdInterval &iv : id_results_) {
+SpannerMap::IntervalList SpannerMap::resolve_intervals(const IdIntervalList &ids) const {
+    IntervalList results;
+    results.reserve(ids.size());
+    for (const IdInterval &iv : ids) {
         if (Spanner *sp = resolve_spanner(score_, iv.value)) {
             Interval resolved;
             resolved.start = iv.start;
             resolved.stop = iv.stop;
             resolved.value = sp;
-            results_.push_back(resolved);
+            results.push_back(resolved);
         }
     }
+    return results;
 }
 
 //---------------------------------------------------------
@@ -72,7 +73,7 @@ void SpannerMap::populate_results() const {
 //   updates the internal lookup tree, not the map itself
 //---------------------------------------------------------
 
-void SpannerMap::update() const {
+void SpannerMap::update() {
     IdIntervalList regular_intervals;
     IdIntervalList collision_free_intervals;
 
@@ -80,45 +81,26 @@ void SpannerMap::update() const {
 
     index_.build(loia::move(regular_intervals));
     collision_free_index_.build(loia::move(collision_free_intervals));
-    dirty_ = false;
 }
 
 //---------------------------------------------------------
 //   findContained
 //---------------------------------------------------------
 
-const SpannerMap::IntervalList &SpannerMap::find_contained(int start, int stop, bool exclude_collisions) const {
-    if (dirty_) {
-        update();
-    }
-
-    if (exclude_collisions) {
-        collision_free_index_.find_contained(start, stop, id_results_);
-    } else {
-        index_.find_contained(start, stop, id_results_);
-    }
-
-    populate_results();
-    return results_;
+SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool exclude_collisions) const {
+    IdIntervalList ids;
+    (exclude_collisions ? collision_free_index_ : index_).find_contained(start, stop, ids);
+    return resolve_intervals(ids);
 }
 
 //---------------------------------------------------------
 //   findOverlapping
 //---------------------------------------------------------
 
-const SpannerMap::IntervalList &SpannerMap::find_overlapping(int start, int stop, bool exclude_collisions) const {
-    if (dirty_) {
-        update();
-    }
-
-    if (exclude_collisions) {
-        collision_free_index_.find_overlapping(start, stop, id_results_);
-    } else {
-        index_.find_overlapping(start, stop, id_results_);
-    }
-
-    populate_results();
-    return results_;
+SpannerMap::IntervalList SpannerMap::find_overlapping(int start, int stop, bool exclude_collisions) const {
+    IdIntervalList ids;
+    (exclude_collisions ? collision_free_index_ : index_).find_overlapping(start, stop, ids);
+    return resolve_intervals(ids);
 }
 
 void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdIntervalList &collision_free_intervals) const {
@@ -141,7 +123,14 @@ void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdInterval
         int new_spanner_start_tick = spanner->tick().ticks();
         int new_spanner_end_tick = spanner->tick2().ticks();
 
-        IntervalsByType &intervals_by_type = intervals_by_part[spanner->part()->id()];
+        // Registration can precede staff assignment during import or editing.
+        const Part *part = spanner->part();
+        if (!part) {
+            regular_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
+            collision_free_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
+            continue;
+        }
+        IntervalsByType &intervals_by_type = intervals_by_part[part->id()];
         IdIntervalList &interval_list = intervals_by_type[spanner->type()];
 
         if (!interval_list.empty()) {
@@ -184,8 +173,7 @@ void SpannerMap::add_spanner(Spanner *s) {
     const int tick = s->tick().ticks();
     map_.emplace(tick, id);
     index_member(id, tick);
-    results_.clear();
-    dirty_ = true;
+    update();
 }
 
 //---------------------------------------------------------
@@ -211,8 +199,7 @@ bool SpannerMap::remove_spanner(Spanner *s) {
                 LOIA_DEBUG_ASSERT(next != map_.end());
                 member->second.first_tick = next->first;
             }
-            results_.clear();
-            dirty_ = true;
+            update();
             return true;
         }
     }

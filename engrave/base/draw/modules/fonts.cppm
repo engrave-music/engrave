@@ -88,22 +88,22 @@ struct FontFaceFT {
     f26dot6_t leading() const;
     f26dot6_t ascent() const;
     f26dot6_t descent() const;
-    f26dot6_t x_height() const;
-    f26dot6_t cap_height() const;
+    f26dot6_t x_height();
+    f26dot6_t cap_height();
 
     f26dot6_t underline_pos() const;
     f26dot6_t line_width() const;
 
-    loia::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const;
+    loia::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length);
     glyph_idx_t glyph_index(char32_t ucs4) const;
 
-    FBBox glyph_bbox(glyph_idx_t idx) const;
-    f26dot6_t glyph_advance(glyph_idx_t idx) const;
+    FBBox glyph_bbox(glyph_idx_t idx);
+    f26dot6_t glyph_advance(glyph_idx_t idx);
 
 private:
 
-    GlyphMetrics *glyph_metrics(glyph_idx_t idx) const;
-    SymbolMetrics *symbol_metrics(glyph_idx_t idx) const;
+    GlyphMetrics *glyph_metrics(glyph_idx_t idx);
+    SymbolMetrics *symbol_metrics(glyph_idx_t idx);
 
     FaceKey key_;
     bool is_symbol_mode_ = false;
@@ -238,32 +238,32 @@ struct FontEngine {
     int add_symbol_font(loia::StrView family, engrave::base::io::IODevice &device);
     void clear_loaded_faces();
 
-    double line_spacing(const Font &f) const;
-    double x_height(const Font &f) const;
-    double height(const Font &f) const;
-    double cap_height(const Font &f) const;
-    double ascent(const Font &f) const;
-    double descent(const Font &f) const;
+    double line_spacing(const Font &f);
+    double x_height(const Font &f);
+    double height(const Font &f);
+    double cap_height(const Font &f);
+    double ascent(const Font &f);
+    double descent(const Font &f);
 
-    double underline_pos(const Font &f) const;
-    double line_width(const Font &f) const;
-    double strike_out_pos(const Font &f) const;
+    double underline_pos(const Font &f);
+    double line_width(const Font &f);
+    double strike_out_pos(const Font &f);
 
-    bool in_font(const Font &f, char32_t ucs4) const;
+    bool in_font(const Font &f, char32_t ucs4);
 
     // Text
-    double horizontal_advance(const Font &f, loia::StrView string) const;
+    double horizontal_advance(const Font &f, loia::StrView string);
     // The string overload for text already in code points: shaped, with fallback faces.
-    double horizontal_advance(const Font &f, loia::Span<const char32_t> text) const;
+    double horizontal_advance(const Font &f, loia::Span<const char32_t> text);
     // The nominal glyph advance in the primary face only.
-    double horizontal_advance(const Font &f, char32_t ucs4) const;
+    double horizontal_advance(const Font &f, char32_t ucs4);
 
-    RectF bounding_rect(const Font &f, loia::StrView string) const;
-    RectF bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
-    RectF bounding_rect(const Font &f, char32_t ucs4) const;
+    RectF bounding_rect(const Font &f, loia::StrView string);
+    RectF bounding_rect(const Font &f, loia::Span<const char32_t> text);
+    RectF bounding_rect(const Font &f, char32_t ucs4);
 
-    RectF tight_bounding_rect(const Font &f, loia::StrView string) const;
-    RectF tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
+    RectF tight_bounding_rect(const Font &f, loia::StrView string);
+    RectF tight_bounding_rect(const Font &f, loia::Span<const char32_t> text);
 
 private:
     struct TextBlock {
@@ -273,7 +273,7 @@ private:
 
     struct FontFaceTextBlock {
         TextBlock text;
-        const FontFaceFT *face = nullptr;
+        FontFaceFT *face = nullptr;
     };
 
     struct RequireFace {
@@ -288,17 +288,17 @@ private:
     };
 
     void check_owner_thread() const noexcept;
-    RequireFace *font_face(const Font &f, bool is_symbol_mode = false) const;
+    RequireFace *font_face(const Font &f, bool is_symbol_mode = false);
     FontFaceFT *font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int loaded_pixel_size,
-                                             bool is_symbol_mode) const;
+                                             bool is_symbol_mode);
 
     loia::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
 
     FontRegistry &registry_;
     loia::ThreadId owner_thread_ = loia::this_thread::id();
-    mutable loia::u64 database_revision_ = 0;
-    mutable loia::Vec<loia::Box<FontFaceFT>> loaded_faces_;
-    mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
+    loia::u64 database_revision_ = 0;
+    loia::Vec<loia::Box<FontFaceFT>> loaded_faces_;
+    loia::Vec<loia::Box<RequireFace>> required_faces_;
 };
 } // namespace engrave::base::draw
 

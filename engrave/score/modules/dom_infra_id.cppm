@@ -1179,7 +1179,7 @@ How to use:
 using SomeTypeList = TypeList<ItemA, ItemB>;
 
 2. Create subclass like this, and implement the `doVisit` method:
-class FooVisitor : public rtti::Visitor<FooVisitor>
+struct FooVisitor : public rtti::Visitor<FooVisitor>
 {
 public:
     template<typename T>

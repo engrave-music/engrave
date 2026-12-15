@@ -199,35 +199,35 @@ struct EngineContext {
     EngineContext(const EngineContext &) = delete;
     EngineContext &operator=(const EngineContext &) = delete;
 
-    engrave::base::io::NativeFileSystem &file_system() const;
-    RuntimeAssets &assets() const;
-    EngineAudio &audio() const;
+    engrave::base::io::NativeFileSystem &file_system();
+    RuntimeAssets &assets();
+    EngineAudio &audio();
 
     inline EngineAudio *existing_audio() const { return audio_; }
 
-    engrave::base::draw::FontRegistry &fonts_database() const;
+    engrave::base::draw::FontRegistry &fonts_database();
     // The services every score of this engine is built with. Tests may replace
     // a service before they create scores.
-    engrave::score::EngravingServices &engraving() const;
-    const engrave::base::mpe::ArticulationProfilesRepository &articulation_profiles() const;
+    engrave::score::EngravingServices &engraving();
+    engrave::base::mpe::ArticulationProfilesRepository &articulation_profiles();
     const engrave::io::musicxml::MusicXmlConfiguration &music_xml() const;
 
 private:
     // Created by audio(), which lives in engrave_audio_internal with the deleter it
     // installs. A loia::Box<EngineAudio> member would make ~EngineContext (core)
     // reference ~EngineAudio and pull the audio services into every core-only binary.
-    mutable EngineAudio *audio_ = nullptr;
-    mutable void (*audio_deleter_)(EngineAudio *) = nullptr;
+    EngineAudio *audio_ = nullptr;
+    void (*audio_deleter_)(EngineAudio *) = nullptr;
     struct Impl;
-    mutable loia::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
 };
 
-engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const EngineContext &context, loia::StrView bytes,
-                                                                          loia::StrView format, bool transaction_snapshot = false,
+engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(EngineContext &context, loia::StrView bytes, loia::StrView format,
+                                                                          bool transaction_snapshot = false,
                                                                           loia::Vec<loia::String> *consumed = nullptr);
 
-inline engrave::Result<loia::Box<engrave::score::MasterScore>>
-load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes, loia::StrView format, bool transaction_snapshot = false) {
+inline engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(EngineContext &context, loia::Span<const loia::u8> bytes,
+                                                                                 loia::StrView format, bool transaction_snapshot = false) {
     return load_native_score(context, loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()), format,
                              transaction_snapshot);
 }
@@ -235,15 +235,15 @@ load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes
 // Loads the .mscx of an MSCX directory (score_style.mss and META-INF/ beside
 // it, the layout of the score templates) with load_native_score's post-load steps.
 engrave::Result<loia::Box<engrave::score::MasterScore>>
-load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
+load_native_score_dir(EngineContext &context, loia::StrView mscx_path,
                       loia::Optional<loia::FnRef<void(engrave::score::MasterScore &)>> before_finish = loia::nullopt);
-engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, engrave::score::MasterScore &master,
+engrave::Result<loia::Vec<loia::u8>> export_native_score(EngineContext &context, engrave::score::MasterScore &master,
                                                          engrave::Format format, const ScoreWriteOptions &options = {});
 // fail_on_loss refuses any degradation warning after planning, before a byte is serialized.
 engrave::Result<loia::Vec<loia::u8>> export_native_score_470(engrave::score::Score &selected, engrave::Format format, bool fail_on_loss,
                                                              const ScoreWriteOptions &options, loia::Vec<engrave::ExportWarning> &warnings);
 
-engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, engrave::score::Score *score, engrave::RenderFormat format,
+engrave::Result<loia::Vec<loia::u8>> render_score(EngineContext &engine, engrave::score::Score *score, engrave::RenderFormat format,
                                                   const RenderRequest &request = {});
 
 // One page drawn for PNG and not yet deflated. It owns its image surface
@@ -273,13 +273,13 @@ struct PngRaster {
     double raster_seconds = 0, encode_seconds = 0;
 
 private:
-    friend engrave::Result<PngRaster> rasterize_png(const EngineContext &, engrave::score::Score *, const RenderRequest &);
+    friend engrave::Result<PngRaster> rasterize_png(EngineContext &, engrave::score::Score *, const RenderRequest &);
     _cairo_surface *surface_ = nullptr;
 };
 
 // Draws request.page exactly as render_score(..., RenderFormat::PNG, request) does, polling
 // request.cancelled the same way, but stops before encoding.
-engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, engrave::score::Score *score, const RenderRequest &request);
+engrave::Result<PngRaster> rasterize_png(EngineContext &engine, engrave::score::Score *score, const RenderRequest &request);
 bool render_timing_enabled();
 
 } // namespace engrave::runtime

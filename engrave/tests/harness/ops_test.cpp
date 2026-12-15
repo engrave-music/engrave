@@ -200,7 +200,7 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
     {
         auto document = open_golden(chordline_fixture);
         REQUIRE(document);
-        const auto &state = engrave::DocAccess::impl(**document);
+        auto &state = engrave::DocAccess::impl(**document);
         const auto baseline = state.capture_snapshot();
         REQUIRE(baseline);
         const loia::String name = loia::String::repeated('x', state.checkpoint_byte_limit - 3 * baseline->byte_count);
@@ -565,9 +565,21 @@ TEST("Edit/SpannerMembershipUsesRegisteredTicksAcrossMovesAndDuplicateEntries") 
     const engrave::score::SpannerId id{slur->dom_id()};
     CHECK(!map.contains(id));
     slur->set_tick({1, 4});
+    slur->set_ticks({1, 4});
     map.add_spanner(slur.get());
+    const auto &view = map;
+    const int start = slur->tick().ticks();
+    const auto &first = view.find_overlapping(start, start);
+    REQUIRE(first.size() == 1u);
+    CHECK(view.find_contained(0, start - 1).empty());
+    REQUIRE(first.size() == 1u);
+    CHECK(first.front().value == slur.get());
+    slur->set_ticks({1, 2});
+    CHECK(view.find_overlapping(3 * start, 3 * start, true).size() == 1u);
     CHECK(engrave::id_class(*slur) == engrave::IdClass::PERSISTED);
     slur->set_tick({0, 1});
+    CHECK(view.find_overlapping(3 * start, 3 * start).empty());
+    CHECK(view.find_overlapping(0, 0).size() == 1u);
     map.add_spanner(slur.get());
     CHECK(map.registered_tick(id) == 0);
     slur->set_tick({2, 4});
@@ -575,6 +587,7 @@ TEST("Edit/SpannerMembershipUsesRegisteredTicksAcrossMovesAndDuplicateEntries") 
     CHECK(map.registered_tick(id) == engrave::score::Fraction(1, 4).ticks());
     REQUIRE(map.remove_spanner(slur.get()));
     CHECK(!map.contains(id));
+    CHECK(view.find_overlapping(0, 4 * start).empty());
     CHECK(engrave::id_class(*slur) == engrave::IdClass::SESSION);
 }
 

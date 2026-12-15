@@ -15,7 +15,7 @@ export namespace engrave::io::midi {
 engrave::score::Err import_midi_from_buffer(engrave::score::MasterScore *score, loia::StrView bytes);
 
 struct ExportMidi {
-    inline explicit ExportMidi(engrave::score::Score *s, const engrave::base::mpe::ArticulationProfilesRepository *profiles = nullptr)
+    inline explicit ExportMidi(engrave::score::Score *s, engrave::base::mpe::ArticulationProfilesRepository *profiles = nullptr)
         : score_(s), profiles_(profiles) {}
 
     bool write(loia::StrView name, bool midi_expand_repeats, bool export_rp_ns);
@@ -24,6 +24,6 @@ struct ExportMidi {
 private:
     MidiFile midi_file_;
     engrave::score::Score *score_ = nullptr;
-    const engrave::base::mpe::ArticulationProfilesRepository *profiles_ = nullptr;
+    engrave::base::mpe::ArticulationProfilesRepository *profiles_ = nullptr;
 };
 } // namespace engrave::io::midi

@@ -1109,7 +1109,7 @@ loia::Vec<char> render_chars(engrave::Document &document, const engrave::AudioOp
 }
 
 struct Signal {
-    mutable loia::Mutex<bool> ready{false};
+    loia::Mutex<bool> ready{false};
     loia::CondVar cv;
 
     void set() {
@@ -1117,7 +1117,7 @@ struct Signal {
         cv.notify_all();
     }
 
-    bool is_set() const { return *ready.lock(); }
+    bool is_set() { return *ready.lock(); }
 
     // False after a minute, so a broken background render fails the test instead of hanging it.
     bool wait() {

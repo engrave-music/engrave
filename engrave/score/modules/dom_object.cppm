@@ -1228,14 +1228,6 @@ public:
         }
     }
 
-    inline void set_flag(ElementFlag f, bool v) const {
-        if (v) {
-            flags_ |= f;
-        } else {
-            flags_ &= ~ElementFlags(f);
-        }
-    }
-
     inline bool flag(ElementFlag f) const { return flags_ & f; }
 
     inline bool visible() const { return !flag(ElementFlag::INVISIBLE); }
@@ -1393,7 +1385,7 @@ public:
 
     inline bool system_flag_impl() const { return flag(ElementFlag::SYSTEM); }
 
-    inline void set_system_flag(bool v) const { set_flag(ElementFlag::SYSTEM, v); }
+    inline void set_system_flag(bool v) { set_flag(ElementFlag::SYSTEM, v); }
 
     bool is_system_object_below_bottom_staff() const;
     bool is_system_object_below_bottom_staff_impl() const;
@@ -1408,7 +1400,7 @@ public:
 
     inline bool composition() const { return flag(ElementFlag::COMPOSITION); }
 
-    inline void set_composition(bool v) const { set_flag(ElementFlag::COMPOSITION, v); }
+    inline void set_composition(bool v) { set_flag(ElementFlag::COMPOSITION, v); }
 
     inline bool enabled() const { return flag(ElementFlag::ENABLED); }
 
@@ -1605,7 +1597,7 @@ protected:
     Color color_; // element color attribute
 
 private:
-    mutable ElementFlags flags_;
+    ElementFlags flags_;
 
 protected:
     track_idx_t track_ = engrave::base::nidx; // staffIdx * VOICES + voice

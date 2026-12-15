@@ -78,7 +78,7 @@ void ZipReader::close() { impl_->zip->close(); }
 
 bool ZipReader::has_error() const { return impl_->zip->status() != ZipContainer::NO_ERROR; }
 
-loia::Vec<ZipReader::FileInfo> ZipReader::file_info_list() const {
+loia::Vec<ZipReader::FileInfo> ZipReader::file_info_list() {
     loia::Vec<FileInfo> ret;
     const loia::Vec<ZipContainer::FileInfo> fis = impl_->zip->file_info_list();
     ret.reserve(fis.size());
@@ -96,6 +96,6 @@ loia::Vec<ZipReader::FileInfo> ZipReader::file_info_list() const {
     return ret;
 }
 
-bool ZipReader::file_exists(loia::StrView file_name) const { return impl_->zip->file_exists(file_name); }
+bool ZipReader::file_exists(loia::StrView file_name) { return impl_->zip->file_exists(file_name); }
 
-loia::Vec<loia::u8> ZipReader::file_data(loia::StrView file_name) const { return impl_->zip->file_data(file_name); }
+loia::Vec<loia::u8> ZipReader::file_data(loia::StrView file_name) { return impl_->zip->file_data(file_name); }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Enforce the mechanically checkable engine rules from AGENTS.md and docs/code-style-guide.md.
 
-Owned engine code is `engrave/` minus `thirdparty/` and `test(s)/`
-directories. Comments and string literals are blanked before any C++ pattern is matched, so
+Owned engine code is `engrave/` minus `thirdparty/`. The class and mutable
+member rules also apply to tests. Comments and string literals are blanked before any C++ pattern is matched, so
 a rule spelled out in a comment or a message never trips the scan.
 
     python tools/check_repo_rules.py               C++, public module, Python test, and link rules
@@ -25,7 +25,7 @@ from pathlib import Path
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
 
 OWNED_DIRS = ("engrave",)
-EXCLUDED_DIR_NAMES = frozenset({"thirdparty", "tests", "test"})
+TEST_DIR_NAMES = frozenset({"tests", "test"})
 CPP_SOURCE_EXTENSIONS = frozenset(
     {".h", ".hh", ".hpp", ".hxx", ".inl", ".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".cppm", ".ixx", ".ccm"}
 )
@@ -297,6 +297,8 @@ _PUBLIC_FORBIDDEN_TOKENS_RE = re.compile(
 )
 _VIRTUAL_RE = re.compile(r"\bvirtual\b")
 _RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
+# Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
+_MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
 _CLASS_DECL_RE = re.compile(r"(?<!\benum\s)\bclass\s+[A-Za-z_]\w*\b")
 _VOID_CAST_RE = re.compile(r"\(\s*void\s*\)\s*(?:[A-Za-z_(&*!~+-]|::)")
 _BANNED_STD_RE = re.compile(r"\bstd::(" + "|".join(BANNED_STD_IDENTIFIERS) + r")\b")
@@ -396,11 +398,11 @@ def _rel(path: Path, root: Path) -> str:
 
 
 def is_owned_source(rel_path: str) -> bool:
-    """True for C++ under engrave/ outside thirdparty/ and test(s)/ directories."""
+    """True for C++ under engrave/ outside thirdparty/ directories."""
     parts = rel_path.split("/")
     if len(parts) < 2 or parts[0] not in OWNED_DIRS:
         return False
-    if any(part in EXCLUDED_DIR_NAMES for part in parts[:-1]):
+    if "thirdparty" in parts[:-1]:
         return False
     return Path(rel_path).suffix.lower() in CPP_SOURCE_EXTENSIONS
 
@@ -474,6 +476,18 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         text = source.read_text(encoding="utf-8")
         stripped = strip_cpp_comments_and_strings(text)
 
+        if "class" in stripped:
+            no_templates = _blank_template_param_lists(stripped)
+            for match in _CLASS_DECL_RE.finditer(no_templates):
+                errors.append(_at(rel, no_templates, match, f"use 'struct' instead of '{match.group(0)}'"))
+
+        for match in _matches(_MUTABLE_MEMBER_RE, stripped, "mutable"):
+            errors.append(_at(rel, stripped, match, "forbidden 'mutable' data member"))
+
+        # Tests share the declaration rules but can use test-only facilities.
+        if TEST_DIR_NAMES.intersection(rel.split("/")[:-1]):
+            continue
+
         if rel.startswith("engrave/api/"):
             errors.extend(audit_error_literals(rel, text, stripped, operations))
 
@@ -513,11 +527,6 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
                 errors.append(
                     _at(rel, stripped, match, f"forbidden '{match.group(0)}' (RTTI is disabled via -fno-rtti)")
                 )
-
-        if "class" in stripped:
-            no_templates = _blank_template_param_lists(stripped)
-            for match in _CLASS_DECL_RE.finditer(no_templates):
-                errors.append(_at(rel, no_templates, match, f"use 'struct' instead of '{match.group(0)}'"))
 
         for match in _matches(_VOID_CAST_RE, stripped, "void"):
             errors.append(

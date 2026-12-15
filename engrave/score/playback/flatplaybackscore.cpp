@@ -28,10 +28,10 @@ struct PlaybackWalk {
     bool expand_repeats = true;
     bool metronome_enabled = true;
     Store &store;
-    mutable bool cancelled = false;
+    bool cancelled = false;
     loia::Optional<engrave::base::StoreLimit> limit_error;
 
-    bool checkpoint() const {
+    bool checkpoint() {
         if (cancelled || limit_error.has_value() || store.stopped()) {
             return true;
         }
@@ -458,7 +458,7 @@ struct FlatStore {
     }
 
     template <class Walk>
-    void apply_context(const InstrumentTrackId &track_id, const PlaybackPartData &data, const Walk &walk, bool) {
+    void apply_context(const InstrumentTrackId &track_id, const PlaybackPartData &data, Walk &walk, bool) {
         if (stopped() || !selected(track_id)) return;
         engrave::base::mpe::TrackEvents &track = score.track(track_id);
         engrave::base::mpe::freeze_dynamics(track, data.dynamics, progress);

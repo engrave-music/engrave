@@ -2790,7 +2790,7 @@ loia::usize Score::bracket_levels(staff_idx_t staff_idx) const {
 
 AutomationDataConstPtr Score::automation_data() const { return master_score_->automation_data_master(); }
 
-MutationSession *Score::mutation_session() const { return master_score_->mutation_session(); }
+MutationSession *Score::mutation_session() { return master_score()->mutation_session(); }
 
 const RepeatList &Score::repeat_list() const { return master_score_->repeat_list(); }
 

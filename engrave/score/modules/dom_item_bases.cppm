@@ -779,9 +779,9 @@ private:
 struct TextFragment {
 
 public:
-    mutable CharFormat format;
+    CharFormat format;
     PointF pos; // y is relative to TextBlock->y()
-    mutable loia::String text;
+    loia::String text;
 
     TextFragment() = default;
     TextFragment(const loia::String &s);

@@ -52,9 +52,9 @@ static inline RectF from_fb_box(const FBBox &bb, double scale) {
                  from_f26d6(bb.height()) * scale);
 }
 
-static const FontFaceFT *find_subtitution_font(char32_t ch, const loia::Vec<FontFaceFT *> &subtitution_faces) {
-    const FontFaceFT *founded = nullptr;
-    for (const FontFaceFT *sub_face : subtitution_faces) {
+static FontFaceFT *find_subtitution_font(char32_t ch, const loia::Vec<FontFaceFT *> &subtitution_faces) {
+    FontFaceFT *founded = nullptr;
+    for (FontFaceFT *sub_face : subtitution_faces) {
         if (sub_face->glyph_index(ch) != 0) {
             founded = sub_face;
         }
@@ -118,75 +118,75 @@ void FontEngine::clear_loaded_faces() {
     loaded_faces_.clear();
 }
 
-double FontEngine::line_spacing(const Font &f) const {
+double FontEngine::line_spacing(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
     return from_f26d6(rf->face->leading() + rf->face->ascent() + rf->face->descent()) * rf->pixel_scale();
 }
 
-double FontEngine::x_height(const Font &f) const {
+double FontEngine::x_height(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
     return from_f26d6(rf->face->x_height()) * rf->pixel_scale();
 }
 
-double FontEngine::height(const Font &f) const {
+double FontEngine::height(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
     return from_f26d6(rf->face->ascent() + rf->face->descent()) * rf->pixel_scale();
 }
 
-double FontEngine::cap_height(const Font &f) const {
+double FontEngine::cap_height(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
     return from_f26d6(rf->face->cap_height()) * rf->pixel_scale();
 }
 
-double FontEngine::ascent(const Font &f) const {
+double FontEngine::ascent(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
     return from_f26d6(rf->face->ascent()) * rf->pixel_scale();
 }
 
-double FontEngine::descent(const Font &f) const {
+double FontEngine::descent(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
     return from_f26d6(rf->face->descent()) * rf->pixel_scale();
 }
 
-double FontEngine::underline_pos(const Font &f) const {
+double FontEngine::underline_pos(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
     return from_f26d6(rf->face->underline_pos()) * rf->pixel_scale();
 }
 
-double FontEngine::line_width(const Font &f) const {
+double FontEngine::line_width(const Font &f) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 1.0; }
     return from_f26d6(rf->face->line_width()) * rf->pixel_scale();
 }
 
-double FontEngine::strike_out_pos(const Font &f) const { return ascent(f) / 3.0; }
+double FontEngine::strike_out_pos(const Font &f) { return ascent(f) / 3.0; }
 
-bool FontEngine::in_font(const Font &f, char32_t ucs4) const {
+bool FontEngine::in_font(const Font &f, char32_t ucs4) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return false; }
 
     return rf->face->glyph_index(ucs4) != 0;
 }
 
-double FontEngine::horizontal_advance(const Font &f, loia::StrView string) const {
+double FontEngine::horizontal_advance(const Font &f, loia::StrView string) {
     const loia::Vec<char32_t> u32 = text_ops::to_u32_vec(string);
     return horizontal_advance(f, u32.span());
 }
 
-double FontEngine::horizontal_advance(const Font &f, char32_t ucs4) const {
+double FontEngine::horizontal_advance(const Font &f, char32_t ucs4) {
     RequireFace *rf = font_face(f);
     IF_ASSERT_FAILED(rf && rf->face) { return 0.0; }
 
@@ -194,7 +194,7 @@ double FontEngine::horizontal_advance(const Font &f, char32_t ucs4) const {
     return from_f26d6(rf->face->glyph_advance(glyph_idx)) * rf->pixel_scale();
 }
 
-double FontEngine::horizontal_advance(const Font &f, loia::Span<const char32_t> text) const {
+double FontEngine::horizontal_advance(const Font &f, loia::Span<const char32_t> text) {
     check_owner_thread();
     if (text.empty()) {
         return 0.0;
@@ -211,7 +211,7 @@ double FontEngine::horizontal_advance(const Font &f, loia::Span<const char32_t> 
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
-        const FontFaceFT *font_face = ff_block.face;
+        FontFaceFT *font_face = ff_block.face;
         if (!font_face) {
             if (is_zero_advance_text(ff_block.text.text, ff_block.text.lenght)) {
                 continue;
@@ -230,12 +230,12 @@ double FontEngine::horizontal_advance(const Font &f, loia::Span<const char32_t> 
     return advance;
 }
 
-RectF FontEngine::bounding_rect(const Font &f, loia::StrView string) const {
+RectF FontEngine::bounding_rect(const Font &f, loia::StrView string) {
     const loia::Vec<char32_t> u32 = text_ops::to_u32_vec(string);
     return bounding_rect(f, u32.span());
 }
 
-RectF FontEngine::bounding_rect(const Font &f, char32_t ucs4) const {
+RectF FontEngine::bounding_rect(const Font &f, char32_t ucs4) {
     RequireFace *rf = font_face(f, f.type() == Font::Type::MUSIC_SYMBOL);
     IF_ASSERT_FAILED(rf && rf->face) { return RectF(); }
 
@@ -243,7 +243,7 @@ RectF FontEngine::bounding_rect(const Font &f, char32_t ucs4) const {
     return from_fb_box(rf->face->glyph_bbox(glyph_idx), rf->pixel_scale());
 }
 
-RectF FontEngine::bounding_rect(const Font &f, loia::Span<const char32_t> text) const {
+RectF FontEngine::bounding_rect(const Font &f, loia::Span<const char32_t> text) {
     check_owner_thread();
     if (text.empty()) {
         return RectF();
@@ -267,7 +267,7 @@ RectF FontEngine::bounding_rect(const Font &f, loia::Span<const char32_t> text) 
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
-        const FontFaceFT *font_face = ff_block.face;
+        FontFaceFT *font_face = ff_block.face;
         if (!font_face) {
             if (is_zero_advance_text(ff_block.text.text, ff_block.text.lenght)) {
                 continue;
@@ -315,12 +315,12 @@ RectF FontEngine::bounding_rect(const Font &f, loia::Span<const char32_t> text) 
     return from_fb_box(rect, rf->pixel_scale());
 }
 
-RectF FontEngine::tight_bounding_rect(const Font &f, loia::StrView string) const {
+RectF FontEngine::tight_bounding_rect(const Font &f, loia::StrView string) {
     const loia::Vec<char32_t> u32 = text_ops::to_u32_vec(string);
     return tight_bounding_rect(f, u32.span());
 }
 
-RectF FontEngine::tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) const {
+RectF FontEngine::tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) {
     check_owner_thread();
     if (text.empty()) {
         return RectF();
@@ -341,7 +341,7 @@ RectF FontEngine::tight_bounding_rect(const Font &f, loia::Span<const char32_t> 
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
-        const FontFaceFT *font_face = ff_block.face;
+        FontFaceFT *font_face = ff_block.face;
         if (!font_face) {
             if (is_zero_advance_text(ff_block.text.text, ff_block.text.lenght)) {
                 continue;
@@ -388,7 +388,7 @@ RectF FontEngine::tight_bounding_rect(const Font &f, loia::Span<const char32_t> 
 }
 
 FontFaceFT *FontEngine::font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int input_loaded_pixel_size,
-                                                     bool is_symbol_mode) const {
+                                                     bool is_symbol_mode) {
     for (loia::Box<FontFaceFT> &face : loaded_faces_) {
         if (face->key().data_key == actual_data_key && face->key().type == type && face->key().pixel_size == input_loaded_pixel_size &&
             face->is_symbol_mode() == is_symbol_mode) {
@@ -418,10 +418,10 @@ FontFaceFT *FontEngine::font_face_by_actual_data_key(const FontDataKey &actual_d
     return face_ptr;
 }
 
-FontEngine::RequireFace *FontEngine::font_face(const Font &f, bool is_symbol_mode) const {
+FontEngine::RequireFace *FontEngine::font_face(const Font &f, bool is_symbol_mode) {
     check_owner_thread();
     if (database_revision_ != registry_.revision()) {
-        const_cast<FontEngine *>(this)->clear_loaded_faces();
+        clear_loaded_faces();
         database_revision_ = registry_.revision();
     }
 
@@ -481,9 +481,9 @@ loia::Vec<FontEngine::FontFaceTextBlock> FontEngine::split_text_by_font_faces(co
 
     FontFaceTextBlock txt_block;
     txt_block.text.text = &text.text[0];
-    const FontFaceFT *current = nullptr;
+    FontFaceFT *current = nullptr;
     for (int i = 0; i < text.lenght; ++i) {
-        const FontFaceFT *new_face = nullptr;
+        FontFaceFT *new_face = nullptr;
         if (rf->face->glyph_index(text.text[i]) != 0) {
             new_face = rf->face;
         } else {

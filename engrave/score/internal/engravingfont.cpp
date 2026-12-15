@@ -714,7 +714,6 @@ void EngravingFont::draw(SymId id, Painter *painter, const SizeF &mag, const Poi
     }
 
     painter->save();
-    font_.set_point_size_f(StyleDef::default_smufl_point_size());
     painter->scale(mag.width(), mag.height());
     painter->set_font(font_);
     if (angle != 0) {

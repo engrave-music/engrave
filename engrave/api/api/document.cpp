@@ -359,10 +359,10 @@ Result<LayoutDrift> Document::layout_drift(const ScoreSel &selection, bool rebas
     };
 }
 
-Result<loia::Vec<LockConflict>> Document::preview_lock_systems(const LockSystems &op) const {
-    const auto &st = *impl_->state;
+Result<loia::Vec<LockConflict>> Document::preview_lock_systems(const LockSystems &op) {
+    auto &st = *impl_->state;
     st.engine->check_thread();
-    return api::preview_lock_systems(const_cast<DocumentState &>(st), op);
+    return api::preview_lock_systems(st, op);
 }
 
 void Document::set_incremental_layout(bool enabled) {

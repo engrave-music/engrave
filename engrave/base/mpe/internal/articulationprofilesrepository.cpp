@@ -73,7 +73,7 @@ ArticulationPattern read_pattern(loia::JsonRef source) {
 
 ArticulationsProfilePtr ArticulationProfilesRepository::create_new() const { return loia::make_arc<ArticulationsProfile>(); }
 
-ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const ArticulationFamily family) const {
+ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const ArticulationFamily family) {
     if (default_profile_override) return *default_profile_override;
     const auto index = static_cast<loia::usize>(family);
     if (index >= default_profiles_.size()) {

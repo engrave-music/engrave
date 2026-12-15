@@ -380,11 +380,11 @@ struct ZipContainer {
     void close();
 
     // Read
-    loia::Vec<FileInfo> file_info_list() const;
-    int count() const;
+    loia::Vec<FileInfo> file_info_list();
+    int count();
 
-    bool file_exists(loia::StrView file_name) const;
-    loia::Vec<loia::u8> file_data(loia::StrView file_name) const;
+    bool file_exists(loia::StrView file_name);
+    loia::Vec<loia::u8> file_data(loia::StrView file_name);
 
     // Write
     enum CompressionPolicy { ALWAYS_COMPRESS, NEVER_COMPRESS, AUTO_COMPRESS };
@@ -451,9 +451,9 @@ struct ZipReader {
     void close();
     bool has_error() const;
 
-    loia::Vec<FileInfo> file_info_list() const;
-    bool file_exists(loia::StrView file_name) const;
-    loia::Vec<loia::u8> file_data(loia::StrView file_name) const;
+    loia::Vec<FileInfo> file_info_list();
+    bool file_exists(loia::StrView file_name);
+    loia::Vec<loia::u8> file_data(loia::StrView file_name);
 
 private:
     struct Impl;

@@ -70,8 +70,8 @@ void apply_metadata(engrave::score::MasterScore &score, const CreateOptions &opt
 
 struct Engine::Impl {
     loia::Arc<EngineState> state;
-    mutable loia::Optional<loia::Vec<TemplateInfo>> templates;
-    const loia::Vec<TemplateInfo> &template_catalog() const;
+    loia::Optional<loia::Vec<TemplateInfo>> templates;
+    const loia::Vec<TemplateInfo> &template_catalog();
     Result<loia::Box<Document>> finalize_document(loia::Box<engrave::score::MasterScore> master,
                                                   engrave::runtime::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics,
                                                   bool strict_ids);
@@ -239,12 +239,12 @@ static loia::Vec<TemplateInfo> read_templates(loia::StrView resources) {
     return result;
 }
 
-const loia::Vec<TemplateInfo> &Engine::Impl::template_catalog() const {
+const loia::Vec<TemplateInfo> &Engine::Impl::template_catalog() {
     if (!templates) templates = read_templates(state->resources);
     return *templates;
 }
 
-loia::Vec<TemplateInfo> Engine::templates() const {
+loia::Vec<TemplateInfo> Engine::templates() {
     impl_->state->check_thread();
     return impl_->template_catalog();
 }

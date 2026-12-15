@@ -855,7 +855,7 @@ Fraction Harmony::ticks_till_next(int utick, bool stop_at_measure_end) const {
 //    just root, bass, chord symbol, and voicing.
 //---------------------------------------------------------
 
-const RealizedHarmony &Harmony::get_realized_harmony() const {
+RealizedHarmony Harmony::get_realized_harmony() const {
     const Staff *st = staff();
     IF_ASSERT_FAILED(st) { return realized_harmony_; }
 
@@ -876,9 +876,9 @@ const RealizedHarmony &Harmony::get_realized_harmony() const {
     int root = info ? info->root_tpc() : Tpc::TPC_INVALID;
     int bass = info ? info->bass_tpc() : Tpc::TPC_INVALID;
 
-    realized_harmony_.update(root, bass, offset);
-
-    return realized_harmony_;
+    RealizedHarmony realized = realized_harmony_;
+    realized.update(root, bass, offset);
+    return realized;
 }
 
 //---------------------------------------------------------

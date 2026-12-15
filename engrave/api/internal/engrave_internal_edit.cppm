@@ -160,7 +160,7 @@ struct EditContext {
     // Records an element the running operation created, for OpRef and OpResult.
     void created(engrave::score::EngravingObject *object);
 
-    inline DocumentState *document_state() const noexcept { return const_cast<DocumentState *>(document_); }
+    inline DocumentState *document_state() const noexcept { return document_; }
 
     Result<void> stage_mix(const SetAudioMix &mix);
 
@@ -187,7 +187,7 @@ private:
     Result<engrave::score::Measure *> measure_at(MeasureIndex index, engrave::score::Score *ordinal_score = nullptr) const;
     Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
 
-    const DocumentState *document_ = nullptr;
+    DocumentState *document_ = nullptr;
     loia::Optional<loia::Vec<ScoreMix>> mixes_;
     engrave::score::MasterScore &master_;
     loia::Optional<ScoreSel> scope_;

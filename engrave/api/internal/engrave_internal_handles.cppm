@@ -60,6 +60,7 @@ loia::Vec<engrave::score::EngravingObject *> document_objects(engrave::score::Ma
 // The score a selection names: the master, or one of its excerpts. NotFound when no
 // excerpt has the id, InvalidArgument when the id names something else.
 Result<engrave::score::Score *> select_score(engrave::score::MasterScore &master, const ScoreSel &selection);
+Result<const engrave::score::Score *> select_score(const engrave::score::MasterScore &master, const ScoreSel &selection);
 // The selection that names a score of the document: unset for the master, the score's
 // id for an excerpt.
 ScoreSel selection_of(const engrave::score::Score &score);
@@ -91,6 +92,7 @@ struct ResolvedSpannerSegment {
 // longer part of the document. A segment address resolves to the segment; staff
 // and voice select the element inside it. ID lookup checks the document's handle
 // table; it does not enumerate or repair source objects.
+const engrave::score::EngravingObject *find_published_item(const engrave::score::MasterScore &score, const ElementId &id);
 Result<Resolved> resolve(engrave::score::MasterScore &score, const ElementId &id);
 Result<Resolved> resolve(engrave::score::MasterScore &score, const Address &address);
 Result<ResolvedSpannerSegment> resolve_spanner_segment(engrave::score::MasterScore &score, const SpannerSegmentAddress &address);
@@ -114,6 +116,6 @@ loia::Vec<Diagnostic> id_repairs(engrave::score::MasterScore &score);
 // The index of the excerpt the selection names, or -1 for the master score, as
 // the audio driver names it. NotFound, StaleHandle and InvalidArgument as
 // select_score reports them.
-Result<int> excerpt_id_of(engrave::score::MasterScore &master, const ScoreSel &selection);
+Result<int> excerpt_id_of(const engrave::score::MasterScore &master, const ScoreSel &selection);
 
 } // namespace engrave

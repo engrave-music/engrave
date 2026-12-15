@@ -115,7 +115,7 @@ struct RasterOut {
     double seconds = 0;
 };
 
-engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, engrave::score::Score *score, RenderFormat format,
+engrave::Result<loia::Vec<loia::u8>> render_impl(EngineContext &engine, engrave::score::Score *score, RenderFormat format,
                                                  const RenderRequest &options, RasterOut *raster) {
     const auto poll = [&] { return options.cancelled && options.cancelled(); };
     if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
@@ -288,12 +288,12 @@ engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, en
 }
 } // namespace
 
-engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, engrave::score::Score *score, RenderFormat format,
+engrave::Result<loia::Vec<loia::u8>> render_score(EngineContext &engine, engrave::score::Score *score, RenderFormat format,
                                                   const RenderRequest &request) {
     return render_impl(engine, score, format, request, nullptr);
 }
 
-engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, engrave::score::Score *score, const RenderRequest &request) {
+engrave::Result<PngRaster> rasterize_png(EngineContext &engine, engrave::score::Score *score, const RenderRequest &request) {
     RasterOut out;
     auto drawn = render_impl(engine, score, RenderFormat::PNG, request, &out);
     if (!drawn) return loia::Unexpected(loia::move(drawn.error()));

@@ -107,7 +107,6 @@ Dynamic::Dynamic(const Dynamic &d) : TextBase(d) {
     center_on_notehead_value = d.center_on_notehead_value;
     if (is_checkpoint_copy_active()) {
         play_dynamic_ = d.play_dynamic_;
-        drag_offset_ = d.drag_offset_;
         left_drag_offset_ = d.left_drag_offset_;
         right_drag_offset_ = d.right_drag_offset_;
     }
