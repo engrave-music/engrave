@@ -1304,7 +1304,7 @@ TEST("AudioInternal/ManagedRetirementWaitsForOwnerDrainAndReusesMetadata", loia:
     CHECK(read_file(output.path) == baseline);
     CHECK(engrave::fs::exists(original));
     g_engine->drain_soundfonts();
-    CHECK(!engrave::fs::exists(original));
+    CHECK(engrave::fs::exists(original));
     CHECK(!engrave::fs::exists(other));
     CHECK(!engrave::runtime::engine_audio_initialized(engrave::DocAccess::context(document).audio()));
     const RemoveFile alias{temp_output("engrave-duplicate", ".sf2")};
@@ -1847,7 +1847,7 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
         engrave::AudioOptions options;
         options.format = format;
         for (loia::usize i = 0; i < tracks.size(); ++i) {
-            options.tracks.push_back(engrave::AudioTrackOptions{.track = static_cast<loia::i32>(i), .mute = true});
+            options.tracks.push_back(engrave::TrackMixPatch{.track = document.audio_mix()->tracks[i].track, .mute = true});
         }
         loia::usize delivered = 0;
         const auto result = document.render_audio(options, [&](loia::Span<const loia::u8> chunk) { delivered += chunk.size(); });

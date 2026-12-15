@@ -7,6 +7,7 @@ import engrave.score.dom;
 import engrave.score.editing;
 import engrave.io.mscx;
 import engrave.api.internal;
+import engrave.api.internal.audio;
 
 namespace engrave {
 
@@ -49,7 +50,7 @@ Result<void> Document::checkpoint(loia::StrView name, loia::Optional<loia::FnRef
     st.engine->check_thread();
     if (st.poisoned)
         return loia::Unexpected(Error{.code = ErrorCode::POISONED,
-                                      .message = "restore_checkpoint or reopen the document before taking a checkpoint",
+                                      .message = "restore a checkpoint or reopen the document before taking a checkpoint",
                                       .poisoned = true});
     auto available = st.checkpoint_byte_limit;
     for (const auto &entry : st.checkpoints) {
@@ -115,7 +116,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     const bool native = options.format == Format::MSCZ || options.format == Format::MSCX;
     if (native && st.poisoned)
         return loia::Unexpected(
-            Error{.code = ErrorCode::POISONED, .message = "restore_checkpoint or reopen the document before saving", .poisoned = true});
+            Error{.code = ErrorCode::POISONED, .message = "restore a checkpoint or reopen the document before saving", .poisoned = true});
 
     if (options.capture.cancelled && (*options.capture.cancelled)())
         return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
@@ -148,13 +149,19 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     backend.standalone_score = true;
     backend.midi_expand_repeats = options.midi_expand_repeats;
     backend.midi_export_rpns = options.midi_rpns;
-    if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) {
-        if (options.native_version == "4.70")
-            return engrave::runtime::export_native_score_470(**selected, options.format, options.fail_on_loss);
-        auto data = engrave::runtime::export_native_score(**st.engine->context, *st.master, options.format, backend);
+    ExportOutput output;
+    const auto archive = [&](engrave::score::MscWriter &writer) { return st.write_extras(writer, output); };
+    if (options.format == Format::MSCZ && *excerpt == -1) backend.archive = loia::FnRef<bool(engrave::score::MscWriter &)>(archive);
+    const auto serialize = [&]() -> Result<ExportOutput> {
+        auto data =
+            options.native_version == "4.70" ?
+                engrave::runtime::export_native_score_470(**selected, options.format, options.fail_on_loss, backend, output.warnings) :
+                engrave::runtime::export_native_score(**st.engine->context, *st.master, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
-        return ExportOutput{loia::move(*data), {}};
-    }
+        output.bytes = loia::move(*data);
+        return loia::move(output);
+    };
+    if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) return serialize();
     const auto cancelled_poll = [&]() -> bool { return options.capture.cancelled && (*options.capture.cancelled)(); };
     engrave::base::io::WriteBudget budget;
     if (options.capture.max_bytes) budget.output = *options.capture.max_bytes;
@@ -171,17 +178,10 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
             return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
-    if (options.native_version == "4.70") {
-        auto result = engrave::runtime::export_native_score_470(**selected, options.format, options.fail_on_loss);
-        if (budget.failed() || !budget.poll()) return stopped();
-        if (result && !budget.output_size(result->bytes.size())) return stopped();
-        return result;
-    }
-    auto data = engrave::runtime::export_native_score(**st.engine->context, *st.master, options.format, backend);
+    auto result = serialize();
     if (budget.failed() || !budget.poll()) return stopped();
-    if (!data) return loia::Unexpected(loia::move(data.error()));
-    if (!budget.output_size(data->size())) return stopped();
-    return ExportOutput{loia::move(*data), {}};
+    if (result && !budget.output_size(result->bytes.size())) return stopped();
+    return result;
 }
 
 Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> expected_revision) {
@@ -235,6 +235,42 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     error.applied_ops.clear();
     if (!error.op_index) return loia::Unexpected(loia::move(error));
     return EditResult{.rejection = BatchRejection{*error.op_index, loia::move(error)}, .revision = st.revision};
+}
+
+Result<DocumentMix> Document::audio_mix(const ScoreSel &selection) const {
+    const auto &state = DocAccess::impl(*this);
+    state.engine->check_thread();
+    return state.mix_for(selection, state.mixes.as_span());
+}
+
+Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
+    auto mix = audio_mix(selection);
+    if (!mix) return loia::Unexpected(mix.error());
+    auto selected = select_score(*DocAccess::impl(*this).master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    const auto tracks = runtime::score_audio_track_info(*selected);
+    AudioTracks result;
+    result.master = mix->master;
+    for (loia::usize i = 0; i < tracks.size(); ++i) {
+        const auto &track = tracks[i];
+        const auto &m = mix->tracks[i];
+        result.tracks.push_back({m.track,
+                                 static_cast<loia::i32>(i),
+                                 static_cast<loia::i32>(track.part_index),
+                                 track.part_id,
+                                 track.instrument_id,
+                                 track.part_name,
+                                 track.instrument_name,
+                                 track.chord_symbols,
+                                 {m.gain_db, m.pan, m.mute, m.solo}});
+    }
+    return result;
+}
+
+Result<EditResult> Document::set_audio_mix(const SetAudioMix &mix, const EditOptions &options) {
+    Batch batch;
+    batch.ops.emplace_back(mix);
+    return edit(batch, options);
 }
 
 Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOptions &options) {

@@ -25,18 +25,23 @@ using engrave::score::StaffBracket;
 using engrave::score::SystemDecoration;
 using engrave::score::SystemDecorationSlot;
 
-loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+loia::Unexpected<Error> invalid(loia::String message, Reason reason = Reason::NONE) {
+    return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT, .message = loia::move(message), .reason = reason});
+}
 
 loia::Unexpected<Error> reject_mutation(MutationClass mc, Pid pid, loia::StrView target_desc) {
     if (mc == MutationClass::ENCODED) {
-        return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, loia::format("'{}' of {} is read-only", name_of(pid), target_desc)});
+        return loia::Unexpected(Error{.code = ErrorCode::UNSUPPORTED,
+                                      .message = loia::format("'{}' of {} is read-only", name_of(pid), target_desc),
+                                      .reason = Reason::PROPERTY_ENCODED});
     }
-    return invalid(loia::format("'{}' of {} is changed by structural operations only", name_of(pid), target_desc));
+    return invalid(loia::format("'{}' of {} is changed by structural operations only", name_of(pid), target_desc),
+                   mc == MutationClass::DERIVED ? Reason::PROPERTY_DERIVED : Reason::PROPERTY_STRUCTURAL);
 }
 
 Result<Pid> property_id(loia::StrView name) {
     const Pid pid = pid_of(name);
-    if (pid == Pid::END) return invalid(loia::format("no property '{}'", name));
+    if (pid == Pid::END) return invalid(loia::format("no property '{}'", name), Reason::PROPERTY_UNKNOWN);
     return pid;
 }
 
@@ -121,10 +126,11 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
         auto message = loia::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid));
         if ((*object)->is_chord() && settable("Note", pid).has_value()) {
             Error error{ErrorCode::INVALID_ARGUMENT, message + " (select a Note inside this Chord by index or pitch)"};
+            error.reason = Reason::NOTE_SELECTOR_REQUIRED;
             error.selector = SelectorError{SelectorError::Kind::NOTE_REQUIRED};
             return loia::Unexpected(loia::move(error));
         }
-        return invalid(loia::move(message));
+        return invalid(loia::move(message), Reason::PROPERTY_NOT_ON_TYPE);
     }
     if (!engrave::score::is_settable(*mc) && !(allow_encoded && *mc == MutationClass::ENCODED))
         return reject_mutation(*mc, pid, loia::format("a {}", (*object)->type_name()));
@@ -216,7 +222,7 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
             if (requested.numerator64() <= 0 || requested.denominator64() <= 0)
                 return invalid("a time signature must be a positive fraction");
             if (const auto *bar = ts->measure(); bar && requested != bar->timesig().reduced())
-                return invalid("changing the measure meter requires SetTimeSig");
+                return invalid("changing the measure meter requires a time signature change");
         }
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);

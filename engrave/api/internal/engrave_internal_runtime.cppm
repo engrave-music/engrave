@@ -29,6 +29,7 @@ struct ScoreWriteOptions {
     bool compress = true;
     bool midi_expand_repeats = true;
     bool midi_export_rpns = true;
+    loia::Optional<loia::FnRef<bool(engrave::score::MscWriter &)>> archive;
 };
 
 struct RenderRequest {
@@ -152,6 +153,7 @@ struct RuntimeAssets {
     // The score layer owns relayout.
     loia::Expected<RuntimeFontInfo, loia::String> add_font(loia::StrView source_path);
 
+    loia::Expected<loia::Vec<RuntimeFontInfo>, loia::String> add_fonts(loia::Span<const loia::String> files);
     // Returns an immutable snapshot of the currently selected fonts.
     loia::Vec<RuntimeFontInfo> fonts() const;
 
@@ -170,6 +172,7 @@ struct RuntimeAssets {
     loia::Expected<RuntimeSoundFontInfo, loia::String> freeze_sound_font(loia::StrView source_path);
 
 private:
+    loia::Expected<RuntimeFontInfo, loia::String> stage_font(loia::StrView source_path);
     struct Impl;
     loia::Box<Impl> impl_;
 };
@@ -220,7 +223,8 @@ private:
 };
 
 engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const EngineContext &context, loia::StrView bytes,
-                                                                          loia::StrView format, bool transaction_snapshot = false);
+                                                                          loia::StrView format, bool transaction_snapshot = false,
+                                                                          loia::Vec<loia::String> *consumed = nullptr);
 
 inline engrave::Result<loia::Box<engrave::score::MasterScore>>
 load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes, loia::StrView format, bool transaction_snapshot = false) {
@@ -236,7 +240,8 @@ load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
 engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, engrave::score::MasterScore &master,
                                                          engrave::Format format, const ScoreWriteOptions &options = {});
 // fail_on_loss refuses any degradation warning after planning, before a byte is serialized.
-engrave::Result<engrave::ExportOutput> export_native_score_470(engrave::score::Score &selected, engrave::Format format, bool fail_on_loss);
+engrave::Result<loia::Vec<loia::u8>> export_native_score_470(engrave::score::Score &selected, engrave::Format format, bool fail_on_loss,
+                                                             const ScoreWriteOptions &options, loia::Vec<engrave::ExportWarning> &warnings);
 
 engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, engrave::score::Score *score, engrave::RenderFormat format,
                                                   const RenderRequest &request = {});

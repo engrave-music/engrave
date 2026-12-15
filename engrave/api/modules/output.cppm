@@ -79,9 +79,18 @@ struct ExportOptions {
     bool fail_on_loss = false;
 };
 
+enum struct ArchiveAction : loia::u8 { PRESERVED, PATCHED, REGENERATED, DROPPED_STALE, DROPPED_ORPHAN };
+
+struct ArchiveMemberReport {
+    loia::String path;
+    ArchiveAction action;
+    loia::Optional<loia::String> reason;
+};
+
 struct ExportOutput {
     loia::Vec<loia::u8> bytes;
     loia::Vec<ExportWarning> warnings;
+    loia::Vec<ArchiveMemberReport> archive;
 };
 
 // Exact position export in raw 1200-DPI layout units. Coordinates are page-local;

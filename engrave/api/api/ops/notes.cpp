@@ -158,12 +158,12 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
         const engrave::score::Drumset *kit = nullptr;
         if (percussion) {
             if (staff->is_drum_staff(tick)) kit = staff->origin_part(tick)->instrument(tick)->drumset();
-            if (!kit) return invalid("EnterDrums requires a percussion staff with a drumset");
+            if (!kit) return invalid("drum entry requires a percussion staff with a drumset");
             for (const auto &value : *resolved) {
                 if (!kit->is_valid(value.pitch)) return invalid(loia::format("key {} is absent from the staff's drumset", value.pitch));
             }
         } else if (staff->is_tab_staff(tick) || staff->is_drum_staff(tick)) {
-            return invalid("EnterNotes requires a pitched staff");
+            return invalid("note entry requires a pitched staff");
         }
 
         const engrave::score::RhythmRequest request{
@@ -244,7 +244,7 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
     const bool after = bool(style->type & (NoteType::GRACE8_AFTER | NoteType::GRACE16_AFTER | NoteType::GRACE32_AFTER));
     const auto event_end = op.event_end ? to_reduced_engine_fraction(*op.event_end) : loia::nullopt;
     if (op.event_end && (!after || !event_end || event_end->numerator() <= 0))
-        return invalid("an event end requires an after-grace and a positive score tick");
+        return invalid("an event end requires an after-grace and a positive score position");
 
     return [target = *target, type = style->type, after, event_end, written, pitches = op.grace.pitches, mode = op.pitch_mode,
             note_attrs = loia::move(*note_attrs)](EditContext &context) -> Result<void> {
@@ -262,11 +262,11 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
                     return invalid("the grace anchor has no tied continuation at the event end");
                 principal = continuation;
             }
-            if (principal->end_tick() != *event_end) return invalid("the grace anchor does not end at the requested tick");
+            if (principal->end_tick() != *event_end) return invalid("the grace anchor does not end at the requested position");
         }
         const auto tick = principal->tick();
         if (principal->staff()->is_tab_staff(tick) || principal->staff()->is_drum_staff(tick))
-            return invalid("AddGraceChord requires a pitched staff");
+            return invalid("grace note entry requires a pitched staff");
         auto resolved = note_values(pitches, *principal->staff(), tick, mode);
         if (!resolved) return loia::Unexpected(resolved.error());
         const auto &values = *resolved;
@@ -300,7 +300,7 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
     return [target = *target, input = Pitch{op.pitch, op.tpc, op.spelled}, mode = op.pitch_mode](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
         if (!item) return loia::Unexpected(item.error());
-        if (!(*item)->is_note()) return invalid("SetPitch sets the pitch of a note");
+        if (!(*item)->is_note()) return invalid("select a note to change its pitch");
         Note *note = engrave::score::to_note(*item);
         if (const auto why = unchangeable(*note)) return invalid(loia::format("the note keeps its pitch: {}", *why));
         auto resolved = entry_pitch(input, *note->staff(), note->chord()->tick(), mode, note->linked_ottava_pitch_offset(), false);
@@ -336,7 +336,7 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
     return [target = *target, duration = *duration](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
         if (!item) return loia::Unexpected(item.error());
-        if (!(*item)->is_chord_rest()) return invalid("SetDuration changes the length of a chord or of a rest");
+        if (!(*item)->is_chord_rest()) return invalid("select a chord or rest to change its duration");
         ChordRest *chord_rest = engrave::score::to_chord_rest(*item);
         const engrave::score::RhythmRequest request{
             .kind = engrave::score::RhythmRequest::Kind::RESIZE,

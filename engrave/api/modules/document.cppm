@@ -6,6 +6,8 @@ import :error;
 import :fn;
 import :handle;
 import :music;
+import :ops;
+import :lint;
 import :output;
 import :query;
 import loia.containers.seq;
@@ -101,6 +103,9 @@ struct Document {
     // The score's playback tracks and the document's default mix, in the same
     // order a render uses.
     Result<AudioTracks> audio_tracks(const ScoreSel &score = {});
+    Result<DocumentMix> audio_mix(const ScoreSel &score = {}) const;
+    Result<EditResult> set_audio_mix(const SetAudioMix &mix, const EditOptions &options = {});
+    Result<LintReport> lint(const LintOptions &options = {}) const;
 
     // Renders the selected score's audio and hands the encoded stream to the sink
     // in chunks. Unsupported when the current SoundFont selection is empty, for

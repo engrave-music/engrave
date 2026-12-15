@@ -1,0 +1,122 @@
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import engrave.base;
+import engrave.score.dom;
+import engrave.test_core;
+import engrave.test_music_api;
+
+using namespace engrave;
+using namespace music_api_test;
+
+namespace {
+loia::String member(engrave::base::ZipReader &zip, loia::StrView path) {
+    const auto bytes = zip.file_data(path);
+    return loia::String(loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
+}
+} // namespace
+
+TEST("Archive/PreservesBytesAndPatchesOnlyMixFields") {
+    loia::Vec<loia::u8> input;
+    engrave::base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(engrave::base::io::IODevice::WRITE_ONLY));
+    engrave::base::ZipWriter writer(&buffer);
+    auto score =
+        piano_score_xml(R"(<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>)");
+    const auto add = [&](loia::StrView name, loia::StrView text) { writer.add_file(name, text.as_bytes()); };
+    add("score.mscx", score);
+    add("META-INF/container.xml", R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)");
+    add("viewsettings.json", R"({ "zoom" : 140 })");
+    add("custom/binary", loia::StrView("ab\0cd", 5));
+    add("Thumbnails/thumbnail.png", "original");
+    add("Excerpts/gone/custom", "orphan");
+    add("audiosettings.json", R"({"other":42,"master":{"fx":true},"tracks":[{"partId":"1","instrumentId":"piano","out":{"plugin":7}}]})");
+    writer.close();
+    buffer.close();
+    auto doc = engrave::test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    auto unchanged = (*doc)->export_score_with_warnings({.format = Format::MSCZ});
+    REQUIRE(unchanged);
+    engrave::base::io::ByteView original(unchanged->bytes);
+    REQUIRE(original.open(engrave::base::io::IODevice::READ_ONLY));
+    engrave::base::ZipReader before(&original);
+    CHECK(member(before, "Thumbnails/thumbnail.png") == "original");
+    CHECK(!before.file_exists("Excerpts/gone/custom"));
+    CHECK(any_of_in(unchanged->archive, [](const auto &m) { return m.action == ArchiveAction::DROPPED_ORPHAN; }));
+    auto initial = (*doc)->audio_mix();
+    REQUIRE((initial && !initial->tracks.empty()));
+    REQUIRE((*doc)->checkpoint("mix"));
+    SetAudioMix patch{.master = MixPatch{.gain_db = -7, .pan = 0.25}, .reverb = false, .reverb_send = 0.5};
+    patch.tracks.push_back({.track = initial->tracks.front().track, .gain_db = -4, .pan = -0.5, .solo = true});
+    auto failed = (*doc)->edit(make_batch(patch, single(0, 60, 9)), EditOptions{.mode = EditMode::Atomic});
+    REQUIRE((failed && failed->rejection));
+    CHECK(*(*doc)->audio_mix() == *initial);
+    REQUIRE(!refused((*doc)->set_audio_mix(patch)));
+    auto changed = (*doc)->audio_mix();
+    REQUIRE(changed);
+    CHECK(changed->master.volume_db == -7);
+    CHECK(changed->tracks.front().gain_db == -4);
+    auto out = (*doc)->export_score_with_warnings({.format = Format::MSCZ});
+    REQUIRE(out);
+    engrave::base::io::ByteView saved(out->bytes);
+    REQUIRE(saved.open(engrave::base::io::IODevice::READ_ONLY));
+    engrave::base::ZipReader zip(&saved);
+    CHECK(member(zip, "custom/binary") == loia::StrView("ab\0cd", 5));
+    CHECK(member(zip, "viewsettings.json") == R"({ "zoom" : 140 })");
+    CHECK(!zip.file_exists("Thumbnails/thumbnail.png"));
+    CHECK(any_of_in(out->archive, [](const auto &m) { return m.action == ArchiveAction::DROPPED_STALE; }));
+    CHECK(any_of_in(out->warnings, [](const auto &w) { return w.code == "ARCHIVE_MEMBER_UNVERIFIED"; }));
+    auto manifest = member(zip, "META-INF/container.xml");
+    CHECK(manifest.contains("custom/binary"));
+    CHECK(!manifest.contains("Thumbnails/"));
+    auto audio = loia::parse_json(member(zip, "audiosettings.json"));
+    REQUIRE(audio);
+    CHECK((*audio)["other"].try_f64().value_or(0) == 42);
+    CHECK((*audio)["master"]["fx"].try_bool().value_or(false));
+    CHECK((*audio)["tracks"][0]["out"]["plugin"].try_f64().value_or(0) == 7);
+    auto reopened = engrave::test::core_env().engine->open(out->bytes);
+    REQUIRE(reopened);
+    CHECK(*(*reopened)->audio_mix() == *changed);
+    auto compatible = (*doc)->export_score_with_warnings({.format = Format::MSCZ, .native_version = "4.70"});
+    REQUIRE(compatible, "{}", compatible.error().message);
+    engrave::base::io::ByteView legacy(compatible->bytes);
+    REQUIRE(legacy.open(engrave::base::io::IODevice::READ_ONLY));
+    engrave::base::ZipReader older(&legacy);
+    CHECK(member(older, "custom/binary") == loia::StrView("ab\0cd", 5));
+    CHECK(member(older, "audiosettings.json") == member(zip, "audiosettings.json"));
+    CHECK(!older.file_exists("Thumbnails/thumbnail.png"));
+    const auto &master = read_test::master_of(**doc);
+    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+    REQUIRE((*doc)->restore_checkpoint("mix"));
+    CHECK(*(*doc)->audio_mix() == *initial);
+}
+
+TEST("Archive/LinkedPartMixSurvivesSave") {
+    auto doc = open_fixture(
+        piano_score_xml(R"(<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>)"));
+    REQUIRE(doc);
+    const auto part = (*doc)->outline()->parts.front().id;
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}))));
+    const ScoreSel selected{(*doc)->outline()->excerpts.front().id};
+    auto initial = (*doc)->audio_mix(selected);
+    REQUIRE((initial && !initial->tracks.empty()));
+    SetAudioMix patch{.score = selected, .master = MixPatch{.gain_db = -3}, .reverb = false, .reverb_send = 0.6};
+    patch.tracks.push_back({.track = initial->tracks.front().track, .gain_db = -5, .pan = 0.5, .mute = true});
+    REQUIRE(!refused((*doc)->set_audio_mix(patch)));
+    auto out = (*doc)->export_score_with_warnings({.format = Format::MSCZ});
+    REQUIRE(out);
+    auto reopened = engrave::test::core_env().engine->open(out->bytes);
+    REQUIRE(reopened);
+    auto outline = (*reopened)->outline();
+    REQUIRE((outline && !outline->excerpts.empty()));
+    auto mix = (*reopened)->audio_mix(ScoreSel{outline->excerpts.front().id});
+    REQUIRE((mix && !mix->tracks.empty()));
+    CHECK(mix->master.volume_db == -3);
+    CHECK(mix->tracks.front().gain_db == -5);
+    CHECK(mix->tracks.front().pan == 0.5);
+    CHECK(mix->tracks.front().mute);
+    CHECK(!mix->reverb);
+    CHECK(mix->reverb_send == 0.6);
+    CHECK((*reopened)->audio_mix()->master.volume_db == 0);
+}

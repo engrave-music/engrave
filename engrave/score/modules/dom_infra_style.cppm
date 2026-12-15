@@ -415,6 +415,7 @@ struct MscReader {
         loia::String file_path;
         loia::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
+        loia::Vec<loia::String> *consumed = nullptr;
     };
 
     MscReader() = default;
@@ -564,6 +565,12 @@ struct MscWriter {
     void write_chord_list_file(loia::Span<const loia::u8> data);
     void add_image_file(const loia::String &file_name, loia::Span<const loia::u8> data);
     void write_automation_json_file(loia::Span<const loia::u8> data);
+
+    inline loia::Span<const loia::String> members() const { return meta_.files.as_span(); }
+
+    inline bool add_member(const loia::String &path, loia::Span<const loia::u8> data) {
+        return !meta_.contains(path) && add_file_data(path, data);
+    }
 
 private:
 

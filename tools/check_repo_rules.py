@@ -443,14 +443,39 @@ def _matches(regex: re.Pattern[str], text: str, needle: str) -> Iterable[re.Matc
     return regex.finditer(text) if needle in text else ()
 
 
+def audit_error_literals(rel: str, text: str, stripped: str, operations: set[str]) -> list[str]:
+    errors = []
+    for call in re.finditer(r"\b(?:invalid|rejected|fail)\s*\(", stripped):
+        depth = 1
+        end = call.end()
+        while depth and end < len(stripped):
+            depth += (stripped[end] == "(") - (stripped[end] == ")")
+            end += 1
+        for literal in _CPP_TOKEN_RE.finditer(text, call.end(), end):
+            if literal.lastgroup not in ("string", "raw"):
+                continue
+            value = literal.group()
+            if re.search(r"::|_with_|tick", value, re.I) or operations.intersection(re.findall(r"\w+", value)):
+                errors.append(_at(rel, text, literal, "internal name or time unit in API error message"))
+    return errors
+
+
 def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
     """Check owned engine C++ for language, module, and container rules plus the virtual ratchet."""
     errors: list[str] = []
     virtual_files: set[str] = set()
+    ops = repo_root / "engrave/api/modules/ops.cppm"
+    operations = {"WritePhrase", "SetAudioMix"}
+    if ops.exists():
+        for group in re.findall(r"using\s+\w+Ops\s*=\s*loia::Tuple<([^>]+)>", ops.read_text(encoding="utf-8")):
+            operations.update(re.findall(r"\w+", group))
     for source in sources:
         rel = _rel(source, repo_root)
         text = source.read_text(encoding="utf-8")
         stripped = strip_cpp_comments_and_strings(text)
+
+        if rel.startswith("engrave/api/"):
+            errors.extend(audit_error_literals(rel, text, stripped, operations))
 
         if rel.startswith(("engrave/io/mscx/write/", "engrave/score/editing/")):
             for match in re.finditer(r"\b(?:ldata|mm_rest|ensure_layout)\s*\(", stripped):

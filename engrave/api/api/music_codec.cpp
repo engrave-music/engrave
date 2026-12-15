@@ -10,7 +10,9 @@ import engrave.score.semantic;
 namespace engrave::api {
 
 namespace {
-loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+loia::Unexpected<Error> invalid(loia::String message, Reason reason = Reason::VALUE_RANGE) {
+    return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT, .message = loia::move(message), .reason = reason});
+}
 } // namespace
 
 int sounding_pitch(const engrave::score::Note &note) { return engrave::score::semantic::pitch_view(note).sounding; }
@@ -82,7 +84,7 @@ Result<PropertyValue> property_value(Pid pid, const Value &value) {
             const auto name = pid == Pid::BARLINE_TYPE ? barline_token(token->token) : token->token.view();
             const auto tokens = enum_tokens(type);
             if (loia::find(tokens.begin(), tokens.end(), name) == tokens.end())
-                return invalid(loia::format("invalid {} token '{}'", name_of(pid), name));
+                return invalid(loia::format("invalid {} token '{}'", name_of(pid), name), Reason::VALUE_TOKEN);
         }
     }
     return from_value(type, value);
@@ -146,12 +148,14 @@ Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type) {
         const Pid pid = pid_of(name);
         if (pid == Pid::VOICE || pid == Pid::TRACK || name == "track" || name == "VOICE")
             return invalid(loia::format("cannot set '{}' in props, set voice on the anchor, start or end selector instead", name));
-        if (pid == Pid::END) return invalid(loia::format("no property '{}'", name));
+        if (pid == Pid::END) return invalid(loia::format("no property '{}'", name), Reason::PROPERTY_UNKNOWN);
         if (!seen.insert(pid).second) return invalid(loia::format("duplicate property '{}'", name));
         const loia::Optional<bool> listed = settable(type, pid);
-        if (!listed.has_value()) return invalid(loia::format("a {} has no property '{}'", type, name_of(pid)));
+        if (!listed.has_value())
+            return invalid(loia::format("a {} has no property '{}'", type, name_of(pid)), Reason::PROPERTY_NOT_ON_TYPE);
         if (!*listed) {
-            return invalid(loia::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
+            return invalid(loia::format("'{}' of a {} is changed by structural operations only", name_of(pid), type),
+                           Reason::PROPERTY_STRUCTURAL);
         }
         auto checked = property_value(pid, value);
         if (!checked) return loia::Unexpected(checked.error());

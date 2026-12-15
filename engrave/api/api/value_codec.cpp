@@ -40,7 +40,9 @@ loia::StrView kind_name(ValueKind kind) {
 }
 
 Result<PropertyValue> fail(ValueKind expected) {
-    return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("expected a {} value", kind_name(expected))});
+    return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                  .message = loia::format("expected a {} value", kind_name(expected)),
+                                  .reason = Reason::VALUE_KIND});
 }
 
 // A caller's integer has to fit what the engine stores: a narrowing conversion that
@@ -48,7 +50,8 @@ Result<PropertyValue> fail(ValueKind expected) {
 bool fits_int(loia::i64 value) { return value >= loia::min_value<int>() && value <= loia::max_value<int>(); }
 
 Result<PropertyValue> out_of_range(loia::StrView what) {
-    return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} is out of range", what)});
+    return loia::Unexpected(
+        Error{.code = ErrorCode::INVALID_ARGUMENT, .message = loia::format("{} is out of range", what), .reason = Reason::VALUE_RANGE});
 }
 
 // An enum exchanged as its integer accepts exactly its contiguous enumerators
@@ -170,7 +173,9 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
         if (const auto *token = loia::get_if<Enum>(&value)) {
             const loia::StrView text = type == PType::BARLINE_TYPE ? barline_token(token->token) : loia::StrView(token->token);
             if (auto parsed = spec->parse(text)) return loia::move(*parsed);
-            return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("unknown token '{}'", token->token)});
+            return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                          .message = loia::format("unknown token '{}'", token->token),
+                                          .reason = Reason::VALUE_TOKEN});
         }
         return fail(ValueKind::ENUM);
     }

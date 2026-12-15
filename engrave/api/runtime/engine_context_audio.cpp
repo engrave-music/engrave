@@ -20,8 +20,15 @@ EngineAudio &EngineContext::audio() const {
 namespace engrave {
 void EngineState::drain_soundfonts() {
     check_thread();
-    if (!manage_soundfonts || audio_job_active.load(loia::MemoryOrder::Acquire)) return;
+    if (audio_job_active.load(loia::MemoryOrder::Acquire)) return;
     auto *audio = (*context)->existing_audio();
+    // Deselecting the last bank releases the live synthesizer resources.
+    // The registry keeps startup bytes and parsed metadata for later reuse.
+    if (audio && soundfonts().empty()) {
+        for (const auto &asset : registry) {
+            if (asset.info.kind == AssetKind::SOUNDFONT) loia::ignore = runtime::evict_engine_soundfont(*audio, asset.info.retained_path);
+        }
+    }
     (*context)->assets().drain_sound_fonts([&](loia::u64 id, loia::StrView path) {
         if (audio && !engrave::runtime::evict_engine_soundfont(*audio, path)) return false;
         soundfont_metadata.erase(id);

@@ -415,12 +415,20 @@ TEST("Audio/TheSoundFontListSelectsTheDefaultAndPerTrack") {
     const engrave::AudioOptions options{.format = engrave::AudioFormat::WAV};
     const detail::Rendered defaults = detail::render_audio(**document, options);
     REQUIRE(!defaults.bytes.empty());
+    auto original = (*document)->audio_mix();
+    REQUIRE(original);
+    auto overridden = options;
+    overridden.tracks.push_back({.track = track_list->tracks.front().ref, .gain_db = -30, .pan = -1});
+    auto quiet = detail::render_audio(**document, overridden);
+    REQUIRE(!quiet.bytes.empty());
+    CHECK(quiet.bytes != defaults.bytes);
+    CHECK(*(*document)->audio_mix() == *original);
     if (g_soundfonts.size() < 2) SKIP("pass --soundfont= twice to compare two SoundFonts");
 
     engrave::AudioOptions per_track = options;
-    engrave::AudioTrackOptions choice;
-    choice.track = track_list->tracks.front().track;
-    choice.soundfont = 1;
+    engrave::TrackMixPatch choice;
+    choice.track = track_list->tracks.front().ref;
+    choice.soundfont = engrave::AssetRef{engrave::runtime::test::g_engine->assets(engrave::AssetKind::SOUNDFONT)[1].id};
     per_track.tracks.push_back(choice);
     const detail::Rendered alternate = detail::render_audio(**document, per_track);
     REQUIRE(!alternate.bytes.empty());
@@ -436,11 +444,11 @@ TEST("Audio/TheSoundFontListSelectsTheDefaultAndPerTrack") {
     REQUIRE(!missing);
     CHECK(missing.error().code == engrave::ErrorCode::NOT_FOUND);
 
-    choice.soundfont = 7;
+    choice.soundfont = engrave::AssetRef{engrave::AssetId{99999}};
     per_track.tracks.front() = choice;
     const auto out_of_range = (*document)->render_audio(per_track, [](loia::Span<const loia::u8>) {});
     REQUIRE(!out_of_range);
-    CHECK(out_of_range.error().code == engrave::ErrorCode::INVALID_ARGUMENT);
+    CHECK(out_of_range.error().reason == engrave::Reason::ASSET_UNKNOWN);
 }
 
 TEST("Audio/TheReverbSwitchChangesTheMix") {
@@ -489,12 +497,13 @@ TEST("Audio/OptionsAreValidated") {
     CHECK(written == 0u);
     CHECK(code_of({.sample_rate = 48000}) == engrave::ErrorCode::UNSUPPORTED);
     CHECK(code_of({.sample_rate = 44100}) == loia::nullopt);
-    CHECK(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.preset = "Grand Piano"})}) ==
+    CHECK(code_of({.tracks = loia::Vec<engrave::TrackMixPatch>::of(engrave::TrackMixPatch{.preset = "Grand Piano"})}) ==
           engrave::ErrorCode::UNSUPPORTED);
-    CHECK(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.track = 99})}) ==
+    CHECK(code_of({.tracks = loia::Vec<engrave::TrackMixPatch>::of(engrave::TrackMixPatch{.track = {}})}) ==
           engrave::ErrorCode::INVALID_ARGUMENT);
-    CHECK(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.track = 0},
-                                                                       engrave::AudioTrackOptions{.track = 0})}) ==
+    CHECK(code_of({.tracks = loia::Vec<engrave::TrackMixPatch>::of(
+                       engrave::TrackMixPatch{.track = (*document)->audio_mix()->tracks.front().track},
+                       engrave::TrackMixPatch{.track = (*document)->audio_mix()->tracks.front().track})}) ==
           engrave::ErrorCode::INVALID_ARGUMENT);
     CHECK(code_of({.format = engrave::AudioFormat::FLAC, .bit_depth = 16}) == loia::nullopt);
     CHECK(code_of({.format = engrave::AudioFormat::FLAC, .bit_depth = 32}) == engrave::ErrorCode::INVALID_ARGUMENT);
@@ -503,8 +512,8 @@ TEST("Audio/OptionsAreValidated") {
     CHECK(code_of({.format = engrave::AudioFormat::MP3, .bitrate_kbps = 1000}) == engrave::ErrorCode::INVALID_ARGUMENT);
     CHECK(code_of({.reverb_send = 1.5}) == engrave::ErrorCode::INVALID_ARGUMENT);
     CHECK(code_of({.master_volume_db = 25.0}) == engrave::ErrorCode::INVALID_ARGUMENT);
-    CHECK(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.track = 0, .balance = 2.0})}) ==
-          engrave::ErrorCode::INVALID_ARGUMENT);
+    CHECK(code_of({.tracks = loia::Vec<engrave::TrackMixPatch>::of(engrave::TrackMixPatch{
+                       .track = (*document)->audio_mix()->tracks.front().track, .pan = 2.0})}) == engrave::ErrorCode::INVALID_ARGUMENT);
 }
 
 TEST("Audio/AudioTracksReportTheDefaultsAndTheExcerpt") {
@@ -687,10 +696,10 @@ TEST("Audio/ManagedSoundFontsPreserveNamesAndSeparateEqualBasenames", loia::test
     CHECK(!fs::status(files[1])->is_writable_perm());
     for (const auto &path : {a, b, alias}) REQUIRE(fs::remove(path).value_or(false));
     const auto render = [&](loia::String name) {
-        engrave::AudioTrackOptions track;
-        track.track = 0;
+        engrave::TrackMixPatch track;
+        track.track = (*document)->audio_mix()->tracks.front().track;
         track.soundfont = loia::move(name);
-        return detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(track)}).bytes;
+        return detail::render_audio(**document, {.tracks = loia::Vec<engrave::TrackMixPatch>::of(track)}).bytes;
     };
     const auto second = render(b);
     REQUIRE(!second.empty());
@@ -699,7 +708,7 @@ TEST("Audio/ManagedSoundFontsPreserveNamesAndSeparateEqualBasenames", loia::test
     CHECK(render("Alias") == second);
     CHECK(render(files[1]) == second);
     REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(files[1])));
-    CHECK(!fs::exists(files[0]));
+    CHECK(fs::exists(files[0]));
     CHECK(!fs::exists(files[2]));
     CHECK(fs::exists(files[1]));
     CHECK(detail::render_audio(**document, {}).bytes == second);
@@ -736,29 +745,29 @@ TEST("RuntimeAssets/ReplacedSoundFontsKeepTheirSourceNamesAndKind") {
         CHECK(selection[i] != *source);
         CHECK(lower(engrave::fs::extension(selection[i])) == lower(engrave::fs::extension(*source)));
 
-        engrave::AudioTrackOptions track;
-        track.track = 0;
-        track.soundfont = static_cast<loia::i32>(i);
-        const auto by_index = detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(track)});
+        engrave::TrackMixPatch track;
+        track.track = (*document)->audio_mix()->tracks.front().track;
+        track.soundfont = engrave::AssetRef{selection[i]};
+        const auto by_index = detail::render_audio(**document, {.tracks = loia::Vec<engrave::TrackMixPatch>::of(track)});
         REQUIRE(!by_index.bytes.empty());
         // Selection by the caller's names behaves as after Engine::create, and the
         // retained path listed by capabilities() keeps working.
         for (const loia::String name :
              {loia::String(engrave::fs::stem(*source)), loia::String(engrave::fs::filename(*source)), *source, selection[i]}) {
             track.soundfont = name;
-            const auto by_name = detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(track)});
+            const auto by_name = detail::render_audio(**document, {.tracks = loia::Vec<engrave::TrackMixPatch>::of(track)});
             CHECK(by_name.bytes == by_index.bytes, "SoundFont {} selected as '{}'", i, name);
         }
     }
 
-    engrave::AudioTrackOptions unknown;
-    unknown.track = 0;
+    engrave::TrackMixPatch unknown;
+    unknown.track = (*document)->audio_mix()->tracks.front().track;
     unknown.soundfont = loia::String("no such font");
     const auto missing =
-        (*document)->render_audio({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(unknown)}, [](loia::Span<const loia::u8>) {});
+        (*document)->render_audio({.tracks = loia::Vec<engrave::TrackMixPatch>::of(unknown)}, [](loia::Span<const loia::u8>) {});
     REQUIRE(!missing);
     CHECK(missing.error().code == engrave::ErrorCode::NOT_FOUND);
-    CHECK(missing.error().message.contains(engrave::fs::stem(g_soundfonts[0])));
+    CHECK(missing.error().reason == engrave::Reason::ASSET_UNKNOWN);
 }
 
 TEST("RuntimeAssets/SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdentical") {
@@ -788,10 +797,10 @@ TEST("RuntimeAssets/SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdenti
     const auto second = detail::render_audio(**document, {});
     REQUIRE(!second.bytes.empty());
     CHECK(first.bytes != second.bytes);
-    engrave::AudioTrackOptions by_path_track;
-    by_path_track.track = 0;
+    engrave::TrackMixPatch by_path_track;
+    by_path_track.track = (*document)->audio_mix()->tracks.front().track;
     by_path_track.soundfont = selection[0];
-    CHECK(detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(by_path_track)}).bytes == second.bytes);
+    CHECK(detail::render_audio(**document, {.tracks = loia::Vec<engrave::TrackMixPatch>::of(by_path_track)}).bytes == second.bytes);
 
     auto missing = g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0], copy));
     REQUIRE(!missing);

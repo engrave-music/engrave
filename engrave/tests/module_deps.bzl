@@ -376,6 +376,14 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "audio_mix_test.cpp": [
+            "engrave.base",
+            "engrave.score.dom",
+            "engrave.test_core",
+            "engrave.test_music_api",
+            "loia",
+            "loia.test",
+        ],
         "authored_layout_test.cpp": [
             "engrave",
             "engrave.base",
@@ -627,6 +635,13 @@ SRC_IMPORTS = {
             "engrave.score.dom",
             "engrave.score.types",
             "engrave.test_core",
+            "loia",
+            "loia.test",
+        ],
+        "lint_test.cpp": [
+            "engrave.score.dom",
+            "engrave.test_core",
+            "engrave.test_music_api",
             "loia",
             "loia.test",
         ],

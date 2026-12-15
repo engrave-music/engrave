@@ -61,6 +61,7 @@ Result<T> in_field(Result<T> result, loia::StrView field) {
     if (result) return result;
     auto &error = result.error();
     error.message = loia::format("{}: {}", field, error.message);
+    if (!error.field) error.field = loia::String(field);
     if (error.position && error.position->field.empty()) error.position->field = field;
     return result;
 }
@@ -72,7 +73,9 @@ loia::Unexpected<Error> past_end(PositionError::Kind kind, loia::i32 index, loia
         case PositionError::Kind::STAFF: noun = "staff"; break;
         case PositionError::Kind::VOICE: noun = "voice"; break;
     }
-    Error error{code, loia::format("the score has no {} at index {}", noun, index)};
+    Error error{code, loia::format("the {} is outside the score", noun)};
+    error.reason = Reason::INDEX_OUT_OF_RANGE;
+    error.range = IndexRange{static_cast<IndexRange::Kind>(kind), index, count};
     error.position = PositionError{kind, {}, index, count};
     return loia::Unexpected(loia::move(error));
 }
@@ -192,8 +195,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
     const auto prepare = [&]() -> Result<Target> {
         if (const auto *made = loia::get_if<OpRef>(&ref)) {
             if (made->op >= op_) {
-                return fail(ErrorCode::INVALID_ARGUMENT,
-                            loia::format("an OpRef names operation {}, which does not run before this one", made->op));
+                return fail(ErrorCode::INVALID_ARGUMENT, "a reference must name an earlier operation");
             }
             return Target{*made, field};
         }
@@ -238,7 +240,9 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             if (position->staff < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the staff index must be nonnegative");
             if (position->voice < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the voice index must be nonnegative");
             if (position->offset.num < 0 || !to_reduced_engine_fraction(position->offset))
-                return fail(ErrorCode::INVALID_ARGUMENT, "offset must be a nonnegative fraction representable by the engine");
+                return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                              .message = "offset must be a nonnegative fraction representable by the engine",
+                                              .reason = Reason::UNREPRESENTABLE_TIME});
             return Target{*position, field};
         }
         if (const auto *address = loia::get_if<Address>(&ref)) {
@@ -254,7 +258,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
                     if (spanner_segment->index < 0 ||
                         static_cast<loia::usize>(spanner_segment->index) >=
                             engrave::score::spanner_segment_bound(*engrave::score::to_spanner(spanner->object)))
-                        return fail(ErrorCode::STALE_HANDLE, loia::format("no spanner segment at index {}", spanner_segment->index));
+                        return fail(ErrorCode::STALE_HANDLE, "the requested segment is outside the spanner");
                 } else {
                     const auto found = resolve(master_, *address);
                     if (!found) return loia::Unexpected(found.error());
@@ -324,7 +328,7 @@ Result<EngravingObject *> EditContext::narrowed(const Target &target, EngravingO
     int ordinal = 0;
     for (auto *grace : target.grace->after ? chord->grace_notes_after() : chord->grace_notes_before())
         if (ordinal++ == target.grace->ordinal) return grace;
-    return fail(ErrorCode::EDIT_REJECTED, loia::format("the chord has no grace chord {} on that side", target.grace->ordinal));
+    return fail(ErrorCode::EDIT_REJECTED, "the requested grace chord is missing on that side");
 }
 
 Result<void> EditContext::check_scope(const EngravingObject &object) const {
@@ -378,16 +382,29 @@ Result<Position> EditContext::position(const Target &target) const {
             return fail(ErrorCode::EDIT_REJECTED, "offset must fall within the measure's duration");
         const auto start = (*measure)->tick();
         const auto onset = to_reduced_engine_fraction({start.numerator64(), start.denominator64()});
-        if (!onset) return fail(ErrorCode::EDIT_REJECTED, "the measure's tick cannot be represented by the engine");
+        if (!onset)
+            return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED,
+                                          .message = "the measure's start cannot be represented by the engine",
+                                          .reason = Reason::UNREPRESENTABLE_TIME});
         // Two reduced int-sized fractions can be added with the engine's 64-bit intermediates.
         const auto sum = *onset + *to_reduced_engine_fraction(relative.offset);
         const auto tick = to_reduced_engine_fraction({sum.numerator64(), sum.denominator64()});
-        if (!tick) return fail(ErrorCode::EDIT_REJECTED, "offset produces an unrepresentable score tick");
+        if (!tick)
+            return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED,
+                                          .message = "offset produces an unrepresentable score position",
+                                          .reason = Reason::UNREPRESENTABLE_TIME});
         return Position{
             {from_engine((*measure)->eid()), relative.staff, relative.voice, {tick->numerator64(), tick->denominator64()}, "ChordRest"},
             *measure};
     };
-    return in_field(locate(), target.field);
+    auto result = in_field(locate(), target.field);
+    if (!result) {
+        if (const auto *p = loia::get_if<RelativePosition>(&target.ref))
+            result.error().at = engrave::Position{{}, p->offset, p->staff, p->voice, p->measure.index};
+        if (const auto *p = loia::get_if<MeasurePosition>(&target.ref))
+            result.error().at = engrave::Position{p->measure, p->offset, p->staff, p->voice};
+    }
+    return result;
 }
 
 Result<engrave::score::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
@@ -471,13 +488,11 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
         if (const auto *made = loia::get_if<OpRef>(&target.ref)) {
             const auto &list = created_[made->op];
             if (made->item >= list.size()) {
-                return fail(ErrorCode::INVALID_ARGUMENT,
-                            loia::format("operation {} created {} element(s), not {}", made->op, list.size(), made->item + 1));
+                return fail(ErrorCode::INVALID_ARGUMENT, "the earlier operation did not create the requested element");
             }
             EngravingObject *object = master_.eid_register()->live_item(list[made->item]);
             if (!object) {
-                return fail(ErrorCode::STALE_HANDLE,
-                            loia::format("element {} of operation {} is no longer part of the score", made->item, made->op));
+                return fail(ErrorCode::STALE_HANDLE, "the element created by the earlier operation is no longer part of the score");
             }
             return object;
         }
@@ -493,6 +508,12 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
     if (found) found = narrowed(target, *found);
     if (found) {
         if (auto allowed = check_scope(**found); !allowed) found = loia::Unexpected(allowed.error());
+    }
+    if (!found) {
+        if (const auto *element = loia::get_if<ElementAt>(&target.ref)) {
+            const auto &at = element->at;
+            found.error().at = engrave::Position{{}, at.offset, at.staff, at.voice, at.measure.index};
+        }
     }
     return in_field(loia::move(found), target.field);
 }
@@ -622,17 +643,20 @@ Result<void> EditContext::run_nested(Nested &nested) {
     return {};
 }
 
-BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).master) {}
+BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).master) {
+    context_.document_ = &DocAccess::impl(document);
+}
 
 Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) const {
     const auto &document = DocAccess::impl(document_);
-    if (document.poisoned) return fail(ErrorCode::POISONED, "restore_checkpoint or reopen the document before editing");
+    if (document.poisoned) return fail(ErrorCode::POISONED, "restore a checkpoint or reopen the document before editing");
     if (expected_revision && *expected_revision != document.revision)
         return fail(ErrorCode::REVISION_CONFLICT,
                     loia::format("the document is at revision {}, not {}", document.revision, *expected_revision));
     const auto &master = context_.master();
     if (master.read_only() || master.cmd_state().locked() || master.mutation_session()->is_active())
-        return fail(ErrorCode::EDIT_REJECTED, "the score cannot be edited now");
+        return loia::Unexpected(
+            Error{.code = ErrorCode::EDIT_REJECTED, .message = "the score cannot be edited now", .reason = Reason::LOCK_CONFLICT});
     return {};
 }
 
@@ -759,9 +783,8 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                 result.dropped_overrides.push_back({from_engine(drop.owner), loia::u32(drop.key.role), drop.key.ordinal, drop.key.direction,
                                                     drop.key.subordinal, loia::i32(drop.pid)});
                 result.diagnostics.push_back(
-                    {Severity::WARNING,
-                     loia::format("Dropped incompatible authored override on {} (role {}, ordinal {}, property {})", drop.owner.to_string(),
-                                  loia::u32(drop.key.role), drop.key.ordinal, engrave::score::property_name(drop.pid))});
+                    {Severity::WARNING, loia::format("Dropped an incompatible override of '{}' on {}",
+                                                     engrave::score::property_name(drop.pid), drop.owner.to_string())});
             }
             auto diff = batch_id_diff(master);
             result.created = loia::move(diff.created);
@@ -775,10 +798,23 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                                                         loia::nullopt);
                 }
             const bool changed = master.cmd_state().mutation_count != 0;
+            const auto start = master.cmd_state().start_tick();
+            const auto end = master.cmd_state().end_tick();
             if (auto committed = session->commit_prepared(); !committed) {
                 failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {
-                if (changed) ++document.revision;
+                if (changed || context_.mixes_) ++document.revision;
+                if (context_.mixes_) document.mixes = loia::move(*context_.mixes_);
+                if (changed) {
+                    auto &selected = context_.scoped_score_ ? *context_.scoped_score_ : static_cast<engrave::score::Score &>(master);
+                    int first = 0, last = -1, index = 0;
+                    for (auto *m = selected.first_measure(); m; m = m->next_measure(), ++index) {
+                        if (m->end_tick() <= start) first = index + 1;
+                        if (end.numerator64() >= 0 && m->tick() > end) break;
+                        last = index;
+                    }
+                    result.findings = source_findings(selected, first, last);
+                }
                 result.applied = applied_ops.size();
                 result.ops.resize(result.applied);
                 result.revision = document.revision;

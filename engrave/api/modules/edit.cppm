@@ -3,6 +3,7 @@ export module engrave:edit;
 import :error;
 import :handle;
 import :ops;
+import :lint;
 import loia.containers.seq;
 import loia.core;
 
@@ -22,7 +23,7 @@ struct OpVariant<loia::Tuple<A...>, loia::Tuple<B...>, Rest...> : OpVariant<loia
 export namespace engrave {
 
 // One operation of an edit batch.
-using Op = detail::OpVariant<PropertyOps, NoteOps, MeasureOps, PartOps, SpannerOps, TextOps, PhraseOps>::type;
+using Op = detail::OpVariant<PropertyOps, NoteOps, MeasureOps, PartOps, SpannerOps, TextOps, PhraseOps, AudioOps>::type;
 
 // Operations prepared together and applied in order.
 struct Batch {
@@ -65,6 +66,7 @@ struct EditResult {
     // Warnings the engine gave while it ran the batch.
     loia::Vec<Diagnostic> diagnostics;
     loia::Vec<DroppedOverride> dropped_overrides;
+    loia::Vec<LintFinding> findings;
 };
 
 } // namespace engrave

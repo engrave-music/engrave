@@ -467,7 +467,8 @@ TEST("MusicWrite/Phase0AuditP1Guards") {
         expect_refusal(**doc, make_batch(SetProperty{repeat_bar, "subtype", loia::i64(4)}), ErrorCode::INVALID_ARGUMENT, "structural");
         const auto ts = (*doc)->read_music({.measure_count = 1})->measures.front().signature_changes.front().id;
         REQUIRE(ts);
-        expect_refusal(**doc, make_batch(SetProperty{*ts, "timesig", Fraction{3, 4}}), ErrorCode::INVALID_ARGUMENT, "SetTimeSig");
+        expect_refusal(**doc, make_batch(SetProperty{*ts, "timesig", Fraction{3, 4}}), ErrorCode::INVALID_ARGUMENT,
+                       "time signature change");
         REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{*ts, "timesig", Fraction{2, 2}}))));
     }
     // 3. Linked ottava offset is applied when entering concert pitch in an excerpt where master's 8va is excluded.

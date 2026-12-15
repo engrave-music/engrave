@@ -489,6 +489,33 @@ loia::Optional<loia::Arc<const RuntimeResourceLease>> RuntimeAssets::retain() {
 }
 
 loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrView source_path) {
+    auto staged = stage_font(source_path);
+    if (!staged) return staged;
+    return impl_->reactivate_retained(impl_->retained_fonts[staged->id - 1]);
+}
+
+loia::Expected<loia::Vec<RuntimeFontInfo>, loia::String> RuntimeAssets::add_fonts(loia::Span<const loia::String> files) {
+    auto &d = *impl_;
+    const auto before = d.retained_fonts.size();
+    loia::Vec<RuntimeFontInfo> staged;
+    for (const auto &file : files) {
+        auto font = stage_font(file);
+        if (!font) {
+            while (d.retained_fonts.size() > before) {
+                loia::ignore = efs::remove(d.retained_fonts.back().info.path);
+                (*d.cache_store)->font_paths.pop_back();
+                d.retained_fonts.pop_back();
+                --d.next_font_id;
+            }
+            return loia::Unexpected(loia::move(font.error()));
+        }
+        staged.push_back(loia::move(*font));
+    }
+    for (const auto &font : staged) d.reactivate_retained(d.retained_fonts[font.id - 1]);
+    return staged;
+}
+
+loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::stage_font(loia::StrView source_path) {
     Impl &d = *impl_;
     d.check_owner();
 
@@ -498,7 +525,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
 
     for (const FontRecord &retained : d.retained_fonts) {
         if (retained.bytes->size() == bytes.size() && loia::mem_cmp(retained.bytes->data(), bytes.data(), bytes.size()) == 0) {
-            return d.reactivate_retained(retained);
+            return retained.info;
         }
     }
 
@@ -558,20 +585,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
         .bytes = loia::move(shared_bytes),
     };
 
-    bool replaced = false;
-    for (FontRecord &existing : d.active_fonts) {
-        if (existing.key == record.key) {
-            existing = record;
-            replaced = true;
-            break;
-        }
-    }
-    if (!replaced) {
-        d.active_fonts.push_back(record);
-    }
-
     d.retained_fonts.push_back(record);
-    (*d.registry)->set_runtime_font(record.key, record.bytes);
     d.next_font_id = font_id + 1;
     (*d.cache_store)->font_paths.push_back(retained_path);
     cache_file_guard.commit();

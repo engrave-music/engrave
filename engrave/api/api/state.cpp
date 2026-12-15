@@ -168,6 +168,12 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     for (const auto *score : scores) {
         if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
     }
+    if (!reserve(mixes.size(), sizeof(ScoreMix))) return stopped();
+    for (const auto &entry : mixes) {
+        if (!reserve(entry.mix.tracks.size(), sizeof(TrackMix))) return stopped();
+        for (const auto &track : entry.mix.tracks)
+            if (!reserve(track.track.instrument_id.size() + 1)) return stopped();
+    }
     budget.output = remaining;
     budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
     // XML escaping and temporary entry buffers also consume working memory.
@@ -187,6 +193,7 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     if (zip.file_info_list().empty() || zip.has_error())
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
     if (!budget.poll()) return stopped();
+    snapshot.meta.mixes = mixes;
     snapshot.meta.runtime_tempo = score_master.runtime_tempo_state();
     snapshot.meta.source_revision = score_master.source_revision();
     snapshot.meta.saved_revision = score_master.saved_revision();
@@ -232,6 +239,7 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
     // The old master needs its layout stores throughout DOM teardown.
     master = loia::move(restored);
     layout_outputs.swap(restored_outputs);
+    mixes = meta.mixes;
     revision = restored_revision;
     poisoned = false;
     return {};

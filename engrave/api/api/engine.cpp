@@ -120,8 +120,6 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
         if (!abs_cache) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_cache.error().message));
         state->cache_dir = loia::move(*abs_cache);
     }
-    state->manage_soundfonts = options.manage_soundfonts;
-    state->retain_startup_soundfonts = options.manage_soundfonts && options.retain_startup_soundfonts;
     for (const auto &soundfont : options.soundfonts) {
         auto abs_sf = fs::absolute(soundfont);
         if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));
@@ -132,7 +130,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     LOIA_TRY_LET(auto context, engrave::runtime::EngineContext::create(
                                    state->resources.view(), options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
     state->context = loia::move(context);
-    if (state->manage_soundfonts) {
+    {
         auto &assets = (*state->context)->assets();
         for (auto &font : state->startup_soundfonts) {
             auto staged = assets.stage_sound_font(font.source, true, /*enforce_limits=*/false);
@@ -141,6 +139,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
             font.managed = true;
             font.id = staged->id;
             font.content_id = staged->content_id;
+            state->remember_asset(AssetKind::SOUNDFONT, font.content_id, font.source, font.path, staged->content_hash, true, true, font);
         }
         assets.publish_sound_fonts();
     }
@@ -148,8 +147,9 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     for (const auto &font : options.fonts) {
         auto abs_font = fs::absolute(font);
         if (!abs_font) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_font.error().message));
-        if (auto added = (*state->context)->assets().add_font(*abs_font); !added)
-            return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
+        auto added = (*state->context)->assets().add_font(*abs_font);
+        if (!added) return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
+        state->remember_asset(AssetKind::FONT, added->id, *abs_font, added->path, added->content_hash, true, true);
     }
     auto impl = loia::make_box<Impl>(state);
     auto engine = loia::make_box<Engine>(PrivateTag{}, loia::move(impl));
@@ -164,8 +164,9 @@ Result<void> Engine::add_font(loia::StrView file) {
     if (!abs_file) return fail(ErrorCode::INVALID_INPUT, abs_file.error().message);
     // add_font updates the FontRegistry and bumps its revision, invalidating
     // cached FreeType/Cairo faces and glyph metrics before documents relayout.
-    if (auto added = (*impl_->state->context)->assets().add_font(*abs_file); !added)
-        return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
+    auto added = (*impl_->state->context)->assets().add_font(*abs_file);
+    if (!added) return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
+    impl_->state->remember_asset(AssetKind::FONT, added->id, *abs_file, added->path, added->content_hash, false, true);
     ++impl_->state->font_generation;
     return {};
 }
@@ -309,7 +310,8 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     }
     if (bytes.size() > max_input_bytes && !uncompressed_xml(format))
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("the input exceeds {} bytes", max_input_bytes));
-    auto loaded = engrave::runtime::load_native_score(**state->context, bytes, backend_name(*format));
+    loia::Vec<loia::String> consumed;
+    auto loaded = engrave::runtime::load_native_score(**state->context, bytes, backend_name(*format), false, &consumed);
     if (!loaded) {
         if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
         return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as {}: {}", to_string(*format), loaded.error().message));
@@ -318,7 +320,9 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     // input, before the DOM exists and before anything can rewrite the archive.
     engrave::runtime::ScoreAudioMixDefaults audio_defaults;
     if (*format == Format::MSCZ) audio_defaults = engrave::runtime::score_audio_mix_defaults(bytes);
-    return finalize_document(loia::move(*loaded), loia::move(audio_defaults), loia::move(diagnostics), options.strict_ids);
+    auto result = finalize_document(loia::move(*loaded), loia::move(audio_defaults), loia::move(diagnostics), options.strict_ids);
+    if (result && *format == Format::MSCZ) DocAccess::impl(**result).capture_extras(bytes, consumed.as_span());
+    return result;
 }
 
 Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &options) {

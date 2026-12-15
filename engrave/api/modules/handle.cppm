@@ -103,6 +103,16 @@ struct PartIndex {
     loia::i32 index = 0;
 };
 
+struct Position {
+    ElementId measure;
+    Fraction offset;
+    loia::i32 staff = 0;          // Zero-based; -1 when the endpoint has no track.
+    loia::i32 voice = 0;          // Zero-based; -1 when the endpoint has no track.
+    loia::i32 measure_index = -1; // Zero-based in the selected score; -1 when unknown.
+
+    bool operator==(const Position &) const = default;
+};
+
 struct RelativePosition {
     MeasureIndex measure{};
     loia::i32 staff = 0;

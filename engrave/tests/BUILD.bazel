@@ -250,6 +250,8 @@ cc_module_binary(
     testonly = True,
     srcs = [
         "api_test.cpp",
+        "audio_mix_test.cpp",
+        "lint_test.cpp",
         "automation_json_test.cpp",
         "core_tests_main.cpp",
         "cxxabi_shim_test.cpp",

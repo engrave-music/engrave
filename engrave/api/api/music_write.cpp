@@ -28,7 +28,9 @@ struct PhraseLocation {
     }
 };
 
-loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+loia::Unexpected<Error> invalid(loia::String message, Reason reason = Reason::PHRASE_SYNTAX) {
+    return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT, .message = loia::move(message), .reason = reason});
+}
 
 Fraction public_fraction(Tick tick) {
     tick.reduce();
@@ -48,7 +50,9 @@ loia::Optional<Tick> as_tick(Fraction value) {
 // into int before using it as an operand again.
 loia::Optional<Tick> checked_tick(Tick tick) { return as_tick(public_fraction(tick)); }
 
-loia::Unexpected<Error> invalid_tick() { return invalid("the position or duration exceeds the engine's fraction range"); }
+loia::Unexpected<Error> invalid_tick() {
+    return invalid("the position or duration exceeds the engine's fraction range", Reason::UNREPRESENTABLE_TIME);
+}
 
 loia::Optional<Tick> written_duration(Fraction value) {
     const auto duration = as_tick(value);
@@ -256,7 +260,8 @@ struct LaneBuilder {
                 const auto *item = segment->element(track);
                 if (!item || !item->is_chord_rest()) continue;
                 const auto *rhythm = engrave::score::to_chord_rest(item);
-                if (rhythm->tuplet() && rhythm->end_tick() > cursor.tick) return invalid("the event overlaps an existing tuplet");
+                if (rhythm->tuplet() && rhythm->end_tick() > cursor.tick)
+                    return invalid("the event overlaps an existing tuplet", Reason::TUPLET_BOUNDARY);
             }
         }
         return {};
@@ -410,7 +415,7 @@ struct LaneBuilder {
         auto span = advance(*placeholder, drums, parent_ratio);
         if (!span) return loia::Unexpected(loia::move(span.error()));
         if (public_fraction(span->end.tick) > public_fraction(cursor.measure->end_tick()))
-            return invalid("a tuplet must fit within one measure");
+            return invalid("a tuplet must fit within one measure", Reason::TUPLET_BOUNDARY);
         if (auto checked = check_tuplet_overlap(span->end.tick); !checked) return checked;
         const auto at = address();
         const auto length = public_fraction(*placeholder);
@@ -494,7 +499,8 @@ Result<void> check_overlaps(loia::Vec<LaneInterval> &intervals) {
         active.push(&interval);
     }
     if (first_conflict < intervals.size())
-        return invalid(PhraseLocation{first_conflict}.prefix() + "the lane overlaps another lane on the same track");
+        return invalid(PhraseLocation{first_conflict}.prefix() + "the lane overlaps another lane on the same track",
+                       Reason::PHRASE_OVERLAP);
     return {};
 }
 
@@ -560,7 +566,9 @@ Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &sco
                     }
                     return {};
                 } else if constexpr (loia::SameAs<loia::decay_t<decltype(entry)>, MeasureRepeat>) {
-                    return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, "a measure repeat cannot be written; enter the repeated notes"});
+                    return loia::Unexpected(Error{.code = ErrorCode::UNSUPPORTED,
+                                                  .message = "a measure repeat cannot be written; enter the repeated notes",
+                                                  .reason = Reason::MEASURE_REPEAT_UNWRITABLE});
                 } else {
                     if (!builder.cursor.measure || builder.cursor.tick == builder.cursor.measure->tick()) return {};
                     return invalid("bar check is not at a measure boundary");

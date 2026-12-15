@@ -161,7 +161,8 @@ engrave::Result<void> import_guitarpro_score(engrave::score::MasterScore *score,
 } // namespace
 
 engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const EngineContext &context, loia::StrView input,
-                                                                          loia::StrView format, bool transaction_snapshot) {
+                                                                          loia::StrView format, bool transaction_snapshot,
+                                                                          loia::Vec<loia::String> *consumed) {
     const auto limit =
         format == "mscx" || format == "musicxml" || format == "xml" ? engrave::max_uncompressed_file_bytes : engrave::max_input_bytes;
     if (input.empty() || (!transaction_snapshot && input.size() > limit))
@@ -225,6 +226,7 @@ engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const 
         engrave::score::MscReader::Params params;
         params.device = &buffer;
         params.mode = engrave::score::MscIoMode::ZIP;
+        params.consumed = consumed;
         engrave::score::MscReader reader(params);
         if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
         if (!transaction_snapshot && !reader.image_file_names().empty())
@@ -319,6 +321,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &co
             engrave::score::write::WriteContext write_ctx(&master);
             write_ctx.set_transaction_snapshot(options.transaction_snapshot);
             success = engrave::score::MscSaver().write_mscz(&master, writer, options.transaction_snapshot ? &write_ctx : nullptr);
+            if (success && options.archive) success = (*options.archive)(writer);
         } else {
             loia::Vec<loia::u8> style_data, score_data;
             engrave::base::io::Buffer style_buffer(&style_data), score_buffer(&score_data);
@@ -348,7 +351,9 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &co
     return data;
 }
 
-engrave::Result<engrave::ExportOutput> export_native_score_470(engrave::score::Score &selected, engrave::Format format, bool fail_on_loss) {
+engrave::Result<loia::Vec<loia::u8>> export_native_score_470(engrave::score::Score &selected, engrave::Format format, bool fail_on_loss,
+                                                             const ScoreWriteOptions &options,
+                                                             loia::Vec<engrave::ExportWarning> &warnings) {
     const bool archive = format == engrave::Format::MSCZ;
     const auto style_validator = [](const engrave::score::Score &score, const engrave::score::write::Write470Features &features) {
         return engrave::score::validate_style_470(score, features);
@@ -364,7 +369,9 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engrave::score::S
         return loia::Unexpected(loia::move(error));
     }
     if (fail_on_loss && !plan.warnings.empty()) {
-        engrave::Error error{engrave::ErrorCode::UNSUPPORTED, "this export has warnings; use export_score_with_warnings"};
+        engrave::Error error{.code = engrave::ErrorCode::UNSUPPORTED,
+                             .message = "export refused because it would lose score data",
+                             .reason = Reason::EXPORT_LOSSY_REFUSED};
         error.export_warnings = loia::move(plan.warnings);
         return loia::Unexpected(loia::move(error));
     }
@@ -431,11 +438,13 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engrave::score::S
             }
             msc_writer.write_chord_list_file(chord_data);
         }
+        if (options.archive && !(*options.archive)(msc_writer)) msc_writer.set_error();
         msc_writer.close();
         if (budget && budget->failed()) return budget_error(*budget);
         if (msc_writer.has_error()) return engine_failure("could not write 4.70 archive", diag);
         output.close();
     }
-    return engrave::ExportOutput{loia::move(data), loia::move(plan.warnings)};
+    warnings.append_range(plan.warnings.as_span());
+    return data;
 }
 } // namespace engrave::runtime

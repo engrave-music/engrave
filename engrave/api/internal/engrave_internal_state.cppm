@@ -27,8 +27,20 @@ struct EngineState {
     loia::String resources;
     // Where a render_audio writes its temporary file. Set by Engine::create.
     loia::String cache_dir;
-    bool manage_soundfonts = false;
-    bool retain_startup_soundfonts = false;
+
+    struct Asset {
+        AssetInfo info;
+        loia::u64 content;
+        bool pinned;
+        EngineSoundFont soundfont;
+    };
+
+    loia::Vec<Asset> registry;
+    loia::u64 next_asset_id = 1;
+    Asset &remember_asset(AssetKind kind, loia::u64 content, loia::StrView source, loia::StrView path, loia::StrView fingerprint,
+                          bool startup, bool pinned, EngineSoundFont soundfont = {});
+    const Asset *find_asset(const AssetRef &ref, bool selected_only = false) const;
+    Result<int> soundfont_index(const AssetRef &ref) const;
     // A startup selection remains unparsed until first audio use. A validated
     // selection replaces it as a unit, including the ordered source identities.
     loia::Vec<EngineSoundFont> startup_soundfonts;
@@ -65,7 +77,24 @@ struct EngineState {
 
 loia::Mutex<loia::Weak<EngineState>> &active_engine_mutex() noexcept;
 
+struct ScoreMix {
+    ScoreSel score;
+    DocumentMix mix;
+};
+
+struct ArchiveExtra {
+    loia::String path;
+    loia::Vec<loia::u8> bytes;
+    loia::Optional<ElementId> excerpt;
+};
+
 struct DocumentState {
+    loia::Vec<ScoreMix> mixes;
+    loia::Vec<ArchiveExtra> extras;
+    Result<DocumentMix> mix_for(const ScoreSel &selection, loia::Span<const ScoreMix> edits = {}) const;
+    void capture_extras(loia::StrView bytes, loia::Span<const loia::String> consumed);
+    bool write_extras(engrave::score::MscWriter &writer, ExportOutput &output) const;
+
     struct SnapshotMeta {
         struct Versions {
             loia::String version;
@@ -73,6 +102,7 @@ struct DocumentState {
             int msc_version = 0;
         };
 
+        loia::Vec<ScoreMix> mixes;
         loia::Vec<Versions> versions;
         engrave::score::RuntimeTempoState runtime_tempo;
         loia::u64 source_revision = 0;

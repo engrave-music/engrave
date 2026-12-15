@@ -551,7 +551,10 @@ TEST("Symmetry/RemovingSegmentTextDoesNotConsumeAReplacementSlot") {
     CHECK(!loia::contains(edit->replaced.as_span(), id));
     const auto missing = (*doc)->get(marking_at("tempo"), {});
     REQUIRE(!missing);
-    CHECK(missing.error().message.contains("index 0"));
+    CHECK(missing.error().reason == Reason::INDEX_OUT_OF_RANGE);
+    REQUIRE(missing.error().range);
+    CHECK(missing.error().range->kind == IndexRange::Kind::ELEMENT);
+    CHECK(missing.error().range->index == 0);
 }
 
 TEST("Symmetry/SelectorScopeAndOccurrenceMatchReadMusic") {

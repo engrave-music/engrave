@@ -1,6 +1,7 @@
 export module engrave:error;
 
 import :export_warning;
+import :handle;
 import loia.containers.seq;
 import loia.core;
 import loia.text;
@@ -46,6 +47,40 @@ struct SelectorError {
     loia::usize count = 0;
 };
 
+enum struct Reason : loia::u16 {
+    NONE,
+    INDEX_OUT_OF_RANGE,
+    NOTE_SELECTOR_REQUIRED,
+    PHRASE_SYNTAX,
+    PHRASE_OVERLAP,
+    MEASURE_REPEAT_UNWRITABLE,
+    MARK_FIELD,
+    MARK_TOKEN,
+    REPEAT_BARLINE_VIA_MARK,
+    PROPERTY_UNKNOWN,
+    PROPERTY_NOT_ON_TYPE,
+    PROPERTY_STRUCTURAL,
+    PROPERTY_DERIVED,
+    PROPERTY_ENCODED,
+    VALUE_KIND,
+    VALUE_TOKEN,
+    VALUE_RANGE,
+    TUPLET_BOUNDARY,
+    UNREPRESENTABLE_TIME,
+    STALE_SEGMENT,
+    EXPORT_LOSSY_REFUSED,
+    ASSET_UNKNOWN,
+    ASSET_NO_DEFAULT,
+    LOCK_CONFLICT
+};
+
+struct IndexRange {
+    enum struct Kind : loia::u8 { MEASURE, STAFF, VOICE, NOTE, ELEMENT, PAGE };
+    Kind kind;
+    loia::i32 index;
+    loia::usize count;
+};
+
 struct Error {
     ErrorCode code = ErrorCode::INVALID_ARGUMENT;
     loia::String message;
@@ -57,6 +92,10 @@ struct Error {
     // Operations completed before an edit failed; op_index may have partially written.
     loia::Vec<loia::usize> applied_ops;
     loia::Optional<SelectorError> selector;
+    Reason reason = Reason::NONE;
+    loia::Optional<loia::String> field;
+    loia::Optional<Position> at;
+    loia::Optional<IndexRange> range;
 };
 
 template <typename T>

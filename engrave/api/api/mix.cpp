@@ -1,0 +1,95 @@
+module engrave.api.internal;
+
+import loia;
+import engrave;
+import engrave.score.dom;
+import engrave.api.internal.audio;
+
+namespace engrave {
+Result<DocumentMix> DocumentState::mix_for(const ScoreSel &selection, loia::Span<const ScoreMix> edits) const {
+    auto selected = select_score(*master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    auto index = excerpt_id_of(*master, selection);
+    if (!index) return loia::Unexpected(index.error());
+    auto tracks = runtime::score_audio_track_info(*selected);
+    const auto *excerpt = *index < 0 ? nullptr : master->excerpts()[*index];
+    const auto name = excerpt && excerpt->has_file_name() ? excerpt->file_name() : loia::String{};
+    const auto defaults = runtime::score_audio_default_mix(audio_defaults, tracks.as_span(), *index, name);
+    const DocumentMix *saved = nullptr;
+    for (const auto &entry : edits)
+        if (entry.score.excerpt == selection.excerpt) saved = &entry.mix;
+    DocumentMix result{.master = saved ? saved->master : defaults.master,
+                       .reverb = saved ? saved->reverb : defaults.reverb,
+                       .reverb_send = saved ? saved->reverb_send : defaults.reverb_send};
+    for (loia::usize i = 0; i < tracks.size(); ++i) {
+        const auto &track = tracks[i];
+        const auto &mix = defaults.tracks[i];
+        TrackRef ref{from_engine((*selected)->parts()[track.part_index]->eid()), track.instrument_id, track.chord_symbols};
+        TrackMix value{ref, mix.volume_db, mix.balance, mix.mute, mix.solo};
+        if (saved)
+            for (const auto &item : saved->tracks)
+                if (item.track == ref) {
+                    value = item;
+                    break;
+                }
+        result.tracks.push_back(loia::move(value));
+    }
+    return result;
+}
+
+namespace api {
+namespace {
+bool valid_levels(const auto &patch) {
+    return (!patch.gain_db || (*patch.gain_db >= -120 && *patch.gain_db <= 24)) && (!patch.pan || (*patch.pan >= -1 && *patch.pan <= 1));
+}
+} // namespace
+
+Result<Step> prepare(EditContext &context, const SetAudioMix &op) {
+    auto selection = context.style_selection(op.score);
+    if (!selection) return loia::Unexpected(selection.error());
+    if ((op.master && !valid_levels(*op.master)) || (op.reverb_send && !(*op.reverb_send >= 0 && *op.reverb_send <= 1)) ||
+        loia::any_of(op.tracks.begin(), op.tracks.end(), [](const auto &patch) { return !valid_levels(patch); }))
+        return loia::Unexpected(Error{
+            .code = ErrorCode::INVALID_ARGUMENT, .message = "mix gain, pan or reverb send is out of range", .reason = Reason::VALUE_RANGE});
+    for (const auto &track : op.tracks)
+        if (track.soundfont || !track.preset.empty())
+            return fail(ErrorCode::INVALID_ARGUMENT, "instrument overrides apply only to audio export");
+    return [patch = op, score = *selection](EditContext &ctx) mutable -> Result<void> {
+        patch.score = score;
+        return ctx.stage_mix(patch);
+    };
+}
+
+Result<void> EditContext::stage_mix(const SetAudioMix &patch) {
+    auto selected = score(*patch.score);
+    if (!selected) return loia::Unexpected(selected.error());
+    const auto &current = mixes_ ? *mixes_ : document_->mixes;
+    auto resolved = document_->mix_for(*patch.score, current.as_span());
+    if (!resolved) return loia::Unexpected(resolved.error());
+    auto &mix = *resolved;
+    if (patch.master) {
+        const auto &m = *patch.master;
+        mix.master = {m.gain_db.value_or(mix.master.volume_db), m.pan.value_or(mix.master.balance), m.mute.value_or(mix.master.mute),
+                      m.solo.value_or(mix.master.solo)};
+    }
+    mix.reverb = patch.reverb.value_or(mix.reverb);
+    mix.reverb_send = patch.reverb_send.value_or(mix.reverb_send);
+    for (const auto &p : patch.tracks) {
+        auto it = loia::find_if(mix.tracks.begin(), mix.tracks.end(), [&](const auto &item) { return item.track == p.track; });
+        if (it == mix.tracks.end()) return fail(ErrorCode::INVALID_ARGUMENT, "the selected track does not belong to this score");
+        it->gain_db = p.gain_db.value_or(it->gain_db);
+        it->pan = p.pan.value_or(it->pan);
+        it->mute = p.mute.value_or(it->mute);
+        it->solo = p.solo.value_or(it->solo);
+    }
+    if (!mixes_) mixes_ = document_->mixes;
+    for (auto &item : *mixes_)
+        if (item.score.excerpt == patch.score->excerpt) {
+            item.mix = loia::move(mix);
+            return {};
+        }
+    mixes_->push_back({*patch.score, loia::move(mix)});
+    return {};
+}
+} // namespace api
+} // namespace engrave

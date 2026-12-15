@@ -19,7 +19,9 @@ using engrave::score::TremoloType;
 
 using OptionalText = loia::Optional<loia::String>;
 
-loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+loia::Unexpected<Error> invalid(loia::String message, Reason reason = Reason::MARK_FIELD) {
+    return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT, .message = loia::move(message), .reason = reason});
+}
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
@@ -57,7 +59,7 @@ struct MarkProps {
                     if (entry.tokens[i] == wanted) return static_cast<loia::i64>(i);
             }
         }
-        return invalid(loia::format("invalid {} {}", label, field));
+        return invalid(loia::format("invalid {} {}", label, field), Reason::MARK_TOKEN);
     }
 
     Result<void> hook(Pid pid, loia::StrView kind, loia::StrView field, const OptionalText &token) {
@@ -208,11 +210,11 @@ Result<Step> barline(EditContext &context, const AddMark &op, const BarlineMark 
     auto repeat = [](BarLineType value) {
         return value == BarLineType::START_REPEAT || value == BarLineType::END_REPEAT || value == BarLineType::END_START_REPEAT;
     };
-    if (repeat(type)) return invalid("use SetRepeatBarlines for repeats");
+    if (repeat(type)) return invalid("set repeats on the measure barlines", Reason::REPEAT_BARLINE_VIA_MARK);
     for (auto it = checked->begin(); it != checked->end(); ++it) {
         if (it->pid != Pid::BARLINE_TYPE) continue;
         type = it->value.value<BarLineType>();
-        if (repeat(type)) return invalid("use SetRepeatBarlines for repeats");
+        if (repeat(type)) return invalid("set repeats on the measure barlines", Reason::REPEAT_BARLINE_VIA_MARK);
         checked->erase(it);
         break;
     }
@@ -227,7 +229,9 @@ Result<Step> barline(EditContext &context, const AddMark &op, const BarlineMark 
             return invalid("a barline needs a positive offset within the measure");
         const auto tick = measure->tick() + *offset;
         if (!to_reduced_engine_fraction({tick.numerator64(), tick.denominator64()}))
-            return invalid("the barline offset produces an unrepresentable score tick");
+            return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                          .message = "the barline offset produces an unrepresentable score position",
+                                          .reason = Reason::UNREPRESENTABLE_TIME});
         const auto kind = *offset == measure->ticks() ? SegmentType::END_BAR_LINE : SegmentType::BAR_LINE;
         const auto first = at.staff ? static_cast<loia::usize>(*at.staff) : 0;
         if (first >= score->nstaves()) return rejected("barline staff outside the score");
@@ -341,7 +345,7 @@ struct Preparer {
     Result<Step> operator()(const TremoloMark &mark) const {
         if (mark.subtype.empty()) return invalid("tremolo needs a subtype");
         const auto type = TConv::from_xml(mark.subtype, TremoloType::INVALID_TREMOLO);
-        if (type == TremoloType::INVALID_TREMOLO) return invalid("unknown tremolo subtype");
+        if (type == TremoloType::INVALID_TREMOLO) return invalid("unknown tremolo subtype", Reason::MARK_TOKEN);
         if (engrave::score::is_tremolo_two_chord(type)) return paired_tremolo(context, op, type);
         MarkProps props{op};
         props.props.emplace_back("TREMOLO_TYPE", loia::i64(type));
@@ -359,7 +363,7 @@ struct Preparer {
     Result<Step> operator()(const SlurMark &mark) const {
         MarkProps props{op};
         if (mark.direction) {
-            if (*mark.direction != "up" && *mark.direction != "down") return invalid("invalid slur direction");
+            if (*mark.direction != "up" && *mark.direction != "down") return invalid("invalid slur direction", Reason::MARK_TOKEN);
             props.props.emplace_back(prop_name(Pid::SLUR_DIRECTION), Enum{*mark.direction});
         }
         return line(context, op, "slur", loia::move(props));

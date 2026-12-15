@@ -10,6 +10,7 @@ export import :query;
 export import :ops;
 export import :error;
 export import :output;
+export import :lint;
 export import :edit;
 export import :music;
 export import :music_text;

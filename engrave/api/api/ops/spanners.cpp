@@ -25,7 +25,9 @@ using engrave::score::TupletNumberType;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
-loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
+loia::Unexpected<Error> rejected(loia::String message, Reason reason = Reason::NONE) {
+    return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED, .message = loia::move(message), .reason = reason});
+}
 
 Result<engrave::score::Measure *> measure_endpoint(const EditContext &context, const Target &target) {
     auto object = context.object(target);
@@ -347,15 +349,15 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op) {
             static_cast<TupletBracketType>(score->style().style_i(engrave::score::Sid::TUPLET_BRACKET_TYPE));
         for (const engrave::score::Fraction &tick : ticks) {
             ChordRest *rest = score->find_cr(tick, track);
-            if (!rest) return rejected(loia::format("the chord rest at tick {} went away", tick.to_string()));
+            if (!rest) return rejected("the selected chord or rest no longer exists");
             // Score::addTuplet's own ratio check: the base length is the chord rest's
             // reduced duration divided by the normal count.
             const engrave::score::Fraction base = rest->ticks().reduced() * engrave::score::Fraction(1, normal);
             if ((rest->duration_type() < engrave::score::TDuration(engrave::score::DurationType::V_512TH) &&
                  rest->duration_type() != engrave::score::TDuration(engrave::score::DurationType::V_MEASURE)) ||
                 !engrave::score::TDuration::is_valid(base) || !score->can_add_tuplet(rest, ratio, engrave::score::TDuration(base))) {
-                return rejected(
-                    loia::format("a {}:{} tuplet does not fit the {} at tick {}", actual, normal, rest->type_name(), tick.to_string()));
+                return rejected(loia::format("a {}:{} tuplet does not fit the selected {}", actual, normal, rest->type_name()),
+                                Reason::TUPLET_BOUNDARY);
             }
         }
         for (const engrave::score::Fraction &tick : ticks) {

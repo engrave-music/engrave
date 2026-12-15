@@ -644,7 +644,7 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
         // chain *params* were empty (4.7.6 mixer.cpp:507-509, 527-529), so
         // that send was discarded there; keeping it zero reproduces the
         // 4.7.6 mix bit-exactly.
-        const double send = options.reverb ? options.reverb_send : 0.0;
+        const double send = options.reverb.value_or(true) ? options.reverb_send.value_or(0.30) : 0.0;
         params.aux_sends = loia::Vec<AuxSendParams>::of(AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true});
 
         const loia::String name = track_name(master, track_id);

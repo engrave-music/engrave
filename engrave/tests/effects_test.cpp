@@ -52,10 +52,8 @@ bool same_warnings(const loia::Vec<engrave::ExportWarning> &a, const loia::Vec<e
 }
 
 bool same_error(const engrave::Error &a, const engrave::Error &b) {
-    return a.code == b.code && a.message == b.message && same_warnings(a.export_warnings, b.export_warnings);
+    return a.code == b.code && a.reason == b.reason && a.message == b.message && same_warnings(a.export_warnings, b.export_warnings);
 }
-
-constexpr loia::StrView k_loss_message = "this export has warnings; use export_score_with_warnings";
 
 } // namespace
 
@@ -180,7 +178,7 @@ TEST("Export470/FailOnLossRefusesDegradationsBeforeSerialization") {
     const auto strict = export_470(**doc, true);
     REQUIRE(!strict);
     CHECK(strict.error().code == ErrorCode::UNSUPPORTED);
-    CHECK(strict.error().message == k_loss_message, "{}", strict.error().message.c_str());
+    CHECK(strict.error().reason == engrave::Reason::EXPORT_LOSSY_REFUSED, "{}", strict.error().message.c_str());
     CHECK(same_warnings(strict.error().export_warnings, lenient->warnings));
 
     // The byte-only overload always fails on loss, even when the caller clears the flag.
@@ -239,7 +237,7 @@ TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
         CHECK(lenient->warnings[0].code == engrave::export_warning_code::mask_style_dropped);
         const auto strict = export_470(**doc, true);
         REQUIRE(!strict);
-        CHECK(strict.error().message == k_loss_message);
+        CHECK(strict.error().reason == engrave::Reason::EXPORT_LOSSY_REFUSED);
         CHECK(same_warnings(strict.error().export_warnings, lenient->warnings));
 
         auto *tie = to_chord(master_of(**doc).first_measure()->first(SegmentType::CHORD_REST)->element(0))->up_note()->tie_for();

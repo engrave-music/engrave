@@ -55,10 +55,10 @@ Result<TextStyleType> add_text_style(const loia::String &name) {
     for (const TextStyleType allowed : add_text_styles) {
         if (allowed == style) return style;
     }
-    return invalid(loia::format("AddText writes the text styles {}; not '{}'", add_text_style_names(), name));
+    return invalid(loia::format("available text styles are {}; not '{}'", add_text_style_names(), name));
 }
 
-// The (anchor type, child type) pairs Add creates, each one the way the engine
+// The (anchor type, child type) pairs available additions are, each one the way the engine
 // itself makes the pair.
 struct Pair {
     loia::StrView anchor;
@@ -112,7 +112,7 @@ loia::String add_pairs_text() {
 
 Result<void> check_pair(const EngravingObject &anchor, loia::StrView child) {
     if (add_pair(anchor.type_name(), child)) return {};
-    return invalid(loia::format("Add creates {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
+    return invalid(loia::format("available additions are {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
 }
 
 Result<engrave::score::TempoText *> add_tempo_text(Score &score, Segment &segment, const loia::String &text, bool rich,
@@ -229,7 +229,7 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
         beat_dur.set_dots(op.dots);
     }
     if (op.bpm && !engrave::score::TempoText::valid_bpm(*op.bpm, beat_dur)) return invalid("tempo bpm is out of range for the beat unit");
-    if (!op.bpm && (!op.text || op.text->empty())) return invalid("SetTempo requires bpm or nonempty text");
+    if (!op.bpm && (!op.text || op.text->empty())) return invalid("tempo requires bpm or nonempty text");
     if (op.text && op.text->empty()) return invalid("tempo text must be nonempty when provided");
     if (op.text && op.rich && !engrave::base::is_valid_xml_fragment(op.text->view()))
         return invalid("rich text must be a valid XML fragment");
@@ -285,7 +285,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
     const ElementType type = engrave::score::TConv::from_xml(type_name, ElementType::INVALID);
     if (type == ElementType::INVALID) return invalid(loia::format("no element type '{}'", type_name));
     const loia::String name(engrave::score::TConv::to_xml(type));
-    if (!addable(name)) return invalid(loia::format("Add creates {}; not a {}", add_pairs_text(), name));
+    if (!addable(name)) return invalid(loia::format("available additions are {}; not a {}", add_pairs_text(), name));
     auto props = settings(op_props, name);
     if (!props) return loia::Unexpected(props.error());
     if (type == ElementType::HARMONY) {

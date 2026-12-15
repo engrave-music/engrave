@@ -13,6 +13,31 @@ export namespace engrave {
 
 struct Document;
 
+struct AssetId {
+    loia::u64 value = 0;
+    bool operator==(const AssetId &) const = default;
+};
+enum struct AssetKind : loia::u8 { FONT, SOUNDFONT };
+
+struct AssetInfo {
+    AssetId id;
+    AssetKind kind;
+    loia::String name;
+    loia::String source_path;
+    loia::String fingerprint;
+    bool is_default = false;
+    bool selected = false;
+    loia::String retained_path;
+};
+
+using AssetRef = loia::Variant<AssetId, loia::String>;
+
+struct AssetConfig {
+    loia::Vec<loia::String> add_fonts;
+    // Unset leaves the selection unchanged. An empty list disables audio.
+    loia::Optional<loia::Vec<AssetRef>> soundfonts;
+};
+
 // The audio formats the engine encodes. Every one of them is compiled in; a
 // build without an encoder would report it through Capabilities and answer
 // Unsupported for it.
@@ -31,13 +56,57 @@ struct AudioMix {
     double balance = 0.0;   // -1 (left) .. 1 (right)
     bool mute = false;
     bool solo = false;
+    bool operator==(const AudioMix &) const = default;
+};
+
+struct TrackRef {
+    ElementId part;
+    loia::String instrument_id;
+    bool chord_symbols = false;
+    bool operator==(const TrackRef &) const = default;
+};
+
+struct TrackMix {
+    TrackRef track;
+    double gain_db = 0.0;
+    double pan = 0.0;
+    bool mute = false;
+    bool solo = false;
+    bool operator==(const TrackMix &) const = default;
+};
+
+struct DocumentMix {
+    AudioMix master;
+    loia::Vec<TrackMix> tracks;
+    bool reverb = false;
+    double reverb_send = 0.0;
+    bool operator==(const DocumentMix &) const = default;
+};
+
+struct MixPatch {
+    loia::Optional<double> gain_db;
+    loia::Optional<double> pan;
+    loia::Optional<bool> mute;
+    loia::Optional<bool> solo;
+};
+
+struct TrackMixPatch {
+    TrackRef track;
+    loia::Optional<double> gain_db;
+    loia::Optional<double> pan;
+    loia::Optional<bool> mute;
+    loia::Optional<bool> solo;
+    // Render-only instrument overrides.
+    loia::Optional<AssetRef> soundfont;
+    loia::String preset;
 };
 
 // One playback track of the selected score, in the order the engine plays and
 // AudioOptions names them.
 struct AudioTrackInfo {
-    loia::i32 track = 0; // the value AudioTrackOptions::track uses
-    loia::i32 part = 0;  // 0-based outline part index in the selected score
+    TrackRef ref;
+    loia::i32 track = 0;
+    loia::i32 part = 0; // 0-based outline part index in the selected score
     loia::String part_id;
     loia::String instrument_id;
     loia::String part_name;
@@ -51,24 +120,6 @@ struct AudioTracks {
     AudioMix master; // the document's default master volume and balance
 };
 
-// Which SoundFont a track plays: nothing for the Engine's default (the first of
-// current SoundFont list), an index into that list, a current file's stem, or
-// its path from Engine::capabilities() encoded as UTF-8 with '/' separators.
-using SoundFontSelection = loia::Variant<loia::Monostate, loia::i32, loia::String>;
-
-// One track's overrides. A field that is unset keeps the document's default, as
-// audio_tracks reports it.
-struct AudioTrackOptions {
-    loia::i32 track = 0;
-    loia::Optional<double> volume_db;
-    loia::Optional<double> balance;
-    loia::Optional<bool> mute;
-    loia::Optional<bool> solo;
-    SoundFontSelection soundfont;
-    // Reserved: selecting a preset is not supported and answers Unsupported.
-    loia::String preset;
-};
-
 struct AudioOptions {
     ScoreSel score;
     AudioFormat format = AudioFormat::WAV;
@@ -80,11 +131,11 @@ struct AudioOptions {
     bool use_repeats = true;
     loia::Optional<double> master_volume_db;
     loia::Optional<double> master_balance;
-    loia::Vec<AudioTrackOptions> tracks;
+    loia::Vec<TrackMixPatch> tracks;
     // The Muse Reverb aux return; the send is 0..1 and defaults to the 0.30
     // desktop mixes use. With the reverb off the render is the dry mix.
-    bool reverb = true;
-    double reverb_send = 0.30;
+    loia::Optional<bool> reverb;
+    loia::Optional<double> reverb_send;
     // 0 takes the Engine's rate, which EngineOptions::audio_sample_rate fixed;
     // any other value must equal it, and is Unsupported when it does not.
     loia::i32 sample_rate = 0;
@@ -156,6 +207,31 @@ struct PreparedAudio {
 
 private:
     friend struct Document;
+
+    struct AssetId {
+        loia::u64 value = 0;
+        bool operator==(const AssetId &) const = default;
+    };
+    enum struct AssetKind : loia::u8 { FONT, SOUNDFONT };
+
+    struct AssetInfo {
+        AssetId id;
+        AssetKind kind;
+        loia::String name;
+        loia::String source_path;
+        loia::String fingerprint;
+        bool is_default = false;
+        bool selected = false;
+        loia::String retained_path;
+    };
+
+    using AssetRef = loia::Variant<AssetId, loia::String>;
+
+    struct AssetConfig {
+        loia::Vec<loia::String> add_fonts;
+        // Unset leaves the selection unchanged. An empty list disables audio.
+        loia::Optional<loia::Vec<AssetRef>> soundfonts;
+    };
     struct Impl;
     explicit PreparedAudio(loia::Box<Impl> impl) noexcept;
     loia::Optional<loia::Box<Impl>> impl_;

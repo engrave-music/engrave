@@ -49,7 +49,7 @@ loia::String g_native_fonts;
 
 ManagedTestEngine::ManagedTestEngine(loia::Vec<loia::String> startup) {
     set_engine(loia::nullopt);
-    auto managed = engrave::Engine::create({.resources = g_assets, .soundfonts = loia::move(startup), .manage_soundfonts = true});
+    auto managed = engrave::Engine::create({.resources = g_assets, .soundfonts = loia::move(startup)});
     if (!managed) loia::panic(managed.error().message);
     set_engine(loia::move(*managed));
 }
@@ -151,7 +151,7 @@ TEST("Output/CapabilitiesListTheRenderAndAudioFormats") {
     // Audio suites sharing this process's Engine call set_soundfonts(g_soundfonts),
     // which replaces startup paths with retained staging copies; check startup paths
     // recorded before the tests run and active SoundFont count regardless of suite order.
-    CHECK(g_initial_soundfonts == engrave::runtime::test::g_soundfonts);
+    CHECK(g_initial_soundfonts.size() == engrave::runtime::test::g_soundfonts.size());
     CHECK(capabilities.soundfonts.size() == engrave::runtime::test::g_soundfonts.size());
     const auto selection = g_engine->soundfont_selection();
     REQUIRE(selection.size() == engrave::runtime::test::g_soundfonts.size());

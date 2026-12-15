@@ -177,7 +177,11 @@ loia::StrView segment_token(SegmentType type) {
 template <typename Items>
 Result<Resolved> resolve_at(const Items &items, loia::i32 index, loia::StrView what) {
     if (index < 0 || static_cast<loia::usize>(index) >= items.size()) {
-        return fail(ErrorCode::STALE_HANDLE, loia::format("no {} at index {}", what, index));
+        return loia::Unexpected(
+            Error{.code = ErrorCode::STALE_HANDLE,
+                  .message = loia::format("the requested {} is outside the layout", what),
+                  .reason = Reason::INDEX_OUT_OF_RANGE,
+                  .range = IndexRange{what == "page" ? IndexRange::Kind::PAGE : IndexRange::Kind::ELEMENT, index, items.size()}});
     }
     return Resolved{items[static_cast<loia::usize>(index)], false};
 }
@@ -504,7 +508,9 @@ Result<void> validate_segment_address(const SegmentAddress &address) {
         return fail(ErrorCode::INVALID_ARGUMENT, loia::format("'{}' is not a segment type", address.kind));
     const Fraction &tick = address.tick;
     if (tick.num < loia::min_value<int>() || tick.num > loia::max_value<int>() || tick.den <= 0 || tick.den > loia::max_value<int>()) {
-        return fail(ErrorCode::INVALID_ARGUMENT, "a segment tick must fit the engine's fraction with a positive denominator");
+        return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                      .message = "a segment position must fit the engine's fraction with a positive denominator",
+                                      .reason = Reason::UNREPRESENTABLE_TIME});
     }
     return {};
 }
@@ -519,7 +525,7 @@ Result<Measure *> segment_measure(MasterScore &master, const SegmentAddress &add
 Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *ambiguous) {
     Segment *found = nullptr;
     const SegmentType kind = segment_type_of(address.kind);
-    // Compare absolute ticks to avoid overflow in the subtraction from the bar's start.
+    // Compare absolute positions to avoid overflow in the subtraction from the bar's start.
     for (Segment *candidate = measure.first(); candidate; candidate = candidate->next()) {
         if (!candidate->is_type(kind)) continue;
         const auto position = candidate->tick();
@@ -537,7 +543,9 @@ Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *amb
 }
 
 Error missing_segment(const SegmentAddress &address) {
-    return {ErrorCode::STALE_HANDLE, loia::format("no {} segment at tick {}/{}", address.kind, address.tick.num, address.tick.den)};
+    return {.code = ErrorCode::STALE_HANDLE,
+            .message = loia::format("the {} segment no longer exists at this position", address.kind),
+            .reason = Reason::STALE_SEGMENT};
 }
 
 Result<ResolvedSpannerSegment> resolve_spanner_segment(MasterScore &master, const SpannerSegmentAddress &address) {
@@ -548,7 +556,10 @@ Result<ResolvedSpannerSegment> resolve_spanner_segment(MasterScore &master, cons
     }
     Spanner *sp = engrave::score::to_spanner(spanner->object);
     if (address.index < 0 || static_cast<loia::usize>(address.index) >= sp->nsegments()) {
-        return fail(ErrorCode::STALE_HANDLE, loia::format("no spanner segment at index {}", address.index));
+        return loia::Unexpected(Error{.code = ErrorCode::STALE_HANDLE,
+                                      .message = "the requested segment is outside the spanner",
+                                      .reason = Reason::INDEX_OUT_OF_RANGE,
+                                      .range = IndexRange{IndexRange::Kind::ELEMENT, address.index, sp->nsegments()}});
     }
     return ResolvedSpannerSegment{sp, static_cast<loia::u32>(address.index), engrave::score::spanner_segment_type(sp->type())};
 }

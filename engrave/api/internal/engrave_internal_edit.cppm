@@ -3,6 +3,7 @@ export module engrave.api.internal:edit;
 
 import loia;
 import engrave;
+import :state;
 import engrave.score.types;
 import engrave.score.dom;
 
@@ -159,6 +160,8 @@ struct EditContext {
     // Records an element the running operation created, for OpRef and OpResult.
     void created(engrave::score::EngravingObject *object);
 
+    Result<void> stage_mix(const SetAudioMix &mix);
+
     inline void warn(loia::String message) { diagnostics_.push_back({Severity::WARNING, loia::move(message)}); }
 
     // Records a note whose pitch the running operation changed; its ties are
@@ -182,6 +185,8 @@ private:
     Result<engrave::score::Measure *> measure_at(MeasureIndex index) const;
     Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
 
+    const DocumentState *document_ = nullptr;
+    loia::Optional<loia::Vec<ScoreMix>> mixes_;
     engrave::score::MasterScore &master_;
     loia::Optional<ScoreSel> scope_;
     engrave::score::Score *scoped_score_ = nullptr;
@@ -238,6 +243,8 @@ Result<Step> prepare(EditContext &context, const SetTempo &op);
 Result<Step> prepare(EditContext &context, const Add &op);
 Result<Step> prepare(EditContext &context, const AddMark &op);
 Result<Step> prepare(EditContext &context, const WritePhrase &op);
+Result<Step> prepare(EditContext &context, const SetAudioMix &op);
+loia::Vec<LintFinding> source_findings(engrave::score::Score &score, int first, int last);
 Result<Step> prepare_add(EditContext &context, Target anchor, loia::StrView type, const Props &props,
                          engrave::score::ArticulationTextType text_type);
 Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props,

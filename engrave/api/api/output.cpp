@@ -261,8 +261,11 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     const loia::i32 first = options.first_page;
     const loia::i32 last = options.last_page < 0 ? npages - 1 : options.last_page;
     if (first < 0 || last < first || last >= npages) {
-        return fail(ErrorCode::INVALID_ARGUMENT,
-                    loia::format("the page range {}..{} is outside the score's 0..{}", first, last, npages - 1));
+        return loia::Unexpected(Error{
+            .code = ErrorCode::INVALID_ARGUMENT,
+            .message = "the page range is outside the score",
+            .reason = Reason::INDEX_OUT_OF_RANGE,
+            .range = IndexRange{IndexRange::Kind::PAGE, first < 0 || first >= npages ? first : last, static_cast<loia::usize>(npages)}});
     }
 
     engrave::runtime::RenderRequest backend;

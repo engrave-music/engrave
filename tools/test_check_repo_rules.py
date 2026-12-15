@@ -44,6 +44,18 @@ class EngineTree:
         return rules.audit_repo(self.root, **kwargs)
 
 
+class ErrorMessageTest(unittest.TestCase):
+    def test_api_error_literals(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "engrave/api/modules/ops.cppm", "using NoteOps =\n    loia::Tuple<SetPitch>;")
+            write(tree.root, "engrave/api/op.cpp", """
+                invalid("SetPitch"); fail(code, "foo::bar"); rejected(format("tick {}", n));
+                fail(code, "save_with_warnings"); // invalid("tick")
+                log("tick"); invalid(format("use pitch", score::pitch()));
+            """)
+            self.assertEqual(len([e for e in tree.audit() if "API error message" in e]), 4)
+
+
 class LiveRepositoryTest(unittest.TestCase):
     def test_engine_checkout_is_clean(self) -> None:
         self.assertEqual(rules.audit_repo(ENGINE_ROOT), [])

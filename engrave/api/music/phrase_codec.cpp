@@ -218,7 +218,7 @@ private:
         const auto denominator = value->den * (1 << dots);
         const auto divisor = loia::gcd(numerator, denominator);
         if (numerator / divisor > max_term || denominator / divisor > max_term)
-            return fail(token, "invalid duration", "a duration representable in engine ticks");
+            return fail(token, "invalid duration", "a representable duration");
         return Fraction{numerator / divisor, denominator / divisor};
     }
 

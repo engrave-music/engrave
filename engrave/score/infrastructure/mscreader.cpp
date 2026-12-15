@@ -105,7 +105,10 @@ MscReader::Reader *MscReader::reader() const {
 
 bool MscReader::file_exists(const loia::String &file_name) const { return reader()->file_exists(file_name); }
 
-loia::Vec<loia::u8> MscReader::file_data(const loia::String &file_name) const { return reader()->file_data(file_name); }
+loia::Vec<loia::u8> MscReader::file_data(const loia::String &file_name) const {
+    if (params_.consumed && reader()->file_exists(file_name)) params_.consumed->push_back(file_name);
+    return reader()->file_data(file_name);
+}
 
 loia::Vec<loia::u8> MscReader::read_style_file() const {
     if (!file_exists("score_style.mss")) {

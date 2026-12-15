@@ -15,6 +15,13 @@ loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected
 loia::Unexpected<Error> selection_error(loia::String message, SelectorError detail) {
     Error error{ErrorCode::EDIT_REJECTED, loia::move(message)};
     error.selector = detail;
+    if (detail.kind == SelectorError::Kind::NOTE_REQUIRED)
+        error.reason = Reason::NOTE_SELECTOR_REQUIRED;
+    else {
+        error.reason = Reason::INDEX_OUT_OF_RANGE;
+        error.range = IndexRange{detail.kind == SelectorError::Kind::NOTE_RANGE ? IndexRange::Kind::NOTE : IndexRange::Kind::ELEMENT,
+                                 detail.index, detail.count};
+    }
     return loia::Unexpected(loia::move(error));
 }
 
@@ -52,7 +59,7 @@ Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const
     const auto &notes = chord.notes();
     if (at.note_index) {
         if (static_cast<loia::usize>(*at.note_index) >= notes.size())
-            return selection_error(loia::format("note index must be less than {}", notes.size()),
+            return selection_error("the requested note is outside the chord",
                                    {SelectorError::Kind::NOTE_RANGE, *at.note_index, notes.size()});
         return notes[*at.note_index];
     }
@@ -90,8 +97,13 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
                                                      PitchDomain mode) {
     const auto &at = ref.at;
     auto &score = *measure.score();
-    if (static_cast<loia::usize>(at.staff) >= score.nstaves() || static_cast<loia::usize>(at.voice) >= engrave::score::voices)
-        return rejected("staff or voice is outside the score");
+    const bool bad_staff = static_cast<loia::usize>(at.staff) >= score.nstaves();
+    if (bad_staff || static_cast<loia::usize>(at.voice) >= engrave::score::voices)
+        return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED,
+                                      .message = "staff or voice is outside the score",
+                                      .reason = Reason::INDEX_OUT_OF_RANGE,
+                                      .range = bad_staff ? IndexRange{IndexRange::Kind::STAFF, at.staff, score.nstaves()} :
+                                                           IndexRange{IndexRange::Kind::VOICE, at.voice, engrave::score::voices}});
     auto offset = *to_reduced_engine_fraction(at.offset);
     const bool barline = ref.type && (*ref.type == "barline" || *ref.type == "BarLine");
     const bool boundary = barline || (ref.type && (*ref.type == "clef" || *ref.type == "Clef"));
@@ -131,7 +143,10 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
     if (cr) collect(cr);
     const auto sum = measure.tick() + offset;
     const auto onset = to_reduced_engine_fraction({sum.numerator64(), sum.denominator64()});
-    if (!onset) return rejected("the offset produces an unrepresentable score tick");
+    if (!onset)
+        return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED,
+                                      .message = "the offset produces an unrepresentable score position",
+                                      .reason = Reason::UNREPRESENTABLE_TIME});
     const auto tick = *onset;
     const auto spans = score.spanner();
     for (auto it = spans.lower_bound(tick.ticks()); it != spans.end() && it->first == tick.ticks(); ++it) {
@@ -149,7 +164,7 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
     if (!ref.index && found.size() > 1) return rejected(loia::format("{} matching '{}' elements, specify index", found.size(), *ref.type));
     const auto index = static_cast<loia::usize>(ref.index.value_or(0));
     if (index >= found.size())
-        return selection_error(loia::format("no matching '{}' at index {}", *ref.type, index),
+        return selection_error(loia::format("the requested '{}' is missing", *ref.type),
                                {SelectorError::Kind::ELEMENT_RANGE, ref.index.value_or(0), found.size()});
     return found[index];
 }

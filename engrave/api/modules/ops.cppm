@@ -1,5 +1,6 @@
 export module engrave:ops;
 
+import :audio;
 import :handle;
 import :music;
 import :value;
@@ -370,5 +371,15 @@ struct WritePhrase {
 };
 
 using PhraseOps = loia::Tuple<WritePhrase>;
+
+struct SetAudioMix {
+    loia::Optional<ScoreSel> score;
+    loia::Optional<MixPatch> master;
+    loia::Vec<TrackMixPatch> tracks;
+    loia::Optional<bool> reverb;
+    loia::Optional<double> reverb_send;
+};
+
+using AudioOps = loia::Tuple<SetAudioMix>;
 
 } // namespace engrave

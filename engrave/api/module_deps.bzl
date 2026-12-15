@@ -37,6 +37,7 @@ MODULE_DEPS = {
     ],
     "engrave_internal_edit": [
         ":engrave_api",
+        ":engrave_internal_state",
         "//engrave/score:engraving_dom_iface",
         "//engrave/score:engraving_types_iface",
         "@loia",
@@ -136,14 +137,6 @@ SRC_IMPORTS = {
             "engrave.score.dom",
             "loia",
         ],
-        "api/soundfonts.cpp": [
-            "engrave",
-            "engrave.api.internal",
-            "engrave.api.internal.audio",
-            "engrave.draw",
-            "engrave.fs",
-            "loia",
-        ],
         "audio/engine_audio.cpp": [
             "engrave.api.internal",
             "engrave.api.internal.audio",
@@ -153,6 +146,13 @@ SRC_IMPORTS = {
             "engrave.mpe",
             "engrave.score.dom",
             "engrave.score.playback",
+            "loia",
+        ],
+        "runtime/asset_registry.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.api.internal.audio",
+            "engrave.fs",
             "loia",
         ],
         "runtime/engine_context_audio.cpp": [
@@ -182,6 +182,7 @@ SRC_IMPORTS = {
         "api/document.cpp": [
             "engrave",
             "engrave.api.internal",
+            "engrave.api.internal.audio",
             "engrave.base",
             "engrave.io.mscx",
             "engrave.score.dom",
@@ -212,6 +213,13 @@ SRC_IMPORTS = {
             "engrave.api.internal",
             "engrave.score.dom",
             "engrave.score.editing",
+            "loia",
+        ],
+        "api/mix.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.api.internal.audio",
+            "engrave.score.dom",
             "loia",
         ],
         "api/music_codec.cpp": [
@@ -350,6 +358,19 @@ SRC_IMPORTS = {
             "engrave.score.playback",
             "loia",
         ],
+        "lint/lint.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.score.dom",
+            "loia",
+        ],
+        "lint/source_rules.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.score.dom",
+            "engrave.score.types",
+            "loia",
+        ],
         "music/phrase_codec.cpp": [
             "engrave",
             "loia",
@@ -370,6 +391,20 @@ SRC_IMPORTS = {
             "engrave.draw",
             "engrave.render",
             "engrave.score.dom",
+            "loia",
+        ],
+        "runtime/archive_extras.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.api.internal.audio",
+            "engrave.base",
+            "engrave.score.dom",
+            "loia",
+        ],
+        "runtime/assets.cpp": [
+            "engrave.api.internal",
+            "engrave.api.internal.audio",
+            "engrave.fs",
             "loia",
         ],
         "runtime/engine_context.cpp": [

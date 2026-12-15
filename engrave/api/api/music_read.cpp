@@ -442,7 +442,13 @@ Result<loia::Vec<int>> selection(loia::Vec<int> indices, int count, loia::StrVie
         }
         indices.resize(write);
         if (indices.front() < 0 || indices.back() >= count)
-            return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::String(label) + " selection is outside the score"});
+            return loia::Unexpected(
+                Error{.code = ErrorCode::INVALID_ARGUMENT,
+                      .message = loia::String(label) + " selection is outside the score",
+                      .reason = Reason::INDEX_OUT_OF_RANGE,
+                      .field = loia::String(label),
+                      .range = IndexRange{label == "staff" ? IndexRange::Kind::STAFF : IndexRange::Kind::VOICE,
+                                          indices.front() < 0 ? indices.front() : indices.back(), static_cast<loia::usize>(count)}});
     }
     return indices;
 }
@@ -783,7 +789,13 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
         if (measure_count == range.first_measure) measure = bar;
         indices.emplace(bar, measure_count++);
     }
-    if (!measure) return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "measure: outside score; expected an existing bar"});
+    if (!measure)
+        return loia::Unexpected(
+            Error{.code = ErrorCode::INVALID_ARGUMENT,
+                  .message = "measure: outside score; expected an existing bar",
+                  .reason = Reason::INDEX_OUT_OF_RANGE,
+                  .field = loia::String("measure"),
+                  .range = IndexRange{IndexRange::Kind::MEASURE, range.first_measure, static_cast<loia::usize>(measure_count)}});
     const auto remaining = measure_count - range.first_measure;
     if (range.measure_count > remaining && !range.clamp_to_score_end)
         return loia::Unexpected(

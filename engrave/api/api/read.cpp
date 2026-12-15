@@ -354,7 +354,9 @@ Result<loia::Vec<Pid>> named_pids(const loia::Vec<loia::String> &names) {
     pids.reserve(names.size());
     for (const loia::String &name : names) {
         const Pid pid = api::pid_of(name);
-        if (pid == Pid::END) return fail(ErrorCode::NOT_FOUND, loia::format("no property '{}'", name));
+        if (pid == Pid::END)
+            return loia::Unexpected(
+                Error{.code = ErrorCode::NOT_FOUND, .message = loia::format("no property '{}'", name), .reason = Reason::PROPERTY_UNKNOWN});
         pids.push_back(pid);
     }
     return pids;
@@ -659,8 +661,15 @@ Result<MeasureWindow> measure_window(const Query &request, Score &score, MasterS
     }
     window.given = true;
     if (window.first < 0 || last < window.first || last > last_index || last > loia::max_value<loia::i32>()) {
-        return fail(ErrorCode::INVALID_ARGUMENT,
-                    loia::format("the measure window [{}, {}) is not inside the score's {} measure(s)", window.first, last, count));
+        return loia::Unexpected(
+            Error{.code = ErrorCode::INVALID_ARGUMENT,
+                  .message = "the measure window extends outside the score",
+                  .reason = Reason::INDEX_OUT_OF_RANGE,
+                  .range = IndexRange{IndexRange::Kind::MEASURE,
+                                      window.first < 0 || window.first >= last_index ?
+                                          window.first :
+                                          static_cast<loia::i32>(loia::min(last - 1, loia::i64{loia::max_value<loia::i32>()})),
+                                      count}});
     }
     window.last = static_cast<loia::i32>(last);
     if (static_cast<loia::usize>(window.last - window.first) > max_query_measures) {
@@ -758,17 +767,25 @@ Result<QueryResult> Document::query(const Query &request) {
     const auto nstaves = static_cast<loia::i32>(score.nstaves());
     for (const loia::i32 staff : request.staves) {
         if (staff < 0 || staff >= nstaves) {
-            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("staff {} is not one of the score's {}", staff, nstaves));
+            return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                          .message = "the staff is outside the score",
+                                          .reason = Reason::INDEX_OUT_OF_RANGE,
+                                          .field = loia::String("staff"),
+                                          .range = IndexRange{IndexRange::Kind::STAFF, staff, score.nstaves()}});
         }
     }
     for (const loia::i32 voice : request.voices) {
         if (voice < 0 || voice >= static_cast<loia::i32>(engrave::score::voices)) {
-            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("voice {} is not in 0..{}", voice, engrave::score::voices - 1));
+            return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                          .message = "the voice is outside the score",
+                                          .reason = Reason::INDEX_OUT_OF_RANGE,
+                                          .field = loia::String("voice"),
+                                          .range = IndexRange{IndexRange::Kind::VOICE, voice, engrave::score::voices}});
         }
     }
     if (request.from_offset || request.to_offset) {
         if (request.from_tick || request.to_tick)
-            return fail(ErrorCode::INVALID_ARGUMENT, "measure offsets cannot be combined with absolute ticks");
+            return fail(ErrorCode::INVALID_ARGUMENT, "measure offsets cannot be combined with absolute positions");
         for (auto bound : loia::Array{request.from_offset, request.to_offset})
             if (bound && (bound->num < 0 || bound->den <= 0))
                 return fail(ErrorCode::INVALID_ARGUMENT, "offsets must be nonnegative fractions");
@@ -776,10 +793,10 @@ Result<QueryResult> Document::query(const Query &request) {
             return fail(ErrorCode::INVALID_ARGUMENT, "to_offset precedes from_offset");
     }
     if ((request.from_tick && request.from_tick->den <= 0) || (request.to_tick && request.to_tick->den <= 0)) {
-        return fail(ErrorCode::INVALID_ARGUMENT, "a tick range must have positive denominators");
+        return fail(ErrorCode::INVALID_ARGUMENT, "a time range must have positive denominators");
     }
     if (request.from_tick && request.to_tick && before(*request.to_tick, *request.from_tick)) {
-        return fail(ErrorCode::INVALID_ARGUMENT, "a tick range ends before it starts");
+        return fail(ErrorCode::INVALID_ARGUMENT, "a time range ends before it starts");
     }
     const Result<MeasureWindow> window = measure_window(request, score, master);
     if (!window) return loia::Unexpected(window.error());
@@ -897,7 +914,9 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
             if (!named) return loia::Unexpected(named.error());
             for (loia::usize i = 0; i < named->size(); ++i) {
                 if (!has_property(known, (*named)[i]))
-                    return fail(ErrorCode::INVALID_ARGUMENT, loia::format("a {} has no property '{}'", type_name, props[i]));
+                    return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                                  .message = loia::format("a {} has no property '{}'", type_name, props[i]),
+                                                  .reason = Reason::PROPERTY_NOT_ON_TYPE});
             }
             loia::Vec<PropertyRead> reads;
             reads.reserve(named->size());
@@ -912,7 +931,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
             [&](const auto &value) -> Result<Resolved> {
                 using T = loia::decay_t<decltype(value)>;
                 if constexpr (loia::SameAs<T, OpRef>) {
-                    return fail(ErrorCode::INVALID_ARGUMENT, "an OpRef names an element of a batch, not of the document");
+                    return fail(ErrorCode::INVALID_ARGUMENT, "a batch reference can only be used within its edit");
                 } else {
                     if constexpr (loia::SameAs<T, Address>) {
                         const Result<void> prepared = loia::visit(
@@ -952,7 +971,9 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
     if (!named) return loia::Unexpected(named.error());
     for (loia::usize i = 0; i < named->size(); ++i) {
         if (!has_property(known, (*named)[i]))
-            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("a {} has no property '{}'", resolved->object->type_name(), props[i]));
+            return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT,
+                                          .message = loia::format("a {} has no property '{}'", resolved->object->type_name(), props[i]),
+                                          .reason = Reason::PROPERTY_NOT_ON_TYPE});
     }
     loia::Vec<PropertyRead> reads;
     reads.reserve(named->size());

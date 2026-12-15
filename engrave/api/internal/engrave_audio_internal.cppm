@@ -18,6 +18,8 @@ inline bool is_neutral_audio_mix(const engrave::AudioMix &mix) noexcept {
 }
 
 struct ScoreAudioDefaultMix {
+    bool reverb = true;
+    double reverb_send = 0.30;
     engrave::AudioMix master;
     loia::Vec<engrave::AudioMix> tracks;
 };
@@ -83,12 +85,6 @@ struct ScoreAudioTrackInfo {
 // chord-symbol pseudo track. Panics for a null score.
 loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(engrave::score::Score *score);
 
-struct TrackSoloMute {
-    bool solo = false;
-    bool mute = false;
-    bool operator==(const TrackSoloMute &) const = default;
-};
-
 using TrackIdentityKey = loia::Pair<loia::String, loia::String>;
 
 struct TrackIdentityKeyHash {
@@ -105,66 +101,24 @@ struct TrackIdentityKeyEqual {
     [[nodiscard]] inline bool operator()(const TrackIdentityKey &a, const TrackIdentityKey &b) const noexcept { return a == b; }
 };
 
-struct LoiaStringHash {
-    using is_transparent = void;
-    using is_avalanching = void;
-
-    [[nodiscard]] inline loia::usize operator()(loia::StrView sv) const noexcept { return static_cast<loia::usize>(sv.hash()); }
-};
-
-struct LoiaStringEqual {
-    using is_transparent = void;
-
-    [[nodiscard]] inline bool operator()(loia::StrView a, loia::StrView b) const noexcept { return a == b; }
-};
-
-using TrackSoloMuteMap = loia::HashMap<TrackIdentityKey, TrackSoloMute, TrackIdentityKeyHash, TrackIdentityKeyEqual>;
-
-// Per-document default mix read from an MSCZ archive's audiosettings.json.
-// Tracks are keyed by the same (partId, instrumentId) identities that
-// score_audio_track_info() reports. Volume and balance are project-wide (from
-// root audiosettings.json). For the full score (excerptId == -1), solo and
-// muted come from the root file. For an excerpt (excerptId >= 0), solo and
-// muted come from Excerpts/<name>/audiosettings.json when present, else neutral.
-// Unknown entries and fields are ignored; missing, malformed or non-MSCZ input
-// yields neutral defaults.
-struct ScoreAudioMixDefaults {
+// Project levels are inherited by linked parts. Each part has independent
+// solo/mute switches and may override the project levels in its own settings.
+struct ScoreAudioSettings {
+    bool reverb = true;
+    double reverb_send = 0.30;
     engrave::AudioMix master;
     loia::HashMap<TrackIdentityKey, engrave::AudioMix, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
-    loia::HashMap<loia::String, TrackSoloMuteMap, LoiaStringHash, LoiaStringEqual> excerpt_tracks_by_name;
-    loia::Vec<TrackSoloMuteMap> excerpt_tracks_by_index;
 
-    inline const TrackSoloMuteMap *get_excerpt_map(int excerpt_id, loia::StrView excerpt_name = {}) const noexcept {
-        if (!excerpt_name.empty()) {
-            auto it = excerpt_tracks_by_name.find(excerpt_name);
-            if (it != excerpt_tracks_by_name.end()) return &it->second;
-        }
-        if (excerpt_id >= 0 && static_cast<loia::usize>(excerpt_id) < excerpt_tracks_by_index.size()) {
-            return &excerpt_tracks_by_index[static_cast<loia::usize>(excerpt_id)];
-        }
-        return nullptr;
-    }
-
-    inline bool is_neutral(int excerpt_id = -1, loia::StrView excerpt_name = {}) const noexcept {
+    inline bool is_neutral() const noexcept {
         if (!is_neutral_audio_mix(master)) return false;
-        if (excerpt_id < 0) {
-            for ([[maybe_unused]] const auto &[identity, output] : tracks) {
-                if (!is_neutral_audio_mix(output)) return false;
-            }
-            return true;
-        }
-        const auto *excerpt_map = get_excerpt_map(excerpt_id, excerpt_name);
-        for (const auto &[identity, output] : tracks) {
-            if (output.volume_db != 0.0 || output.balance != 0.0) return false;
-            if (excerpt_map) {
-                auto it = excerpt_map->find(identity);
-                if (it != excerpt_map->end()) {
-                    if (it->second.solo || it->second.mute) return false;
-                }
-            }
-        }
+        for ([[maybe_unused]] const auto &[identity, output] : tracks)
+            if (!is_neutral_audio_mix(output)) return false;
         return true;
     }
+};
+
+struct ScoreAudioMixDefaults : ScoreAudioSettings {
+    loia::Vec<loia::Pair<loia::String, ScoreAudioSettings>> excerpts;
 };
 
 // Reads audiosettings.json from MSCZ bytes. Always succeeds: invalid archives,
@@ -172,14 +126,6 @@ struct ScoreAudioMixDefaults {
 // the supported range are ignored field by field.
 ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes);
 
-// The document's default mix for the listed tracks: master volume/balance from
-// the archive's root audiosettings.json, each track's volume/balance by
-// (partId, instrumentId), and solo/mute from the root file for the master score
-// or from the excerpt's own file otherwise. Chord-symbol pseudo tracks are
-// muted, so this is the mix a render uses when the caller overrides nothing.
-// `tracks` must be the list score_audio_track_info() gave for the same excerpt,
-// and `defaults` the values score_audio_mix_defaults() read from the document's
-// source.
 ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Span<const ScoreAudioTrackInfo> tracks,
                                              int excerpt_id = -1, loia::StrView excerpt_name = {});
 
