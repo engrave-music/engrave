@@ -170,8 +170,8 @@ TEST("LayoutDataSlabPool/ReleaseAllChunksDuringConstructionIsRejected") {
 TEST("LayoutDataStore/RepeatedDiscardRebuildPreservesMusicOverridesAndPublishedGeometry") {
     for (const char *fixture : {"tests/data/inputs/golden/chordline_path.mscx", "tests/data/inputs/golden/layout_elements.mscx",
                                 "tests/data/inputs/golden/tab_grace_prebend.mscx",
-                                "src/engraving/tests/playback/playbackeventsrenderer_data/trill_line_on_tied_notes.mscx",
-                                "src/engraving/tests/playback/playbackmodel_data/spanners/spanners.mscx"}) {
+                                "engrave/tests/score/playback/playbackeventsrenderer_data/trill_line_on_tied_notes.mscx",
+                                "engrave/tests/score/playback/playbackmodel_data/spanners/spanners.mscx"}) {
         INFO("{}", fixture);
         auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), fixture));
         REQUIRE(opened);

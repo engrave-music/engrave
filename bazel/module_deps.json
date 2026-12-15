@@ -1,5 +1,13 @@
 {
   "$comment": "Inputs of tools/gen_module_deps.py: providers of modules from other repositories, how #if conditions around imports are decided, and public deps of source-less facades that have no import line to derive them from.",
+  "packages": [
+    "",
+    "engrave/base",
+    "engrave/audio",
+    "engrave/score",
+    "engrave/render",
+    "engrave/io"
+  ],
   "externals": {
     "loia": "@loia",
     "loia.alloc": "@loia//:alloc",

@@ -40,7 +40,7 @@ The library serves as the core engraving and playback engine for the [`engrave-m
 
 `engrave` is an independent headless engraving and playback engine originally forked from MuseScore core (derived from MuseScore 5.0 development).
 
-- **Historical Origin**: Forked from upstream MuseScore commit `32f0a26e5b`, with the MuseScore framework (commit `da3885cb`) absorbed into `muse/`. `engrave` now evolves independently with no upstream code-compatibility or cherry-pickability constraint, while preserving MuseScore 4.6–5.0 `.mscz`/`.mscx` file interoperability.
+- **Historical Origin**: Forked from upstream MuseScore commit `32f0a26e5b`, with the MuseScore framework (commit `da3885cb`) absorbed into `engrave/base/` and `engrave/audio/`. `engrave` now evolves independently with no upstream code-compatibility or cherry-pickability constraint, while preserving MuseScore 4.6–5.0 `.mscz`/`.mscx` file interoperability.
 - The library omits the desktop interface, interactive widgets, and cloud services.
 - **Attribution & Disclaimer**: `engrave` acknowledges original copyright and contributions from MuseScore Limited and the MuseScore community. It is an independent library project and is not affiliated with, endorsed by, or maintained by MuseScore or Muse Group.
 
@@ -93,7 +93,7 @@ All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, Fluid
 
 ### Runtime & Link Model
 
-Non-sanitizer profiles (`release`, `dist`, `debug`, `releasedbg`) link with `-nostdlib++ --unwindlib=none` and `engrave/src/runtime/cxxabi_shim.cpp` (`//:cxxabi_shim`, propagated transitively by `//:engrave_api`), resulting in zero `libc++`, `libc++abi`, or `libunwind` runtime dependencies:
+Non-sanitizer profiles (`release`, `dist`, `debug`, `releasedbg`) link with `-nostdlib++ --unwindlib=none` and `engrave/base/runtime/cxxabi_shim.cpp` (`//:cxxabi_shim`, propagated transitively by `//:engrave_api`), resulting in zero `libc++`, `libc++abi`, or `libunwind` runtime dependencies:
 
 - **Allocation & OOM**: `cxxabi_shim` provides weak replaceable global `operator new`/`delete` overloads backed by `malloc`/`free` and `_aligned_malloc`/`posix_memalign`. Under `-fno-exceptions`, the default `operator new` traps on OOM and nothrow overloads delegate to the base overloads to preserve 1:1 allocator pairing for partial replacements (embedders needing custom nothrow OOM recovery replace the nothrow overloads as well).
 - **Thread-local exit ordering (Linux)**: PIE builds resolve glibc 2.18+ `__cxa_thread_atexit_impl` at load time, preserving TLS-before-static shutdown order. The `pthread_key_create` + `__cxa_atexit` fallback applies only to glibc 2.17 / non-PIE static executables (where main-thread TLS destructors interleave with `__cxa_atexit` statics and DSO unload is unsupported). Windows uses MinGW's `libmingw32.a(tls_atexit.o)`.

@@ -82,15 +82,15 @@ class StripTest(unittest.TestCase):
 
 class OwnedSourceTest(unittest.TestCase):
     def test_owned_scope(self) -> None:
-        self.assertTrue(rules.is_owned_source("src/engraving/dom/line.cpp"))
-        self.assertTrue(rules.is_owned_source("muse/framework/global/modules/io.cppm"))
+        self.assertTrue(rules.is_owned_source("engrave/score/dom/line.cpp"))
+        self.assertTrue(rules.is_owned_source("engrave/base/global/modules/io.cppm"))
         self.assertTrue(rules.is_owned_source("engrave/src/api/audio.cpp"))
-        self.assertFalse(rules.is_owned_source("src/importexport/mnx/thirdparty/music_theory/x.hpp"))
+        self.assertFalse(rules.is_owned_source("engrave/io/mnx/thirdparty/music_theory/x.hpp"))
         self.assertFalse(rules.is_owned_source("engrave/tests/api_test.cpp"))
-        self.assertFalse(rules.is_owned_source("src/engraving/tests/x_test.cpp"))
-        self.assertFalse(rules.is_owned_source("src/engraving/test/x.cpp"))
+        self.assertFalse(rules.is_owned_source("engrave/tests/score/x_test.cpp"))
+        self.assertFalse(rules.is_owned_source("engrave/score/test/x.cpp"))
         self.assertFalse(rules.is_owned_source("tools/x.cpp"))
-        self.assertFalse(rules.is_owned_source("src/engraving/dom/notes.txt"))
+        self.assertFalse(rules.is_owned_source("engrave/score/dom/notes.txt"))
 
 
 class CppRulesTest(unittest.TestCase):
@@ -98,7 +98,7 @@ class CppRulesTest(unittest.TestCase):
         with EngineTree() as tree:
             write(
                 tree.root,
-                "src/engraving/modules/good.cppm",
+                "engrave/score/modules/good.cppm",
                 "module;\n#include <loia/macros/try.h>\nexport module engrave.engraving.good;\nimport loia;\n"
                 "enum class Mode : unsigned char { A, B };\n"
                 "template <class T, typename U>\nstruct Boxed { T t; U u; };\n"
@@ -108,7 +108,7 @@ class CppRulesTest(unittest.TestCase):
                 'inline const char *note = "namespace { class X; std::string s; }";\n',
             )
             write(
-                tree.root, "src/engraving/dom/good.cpp", "module engrave.engraving.good;\nnamespace { int helper; }\n"
+                tree.root, "engrave/score/dom/good.cpp", "module engrave.engraving.good;\nnamespace { int helper; }\n"
             )
             self.assertEqual(tree.audit(), [])
 
@@ -143,22 +143,22 @@ class CppRulesTest(unittest.TestCase):
         }
         for filename, content in cases.items():
             with self.subTest(filename=filename), EngineTree() as tree:
-                write(tree.root, f"src/engraving/dom/{filename}", content)
+                write(tree.root, f"engrave/score/dom/{filename}", content)
                 errors = tree.audit()
                 self.assertEqual(len(errors), 1, errors)
-                self.assertTrue(errors[0].startswith(f"src/engraving/dom/{filename}:"), errors)
+                self.assertTrue(errors[0].startswith(f"engrave/score/dom/{filename}:"), errors)
 
     def test_rules_skip_thirdparty_and_tests(self) -> None:
         bad = "class Widget { virtual void f(); };\nstd::vector<int> v;\nvoid g(int x) { (void)x; }\n"
         with EngineTree() as tree:
-            write(tree.root, "src/importexport/mnx/thirdparty/lib/lib.hpp", bad)
+            write(tree.root, "engrave/io/mnx/thirdparty/lib/lib.hpp", bad)
             write(tree.root, "engrave/tests/api_test.cpp", bad)
-            write(tree.root, "src/engraving/tests/x_test.cpp", bad)
+            write(tree.root, "engrave/tests/score/x_test.cpp", bad)
             self.assertEqual(tree.audit(), [])
 
     def test_anonymous_namespace_allowed_in_implementation_units(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "muse/framework/global/impl.cpp", "namespace {\nint local;\n}\n")
+            write(tree.root, "engrave/base/global/impl.cpp", "namespace {\nint local;\n}\n")
             self.assertEqual(tree.audit(), [])
 
     def test_virtual_ratchet(self) -> None:
@@ -188,7 +188,7 @@ class AntiRegressionRulesTest(unittest.TestCase):
         with EngineTree() as tree:
             write(
                 tree.root,
-                "src/importexport/mnx/internal/import/mnximporter.cpp",
+                "engrave/io/mnx/internal/import/mnximporter.cpp",
                 "module engrave.iex.mnx;\n"
                 "void f(const Index &i) { auto m = i.measure_ids.at(id); }\n"
                 'void g() { loia::panic("unmapped"); }\n'
@@ -196,20 +196,20 @@ class AntiRegressionRulesTest(unittest.TestCase):
             )
             write(
                 tree.root,
-                "src/importexport/mnx/model/mnx_model.cppm",
+                "engrave/io/mnx/model/mnx_model.cppm",
                 "export module engrave.mnx.model;\ninline int f(const Map &m) { return m.at(1); }\n",
             )
             errors = tree.audit()
             self.assertEqual(
                 errors,
                 [
-                    "src/importexport/mnx/internal/import/mnximporter.cpp:2: unchecked '.at()' on untrusted MNX input "
+                    "engrave/io/mnx/internal/import/mnximporter.cpp:2: unchecked '.at()' on untrusted MNX input "
                     "(use a checked find_* lookup)",
-                    "src/importexport/mnx/internal/import/mnximporter.cpp:4: unchecked '.at()' on untrusted MNX input "
+                    "engrave/io/mnx/internal/import/mnximporter.cpp:4: unchecked '.at()' on untrusted MNX input "
                     "(use a checked find_* lookup)",
-                    "src/importexport/mnx/internal/import/mnximporter.cpp:3: 'loia::panic' in MNX import "
+                    "engrave/io/mnx/internal/import/mnximporter.cpp:3: 'loia::panic' in MNX import "
                     "(report the failure from import_mnx instead)",
-                    "src/importexport/mnx/model/mnx_model.cppm:2: unchecked '.at()' on untrusted MNX input "
+                    "engrave/io/mnx/model/mnx_model.cppm:2: unchecked '.at()' on untrusted MNX input "
                     "(use a checked find_* lookup)",
                 ],
             )
@@ -218,32 +218,32 @@ class AntiRegressionRulesTest(unittest.TestCase):
         with EngineTree() as tree:
             write(
                 tree.root,
-                "src/importexport/mnx/internal/import/ok.cpp",
+                "engrave/io/mnx/internal/import/ok.cpp",
                 "// never call index.at(x) or loia::panic(...) here\n"
                 'const char *m = "map.at(key) loia::panic(";\n'
                 "auto *e = index.find_event(id); auto f = attach(x); auto g = format(y);\n",
             )
             write(
                 tree.root,
-                "src/importexport/mnx/internal/export/exporter.cpp",
+                "engrave/io/mnx/internal/export/exporter.cpp",
                 'void f() { loia::panic("x"); m.at(1); }\n',
             )
-            write(tree.root, "src/engraving/dom/map.cpp", "int f(const Map &m) { return m.at(1); }\n")
+            write(tree.root, "engrave/score/dom/map.cpp", "int f(const Map &m) { return m.at(1); }\n")
             self.assertEqual(tree.audit(), [])
 
     def test_production_code_must_not_import_test_modules(self) -> None:
         with EngineTree() as tree:
             write(tree.root, "engrave/src/api/a.cpp", "module engrave.internal;\nimport engrave.testing;\n")
-            write(tree.root, "src/engraving/dom/b.cpp", "module x;\n  export import engrave.test_json;\n")
+            write(tree.root, "engrave/score/dom/b.cpp", "module x;\n  export import engrave.test_json;\n")
             write(tree.root, "engrave/tests/c.cpp", "import engrave.testing;\nimport engrave.test_core;\n")
             write(
-                tree.root, "src/engraving/dom/d.cpp", "// import engrave.testing;\nimport engrave.testingfoo_ok_not;\n"
+                tree.root, "engrave/score/dom/d.cpp", "// import engrave.testing;\nimport engrave.testingfoo_ok_not;\n"
             )
             self.assertEqual(
                 tree.audit(),
                 [
+                    "engrave/score/dom/b.cpp:2: production code must not import test-only module 'engrave.test_json'",
                     "engrave/src/api/a.cpp:2: production code must not import test-only module 'engrave.testing'",
-                    "src/engraving/dom/b.cpp:2: production code must not import test-only module 'engrave.test_json'",
                 ],
             )
 
@@ -350,29 +350,29 @@ class MarkdownTest(unittest.TestCase):
 
     def test_doc_source_paths(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "src/engraving/dom/line.cpp", "")
+            write(tree.root, "engrave/score/dom/line.cpp", "")
             write(tree.root, "tools/gen.py", "")
             doc = write(
                 tree.root,
                 "docs/guide.md",
-                "See `src/engraving/dom/line.cpp`, `../tools/gen.py`, `engrave.engraving.dom`, `loia/macros/try.h`\n"
+                "See `engrave/score/dom/line.cpp`, `../tools/gen.py`, `engrave.engraving.dom`, `loia/macros/try.h`\n"
                 "and `tools/*.py`, `a/b c.cpp`, `README.md`.\n"
-                "```\n`src/fenced/missing.cpp`\n```\n",
+                "```\n`engrave/fenced/missing.cpp`\n```\n",
             )
             errors = rules.audit_doc_source_paths(tree.root, [doc])
             self.assertEqual(errors, ["docs/guide.md:1: documented path 'loia/macros/try.h' does not exist"])
 
-            write(tree.root, "docs/guide.md", "Moved: `src/engraving/dom/gone.cppm` and `bazel/deps.bzl`.\n")
+            write(tree.root, "docs/guide.md", "Moved: `engrave/score/dom/gone.cppm` and `bazel/deps.bzl`.\n")
             self.assertEqual(len(rules.audit_doc_source_paths(tree.root, [doc])), 2)
 
     def test_doc_source_paths_default_and_opt_in(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "docs/style.md", "`src/engraving/dom/gone.cpp`\n")
-            write(tree.root, "tests/data/README.md", "`src/engraving/dom/other.cpp`\n")
+            write(tree.root, "docs/style.md", "`engrave/score/dom/gone.cpp`\n")
+            write(tree.root, "tests/data/README.md", "`engrave/score/dom/other.cpp`\n")
             # Top-level markdown and docs/*.md are checked by default; nested READMEs remain opt-in.
             self.assertEqual(
                 tree.audit(),
-                ["docs/style.md:1: documented path 'src/engraving/dom/gone.cpp' does not exist"],
+                ["docs/style.md:1: documented path 'engrave/score/dom/gone.cpp' does not exist"],
             )
             self.assertEqual(len(tree.audit(doc_paths=True)), 2)
 
@@ -381,7 +381,7 @@ class MainTest(unittest.TestCase):
     def test_exit_codes(self) -> None:
         with EngineTree() as tree:
             self.assertEqual(rules.main(["--engine-root", str(tree.root)]), 0)
-            write(tree.root, "src/engraving/dom/bad.cpp", "class Bad {};\n")
+            write(tree.root, "engrave/score/dom/bad.cpp", "class Bad {};\n")
             self.assertEqual(rules.main(["--engine-root", str(tree.root)]), 1)
 
 

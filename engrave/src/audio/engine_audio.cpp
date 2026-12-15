@@ -629,7 +629,7 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
         // Desktop adds the two Fluid default sends only for non-metronome
         // tracks (playbackcontroller.cpp:1220-1227; defaultAuxSendValue is
         // 0.30 for both, playbackconfiguration.cpp:272-289). Mixer index 0
-        // feeds the first aux track (muse/framework/audio/engine/internal/
+        // feeds the first aux track (engrave/audio/engine/internal/
         // mixer.cpp:283-309), which is the reverb added below. With the
         // reverb off the first send stays at zero, so the master is the dry
         // mix; the aux tracks are still added, so the graph keeps its shape.

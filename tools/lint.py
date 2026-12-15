@@ -570,7 +570,7 @@ def lint_engine(args: argparse.Namespace, repo_root: Path) -> int:
         "-p",
         str(package),
         "--config-file=" + str(engine_root / ".clang-tidy"),
-        "--header-filter=^" + root_pattern + r"[\\/](engrave|src|muse)[\\/]",
+        "--header-filter=^" + root_pattern + r"[\\/]engrave[\\/]",
         "--warnings-as-errors=readability-identifier-naming",
     ]
 

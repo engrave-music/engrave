@@ -61,7 +61,7 @@ loia::String read_file(loia::StrView path) {
 }
 
 const loia::String &gp_data() {
-    static const loia::String dir = engrave::fs::join(engrave::test::source_root(), "src/importexport/guitarpro/tests/data");
+    static const loia::String dir = engrave::fs::join(engrave::test::source_root(), "engrave/tests/io/guitarpro/data");
     return dir;
 }
 

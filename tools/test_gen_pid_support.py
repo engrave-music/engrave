@@ -72,7 +72,7 @@ static constexpr auto element_types = std::to_array<ElementItem>({
 
     def test_parse_classes_ignores_nested_and_enum_collisions(self):
         sources = {
-            "src/engraving/modules/dom_leaf_c.cppm": gen.strip_code(
+            "engrave/score/modules/dom_leaf_c.cppm": gen.strip_code(
                 """
                 export module engrave.engraving.dom:leaf_c;
                 export namespace mu::engraving {
@@ -83,7 +83,7 @@ static constexpr auto element_types = std::to_array<ElementItem>({
                 }
                 """
             ),
-            "src/engraving/modules/dom_leaf_d.cppm": gen.strip_code(
+            "engrave/score/modules/dom_leaf_d.cppm": gen.strip_code(
                 """
                 export module engrave.engraving.dom:leaf_d;
                 export namespace mu::engraving {
@@ -94,7 +94,7 @@ static constexpr auto element_types = std::to_array<ElementItem>({
                 }
                 """
             ),
-            "src/engraving/dom/checkpoint.cpp": gen.strip_code(
+            "engrave/score/dom/checkpoint.cpp": gen.strip_code(
                 """
                 struct CheckpointAccess::Impl { int y; };
                 """

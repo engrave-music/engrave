@@ -187,7 +187,7 @@ TEST("Read/VoltaAndJumpReplayPublishesRepeatState") {
          {ReplayCase{"Volta", Pid::VOLTA_ENDING, PropertyValue::from_value(loia::Vec<int>::of(2)),
                      "tests/data/inputs/golden/repeat_with_2_voltas.mscx"},
           ReplayCase{"Jump", Pid::JUMP_TO, PropertyValue(loia::String("invalid-target")),
-                     "src/engraving/tests/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
+                     "engrave/tests/score/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
         auto document = open_path(engrave::fs::join(engrave::test::source_root(), fixture));
         REQUIRE(document, "{}", type);
         auto &master = master_of(**document);

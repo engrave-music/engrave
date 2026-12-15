@@ -64,8 +64,8 @@ jobs:
       - name: MNX model is generated from the schema
         run: >
           python tools/mnx_codegen.py --check
-          src/importexport/mnx/model/mnx-schema.json
-          src/importexport/mnx/model/mnx_model_schema.cppm
+          engrave/io/mnx/model/mnx-schema.json
+          engrave/io/mnx/model/mnx_model_schema.cppm
 
   build-test:
     name: build-test (${{ matrix.name }})
@@ -247,14 +247,14 @@ jobs:
           python tests/integration/test_upstream_gtest.py `
             --bin-dir "$env:BUILD_DIR" `
             --assets "$env:RUNNER_TEMP/assets" `
-            --engraving-data src/engraving/tests `
+            --engraving-data engrave/tests/score `
             --output "$env:RUNNER_TEMP/gtest"
 
       - name: Validate exported MNX against the schema
         run: >
           python tests/engrave_testing/check_mnx_schema.py
           "$env:RUNNER_TEMP/mnx-export"
-          src/importexport/mnx/model/mnx-schema.json
+          engrave/io/mnx/model/mnx-schema.json
 
       - name: Compare SoundFont-free goldens
         run: >
@@ -388,9 +388,9 @@ jobs:
           done
           for pid in "${pids[@]}"; do wait "$pid"; done
           python tests/engrave_testing/check_mnx_schema.py "$RUNNER_TEMP/mnx-export" \
-            src/importexport/mnx/model/mnx-schema.json
+            engrave/io/mnx/model/mnx-schema.json
           python tests/integration/test_upstream_gtest.py --bin-dir "$build" --assets "$assets" \
-            --engraving-data src/engraving/tests --output "$RUNNER_TEMP/gtest"
+            --engraving-data engrave/tests/score --output "$RUNNER_TEMP/gtest"
 
       - name: Compare ASan/UBSan SoundFont-free goldens
         run: |

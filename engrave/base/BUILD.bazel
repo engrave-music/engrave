@@ -1,0 +1,133 @@
+load("@loia//bazel:cc_modules.bzl", "cc_module_library")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load(
+    "//bazel:defs.bzl",
+    "ENGINE_COPTS",
+    "ENGINE_LINKOPTS",
+    "ENGINE_PLATFORM_DEFINES",
+    "PURE_IFACE_COPTS",
+)
+load(":module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
+
+package(default_visibility = ["//engrave:__subpackages__", "//:__pkg__"])
+
+cc_library(
+    name = "cxxabi_shim",
+    srcs = ["runtime/cxxabi_shim.cpp"],
+    copts = ENGINE_COPTS + ["-nostdinc++"] + select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-pthread"],
+    }),
+    linkopts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-pthread"],
+    }),
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "engine_defines",
+    defines = ENGINE_PLATFORM_DEFINES,
+)
+
+cc_module_library(
+    name = "muse_global_iface",
+    hdrs = ["macros/global.h"],
+    copts = ENGINE_COPTS,
+    interface = "global/modules/global.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.global",
+    partitions = {
+        "global/modules/base.cppm": "muse.global:base",
+        "global/modules/io.cppm": "muse.global:io",
+        "global/modules/serialization.cppm": "muse.global:serialization",
+    },
+    two_phase = True,
+    deps = MODULE_DEPS.get("muse_global_iface", []) + [
+        ":cxxabi_shim",
+        ":engine_defines",
+    ],
+)
+
+cc_module_library(
+    name = "muse_global_impl",
+    srcs = glob([
+        "global/*.cpp",
+        "global/io/*.cpp",
+        "global/serialization/**/*.cpp",
+        "global/types/*.cpp",
+        "global/internal/logger/*.cpp",
+    ]),
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_global_impl", []) + ["@zlib"],
+    linkopts = ENGINE_LINKOPTS,
+    src_imports = SRC_IMPORTS.get("muse_global_impl", {}),
+)
+
+cc_module_library(
+    name = "muse_mpe_iface",
+    copts = ENGINE_COPTS,
+    interface = "mpe/muse.mpe.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.mpe",
+    two_phase = True,
+    deps = MODULE_DEPS.get("muse_mpe_iface", []),
+)
+
+cc_module_library(
+    name = "muse_mpe_impl",
+    srcs = glob(["mpe/internal/*.cpp"]),
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_mpe_impl", []),
+    src_imports = SRC_IMPORTS.get("muse_mpe_impl", {}),
+)
+
+cc_module_library(
+    name = "muse_draw_iface",
+    copts = ENGINE_COPTS,
+    interface = "draw/modules/draw.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.draw",
+    partitions = {
+        "draw/modules/types.cppm": "muse.draw:types",
+        "draw/modules/fonts.cppm": "muse.draw:fonts",
+    },
+    two_phase = True,
+    deps = MODULE_DEPS.get("muse_draw_iface", []),
+)
+
+cc_module_library(
+    name = "muse_draw_hb_alloc",
+    srcs = ["draw/internal/hb_loia_alloc.cc"],
+    alwayslink = True,
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_draw_hb_alloc", []),
+    src_imports = SRC_IMPORTS.get("muse_draw_hb_alloc", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "muse_draw_harfbuzz",
+    copts = ENGINE_COPTS,
+    implementation_deps = [":muse_draw_hb_alloc"],
+    interface = "draw/modules/harfbuzz.cppm",
+    module_name = "muse.draw.harfbuzz",
+    two_phase = False,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_draw_harfbuzz", []) + ["@harfbuzz"],
+)
+
+cc_module_library(
+    name = "muse_draw_impl",
+    srcs = glob([
+        "draw/**/*.cpp",
+    ]) + [
+        "draw/internal/fontfaceutils.inc",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_draw_impl", []) + [
+        "@cairo",
+        "@freetype",
+    ],
+    src_imports = SRC_IMPORTS.get("muse_draw_impl", {}),
+)

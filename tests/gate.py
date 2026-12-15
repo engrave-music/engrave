@@ -502,10 +502,10 @@ def _strip_cpp_comments_for_directives(text: str) -> str:
 
 
 def audit_production_includes(engine_source: Path) -> list[str]:
-    """Audit production C/C++ files under engrave/, muse/, and src/."""
+    """Audit production C/C++ files under engrave/."""
     root = engine_source.resolve()
     files: list[Path] = []
-    for top in ("engrave", "muse", "src"):
+    for top in ("engrave",):
         base = root / top
         if not base.is_dir():
             continue
@@ -767,7 +767,7 @@ def main():
         REPO_ROOT / "tests/data/inputs/evening.musicxml"
     ]
     sources += [
-        a.engine_source / "src/importexport/mnx/tests/data" / name
+        a.engine_source / "engrave/tests/io/mnx/data" / name
         for name in (
             "engine/two-notes.mnx",
             "project_examples/tupletSimple.mnx",
@@ -943,7 +943,7 @@ def main():
                 "--assets",
                 a.assets,
                 "--engraving-data",
-                a.engine_source / "src/engraving/tests",
+                a.engine_source / "engrave/tests/score",
                 "--output",
                 a.output / "gtest",
                 # Keep one internal worker so playback occupies a single slot in the shared pool.
@@ -1070,7 +1070,7 @@ def main():
             sys.executable,
             REPO_ROOT / "tests/engrave_testing/check_mnx_schema.py",
             a.output / "mnx-export",
-            a.engine_source / "src/importexport/mnx/model/mnx-schema.json",
+            a.engine_source / "engrave/io/mnx/model/mnx-schema.json",
         ],
     )
     return _compare_goldens(

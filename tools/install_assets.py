@@ -19,30 +19,51 @@ def relative(name):
     return p
 
 
-def read_blobs(sources):
-    if not sources:
-        return {}
+def _cat_blobs(refs):
     proc = subprocess.Popen(
         ["git", "-C", str(ROOT), "cat-file", "--batch"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
     )
-    query = "".join(f"HEAD:{src}\n" for src in sources).encode("utf-8")
+    query = "".join(f"{ref}\n" for ref in refs).encode("utf-8")
     out, _ = proc.communicate(query)
     if proc.returncode != 0:
         raise RuntimeError(f"git cat-file --batch failed with exit code {proc.returncode}")
     blobs = {}
     pos = 0
-    for src in sources:
+    for ref in refs:
         nl = out.index(b"\n", pos)
         header = out[pos:nl].decode("utf-8")
         pos = nl + 1
         parts = header.split()
-        if len(parts) != 3 or parts[1] != "blob":
-            raise ValueError(f"Missing committed asset blob: {src}")
-        size = int(parts[2])
-        blobs[src] = out[pos : pos + size]
-        pos += size + 1  # trailing LF emitted by git cat-file --batch
+        if len(parts) == 3 and parts[1] == "blob":
+            size = int(parts[2])
+            blobs[ref] = out[pos : pos + size]
+            pos += size + 1  # trailing LF emitted by git cat-file --batch
+    return blobs
+
+
+def read_blobs(sources):
+    if not sources:
+        return {}
+    head_blobs = _cat_blobs([f"HEAD:{src}" for src in sources])
+    blobs = {}
+    missing = []
+    for src in sources:
+        data = head_blobs.get(f"HEAD:{src}")
+        if data is not None:
+            blobs[src] = data
+        else:
+            missing.append(src)
+    if missing:
+        # Allow staged renames/additions (e.g. `git mv` before commit) via index blobs,
+        # preserving exact Git blob bytes without working-tree CRLF conversion.
+        index_blobs = _cat_blobs([f":0:{src}" for src in missing])
+        for src in missing:
+            data = index_blobs.get(f":0:{src}")
+            if data is None:
+                raise ValueError(f"Missing committed asset blob: {src}")
+            blobs[src] = data
     return blobs
 
 

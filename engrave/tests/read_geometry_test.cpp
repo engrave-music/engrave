@@ -12,7 +12,7 @@ TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
     using namespace mu::engraving;
     const auto fixture =
         engrave::fs::join(engrave::test::source_root(),
-                          "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
+                          "engrave/tests/score/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
     const auto find_tremolo = [](Score &score) {
         TremoloTwoChord *result = nullptr;
         score.scan_elements([&](EngravingItem *item) {

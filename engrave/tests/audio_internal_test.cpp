@@ -1878,7 +1878,7 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
 
 TEST("AudioInternal/ScopedInstrumentChangeAtMeasureRepeatUsesSourceInstrument") {
     const auto path = engrave::fs::join(engrave::test::source_root(),
-                                        "src/engraving/tests/playback/playbackmodel_data/single_measure_repeat/single_measure_repeat.mscx");
+                                        "engrave/tests/score/playback/playbackmodel_data/single_measure_repeat/single_measure_repeat.mscx");
     auto opened = music::test::g_engine->open(path);
     REQUIRE(opened, "{}", opened.error().message.c_str());
     auto &document = **opened;

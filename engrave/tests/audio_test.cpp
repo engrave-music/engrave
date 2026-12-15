@@ -590,7 +590,7 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
     CHECK(resolved.tracks[1].mute);
 
     // 4. Instrument changes expose one track per instrument sharing the part identity.
-    const auto changed_path = engrave::fs::join(engrave::test::source_root(), "src/engraving/tests/instrumentchange_data/change-ref.mscx");
+    const auto changed_path = engrave::fs::join(engrave::test::source_root(), "engrave/tests/score/instrumentchange_data/change-ref.mscx");
     auto changed = music::test::g_engine->open(changed_path);
     REQUIRE(changed, "{}", changed.error().message.c_str());
     const auto tracks = music::score_audio_track_info(engrave::DocAccess::master_score(**changed));

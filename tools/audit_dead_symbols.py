@@ -6,7 +6,7 @@ not run it. One pass reads every C++ file under the scanned roots, blanks commen
 literals (the same scanner tools/check_repo_rules.py uses), and records
 
   * each out-of-line method definition `Class::name(...) {` that starts a line in an owned
-    engine source (engrave/, muse/, src/ minus thirdparty/ and test(s)/ directories),
+    engine source (engrave/ minus thirdparty/ and test(s)/ directories),
   * every identifier token, counted per root kind: engine, tests (engine test directories), and
     extra (each --extra-root, such as the engrave-mcp host).
 
@@ -20,7 +20,7 @@ definitions in test directories.
     python tools/audit_dead_symbols.py                         dead candidates in the engine
     python tools/audit_dead_symbols.py --extra-root ../..      also count references in the host
     python tools/audit_dead_symbols.py --max-refs 1 --json     near-dead too, as JSON
-    python tools/audit_dead_symbols.py --path src/engraving/dom/segment.cpp
+    python tools/audit_dead_symbols.py --path engrave/score/dom/segment.cpp
 
 Standard library only.
 """

@@ -18,7 +18,7 @@ def engine_files(paths, engine_root=ENGINE_ROOT):
     for path in selections:
         if not path.exists():
             raise FileNotFoundError(path)
-    output = subprocess.check_output(["git", "-C", str(root), "ls-files", "-z", "--", "engrave/", "src/", "muse/"])
+    output = subprocess.check_output(["git", "-C", str(root), "ls-files", "-z", "--", "engrave/"])
     files = []
     for entry in output.split(b"\0"):
         if not entry:

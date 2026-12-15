@@ -3,7 +3,7 @@
 
 `describe` must say which properties an element type accepts, and the engine has no
 such registry: a type's support comes from the `case Pid::X:` labels of its class's
-`getProperty` and `setProperty` (src/engraving/dom/*.cpp), from its base classes, and
+`getProperty` and `setProperty` (engrave/score/dom/*.cpp), from its base classes, and
 from the `ElementStyle` lists a class installs into itself (styled properties reach
 the element through the style, not through a getter).
 
@@ -14,7 +14,7 @@ What the scan does, per type:
     `BracketItem`, `Parenthesis`); they are read from `Class::Class(...) :
     Base(ElementType::X, ...)`.
  2. properties: every `Class::getProperty` / `Class::setProperty` definition in
-    src/engraving, and every `ElementStyle` list it installs or reads.  A type
+    engrave/{score,render,io}, and every `ElementStyle` list it installs or reads.  A type
     inherits the properties of its class's base classes up to `EngravingObject`.
  3. settable: the Pid appears in a `setProperty` switch and is not in DENY, the
     hand-kept list of structural Pids that only structural operations may set.
@@ -160,10 +160,14 @@ def owner_at(spans, offset):
 def read_sources(root):
     """{relative path: stripped text} for every engine source, in sorted order."""
     sources = {}
-    for path in sorted((root / "src" / "engraving").rglob("*")):
-        if path.suffix in (".h", ".cpp", ".cppm"):
-            text = path.read_text(encoding="utf-8", errors="replace")
-            sources[path.relative_to(root).as_posix()] = strip_code(text)
+    for sub in ("score", "render", "io"):
+        base = root / "engrave" / sub
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.suffix in (".h", ".cpp", ".cppm"):
+                text = path.read_text(encoding="utf-8", errors="replace")
+                sources[path.relative_to(root).as_posix()] = strip_code(text)
     return sources
 
 
@@ -316,7 +320,7 @@ def parse_type_names_text(text):
 
 def parse_type_names(root):
     """ElementType member -> xml name, from TConv's element type table."""
-    text = (root / "src" / "engraving" / "types" / "typesconv.cpp").read_text(encoding="utf-8")
+    text = (root / "engrave" / "score" / "types" / "typesconv.cpp").read_text(encoding="utf-8")
     return parse_type_names_text(text)
 
 
@@ -327,7 +331,7 @@ def parse_pid_names(root):
     "subtype") and gives some none at all, so a name is only an identifier while it
     is unique: the first Pid with a name keeps it, the rest keep their Pid name.
     """
-    text = (root / "src" / "engraving" / "dom" / "property.cpp").read_text(encoding="utf-8")
+    text = (root / "engrave" / "score" / "dom" / "property.cpp").read_text(encoding="utf-8")
     rows = re.findall(
         r'\{\s*Pid::(\w+)\s*,\s*PType::\w+\s*,\s*PropertyGroup::\w+\s*,\s*(?:true|false)\s*,\s*"([^"]*)"', text
     )

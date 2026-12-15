@@ -100,7 +100,7 @@ def corpus(generated: Path):
                 composition_musicxml(json.loads(source.read_text(encoding="utf-8"))), encoding="utf-8", newline="\n"
             )
         cases.append(("audio/" + source.name, score_path, []))
-    playback = sorted((REPO_ROOT / "src/engraving/tests/playback").rglob("*.mscx"))
+    playback = sorted((REPO_ROOT / "engrave/tests/score/playback").rglob("*.mscx"))
     cases += [("playback/" + p.parent.name + "/" + p.stem, p, []) for p in playback]
     # Generated MusicXML plus hand-written native fixtures (cold_preset.mscx: sound-flag presets).
     focused = sorted(FOCUSED.glob("*.musicxml")) + sorted(FOCUSED.glob("*.mscx"))

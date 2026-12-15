@@ -4,7 +4,7 @@
 
 #include <loia/macros/test.h>
 
-#include "muse/macros/global.h"
+#include "engrave/base/macros/global.h"
 #if defined(_WIN32)
 #include <io.h>
 #else

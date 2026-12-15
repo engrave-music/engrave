@@ -90,8 +90,8 @@ loia::String find_engraving_data_dir(loia::StrView hint) {
     // 3. Upward from the executable: a binary staged inside an engine or host checkout (build/<dir>/).
     //    No checkout path is compiled in, so binaries stay relocatable and cacheable across worktrees.
     constexpr loia::Array<loia::StrView, 2> checkout_data_dirs = {
-        loia::StrView("src/engraving/tests"),
-        loia::StrView("vendor/engrave/src/engraving/tests"),
+        loia::StrView("engrave/tests/score"),
+        loia::StrView("vendor/engrave/engrave/tests/score"),
     };
     if (auto exe = loia::env::exe_path()) {
         loia::String dir = engrave::fs::lexically_normal(engrave::fs::parent(*exe));
@@ -112,11 +112,11 @@ loia::String find_engraving_data_dir(loia::StrView hint) {
 
     // 4. Relative paths from current working directory
     constexpr loia::Array<loia::StrView, 5> data_candidates = {
-        loia::StrView("src/engraving/tests"),
-        loia::StrView("../src/engraving/tests"),
-        loia::StrView("vendor/engrave/src/engraving/tests"),
-        loia::StrView("../vendor/engrave/src/engraving/tests"),
-        loia::StrView("../../vendor/engrave/src/engraving/tests"),
+        loia::StrView("engrave/tests/score"),
+        loia::StrView("../engrave/tests/score"),
+        loia::StrView("vendor/engrave/engrave/tests/score"),
+        loia::StrView("../vendor/engrave/engrave/tests/score"),
+        loia::StrView("../../vendor/engrave/engrave/tests/score"),
     };
     for (const loia::StrView candidate : data_candidates) {
         if (is_valid_engraving_data_dir(candidate)) {
@@ -182,7 +182,7 @@ loia::Expected<void, loia::String> setup_test_environment([[maybe_unused]] const
                                              "Pass --assets=<path> or set MUSIC_MCP_RESOURCES."));
     }
     if (config.engraving_data_dir.empty()) {
-        return loia::Unexpected(loia::String("Engraving test environment requires data root (src/engraving/tests not found). "
+        return loia::Unexpected(loia::String("Engraving test environment requires data root (engrave/tests/score not found). "
                                              "Pass --engraving-data=<path> or set ENGRAVING_TESTS_DATA_ROOT."));
     }
 

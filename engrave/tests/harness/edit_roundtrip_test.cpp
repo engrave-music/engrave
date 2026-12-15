@@ -244,7 +244,7 @@ TEST("VoicePlacement/AutomaticPlacementReadsStyleAndRepeatedResetIsANoOp") {
 }
 
 TEST("VoicePlacement/CenteredDynamicPlacementBeforeAfterLayoutAndWithHiddenEmptyStaff") {
-    const loia::StrView kFixture = "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx";
+    const loia::StrView kFixture = "engrave/tests/io/mnx/data/project_examples/dynamicsKbdVoices_ref.mscx";
     const auto query_placement = [](engrave::Document &doc, const ElementId &dyn, loia::StrView expected, bool check_unstyled) {
         const auto after = doc.query(
             {.types = loia::Vec<loia::String>::of("Dynamic"), .props = loia::Vec<loia::String>::of("placement"), .layout_boxes = true});
@@ -375,7 +375,7 @@ TEST("MismatchedTie/PitchAndPropertyEditsWarnOnlyWhenMismatched") {
 }
 
 TEST("RestLayout/ZeroLineDistanceLaysOutWithoutUndefinedConversion") {
-    loia::String xml = read_rel_text("src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx");
+    loia::String xml = read_rel_text("engrave/tests/io/mnx/data/project_examples/dynamicsKbdVoices_ref.mscx");
     REQUIRE(!xml.empty());
     insert_after(xml, "<name>stdNormal</name>", "\n          <lineDistance>0</lineDistance>");
     auto doc = open_xml(xml);

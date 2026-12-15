@@ -15,7 +15,7 @@ def main():
             continue
         name = raw.decode("utf-8")
         path = Path(name)
-        if path.parts[0] not in {"engrave", "src", "muse"} or "thirdparty" in path.parts:
+        if path.parts[0] != "engrave" or "thirdparty" in path.parts:
             continue
         if path.suffix.lower() not in {
             ".c",

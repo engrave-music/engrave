@@ -1,0 +1,854 @@
+load("@loia//bazel:cc_modules.bzl", "cc_module_library")
+load(
+    "//bazel:defs.bzl",
+    "ENGINE_COPTS",
+    "PURE_IFACE_COPTS",
+)
+load(":module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
+
+package(default_visibility = ["//engrave:__subpackages__", "//:__pkg__"])
+
+# ---------------------------------------------------------------------------
+# Types modules
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engraving_types_symid",
+    srcs = ["types/symnames.cpp"],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_types_symid", []),
+    interface = "modules/types_symid.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.symid",
+    src_imports = SRC_IMPORTS.get("engraving_types_symid", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_symid", []),
+)
+
+cc_module_library(
+    name = "engraving_types_sid",
+    copts = ENGINE_COPTS,
+    interface = "modules/types_sid.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.sid",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_sid", []),
+)
+
+cc_module_library(
+    name = "engraving_types_core",
+    srcs = [
+        "engravingerrors.cpp",
+        "infrastructure/eid.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_types_core", []),
+    interface = "modules/types_core.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.core",
+    src_imports = SRC_IMPORTS.get("engraving_types_core", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_core", []),
+)
+
+cc_module_library(
+    name = "engraving_types_units",
+    srcs = ["types/fraction.cpp"],
+    copts = ENGINE_COPTS,
+    interface = "modules/types_units.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.units",
+    src_imports = SRC_IMPORTS.get("engraving_types_units", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_units", []),
+)
+
+cc_module_library(
+    name = "engraving_types_automation",
+    srcs = ["automation/automationdata.cpp"],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_types_automation", []),
+    interface = "modules/types_automation.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.automation",
+    src_imports = SRC_IMPORTS.get("engraving_types_automation", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_automation", []),
+)
+
+cc_module_library(
+    name = "engraving_types_property",
+    srcs = ["types/propertyvalue.cpp"],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_types_property", []),
+    interface = "modules/types_property.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.property",
+    src_imports = SRC_IMPORTS.get("engraving_types_property", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_property", []),
+)
+
+cc_module_library(
+    name = "engraving_types_iface",
+    hdrs = ["macros.h"],
+    copts = ENGINE_COPTS,
+    interface = "modules/types.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_types_iface", []),
+)
+
+cc_module_library(
+    name = "engraving_types_impl",
+    srcs = [
+        "dom/property.cpp",
+        "style/styledef.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_types_impl", []),
+    src_imports = SRC_IMPORTS.get("engraving_types_impl", {}),
+)
+
+# ---------------------------------------------------------------------------
+# DOM modules (pure DAG interfaces with parallel leaves)
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engraving_dom_fwd",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_fwd.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:fwd",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_fwd", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_id",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_id.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_id",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_id", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_geom",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_geom.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_geom",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_geom", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_pool",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_pool.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_pool",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_pool", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_style",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_style.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_style",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_style", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_rhythm",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_rhythm.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_rhythm",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_rhythm", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_harmony",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_harmony.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_harmony",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_harmony", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_staff",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_infra_staff.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_staff",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_infra_staff", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_object",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_object.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:object",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_object", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_item_bases",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_item_bases.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:item_bases",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_item_bases", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_measure",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_measure.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:measure",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_measure", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_chord_note",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_chord_note.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:chord_note",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_chord_note", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_beam",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_beam.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:beam",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_beam", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_lines",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_lines.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:lines",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_lines", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_text",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_text.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:text",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_text", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_page_layout",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_page_layout.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:page_layout",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_page_layout", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_staff",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_staff.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:staff",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_staff", []),
+)
+
+[
+    cc_module_library(
+        name = "engraving_dom_" + domain,
+        copts = ENGINE_COPTS,
+        interface = "modules/dom_%s.cppm" % domain,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.dom:" + domain,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = MODULE_DEPS.get("engraving_dom_" + domain, []),
+    )
+    for domain in [
+        "lyrics_harmony",
+        "slurs",
+    ]
+]
+
+cc_module_library(
+    name = "engraving_dom_notation",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_notation.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:notation",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_notation", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_parts",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_parts.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:parts",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_parts", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_score",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_score.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:score",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_score", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_factory",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom_factory.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:factory",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_dom_factory", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_iface",
+    copts = ENGINE_COPTS,
+    interface = "modules/dom.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_dom_iface", []),
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_infra",
+    srcs = [
+        "dom/interval.cpp",
+        "dom/mscore.cpp",
+        "dom/noteevent.cpp",
+        "dom/tempotimeline.cpp",
+        "infrastructure/mscwriter.cpp",
+        "infrastructure/rtti.cpp",
+        "internal/engravingfontsprovider.cpp",
+        "style/defaultstyle.cpp",
+        "style/pagestyle.cpp",
+        "style/textstyle.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_infra", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_infra", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_core",
+    srcs = [
+        "dom/chordbracket.cpp",
+        "dom/deadslapped.cpp",
+        "dom/durationtype.cpp",
+        "dom/elementtypetraits.cpp",
+        "dom/key.cpp",
+        "dom/keylist.cpp",
+        "dom/location.cpp",
+        "dom/parenthesis.cpp",
+        "dom/sig.cpp",
+        "dom/stafftypelist.cpp",
+        "infrastructure/smufl.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_core", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_core", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_lines",
+    srcs = [
+        "dom/harmonicmark.cpp",
+        "dom/letring.cpp",
+        "dom/noteline.cpp",
+        "dom/pickscrape.cpp",
+        "dom/rasgueado.cpp",
+        "dom/whammybar.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_lines", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_lines", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_text",
+    srcs = [
+        "dom/marker.cpp",
+        "dom/measurenumber.cpp",
+        "dom/measurenumberbase.cpp",
+        "dom/mmrestrange.cpp",
+        "dom/rehearsalmark.cpp",
+        "dom/stavesharinglabel.cpp",
+        "dom/systemtext.cpp",
+        "dom/tripletfeel.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_text", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_text", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_slurs_notat",
+    srcs = [
+        "dom/beambase.cpp",
+        "dom/bend.cpp",
+        "dom/elementmap.cpp",
+        "dom/laissezvib.cpp",
+        "dom/measurerepeat.cpp",
+        "dom/partialtie.cpp",
+        "dom/pitchspelling.cpp",
+        "dom/playtechannotation.cpp",
+        "dom/soundflag.cpp",
+        "dom/sticking.cpp",
+        "dom/tremolobar.cpp",
+        "infrastructure/shape.cpp",
+        "infrastructure/skyline.cpp",
+        "internal/engravingfont.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_slurs_notat", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_slurs_notat", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_staff_parts",
+    srcs = [
+        "dom/bsymbol.cpp",
+        "dom/cleflist.cpp",
+        "dom/fermata.cpp",
+        "dom/groups.cpp",
+        "dom/realizedharmony.cpp",
+        "dom/staffstate.cpp",
+        "dom/stafftypechange.cpp",
+        "dom/stringdata.cpp",
+        "dom/systemdivider.cpp",
+        "infrastructure/mscreader.cpp",
+        "internal/engravingconfiguration.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_staff_parts", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_staff_parts", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_domain",
+    srcs = [
+        "dom/articulation.cpp",
+        "dom/breath.cpp",
+        "dom/expression.cpp",
+        "dom/fingering.cpp",
+        "dom/geometrydispatch.cpp",
+        "dom/glissando.cpp",
+        "dom/hammeronpulloff.cpp",
+        "dom/harppedaldiagram.cpp",
+        "dom/palmmute.cpp",
+        "dom/textlinebase.cpp",
+        "dom/vibrato.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_domain", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_domain", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl_score",
+    srcs = [
+        "dom/arpeggio.cpp",
+        "dom/authoredoverride.cpp",
+        "dom/barline.cpp",
+        "dom/beam.cpp",
+        "dom/capo.cpp",
+        "dom/chordline.cpp",
+        "dom/chordtextlinebase.cpp",
+        "dom/connector.cpp",
+        "dom/dummyparent.cpp",
+        "dom/gradualtempochange.cpp",
+        "dom/harmonydisplay.cpp",
+        "dom/image.cpp",
+        "dom/imageStore.cpp",
+        "dom/instrument.cpp",
+        "dom/instrumentname.cpp",
+        "dom/jump.cpp",
+        "dom/layoutbreak.cpp",
+        "dom/midimapping.cpp",
+        "dom/mutationdispatch.cpp",
+        "dom/ottava.cpp",
+        "dom/page.cpp",
+        "dom/pedal.cpp",
+        "dom/propertydispatch.cpp",
+        "dom/rangelock.cpp",
+        "dom/repeatlist.cpp",
+        "dom/rootitem.cpp",
+        "dom/segmentlist.cpp",
+        "dom/spacer.cpp",
+        "dom/spanner.cpp",
+        "dom/spannermap.cpp",
+        "dom/stafftextbase.cpp",
+        "dom/symbol.cpp",
+        "dom/system.cpp",
+        "dom/tapping.cpp",
+        "dom/tempotext.cpp",
+        "dom/treedispatch.cpp",
+        "dom/utils.cpp",
+        "dom/valuetext.cpp",
+        "dom/volta.cpp",
+        "infrastructure/dompoolstore_leaves.cpp",
+        "infrastructure/eidregister.cpp",
+        "infrastructure/linkgrouppool.cpp",
+        "normalization/notes.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl_score", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl_score", {}),
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engraving_dom_impl",
+    srcs = [
+        "dom/accidental.cpp",
+        "dom/ambitus.cpp",
+        "dom/anchors.cpp",
+        "dom/bagpembell.cpp",
+        "dom/box.cpp",
+        "dom/bracketitem.cpp",
+        "dom/check.cpp",
+        "dom/chord.cpp",
+        "dom/chordlist.cpp",
+        "dom/chordrest.cpp",
+        "dom/clef.cpp",
+        "dom/clonedispatch.cpp",
+        "dom/destroydispatch.cpp",
+        "dom/drumset.cpp",
+        "dom/durationelement.cpp",
+        "dom/dynamic.cpp",
+        "dom/engravingitem.cpp",
+        "dom/engravingobject.cpp",
+        "dom/excerpt.cpp",
+        "dom/factory.cpp",
+        "dom/figuredbass.cpp",
+        "dom/fret.cpp",
+        "dom/guitarbend.cpp",
+        "dom/hairpin.cpp",
+        "dom/harmony.cpp",
+        "dom/instrchange.cpp",
+        "dom/instrtemplate.cpp",
+        "dom/keysig.cpp",
+        "dom/line.cpp",
+        "dom/lyrics.cpp",
+        "dom/lyricsline.cpp",
+        "dom/masterscore.cpp",
+        "dom/measure.cpp",
+        "dom/measurebase.cpp",
+        "dom/mmrest.cpp",
+        "dom/note.cpp",
+        "dom/ornament.cpp",
+        "dom/part.cpp",
+        "dom/playcounttext.cpp",
+        "dom/range.cpp",
+        "dom/rest.cpp",
+        "dom/score.cpp",
+        "dom/scoreorder.cpp",
+        "dom/segment.cpp",
+        "dom/sharedpart.cpp",
+        "dom/slur.cpp",
+        "dom/slurtie.cpp",
+        "dom/staff.cpp",
+        "dom/stafftext.cpp",
+        "dom/stafftype.cpp",
+        "dom/stringtunings.cpp",
+        "dom/swing.cpp",
+        "dom/synthesizerstate.cpp",
+        "dom/text.cpp",
+        "dom/textbase.cpp",
+        "dom/textline.cpp",
+        "dom/tie.cpp",
+        "dom/tiejumppointlist.cpp",
+        "dom/timesig.cpp",
+        "dom/tremolosinglechord.cpp",
+        "dom/tremolotwochord.cpp",
+        "dom/trill.cpp",
+        "dom/tuplet.cpp",
+        "editing/cmd.cpp",
+        "editing/editaddremove.cpp",
+        "editing/editelement.cpp",
+        "editing/editmeasureops.cpp",
+        "editing/editrests.cpp",
+        "editing/editspannerops.cpp",
+        "editing/edittuplet.cpp",
+        "infrastructure/dompoolstore.cpp",
+        "infrastructure/dompoolstore_snapshot.cpp",
+        "infrastructure/layoutdatastore.cpp",
+        "infrastructure/scorecheckpoint.cpp",
+        "infrastructure/sourcemembership.cpp",
+        "normalization/normalize.cpp",
+        "style/style.cpp",
+        "types/typesconv.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_dom_impl", []),
+    src_imports = SRC_IMPORTS.get("engraving_dom_impl", {}),
+    deps = [
+        ":engraving_dom_impl_core",
+        ":engraving_dom_impl_domain",
+        ":engraving_dom_impl_infra",
+        ":engraving_dom_impl_lines",
+        ":engraving_dom_impl_score",
+        ":engraving_dom_impl_slurs_notat",
+        ":engraving_dom_impl_staff_parts",
+        ":engraving_dom_impl_text",
+    ],
+)
+
+# ---------------------------------------------------------------------------
+# Editing modules
+# ---------------------------------------------------------------------------
+
+_EDITING_PARTITIONS = [
+    "session",
+    "notation",
+    "structure",
+]
+
+[
+    cc_module_library(
+        name = "engraving_editing_" + part,
+        copts = ENGINE_COPTS,
+        interface = "modules/editing_%s.cppm" % part,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.editing:" + part,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = MODULE_DEPS.get("engraving_editing_" + part, []),
+    )
+    for part in _EDITING_PARTITIONS
+]
+
+cc_module_library(
+    name = "engraving_editing_iface",
+    copts = ENGINE_COPTS,
+    interface = "modules/editing.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.editing",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_editing_iface", []),
+)
+
+cc_module_library(
+    name = "engraving_editing_impl",
+    srcs = [
+        "editing/addremoveelement.cpp",
+        "editing/editcapo.cpp",
+        "editing/editchord.cpp",
+        "editing/editclef.cpp",
+        "editing/editkeysig.cpp",
+        "editing/editmeasurerepeat.cpp",
+        "editing/editmeasures.cpp",
+        "editing/editnote.cpp",
+        "editing/editpagelocks.cpp",
+        "editing/editparentheses.cpp",
+        "editing/editpart.cpp",
+        "editing/editrehearsalmark.cpp",
+        "editing/editspanner.cpp",
+        "editing/editstaffbrackets.cpp",
+        "editing/editstavesharing.cpp",
+        "editing/editstyle.cpp",
+        "editing/editsystemlocks.cpp",
+        "editing/edittie.cpp",
+        "editing/edittimesig.cpp",
+        "editing/edittremolo.cpp",
+        "editing/editvisibility.cpp",
+        "editing/inserttime.cpp",
+        "editing/mutationsession.cpp",
+        "editing/navigation.cpp",
+        "editing/noteinput.cpp",
+        "editing/reset.cpp",
+        "editing/transpose.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_editing_impl", []),
+    src_imports = SRC_IMPORTS.get("engraving_editing_impl", {}),
+)
+
+# ---------------------------------------------------------------------------
+# Playback modules
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engraving_playback_utils",
+    copts = ENGINE_COPTS,
+    interface = "modules/playback_utils.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:utils",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_playback_utils", []),
+)
+
+cc_module_library(
+    name = "engraving_playback_context",
+    copts = ENGINE_COPTS,
+    interface = "modules/playback_context.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:context",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_playback_context", []),
+)
+
+cc_module_library(
+    name = "engraving_playback_renderer_api",
+    copts = ENGINE_COPTS,
+    interface = "modules/playback_renderer_api.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:renderer_api",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_playback_renderer_api", []),
+)
+
+cc_module_library(
+    name = "engraving_playback_iface",
+    copts = ENGINE_COPTS,
+    interface = "modules/playback.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_playback_iface", []),
+)
+
+cc_module_library(
+    name = "engraving_playback_mapping",
+    copts = ENGINE_COPTS,
+    interface = "modules/playback_mapping.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:mapping",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_playback_mapping", []),
+)
+
+_PLAYBACK_IMPL_PARTITIONS = [
+    "filters",
+    "metaparsers",
+    "renderers",
+]
+
+[
+    cc_module_library(
+        name = "engraving_playback_" + part,
+        copts = ENGINE_COPTS,
+        interface = "modules/playback_%s.cppm" % part,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.playback:" + part,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = MODULE_DEPS.get("engraving_playback_" + part, []),
+    )
+    for part in _PLAYBACK_IMPL_PARTITIONS
+]
+
+cc_module_library(
+    name = "engraving_playback_impl",
+    srcs = [
+        "automation/internal/scoreautomationcontroller.cpp",
+        "playback/filters/chordfilter.cpp",
+        "playback/filters/internal/tremolofilter.cpp",
+        "playback/filters/spannerfilter.cpp",
+        "playback/flatplaybackscore.cpp",
+        "playback/mapping/keyboardssetupdataresolver.cpp",
+        "playback/mapping/percussionssetupdataresolver.cpp",
+        "playback/mapping/setupdatatable.cpp",
+        "playback/mapping/stringssetupdataresolver.cpp",
+        "playback/mapping/voicessetupdataresolver.cpp",
+        "playback/mapping/windssetupdataresolver.cpp",
+        "playback/metaparsers/chordarticulationsparser.cpp",
+        "playback/metaparsers/internal/annotationsmetaparser.cpp",
+        "playback/metaparsers/internal/arpeggiometaparser.cpp",
+        "playback/metaparsers/internal/chordlinemetaparser.cpp",
+        "playback/metaparsers/internal/gracenotesmetaparser.cpp",
+        "playback/metaparsers/internal/spannersmetaparser.cpp",
+        "playback/metaparsers/internal/symbolsmetaparser.cpp",
+        "playback/metaparsers/internal/tremolometaparser.cpp",
+        "playback/metaparsers/notearticulationsparser.cpp",
+        "playback/playbackcontext.cpp",
+        "playback/playbackeventsrenderer.cpp",
+        "playback/playbacksetupdataresolver.cpp",
+        "playback/renderers/arpeggiorenderer.cpp",
+        "playback/renderers/bendsrenderer.cpp",
+        "playback/renderers/chordarticulationsrenderer.cpp",
+        "playback/renderers/glissandosrenderer.cpp",
+        "playback/renderers/gracechordcontext.cpp",
+        "playback/renderers/noteemitter.cpp",
+        "playback/renderers/noterenderer.cpp",
+        "playback/renderers/ornamentsrenderer.cpp",
+        "playback/renderers/tremolorenderer.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_playback_impl", []),
+    src_imports = SRC_IMPORTS.get("engraving_playback_impl", {}),
+)

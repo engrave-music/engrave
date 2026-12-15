@@ -161,7 +161,7 @@ def main() -> None:
         lambda p: (p / "engraving/instruments/instruments.xml").is_file(),
     ))
     parser.add_argument("--engraving-data", type=Path, default=_first_path(
-        "ENGRAVING_TESTS_DATA_ROOT", (REPO_ROOT / "src/engraving/tests", REPO_ROOT / "../vendor/engrave/src/engraving/tests"),
+        "ENGRAVING_TESTS_DATA_ROOT", (REPO_ROOT / "engrave/tests/score", REPO_ROOT / "../vendor/engrave/engrave/tests/score"),
         lambda p: (p / "playback/playbackeventsrenderer_data").is_dir(),
     ))
     parser.add_argument("--suite", choices=["all", "engraving_playback", "mpe"], default="all")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Enforce the mechanically checkable engine rules from AGENTS.md and docs/code-style-guide.md.
 
-Owned engine code is `engrave/`, `muse/`, and `src/` minus `thirdparty/` and `test(s)/`
+Owned engine code is `engrave/` minus `thirdparty/` and `test(s)/`
 directories. Comments and string literals are blanked before any C++ pattern is matched, so
 a rule spelled out in a comment or a message never trips the scan.
 
@@ -24,7 +24,7 @@ from pathlib import Path
 
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
 
-OWNED_DIRS = ("engrave", "muse", "src")
+OWNED_DIRS = ("engrave",)
 EXCLUDED_DIR_NAMES = frozenset({"thirdparty", "tests", "test"})
 CPP_SOURCE_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".cppm", ".ixx", ".ccm"})
 CPP_MODULE_INTERFACE_EXTENSIONS = frozenset({".cppm", ".ixx", ".ccm"})
@@ -86,20 +86,20 @@ BANNED_STD_IDENTIFIERS = (
 # `virtual` fails, and so does an entry whose file no longer needs it.
 VIRTUAL_ALLOWLIST = frozenset(
     {
-        "muse/framework/global/modules/io.cppm",
-        "src/engraving/modules/dom_infra_id.cppm",
-        "src/engraving/modules/dom_parts.cppm",
-        "src/engraving/modules/rendering_api.cppm",
-        "src/engraving/modules/rendering_system.cppm",
-        "src/importexport/guitarpro/modules/guitarpro_importgtp.cppm",
-        "src/importexport/guitarpro/modules/guitarpro_importptb.cppm",
+        "engrave/base/global/modules/io.cppm",
+        "engrave/score/modules/dom_infra_id.cppm",
+        "engrave/score/modules/dom_parts.cppm",
+        "engrave/render/modules/rendering_api.cppm",
+        "engrave/render/modules/rendering_system.cppm",
+        "engrave/io/guitarpro/modules/guitarpro_importgtp.cppm",
+        "engrave/io/guitarpro/modules/guitarpro_importptb.cppm",
     }
 )
 
 # MNX import reads untrusted documents: lookups go through ValidatedMnxIndex/ImportBindings
 # checked finders (pointer/Optional results), never a throwing `.at()` or a `loia::panic`.
-MNX_CHECKED_LOOKUP_DIRS = ("src/importexport/mnx/internal/import/", "src/importexport/mnx/model/")
-MNX_NO_PANIC_DIRS = ("src/importexport/mnx/internal/import/",)
+MNX_CHECKED_LOOKUP_DIRS = ("engrave/io/mnx/internal/import/", "engrave/io/mnx/model/")
+MNX_NO_PANIC_DIRS = ("engrave/io/mnx/internal/import/",)
 # Test-support modules retired from or confined to the test tree; production code never imports them.
 _TEST_ONLY_IMPORT_RE = re.compile(
     r"^[ \t]*(?:export\s+)?import\s+(engrave\.test(?:ing|_\w+)\b[\w.:]*)\s*;", re.MULTILINE
@@ -211,7 +211,7 @@ def _rel(path: Path, root: Path) -> str:
 
 
 def is_owned_source(rel_path: str) -> bool:
-    """True for C++ under engrave/, muse/, or src/ outside thirdparty/ and test(s)/ directories."""
+    """True for C++ under engrave/ outside thirdparty/ and test(s)/ directories."""
     parts = rel_path.split("/")
     if len(parts) < 2 or parts[0] not in OWNED_DIRS:
         return False
@@ -478,7 +478,7 @@ def audit_doc_source_paths(repo_root: Path, md_files: Iterable[Path]) -> list[st
     """Backticked repo-relative source/build paths in docs name files that exist.
 
     A path resolves against the repository root first and the document's directory second, so
-    both `src/engraving/foo.cpp` and a sibling `../tools/x.py` written from docs/ are accepted.
+    both `engrave/score/foo.cpp` and a sibling `../tools/x.py` written from docs/ are accepted.
     """
     errors: list[str] = []
     root_resolved = repo_root.resolve()

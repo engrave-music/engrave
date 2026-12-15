@@ -13,7 +13,7 @@ namespace {
 
 bool is_engine_root(loia::StrView dir) {
     return engrave::fs::is_directory(engrave::fs::join(dir, "engrave/tests")) &&
-           engrave::fs::is_directory(engrave::fs::join(dir, "src/engraving"));
+           engrave::fs::is_directory(engrave::fs::join(dir, "engrave/score"));
 }
 
 loia::String normalized(loia::StrView dir) {
@@ -46,7 +46,7 @@ loia::String resolve_source_root() {
     // 1. Explicit: tests/gate.py and CI export it. A wrong value fails instead of falling through.
     if (const auto env = loia::env::get("ENGRAVE_TEST_SOURCE_ROOT")) {
         if (auto found = engine_root_at(*env)) return loia::move(*found);
-        loia::eprintln("ENGRAVE_TEST_SOURCE_ROOT={} is not an engine checkout (no engrave/tests and src/engraving)", *env);
+        loia::eprintln("ENGRAVE_TEST_SOURCE_ROOT={} is not an engine checkout (no engrave/tests and engrave/score)", *env);
         loia::panic("invalid ENGRAVE_TEST_SOURCE_ROOT");
     }
     // 2. `bazel run` names the workspace it ran in.

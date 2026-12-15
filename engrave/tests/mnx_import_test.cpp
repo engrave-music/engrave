@@ -17,7 +17,7 @@ import engrave.test_core;
 namespace {
 auto &engine = engrave::test::core_env().engine;
 auto &mnx_out = engrave::test::core_env().mnx_out;
-const loia::String data = engrave::fs::join(engrave::test::source_root(), "src/importexport/mnx/tests/data/project_examples");
+const loia::String data = engrave::fs::join(engrave::test::source_root(), "engrave/tests/io/mnx/data/project_examples");
 using Json = music::Json;
 
 Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump(engrave::DocAccess::master_score(doc)), "events"); }

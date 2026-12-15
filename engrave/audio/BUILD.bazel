@@ -1,0 +1,245 @@
+load("@loia//bazel:cc_modules.bzl", "cc_module_library")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load(
+    "//bazel:defs.bzl",
+    "ENGINE_COPTS",
+    "PURE_IFACE_COPTS",
+)
+load(":module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
+
+package(default_visibility = ["//engrave:__subpackages__", "//:__pkg__"])
+
+cc_library(
+    name = "fluid_defsfont_shim",
+    srcs = ["engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.c"],
+    hdrs = ["engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.h"],
+    copts = [
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+    ] + select({
+        "//bazel:windows_pdb": [
+            "-gcodeview",
+            "-gno-codeview-command-line",
+        ],
+        "//conditions:default": [],
+    }) + select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [
+            "-fPIC",
+            "-pthread",
+        ],
+    }),
+    local_defines = select({
+        "@platforms//os:windows": [
+            "WIN32",
+            "WIN32_LEAN_AND_MEAN",
+            "NOGDI",
+            "NOMINMAX",
+            "_USE_MATH_DEFINES",
+        ],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:private"],
+    deps = ["@fluidsynth"],
+)
+
+cc_module_library(
+    name = "muse_audio_midi",
+    copts = ENGINE_COPTS,
+    interface = "modules/midi.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:midi",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_midi", []),
+)
+
+cc_module_library(
+    name = "muse_audio_smooth",
+    copts = ENGINE_COPTS,
+    interface = "modules/smooth.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:smooth",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_smooth", []),
+)
+
+cc_module_library(
+    name = "muse_audio_types",
+    copts = ENGINE_COPTS,
+    interface = "modules/types.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:types",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_types", []),
+)
+
+cc_module_library(
+    name = "muse_audio_soundmapping",
+    copts = ENGINE_COPTS,
+    interface = "modules/soundmapping.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:soundmapping",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_soundmapping", []),
+)
+
+cc_module_library(
+    name = "muse_audio_runtime",
+    copts = ENGINE_COPTS,
+    interface = "modules/runtime.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:runtime",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_runtime", []),
+)
+
+cc_module_library(
+    name = "muse_audio_resources",
+    copts = ENGINE_COPTS,
+    interface = "modules/resources.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:resources",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_resources", []),
+)
+
+cc_module_library(
+    name = "muse_audio_sequencer",
+    copts = ENGINE_COPTS,
+    interface = "modules/sequencer.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:sequencer",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_sequencer", []),
+)
+
+cc_module_library(
+    name = "muse_audio_engine",
+    copts = ENGINE_COPTS,
+    interface = "modules/engine.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:engine",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_engine", []),
+)
+
+cc_module_library(
+    name = "muse_audio_iface",
+    srcs = [
+        "engine/internal/audiotypes.cpp",
+        "engine/internal/midievent.cpp",
+        "engine/internal/offlinetiming.cpp",
+        "engine/internal/synthesizers/fluidsynth/soundmapping.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_audio_iface", []),
+    interface = "modules/audio.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio",
+    src_imports = SRC_IMPORTS.get("muse_audio_iface", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("muse_audio_iface", []),
+)
+
+cc_module_library(
+    name = "muse_audio_dsp",
+    copts = ENGINE_COPTS,
+    interface = "modules/dsp.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:dsp",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_dsp", []),
+)
+
+cc_module_library(
+    name = "muse_audio_encoders",
+    copts = ENGINE_COPTS,
+    interface = "modules/encoders.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:encoders",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_encoders", []),
+)
+
+cc_module_library(
+    name = "muse_audio_internal_synth",
+    copts = ENGINE_COPTS,
+    interface = "modules/internal_synth.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:internal_synth",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_internal_synth", []),
+)
+
+cc_module_library(
+    name = "muse_audio_reverb",
+    copts = ENGINE_COPTS,
+    interface = "modules/reverb.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:reverb",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_reverb", []),
+)
+
+cc_module_library(
+    name = "muse_audio_reverb_dsp",
+    copts = ENGINE_COPTS,
+    interface = "modules/reverb_dsp.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:reverb_dsp",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("muse_audio_reverb_dsp", []),
+)
+
+cc_module_library(
+    name = "muse_midi_sequencer",
+    srcs = ["engine/internal/synthesizers/fluidsynth/fluidsequencer.cpp"],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_midi_sequencer", []),
+    src_imports = SRC_IMPORTS.get("muse_midi_sequencer", {}),
+)
+
+cc_module_library(
+    name = "muse_audio_impl",
+    srcs = glob(
+        [
+            "engine/*.cpp",
+            "engine/internal/**/*.cpp",
+            "engine/internal/fx/reverb/simdtypes*.h",
+        ],
+        exclude = [
+            "engine/internal/audiotypes.cpp",
+            "engine/internal/midievent.cpp",
+            "engine/internal/offlinetiming.cpp",
+            "engine/internal/synthesizers/fluidsynth/fluidsequencer.cpp",
+            "engine/internal/synthesizers/fluidsynth/soundmapping.cpp",
+        ],
+    ),
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("muse_audio_impl", []) + [
+        ":fluid_defsfont_shim",
+        "@fluidsynth",
+        "@lame",
+        "@libflac",
+        "@libopus",
+        "@libopusenc",
+        "@stb_vorbis//:stb_vorbis",
+    ],
+    local_defines = ["SYSTEM_LAME"],
+    src_imports = SRC_IMPORTS.get("muse_audio_impl", {}),
+    deps = [":muse_midi_sequencer"],
+)

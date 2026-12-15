@@ -142,32 +142,32 @@ build dependencies are explicitly marked as such.
 
 | Component            | In-Tree Path                                                                            | Upstream Origin                                                    | License                                                       |
 | -------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| **kors_logger**      | `muse/framework/global/internal/logger/`                                                | Igor Korsukov                                                      | MIT License                                                   |
-| **BeatRoot**         | `src/importexport/midi/thirdparty/beatroot/`                                            | Simon Dixon & Chris Cannam, Queen Mary Univ. of London             | GNU General Public License v2.0 or later (`GPL-2.0-or-later`) |
-| **mnxdom (adapted)** | `src/importexport/mnx/thirdparty/music_theory/`, parts of `src/importexport/mnx/model/` | Robert Patterson (https://github.com/rpatters1/mnxdom)             | MIT License                                                   |
-| **W3C MNX schema**   | `src/importexport/mnx/model/mnx-schema.json`                                            | W3C Music Notation Community Group (https://github.com/w3c-cg/mnx) | W3C Software and Document License                             |
+| **kors_logger**      | `engrave/base/global/internal/logger/`                                         | Igor Korsukov                                                      | MIT License                                                   |
+| **BeatRoot**         | `engrave/io/midi/thirdparty/beatroot/`                                         | Simon Dixon & Chris Cannam, Queen Mary Univ. of London             | GNU General Public License v2.0 or later (`GPL-2.0-or-later`) |
+| **mnxdom (adapted)** | `engrave/io/mnx/thirdparty/music_theory/`, parts of `engrave/io/mnx/model/`    | Robert Patterson (https://github.com/rpatters1/mnxdom)             | MIT License                                                   |
+| **W3C MNX schema**   | `engrave/io/mnx/model/mnx-schema.json`                                         | W3C Music Notation Community Group (https://github.com/w3c-cg/mnx) | W3C Software and Document License                             |
 
 ### Component Details and Notices
 
-#### kors_logger (`muse/framework/global/internal/logger/`)
+#### kors_logger (`engrave/base/global/internal/logger/`)
 
 - **Author**: Copyright (C) 2020 Igor Korsukov.
 - **License**: MIT License (notice retained in source file headers).
 
-#### BeatRoot (`src/importexport/midi/thirdparty/beatroot/`)
+#### BeatRoot (`engrave/io/midi/thirdparty/beatroot/`)
 
 - **Authors**: Simon Dixon and Chris Cannam, Centre for Digital Music, Queen Mary, University of London.
-- **License**: GNU General Public License version 2 or later (`GPL-2.0-or-later`), located at `src/importexport/midi/thirdparty/beatroot/COPYING`.
-- **Citation Request**: If used for public, commercial, or academic purposes, the authors request citation and attribution (see `src/importexport/midi/thirdparty/beatroot/README.txt`).
+- **License**: GNU General Public License version 2 or later (`GPL-2.0-or-later`), located at `engrave/io/midi/thirdparty/beatroot/COPYING`.
+- **Citation Request**: If used for public, commercial, or academic purposes, the authors request citation and attribution (see `engrave/io/midi/thirdparty/beatroot/README.txt`).
 
-#### mnxdom (adapted) (`src/importexport/mnx/thirdparty/music_theory/`, `src/importexport/mnx/model/`)
+#### mnxdom (adapted) (`engrave/io/mnx/thirdparty/music_theory/`, `engrave/io/mnx/model/`)
 
 - **Author**: Copyright (C) 2025 Robert Patterson.
 - **Version**: commit `45bf46221c00411e968c851ff9a1be4e202af5c2` (3.1.0).
 - **Contents**: `music_theory.hpp` unchanged; the semantic rules, entity mapping, sequence walk and layout helpers of the engine's MNX model (`index.cpp`, `walk.cpp`, `layout.cpp`, `music.cpp`) are adapted from mnxdom's sources.
-- **License**: MIT License; the notice is at the top of `src/importexport/mnx/thirdparty/music_theory/music_theory.hpp`.
+- **License**: MIT License; the notice is at the top of `engrave/io/mnx/thirdparty/music_theory/music_theory.hpp`.
 
-#### W3C MNX schema (`src/importexport/mnx/model/mnx-schema.json`)
+#### W3C MNX schema (`engrave/io/mnx/model/mnx-schema.json`)
 
 - **Origin**: W3C MNX commit `46fbe9393067221ee83ef08de209cb3c4edf0d8d`, as recorded by mnxdom; `tools/mnx_codegen.py` generates the engine's MNX model from it.
 - **License**: W3C Software and Document License.

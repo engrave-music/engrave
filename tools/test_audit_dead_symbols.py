@@ -70,8 +70,8 @@ class EngineTree:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name) / "engine"
         self.host = Path(self._tmp.name) / "host"
-        write(self.root, "src/engraving/modules/widget.cppm", WIDGET_MODULE)
-        write(self.root, "src/engraving/dom/widget.cpp", WIDGET_SOURCE)
+        write(self.root, "engrave/score/modules/widget.cppm", WIDGET_MODULE)
+        write(self.root, "engrave/score/dom/widget.cpp", WIDGET_SOURCE)
         write(self.root, "engrave/tests/widget_test.cpp", "void t(const mu::Widget &w) { w.called_by_tests(); }\n")
         write(self.host, "engrave_mcp/host.cpp", "int h(const mu::Widget &w) { return w.called_by_host(); }\n")
 
@@ -95,7 +95,7 @@ class InventoryTest(unittest.TestCase):
             # the lexical count can tell apart; it shows up as one reference.
             self.assertEqual(sorted(found), ["Widget::unused"])
             unused = found["Widget::unused"]
-            self.assertEqual((unused.path, unused.line), ("src/engraving/dom/widget.cpp", 9))
+            self.assertEqual((unused.path, unused.line), ("engrave/score/dom/widget.cpp", 9))
             self.assertEqual(unused.references, 0)
             self.assertEqual((unused.engine_refs, unused.test_refs, unused.extra_refs), (2, 0, 0))
 
@@ -134,23 +134,23 @@ class InventoryTest(unittest.TestCase):
         with EngineTree() as tree:
             write(
                 tree.root,
-                "src/engraving/dom/statements.cpp",
+                "engrave/score/dom/statements.cpp",
                 "void run(mu::Widget &w) {\n    if (x) unused_call(1);\n    else unused_call(2);\n}\n",
             )
-            write(tree.root, "src/engraving/dom/calls.cpp", "int Calls::unused_call(int v) { return v; }\n")
+            write(tree.root, "engrave/score/dom/calls.cpp", "int Calls::unused_call(int v) { return v; }\n")
             # Two call statements, one definition: still referenced.
             self.assertNotIn("Calls::unused_call", tree.candidates())
 
     def test_path_filter_and_template_qualifiers(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "src/other/thing.cpp", "template <>\nint Box<int>::lonely() const {\n    return 0;\n}\n")
-            self.assertEqual(sorted(tree.candidates(paths=["src/other"])), ["Box<int>::lonely"])
-            self.assertEqual(sorted(tree.candidates(paths=["src/engraving/dom/widget.cpp"])), ["Widget::unused"])
+            write(tree.root, "engrave/other/thing.cpp", "template <>\nint Box<int>::lonely() const {\n    return 0;\n}\n")
+            self.assertEqual(sorted(tree.candidates(paths=["engrave/other"])), ["Box<int>::lonely"])
+            self.assertEqual(sorted(tree.candidates(paths=["engrave/score/dom/widget.cpp"])), ["Widget::unused"])
 
     def test_vendored_and_hidden_trees_are_skipped(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "src/engraving/thirdparty/lib.cpp", "int Lib::orphan() { return 0; }\n")
-            write(tree.root, "src/.cache/gen.cpp", "int Gen::orphan() { return 0; }\n")
+            write(tree.root, "engrave/score/thirdparty/lib.cpp", "int Lib::orphan() { return 0; }\n")
+            write(tree.root, "engrave/.cache/gen.cpp", "int Gen::orphan() { return 0; }\n")
             found = tree.candidates()
             self.assertNotIn("Lib::orphan", found)
             self.assertNotIn("Gen::orphan", found)
@@ -178,7 +178,7 @@ class MainTest(unittest.TestCase):
             with redirect_stdout(out), redirect_stderr(err):
                 self.assertEqual(audit.main(["--engine-root", str(tree.root)]), 0)
             self.assertIn("Widget::unused", out.getvalue())
-            self.assertIn("src/engraving/dom/widget.cpp:9", out.getvalue())
+            self.assertIn("engrave/score/dom/widget.cpp:9", out.getvalue())
             self.assertIn("candidate(s)", err.getvalue())
 
 

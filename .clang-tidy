@@ -1,7 +1,7 @@
 # Engine naming policy; self-contained in this checkout.
 Checks: "-*,readability-identifier-naming"
 WarningsAsErrors: readability-identifier-naming
-HeaderFilterRegex: '.*[\\/](engrave|src|muse)[\\/].*'
+HeaderFilterRegex: '.*[\\/]engrave[\\/].*'
 ExcludeHeaderFilterRegex: '.*[\\/]thirdparty[\\/].*'
 
 CheckOptions:

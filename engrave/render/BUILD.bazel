@@ -1,0 +1,111 @@
+load("@loia//bazel:cc_modules.bzl", "cc_module_library")
+load(
+    "//bazel:defs.bzl",
+    "ENGINE_COPTS",
+    "PURE_IFACE_COPTS",
+)
+load(":module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
+
+package(default_visibility = ["//engrave:__subpackages__", "//:__pkg__"])
+
+cc_module_library(
+    name = "engraving_rendering_api",
+    copts = ENGINE_COPTS,
+    interface = "modules/rendering_api.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rendering:api",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engraving_rendering_api", []),
+)
+
+cc_module_library(
+    name = "engraving_rendering_iface",
+    copts = ENGINE_COPTS,
+    interface = "modules/rendering.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rendering",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_rendering_iface", []),
+)
+
+# Implementation partitions: imported only by rendering implementation units, so
+# editing them never invalidates importers of engrave.engraving.rendering.
+_RENDERING_IMPL_PARTITIONS = [
+    "spacing",
+    "items",
+    "text",
+    "system",
+    "paint",
+]
+
+[
+    cc_module_library(
+        name = "engraving_rendering_" + part,
+        copts = ENGINE_COPTS,
+        interface = "modules/rendering_%s.cppm" % part,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.rendering:" + part,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = MODULE_DEPS.get("engraving_rendering_" + part, []),
+    )
+    for part in _RENDERING_IMPL_PARTITIONS
+]
+
+cc_module_library(
+    name = "engraving_rendering_impl",
+    srcs = [
+        "gracegroups.cpp",
+        "paddingtable.cpp",
+        "score/accidentalslayout.cpp",
+        "score/alignmentlayout.cpp",
+        "score/arpeggiolayout.cpp",
+        "score/autoplace.cpp",
+        "score/beamlayout.cpp",
+        "score/beamtremololayout.cpp",
+        "score/boxlayout.cpp",
+        "score/chordbracketlayout.cpp",
+        "score/chordlayout.cpp",
+        "score/dynamicslayout.cpp",
+        "score/guitarbendlayout.cpp",
+        "score/guitardivelayout.cpp",
+        "score/harmonylayout.cpp",
+        "score/headerfooterlayout.cpp",
+        "score/horizontalspacing.cpp",
+        "score/layoutcontext.cpp",
+        "score/layoutdatafactory.cpp",
+        "score/lyricslayout.cpp",
+        "score/markerlayout.cpp",
+        "score/masklayout.cpp",
+        "score/measurelayout.cpp",
+        "score/measurenumberlayout.cpp",
+        "score/mmrestlayout.cpp",
+        "score/modifydom.cpp",
+        "score/pagelayout.cpp",
+        "score/paint.cpp",
+        "score/parenthesislayout.cpp",
+        "score/passbase.cpp",
+        "score/passresetlayoutdata.cpp",
+        "score/restlayout.cpp",
+        "score/scorelayout.cpp",
+        "score/scorepageviewlayout.cpp",
+        "score/scorerenderer.cpp",
+        "score/segmentlayout.cpp",
+        "score/slurtielayout.cpp",
+        "score/stavesharinglayout.cpp",
+        "score/stemlayout.cpp",
+        "score/systemheaderlayout.cpp",
+        "score/systemlayout.cpp",
+        "score/tappinglayout.cpp",
+        "score/tdraw.cpp",
+        "score/textlayout.cpp",
+        "score/tlayout.cpp",
+        "score/tremololayout.cpp",
+        "score/tupletlayout.cpp",
+        "score/verticalgapdata.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_rendering_impl", []),
+    src_imports = SRC_IMPORTS.get("engraving_rendering_impl", {}),
+)

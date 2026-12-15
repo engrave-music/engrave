@@ -6,7 +6,7 @@
 // neither crash nor hand back a document without a score.  Upstream's fixtures include
 // deliberately malformed files (unknown headers and version strings, a MIDI channel out
 // of range), so the test opens every score file of
-// src/importexport/guitarpro/tests/data and requires exactly those to fail; every other
+// engrave/tests/io/guitarpro/data and requires exactly those to fail; every other
 // file, the .gpx fixtures with their reference scores included, has to open.  The
 // reference MSCX files in that directory are not inputs and are skipped.
 
@@ -41,7 +41,7 @@ const auto malformed_fixtures = [] {
 }();
 
 loia::String test_data() {
-    static const loia::String dir = engrave::fs::join(engrave::test::source_root(), "src/importexport/guitarpro/tests/data");
+    static const loia::String dir = engrave::fs::join(engrave::test::source_root(), "engrave/tests/io/guitarpro/data");
     return dir;
 }
 
