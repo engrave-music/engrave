@@ -153,7 +153,10 @@ EngravingItem *ConnectorInfoReader::connector() {
     return nullptr;
 }
 
-const EngravingItem *ConnectorInfoReader::connector() const { return const_cast<ConnectorInfoReader *>(this)->connector(); }
+const EngravingItem *ConnectorInfoReader::connector() const {
+    const auto *first = static_cast<const ConnectorInfoReader *>(find_first());
+    return first ? first->connector_ : nullptr;
+}
 
 EngravingItem *ConnectorInfoReader::release_connector() {
     ConnectorInfoReader *i = static_cast<ConnectorInfoReader *>(find_first());

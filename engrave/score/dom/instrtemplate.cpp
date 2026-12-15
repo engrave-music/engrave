@@ -78,8 +78,8 @@ InstrumentIndex::InstrumentIndex(int g, int i, const InstrumentTemplate *it) : g
     }
 }
 
-const InstrumentGenre *search_instrument_genre(const loia::String &id) {
-    for (const InstrumentGenre *ig : instrument_catalog().genres) {
+static InstrumentGenre *find_instrument_genre(const loia::String &id) {
+    for (InstrumentGenre *ig : instrument_catalog().genres) {
         if (ig->id == id) {
             return ig;
         }
@@ -87,8 +87,10 @@ const InstrumentGenre *search_instrument_genre(const loia::String &id) {
     return nullptr;
 }
 
-static const InstrumentFamily *search_instrument_family(const loia::String &name) {
-    for (const InstrumentFamily *fam : instrument_catalog().families) {
+const InstrumentGenre *search_instrument_genre(const loia::String &id) { return find_instrument_genre(id); }
+
+static InstrumentFamily *search_instrument_family(const loia::String &name) {
+    for (InstrumentFamily *fam : instrument_catalog().families) {
         if (fam->id == name) {
             return fam;
         }
@@ -97,9 +99,9 @@ static const InstrumentFamily *search_instrument_family(const loia::String &name
 }
 
 static InstrumentGroup *search_instrument_group(const loia::String &id) {
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
+    for (InstrumentGroup *g : instrument_catalog().groups) {
         if (g->id == id) {
-            return const_cast<InstrumentGroup *>(g);
+            return g;
         }
     }
     return nullptr;
@@ -142,6 +144,8 @@ static TraitType trait_type_from_string(const loia::String &str) {
 //   read InstrumentGroup
 //---------------------------------------------------------
 
+static InstrumentTemplate *find_template(const loia::String &name);
+
 void InstrumentGroup::read(XmlReader &e) {
     id = e.attribute("id");
     name = e.attribute("name");
@@ -151,7 +155,7 @@ void InstrumentGroup::read(XmlReader &e) {
         const loia::StrView tag(e.name());
         if (tag == "instrument" || tag == "Instrument") {
             loia::String sid = e.attribute("id");
-            InstrumentTemplate *t = const_cast<InstrumentTemplate *>(search_template(sid));
+            InstrumentTemplate *t = find_template(sid);
             if (t == 0) {
                 t = new InstrumentTemplate;
                 // init with global articulation
@@ -181,8 +185,8 @@ void InstrumentGroup::read(XmlReader &e) {
         engrave::base::text_ops::replace_in_place(id, " ", "-");
     }
 
-    for (const InstrumentTemplate *templ : instrument_templates) {
-        const_cast<InstrumentTemplate *>(templ)->group_id = id;
+    for (InstrumentTemplate *templ : instrument_templates) {
+        templ->group_id = id;
     }
 }
 
@@ -619,8 +623,8 @@ void InstrumentTemplate::set_pitch_range(const loia::String &s, int &a, int &b) 
 }
 
 InstrumentCatalog::~InstrumentCatalog() {
-    for (const InstrumentGroup *group : groups) {
-        const_cast<InstrumentGroup *>(group)->clear();
+    for (InstrumentGroup *group : groups) {
+        group->clear();
     }
     engrave::base::delete_all(groups);
     engrave::base::delete_all(genres);
@@ -660,7 +664,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
                     instrument_catalog().articulations.push_back(a);
                 } else if (tag == "Genre") {
                     loia::String id_genre(e.attribute("id"));
-                    InstrumentGenre *genre = const_cast<InstrumentGenre *>(search_instrument_genre(id_genre));
+                    InstrumentGenre *genre = find_instrument_genre(id_genre);
                     if (!genre) {
                         genre = new InstrumentGenre;
                         instrument_catalog().genres.push_back(genre);
@@ -668,7 +672,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
                     genre->read(e);
                 } else if (tag == "Family") {
                     loia::String id_family(e.attribute("id"));
-                    InstrumentFamily *fam = const_cast<InstrumentFamily *>(search_instrument_family(id_family));
+                    InstrumentFamily *fam = search_instrument_family(id_family);
                     if (!fam) {
                         fam = new InstrumentFamily;
                         instrument_catalog().families.push_back(fam);
@@ -692,9 +696,9 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
     return true;
 }
 
-const InstrumentTemplate *search_template(const loia::String &name) {
+static InstrumentTemplate *find_template(const loia::String &name) {
     for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+        for (InstrumentTemplate *it : g->instrument_templates) {
             if (it->id == name) {
                 return it;
             }
@@ -702,6 +706,8 @@ const InstrumentTemplate *search_template(const loia::String &name) {
     }
     return 0;
 }
+
+const InstrumentTemplate *search_template(const loia::String &name) { return find_template(name); }
 
 // Given an unknown instrument (i.e. one that lacks a valid MuseScore ID),
 // compare it to each of our built-in instruments and return the strongest
@@ -942,7 +948,7 @@ const InstrumentTemplate *search_template_for_midi_program(int bank, int program
     return nullptr;
 }
 
-void add_template_to_group(const InstrumentTemplate *templ, const loia::String &group_id) {
+void add_template_to_group(InstrumentTemplate *templ, const loia::String &group_id) {
     IF_ASSERT_FAILED(templ) { return; }
 
     InstrumentGroup *group = search_instrument_group(group_id);

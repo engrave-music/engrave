@@ -16,7 +16,7 @@ struct MnxChordTargetPosition {
 };
 
 struct MnxExporter {
-    MnxExporter(engrave::score::Score *s, bool export_beams = true, bool export_rest_positions = false);
+    MnxExporter(const engrave::score::Score *s, bool export_beams = true, bool export_rest_positions = false);
     ~MnxExporter();
     MnxExporter(const MnxExporter &) = delete;
     MnxExporter &operator=(const MnxExporter &) = delete;
@@ -31,7 +31,7 @@ struct MnxExporter {
     }
 
     // utility functions
-    engrave::score::EID get_or_assign_eid(engrave::score::EngravingObject *item);
+    engrave::score::EID get_or_assign_eid(const engrave::score::EngravingObject *item);
     static loia::String eid_to_string(const engrave::score::EID &eid);
     loia::usize mnx_measure_index_from_measure(const engrave::score::Measure *measure) const;
     loia::Pair<loia::usize, int> mnx_part_staff_from_staff_idx(engrave::score::staff_idx_t staff_idx) const;
@@ -62,7 +62,7 @@ private:
 
     void create_global();
     bool create_parts();
-    void create_layout(const loia::Vec<engrave::score::Staff *> &staves, loia::StrView layout_id);
+    void create_layout(const loia::Vec<const engrave::score::Staff *> &staves, loia::StrView layout_id);
     void create_sequences(const engrave::score::Part *part, const engrave::score::Measure *measure, model::PartMeasure &mnx_measure);
     void create_arpeggios(const engrave::score::Part *part, const engrave::score::Measure *measure, model::PartMeasure &mnx_measure);
     void create_volta(const engrave::score::Volta *volta);
@@ -97,15 +97,17 @@ private:
 
     void export_spanners();
 
-    engrave::score::Score *score_{};
+    const engrave::score::Score *score_{};
     model::Root root_;
 
     // entity tracking
+    loia::u64 last_export_id_ = 0;
+    loia::HashMap<const engrave::score::EngravingObject *, engrave::score::EID> export_ids_;
     loia::HashMap<const engrave::score::Measure *, loia::usize> meas_to_mnx_meas_;
     loia::HashMap<const engrave::score::ChordRest *, loia::String> cr_to_mnx_event_; // event ids
     loia::HashMap<loia::String, model::Event *> events_by_id_;                       // built after the content is complete
     loia::HashMap<engrave::score::staff_idx_t, loia::Pair<loia::usize, int>> staff_to_part_staff_;
-    loia::Vec<engrave::score::Staff *> exported_staves_;
+    loia::Vec<const engrave::score::Staff *> exported_staves_;
     loia::HashSet<int> lyric_verses_; // 1-based verses with lyrics; sorted into line_order on emit
 
     bool export_beams_{true};

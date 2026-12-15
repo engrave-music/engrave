@@ -126,7 +126,7 @@ void apply_slur_tie_segment_overrides(const EngravingItem &owner, AuthoredChildK
 void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole role, bool tab_staff, TappingHalfSlurData &slur);
 void apply_line_segment_overrides(const SLine &owner, AuthoredChildKey key, LineSegmentDataBase &seg);
 void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildKey key, GuitarBendSegmentData &seg);
-void apply_guitar_bend_hold_overrides(const GuitarBend &bend);
+void apply_guitar_bend_hold_overrides(GuitarBend &bend);
 void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, loia::u32 seg_idx, GuitarBendHoldSegmentData &seg);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 
@@ -828,24 +828,25 @@ template <typename T, typename... Args>
 
 export namespace engrave::score {
 
-struct SmallLinkList {
+template <typename Object>
+struct BasicLinkList {
     static constexpr loia::usize inline_capacity = 8;
 
-    using value_type = EngravingObject *;
-    using iterator = EngravingObject **;
-    using const_iterator = EngravingObject *const *;
+    using value_type = Object *;
+    using iterator = Object **;
+    using const_iterator = Object *const *;
 
-    SmallLinkList() = default;
-    SmallLinkList(const SmallLinkList &) = default;
-    SmallLinkList &operator=(const SmallLinkList &) = default;
+    BasicLinkList() = default;
+    BasicLinkList(const BasicLinkList &) = default;
+    BasicLinkList &operator=(const BasicLinkList &) = default;
 
-    inline SmallLinkList(SmallLinkList &&other) noexcept
+    inline BasicLinkList(BasicLinkList &&other) noexcept
         : inline_(other.inline_), overflow_(loia::move(other.overflow_)), size_(other.size_) {
         other.overflow_.clear();
         other.size_ = 0;
     }
 
-    inline SmallLinkList &operator=(SmallLinkList &&other) noexcept {
+    inline BasicLinkList &operator=(BasicLinkList &&other) noexcept {
         if (this == &other) {
             return *this;
         }
@@ -858,13 +859,13 @@ struct SmallLinkList {
     }
 
     template <typename It>
-    SmallLinkList(It first, It last) {
+    BasicLinkList(It first, It last) {
         for (; first != last; ++first) {
             push_back(*first);
         }
     }
 
-    inline void push_back(EngravingObject *item) {
+    inline void push_back(Object *item) {
         if (!overflow_.empty()) {
             overflow_.push_back(item);
             size_ = overflow_.size();
@@ -880,9 +881,9 @@ struct SmallLinkList {
         size_ = overflow_.size();
     }
 
-    inline EngravingObject **data() noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
+    inline Object **data() noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
 
-    inline EngravingObject *const *data() const noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
+    inline Object *const *data() const noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
 
     inline iterator begin() noexcept { return data(); }
 
@@ -900,32 +901,32 @@ struct SmallLinkList {
 
     inline bool empty() const noexcept { return size_ == 0; }
 
-    inline EngravingObject *&front() noexcept {
+    inline Object *&front() noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[0];
     }
 
-    inline EngravingObject *front() const noexcept {
+    inline Object *front() const noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[0];
     }
 
-    inline EngravingObject *&back() noexcept {
+    inline Object *&back() noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[size_ - 1];
     }
 
-    inline EngravingObject *back() const noexcept {
+    inline Object *back() const noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[size_ - 1];
     }
 
-    inline EngravingObject *&operator[](loia::usize index) noexcept {
+    inline Object *&operator[](loia::usize index) noexcept {
         LOIA_DEBUG_ASSERT(index < size_);
         return data()[index];
     }
 
-    inline EngravingObject *operator[](loia::usize index) const noexcept {
+    inline Object *operator[](loia::usize index) const noexcept {
         LOIA_DEBUG_ASSERT(index < size_);
         return data()[index];
     }
@@ -935,8 +936,8 @@ struct SmallLinkList {
     inline bool contains(const EngravingObject *item) const noexcept { return find(item) != end(); }
 
 private:
-    loia::Array<EngravingObject *, inline_capacity> inline_{};
-    loia::Vec<EngravingObject *> overflow_;
+    loia::Array<Object *, inline_capacity> inline_{};
+    loia::Vec<Object *> overflow_;
     loia::usize size_ = 0;
 };
 } // namespace engrave::score

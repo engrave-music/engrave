@@ -307,7 +307,7 @@ void MnxExporter::create_global() {
 
     for (const Measure *measure = score_->first_measure(); measure; measure = measure->next_measure()) {
         auto &mnx_measure = mnx_measures.emplace_back();
-        mnx_measure.id = model::Id(eid_to_string(get_or_assign_eid(const_cast<Measure *>(measure))));
+        mnx_measure.id = model::Id(eid_to_string(get_or_assign_eid(measure)));
         meas_to_mnx_meas_.emplace(measure, measure_index);
 
         assign_barline(mnx_measure, measure);

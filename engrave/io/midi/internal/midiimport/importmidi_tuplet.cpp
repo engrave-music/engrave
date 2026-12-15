@@ -56,7 +56,7 @@ const TupletLimits &tuplet_limits(int tuplet_number) {
     return it->second;
 }
 
-const TupletInfo &tuplet_from_id(int id, const loia::Vec<TupletInfo> &tuplets) {
+static auto &find_tuplet(int id, auto &tuplets) {
     auto it = loia::find_if(tuplets.begin(), tuplets.end(), [=](const TupletInfo &t) { return t.id == id; });
 
     LOIA_DEBUG_ASSERT(it != tuplets.end());
@@ -64,9 +64,9 @@ const TupletInfo &tuplet_from_id(int id, const loia::Vec<TupletInfo> &tuplets) {
     return *it;
 }
 
-TupletInfo &tuplet_from_id(int id, loia::Vec<TupletInfo> &tuplets) {
-    return const_cast<TupletInfo &>(tuplet_from_id(id, const_cast<const loia::Vec<TupletInfo> &>(tuplets)));
-}
+const TupletInfo &tuplet_from_id(int id, const loia::Vec<TupletInfo> &tuplets) { return find_tuplet(id, tuplets); }
+
+TupletInfo &tuplet_from_id(int id, loia::Vec<TupletInfo> &tuplets) { return find_tuplet(id, tuplets); }
 
 bool has_non_trivial_chord(const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes, const ReducedFraction &tuplet_on_time,
                            const ReducedFraction &tuplet_len) {

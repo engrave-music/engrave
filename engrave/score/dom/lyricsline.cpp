@@ -57,7 +57,7 @@ void LyricsLine::set_next_lyrics(Lyrics *l) { next_lyrics_ = EngravingObject::do
 
 LyricsLine::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {
-        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        const auto *owner = static_cast<const Spanner *>(item_);
         for (LyricsLineSegmentData &seg : segments) {
             if (seg.system) {
                 seg.system->remove_spanner_refs(owner);

@@ -1540,7 +1540,7 @@ TEST("ScoreCheckpointTest/RollbackPurgesLayoutSideSlotsFromEidRegister") {
         MasterScore &master = master_of(**doc);
         master.ensure_layout();
 
-        const EngravingItem *layout_clone = nullptr;
+        EngravingItem *layout_clone = nullptr;
         for (Measure *m = master.first_measure(); m && !layout_clone; m = m->next_measure()) {
             for (Segment *s = m->first(); s && !layout_clone; s = s->next()) {
                 for (EngravingItem *el : s->elist()) {
@@ -1549,7 +1549,7 @@ TEST("ScoreCheckpointTest/RollbackPurgesLayoutSideSlotsFromEidRegister") {
             }
         }
         REQUIRE(layout_clone != nullptr);
-        verify_purge(**doc, *const_cast<EngravingItem *>(layout_clone));
+        verify_purge(**doc, *layout_clone);
     }
 }
 

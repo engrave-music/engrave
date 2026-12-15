@@ -1114,17 +1114,17 @@ bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Pa
             item->set_drumset(sm_drumset);
         }
         if (!(*custom_drumset)) {
-            const_cast<Drumset *>(item->drumset())->clear();
+            item->drumset()->clear();
             *custom_drumset = true;
         }
-        const_cast<Drumset *>(item->drumset())->load_drum(e);
+        item->drumset()->load_drum(e);
     } else if (tag == "percussionPanelColumns") {
         // if we see one of these tags, a custom drumset will be created
         if (!item->drumset()) {
             item->set_drumset(sm_drumset);
         }
         if (!(*custom_drumset)) {
-            const_cast<Drumset *>(item->drumset())->clear();
+            item->drumset()->clear();
             *custom_drumset = true;
         }
         item->drumset()->set_percussion_panel_columns(e.read_int());

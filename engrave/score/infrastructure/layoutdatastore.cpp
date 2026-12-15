@@ -224,6 +224,11 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
     }
 }
 
+EngravingItem *LayoutDataStore::layout_copy(const EngravingItem &source) {
+    const auto found = layout_copies_.find(&source);
+    return found != layout_copies_.end() ? found->second : nullptr;
+}
+
 const EngravingItem *LayoutDataStore::layout_copy(const EngravingItem &source) const {
     const auto found = layout_copies_.find(&source);
     return found != layout_copies_.end() ? found->second : nullptr;
@@ -438,7 +443,7 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
             if (sp.is_text_line_base()) {
                 auto &segs = mut_data(static_cast<const TextLineBase &>(sp))->segments;
                 for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
-                    clear_snap_peer_links(ConstSnapNode{&sp, i}, segs[i].snapped_before, segs[i].snapped_after);
+                    clear_snap_peer_links(SnapNode{&sp, i}, segs[i].snapped_before, segs[i].snapped_after);
                 }
             }
             if (sp.is_guitar_bend()) {

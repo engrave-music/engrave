@@ -2159,7 +2159,7 @@ void Measure::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
     }
     if (id == Pid::REPEAT_START || id == Pid::REPEAT_END) {
         // change also coresponding mmRestMeasure
-        Measure *m = const_cast<Measure *>(to_measure(this)->covering_mm_rest_or_this());
+        Measure *m = covering_mm_rest_or_this();
         if (m != this) {
             m->change_property(id, v);
         }
@@ -2191,32 +2191,20 @@ Measure *Measure::mm_rest_last() const {
 //            return that MMRest.
 //    otherwise, return the measure itself.
 
-Measure *Measure::covering_mm_rest_or_this() {
-    if (!style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
-        return this;
-    }
-
-    if (mm_rest()) {
-        return mm_rest();
-    }
-
-    if (is_mm_rest()) {
-        return this;
-    }
-
-    const Measure *m = this;
-    while (m && !m->mm_rest()) {
-        m = m->prev_measure();
-    }
-
-    if (m && !m->mm_rest()->mm_rest_last()->is_before(this)) {
-        return m->mm_rest();
-    }
-
-    return this;
+template <typename M>
+static M *covering_measure(M *measure) {
+    if (!measure->style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) return measure;
+    if (auto *rest = measure->mm_rest()) return rest;
+    if (measure->is_mm_rest()) return measure;
+    auto *m = measure->prev_measure();
+    while (m && !m->mm_rest()) m = m->prev_measure();
+    if (m && !m->mm_rest()->mm_rest_last()->is_before(measure)) return m->mm_rest();
+    return measure;
 }
 
-const Measure *Measure::covering_mm_rest_or_this() const { return const_cast<Measure *>(this)->covering_mm_rest_or_this(); }
+Measure *Measure::covering_mm_rest_or_this() { return covering_measure(this); }
+
+const Measure *Measure::covering_mm_rest_or_this() const { return covering_measure(this); }
 
 int Measure::measure_repeat_count(staff_idx_t staff_idx) const {
     if (staff_idx >= mstaves_.size()) {
@@ -2265,21 +2253,26 @@ bool Measure::is_measure_repeat_group_with_prev_m(staff_idx_t staff_idx) const {
 //    for measures within group containing MeasureRepeat,
 //    return the measure (possibly this) at start of group
 
-Measure *Measure::first_of_measure_repeat_group(staff_idx_t staff_idx) const {
-    if (!is_measure_repeat_group(staff_idx)) {
+template <typename M>
+static M *first_repeat_measure(M *m, staff_idx_t staff_idx) {
+    if (!m->is_measure_repeat_group(staff_idx)) {
         return nullptr;
     }
-    Measure *m = const_cast<Measure *>(this);
-    for (int i = 1; i < measure_repeat_count(staff_idx); ++i) {
+    const int count = m->measure_repeat_count(staff_idx);
+    for (int i = 1; i < count; ++i) {
         m = m->prev_measure();
     }
     return m;
 }
 
+Measure *Measure::first_of_measure_repeat_group(staff_idx_t staff_idx) { return first_repeat_measure(this, staff_idx); }
+
+const Measure *Measure::first_of_measure_repeat_group(staff_idx_t staff_idx) const { return first_repeat_measure(this, staff_idx); }
+
 //    access MeasureRepeat element from anywhere in related group
 
 MeasureRepeat *Measure::measure_repeat_element(staff_idx_t staff_idx) const {
-    Measure *m = first_of_measure_repeat_group(staff_idx);
+    const Measure *m = first_of_measure_repeat_group(staff_idx);
     if (!m) {
         return nullptr;
     }
@@ -2478,15 +2471,14 @@ Fraction Measure::anacrusis_offset() const { return is_anacrusis() ? (timesig() 
 
 const BarLine *Measure::end_bar_line() const { return end_bar_line(0, true); }
 
-const BarLine *Measure::end_bar_line(staff_idx_t staff_idx, bool first) const {
+static BarLine *find_end_bar_line(Segment *s, staff_idx_t staff_idx, bool first) {
     // search barline segment:
-    Segment *s = last();
     while (s && !s->is_end_bar_line_type()) {
         s = s->prev();
     }
 
     if (s) {
-        for (const EngravingItem *e : s->elist()) {
+        for (EngravingItem *e : s->elist()) {
             // Return first barline or barline with matching staffIdx
             if (e && (e->staff_idx() == staff_idx || first)) {
                 return to_bar_line(e);
@@ -2495,6 +2487,10 @@ const BarLine *Measure::end_bar_line(staff_idx_t staff_idx, bool first) const {
     }
     return nullptr;
 }
+
+BarLine *Measure::end_bar_line() { return find_end_bar_line(last(), 0, true); }
+
+const BarLine *Measure::end_bar_line(staff_idx_t staff_idx, bool first) const { return find_end_bar_line(last(), staff_idx, first); }
 
 //    Assume all barlines have same type if there is more
 //    than one.

@@ -238,9 +238,9 @@ loia::String Dynamic::dynamic_text(DynamicType t) {
     return engrave::base::text_ops::from_utf8(::engrave::score::Dynamic::dyn_list[int(t)].text);
 }
 
-Expression *Dynamic::snapped_expression() const {
+Expression *Dynamic::snapped_expression() {
     const SnapNode sa = ldata()->snapped_after();
-    return sa.item && !sa.is_segment() && sa.item->is_expression() ? to_expression(sa.item) : nullptr;
+    return sa.item && !sa.is_segment() && sa.item->is_expression() ? to_expression(sa.resolve_for_edit(*score())) : nullptr;
 }
 
 SnapNode Dynamic::find_snap_before_hairpin_across_system_break() const {

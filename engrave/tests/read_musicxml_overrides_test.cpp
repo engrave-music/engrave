@@ -276,7 +276,7 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
     {
         auto seed = g_engine->open(as_bytes(dynamics_musicxml("", "")), {.format = engrave::Format::MUSIC_XML});
         REQUIRE(seed);
-        auto &config = const_cast<engrave::io::musicxml::MusicXmlConfiguration &>(engrave::DocAccess::context(**seed).music_xml());
+        auto &config = engrave::DocAccess::context(**seed).music_xml();
 
         struct RestoreInference {
             engrave::io::musicxml::MusicXmlConfiguration &config;

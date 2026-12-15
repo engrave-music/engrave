@@ -368,7 +368,7 @@ void BarLine::remove_impl(EngravingItem *e) {
 }
 
 PropertyValue BarLine::get_property_impl(Pid id) const {
-    if (EngravingObject *e = const_cast<BarLine *>(this)->property_delegate(id)) {
+    if (const EngravingObject *e = property_delegate(id)) {
         return e->get_property(id);
     }
 
@@ -435,7 +435,7 @@ PlayCountText *BarLine::play_count_text() const {
 }
 
 PropertyValue BarLine::property_default_impl(Pid property_id) const {
-    if (EngravingObject *e = const_cast<BarLine *>(this)->property_delegate(property_id)) {
+    if (const EngravingObject *e = property_delegate(property_id)) {
         return e->property_default(property_id);
     }
 

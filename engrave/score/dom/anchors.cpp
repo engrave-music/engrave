@@ -234,29 +234,20 @@ void MoveElementAnchors::do_move_harmony_or_fret_diagram_segment(EngravingItem *
 }
 
 void MoveElementAnchors::move_snapped_items(EngravingItem *element, Segment *new_seg, Fraction tick_diff) {
-    if (SnapNode after = element->mutldata()->snapped_after()) {
-        if (!after.is_segment() && after.item->is_text_base() && after.item->parent() != new_seg) {
-            element->score()->change_parent(after.item, new_seg, after.item->staff_idx());
-            move_snapped_items(after.item, new_seg, tick_diff);
-        } else if (after.is_segment() && after.item->is_text_line_base()) {
-            TextLineBase *text_line = static_cast<TextLineBase *>(after.item);
-            if (text_line->tick() != new_seg->tick()) {
-                text_line->move_start(tick_diff);
-            }
+    auto move_peer = [&](SnapNode peer, bool after) {
+        auto *item = peer.resolve_for_edit(*element->score());
+        if (!item) return;
+        if (!peer.is_segment() && item->is_text_base() && item->parent() != new_seg) {
+            element->score()->change_parent(item, new_seg, item->staff_idx());
+            move_snapped_items(item, new_seg, tick_diff);
+        } else if (peer.is_segment() && item->is_text_line_base()) {
+            auto *line = to_text_line_base(item);
+            if (after && line->tick() != new_seg->tick()) line->move_start(tick_diff);
+            if (!after && line->tick2() != new_seg->tick()) line->move_end(tick_diff);
         }
-    }
-
-    if (SnapNode before = element->mutldata()->snapped_before()) {
-        if (!before.is_segment() && before.item->is_text_base() && before.item->parent() != new_seg) {
-            element->score()->change_parent(before.item, new_seg, before.item->staff_idx());
-            move_snapped_items(before.item, new_seg, tick_diff);
-        } else if (before.is_segment() && before.item->is_text_line_base()) {
-            TextLineBase *text_line = static_cast<TextLineBase *>(before.item);
-            if (text_line->tick2() != new_seg->tick()) {
-                text_line->move_end(tick_diff);
-            }
-        }
-    }
+    };
+    move_peer(element->ldata()->snapped_after(), true);
+    move_peer(element->ldata()->snapped_before(), false);
 }
 
 /********************************************

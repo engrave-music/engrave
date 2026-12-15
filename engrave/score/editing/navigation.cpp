@@ -31,7 +31,8 @@ import engrave.score.dom;
 namespace engrave::score {
 //    return next Chord or Rest
 
-ChordRest *Navigation::next_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options) {
+template <typename CR>
+static CR *find_next_chord_rest(CR *cr, const ChordRestNavigateOptions &options) {
     if (!cr) {
         return nullptr;
     }
@@ -107,10 +108,17 @@ ChordRest *Navigation::next_chord_rest(const ChordRest *cr, const ChordRestNavig
     return nullptr;
 }
 
+ChordRest *Navigation::next_chord_rest(ChordRest *cr, const ChordRestNavigateOptions &options) { return find_next_chord_rest(cr, options); }
+
+const ChordRest *Navigation::next_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options) {
+    return find_next_chord_rest(cr, options);
+}
+
 //    return previous Chord or Rest
 //    if grace is true, include grace notes
 
-ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options) {
+template <typename CR>
+static CR *find_prev_chord_rest(CR *cr, const ChordRestNavigateOptions &options) {
     if (!cr) {
         return nullptr;
     }
@@ -194,6 +202,12 @@ ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavig
     }
 
     return nullptr;
+}
+
+ChordRest *Navigation::prev_chord_rest(ChordRest *cr, const ChordRestNavigateOptions &options) { return find_prev_chord_rest(cr, options); }
+
+const ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options) {
+    return find_prev_chord_rest(cr, options);
 }
 
 //    - find the lyric (if any) before this one (not including lines)

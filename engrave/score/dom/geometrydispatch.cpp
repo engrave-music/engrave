@@ -43,7 +43,7 @@ struct GeometryDispatch::Impl {
         PointF (*page_pos)(const EngravingItem &);
         PointF (*canvas_pos)(const EngravingItem &);
         PlacementV (*placement)(const EngravingItem &);
-        EngravingItem *(*element_base)(const EngravingItem &);
+        const EngravingItem *(*element_base)(const EngravingItem &);
         Color (*color)(const EngravingItem &);
         Color (*cur_color)(const EngravingItem &);
         bool (*collect_for_drawing)(const EngravingItem &);
@@ -61,7 +61,7 @@ struct GeometryDispatch::Impl {
             +[](const EngravingItem &) -> PointF { return PointF(); },
             +[](const EngravingItem &) -> PointF { return PointF(); },
             +[](const EngravingItem &) -> PlacementV { return PlacementV::BELOW; },
-            +[](const EngravingItem &) -> EngravingItem * { return nullptr; },
+            +[](const EngravingItem &) -> const EngravingItem * { return nullptr; },
             +[](const EngravingItem &) -> Color { return Color(); },
             +[](const EngravingItem &) -> Color { return Color(); },
             +[](const EngravingItem &) -> bool { return false; },
@@ -82,7 +82,7 @@ struct GeometryDispatch::Impl {
             +[](const EngravingItem &i) -> PointF { return static_cast<const T &>(i).T::page_pos_impl(); },
             +[](const EngravingItem &i) -> PointF { return static_cast<const T &>(i).T::canvas_pos_impl(); },
             +[](const EngravingItem &i) -> PlacementV { return static_cast<const T &>(i).T::placement_impl(); },
-            +[](const EngravingItem &i) -> EngravingItem * { return static_cast<const T &>(i).T::element_base_impl(); },
+            +[](const EngravingItem &i) -> const EngravingItem * { return static_cast<const T &>(i).T::element_base_impl(); },
             +[](const EngravingItem &i) -> Color { return static_cast<const T &>(i).T::color_impl(); },
             +[](const EngravingItem &i) -> Color { return static_cast<const T &>(i).T::cur_color_impl(); },
             +[](const EngravingItem &i) -> bool { return static_cast<const T &>(i).T::collect_for_drawing_impl(); },
@@ -298,7 +298,7 @@ PlacementV GeometryDispatch::placement(const EngravingItem &item) {
     return Impl::table[static_cast<unsigned char>(item.type())].placement(item);
 }
 
-EngravingItem *GeometryDispatch::element_base(const EngravingItem &item) {
+const EngravingItem *GeometryDispatch::element_base(const EngravingItem &item) {
     return Impl::table[static_cast<unsigned char>(item.type())].element_base(item);
 }
 

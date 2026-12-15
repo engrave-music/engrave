@@ -270,7 +270,7 @@ Slur *ChordRest::slur(const ChordRest *second_chord_rest) const {
     if (second_chord_rest == nullptr) {
         ChordRestNavigateOptions options;
         options.disable_over_repeats = true;
-        second_chord_rest = Navigation::next_chord_rest(const_cast<ChordRest *>(this), options);
+        second_chord_rest = Navigation::next_chord_rest(this, options);
     }
     int current_tick = tick().ticks();
     Slur *result = nullptr;
@@ -429,7 +429,7 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const {
     const bool source_only = LayoutReadBarrier::active();
     auto *b = source_only ? authored_beam() : beam();
     const Beam *view = b;
@@ -442,7 +442,7 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (Lyrics *l : lyrics()) {
         if (l) l->scan_elements(func);
     }
-    DurationElement *de = this;
+    const DurationElement *de = this;
     while (Tuplet *t = de->tuplet()) {
         const auto els = t->elements();
         if (els.empty() || els.front() != de) {

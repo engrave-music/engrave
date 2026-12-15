@@ -980,7 +980,7 @@ struct TLayout {
     static void layout_text_line(TextLine *item, LayoutContext &ctx);
     static void layout_text_line_segment(TextLine *item, TextLineBaseSegmentData &seg, LayoutContext &ctx);
     static void layout_text_line_base(TextLineBase *item, LayoutContext &ctx);
-    static void layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmentData &seg, LayoutContext &ctx);
+    static void layout_text_line_base_segment(const TextLineBase *tl, TextLineBaseSegmentData &seg, LayoutContext &ctx);
     static Shape recalculate_text_line_base_segment_shape(const TextLineBase *tl, const TextLineBaseSegmentData &seg);
 
     static void layout_tie(Tie *item, LayoutContext &ctx);
@@ -1023,7 +1023,7 @@ private:
     static void check_rehearsal_mark_vs_big_time_sig(const RehearsalMark *item, RehearsalMark::LayoutData *ldata);
 
     static void manage_tempo_change_snapping(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
-    static void do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
+    static void do_layout_gradual_tempo_change_segment(const GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
                                                        LayoutContext &ctx);
 
     static void align_tab_grace_notes_to_main_stave(GraceNotesGroup *grace_notes, const Staff *notation_staff);

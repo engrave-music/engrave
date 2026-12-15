@@ -51,7 +51,7 @@ struct alignas(16) PoolLookupView {
             return nullptr;
         }
         const loia::u8 shift = chunk_shift;
-        const loia::u8 *chunk = nullptr;
+        loia::u8 *chunk = nullptr;
         loia::mem_copy(&chunk, static_cast<const loia::u8 *>(chunks) + static_cast<loia::usize>(idx >> shift) * sizeof(void *),
                        sizeof(chunk));
         const loia::u32 local = idx & ((loia::u32{1} << shift) - 1u);
@@ -67,7 +67,7 @@ struct alignas(16) PoolLookupView {
         }
         const loia::usize off = (static_cast<loia::usize>(storage_offset_qwords) << 3) +
                                 static_cast<loia::usize>(local) * static_cast<loia::usize>(slot_stride);
-        return const_cast<loia::u8 *>(chunk + off);
+        return chunk + off;
     }
 
     template <loia::usize ChunkSize>
@@ -79,7 +79,7 @@ struct alignas(16) PoolLookupView {
             return nullptr;
         }
         constexpr loia::usize mask = ChunkSize - 1u;
-        const loia::u8 *chunk = nullptr;
+        loia::u8 *chunk = nullptr;
         loia::mem_copy(&chunk, static_cast<const loia::u8 *>(chunks) + static_cast<loia::usize>(idx / ChunkSize) * sizeof(void *),
                        sizeof(chunk));
         const loia::usize local = idx & mask;
@@ -94,7 +94,7 @@ struct alignas(16) PoolLookupView {
             return nullptr;
         }
         const loia::usize off = (static_cast<loia::usize>(storage_offset_qwords) << 3) + local * static_cast<loia::usize>(slot_stride);
-        return const_cast<loia::u8 *>(chunk + off);
+        return chunk + off;
     }
 };
 
@@ -535,7 +535,7 @@ struct TypedDomPool {
         if (type_tag_ != ElementType::INVALID && id.type() != type_tag_) return nullptr;
         const loia::u32 idx = id.index();
         if (idx >= next_fresh_) return nullptr;
-        const auto &chunk = *chunks_[idx / ChunkSize];
+        auto &chunk = *chunks_[idx / ChunkSize];
         const loia::usize local = idx % ChunkSize;
         if ((chunk.live_mask & bit(local)) == 0) return nullptr;
         if (chunk.gen[local] != id.generation()) return nullptr;
@@ -941,8 +941,8 @@ private:
         return __builtin_launder(reinterpret_cast<T *>(chunk.storage[local].bytes));
     }
 
-    static T *payload(const Chunk &chunk, loia::usize local) noexcept {
-        return __builtin_launder(const_cast<T *>(reinterpret_cast<const T *>(chunk.storage[local].bytes)));
+    static const T *payload(const Chunk &chunk, loia::usize local) noexcept {
+        return __builtin_launder(reinterpret_cast<const T *>(chunk.storage[local].bytes));
     }
 
     static void poison([[maybe_unused]] const void *address, [[maybe_unused]] loia::usize size) noexcept {
@@ -1066,11 +1066,13 @@ struct EIDRegister {
 
     inline loia::u64 document_id() const noexcept { return document_; }
 
+    inline loia::u64 max_sequential_val() const noexcept { return max_sequential_val_; }
+
     EID new_eid(bool sequential = true);
-    EID new_eid_for_item(const EngravingObject *item);
+    EID new_eid_for_item(EngravingObject *item);
     // False, and neither identity touched, when the EID already belongs to another
     // element; the caller gives the element a fresh EID instead.
-    bool register_item_eid(const EID &eid, const EngravingObject *item);
+    bool register_item_eid(const EID &eid, EngravingObject *item);
     // Validate and resolve an authored child carrier EID without enrolling a DOM object.
     EID resolve_carrier_eid(const EID &eid);
     void remove_item(const EngravingObject *item);
@@ -1276,6 +1278,7 @@ struct LayoutDataStore {
     inline ScoreOutput &score_output() { return output_; }
 
     void register_layout_copy(const EngravingItem &source, EngravingItem &display);
+    EngravingItem *layout_copy(const EngravingItem &source);
     const EngravingItem *layout_copy(const EngravingItem &source) const;
     void clear_layout_copies(const Measure &display);
     void retire_layout_copy(const EngravingItem &item);

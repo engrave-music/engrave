@@ -72,7 +72,7 @@ public:
         DurationElement::clear_dom_links_for_rollback();
     }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const;
 
     void unlink_tracked_impl();
 
@@ -1274,15 +1274,15 @@ public:
 
     inline bool has_courtesy_key_sig() const { return ldata()->has_courtesy_key_sig; }
 
-    inline void set_has_courtesy_key_sig(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_key_sig = v; }
+    inline void set_has_courtesy_key_sig(bool v) { mutldata()->has_courtesy_key_sig = v; }
 
     inline bool has_courtesy_time_sig() const { return ldata()->has_courtesy_time_sig; }
 
-    inline void set_has_courtesy_time_sig(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_time_sig = v; }
+    inline void set_has_courtesy_time_sig(bool v) { mutldata()->has_courtesy_time_sig = v; }
 
     inline bool has_courtesy_clef() const { return ldata()->has_courtesy_clef; }
 
-    inline void set_has_courtesy_clef(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_clef = v; }
+    inline void set_has_courtesy_clef(bool v) { mutldata()->has_courtesy_clef = v; }
 
     inline bool end_of_measure_change() const { return flag(ElementFlag::END_OF_MEASURE_CHANGE); }
 
@@ -1447,8 +1447,9 @@ public:
     bool is_measure_repeat_group(staff_idx_t staff_idx) const;
     bool is_measure_repeat_group_with_next_m(staff_idx_t staff_idx) const;
     bool is_measure_repeat_group_with_prev_m(staff_idx_t staff_idx) const;
-    Measure *first_of_measure_repeat_group(staff_idx_t staff_idx) const; // used to find beginning of group
-    MeasureRepeat *measure_repeat_element(staff_idx_t staff_idx) const;  // get measure repeat element from anywhere within group
+    Measure *first_of_measure_repeat_group(staff_idx_t staff_idx);
+    const Measure *first_of_measure_repeat_group(staff_idx_t staff_idx) const; // used to find beginning of group
+    MeasureRepeat *measure_repeat_element(staff_idx_t staff_idx) const;        // get measure repeat element from anywhere within group
     int measure_repeat_num_measures(staff_idx_t staff_idx) const;
     bool is_one_measure_repeat(staff_idx_t staff_idx) const;
     bool next_is_one_measure_repeat(staff_idx_t staffidx) const;
@@ -1474,6 +1475,7 @@ public:
 
     const BarLine *rendered_start_bar_line(staff_idx_t staff, bool first = false) const;
 
+    BarLine *end_bar_line();
     const BarLine *end_bar_line() const;
     const BarLine *end_bar_line(staff_idx_t staff_idx, bool first = false) const;
     BarLineType end_bar_line_type() const;
@@ -1752,8 +1754,8 @@ protected:
 
     Rest(const ElementType &type, DummyParentOr<Segment> parent);
     Rest(const ElementType &type, DummyParentOr<Segment> parent, const TDuration &);
-    Rest(const Rest &, bool link = false);
-    Rest(ElementType type, const Rest &, bool link = false);
+    Rest(const Rest &, Rest *link_source = nullptr);
+    Rest(ElementType type, const Rest &, Rest *link_source = nullptr);
 
     Sid get_property_style_impl(Pid pid) const;
 
@@ -1789,7 +1791,7 @@ private:
 
 public:
     MMRest(DummyParentOr<Segment> s);
-    MMRest(const MMRest &, bool link = false);
+    MMRest(const MMRest &, MMRest *link_source = nullptr);
 
     EngravingItem *linked_clone_impl();
 

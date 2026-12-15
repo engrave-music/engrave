@@ -616,7 +616,7 @@ Note::~Note() {
     spanner_back_.clear();
 }
 
-loia::Vec<Note *> Note::compound_notes() const {
+loia::Vec<Note *> Note::compound_notes() {
     loia::Vec<Note *> elements;
     if (Note *note = first_tied_note()) {
         elements.push_back(note);
@@ -645,7 +645,8 @@ loia::Vec<Note *> Note::compound_notes() const {
     return elements;
 }
 
-Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
+Note::Note(const Note &n, Note *link_source) : EngravingItem(n, link_source != nullptr) {
+    const bool link = link_source != nullptr;
     if (is_checkpoint_copy_active()) {
         authored_overrides = n.authored_overrides;
         attack_ = n.attack_;
@@ -696,7 +697,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
 
     clone_authored_overrides(authored_overrides, n.authored_overrides, *master_score()->eid_register());
     if (link) {
-        mutate_link_objects(this, const_cast<Note *>(&n));
+        mutate_link_objects(this, link_source);
     }
     subchannel_ = n.subchannel_;
     line_ = n.line_;
@@ -741,7 +742,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
         EngravingItem *ce = e->clone();
         add(ce);
         if (link) {
-            mutate_link_objects(ce, const_cast<EngravingItem *>(e));
+            mutate_link_objects(ce, e);
         }
     }
 
@@ -1780,7 +1781,7 @@ double Note::mag_impl() const {
     return m;
 }
 
-EngravingItem *Note::element_base_impl() const { return chord(); }
+const EngravingItem *Note::element_base_impl() const { return chord(); }
 
 void Note::set_small(bool val) { is_small_ = val; }
 
@@ -2007,7 +2008,7 @@ int Note::epitch() const { return pitch_ - (concert_pitch() ? 0 : transposition(
 int Note::linked_ottava_pitch_offset() const {
     int linked_ottava_pitch_offset = 0;
     if (has_links() && staff()->pitch_offset(tick()) == 0) {
-        for (EngravingObject *link : link_list()) {
+        for (const EngravingObject *link : link_list()) {
             int offset = to_note(link)->staff()->pitch_offset(tick());
             if (offset != 0) {
                 linked_ottava_pitch_offset = offset;
@@ -2291,42 +2292,26 @@ NoteVal Note::note_val() const {
     return nval;
 }
 
-Note *Note::last_tied_note(bool ignore_playback) const {
-    loia::Vec<const Note *> notes;
-    const Note *note = this;
-    notes.push_back(note);
-    while (note->tie_for() && (ignore_playback || note->tie_for()->play_spanner())) {
-        if (loia::find(notes.begin(), notes.end(), note->tie_for()->end_note()) != notes.end()) {
-            break;
-        }
-        if (!note->tie_for()->end_note()) {
-            break;
-        }
-        note = note->tie_for()->end_note();
-        notes.push_back(note);
+template <typename N>
+static N *tied_endpoint(N *note, bool forward, bool ignore_playback) {
+    loia::Vec<const Note *> visited;
+    while (auto *tie = forward ? note->tie_for() : note->tie_back()) {
+        if (!ignore_playback && !tie->play_spanner()) break;
+        visited.push_back(note);
+        auto *next = forward ? tie->end_note() : tie->start_note();
+        if (!next || loia::find(visited.begin(), visited.end(), next) != visited.end()) break;
+        note = next;
     }
-    return const_cast<Note *>(note);
+    return note;
 }
 
-//    if note has ties, return last note in chain
-//    - handle recursion in connected notes
+Note *Note::last_tied_note(bool ignore_playback) { return tied_endpoint(this, true, ignore_playback); }
 
-Note *Note::first_tied_note(bool ignore_playback) const {
-    loia::Vec<const Note *> notes;
-    const Note *note = this;
-    notes.push_back(note);
-    while (note->tie_back() && (ignore_playback || note->tie_back()->play_spanner())) {
-        if (loia::find(notes.begin(), notes.end(), note->tie_back()->start_note()) != notes.end()) {
-            break;
-        }
-        if (!note->tie_back()->start_note()) {
-            break;
-        }
-        note = note->tie_back()->start_note();
-        notes.push_back(note);
-    }
-    return const_cast<Note *>(note);
-}
+const Note *Note::last_tied_note(bool ignore_playback) const { return tied_endpoint(this, true, ignore_playback); }
+
+Note *Note::first_tied_note(bool ignore_playback) { return tied_endpoint(this, false, ignore_playback); }
+
+const Note *Note::first_tied_note(bool ignore_playback) const { return tied_endpoint(this, false, ignore_playback); }
 
 loia::Vec<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ties) {
     // Returns all notes ahead of startNote in a chain of ties
@@ -2363,7 +2348,7 @@ loia::Vec<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ti
     return notes;
 }
 
-loia::Vec<Note *> Note::tied_notes() const {
+loia::Vec<Note *> Note::tied_notes() {
     // Backtrack to the first tied note in a chain, then return all notes in the chain ahead of it
     Note *note = first_tied_note();
 

@@ -90,7 +90,8 @@ struct Factory {
     static Breath *create_breath(DummyParentOr<Segment> parent);
 
     static Chord *create_chord(DummyParentOr<Segment> parent);
-    static Chord *copy_chord(Score *sc, const Chord &src, bool link = false);
+    static Chord *copy_chord(Score *sc, const Chord &src);
+    static Chord *copy_chord(Score *sc, Chord &src, bool link);
 
     static ChordLine *create_chord_line(DummyParentOr<Chord> parent);
     static ChordLine *copy_chord_line(Score *sc, const ChordLine &src);
@@ -134,7 +135,8 @@ struct Factory {
     static MeasureRepeat *copy_measure_repeat(Score *sc, const MeasureRepeat &src);
 
     static Note *create_note(DummyParentOr<Chord> parent);
-    static Note *copy_note(Score *sc, const Note &src, bool link = false);
+    static Note *copy_note(Score *sc, const Note &src);
+    static Note *copy_note(Score *sc, Note &src, bool link);
 
     static NoteLine *create_note_line(DummyParentOr<Note> parent);
 
@@ -154,9 +156,11 @@ struct Factory {
 
     static Rest *create_rest(DummyParentOr<Segment> parent);
     static Rest *create_rest(DummyParentOr<Segment> parent, const TDuration &t);
-    static Rest *copy_rest(Score *sc, const Rest &src, bool link = false);
+    static Rest *copy_rest(Score *sc, const Rest &src);
+    static Rest *copy_rest(Score *sc, Rest &src, bool link);
     static MMRest *create_mm_rest(DummyParentOr<Segment> parent);
-    static MMRest *copy_mm_rest(Score *sc, const MMRest &src, bool link = false);
+    static MMRest *copy_mm_rest(Score *sc, const MMRest &src);
+    static MMRest *copy_mm_rest(Score *sc, MMRest &src, bool link);
 
     static DeadSlapped *create_dead_slapped(Rest *parent);
     static DeadSlapped *copy_dead_slapped(Score *sc, const DeadSlapped &src);
@@ -852,8 +856,8 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
     }
 }
 
-template <typename Fn>
-void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
+template <typename Item, typename Fn>
+void visit_owned_children(Item &item, Fn &&visit) {
     visit(item.left_paren());
     visit(item.right_paren());
 
@@ -890,7 +894,8 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
             for (auto *art : chord->articulations()) visit(art);
             visit(chord->arpeggio());
             visit(chord->tremolo_single_chord());
-            if (auto *tremolo = chord->tremolo_two_chord(); tremolo && tremolo->chord1_id() == chord->dom_handle<Chord>()) visit(tremolo);
+            if (auto *tremolo = chord->tremolo_two_chord(); tremolo && tremolo->chord1_id() == chord->template dom_handle<Chord>())
+                visit(tremolo);
             break;
         }
         case ElementType::REST:
@@ -964,9 +969,13 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
 }
 
 template <typename Fn>
+void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
+    visit_owned_children(item, visit);
+}
+
+template <typename Fn>
 void for_each_owned_item_child(const EngravingItem &item, Fn &&visit) {
-    for_each_owned_item_child(const_cast<EngravingItem &>(item),
-                              [&](EngravingItem *child) { visit(static_cast<const EngravingItem *>(child)); });
+    visit_owned_children(item, [&](const EngravingItem *child) { visit(child); });
 }
 
 } // namespace engrave::score

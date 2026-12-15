@@ -89,10 +89,10 @@ loia::Vec<const midi::Event *> midi_events_at(const TimelineSequencer &sequencer
     return result;
 }
 
-const Chord *find_chord(const Score *score, const int tick, const track_idx_t track) {
+Chord *find_chord(Score *score, const int tick, const track_idx_t track) {
     for (const MeasureBase *mb = score->first(); mb; mb = mb->next()) {
         if (mb->is_measure()) {
-            if (const Chord *chord = to_measure(mb)->find_chord(Fraction::from_ticks(tick), track)) {
+            if (Chord *chord = to_measure(mb)->find_chord(Fraction::from_ticks(tick), track)) {
                 return chord;
             }
         }
@@ -100,9 +100,9 @@ const Chord *find_chord(const Score *score, const int tick, const track_idx_t tr
     return nullptr;
 }
 
-void add_grace(Score *score, const Chord *chord, const int pitch, const NoteType type, const int ticks) {
+void add_grace(Score *score, Chord *chord, const int pitch, const NoteType type, const int ticks) {
     score->mutation_session()->begin();
-    score->set_grace_note(const_cast<Chord *>(chord), pitch, type, ticks);
+    score->set_grace_note(chord, pitch, type, ticks);
     score->mutation_session()->end();
 }
 
@@ -250,7 +250,7 @@ TEST("EngravingArticulationPrecedenceTests/GraceBeforeAndAfterOneChord") {
     for (const Case &c : cases) {
         DeletePtr<MasterScore> score(ScoreRW::read_score(c.score));
         REQUIRE(score);
-        const Chord *chord = find_chord(score.get(), 0, 0);
+        Chord *chord = find_chord(score.get(), 0, 0);
         REQUIRE(chord);
         REQUIRE(chord->notes().front()->pitch() == 65);
         add_grace(score.get(), chord, 69, c.before_type, c.before_ticks);
@@ -288,7 +288,7 @@ TEST("EngravingArticulationPrecedenceTests/GraceBeforeAndAfterInMultibend") {
     DeletePtr<MasterScore> score(ScoreRW::read_score("playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx"));
     REQUIRE(score);
 
-    const Chord *principal = find_chord(score.get(), 2880, 0);
+    Chord *principal = find_chord(score.get(), 2880, 0);
     REQUIRE(principal);
     REQUIRE(principal->notes().front()->pitch() == 55);
     REQUIRE(principal->grace_notes_after().size() == 2u);
@@ -545,7 +545,7 @@ TEST("EngravingArticulationPrecedenceTests/ArpeggioOverOrnamentAndTremolo") {
     for (const bool tremolo : {false, true}) {
         DeletePtr<MasterScore> score(ScoreRW::read_score("playback/playbackeventsrenderer_data/chord_arpeggio/chord_arpeggio.mscx"));
         REQUIRE(score);
-        Chord *chord = const_cast<Chord *>(find_chord(score.get(), 0, 0));
+        Chord *chord = find_chord(score.get(), 0, 0);
         REQUIRE(chord);
         REQUIRE(chord->arpeggio());
 
@@ -591,7 +591,7 @@ TEST("EngravingArticulationPrecedenceTests/MixedBeforeGroupWithDefaultProfile") 
     DeletePtr<MasterScore> score(
         ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx"));
     REQUIRE(score);
-    const Chord *chord = find_chord(score.get(), 0, 0);
+    Chord *chord = find_chord(score.get(), 0, 0);
     REQUIRE(chord);
     add_grace(score.get(), chord, 69, NoteType::APPOGGIATURA, Constants::division / 2);
     add_grace(score.get(), chord, 71, NoteType::ACCIACCATURA, Constants::division / 2);
@@ -631,7 +631,7 @@ TEST("EngravingArticulationPrecedenceTests/GraceGroupBudgetRounding") {
         DeletePtr<MasterScore> score(
             ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx"));
         REQUIRE(score);
-        const Chord *chord = find_chord(score.get(), 0, 0);
+        Chord *chord = find_chord(score.get(), 0, 0);
         REQUIRE(chord);
         add_grace(score.get(), chord, 69, c.before_type, Constants::division / 2);
         if (c.before_type == NoteType::APPOGGIATURA) {
@@ -689,8 +689,8 @@ TEST("EngravingArticulationPrecedenceTests/MultibendInheritedGraceMarker") {
         DeletePtr<MasterScore> score(
             ScoreRW::read_score("playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx"));
         REQUIRE(score);
-        Chord *first = const_cast<Chord *>(find_chord(score.get(), 0, 0));
-        Chord *second = const_cast<Chord *>(find_chord(score.get(), Constants::division, 0));
+        Chord *first = find_chord(score.get(), 0, 0);
+        Chord *second = find_chord(score.get(), Constants::division, 0);
         REQUIRE((first && second));
         Note *second_note = second->notes().front();
         second_note->set_pitch(67);
@@ -748,7 +748,7 @@ TEST("EngravingArticulationPrecedenceTests/MixedBeforeGroupWithoutAfterGraces") 
     DeletePtr<MasterScore> score(
         ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_acciaccatura/single_note_acciaccatura.mscx"));
     REQUIRE(score);
-    const Chord *chord = find_chord(score.get(), 0, 0);
+    Chord *chord = find_chord(score.get(), 0, 0);
     REQUIRE(chord);
     REQUIRE(chord->grace_notes_before().size() == 1u);
     add_grace(score.get(), chord, 69, NoteType::APPOGGIATURA, Constants::division / 2);

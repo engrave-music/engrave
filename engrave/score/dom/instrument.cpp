@@ -281,18 +281,18 @@ int Instrument::recognize_midi_program() const {
 //   action
 //---------------------------------------------------------
 
-NamedEventList *Instrument::midi_action(const loia::String &s, int channel_idx) const {
+const NamedEventList *Instrument::midi_action(const loia::String &s, int channel_idx) const {
     // first look in channel list
 
     for (const NamedEventList &a : channel_[channel_idx]->midi_actions) {
         if (s == a.name) {
-            return const_cast<NamedEventList *>(&a);
+            return &a;
         }
     }
 
     for (const NamedEventList &a : midi_actions_) {
         if (s == a.name) {
-            return const_cast<NamedEventList *>(&a);
+            return &a;
         }
     }
     return 0;

@@ -402,19 +402,6 @@ void EngravingObject::move_to_dummy() {
     }
 }
 
-EngravingItemList EngravingObject::get_children(bool include_invisible) const {
-    EngravingItemList children_list;
-    auto collect_children = [&](EngravingItem *item) {
-        if (item != this && (include_invisible || item->visible())) {
-            children_list.push_back(item);
-        }
-    };
-
-    const_cast<EngravingObject *>(this)->scan_elements(collect_children);
-
-    return children_list;
-}
-
 void EngravingObject::scan_elements(loia::FnRef<void(EngravingItem *)> func) { TreeDispatch::scan_elements(*this, func); }
 
 void EngravingObject::set_score(Score *s) { TreeDispatch::set_score(*this, s); }
@@ -812,18 +799,30 @@ void EngravingObject::unlink_tracked_impl() {
     }
 }
 
-SmallLinkList EngravingObject::link_list() const {
+SmallLinkList EngravingObject::link_list() {
     if (link_group_id_ != 0) {
         if (const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
             return pool->members(link_group_id_);
         }
     }
     SmallLinkList result;
-    result.push_back(const_cast<EngravingObject *>(this));
+    result.push_back(this);
     return result;
 }
 
-SmallLinkList EngravingObject::link_list_for_property_propagation() const { return link_list_for_property_propagation_impl(); }
+ConstLinkList EngravingObject::link_list() const {
+    if (link_group_id_ != 0) {
+        if (const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
+            const auto members = pool->members(link_group_id_);
+            return {members.begin(), members.end()};
+        }
+    }
+    ConstLinkList result;
+    result.push_back(this);
+    return result;
+}
+
+SmallLinkList EngravingObject::link_list_for_property_propagation() { return link_list_for_property_propagation_impl(); }
 
 int EngravingObject::get_property_flags_idx(Pid id) const {
     if (element_type_traits(type()).is_text_base) {

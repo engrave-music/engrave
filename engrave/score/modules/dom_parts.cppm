@@ -264,7 +264,7 @@ struct Instrument {
     Instrument(const Instrument &);
     ~Instrument();
 
-    NamedEventList *midi_action(const loia::String &s, int channel) const;
+    const NamedEventList *midi_action(const loia::String &s, int channel) const;
     int channel_idx(const loia::String &s) const;
     double get_velocity_multiplier(const loia::String &name) const;
     void update_gate_time(int *gate_time, const loia::String &name) const;
@@ -626,7 +626,7 @@ struct InstrumentGroup {
     loia::String id;
     loia::String name;
     bool extended; // belongs to extended instruments set if true
-    loia::Vec<const InstrumentTemplate *> instrument_templates;
+    loia::Vec<InstrumentTemplate *> instrument_templates;
     void read(XmlReader &);
     void clear();
 
@@ -653,9 +653,9 @@ struct InstrumentCatalog {
     InstrumentCatalog(const InstrumentCatalog &) = delete;
     InstrumentCatalog &operator=(const InstrumentCatalog &) = delete;
 
-    loia::Vec<const InstrumentGroup *> groups;
-    loia::Vec<const InstrumentGenre *> genres;
-    loia::Vec<const InstrumentFamily *> families;
+    loia::Vec<InstrumentGroup *> groups;
+    loia::Vec<InstrumentGenre *> genres;
+    loia::Vec<InstrumentFamily *> families;
     loia::Vec<MidiArticulation> articulations;
     loia::Vec<ScoreOrder> orders;
 };
@@ -672,7 +672,7 @@ extern const InstrumentTemplate *search_template_for_instr_name_list(const loia:
 extern const InstrumentTemplate *search_template_for_midi_program(int bank, int program, bool use_drumset = false);
 extern const InstrumentGenre *search_instrument_genre(const loia::String &id);
 
-extern void add_template_to_group(const InstrumentTemplate *templ, const loia::String &group_id);
+extern void add_template_to_group(InstrumentTemplate *templ, const loia::String &group_id);
 
 extern ClefType default_clef(int patch);
 } // namespace engrave::score
@@ -945,7 +945,7 @@ public:
 
     inline const loia::Vec<PartId> &origin_part_ids() const noexcept { return origin_parts_; }
 
-    const Part *origin_part_impl(track_idx_t shared_track, const Fraction &tick) const;
+    Part *mapped_or_first_origin(track_idx_t shared_track, const Fraction &tick) const;
     Part *origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const;
 
     loia::String part_name_impl() const;

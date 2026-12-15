@@ -245,7 +245,8 @@ Chord::Chord(DummyParentOr<Segment> parent) : ChordRest(ElementType::CHORD, pare
     combine_voice_ = AutoOnOff::AUTO;
 }
 
-Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
+Chord::Chord(const Chord &c, Chord *link_source) : ChordRest(c, link_source != nullptr) {
+    const bool link = link_source != nullptr;
     if (is_checkpoint_copy_active()) {
         authored_overrides = c.authored_overrides;
         notes_ = c.notes_;
@@ -277,7 +278,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
             (carrier.child.role == AuthoredChildRole::PAREN_LEFT || carrier.child.role == AuthoredChildRole::PAREN_RIGHT))
             carrier.track = c.track();
     if (link) {
-        mutate_link_objects(this, const_cast<Chord *>(&c));
+        mutate_link_objects(this, link_source);
     }
 
     for (Note *onote : c.notes()) {
@@ -805,11 +806,11 @@ bool Chord::all_notes_tied_to_next() const {
 }
 
 bool Chord::all_elements_invisible() const {
-    for (EngravingObject *child : get_children()) {
-        if (to_engraving_item(child)->visible()) {
-            return false;
-        }
-    }
+    bool visible_child = false;
+    scan_elements_impl([&](const EngravingItem *child) {
+        if (child != this && child->visible()) visible_child = true;
+    });
+    if (visible_child) return false;
 
     for (Chord *grace : grace_notes()) {
         if (!grace->all_elements_invisible()) {
@@ -908,20 +909,24 @@ Fraction Chord::end_tick_including_tied() const {
     return last_tied->end_tick();
 }
 
-Chord *Chord::prev() const {
-    ChordRest *prev = Navigation::prev_chord_rest(const_cast<Chord *>(this));
-    if (prev && prev->is_chord()) {
-        return to_chord(prev);
-    }
-    return nullptr;
+Chord *Chord::prev() {
+    auto *cr = Navigation::prev_chord_rest(this);
+    return cr && cr->is_chord() ? to_chord(cr) : nullptr;
 }
 
-Chord *Chord::next() const {
-    ChordRest *next = Navigation::next_chord_rest(const_cast<Chord *>(this));
-    if (next && next->is_chord()) {
-        return to_chord(next);
-    }
-    return nullptr;
+const Chord *Chord::prev() const {
+    auto *cr = Navigation::prev_chord_rest(this);
+    return cr && cr->is_chord() ? to_chord(cr) : nullptr;
+}
+
+Chord *Chord::next() {
+    auto *cr = Navigation::next_chord_rest(this);
+    return cr && cr->is_chord() ? to_chord(cr) : nullptr;
+}
+
+const Chord *Chord::next() const {
+    auto *cr = Navigation::next_chord_rest(this);
+    return cr && cr->is_chord() ? to_chord(cr) : nullptr;
 }
 
 PointF Chord::hook_smufl_anchor() const {
@@ -1113,7 +1118,7 @@ PointF Chord::page_pos_impl() const {
     return p;
 }
 
-void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const {
     for (Articulation *a : articulations()) {
         if (a) a->scan_elements(func);
     }
@@ -1157,9 +1162,8 @@ const NoteParenthesisInfo *Chord::matching_parenthesis_group(const NoteParenthes
         const auto notes = info.notes();
         if (!notes.empty() && notes.size() == group_notes.size() &&
             loia::all_of(group_notes.begin(), group_notes.end(), [&](const Note *note) {
-                return loia::any_of(notes.begin(), notes.end(), [&](const Note *candidate) {
-                    return candidate == note || note->is_linked(const_cast<Note *>(candidate));
-                });
+                return loia::any_of(notes.begin(), notes.end(),
+                                    [&](const Note *candidate) { return candidate == note || note->is_linked(candidate); });
             }))
             return &info;
     }
@@ -1227,13 +1231,8 @@ void Chord::add_note_to_parenthesis_info(Note *note, NoteParenthesisInfo *note_p
 }
 
 void Chord::remove_note_from_parenthesis_info(Note *note, const NoteParenthesisInfo *group) {
-    auto *note_paren_info = const_cast<NoteParenthesisInfo *>(group);
-
-    if (!note_paren_info) {
-        return;
-    }
-
-    note_paren_info->remove_note(note);
+    const auto index = parenthesis_group_index(group);
+    if (index < note_parens_.size()) note_parens_[index].remove_note(note);
 }
 
 //   @note Now every related to chord element has it's own "PLAY" property,

@@ -123,47 +123,36 @@ loia::String Part::family_id() const {
 //   Part::masterPart
 //---------------------------------------------------------
 
-const Part *Part::master_part() const {
-    if (score()->is_master()) {
-        return this;
-    }
-    if (staves_.empty()) {
-        return this;
-    }
-
-    Staff *st = resolve(staves_[0]);
-    if (!st || !st->has_links()) {
-        return this;
-    }
-
-    for (EngravingObject *le : st->link_list()) {
-        if (le->is_staff() && to_staff(le)->score()->is_master()) {
-            if (Part *p = to_staff(le)->part()) {
-                return p;
-            }
+template <typename P>
+static P *find_master_part(P *part) {
+    if (part->score()->is_master() || !part->nstaves()) return part;
+    Staff *staff = part->staves().front();
+    if (!staff || !staff->has_links()) return part;
+    for (auto *linked : staff->link_list()) {
+        if (linked->is_staff() && linked->score()->is_master()) {
+            if (Part *master = to_staff(linked)->part()) return master;
         }
     }
-    return this;
+    return part;
 }
 
-//---------------------------------------------------------
-//   Part::masterPart
-//---------------------------------------------------------
+const Part *Part::master_part() const { return find_master_part(this); }
 
-Part *Part::master_part() { return const_cast<Part *>(const_cast<const Part *>(this)->master_part()); }
+Part *Part::master_part() { return find_master_part(this); }
 
 void Part::set_shared_part(SharedPart *p) { shared_part_ = EngravingObject::dom_handle(p); }
 
-const Part *Part::origin_part(track_idx_t track, const Fraction &tick) const {
-    if (is_shared_part()) {
-        return static_cast<const SharedPart *>(this)->origin_part_impl(track, tick);
+template <typename P>
+static P *find_origin_part(P *part, track_idx_t track, const Fraction &tick) {
+    if (part->is_shared_part()) {
+        if (auto *origin = static_cast<const SharedPart *>(part)->mapped_or_first_origin(track, tick)) return origin;
     }
-    return this;
+    return part;
 }
 
-Part *Part::origin_part(track_idx_t track, const Fraction &tick) {
-    return const_cast<Part *>(const_cast<const Part *>(this)->origin_part(track, tick));
-}
+const Part *Part::origin_part(track_idx_t track, const Fraction &tick) const { return find_origin_part(this, track, tick); }
+
+Part *Part::origin_part(track_idx_t track, const Fraction &tick) { return find_origin_part(this, track, tick); }
 
 loia::usize Part::nstaves() const { return staves_.size(); }
 

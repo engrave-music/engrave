@@ -57,7 +57,7 @@ GuitarBend::~GuitarBend() = default;
 
 GuitarBend::LayoutData::~LayoutData() noexcept {
     if (item_) {
-        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        const auto *owner = static_cast<const Spanner *>(item_);
         for (GuitarBendSegmentData &seg : bend_segments) {
             if (seg.system) {
                 seg.system->remove_spanner_refs(owner);

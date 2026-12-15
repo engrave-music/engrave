@@ -138,7 +138,7 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
         engrave::score::semantic::marks_at(measure, offset, static_cast<engrave::score::staff_idx_t>(at.staff),
                                            static_cast<engrave::score::voice_idx_t>(at.voice), ref.voice_explicit, include_system);
     for (const auto &mark : marks) {
-        collect(const_cast<EngravingItem *>(mark.item));
+        if (mark.item) collect(score.resolve(mark.item->dom_handle<EngravingItem>()));
     }
     if (cr) collect(cr);
     const auto sum = measure.tick() + offset;

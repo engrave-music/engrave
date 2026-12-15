@@ -320,7 +320,7 @@ struct SystemLayout {
     static void center_pending_systems(LayoutContext &ctx);
     static void center_big_time_sigs_across_staves(LayoutDataStore &store, const System *system);
 
-    static void update_skyline_for_element(EngravingItem *element, const System *system, double y_move);
+    static void update_skyline_for_element(const EngravingItem *element, const System *system, double y_move);
     static void remove_element_from_skyline(EngravingItem *element, const System *system);
 
 private:

@@ -113,27 +113,29 @@ void Page::append_system(System *s) {
 //   scanElements
 //---------------------------------------------------------
 
-void Page::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    for (System *s : systems_) {
+static void scan_page_elements(auto &page, auto &&func) {
+    for (System *s : page.systems()) {
         for (MeasureBase *m : s->measures()) {
             m->scan_elements(func);
         }
         s->scan_elements(func);
     }
 
-    func(this);
+    func(&page);
 
     for (int i = 0; i < ::engrave::score::max_headers; i++) {
-        if (Text *t = header_text(i)) {
+        if (Text *t = page.header_text(i)) {
             func(t);
         }
     }
     for (int i = 0; i < ::engrave::score::max_footers; i++) {
-        if (Text *t = footer_text(i)) {
+        if (Text *t = page.footer_text(i)) {
             func(t);
         }
     }
 }
+
+void Page::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) { scan_page_elements(*this, func); }
 
 //---------------------------------------------------------
 //   getDisplayPageNumber
@@ -151,7 +153,13 @@ bool Page::is_odd() const { return get_display_page_number() & 1; }
 //   elements
 //---------------------------------------------------------
 
-loia::Vec<EngravingItem *> Page::elements() const { return get_children(false); }
+loia::Vec<const EngravingItem *> Page::elements() const {
+    loia::Vec<const EngravingItem *> result;
+    scan_page_elements(*this, [&](const EngravingItem *item) {
+        if (item != this && item->visible()) result.push_back(item);
+    });
+    return result;
+}
 
 //---------------------------------------------------------
 //   tm
@@ -201,8 +209,7 @@ RectF Page::tbbox() const {
     double x2 = 0.0;
     double y1 = height();
     double y2 = 0.0;
-    const loia::Vec<EngravingItem *> el = elements();
-    for (EngravingItem *e : el) {
+    for (const EngravingItem *e : elements()) {
         if (e == this || !e->is_printable()) {
             continue;
         }

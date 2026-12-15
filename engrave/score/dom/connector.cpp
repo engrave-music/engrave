@@ -192,45 +192,26 @@ int ConnectorInfo::connection_distance(const ConnectorInfo &other) const {
 //   ConnectorInfo::findFirst
 //---------------------------------------------------------
 
-ConnectorInfo *ConnectorInfo::find_first() {
-    ConnectorInfo *i = this;
-    while (i->prev_) {
-        i = i->prev_;
-        if (i == this) {
-            LOGW("ConnectorInfo::findFirst: circular connector %p", this);
+template <typename Info>
+static Info *connector_endpoint(Info *start, bool first) {
+    Info *node = start;
+    while (auto *next = first ? node->prev() : node->next()) {
+        if (next == start) {
+            LOGW("Circular connector %p", start);
             return nullptr;
         }
+        node = next;
     }
-    return i;
+    return node;
 }
 
-//---------------------------------------------------------
-//   ConnectorInfo::findFirst
-//---------------------------------------------------------
+ConnectorInfo *ConnectorInfo::find_first() { return connector_endpoint(this, true); }
 
-const ConnectorInfo *ConnectorInfo::find_first() const { return const_cast<ConnectorInfo *>(this)->find_first(); }
+const ConnectorInfo *ConnectorInfo::find_first() const { return connector_endpoint(this, true); }
 
-//---------------------------------------------------------
-//   ConnectorInfo::findLast
-//---------------------------------------------------------
+ConnectorInfo *ConnectorInfo::find_last() { return connector_endpoint(this, false); }
 
-ConnectorInfo *ConnectorInfo::find_last() {
-    ConnectorInfo *i = this;
-    while (i->next_) {
-        i = i->next_;
-        if (i == this) {
-            LOGW("ConnectorInfo::findLast: circular connector %p", this);
-            return nullptr;
-        }
-    }
-    return i;
-}
-
-//---------------------------------------------------------
-//   ConnectorInfo::findLast
-//---------------------------------------------------------
-
-const ConnectorInfo *ConnectorInfo::find_last() const { return const_cast<ConnectorInfo *>(this)->find_last(); }
+const ConnectorInfo *ConnectorInfo::find_last() const { return connector_endpoint(this, false); }
 
 //---------------------------------------------------------
 //   ConnectorInfo::finished

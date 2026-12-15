@@ -91,8 +91,10 @@ struct ChordRestNavigateOptions {
 };
 
 struct Navigation {
-    static ChordRest *next_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options = {});
-    static ChordRest *prev_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options = {});
+    static ChordRest *next_chord_rest(ChordRest *cr, const ChordRestNavigateOptions &options = {});
+    static const ChordRest *next_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options = {});
+    static ChordRest *prev_chord_rest(ChordRest *cr, const ChordRestNavigateOptions &options = {});
+    static const ChordRest *prev_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options = {});
     static Lyrics *last_lyrics_in_measure(const Segment *seg, const staff_idx_t staff_idx, const int no, const PlacementV &placement);
     static Lyrics *prev_lyrics(const Lyrics *lyrics);
     static Lyrics *next_lyrics(const Lyrics *lyrics);

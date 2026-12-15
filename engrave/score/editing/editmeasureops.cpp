@@ -375,7 +375,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
             return {};
         }
 
-        bl = const_cast<BarLine *>(m->end_bar_line());
+        bl = m->end_bar_line();
         if (!bl) {
             return {};
         }

@@ -48,11 +48,15 @@ class ErrorMessageTest(unittest.TestCase):
     def test_api_error_literals(self) -> None:
         with EngineTree() as tree:
             write(tree.root, "engrave/api/modules/ops.cppm", "using NoteOps =\n    loia::Tuple<SetPitch>;")
-            write(tree.root, "engrave/api/op.cpp", """
+            write(
+                tree.root,
+                "engrave/api/op.cpp",
+                """
                 invalid("SetPitch"); fail(code, "foo::bar"); rejected(format("tick {}", n));
                 fail(code, "save_with_warnings"); // invalid("tick")
                 log("tick"); invalid(format("use pitch", score::pitch()));
-            """)
+            """,
+            )
             self.assertEqual(len([e for e in tree.audit() if "API error message" in e]), 4)
 
 
@@ -109,7 +113,11 @@ class CppRulesTest(unittest.TestCase):
     def test_source_layout_boundary(self) -> None:
         with EngineTree() as tree:
             for path in ("io/mscx/write", "score/editing"):
-                write(tree.root, f"engrave/{path}/bad.cpp", "a.ldata(); b->mm_rest (); ensure_layout(); is_mm_rest(); // ldata()")
+                write(
+                    tree.root,
+                    f"engrave/{path}/bad.cpp",
+                    "a.ldata(); b->mm_rest (); ensure_layout(); is_mm_rest(); // ldata()",
+                )
             self.assertEqual(sum("computed layout read" in error for error in tree.audit()), 6)
 
     def test_clean_tree_passes(self) -> None:
@@ -200,15 +208,26 @@ class CppRulesTest(unittest.TestCase):
                 self.assertTrue(any(e.startswith(path) and "class Widget" in e for e in errors))
                 self.assertTrue(any(e.startswith(path) and "mutable" in e for e in errors))
 
-    def test_render_forbids_const_cast(self) -> None:
+    def test_engine_forbids_const_cast_except_c_boundaries(self) -> None:
         with EngineTree() as tree:
             code = "auto p = const_cast /* split */\n    <Widget *>(source);\n"
             write(tree.root, "engrave/render/score/layout.cpp", code)
             write(tree.root, "engrave/render/modules/view.cppm", 'const char *s = "const_cast"; // const_cast\n')
             write(tree.root, "engrave/score/dom/item.cpp", code)
+            write(tree.root, "engrave/tests/nested/test_environment.cpp", code)
+            write(tree.root, "engrave/io/zipcontainer.cpp", code)
+            write(tree.root, "engrave/io/thirdparty/lib.cpp", code)
+            write(tree.root, "engrave/base/global/serialization/internal/zipcontainer.cpp", code)
+            write(tree.root, "engrave/tests/test_environment.cpp", code)
             errors = tree.audit()
-            self.assertEqual(len(errors), 1, errors)
-            self.assertIn("engrave/render/score/layout.cpp:1: forbidden 'const_cast'", errors[0])
+            self.assertEqual(len(errors), 4, errors)
+            for path in (
+                "render/score/layout.cpp",
+                "score/dom/item.cpp",
+                "tests/nested/test_environment.cpp",
+                "io/zipcontainer.cpp",
+            ):
+                self.assertIn(f"engrave/{path}:1: forbidden 'const_cast'", errors)
 
     def test_render_score_boundary(self) -> None:
         with EngineTree() as tree:
@@ -368,7 +387,7 @@ class AntiRegressionRulesTest(unittest.TestCase):
             write(
                 tree.root,
                 "engrave/io/mscx/write/write470plan.cpp",
-                '// B470_COMMENT_OK is ignored in comments\n'
+                "// B470_COMMENT_OK is ignored in comments\n"
                 'const char *bad = "B470_SHARED_PART_DROPPED";\n'
                 'const char *raw_bad = R"(B470_INVALID_TIE)";\n',
             )

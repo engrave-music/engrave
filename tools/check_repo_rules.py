@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Enforce the mechanically checkable engine rules from AGENTS.md and docs/code-style-guide.md.
 
-Owned engine code is `engrave/` minus `thirdparty/`. The class and mutable
-member rules also apply to tests. Comments and string literals are blanked before any C++ pattern is matched, so
-a rule spelled out in a comment or a message never trips the scan.
+Owned engine code is `engrave/` minus `thirdparty/`. The class, mutable
+member and const_cast rules also apply to tests. Comments and string literals
+are blanked before matching C++ patterns.
 
     python tools/check_repo_rules.py               C++, public module, Python test, and link rules
     python tools/check_repo_rules.py --doc-paths   also require backticked source paths in docs to exist
@@ -308,6 +308,10 @@ _MUT_DOM_SCORE_RE = re.compile(r"\bmut_dom\s*\(\s*\)\s*(?:\.|->)\s*score\s*\(")
 _MUT_SCORE_PARAM_RE = re.compile(
     r"(?<=[(,])\s*(?:\[\[[^]]*\]\]\s*)*(?:(?:struct|volatile)\s+)*(?:::)?(?:\w+\s*::\s*)*(?:Master)?Score(?:\s+volatile)?\s*\*"
 )
+_CONST_CAST_ALLOWLIST = {
+    "engrave/base/global/serialization/internal/zipcontainer.cpp",  # zlib input buffers
+    "engrave/tests/test_environment.cpp",  # C argv
+}
 _CONST_CAST_RE = re.compile(r"\bconst_cast\b")
 # Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
 _MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
@@ -513,9 +517,15 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
             for match in _matches(_MUT_DOM_SCORE_RE, stripped, "mut_dom"):
                 errors.append(_at(rel, stripped, match, "forbidden mut_dom().score() in render code"))
             for match in _matches(_MUT_SCORE_PARAM_RE, stripped, "Score"):
-                errors.append(_at(rel, stripped, match, "render score pointer parameters must point to const Score or MasterScore"))
+                errors.append(
+                    _at(
+                        rel, stripped, match, "render score pointer parameters must point to const Score or MasterScore"
+                    )
+                )
+
+        if rel not in _CONST_CAST_ALLOWLIST:
             for match in _matches(_CONST_CAST_RE, stripped, "const_cast"):
-                errors.append(_at(rel, stripped, match, "forbidden 'const_cast' in render code"))
+                errors.append(_at(rel, stripped, match, "forbidden 'const_cast'"))
 
         # Tests share the declaration rules but can use test-only facilities.
         if TEST_DIR_NAMES.intersection(rel.split("/")[:-1]):

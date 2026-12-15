@@ -352,7 +352,10 @@ struct SlurOffsets;
 struct SlurTie;
 struct SlurTiePos;
 struct SlurTieSegmentData;
-struct SmallLinkList;
+template <typename Object>
+struct BasicLinkList;
+using SmallLinkList = BasicLinkList<EngravingObject>;
+using ConstLinkList = BasicLinkList<const EngravingObject>;
 struct Smufl;
 struct SnapNode;
 struct SoundFlag;

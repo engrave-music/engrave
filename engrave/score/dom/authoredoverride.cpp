@@ -177,24 +177,27 @@ bool AuthoredOverrideTable::has_entries(AuthoredChildKey child) const {
     return it != entries.end() && it->child == child;
 }
 
-AuthoredOverrideTable *authored_override_table(EngravingItem *owner) {
+template <typename Item>
+static auto override_table_for(Item *owner)
+    -> loia::conditional_t<loia::is_const_v<Item>, const AuthoredOverrideTable *, AuthoredOverrideTable *> {
+    using Tremolo = loia::conditional_t<loia::is_const_v<Item>, const TremoloTwoChord, TremoloTwoChord>;
     if (!owner) return nullptr;
     switch (owner->type()) {
-        case ElementType::TAPPING: return &static_cast<Tapping *>(owner)->authored_overrides;
-        case ElementType::CHORD: return &static_cast<Chord *>(owner)->authored_overrides;
-        case ElementType::NOTE: return &static_cast<Note *>(owner)->authored_overrides;
+        case ElementType::TAPPING: return &to_tapping(owner)->authored_overrides;
+        case ElementType::CHORD: return &to_chord(owner)->authored_overrides;
+        case ElementType::NOTE: return &to_note(owner)->authored_overrides;
         case ElementType::MMREST:
-        case ElementType::REST: return &static_cast<Rest *>(owner)->authored_overrides;
-        case ElementType::TUPLET: return &static_cast<Tuplet *>(owner)->authored_overrides;
-        case ElementType::BEAM: return &static_cast<Beam *>(owner)->authored_overrides;
-        case ElementType::TREMOLO_TWOCHORD: return &static_cast<TremoloTwoChord *>(owner)->authored_overrides;
-        default: return owner->is_spanner() ? &static_cast<Spanner *>(owner)->authored_overrides : nullptr;
+        case ElementType::REST: return &to_rest(owner)->authored_overrides;
+        case ElementType::TUPLET: return &to_tuplet(owner)->authored_overrides;
+        case ElementType::BEAM: return &to_beam(owner)->authored_overrides;
+        case ElementType::TREMOLO_TWOCHORD: return &static_cast<Tremolo *>(owner)->authored_overrides;
+        default: return owner->is_spanner() ? &to_spanner(owner)->authored_overrides : nullptr;
     }
 }
 
-const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner) {
-    return authored_override_table(const_cast<EngravingItem *>(owner));
-}
+AuthoredOverrideTable *authored_override_table(EngravingItem *owner) { return override_table_for(owner); }
+
+const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner) { return override_table_for(owner); }
 
 loia::usize spanner_segment_bound(const Spanner &spanner) {
     const auto end = spanner.tick2();
@@ -247,7 +250,8 @@ bool valid_child_key(const EngravingItem &owner, AuthoredChildKey key) {
 }
 
 namespace {
-EngravingObject *routed_owner(EngravingItem &owner, AuthoredChildKey key, Pid pid) {
+template <typename Item>
+Item *routed_owner(Item &owner, AuthoredChildKey key, Pid pid) {
     if (key.role == AuthoredChildRole::STEM && pid == Pid::USER_LEN && owner.is_chord()) return &owner;
     if (key.role == AuthoredChildRole::TUPLET_NUMBER && number_style_property(pid) && owner.is_tuplet()) return &owner;
     if (key.role == AuthoredChildRole::SPANNER_SEGMENT && owner.is_text_line_base()) {
@@ -309,7 +313,7 @@ loia::Optional<PropertyValue> child_override(const EngravingItem &owner, Authore
     if (!valid_child_key(owner, key)) return loia::nullopt;
     if (key.role == AuthoredChildRole::STEM && pid == Pid::USER_LEN && owner.is_chord())
         return static_cast<const Chord &>(owner).stem_user_length();
-    if (auto *routed = routed_owner(const_cast<EngravingItem &>(owner), key, pid)) return routed->get_property(pid);
+    if (auto *routed = routed_owner(owner, key, pid)) return routed->get_property(pid);
     const auto *table = authored_override_table(&owner);
     const auto *entry = table ? table->find(key, pid) : nullptr;
     return entry ? loia::Optional(effective_value(owner, *entry)) : loia::nullopt;
@@ -919,8 +923,8 @@ void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildK
     }
 }
 
-void apply_guitar_bend_hold_overrides(const GuitarBend &bend) {
-    GuitarBend::LayoutData *ldata = const_cast<GuitarBend &>(bend).mutldata();
+void apply_guitar_bend_hold_overrides(GuitarBend &bend) {
+    GuitarBend::LayoutData *ldata = bend.mutldata();
     ldata->hold_color = bend.configuration()->default_color();
     ldata->hold_line_width = 0.15_sp;
     ldata->hold_line_style = LineType::DASHED;

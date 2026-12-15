@@ -419,7 +419,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
         et == ElementType::GLISSANDO || et == ElementType::GUITAR_BEND || et == ElementType::NOTELINE || et == ElementType::BEND ||
         (et == ElementType::CHORD && to_chord(element)->is_grace()) || et == ElementType::LAISSEZ_VIB || et == ElementType::PARTIAL_TIE ||
         et == ElementType::PARENTHESIS) {
-        const EngravingObject *parent = element->ownership_parent();
+        EngravingObject *parent = element->ownership_parent();
         bool has_parent_links = parent && parent->has_links();
 
         // don't link part name

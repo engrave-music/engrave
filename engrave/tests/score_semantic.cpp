@@ -250,7 +250,7 @@ loia::JsonObject note_json(const Note *note) {
     }
     loia::JsonArray fingerings;
     loia::JsonArray elements; // symbols, bends, note-attached text, ...
-    for (const EngravingItem *e : const_cast<Note *>(note)->el()) {
+    for (const EngravingItem *e : note->el()) {
         if (e->is_fingering()) {
             fingerings.push_back(str(to_text_base(e)->plain_text()));
         } else if (!e->generated()) {
@@ -304,7 +304,7 @@ loia::JsonObject chord_rest_json(const ChordRest *cr) {
         }
         // Chord lines, arpeggios, tremolos, stems set by the user.
         loia::JsonArray elements;
-        for (const EngravingItem *e : const_cast<Chord *>(chord)->el()) {
+        for (const EngravingItem *e : chord->el()) {
             if (!e->generated()) {
                 elements.push_back(str(TConv::to_xml(e->type())) + ":" + canonical_subtype(e));
             }
@@ -444,7 +444,7 @@ loia::JsonObject score_body(Score *score) {
             measure.set("irregular", true);
         }
         loia::JsonArray elements;
-        for (const EngravingItem *e : const_cast<Measure *>(m)->el()) {
+        for (const EngravingItem *e : m->el()) {
             if (!e->generated()) {
                 elements.push_back(measure_element_json(e));
             }

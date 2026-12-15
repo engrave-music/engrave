@@ -159,7 +159,7 @@ decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
 template <typename Seg>
 void clear_segment_snap_links([[maybe_unused]] SLine *line, [[maybe_unused]] loia::u32 idx, [[maybe_unused]] Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
-        clear_snap_peer_links(ConstSnapNode{line, idx}, seg.snapped_before, seg.snapped_after);
+        clear_snap_peer_links(SnapNode{line, idx}, seg.snapped_before, seg.snapped_after);
     }
 }
 

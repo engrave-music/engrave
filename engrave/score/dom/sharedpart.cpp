@@ -107,15 +107,15 @@ Part *SharedPart::mapped_origin_part(track_idx_t shared_track, const Fraction &t
     return origin_staff ? origin_staff->part() : nullptr;
 }
 
-const Part *SharedPart::origin_part_impl(track_idx_t shared_track, const Fraction &tick) const {
+Part *SharedPart::mapped_or_first_origin(track_idx_t shared_track, const Fraction &tick) const {
     if (shared_track != engrave::base::nidx) {
-        if (const Part *p = mapped_origin_part(shared_track, tick)) {
+        if (Part *p = mapped_origin_part(shared_track, tick)) {
             return p;
         }
     }
 
     const loia::Vec<Part *> origins = origin_parts();
-    return origins.empty() ? this : origins.front();
+    return origins.empty() ? nullptr : origins.front();
 }
 
 Part *SharedPart::origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const {

@@ -39,7 +39,7 @@ static const ElementStyle trill_style = ElementStyle::of(StyledProperty{Sid::TRI
 
 Trill::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {
-        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        const auto *owner = static_cast<const Spanner *>(item_);
         for (SymbolLineSegmentData &seg : segments) {
             if (seg.system) {
                 seg.system->remove_spanner_refs(owner);

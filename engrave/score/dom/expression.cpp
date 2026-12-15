@@ -123,9 +123,9 @@ void Expression::map_properties_from_old_expressions(StaffText *staff_text) {
     }
 }
 
-Dynamic *Expression::snapped_dynamic() const {
+Dynamic *Expression::snapped_dynamic() {
     const SnapNode sb = ldata()->snapped_before();
-    return sb.item && !sb.is_segment() && sb.item->is_dynamic() ? to_dynamic(sb.item) : nullptr;
+    return sb.item && !sb.is_segment() && sb.item->is_dynamic() ? to_dynamic(sb.resolve_for_edit(*score())) : nullptr;
 }
 
 void Expression::reset_impl() {

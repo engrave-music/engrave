@@ -310,7 +310,7 @@ struct GeometryDispatch {
     static PointF page_pos(const EngravingItem &item);
     static PointF canvas_pos(const EngravingItem &item);
     static PlacementV placement(const EngravingItem &item);
-    static EngravingItem *element_base(const EngravingItem &item);
+    static const EngravingItem *element_base(const EngravingItem &item);
     static Color color(const EngravingItem &item);
     static Color cur_color(const EngravingItem &item);
     static bool collect_for_drawing(const EngravingItem &item);

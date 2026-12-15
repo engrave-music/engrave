@@ -50,7 +50,7 @@ struct LayoutGroupNode {
 
 struct LayoutBuildContext {
     MnxExporter *exporter{};
-    const loia::Vec<Staff *> *staves{};
+    const loia::Vec<const Staff *> *staves{};
     loia::usize staff_count{};
     const loia::Vec<LayoutGroupNode> *nodes{};
 };
@@ -74,7 +74,7 @@ static void sort_child_indices(loia::Vec<loia::usize> &child_idxs, const loia::V
     });
 }
 
-static loia::Vec<LayoutGroupSpan> build_group_spans(const loia::Vec<Staff *> &staves, loia::usize staff_count) {
+static loia::Vec<LayoutGroupSpan> build_group_spans(const loia::Vec<const Staff *> &staves, loia::usize staff_count) {
     loia::Vec<LayoutGroupSpan> groups;
     groups.reserve(staff_count);
 
@@ -179,7 +179,7 @@ static void build_group_nodes(const loia::Vec<LayoutGroupSpan> &groups, loia::Ve
 }
 
 static void append_layout_staff(LayoutBuildContext &ctx, model::RecursiveVec<model::SystemLayoutItem> &content, loia::usize staff_idx) {
-    Staff *staff = (*ctx.staves)[staff_idx];
+    const Staff *staff = (*ctx.staves)[staff_idx];
     if (!staff) {
         LOGW() << "Skipping layout staff " << staff_idx << " with null staff.";
         return;
@@ -200,7 +200,7 @@ static void append_layout_staff(LayoutBuildContext &ctx, model::RecursiveVec<mod
         }
     }
     if (part_id.empty()) {
-        Part *part = staff ? staff->part() : nullptr;
+        const Part *part = staff ? staff->part() : nullptr;
         if (part) {
             part_id = MnxExporter::eid_to_string(ctx.exporter->get_or_assign_eid(part));
         }
@@ -305,7 +305,7 @@ static void build_content(LayoutBuildContext &ctx, model::RecursiveVec<model::Sy
     }
 }
 
-void MnxExporter::create_layout(const loia::Vec<Staff *> &staves, loia::StrView layout_id) {
+void MnxExporter::create_layout(const loia::Vec<const Staff *> &staves, loia::StrView layout_id) {
     auto &mnx_layout = ensure(root_.layouts).emplace_back();
     if (!layout_id.empty()) {
         mnx_layout.id = model::Id(layout_id);

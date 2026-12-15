@@ -210,6 +210,7 @@ struct EngineContext {
     // a service before they create scores.
     engrave::score::EngravingServices &engraving();
     engrave::base::mpe::ArticulationProfilesRepository &articulation_profiles();
+    engrave::io::musicxml::MusicXmlConfiguration &music_xml();
     const engrave::io::musicxml::MusicXmlConfiguration &music_xml() const;
 
 private:

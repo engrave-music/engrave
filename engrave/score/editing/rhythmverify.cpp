@@ -162,7 +162,7 @@ void collect_measure_violations(loia::usize score_idx, const Score &score, const
 
 loia::Vec<RhythmViolation> verify_rhythm(const MasterScore &master) {
     loia::Vec<RhythmViolation> violations;
-    const auto scores = const_cast<MasterScore &>(master).score_list();
+    const auto scores = master.score_list();
     for (loia::usize s = 0; s < scores.size(); ++s) {
         for (const auto *bar = scores[s]->first_measure(); bar; bar = bar->next_measure()) {
             collect_measure_violations(s, *scores[s], *bar, violations);

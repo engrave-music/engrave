@@ -896,7 +896,7 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
 
     process_lines(system, ctx, elements_to_layout.voltas);
 
-    loia::HashSet<Volta *> aligned_voltas;
+    loia::HashSet<const Volta *> aligned_voltas;
     for (loia::usize i = 0; i < elements_to_layout.voltas.size(); ++i) {
         Volta *volta1 = to_volta(elements_to_layout.voltas[i]);
         if (aligned_voltas.count(volta1)) {
@@ -2467,7 +2467,7 @@ void SystemLayout::remove_element_from_skyline(EngravingItem *element, const Sys
     });
 }
 
-void SystemLayout::update_skyline_for_element(EngravingItem *element, const System *system, double y_move) {
+void SystemLayout::update_skyline_for_element(const EngravingItem *element, const System *system, double y_move) {
     const staff_idx_t stf_idx = element->system_flag() ? element->effective_staff_idx_on_system(system) : element->staff_idx();
     if (stf_idx == engrave::base::nidx) {
         return;

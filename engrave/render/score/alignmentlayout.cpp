@@ -187,7 +187,7 @@ void AlignmentLayout::align_items_for_system(LayoutDataStore &store, const loia:
     }
 }
 
-void AlignmentLayout::move_item_to_y(LayoutDataStore &store, EngravingItem *item, double y, const System *system) {
+void AlignmentLayout::move_item_to_y(LayoutDataStore &store, const EngravingItem *item, double y, const System *system) {
     double cur_y = y_optical_center(item);
     double y_diff = y - cur_y;
     store.mut_data(*item)->move_y(y_diff);
@@ -202,9 +202,8 @@ void AlignmentLayout::move_item_to_y(LayoutDataStore &store, SnapNode node, doub
     double cur_y = y_optical_center(node);
     double y_diff = y - cur_y;
     if (node.item->is_text_line_base()) {
-        if (TextLineBaseSegmentData *seg = to_text_line_base(node.item)->text_line_segment_at(node.seg_idx)) {
-            seg->pos.ry() += y_diff;
-        }
+        const auto *line = to_text_line_base(node.item);
+        if (line->text_line_segment_at(node.seg_idx)) store.mut_data(*line)->segments[node.seg_idx].pos.ry() += y_diff;
     }
     SystemLayout::update_skyline_for_element(node.item, system, y_diff);
 }

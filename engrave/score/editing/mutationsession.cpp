@@ -17,13 +17,13 @@ loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
 
     if (object->is_chord()) {
         const Chord *chord = to_chord(object);
-        for (const Note *note : chord->notes()) {
+        for (Note *note : chord->notes()) {
             for (Note *compound_note : note->compound_notes()) {
                 objects.push_back(compound_note);
             }
         }
     } else if (object->is_note()) {
-        const Note *note = to_note(object);
+        Note *note = to_note(object);
         for (Note *compound_note : note->compound_notes()) {
             objects.push_back(compound_note);
         }

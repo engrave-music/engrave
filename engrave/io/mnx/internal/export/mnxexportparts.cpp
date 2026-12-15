@@ -332,7 +332,7 @@ void MnxExporter::create_hairpin(const Hairpin *hairpin) {
 
     const Fraction start_offset = hairpin->tick() - start_measure->tick();
     const Fraction end_offset = hairpin->tick2() - end_measure->tick();
-    const loia::String end_measure_id = eid_to_string(get_or_assign_eid(const_cast<Measure *>(end_measure)));
+    const loia::String end_measure_id = eid_to_string(get_or_assign_eid(end_measure));
 
     model::DynamicGroup mnx_hairpin;
     mnx_hairpin.type = model::DynamicGroupType::GRADUAL;
@@ -407,7 +407,7 @@ void MnxExporter::create_ottava(const Ottava *ottava) {
     const auto [mnx_part_idx, mnx_staff_num] = mnx_part_staff_from_staff_idx(staff->idx());
     const loia::usize mnx_measure_index = mnx_measure_index_from_measure(start_measure);
     auto &mnx_measure = root_.parts[mnx_part_idx].measures[mnx_measure_index];
-    const loia::String end_measure_id = eid_to_string(get_or_assign_eid(const_cast<Measure *>(end_measure)));
+    const loia::String end_measure_id = eid_to_string(get_or_assign_eid(end_measure));
 
     model::Ottava mnx_ottava;
     mnx_ottava.value = amount.value();

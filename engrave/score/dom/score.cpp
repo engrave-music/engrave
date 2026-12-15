@@ -48,9 +48,9 @@ namespace {
 // down at process exit never touch a destroyed registry set.
 bool s_valid_scores_alive = false;
 
-loia::HashSet<Score *> &valid_scores_registry() {
+loia::HashSet<const Score *> &valid_scores_registry() {
     struct Guard {
-        loia::HashSet<Score *> scores;
+        loia::HashSet<const Score *> scores;
 
         Guard() { s_valid_scores_alive = true; }
 
@@ -67,7 +67,7 @@ bool Score::is_alive(const Score *score) {
         return false;
     }
     const auto &scores = valid_scores_registry();
-    return scores.find(const_cast<Score *>(score)) != scores.end();
+    return scores.find(score) != scores.end();
 }
 
 template <typename PartsRange>
@@ -306,6 +306,10 @@ static void on_bracket_item_destruction(Score *score, const BracketItem *item) {
 
 void Score::register_layout_copy(const EngravingItem &source, EngravingItem &display) {
     renderer()->layout_data_store(*this).register_layout_copy(source, display);
+}
+
+EngravingItem *Score::layout_copy(const EngravingItem &source) {
+    return layout_data_store_ ? layout_data_store_->layout_copy(source) : nullptr;
 }
 
 const EngravingItem *Score::layout_copy(const EngravingItem &source) const {
@@ -832,7 +836,7 @@ Measure *Score::last_measure() const {
 
 Measure *Score::last_measure_mm() const {
     Measure *m = last_measure();
-    return m ? const_cast<Measure *>(m->covering_mm_rest_or_this()) : nullptr;
+    return m ? m->covering_mm_rest_or_this() : nullptr;
 }
 
 Fraction Score::end_tick() const {
@@ -2701,12 +2705,20 @@ void Score::update_channel() {
     }
 }
 
-const SystemDivider *Score::system_divider(loia::usize system_idx, SystemDividerType type) const {
-    if (auto it = system_dividers_.find(system_idx); it != system_dividers_.end()) {
-        return resolve(it->second[static_cast<loia::usize>(type)]);
+static SystemDivider *find_system_divider(const Score &score, const auto &dividers, loia::usize system_idx, SystemDividerType type) {
+    if (auto it = dividers.find(system_idx); it != dividers.end()) {
+        return score.resolve(it->second[static_cast<loia::usize>(type)]);
     }
 
     return nullptr;
+}
+
+SystemDivider *Score::system_divider(loia::usize system_idx, SystemDividerType type) {
+    return find_system_divider(*this, system_dividers_, system_idx, type);
+}
+
+const SystemDivider *Score::system_divider(loia::usize system_idx, SystemDividerType type) const {
+    return find_system_divider(*this, system_dividers_, system_idx, type);
 }
 
 void Score::add_system_divider(loia::usize system_idx, OwnedPtr<SystemDivider> divider) {

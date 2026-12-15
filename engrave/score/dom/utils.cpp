@@ -1494,7 +1494,7 @@ MeasureBeat find_beat(const Score *score, int tick) {
     const int ticks_b = ticks_beat(time_sig.denominator());
 
     measure_beat.beat = beat_index + ticks / static_cast<float>(ticks_b);
-    measure_beat.max_measure_index = const_cast<Score *>(score)->measures()->size() - 1;
+    measure_beat.max_measure_index = score->measures()->size() - 1;
     measure_beat.max_beat_index = time_sig.numerator() - 1;
 
     return measure_beat;

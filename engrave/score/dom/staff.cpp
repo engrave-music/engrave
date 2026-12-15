@@ -207,7 +207,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
 }
 
 bool Staff::track_has_links_in_voice_zero(track_idx_t track) const {
-    for (Staff *linked_staff : staff_list()) {
+    for (const Staff *linked_staff : staff_list()) {
         track_idx_t linked_track = get_linked_track_in_staff(linked_staff, track);
         if (linked_track != engrave::base::nidx && track2voice(linked_track) == 0) {
             return true;
@@ -1074,27 +1074,26 @@ void Staff::insert_time(const Fraction &tick, const Fraction &len) {
 
 //    return list of linked staves
 
-loia::Vec<Staff *> Staff::staff_list() const {
-    loia::Vec<Staff *> staff_list;
-    if (has_links()) {
-        const auto links = link_list();
-        staff_list.reserve(links.size());
-        for (EngravingObject *e : links) {
-            staff_list.push_back(to_staff(e));
-        }
-    } else {
-        staff_list.push_back(const_cast<Staff *>(this));
-    }
-    return staff_list;
+template <typename T>
+static loia::Vec<T *> linked_staves(T *staff) {
+    const auto links = staff->link_list();
+    loia::Vec<T *> result;
+    result.reserve(links.size());
+    for (auto *e : links) result.push_back(to_staff(e));
+    return result;
 }
 
-Staff *Staff::primary_staff() const {
+loia::Vec<Staff *> Staff::staff_list() { return linked_staves(this); }
+
+loia::Vec<const Staff *> Staff::staff_list() const { return linked_staves(this); }
+
+const Staff *Staff::primary_staff() const {
     if (!has_links()) {
         return nullptr;
     }
 
     for (auto linked_element : link_list()) {
-        Staff *staff = to_staff(linked_element);
+        const Staff *staff = to_staff(linked_element);
         if (staff && staff->is_primary_staff()) {
             return staff;
         }

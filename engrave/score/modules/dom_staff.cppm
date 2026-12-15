@@ -903,8 +903,9 @@ public:
     int pitch_offset(const Fraction &tick) const;
     void update_ottava();
 
-    loia::Vec<Staff *> staff_list() const;
-    Staff *primary_staff() const;
+    loia::Vec<Staff *> staff_list();
+    loia::Vec<const Staff *> staff_list() const;
+    const Staff *primary_staff() const;
     bool is_primary_staff() const;
 
     inline Spatium user_dist() const { return user_dist_; }

@@ -72,7 +72,7 @@ EngravingItem *decoration_item(Score &score, const AuthoredTarget &target, bool 
             divider->set_divider_type(type);
             score.add_system_divider(idx, loia::move(divider));
         }
-        return const_cast<SystemDivider *>(score.system_divider(idx, type));
+        return score.system_divider(idx, type);
     }
     const auto *label = loia::get_if<MeasureDecoration>(&target);
     if (!label) return nullptr;

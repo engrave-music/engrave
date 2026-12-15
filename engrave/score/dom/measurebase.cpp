@@ -356,8 +356,8 @@ double MeasureBase::pause() const {
 //   top
 //---------------------------------------------------------
 
-MeasureBase *MeasureBase::top() const {
-    const MeasureBase *mb = this;
+template <typename MB>
+static MB *top_measure_base(MB *mb) {
     while (mb->ownership_parent()) {
         if (mb->ownership_parent()->is_measure_base()) {
             mb = to_measure_base(mb->ownership_parent());
@@ -365,14 +365,18 @@ MeasureBase *MeasureBase::top() const {
             break;
         }
     }
-    return const_cast<MeasureBase *>(mb);
+    return mb;
 }
+
+MeasureBase *MeasureBase::top() { return top_measure_base(this); }
+
+const MeasureBase *MeasureBase::top() const { return top_measure_base(this); }
 
 //---------------------------------------------------------
 //   getInScore
 //---------------------------------------------------------
 
-MeasureBase *MeasureBase::get_in_score(Score *score, bool use_next_measure_fallback) const {
+MeasureBase *MeasureBase::get_in_score(Score *score, bool use_next_measure_fallback) {
     MeasureBase *new_mb = nullptr;
     if (!is_measure() && !exclude_from_other_parts()) {
         for (auto e : link_list()) {
@@ -613,7 +617,7 @@ MeasureBase *MeasureBase::next_mm() const {
 MeasureBase *MeasureBase::prev_mm() const {
     MeasureBase *p = prev();
     if (p && p->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
-        return const_cast<Measure *>(to_measure(p)->covering_mm_rest_or_this());
+        return to_measure(p)->covering_mm_rest_or_this();
     }
     return p;
 }

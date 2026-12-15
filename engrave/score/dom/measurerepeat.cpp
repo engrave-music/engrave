@@ -56,7 +56,7 @@ MeasureRepeat::MeasureRepeat(DummyParentOr<Segment> parent) : Rest(ElementType::
 }
 
 MeasureRepeat::MeasureRepeat(const MeasureRepeat &r)
-    : Rest(ElementType::MEASURE_REPEAT, r, false), num_measures_(r.num_measures_), number_offset_(r.number_offset_) {}
+    : Rest(ElementType::MEASURE_REPEAT, r), num_measures_(r.num_measures_), number_offset_(r.number_offset_) {}
 
 void MeasureRepeat::set_num_measures(int n) {
     IF_ASSERT_FAILED(n <= ::engrave::score::MeasureRepeat::max_num_measures) {

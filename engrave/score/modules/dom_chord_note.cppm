@@ -997,7 +997,7 @@ public:
         ChordRest::clear_dom_links_for_rollback();
     }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const;
 
     EngravingItem *linked_clone_impl();
 
@@ -1013,8 +1013,10 @@ public:
 
     inline DirectionV stem_direction() const { return stem_direction_; }
 
-    Chord *prev() const;
-    Chord *next() const;
+    Chord *prev();
+    const Chord *prev() const;
+    Chord *next();
+    const Chord *next() const;
 
     using LedgerLineData = ChordLedgerLineData;
     using StemData = ChordStemData;
@@ -1347,7 +1349,7 @@ private:
     friend struct TremoloTwoChord;
 
     Chord(DummyParentOr<Segment> parent);
-    Chord(const Chord &, bool link = false);
+    Chord(const Chord &, Chord *link_source = nullptr);
 
     void detach_tremolo_two_chord(TremoloTwoChord *cur);
 
@@ -1505,7 +1507,7 @@ public:
 
     inline void rebind_jump_points_after_restore() noexcept { jump_points_.rebind_owner(this); }
 
-    loia::Vec<Note *> compound_notes() const;
+    loia::Vec<Note *> compound_notes();
 
     Note &operator=(const Note &) = delete;
 
@@ -1519,7 +1521,7 @@ public:
     void unlink_tracked_impl();
 
     double mag_impl() const;
-    EngravingItem *element_base_impl() const;
+    const EngravingItem *element_base_impl() const;
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
     void set_track_impl(track_idx_t val);
@@ -1727,8 +1729,10 @@ public:
     PartialTie *outgoing_partial_tie() const;
     void set_tie_for(Tie *t);
     void set_tie_back(Tie *t);
-    Note *first_tied_note(bool ignore_playback = true) const;
-    Note *last_tied_note(bool ignore_playback = true) const;
+    Note *first_tied_note(bool ignore_playback = true);
+    const Note *first_tied_note(bool ignore_playback = true) const;
+    Note *last_tied_note(bool ignore_playback = true);
+    const Note *last_tied_note(bool ignore_playback = true) const;
 
     int unison_index() const;
     void disconnect_tied_notes();
@@ -1831,7 +1835,7 @@ public:
     static SymId note_head(int direction, NoteHeadGroup, NoteHeadType);
     NoteVal note_val() const;
 
-    loia::Vec<Note *> tied_notes() const;
+    loia::Vec<Note *> tied_notes();
 
     inline void set_off_time_type(int v) { off_time_type_ = v; }
 
@@ -1942,7 +1946,7 @@ private:
     friend struct CloneDispatch;
     friend struct Factory;
     Note(DummyParentOr<Chord> ch);
-    Note(const Note &, bool link = false);
+    Note(const Note &, Note *link_source = nullptr);
 
     void add_spanner(Spanner *);
     void remove_spanner(Spanner *);

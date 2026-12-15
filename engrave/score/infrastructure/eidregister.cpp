@@ -82,7 +82,9 @@ const EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta(DomId id) const noe
     return meta.generation == id.generation() ? &meta : nullptr;
 }
 
-EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta_mut(DomId id) noexcept { return const_cast<PoolSlotMeta *>(find_pool_meta(id)); }
+EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta_mut(DomId id) noexcept {
+    return find_pool_meta(id) ? &pool_slots_[static_cast<unsigned char>(id.type())][id.index()] : nullptr;
+}
 
 const EIDRegister::SideSlot *EIDRegister::find_side_slot(DomId id) const noexcept {
     if (id.is_null() || id.is_layout_pool() || !is_side_id(id) || id.slot >= side_slots_.size()) return nullptr;
@@ -92,7 +94,7 @@ const EIDRegister::SideSlot *EIDRegister::find_side_slot(DomId id) const noexcep
     return id.type() == expected ? &slot : nullptr;
 }
 
-EIDRegister::SideSlot *EIDRegister::find_side_slot_mut(DomId id) noexcept { return const_cast<SideSlot *>(find_side_slot(id)); }
+EIDRegister::SideSlot *EIDRegister::find_side_slot_mut(DomId id) noexcept { return find_side_slot(id) ? &side_slots_[id.slot] : nullptr; }
 
 DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
     bump_revision();
@@ -169,14 +171,14 @@ EID EIDRegister::new_eid(bool sequential) {
     return eid;
 }
 
-EID EIDRegister::new_eid_for_item(const EngravingObject *item) {
+EID EIDRegister::new_eid_for_item(EngravingObject *item) {
     if (!item) return EID::invalid();
     const EID eid = new_eid();
     register_item_eid(eid, item);
     return eid;
 }
 
-bool EIDRegister::register_item_eid(const EID &eid, const EngravingObject *item) {
+bool EIDRegister::register_item_eid(const EID &eid, EngravingObject *item) {
     if (!eid.is_valid() || !item) return false;
     const auto by_eid = eid_to_id_.find(eid);
     if (by_eid != eid_to_id_.end()) {
@@ -187,7 +189,7 @@ bool EIDRegister::register_item_eid(const EID &eid, const EngravingObject *item)
     }
     bump_revision();
 
-    const SourceHandle handle = enroll(*const_cast<EngravingObject *>(item));
+    const SourceHandle handle = enroll(*item);
     if (!handle.is_valid()) return false;
     touch(handle.id, item);
 

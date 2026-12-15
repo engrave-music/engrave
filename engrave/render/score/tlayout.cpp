@@ -454,7 +454,7 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
 
     if (conf.style_b(Sid::ARPEGGIO_HIDDEN_IN_STD_IF_TAB)) {
         if (item->staff() && item->staff()->is_pitched_staff(item->tick())) {
-            for (Staff *s : item->staff()->staff_list()) {
+            for (const Staff *s : item->staff()->staff_list()) {
                 if (s->on_same_score(item) && s->is_tab_staff(item->tick()) && s->visible()) {
                     ldata->set_is_skip_draw(true);
                 }
@@ -2184,8 +2184,8 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
     if (staff_type->is_tab_staff() && !item->empty()) {
         const Staff *staff = item->parent()->staff();
         if (staff->has_links()) {
-            for (EngravingObject *linked_st : staff->link_list()) {
-                Staff *linked_staff = to_staff(linked_st);
+            for (const EngravingObject *linked_st : staff->link_list()) {
+                const Staff *linked_staff = to_staff(linked_st);
                 if (linked_staff->score() == staff->score() && !linked_staff->staff_type()->is_tab_staff() &&
                     linked_staff->idx() < staff->idx()) {
                     // HACK: align grace notes in TAB to their linked notation staff.
@@ -2302,8 +2302,9 @@ void TLayout::manage_tempo_change_snapping(GradualTempoChange *gtc, loia::u32 se
         connect_snap_nodes(tempo_change_segment_snapped_before, self);
         if (tempo_change_segment_snapped_before.is_segment() && tempo_change_segment_snapped_before.item->is_gradual_tempo_change()) {
             auto *prev_gtc = to_gradual_tempo_change(tempo_change_segment_snapped_before.item);
-            if (auto *prev_seg = prev_gtc->text_line_segment_at(tempo_change_segment_snapped_before.seg_idx)) {
-                do_layout_gradual_tempo_change_segment(prev_gtc, tempo_change_segment_snapped_before.seg_idx, *prev_seg, ctx);
+            const auto index = tempo_change_segment_snapped_before.seg_idx;
+            if (prev_gtc->text_line_segment_at(index)) {
+                do_layout_gradual_tempo_change_segment(prev_gtc, index, ctx.mut_ldata(prev_gtc)->segments[index], ctx);
             }
         }
     }
@@ -2314,7 +2315,7 @@ void TLayout::manage_tempo_change_snapping(GradualTempoChange *gtc, loia::u32 se
     }
 }
 
-void TLayout::do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
+void TLayout::do_layout_gradual_tempo_change_segment(const GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
                                                      LayoutContext &ctx) {
     seg.pos.set_y(0.0);
 
@@ -2582,7 +2583,7 @@ void TLayout::manage_hairpin_snapping(Hairpin *hp, loia::u32 seg_idx, TextLineBa
     double mag = hp->staff() ? hp->staff()->staff_mag(hp) : 1.0;
     double hairpin_dist_to_dyn_or_expr = ctx.conf().style().style_absolute(Sid::AUTOPLACE_HAIRPIN_DYNAMICS_DISTANCE) * mag;
 
-    EngravingItem *before_item = possible_snap_before.is_segment() ? nullptr : possible_snap_before.item;
+    const EngravingItem *before_item = possible_snap_before.is_segment() ? nullptr : possible_snap_before.item;
     bool make_space_before = (do_snap_before && before_item && before_item->is_text_base()) || (before_item && before_item->is_dynamic());
 
     if (make_space_before && before_item->find_ancestor(ElementType::SYSTEM) == seg.system) {
@@ -2596,7 +2597,7 @@ void TLayout::manage_hairpin_snapping(Hairpin *hp, loia::u32 seg_idx, TextLineBa
         }
     }
 
-    EngravingItem *after_item = possible_snap_after.is_segment() ? nullptr : possible_snap_after.item;
+    const EngravingItem *after_item = possible_snap_after.is_segment() ? nullptr : possible_snap_after.item;
     bool make_space_after = (do_snap_after && after_item && after_item->is_text_base()) || (after_item && after_item->is_dynamic());
 
     if (make_space_after && after_item->find_ancestor(ElementType::SYSTEM) == seg.system) {
@@ -4791,7 +4792,7 @@ static void init_text_line_value_text(const TextLineBase *tl, const TextLineBase
 
 void TLayout::layout_text_line_base(TextLineBase *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
-void TLayout::layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmentData &seg, LayoutContext &) {
+void TLayout::layout_text_line_base_segment(const TextLineBase *tl, TextLineBaseSegmentData &seg, LayoutContext &) {
     seg.npoints = 0;
     const ElementType seg_type = spanner_segment_type(tl->type());
     const double spatium = tl->spatium();

@@ -53,7 +53,7 @@ PointF SlurTieSegmentData::page_pos() const {
 
 SlurTie::LayoutData::~LayoutData() noexcept {
     if (!slur_segments.empty() && item_) {
-        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        const auto *owner = static_cast<const Spanner *>(item_);
         for (SlurTieSegmentData &seg : slur_segments) {
             if (seg.system) {
                 seg.system->remove_spanner_refs(owner);

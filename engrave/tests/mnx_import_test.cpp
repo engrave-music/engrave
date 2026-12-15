@@ -132,6 +132,26 @@ Json core_content(engrave::Document &doc) {
     return Json(loia::move(result));
 }
 
+TEST("MnxExport/MissingIdsStayLocalToExport") {
+    const auto references = engrave::fs::join(engrave::fs::parent_path(data), "mscx_reference_examples");
+    auto opened = engine->open(engrave::fs::join(references, "hello-world_ref.mscx"));
+    REQUIRE(opened);
+    auto *score = engrave::DocAccess::master_score(**opened);
+    auto *measure = score->first_measure();
+    REQUIRE(measure);
+    auto *registry = score->eid_register();
+    registry->remove_item(measure);
+    const auto revision = registry->revision();
+
+    engrave::io::mnx::MnxExporter first(score);
+    REQUIRE(first.export_mnx());
+    engrave::io::mnx::MnxExporter second(score);
+    REQUIRE(second.export_mnx());
+    CHECK(engrave::io::mnx::model::write_document(first.document()) == engrave::io::mnx::model::write_document(second.document()));
+    CHECK(!measure->eid().is_valid());
+    CHECK(registry->revision() == revision);
+}
+
 TEST("MnxExport/SchemaAndCoreRoundtrip") {
     const auto references = engrave::fs::join(engrave::fs::parent_path(data), "mscx_reference_examples");
     constexpr const char *fixtures[] = {

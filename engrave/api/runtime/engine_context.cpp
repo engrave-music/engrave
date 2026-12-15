@@ -215,5 +215,7 @@ EngravingServices &EngineContext::engraving() { return impl_->engraving; }
 
 mpe::ArticulationProfilesRepository &EngineContext::articulation_profiles() { return **impl_->articulation_profiles; }
 
+engrave::io::musicxml::MusicXmlConfiguration &EngineContext::music_xml() { return **impl_->music_xml; }
+
 const engrave::io::musicxml::MusicXmlConfiguration &EngineContext::music_xml() const { return **impl_->music_xml; }
 } // namespace engrave::runtime

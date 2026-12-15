@@ -282,7 +282,9 @@ CREATE_ITEM_IMPL(Breath, DummyParentOr<Segment>, create_breath)
 
 CREATE_ITEM_IMPL(Chord, DummyParentOr<Segment>, create_chord)
 
-Chord *Factory::copy_chord(Score *sc, const Chord &src, bool link) { return alloc_copy<Chord>(sc, src, link); }
+Chord *Factory::copy_chord(Score *sc, const Chord &src) { return alloc_copy<Chord>(sc, src); }
+
+Chord *Factory::copy_chord(Score *sc, Chord &src, bool link) { return alloc_copy<Chord>(sc, src, link ? &src : nullptr); }
 
 CREATE_ITEM_IMPL(ChordLine, DummyParentOr<Chord>, create_chord_line)
 COPY_ITEM_IMPL(ChordLine, copy_chord_line)
@@ -336,7 +338,9 @@ COPY_ITEM_IMPL(StringTunings, copy_string_tunings)
 
 CREATE_ITEM_IMPL(Note, DummyParentOr<Chord>, create_note)
 
-Note *Factory::copy_note(Score *sc, const Note &src, bool link) { return alloc_copy<Note>(sc, src, link); }
+Note *Factory::copy_note(Score *sc, const Note &src) { return alloc_copy<Note>(sc, src); }
+
+Note *Factory::copy_note(Score *sc, Note &src, bool link) { return alloc_copy<Note>(sc, src, link ? &src : nullptr); }
 
 CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
 
@@ -355,7 +359,9 @@ CREATE_ITEM_IMPL(Rest, DummyParentOr<Segment>, create_rest)
 
 Rest *Factory::create_rest(DummyParentOr<Segment> parent, const TDuration &t) { return alloc_for_parent<Rest>(parent, t); }
 
-Rest *Factory::copy_rest(Score *sc, const Rest &src, bool link) { return alloc_copy<Rest>(sc, src, link); }
+Rest *Factory::copy_rest(Score *sc, const Rest &src) { return alloc_copy<Rest>(sc, src); }
+
+Rest *Factory::copy_rest(Score *sc, Rest &src, bool link) { return alloc_copy<Rest>(sc, src, link ? &src : nullptr); }
 
 CREATE_ITEM_IMPL(Segment, DummyParentOr<Measure>, create_segment)
 
@@ -500,7 +506,9 @@ CREATE_ITEM_IMPL(Dynamic, DummyParentOr<Segment>, create_dynamic)
 
 CREATE_ITEM_IMPL(MMRest, DummyParentOr<Segment>, create_mm_rest)
 
-MMRest *Factory::copy_mm_rest(Score *sc, const MMRest &src, bool link) { return alloc_copy<MMRest>(sc, src, link); }
+MMRest *Factory::copy_mm_rest(Score *sc, const MMRest &src) { return alloc_copy<MMRest>(sc, src); }
+
+MMRest *Factory::copy_mm_rest(Score *sc, MMRest &src, bool link) { return alloc_copy<MMRest>(sc, src, link ? &src : nullptr); }
 
 CREATE_ITEM_IMPL(VBox, Score *, create_v_box)
 

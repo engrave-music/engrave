@@ -31,21 +31,6 @@ struct CloneDispatch::Impl {
         };
     }
 
-    template <typename T>
-    static constexpr void bind_unlinked(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
-        static_assert(loia::is_base_of_v<EngravingItem, T>);
-        const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
-        if (seen[idx]) loia::consteval_fail("duplicate ElementType in CloneDispatch");
-        seen[idx] = true;
-        table[idx] = +[](Score *sc, const EngravingItem &i) -> EngravingItem * {
-            const auto &src = static_cast<const T &>(i);
-            const bool is_layout =
-                src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
-            return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return mem ? ::new (mem) T(src, false) : new T(src, false); });
-        };
-    }
-
     static constexpr void bind_non_cloneable(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         const auto idx = static_cast<unsigned char>(type);
         if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
@@ -88,13 +73,13 @@ struct CloneDispatch::Impl {
         bind_non_cloneable(result, seen, ElementType::LEDGER_LINE);
         bind_non_cloneable(result, seen, ElementType::STEM);
         bind_non_cloneable(result, seen, ElementType::HOOK);
-        bind_unlinked<Note>(result, seen, ElementType::NOTE);
+        bind<Note>(result, seen, ElementType::NOTE);
         bind<Clef>(result, seen, ElementType::CLEF);
         bind<KeySig>(result, seen, ElementType::KEYSIG);
         bind<Ambitus>(result, seen, ElementType::AMBITUS);
         bind<TimeSig>(result, seen, ElementType::TIMESIG);
-        bind_unlinked<Rest>(result, seen, ElementType::REST);
-        bind_unlinked<MMRest>(result, seen, ElementType::MMREST);
+        bind<Rest>(result, seen, ElementType::REST);
+        bind<MMRest>(result, seen, ElementType::MMREST);
         bind<DeadSlapped>(result, seen, ElementType::DEAD_SLAPPED);
         bind<Symbol>(result, seen, ElementType::SYMBOL);
         bind<Breath>(result, seen, ElementType::BREATH);
@@ -180,7 +165,7 @@ struct CloneDispatch::Impl {
         bind_non_cloneable(result, seen, ElementType::BRACKET);
         bind<Segment>(result, seen, ElementType::SEGMENT);
         bind_non_cloneable(result, seen, ElementType::SYSTEM);
-        bind_unlinked<Chord>(result, seen, ElementType::CHORD);
+        bind<Chord>(result, seen, ElementType::CHORD);
         bind<HBox>(result, seen, ElementType::HBOX);
         bind<VBox>(result, seen, ElementType::VBOX);
         bind<TBox>(result, seen, ElementType::TBOX);

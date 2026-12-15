@@ -178,7 +178,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
 
     bool start_chord_breaks32 = false;
     bool start_chord_breaks64 = false;
-    Chord *prev_start_chord = c1->prev();
+    const Chord *prev_start_chord = c1->prev();
     if (prev_start_chord) {
         beam_start->calc_beam_breaks(c1, prev_start_chord, beam_count - 1, start_chord_breaks32, start_chord_breaks64);
     }
@@ -189,7 +189,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
 
     bool end_chord_breaks32 = false;
     bool end_chord_breaks64 = false;
-    Chord *next_end_chord = c2->next();
+    const Chord *next_end_chord = c2->next();
     if (next_end_chord) {
         beam_end->calc_beam_breaks(next_end_chord, c2, beam_count - 1, end_chord_breaks32, end_chord_breaks64);
     }

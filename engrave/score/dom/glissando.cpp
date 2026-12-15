@@ -60,7 +60,7 @@ static const ElementStyle glissando_element_style =
 
 Glissando::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {
-        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        const auto *owner = static_cast<const Spanner *>(item_);
         for (LineSegmentDataBase &seg : segments) {
             if (seg.system) {
                 seg.system->remove_spanner_refs(owner);

@@ -17,7 +17,7 @@ struct AlignmentLayout {
     static void align_hopo_letters(LayoutDataStore &store, HammerOnPullOff *hopo, const System *system);
 
 private:
-    static void move_item_to_y(LayoutDataStore &store, EngravingItem *item, double y, const System *system);
+    static void move_item_to_y(LayoutDataStore &store, const EngravingItem *item, double y, const System *system);
     static void move_item_to_y(LayoutDataStore &store, SnapNode node, double y, const System *system);
     static double y_optical_center(const EngravingItem *item);
     static double y_optical_center(SnapNode node);

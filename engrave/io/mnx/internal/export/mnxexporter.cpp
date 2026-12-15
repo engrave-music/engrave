@@ -35,18 +35,23 @@ using namespace engrave::score;
 
 namespace engrave::io::mnx {
 
-MnxExporter::MnxExporter(engrave::score::Score *s, bool export_beams, bool export_rest_positions)
+MnxExporter::MnxExporter(const engrave::score::Score *s, bool export_beams, bool export_rest_positions)
     : score_(s), export_beams_(export_beams), export_rest_positions_(export_rest_positions) {
+    if (s) last_export_id_ = s->master_score()->eid_register()->max_sequential_val();
     root_.mnx.version = model::schema_version;
 }
 
 MnxExporter::~MnxExporter() = default;
 
-EID MnxExporter::get_or_assign_eid(EngravingObject *item) {
-    EID eid = item->eid();
-    if (!eid.is_valid()) {
-        eid = item->assign_new_eid();
-    }
+EID MnxExporter::get_or_assign_eid(const EngravingObject *item) {
+    if (const EID eid = item->eid(); eid.is_valid()) return eid;
+    if (auto it = export_ids_.find(item); it != export_ids_.end()) return it->second;
+
+    // Keep references stable across export passes without enrolling objects in the score.
+    const auto *registry = score_->master_score()->eid_register();
+    EID eid = EID::new_unique_sequential(last_export_id_);
+    while (!eid.is_valid() || registry->item_from_eid(eid)) eid = EID::new_unique_sequential(last_export_id_);
+    export_ids_.emplace(item, eid);
     return eid;
 }
 

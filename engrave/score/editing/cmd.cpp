@@ -108,7 +108,7 @@ void CmdState::set_element(const EngravingItem *e) {
 }
 
 void CmdState::unset_element(const EngravingItem *e) {
-    changes.changed_objects.erase(const_cast<EngravingItem *>(e));
+    changes.changed_objects.erase(e);
     if (el_ == e) {
         el_ = nullptr;
     }

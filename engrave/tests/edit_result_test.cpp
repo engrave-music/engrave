@@ -110,8 +110,8 @@ TEST("EditResultTest/ConvertedResultProducersReturnEditRejected") {
             CHECK(ins_box.error().code == engrave::ErrorCode::EDIT_REJECTED);
             CHECK(ins_box.error().message == "the engine refused it: CANNOT_SPLIT_MEASURE_REPEAT");
 
-            if (const BarLine *end_bl = m0->end_bar_line()) {
-                auto ch_bl = master.change_bar_line_type(const_cast<BarLine *>(end_bl), BarLineType::END_REPEAT, true, true);
+            if (BarLine *end_bl = m0->end_bar_line()) {
+                auto ch_bl = master.change_bar_line_type(end_bl, BarLineType::END_REPEAT, true, true);
                 REQUIRE(!ch_bl);
                 CHECK(ch_bl.error().code == engrave::ErrorCode::EDIT_REJECTED);
                 CHECK(ch_bl.error().message == "the engine refused it: CANNOT_SPLIT_MEASURE_REPEAT");

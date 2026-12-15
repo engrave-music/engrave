@@ -593,7 +593,7 @@ public:
 
     inline bool has_custom_text() const { return dynamic_text(dynamic_type_) != xml_text(); }
 
-    Expression *snapped_expression() const;
+    Expression *snapped_expression();
     SnapNode find_snap_before_hairpin_across_system_break() const;
 
     inline bool play_dynamic() const { return play_dynamic_; }
@@ -693,7 +693,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     void map_properties_from_old_expressions(StaffText *staff_text);
 
-    Dynamic *snapped_dynamic() const;
+    Dynamic *snapped_dynamic();
 
     void reset_impl();
 };

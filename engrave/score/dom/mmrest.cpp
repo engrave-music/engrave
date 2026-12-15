@@ -38,7 +38,7 @@ MMRest::MMRest(DummyParentOr<Segment> s) : Rest(ElementType::MMREST, s) {
     set_placement(PlacementV::ABOVE);
 }
 
-MMRest::MMRest(const MMRest &r, bool link) : Rest(ElementType::MMREST, r, link) {
+MMRest::MMRest(const MMRest &r, MMRest *link_source) : Rest(ElementType::MMREST, r, link_source) {
     number_visible_ = r.number_visible_;
     if (is_checkpoint_copy_active()) {
         number_offset_ = r.number_offset_;

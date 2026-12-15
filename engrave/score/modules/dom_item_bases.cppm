@@ -350,9 +350,10 @@ public:
 
     MeasureBase *prev_mm() const;
 
-    MeasureBase *top() const;
+    MeasureBase *top();
+    const MeasureBase *top() const;
 
-    MeasureBase *get_in_score(Score *score, bool use_next_measure_fallback = false) const;
+    MeasureBase *get_in_score(Score *score, bool use_next_measure_fallback = false);
 
     Measure *next_measure() const;
     Measure *prev_measure() const;

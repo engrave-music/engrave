@@ -83,15 +83,13 @@ void Excerpt::write_name_to_meta_tags() {
 
 bool Excerpt::has_file_name() const { return !file_name_.empty(); }
 
-const loia::String &Excerpt::file_name() const {
-    IF_ASSERT_FAILED(!file_name_.empty()) { const_cast<Excerpt *>(this)->update_file_name(); }
-
-    return file_name_;
-}
+loia::String Excerpt::file_name() const { return file_name_.empty() ? generated_file_name(engrave::base::nidx) : file_name_; }
 
 void Excerpt::set_file_name(const loia::String &file_name) { file_name_ = file_name; }
 
-void Excerpt::update_file_name(loia::usize index) {
+void Excerpt::update_file_name(loia::usize index) { file_name_ = generated_file_name(index); }
+
+loia::String Excerpt::generated_file_name(loia::usize index) const {
     if (index == engrave::base::nidx && master_score_) {
         index = engrave::base::index_of(master_score_->excerpts(), this);
     }
@@ -99,10 +97,9 @@ void Excerpt::update_file_name(loia::usize index) {
     const loia::String escaped_name = escape_file_name(name_);
 
     if (index == engrave::base::nidx) {
-        file_name_ = escaped_name;
-    } else {
-        file_name_ = engrave::base::text_ops::arg("%1_%2", index, escaped_name);
+        return escaped_name;
     }
+    return engrave::base::text_ops::arg("%1_%2", index, escaped_name);
 }
 
 loia::Vec<Part *> Excerpt::parts() const {

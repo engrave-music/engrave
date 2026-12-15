@@ -299,8 +299,6 @@ struct EngravingObject {
 
     void move_to_dummy();
 
-    loia::Vec<EngravingItem *> get_children(bool include_invisible = true) const;
-
     void scan_elements(loia::FnRef<void(EngravingItem *)> func);
 
     inline void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
@@ -376,11 +374,12 @@ struct EngravingObject {
 
     void notify_property_change(Pid);
 
-    SmallLinkList link_list() const;
+    SmallLinkList link_list();
+    ConstLinkList link_list() const;
 
-    inline SmallLinkList link_list_for_read() const { return link_list(); }
+    inline ConstLinkList link_list_for_read() const { return link_list(); }
 
-    inline SmallLinkList link_list_for_edit() const { return link_list(); }
+    inline SmallLinkList link_list_for_edit() { return link_list(); }
 
     void link_to(EngravingObject *);
     void unlink();
@@ -528,9 +527,11 @@ private:
 
 public:
 
-    SmallLinkList link_list_for_property_propagation() const;
+    SmallLinkList link_list_for_property_propagation();
 
-    inline SmallLinkList link_list_for_property_propagation_impl() const { return link_list(); }
+    inline ConstLinkList link_list_for_property_propagation() const { return link_list(); }
+
+    inline SmallLinkList link_list_for_property_propagation_impl() { return link_list(); }
 
     inline bool is_note() const { return type() == ElementType::NOTE; }
 
@@ -890,8 +891,11 @@ int default_z(ElementType type);
 struct SnapNode {
     static constexpr loia::u32 no_segment = ~loia::u32{0};
 
-    EngravingItem *item = nullptr;
+    const EngravingItem *item = nullptr;
     loia::u32 seg_idx = no_segment;
+
+    ItemLayoutData *mut_layout_data() const;
+    EngravingItem *resolve_for_edit(Score &score) const;
 
     inline bool is_segment() const noexcept { return seg_idx != no_segment; }
 
@@ -900,17 +904,6 @@ struct SnapNode {
     bool operator==(const SnapNode &) const noexcept = default;
 };
 
-struct ConstSnapNode {
-    const EngravingItem *item = nullptr;
-    loia::u32 seg_idx = SnapNode::no_segment;
-
-    inline bool is_segment() const noexcept { return seg_idx != SnapNode::no_segment; }
-
-    inline bool operator==(const SnapNode &other) const noexcept { return item == other.item && seg_idx == other.seg_idx; }
-};
-
-ConstSnapNode snap_node_before(const ConstSnapNode &node);
-ConstSnapNode snap_node_after(const ConstSnapNode &node);
 SnapNode snap_node_before(const SnapNode &node);
 SnapNode snap_node_after(const SnapNode &node);
 const System *snap_node_system(const SnapNode &node);
@@ -918,7 +911,7 @@ void connect_snap_nodes(SnapNode before, SnapNode after);
 void disconnect_snap_before(SnapNode node);
 void disconnect_snap_after(SnapNode node);
 void disconnect_snap_node(SnapNode node);
-void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef<void(SnapNode)> func);
 
@@ -1106,7 +1099,7 @@ protected:
     friend struct rendering::score::LayoutDataStore;
     friend void set_snap_before_raw(SnapNode node, SnapNode value);
     friend void set_snap_after_raw(SnapNode node, SnapNode value);
-    friend void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+    friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 
     static constexpr loia::u16 k_no_snap_seg = static_cast<loia::u16>(~loia::u16{0});
@@ -1144,8 +1137,8 @@ protected:
     Shape shape_;
     loia::Vec<RectF> mask_;
 
-    EngravingItem *snapped_before_item_ = nullptr;
-    EngravingItem *snapped_after_item_ = nullptr;
+    const EngravingItem *snapped_before_item_ = nullptr;
+    const EngravingItem *snapped_after_item_ = nullptr;
 };
 
 static_assert(!__is_polymorphic(ItemLayoutData));
@@ -1231,9 +1224,9 @@ public:
 
     //!Note muse::Returns basic representative for the current element.
     //!     For example: notes->chord, chords->beam, etc.
-    EngravingItem *element_base() const;
+    const EngravingItem *element_base() const;
 
-    inline EngravingItem *element_base_impl() const { return const_cast<EngravingItem *>(this); }
+    inline const EngravingItem *element_base_impl() const { return this; }
 
     double spatium() const;
     double default_spatium() const;
@@ -1499,9 +1492,10 @@ public:
 
     BarBeat barbeat() const;
 
-    EngravingItem *find_linked_in_score(const Score *score) const;
-    EngravingItem *find_linked_in_score_impl(const Score *score) const;
-    EngravingItem *find_linked_in_staff(const Staff *staff) const;
+    EngravingItem *find_linked_in_score(const Score *score);
+    const EngravingItem *find_linked_in_score(const Score *score) const;
+    EngravingItem *find_linked_in_staff(const Staff *staff);
+    const EngravingItem *find_linked_in_staff(const Staff *staff) const;
 
     const LayoutData *ldata() const;
     LayoutData *mutldata();
@@ -1611,6 +1605,7 @@ protected:
     EngravingItem(ElementType type, const EngravingItem &, bool link = false);
     void release_layout_data();
 
+    rendering::score::LayoutDataStore &ensure_layout_store() const;
     rendering::score::LayoutDataStore *bound_layout_store() const noexcept;
 
     int z_ = 0;
@@ -1631,10 +1626,11 @@ private:
 
     friend struct CheckpointAccess;
     friend struct Factory;
+    friend struct SnapNode;
     friend struct ItemLayoutData;
     friend struct rendering::score::LayoutDataStore;
     friend struct EngravingObject;
-    friend void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+    friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     void transfer_layout_data(Score *destination);
 
@@ -1720,7 +1716,7 @@ struct ScoreChanges {
 
     bool is_text_editing = false;
 
-    loia::HashSet<EngravingObject *> changed_objects;
+    loia::HashSet<const EngravingObject *> changed_objects;
     ElementTypeSet changed_types;
     PropertyIdSet changed_property_id_set;
 

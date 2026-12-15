@@ -407,7 +407,8 @@ struct Excerpt {
     // When reading/writing, the engraving module sets this value, so that other
     // modules can also read/write data about this excerpt using the correct name.
     bool has_file_name() const;
-    const loia::String &file_name() const;
+    loia::String file_name() const;
+    loia::String generated_file_name(loia::usize index) const;
     void set_file_name(const loia::String &file_name);
     void update_file_name(loia::usize index = engrave::base::nidx);
 

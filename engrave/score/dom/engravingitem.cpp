@@ -370,7 +370,7 @@ EngravingItem *EngravingItem::layout_parent_impl() const {
     return parent && parent->is_engraving_item() ? to_engraving_item(parent) : nullptr;
 }
 
-EngravingItem *EngravingItem::element_base() const { return GeometryDispatch::element_base(*this); }
+const EngravingItem *EngravingItem::element_base() const { return GeometryDispatch::element_base(*this); }
 
 EngravingConfiguration *EngravingItem::configuration() const { return score()->configuration(); }
 
@@ -1721,37 +1721,25 @@ const EngravingItem *EngravingItem::find_ancestor(ElementType t) const {
     return e;
 }
 
+template <typename Item>
+static Item *enclosing_measure_base(Item *item) {
+    while (item && !item->is_measure_base()) item = item->layout_parent();
+    return item;
+}
+
 Measure *EngravingItem::find_measure() {
-    if (is_measure()) {
-        return to_measure(this);
-    } else if (is_measure_base()) {
-        return nullptr; // A frame has no enclosing measure.
-    } else if (EngravingItem *p = layout_parent()) {
-        return p->find_measure();
-    } else {
-        return 0;
-    }
+    auto *base = find_measure_base();
+    return base && base->is_measure() ? to_measure(base) : nullptr;
 }
 
 const Measure *EngravingItem::find_measure() const {
-    EngravingItem *e = const_cast<EngravingItem *>(this);
-    return e->find_measure();
+    const auto *base = find_measure_base();
+    return base && base->is_measure() ? to_measure(base) : nullptr;
 }
 
-MeasureBase *EngravingItem::find_measure_base() {
-    if (is_measure_base()) {
-        return to_measure_base(this);
-    } else if (EngravingItem *p = layout_parent()) {
-        return p->find_measure_base();
-    } else {
-        return 0;
-    }
-}
+MeasureBase *EngravingItem::find_measure_base() { return to_measure_base(enclosing_measure_base(this)); }
 
-const MeasureBase *EngravingItem::find_measure_base() const {
-    EngravingItem *e = const_cast<EngravingItem *>(this);
-    return e->find_measure_base();
-}
+const MeasureBase *EngravingItem::find_measure_base() const { return to_measure_base(enclosing_measure_base(this)); }
 
 void EngravingItem::add_element_linked(EngravingItem *element, bool add_to_linked_staves) {
     score()->add_element_linked(element, add_to_linked_staves);
@@ -1961,49 +1949,39 @@ EngravingItem::BarBeat EngravingItem::barbeat() const {
     return bar_beat;
 }
 
-EngravingItem *EngravingItem::find_linked_in_score(const Score *score) const {
-    if (is_staff()) {
-        return to_staff(this)->find_linked_in_score_impl(score);
-    }
-    return find_linked_in_score_impl(score);
-}
-
-EngravingItem *EngravingItem::find_linked_in_score_impl(const Score *score) const {
-    if (!score || !staff() || !has_links()) {
-        return nullptr;
-    }
-
-    // If this is a system element it may not be on the same stave, so just check if linked elements are in the score
-    if (system_flag() && track() == 0) {
-        for (EngravingObject *linked : link_list()) {
-            if (linked != this && linked->score() == score) {
-                return to_engraving_item(linked);
-            }
-        }
-        return nullptr;
-    }
-
-    Staff *linked_staff_in_score = staff()->find_linked_in_score_impl(score);
-
-    if (!linked_staff_in_score) {
-        return nullptr;
-    }
-
-    return find_linked_in_staff(linked_staff_in_score);
-}
-
-EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) const {
-    if (!has_links()) {
-        return nullptr;
-    }
-
-    for (EngravingObject *linked : link_list()) {
-        if (to_engraving_item(linked)->staff() == staff) {
-            return to_engraving_item(linked);
-        }
+template <typename Item>
+static Item *linked_in_staff(Item *item, const Staff *staff) {
+    if (!item->has_links()) return nullptr;
+    for (auto *linked : item->link_list()) {
+        if (to_engraving_item(linked)->staff() == staff) return to_engraving_item(linked);
     }
     return nullptr;
 }
+
+template <typename Item>
+static Item *linked_in_score(Item *item, const Score *score) {
+    if (item->is_staff()) return to_staff(item)->find_linked_in_score_impl(score);
+    if (!score || !item->staff() || !item->has_links()) return nullptr;
+
+    // System elements may be on different staves in linked scores.
+    if (item->system_flag() && item->track() == 0) {
+        for (auto *linked : item->link_list()) {
+            if (linked != item && linked->score() == score) return to_engraving_item(linked);
+        }
+        return nullptr;
+    }
+
+    const Staff *staff = item->staff()->find_linked_in_score_impl(score);
+    return staff ? linked_in_staff(item, staff) : nullptr;
+}
+
+EngravingItem *EngravingItem::find_linked_in_score(const Score *score) { return linked_in_score(this, score); }
+
+const EngravingItem *EngravingItem::find_linked_in_score(const Score *score) const { return linked_in_score(this, score); }
+
+EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) { return linked_in_staff(this, staff); }
+
+const EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) const { return linked_in_staff(this, staff); }
 
 void EngravingItem::set_visible(bool f) { MutationDispatch::set_visible(*this, f); }
 
@@ -2075,12 +2053,21 @@ const EngravingItem::LayoutData *EngravingItem::ldata() const {
     return &rendering::score::empty_layout_data(type());
 }
 
-EngravingItem::LayoutData *EngravingItem::mutldata() {
+rendering::score::LayoutDataStore &EngravingItem::ensure_layout_store() const {
     LOIA_DEBUG_ASSERT(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
     auto *store = score_->layout_data_store();
     if (!store) store = &score_->renderer()->layout_data_store(*score_);
-    return store->mut_data(*this);
+    return *store;
 }
+
+EngravingItem::LayoutData *EngravingItem::mutldata() { return ensure_layout_store().mut_data(*this); }
+
+EngravingItem *SnapNode::resolve_for_edit(Score &score) const {
+    if (!item || item->score() != &score) return nullptr;
+    return score.resolve(item->dom_handle<EngravingItem>());
+}
+
+ItemLayoutData *SnapNode::mut_layout_data() const { return item->ensure_layout_store().mut_data(*item); }
 
 void EngravingItem::transfer_layout_data(Score *destination) {
     if (!score_ || score_ == destination || !Score::is_alive(score_)) return;
@@ -2155,11 +2142,11 @@ static TextLineBaseSegmentData *mutable_snap_segment(const SnapNode &node) noexc
     if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
         return nullptr;
     }
-    auto &segs = static_cast<TextLineBase *>(node.item)->mutldata()->segments;
+    auto &segs = static_cast<TextLineBase::LayoutData *>(node.mut_layout_data())->segments;
     return node.seg_idx < segs.size() ? &segs[node.seg_idx] : nullptr;
 }
 
-static const TextLineBaseSegmentData *const_snap_segment(const auto &node) noexcept {
+static const TextLineBaseSegmentData *const_snap_segment(const SnapNode &node) noexcept {
     if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
         return nullptr;
     }
@@ -2167,7 +2154,7 @@ static const TextLineBaseSegmentData *const_snap_segment(const auto &node) noexc
     return node.seg_idx < segs.size() ? &segs[node.seg_idx] : nullptr;
 }
 
-static SnapNode read_snap_before(const auto &node) {
+SnapNode snap_node_before(const SnapNode &node) {
     if (!node.item) {
         return {};
     }
@@ -2178,7 +2165,7 @@ static SnapNode read_snap_before(const auto &node) {
     return node.item->has_layout_data() ? node.item->ldata()->snapped_before() : SnapNode{};
 }
 
-static SnapNode read_snap_after(const auto &node) {
+SnapNode snap_node_after(const SnapNode &node) {
     if (!node.item) {
         return {};
     }
@@ -2187,20 +2174,6 @@ static SnapNode read_snap_after(const auto &node) {
         return seg ? seg->snapped_after : SnapNode{};
     }
     return node.item->has_layout_data() ? node.item->ldata()->snapped_after() : SnapNode{};
-}
-
-SnapNode snap_node_before(const SnapNode &node) { return read_snap_before(node); }
-
-SnapNode snap_node_after(const SnapNode &node) { return read_snap_after(node); }
-
-ConstSnapNode snap_node_before(const ConstSnapNode &node) {
-    const auto peer = read_snap_before(node);
-    return {peer.item, peer.seg_idx};
-}
-
-ConstSnapNode snap_node_after(const ConstSnapNode &node) {
-    const auto peer = read_snap_after(node);
-    return {peer.item, peer.seg_idx};
 }
 
 const System *snap_node_system(const SnapNode &node) {
@@ -2225,7 +2198,7 @@ void set_snap_before_raw(SnapNode node, SnapNode value) {
         return;
     }
     if (value || node.item->has_layout_data()) {
-        node.item->mutldata()->set_snapped_before_raw(value);
+        node.mut_layout_data()->set_snapped_before_raw(value);
     }
 }
 
@@ -2240,11 +2213,11 @@ void set_snap_after_raw(SnapNode node, SnapNode value) {
         return;
     }
     if (value || node.item->has_layout_data()) {
-        node.item->mutldata()->set_snapped_after_raw(value);
+        node.mut_layout_data()->set_snapped_after_raw(value);
     }
 }
 
-void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept {
+void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept {
     if (SnapNode before = snapped_before) {
         snapped_before = {};
         if (before.item != self.item && before.item->has_layout_data()) {
@@ -2252,8 +2225,8 @@ void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNod
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(before); seg && seg->snapped_after == self) {
                     seg->snapped_after = {};
                 }
-            } else if (before.item->mutldata()->snapped_after() == self) {
-                before.item->mutldata()->set_snapped_after_raw({});
+            } else if (before.mut_layout_data()->snapped_after() == self) {
+                before.mut_layout_data()->set_snapped_after_raw({});
             }
         }
     }
@@ -2264,8 +2237,8 @@ void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNod
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(after); seg && seg->snapped_before == self) {
                     seg->snapped_before = {};
                 }
-            } else if (after.item->mutldata()->snapped_before() == self) {
-                after.item->mutldata()->set_snapped_before_raw({});
+            } else if (after.mut_layout_data()->snapped_before() == self) {
+                after.mut_layout_data()->set_snapped_before_raw({});
             }
         }
     }
@@ -2278,8 +2251,8 @@ void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapp
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(before); seg && seg->snapped_after == old_self) {
                     seg->snapped_after = new_self;
                 }
-            } else if (before.item->mutldata()->snapped_after() == old_self) {
-                before.item->mutldata()->set_snapped_after_raw(new_self);
+            } else if (before.mut_layout_data()->snapped_after() == old_self) {
+                before.mut_layout_data()->set_snapped_after_raw(new_self);
             }
         }
     }
@@ -2289,8 +2262,8 @@ void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapp
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(after); seg && seg->snapped_before == old_self) {
                     seg->snapped_before = new_self;
                 }
-            } else if (after.item->mutldata()->snapped_before() == old_self) {
-                after.item->mutldata()->set_snapped_before_raw(new_self);
+            } else if (after.mut_layout_data()->snapped_before() == old_self) {
+                after.mut_layout_data()->set_snapped_before_raw(new_self);
             }
         }
     }
@@ -2333,28 +2306,28 @@ void connect_snap_nodes(SnapNode before, SnapNode after) {
     set_snap_before_raw(after, before);
 }
 
-void ItemLayoutData::connect_snapped_before(SnapNode before) { connect_snap_nodes(before, SnapNode{const_cast<EngravingItem *>(item_)}); }
+void ItemLayoutData::connect_snapped_before(SnapNode before) { connect_snap_nodes(before, SnapNode{item_}); }
 
 void ItemLayoutData::disconnect_snapped_before() {
     SnapNode before = snapped_before();
     if (!before) {
         return;
     }
-    SnapNode self{const_cast<EngravingItem *>(item_)};
+    SnapNode self{item_};
     set_snapped_before_raw({});
     if (snap_node_after(before) == self) {
         set_snap_after_raw(before, {});
     }
 }
 
-void ItemLayoutData::connect_snapped_after(SnapNode after) { connect_snap_nodes(SnapNode{const_cast<EngravingItem *>(item_)}, after); }
+void ItemLayoutData::connect_snapped_after(SnapNode after) { connect_snap_nodes(SnapNode{item_}, after); }
 
 void ItemLayoutData::disconnect_snapped_after() {
     SnapNode after = snapped_after();
     if (!after) {
         return;
     }
-    SnapNode self{const_cast<EngravingItem *>(item_)};
+    SnapNode self{item_};
     set_snapped_after_raw({});
     if (snap_node_before(after) == self) {
         set_snap_before_raw(after, {});
@@ -2384,7 +2357,7 @@ void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef
 }
 
 void EngravingItem::scan_connected_items_in_snapping_chain(const System *system, loia::FnRef<void(SnapNode)> func) const {
-    scan_connected_snap_chain(SnapNode{const_cast<EngravingItem *>(this)}, system, func);
+    scan_connected_snap_chain(SnapNode{this}, system, func);
 }
 
 RectF ItemLayoutData::bbox([[maybe_unused]] LdAccess mode) const {

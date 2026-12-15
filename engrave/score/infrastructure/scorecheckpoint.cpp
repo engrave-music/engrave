@@ -782,7 +782,7 @@ struct CheckpointAccess::Impl {
             auto *stc = dom_pool.get(rebind.stc_id);
             auto *staff = dom_pool.get(rebind.staff_id);
             if (!stc || !staff || stc->owns_staff_type()) continue;
-            auto *st = const_cast<StaffType *>(staff->staff_type(Fraction::from_ticks(rebind.tick)));
+            auto *st = staff->staff_type(Fraction::from_ticks(rebind.tick));
             stc->set_staff_type(st, false);
         }
 

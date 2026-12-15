@@ -635,6 +635,7 @@ public:
     // Geometry consumers use this map after ensure_layout(); semantic readers
     // always keep the original source item. Copies are owned by display measures.
     void register_layout_copy(const EngravingItem &source, EngravingItem &display);
+    EngravingItem *layout_copy(const EngravingItem &source);
     const EngravingItem *layout_copy(const EngravingItem &source) const;
     void clear_layout_copies(const Measure &display);
 
@@ -849,6 +850,7 @@ public:
 
     inline const auto &system_dividers() const { return system_dividers_; }
 
+    SystemDivider *system_divider(loia::usize system_idx, SystemDividerType type);
     const SystemDivider *system_divider(loia::usize system_idx, SystemDividerType type) const;
     void add_system_divider(loia::usize system_idx, OwnedPtr<SystemDivider> divider);
 

@@ -104,8 +104,8 @@ public:
 
     inline PointF page_pos_impl() const { return PointF(); } ///< position in page coordinates
 
-    loia::Vec<EngravingItem *> elements() const; ///< list of visible elements
-    RectF tbbox() const;                         // tight bounding box, excluding white space
+    loia::Vec<const EngravingItem *> elements() const; ///< list of visible elements
+    RectF tbbox() const;                               // tight bounding box, excluding white space
     Fraction end_tick() const;
     Measure *first_measure() const;
 
