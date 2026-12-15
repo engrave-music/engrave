@@ -873,7 +873,9 @@ struct NoteParenthesisInfo {
 
     inline void set_score(Score *s) noexcept { score_ = s; }
 
-    inline Score *score() const noexcept { return score_; }
+    inline Score *score() noexcept { return score_; }
+
+    inline const Score *score() const noexcept { return score_; }
 
     void insert_note(Note *note);
     void remove_note(Note *note);

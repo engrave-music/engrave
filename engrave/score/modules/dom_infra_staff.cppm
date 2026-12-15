@@ -390,9 +390,13 @@ struct Excerpt {
     const ID &initial_part_id() const;
     void set_initial_part_id(const ID &id);
 
-    inline MasterScore *master_score() const { return master_score_; }
+    inline MasterScore *master_score() { return master_score_; }
 
-    inline Score *excerpt_score() const { return excerpt_score_; }
+    inline const MasterScore *master_score() const { return master_score_; }
+
+    inline Score *excerpt_score() { return excerpt_score_; }
+
+    inline const Score *excerpt_score() const { return excerpt_score_; }
 
     void set_excerpt_score(Score *s);
 

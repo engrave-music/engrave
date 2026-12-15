@@ -1602,7 +1602,7 @@ static void unpitch2xml(const Note *note, loia::String &s, int &octave) {
     static constexpr char table1[] = "FEDCBAG";
 
     Fraction tick = note->chord()->tick();
-    Staff *st = note->staff();
+    const Staff *st = note->staff();
     ClefType ct = st->clef(tick);
 
     int note_line = note->line();
@@ -7344,7 +7344,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
         bool bracket_found = false;
         // handle brackets
         for (loia::usize i = 0; i < part->nstaves(); i++) {
-            Staff *st = part->staff(i);
+            const Staff *st = part->staff(i);
             if (!st) {
                 continue;
             }
@@ -7584,7 +7584,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Ve
 
     // staff details
     for (loia::usize i = 0; i < staves; i++) {
-        Staff *st = part->staff(i);
+        const Staff *st = part->staff(i);
         const double mag = st->staff_mag(Fraction(0, 1));
         bool hidden = false;
         if (!st->show()) {

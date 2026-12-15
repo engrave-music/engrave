@@ -90,7 +90,15 @@ void Part::set_id(const ID &id) { id_ = id; }
 //   staff
 //---------------------------------------------------------
 
-Staff *Part::staff(staff_idx_t idx) const {
+Staff *Part::staff(staff_idx_t idx) {
+    if (idx >= staves_.size()) {
+        return nullptr;
+    }
+
+    return resolve(staves_[idx]);
+}
+
+const Staff *Part::staff(staff_idx_t idx) const {
     if (idx >= staves_.size()) {
         return nullptr;
     }

@@ -22,8 +22,8 @@ struct EditBeam {
 };
 
 struct EditCapo {
-    static void update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, const Staff *staff,
-                                                int start_tick, int end_tick);
+    static void update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, Staff *staff, int start_tick,
+                                                int end_tick);
 
 private:
     struct UpdateCtx {

@@ -100,7 +100,7 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
     if (item->is_melisma() || has_number) {
         // use the melisma style alignment setting
         if (item->is_styled(Pid::POSITION)) {
-            if (ctx.conf().style_b(Sid::LYRICS_CENTER_DASHED_SYLLABLES) && !(item->separator() && item->separator()->is_end_melisma())) {
+            if (ctx.conf().style_b(Sid::LYRICS_CENTER_DASHED_SYLLABLES) && !(ldata->separator && ldata->separator->is_end_melisma())) {
                 ldata->position = AlignH::HCENTER;
             } else {
                 ldata->position = ctx.conf().style_v(Sid::LYRICS_MELISMA_ALIGN).value<Align>().horizontal;
@@ -393,39 +393,29 @@ static Fraction lyrics_line_duration(const Lyrics &item) {
 }
 
 void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx) {
-    auto is_end_melisma = [item]() { return item->ticks().is_not_zero(); };
-    const Fraction lyrics_line_ticks = lyrics_line_duration(*item);
-
-    ChordRest *cr = item->chord_rest();
-
-    if (is_end_melisma() || item->syllabic() == LyricsSyllabic::BEGIN || item->syllabic() == LyricsSyllabic::MIDDLE) {
-        if (!item->separator()) {
-            LyricsLine *separator = nullptr;
-            if (item->is_layout_owned()) {
-                ScopedLayoutAllocation layout_alloc(ctx.mut_dom().score());
-                separator = Factory::create_lyrics_line(ctx.mut_dom().dummy_parent());
-            } else {
-                separator = Factory::create_lyrics_line(ctx.mut_dom().dummy_parent());
-            }
-            separator->set_generated(true);
-            separator->set_tick(cr->tick());
-            separator->set_visible(item->visible());
-            item->set_separator(separator);
-            ctx.mut_dom().add_unmanaged_spanner(item->separator());
-        }
-        item->separator()->set_ownership_parent(item);
-        item->separator()->set_tick(cr->tick());
-        item->separator()->set_ticks(lyrics_line_ticks);
-        item->separator()->set_track(item->track());
-        item->separator()->set_track2(item->track());
-        item->separator()->style_changed();
-    } else {
-        if (item->separator()) {
-            LyricsLine *separ = item->separator();
-            separ->remove_unmanaged();
-            delete separ;
-        }
+    auto &store = ctx.mut_layout_data();
+    auto *&line = item->mutldata()->separator;
+    if (item->ticks().is_zero() && item->syllabic() != LyricsSyllabic::BEGIN && item->syllabic() != LyricsSyllabic::MIDDLE) {
+        store.retire_lyrics_line(line);
+        return;
     }
+
+    // An authored line supplies styling only. Its endpoints, duration and
+    // next syllable are resolved on a display copy for this layout.
+    const auto *source = item->separator();
+    if (source) store.retire_lyrics_line(line);
+    if (!line) {
+        ScopedLayoutAllocation allocation(store.score());
+        line = source ? Factory::copy_lyrics_line(store.score(), *source) : Factory::create_lyrics_line(item);
+        line->set_generated(true);
+        store.score_output().lyrics_lines.push_back(line);
+    }
+    if (!source) line->set_visible(item->visible());
+    line->set_tick(item->chord_rest()->tick());
+    line->set_ticks(lyrics_line_duration(*item));
+    line->set_track(item->track());
+    line->set_track2(item->track());
+    line->style_changed();
 }
 
 void LyricsLayout::compute_vertical_positions(System *system, LayoutContext &ctx) {

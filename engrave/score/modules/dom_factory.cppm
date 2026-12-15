@@ -78,7 +78,7 @@ struct Factory {
     static Ornament *create_ornament(DummyParentOr<ChordRest> parent);
 
     static BarLine *create_bar_line(DummyParentOr<Segment> parent);
-    static BarLine *copy_bar_line(const BarLine &src);
+    static BarLine *copy_bar_line(Score *sc, const BarLine &src);
 
     static Beam *create_beam(Score *parent);
 
@@ -90,13 +90,13 @@ struct Factory {
     static Breath *create_breath(DummyParentOr<Segment> parent);
 
     static Chord *create_chord(DummyParentOr<Segment> parent);
-    static Chord *copy_chord(const Chord &src, bool link = false);
+    static Chord *copy_chord(Score *sc, const Chord &src, bool link = false);
 
     static ChordLine *create_chord_line(DummyParentOr<Chord> parent);
-    static ChordLine *copy_chord_line(const ChordLine &src);
+    static ChordLine *copy_chord_line(Score *sc, const ChordLine &src);
 
     static Clef *create_clef(DummyParentOr<Segment> parent);
-    static Clef *copy_clef(const Clef &src);
+    static Clef *copy_clef(Score *sc, const Clef &src);
 
     static Fermata *create_fermata(DummyParentOr<Segment> parent);
 
@@ -104,37 +104,37 @@ struct Factory {
     static FiguredBassItem *create_figured_bass_item(FiguredBass *parent, int line);
 
     static FretDiagram *create_fret_diagram(DummyParentOr<Segment> parent);
-    static FretDiagram *copy_fret_diagram(const FretDiagram &src);
+    static FretDiagram *copy_fret_diagram(Score *sc, const FretDiagram &src);
 
     static HarpPedalDiagram *create_harp_pedal_diagram(DummyParentOr<Segment> parent);
-    static HarpPedalDiagram *copy_harp_pedal_diagram(const HarpPedalDiagram &src);
+    static HarpPedalDiagram *copy_harp_pedal_diagram(Score *sc, const HarpPedalDiagram &src);
 
     static KeySig *create_key_sig(DummyParentOr<Segment> parent);
-    static KeySig *copy_key_sig(const KeySig &src);
+    static KeySig *copy_key_sig(Score *sc, const KeySig &src);
 
     static LaissezVib *create_laissez_vib(DummyParentOr<Note> parent);
-    static LaissezVib *copy_laissez_vib(const LaissezVib &src);
+    static LaissezVib *copy_laissez_vib(Score *sc, const LaissezVib &src);
 
     static LayoutBreak *create_layout_break(DummyParentOr<MeasureBase> parent);
-    static LayoutBreak *copy_layout_break(const LayoutBreak &src);
+    static LayoutBreak *copy_layout_break(Score *sc, const LayoutBreak &src);
 
     static Lyrics *create_lyrics(DummyParentOr<ChordRest> parent);
-    static Lyrics *copy_lyrics(const Lyrics &src);
+    static Lyrics *copy_lyrics(Score *sc, const Lyrics &src);
 
     static LyricsLine *create_lyrics_line(DummyParentOr<EngravingItem> parent);
-    static LyricsLine *copy_lyrics_line(const LyricsLine &src);
+    static LyricsLine *copy_lyrics_line(Score *sc, const LyricsLine &src);
 
     static Measure *create_measure(Score *parent);
-    static Measure *copy_measure(const Measure &src);
+    static Measure *copy_measure(Score *sc, const Measure &src);
 
     static MeasureNumber *create_measure_number(DummyParentOr<Measure> parent);
     static MMRestRange *create_mm_rest_range(DummyParentOr<Measure> parent);
 
     static MeasureRepeat *create_measure_repeat(DummyParentOr<Segment> parent);
-    static MeasureRepeat *copy_measure_repeat(const MeasureRepeat &src);
+    static MeasureRepeat *copy_measure_repeat(Score *sc, const MeasureRepeat &src);
 
     static Note *create_note(DummyParentOr<Chord> parent);
-    static Note *copy_note(const Note &src, bool link = false);
+    static Note *copy_note(Score *sc, const Note &src, bool link = false);
 
     static NoteLine *create_note_line(DummyParentOr<Note> parent);
 
@@ -144,22 +144,22 @@ struct Factory {
     static SharedPart *create_shared_part(Score *parent);
 
     static Parenthesis *create_parenthesis(DummyParentOr<EngravingItem> parent);
-    static Parenthesis *copy_parenthesis(const Parenthesis &src);
+    static Parenthesis *copy_parenthesis(Score *sc, const Parenthesis &src);
 
     static PartialTie *create_partial_tie(DummyParentOr<Note> parent);
-    static PartialTie *copy_partial_tie(const PartialTie &src);
+    static PartialTie *copy_partial_tie(Score *sc, const PartialTie &src);
 
     static PartialLyricsLine *create_partial_lyrics_line(DummyParentOr<EngravingItem> parent);
-    static PartialLyricsLine *copy_partial_lyrics_line(const PartialLyricsLine &src);
+    static PartialLyricsLine *copy_partial_lyrics_line(Score *sc, const PartialLyricsLine &src);
 
     static Rest *create_rest(DummyParentOr<Segment> parent);
     static Rest *create_rest(DummyParentOr<Segment> parent, const TDuration &t);
-    static Rest *copy_rest(const Rest &src, bool link = false);
+    static Rest *copy_rest(Score *sc, const Rest &src, bool link = false);
     static MMRest *create_mm_rest(DummyParentOr<Segment> parent);
-    static MMRest *copy_mm_rest(const MMRest &src, bool link = false);
+    static MMRest *copy_mm_rest(Score *sc, const MMRest &src, bool link = false);
 
     static DeadSlapped *create_dead_slapped(Rest *parent);
-    static DeadSlapped *copy_dead_slapped(const DeadSlapped &src);
+    static DeadSlapped *copy_dead_slapped(Score *sc, const DeadSlapped &src);
 
     static Segment *create_segment(DummyParentOr<Measure> parent);
     static Segment *create_segment(DummyParentOr<Measure> parent, SegmentType type, const Fraction &t);
@@ -205,26 +205,26 @@ struct Factory {
     static TempoText *create_tempo_text(DummyParentOr<Segment> parent);
 
     static Text *create_text(DummyParentOr<EngravingItem> parent, TextStyleType tid = TextStyleType::DEFAULT);
-    static Text *copy_text(const Text &src);
+    static Text *copy_text(Score *sc, const Text &src);
 
     static Tie *create_tie(DummyParentOr<EngravingItem> parent);
-    static Tie *copy_tie(const Tie &src);
+    static Tie *copy_tie(Score *sc, const Tie &src);
 
     static TimeSig *create_time_sig(DummyParentOr<Segment> parent);
-    static TimeSig *copy_time_sig(const TimeSig &src);
+    static TimeSig *copy_time_sig(Score *sc, const TimeSig &src);
 
     static TremoloTwoChord *create_tremolo_two_chord(DummyParentOr<Chord> parent);
-    static TremoloTwoChord *copy_tremolo_two_chord(const TremoloTwoChord &src);
+    static TremoloTwoChord *copy_tremolo_two_chord(Score *sc, const TremoloTwoChord &src);
 
     static TremoloSingleChord *create_tremolo_single_chord(DummyParentOr<Chord> parent);
-    static TremoloSingleChord *copy_tremolo_single_chord(const TremoloSingleChord &src);
+    static TremoloSingleChord *copy_tremolo_single_chord(Score *sc, const TremoloSingleChord &src);
 
     static TremoloBar *create_tremolo_bar(DummyParentOr<EngravingItem> parent);
 
     static TripletFeel *create_triplet_feel(DummyParentOr<Segment> parent, TripletFeelType type);
 
     static Tuplet *create_tuplet(DummyParentOr<Measure> parent);
-    static Tuplet *copy_tuplet(const Tuplet &src);
+    static Tuplet *copy_tuplet(Score *sc, const Tuplet &src);
 
     static Hairpin *create_hairpin(DummyParentOr<EngravingItem> parent);
 
@@ -295,7 +295,7 @@ struct Factory {
     static TimeTickAnchor *create_time_tick_anchor(DummyParentOr<Segment> parent);
 
     static StringTunings *create_string_tunings(DummyParentOr<Segment> parent);
-    static StringTunings *copy_string_tunings(const StringTunings &src);
+    static StringTunings *copy_string_tunings(Score *sc, const StringTunings &src);
 
 private:
     static EngravingItem *do_create_item(ElementType type, DummyParentOr<EngravingItem> parent);
@@ -304,7 +304,7 @@ private:
     static T *alloc_for_parent(Parent &&parent, Args &&...args);
 
     template <typename T, typename... Args>
-    static T *alloc_copy(const T &src, Args &&...args);
+    static T *alloc_copy(Score *sc, const T &src, Args &&...args);
 };
 } // namespace engrave::score
 

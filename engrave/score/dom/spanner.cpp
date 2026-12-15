@@ -900,7 +900,7 @@ void Spanner::set_track2(track_idx_t v) {
 
 track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != engrave::base::nidx ? track2_ : track_; }
 
-void Spanner::trigger_layout_impl() const {
+void Spanner::trigger_layout_impl() {
     // Don't trigger layout until the tick is correctly set, otherwise is triggers layout of the entire score
     if (tick_.numerator() < 0) {
         return;

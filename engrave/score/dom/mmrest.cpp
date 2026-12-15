@@ -45,7 +45,7 @@ MMRest::MMRest(const MMRest &r, bool link) : Rest(ElementType::MMREST, r, link) 
     }
 }
 
-EngravingItem *MMRest::linked_clone_impl() { return Factory::copy_mm_rest(*this, true); }
+EngravingItem *MMRest::linked_clone_impl() { return Factory::copy_mm_rest(score(), *this, true); }
 
 bool MMRest::should_show_number_by_default() const {
     bool should_show = is_old_style() && ldata()->number == 1 ? style().style_b(Sid::SINGLE_MEASURE_MM_REST_SHOW_NUMBER) : true;

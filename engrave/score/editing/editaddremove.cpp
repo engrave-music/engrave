@@ -949,7 +949,7 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
 
     SegmentType segment_type = SegmentType::CHORD_REST;
 
-    for (const Staff *staff : ostaff->staff_list()) {
+    for (Staff *staff : ostaff->staff_list()) {
         track_idx_t linked_track = ostaff->get_linked_track_in_staff(staff, strack);
 
         if (linked_track == engrave::base::nidx) {

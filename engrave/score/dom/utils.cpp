@@ -615,7 +615,7 @@ int chromatic_pitch_steps(const Note *note_l, const Note *note_r, const int nomi
     // we cannot use staffL = chord->staff() because that won't correspond to the noteL->line()
     //   in the case the user has pressed Shift-Cmd->Up or Shift-Cmd-Down.
     //   Therefore we have to take staffMove() into account using vStaffIdx().
-    Staff *staff_l = note_l->score()->staff(chord_l->v_staff_idx());
+    const Staff *staff_l = note_l->score()->staff(chord_l->v_staff_idx());
     ClefType clef_l = staff_l->clef(tick_l);
     // line represents the ledger line of the staff.  0 is the top line, 1, is the space between the top 2 lines,
     //  ... 8 is the bottom line.
@@ -1405,7 +1405,7 @@ bool segments_are_in_different_repeat_segments(const Segment *first_seg, const S
     const Measure *first_master_measure = master->tick2measure(first_measure->tick());
     const Measure *second_master_measure = master->tick2measure(second_measure->tick());
 
-    Score *score = first_seg->score();
+    const Score *score = first_seg->score();
 
     const RepeatList &repeat_list = score->repeat_list(true);
 
@@ -1439,7 +1439,7 @@ bool is_valid_bar_line_for_repeat_section(const Segment *first_seg, const Segmen
     const Measure *second_master_measure = master->tick2measure(second_measure->tick());
     const Measure *adjacent_master_measure = first_master_measure->next_measure();
 
-    Score *score = first_seg->score();
+    const Score *score = first_seg->score();
 
     const RepeatList &repeat_list = score->repeat_list(true);
 

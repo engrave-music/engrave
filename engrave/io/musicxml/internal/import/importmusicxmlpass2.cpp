@@ -1935,8 +1935,8 @@ static void reset_tuplets(Tuplets &tuplets) {
                 const DurationElement *first_element = tuplet->elements()[0];
                 // appended the rest to the current end of the tuplet (firstElement->tick() + actualDuration)
                 Rest *const extra_rest =
-                    add_rest(first_element->score(), first_element->measure(), first_element->tick() + actual_duration,
-                             first_element->track(), 0, TDuration{missing_duration * tuplet->ratio()}, missing_duration);
+                    add_rest(tuplet->score(), first_element->measure(), first_element->tick() + actual_duration, first_element->track(), 0,
+                             TDuration{missing_duration * tuplet->ratio()}, missing_duration);
                 if (extra_rest) {
                     extra_rest->set_tuplet(tuplet);
                     tuplet->add(extra_rest);

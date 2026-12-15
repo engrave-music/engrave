@@ -1639,6 +1639,19 @@ loia::Vec<Score *> Score::score_list() {
     MasterScore *root = master_score();
     scores.reserve(1 + root->excerpts().size());
     scores.push_back(root);
+    for (Excerpt *ex : root->excerpts()) {
+        if (ex->excerpt_score()) {
+            scores.push_back(ex->excerpt_score());
+        }
+    }
+    return scores;
+}
+
+loia::Vec<const Score *> Score::score_list() const {
+    loia::Vec<const Score *> scores;
+    const MasterScore *root = master_score();
+    scores.reserve(1 + root->excerpts().size());
+    scores.push_back(root);
     for (const Excerpt *ex : root->excerpts()) {
         if (ex->excerpt_score()) {
             scores.push_back(ex->excerpt_score());
@@ -1769,7 +1782,7 @@ loia::Vec<staff_idx_t> Score::unique_staves() const {
     loia::Vec<staff_idx_t> sl;
 
     for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
-        Staff *s = staff(staff_idx);
+        const Staff *s = staff(staff_idx);
         if (s->has_links()) {
             bool already_in_list = false;
             for (staff_idx_t idx : sl) {
@@ -2099,7 +2112,7 @@ int Score::harmony_count() const {
 int Score::keysig() const {
     Key result = Key::C;
     for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
-        Staff *st = staff(staff_idx);
+        const Staff *st = staff(staff_idx);
         constexpr Fraction t(0, 1);
         Key key = st->concert_key(t);
         if (st->staff_type(t)->group() == StaffGroup::PERCUSSION ||
@@ -2277,7 +2290,7 @@ loia::Vec<Staff *> Score::system_object_staves() const {
     return result;
 }
 
-const loia::Vec<Staff *> Score::system_object_staves_with_top_staff() const {
+loia::Vec<Staff *> Score::system_object_staves_with_top_staff() {
     loia::Vec<Staff *> result;
     if (Staff *top_staff = staff(0)) {
         result.push_back(top_staff);
@@ -2596,7 +2609,7 @@ void Score::update_swing() {
             if (st->xml_text().empty()) {
                 continue;
             }
-            Staff *staff = st->staff();
+            Staff *staff = this->staff(st->staff_idx());
             if (!st->swing()) {
                 continue;
             }

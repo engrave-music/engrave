@@ -35,7 +35,7 @@ import :infra_id;
 export namespace engrave::score {
 
 struct CloneDispatch {
-    static EngravingItem *clone(const EngravingItem &item);
+    static EngravingItem *clone(Score *sc, const EngravingItem &item);
 
 private:
     struct Impl;
@@ -302,7 +302,7 @@ export namespace engrave::score {
 
 struct GeometryDispatch {
     static double mag(const EngravingItem &item);
-    static void trigger_layout(const EngravingItem &item);
+    static void trigger_layout(EngravingItem &item);
     static staff_idx_t v_staff_idx(const EngravingItem &item);
     static Fraction tick(const EngravingItem &item);
     static Fraction rtick(const EngravingItem &item);
@@ -920,7 +920,7 @@ struct SkylineLine {
 
     void add(const ShapeElement &r);
 
-    inline void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
+    inline void add(const RectF &r, const EngravingItem *item) { add(ShapeElement(r, item)); }
 
     inline void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
         add(ShapeElement(r, item, type, ignore_for_layout, visible));
@@ -993,7 +993,7 @@ public:
     void add(const Shape &s);
     void add(const ShapeElement &r);
 
-    inline void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
+    inline void add(const RectF &r, const EngravingItem *item) { add(ShapeElement(r, item)); }
 
     inline void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
         add(ShapeElement(r, item, type, ignore_for_layout, visible));

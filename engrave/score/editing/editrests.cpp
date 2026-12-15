@@ -116,7 +116,7 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
     ChordRest *newcr;
     // change a MeasureRepeat into a Rest
     if (cr->is_measure_repeat()) {
-        newcr = Factory::copy_rest(*to_rest(cr));
+        newcr = Factory::copy_rest(cr->score(), *to_rest(cr));
     } else {
         newcr = to_chord_rest(cr->clone());
     }

@@ -348,7 +348,7 @@ public:
 
     Volta(DummyParentOr<EngravingItem> parent);
 
-    void set_channel() const;
+    void set_channel();
 
     inline loia::Vec<int> endings() const { return endings_; }
 

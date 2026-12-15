@@ -1020,7 +1020,7 @@ loia::String TextBase::gen_text(const LayoutData *ldata, bool source_only) const
 }
 
 // The rendered blocks of these items can contain generated display text.
-static bool has_display_text(const TextBase &item) { return item.is_capo() || item.is_measure_number(); }
+static bool has_display_text(const TextBase &item) { return item.is_capo() || item.is_measure_number() || item.is_harp_pedal_diagram(); }
 
 void TextBase::gen_text() {
     if (has_display_text(*this)) return;
@@ -1289,7 +1289,7 @@ bool TextBase::is_property_linked_to_master_impl(Pid id) const {
 }
 
 bool TextBase::is_unlinked_from_master_impl() const {
-    EngravingItem *parent = ownership_parent_item();
+    const EngravingItem *parent = ownership_parent_item();
     if (parent && parent->is_unlinked_from_master()) {
         return true;
     }

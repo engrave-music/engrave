@@ -810,7 +810,7 @@ public:
 
     inline void set_track(track_idx_t val) { track_ = val; }
 
-    void read(const Segment *fs, const Segment *ls);
+    void read(Segment *fs, const Segment *ls);
     engrave::Result<void> write(Score *, const Fraction &, WrittenChordMap *written_chords = nullptr) const;
 
     void append_gap(const Fraction &, Score *score);

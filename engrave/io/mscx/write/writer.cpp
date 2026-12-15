@@ -305,7 +305,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     // 4.70 embeds excerpts inline inside the master score for both MSCX and MSCZ.
     if ((ctx.converts(Feature470Id::LEGACY_INLINE_EXCERPTS) || ctx.inline_excerpts() || MScore::test_mode) && score->is_master() &&
         !ctx.should_write_range()) {
-        for (const Excerpt *excerpt : static_cast<MasterScore *>(score)->excerpts()) {
+        for (Excerpt *excerpt : static_cast<MasterScore *>(score)->excerpts()) {
             if (xml.has_error()) return;
             if (excerpt->excerpt_score() && excerpt->excerpt_score() != score) {
                 write(excerpt->excerpt_score(), xml, ctx, /*inline_chord_list=*/true);

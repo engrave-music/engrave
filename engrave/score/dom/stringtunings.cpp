@@ -160,7 +160,7 @@ void StringTunings::update_text() {
 
 bool StringTunings::no_string_visible() const { return no_string_visible_; }
 
-void StringTunings::trigger_layout_impl() const {
+void StringTunings::trigger_layout_impl() {
     if (!part()) {
         return StaffTextBase::trigger_layout_impl();
     }

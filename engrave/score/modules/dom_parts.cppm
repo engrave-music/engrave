@@ -749,7 +749,8 @@ public:
     void detach_staff(Staff *staff);
     void clear_staves();
 
-    Staff *staff(staff_idx_t idx) const;
+    Staff *staff(staff_idx_t idx);
+    const Staff *staff(staff_idx_t idx) const;
     loia::String family_id() const;
 
     TrackRange track_range() const;

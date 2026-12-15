@@ -249,7 +249,7 @@ PairF TremoloTwoChord::beam_pos() const {
 //   triggerLayout
 //---------------------------------------------------------
 
-void TremoloTwoChord::trigger_layout_impl() const {
+void TremoloTwoChord::trigger_layout_impl() {
     Chord *c1 = chord1();
     Chord *c2 = chord2();
     if (c1 && c2) {

@@ -1048,7 +1048,9 @@ struct MStaff {
     loia::Vec<MMRestDecoration> decorations;
     MMRestDecoration *decoration(MeasureId last);
 
-    inline Score *score() const noexcept { return score_; }
+    inline Score *score() noexcept { return score_; }
+
+    inline const Score *score() const noexcept { return score_; }
 
     inline void sync_score(Score *score) noexcept { score_ = score; }
 
@@ -1463,8 +1465,8 @@ public:
     const BarLine *start_bar_line() const;
     const BarLine *start_bar_line(staff_idx_t staff_idx, bool first = false) const;
     using EngravingItem::trigger_layout;
-    void trigger_layout_impl() const;
-    void trigger_layout(staff_idx_t staff_idx) const;
+    void trigger_layout_impl();
+    void trigger_layout(staff_idx_t staff_idx);
 
     void check_header();
     void check_trailer();
@@ -1474,6 +1476,7 @@ public:
 
     struct LayoutData : public MeasureBase::LayoutData {
         ~LayoutData();
+        loia::Vec<MeasureNumber *> generated_numbers;
         Measure *mm_rest = nullptr;
         Measure *mm_rest_first = nullptr;
         Measure *mm_rest_last = nullptr;
@@ -1496,6 +1499,12 @@ public:
         inline void set_need_layout(bool v) { need_layout_ = v; }
     };
     DECLARE_LAYOUTDATA_METHODS(Measure)
+
+    inline MeasureNumber *rendered_measure_number(staff_idx_t idx) const {
+        if (auto *authored = measure_number(idx)) return authored;
+        const auto &numbers = ldata()->generated_numbers;
+        return idx < numbers.size() ? numbers[idx] : nullptr;
+    }
 
 private:
 
@@ -1580,7 +1589,9 @@ private:
     friend struct Factory;
 
 public:
-    inline Segment *segment() const { return to_segment(ownership_parent_item()); }
+    inline Segment *segment() { return to_segment(ownership_parent_item()); }
+
+    inline const Segment *segment() const { return to_segment(ownership_parent_item()); }
 
     struct LayoutData : public EngravingItem::LayoutData {
         inline bool darker() const { return darker_; }

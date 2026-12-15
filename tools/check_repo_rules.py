@@ -305,6 +305,7 @@ _PUBLIC_FORBIDDEN_TOKENS_RE = re.compile(
 _VIRTUAL_RE = re.compile(r"\bvirtual\b")
 _RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
 # Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
+_CONST_CAST_RE = re.compile(r"\bconst_cast\b")
 _MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
 _ENUM_CLASS_RE = re.compile(r"\benum\s+class\b")
 _CLASS_DECL_RE = re.compile(r"(?<!\benum\s)\bclass\s+[A-Za-z_]\w*\b")
@@ -503,6 +504,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
 
         for match in _matches(_MUTABLE_MEMBER_RE, stripped, "mutable"):
             errors.append(_at(rel, stripped, match, "forbidden 'mutable' data member"))
+
+        if rel.startswith("engrave/render/"):
+            for match in _matches(_CONST_CAST_RE, stripped, "const_cast"):
+                errors.append(_at(rel, stripped, match, "forbidden 'const_cast' in render code"))
 
         # Tests share the declaration rules but can use test-only facilities.
         if TEST_DIR_NAMES.intersection(rel.split("/")[:-1]):

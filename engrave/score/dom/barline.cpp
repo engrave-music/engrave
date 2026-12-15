@@ -104,7 +104,7 @@ PointF BarLine::page_pos_impl() const {
         staff_idx_t start_idx = staff_idx();
         staff_idx_t end_idx = start_idx + (span_staff() ? 1 : 0);
         staff_idx_t staff_idx1 = start_idx;
-        Staff *staff1 = score()->staff(staff_idx1);
+        const Staff *staff1 = score()->staff(staff_idx1);
         SysStaff *sys_staff1 = system->staff(staff_idx1);
 
         while (staff1 && sys_staff1 && !(sys_staff1->show() && staff1->layout_show())) {
@@ -122,7 +122,7 @@ PointF BarLine::page_pos_impl() const {
 }
 
 static staff_idx_t prev_visible_spanned_staff(const BarLine *bl) {
-    Score *score = bl->score();
+    const Score *score = bl->score();
     int staff_idx = static_cast<int>(bl->staff_idx());
     Segment *segment = bl->segment();
     for (int i = staff_idx - 1; i >= 0; --i) {
@@ -130,7 +130,7 @@ static staff_idx_t prev_visible_spanned_staff(const BarLine *bl) {
         if (!nbl || !nbl->span_staff()) {
             break;
         }
-        Staff *s = score->staff(i);
+        const Staff *s = score->staff(i);
         if (s->part()->layout_show() && bl->measure()->visible(i)) {
             return i;
         }
@@ -139,12 +139,12 @@ static staff_idx_t prev_visible_spanned_staff(const BarLine *bl) {
 }
 
 static loia::usize next_visible_spanned_staff(const BarLine *bl) {
-    Score *score = bl->score();
+    const Score *score = bl->score();
     loia::usize nstaves = score->nstaves();
     loia::usize staff_idx = bl->staff_idx();
     Segment *segment = bl->segment();
     for (loia::usize i = staff_idx + 1; i < nstaves; ++i) {
-        Staff *s = score->staff(i);
+        const Staff *s = score->staff(i);
         if (s->part()->layout_show()) {
             // span/show bar line if this measure is visible
             if (bl->measure()->visible(i)) {

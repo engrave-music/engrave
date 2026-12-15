@@ -35,7 +35,7 @@ struct GeometryDispatch::Impl {
 
     struct Entry {
         double (*mag)(const EngravingItem &);
-        void (*trigger_layout)(const EngravingItem &);
+        void (*trigger_layout)(EngravingItem &);
         staff_idx_t (*v_staff_idx)(const EngravingItem &);
         Fraction (*tick)(const EngravingItem &);
         Fraction (*rtick)(const EngravingItem &);
@@ -53,7 +53,7 @@ struct GeometryDispatch::Impl {
     static constexpr Entry make_noop_entry() noexcept {
         return {
             +[](const EngravingItem &) -> double { return 1.0; },
-            +[](const EngravingItem &) {},
+            +[](EngravingItem &) {},
             +[](const EngravingItem &) -> staff_idx_t { return engrave::base::nidx; },
             +[](const EngravingItem &) -> Fraction { return Fraction(0, 1); },
             +[](const EngravingItem &) -> Fraction { return Fraction(0, 1); },
@@ -74,7 +74,7 @@ struct GeometryDispatch::Impl {
         static_assert(loia::is_base_of_v<EngravingItem, T>);
         return {
             +[](const EngravingItem &i) -> double { return static_cast<const T &>(i).T::mag_impl(); },
-            +[](const EngravingItem &i) { static_cast<const T &>(i).T::trigger_layout_impl(); },
+            +[](EngravingItem &i) { static_cast<T &>(i).T::trigger_layout_impl(); },
             +[](const EngravingItem &i) -> staff_idx_t { return static_cast<const T &>(i).T::v_staff_idx_impl(); },
             +[](const EngravingItem &i) -> Fraction { return static_cast<const T &>(i).T::tick_impl(); },
             +[](const EngravingItem &i) -> Fraction { return static_cast<const T &>(i).T::rtick_impl(); },
@@ -274,9 +274,7 @@ constinit const loia::Array<GeometryDispatch::Impl::Entry, 256> GeometryDispatch
 
 double GeometryDispatch::mag(const EngravingItem &item) { return Impl::table[static_cast<unsigned char>(item.type())].mag(item); }
 
-void GeometryDispatch::trigger_layout(const EngravingItem &item) {
-    Impl::table[static_cast<unsigned char>(item.type())].trigger_layout(item);
-}
+void GeometryDispatch::trigger_layout(EngravingItem &item) { Impl::table[static_cast<unsigned char>(item.type())].trigger_layout(item); }
 
 staff_idx_t GeometryDispatch::v_staff_idx(const EngravingItem &item) {
     return Impl::table[static_cast<unsigned char>(item.type())].v_staff_idx(item);

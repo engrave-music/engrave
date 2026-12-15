@@ -316,6 +316,8 @@ public:
 
     inline Excerpt *excerpt() { return excerpt_; }
 
+    inline const Excerpt *excerpt() const { return excerpt_; }
+
     inline void set_excerpt(Excerpt *e) { excerpt_ = e; }
 
     void cmd_remove_part(Part *);
@@ -336,7 +338,9 @@ public:
     staff_idx_t staff_idx(const Staff *) const;
     staff_idx_t staff_idx(const Part *) const;
 
-    inline Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
+    inline Staff *staff(loia::usize n) { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
+
+    inline const Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
 
     Staff *staff_by_id(const engrave::base::ID &staff_id) const;
     Part *part_by_id(const engrave::base::ID &part_id) const;
@@ -349,7 +353,7 @@ public:
 
     inline const loia::Vec<StaffId> &system_object_staff_ids() const noexcept { return system_object_staves_; }
 
-    const loia::Vec<Staff *> system_object_staves_with_top_staff() const;
+    loia::Vec<Staff *> system_object_staves_with_top_staff();
 
     void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true, bool ctrl_modifier = false,
                             EngravingItem *element_to_relink = nullptr);
@@ -649,7 +653,9 @@ public:
 
     LayoutState layout_state;
 
-    inline rendering::score::LayoutDataStore *layout_data_store() const { return layout_data_store_; }
+    inline rendering::score::LayoutDataStore *layout_data_store() { return layout_data_store_; }
+
+    inline const rendering::score::LayoutDataStore *layout_data_store() const { return layout_data_store_; }
 
     void bind_layout_data_store(rendering::score::LayoutDataStore *store);
 
@@ -685,7 +691,9 @@ public:
 
     inline SynthesizerState &synthesizer_state() { return synthesizer_state_; }
 
-    inline MasterScore *master_score() const { return master_score_; }
+    inline MasterScore *master_score() { return master_score_; }
+
+    inline const MasterScore *master_score() const { return master_score_; }
 
     inline void set_master_score(MasterScore *s) { master_score_ = s; }
 
@@ -769,6 +777,7 @@ public:
                                               const InsertMeasureOptions &options = InsertMeasureOptions());
 
     loia::Vec<Score *> score_list();
+    loia::Vec<const Score *> score_list() const;
 
     void append_measures(int num_measures);
 
@@ -1136,6 +1145,10 @@ public:
 
     inline loia::Vec<MidiMapping> &midi_mapping() { return midi_mapping_; }
 
+    inline const loia::Vec<MidiMapping> &midi_mapping() const { return midi_mapping_; }
+
+    inline const MidiMapping *midi_mapping(int channel) const { return &midi_mapping_[channel]; }
+
     inline MidiMapping *midi_mapping(int channel) { return &midi_mapping_[channel]; }
 
     void add_midi_mapping(InstrChannel *channel, Part *part, int midi_port, int midi_channel);
@@ -1148,7 +1161,7 @@ public:
     void rebuild_midi_mapping();
     void check_midi_mapping();
 
-    inline bool export_midi_mapping() { return !is_simple_midi_mapping_; }
+    inline bool export_midi_mapping() const { return !is_simple_midi_mapping_; }
 
     int get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p = -1,
                                    int ch = -1);

@@ -675,6 +675,7 @@ Segment *Measure::tick2segment(const Fraction &input_t, SegmentType st) {
 //    position t.
 
 Measure::LayoutData::~LayoutData() {
+    engrave::base::delete_all(generated_numbers);
     delete mm_rest;
     engrave::base::delete_all(segments);
 }
@@ -1293,7 +1294,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
             }
             // do no replicate local time signatures
             if (ots && !ots->is_local()) {
-                TimeSig *timesig = Factory::copy_time_sig(*ots);
+                TimeSig *timesig = Factory::copy_time_sig(ots->score(), *ots);
                 timesig->set_track(staff_idx * ::engrave::score::voices);
                 timesig->set_ownership_parent(ts);
                 timesig->set_sig(ots->sig(), ots->time_sig_type());
@@ -1315,7 +1316,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
                 }
             }
             if (obl) {
-                BarLine *barline = Factory::copy_bar_line(*obl);
+                BarLine *barline = Factory::copy_bar_line(obl->score(), *obl);
                 barline->set_span_staff(score()->staff(staff_idx)->bar_line_span());
                 barline->set_track(staff_idx * ::engrave::score::voices);
                 barline->set_ownership_parent(bs);
@@ -1465,7 +1466,7 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         const MStaff &ms = mstaves_[staff_idx];
-        MeasureNumber *measure_number = ms.measure_number();
+        MeasureNumber *measure_number = rendered_measure_number(staff_idx);
         if (measure_number && measure_number->system_flag() && show_measure_number_on_staff(staff_idx)) {
             func(measure_number);
         }
@@ -1603,7 +1604,7 @@ void Measure::check_multi_voices(staff_idx_t staff_idx) {
 }
 
 bool Measure::has_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible, bool rendered) const {
-    Staff *st = score()->staff(staff_idx);
+    const Staff *st = score()->staff(staff_idx);
     rendered = rendered && st->part()->is_shared_part();
     if (st->is_tab_staff(stick)) {
         // TODO: tab staves use different rules for stem direction etc
@@ -1940,7 +1941,7 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
                 if (ot) {
                     Tuplet *nt = tuplet_map.find_new(ot);
                     if (nt == 0) {
-                        nt = Factory::copy_tuplet(*ot);
+                        nt = Factory::copy_tuplet(ot->score(), *ot);
                         nt->clear();
                         nt->set_track(track);
                         nt->set_score(sc);
@@ -2530,13 +2531,13 @@ const BarLine *Measure::start_bar_line(staff_idx_t staff_idx, bool first_staff) 
     return nullptr;
 }
 
-void Measure::trigger_layout_impl() const {
+void Measure::trigger_layout_impl() {
     if (prev() || next()) { // avoid triggering layout before getting added to a score
         score()->set_layout(tick(), end_tick(), 0, score()->nstaves() - 1, this);
     }
 }
 
-void Measure::trigger_layout(staff_idx_t staff_idx) const { score()->set_layout(tick(), end_tick(), staff_idx, staff_idx, this); }
+void Measure::trigger_layout(staff_idx_t staff_idx) { score()->set_layout(tick(), end_tick(), staff_idx, staff_idx, this); }
 
 //     Create a *generated* barline with the given type and
 //     properties if none exists. Modify if it exists.

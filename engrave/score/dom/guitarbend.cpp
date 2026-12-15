@@ -786,7 +786,7 @@ WhammyBar *GuitarBend::find_overlapping_whammy_bar(Fraction start_tick, Fraction
         Spanner *spanner = item.value;
         if (spanner->is_whammy_bar() && spanner->tick() < start_tick && spanner->tick2() >= end_tick) {
             Staff *spanner_staff = spanner->staff();
-            Staff *this_staff = staff();
+            const Staff *this_staff = staff();
             if (spanner_staff == this_staff || spanner_staff->is_linked(this_staff)) {
                 return to_whammy_bar(spanner);
             }

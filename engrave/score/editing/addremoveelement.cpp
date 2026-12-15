@@ -112,7 +112,7 @@ void engrave::score::apply_element_remove(EngravingItem &item) {
     }
 }
 
-static void remove_note(const Note *note) {
+static void remove_note(Note *note) {
     Score *score = note->score();
     Tie *tie_for = note->tie_for();
     Tie *tie_back = note->tie_back();
@@ -176,13 +176,13 @@ void engrave::score::prepare_element_removal(EngravingItem &item) {
                     span_arp->rebase_end_anchor(AnchorRebaseDirection::UP);
                 }
             }
-            for (const Note *note : chord->notes()) {
+            for (Note *note : chord->notes()) {
                 remove_note(note);
             }
         }
     } else if (element->is_note()) {
         // Removing an individual note within a chord
-        const Note *note = to_note(element);
+        Note *note = to_note(element);
         remove_note(note);
     }
 }

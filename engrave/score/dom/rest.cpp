@@ -38,7 +38,7 @@ Rest::Rest(DummyParentOr<Segment> parent) : Rest(ElementType::REST, parent) {}
 
 Rest::Rest(const ElementType &type, DummyParentOr<Segment> parent) : ChordRest(type, parent) { beam_mode_ = BeamMode::NONE; }
 
-EngravingItem *Rest::linked_clone_impl() { return Factory::copy_rest(*this, true); }
+EngravingItem *Rest::linked_clone_impl() { return Factory::copy_rest(score(), *this, true); }
 
 Rest::Rest(DummyParentOr<Segment> parent, const TDuration &d) : Rest(ElementType::REST, parent, d) {}
 
@@ -69,7 +69,7 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
     gap_ = r.gap_;
 
     if (DeadSlapped *ds = r.dead_slapped()) {
-        DeadSlapped *ndc = Factory::copy_dead_slapped(*ds);
+        DeadSlapped *ndc = Factory::copy_dead_slapped(score(), *ds);
         Rest::add_impl(ndc);
         if (link) {
             mutate_link_objects(ndc, ds);

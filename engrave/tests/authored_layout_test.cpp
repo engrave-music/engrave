@@ -42,7 +42,8 @@ void toggle(engrave::Document &doc, bool enabled) {
     REQUIRE(!result->rejection);
 }
 
-void check_exports(engrave::Document &doc) {
+template <typename CheckWarm>
+void check_exports(engrave::Document &doc, CheckWarm check_warm) {
     auto &score = master_of(doc);
     auto capture = [](engrave::Document &source) {
         loia::Vec<loia::String> data;
@@ -60,6 +61,7 @@ void check_exports(engrave::Document &doc) {
     REQUIRE(!cold.empty());
     expect_no_layout(score);
     REQUIRE(doc.render({.format = engrave::RenderFormat::SVG}));
+    check_warm();
     CHECK(cold == capture(doc));
     score.layout_data_store()->clear();
     CHECK(cold == capture(doc));
@@ -67,6 +69,92 @@ void check_exports(engrave::Document &doc) {
     REQUIRE(copy);
     CHECK(cold == capture(**copy));
     expect_no_layout(master_of(**copy));
+}
+
+void check_exports(engrave::Document &doc) {
+    check_exports(doc, [] {});
+}
+
+TEST("AuthoredLayout/HarpPedalDiagramNativeParity") {
+    auto doc = open_text(R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Harp</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice>
+<HarpPedalDiagram><pedalState><string name="1">2</string></pedalState></HarpPedalDiagram>
+<Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>)");
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    HarpPedalDiagram *diagram = nullptr;
+    for (auto *object : engrave::document_objects(score)) {
+        if (object->is_harp_pedal_diagram()) diagram = to_harp_pedal_diagram(object);
+    }
+    REQUIRE(diagram);
+    const auto text = diagram->xml_text();
+    const auto plain = diagram->plain_text();
+    const auto flags = diagram->property_flags(Pid::TEXT);
+    REQUIRE(text != diagram->create_diagram_text());
+    check_exports(**doc, [&] {
+        CHECK(diagram->xml_text() == text);
+        CHECK(diagram->plain_text() == plain);
+        CHECK(diagram->property_flags(Pid::TEXT) == flags);
+        CHECK(!diagram->ldata()->blocks.empty());
+        CHECK(diagram->ldata()->bbox().width() > 0.0);
+    });
+}
+
+TEST("AuthoredLayout/GeneratedLyricsLineNativeParity") {
+    auto doc = open_text(R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Voice</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice>
+<Chord><durationType>quarter</durationType><Lyrics><syllabic>begin</syllabic><text>hel</text></Lyrics><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Chord><durationType>quarter</durationType><Lyrics><syllabic>end</syllabic><ticks_f>1/4</ticks_f><text>lo</text></Lyrics><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+<Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)");
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    REQUIRE(score.unmanaged_spanner_ids().empty());
+    auto *first = score.first_measure()->first(SegmentType::CHORD_REST);
+    REQUIRE(first);
+    auto *second = first->next(SegmentType::CHORD_REST);
+    REQUIRE(second);
+    auto *begin = to_chord(first->element(0))->lyrics(0, PlacementV::BELOW);
+    auto *end = to_chord(second->element(0))->lyrics(0, PlacementV::BELOW);
+    REQUIRE(begin);
+    REQUIRE(end);
+    check_exports(**doc, [&] {
+        CHECK(score.unmanaged_spanner_ids().empty());
+        CHECK(score.layout_data_store()->score_output().lyrics_lines.size() == 2u);
+        for (auto *syllable : {begin, end}) {
+            CHECK(syllable->separator_id().is_null());
+            auto *line = syllable->rendered_separator();
+            REQUIRE(line);
+            CHECK(line->dom_id().is_layout_pool());
+            CHECK(line->ownership_parent() == syllable);
+            CHECK(line->is_end_melisma() == (syllable == end));
+            REQUIRE(!line->lyrics_segments().empty());
+            CHECK(!line->lyrics_segments().front().dashes.empty());
+        }
+    });
+    CHECK(score.layout_data_store()->score_output().lyrics_lines.empty());
+    CHECK(score.unmanaged_spanner_ids().empty());
+}
+
+TEST("AuthoredLayout/GeneratedMeasureNumberNativeParity") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *measure = score.first_measure()->next_measure();
+    measure->set_measure_number_mode(MeasureNumberMode::SHOW);
+    REQUIRE(!measure->mstaves()[0].measure_number());
+    check_exports(**doc, [&] {
+        CHECK(!measure->mstaves()[0].measure_number());
+        auto *number = measure->rendered_measure_number(0);
+        REQUIRE(number);
+        CHECK(number->dom_id().is_layout_pool());
+        CHECK(number->generated());
+        CHECK(number->ownership_parent() == measure);
+        CHECK(!number->ldata()->blocks.empty());
+    });
+    CHECK(!measure->mstaves()[0].measure_number());
 }
 
 TEST("AuthoredLayout/NativeParity") {
@@ -378,7 +466,7 @@ TEST("AuthoredLayout/Successors") {
     auto *rest = to_rest(first->next(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST)->element(0));
     const AuthoredChildKey dot{AuthoredChildRole::DOT};
     REQUIRE(set_authored(score, ChildOverride{rest->source_handle(), dot}, Pid::VISIBLE, false));
-    OwnedPtr<Rest> copy(Factory::copy_rest(*rest));
+    OwnedPtr<Rest> copy(Factory::copy_rest(rest->score(), *rest));
     CHECK(carry_overrides(*rest, *copy).empty());
     CHECK(copy->authored_overrides.find(dot, Pid::VISIBLE));
     rest->set_color(Color(15, 45, 75));

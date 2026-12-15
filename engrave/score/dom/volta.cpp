@@ -205,7 +205,7 @@ PropertyValue Volta::property_default_impl(Pid property_id) const {
 //   setChannel
 //---------------------------------------------------------
 
-void Volta::set_channel() const {
+void Volta::set_channel() {
     Measure *start_measure = Spanner::start_measure();
     Measure *end_measure = Spanner::end_measure();
 

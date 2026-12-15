@@ -436,7 +436,7 @@ void GuitarBendLayout::check_conflict_with_other_bends(GuitarBend *this_bend, Gu
     }
 }
 
-bool GuitarBendLayout::start_on_end_note(GuitarBend *bend) {
+bool GuitarBendLayout::start_on_end_note(const GuitarBend *bend) {
     GuitarBendType bend_t = bend->bend_type();
     if (!(bend_t == GuitarBendType::PRE_BEND || bend_t == GuitarBendType::GRACE_NOTE_BEND || bend_t == GuitarBendType::PRE_DIVE)) {
         return false;
@@ -596,7 +596,7 @@ PointF GuitarBendLayout::compute_start_pos(const GuitarBend *bend, const GuitarB
 
     PointF start_pos;
 
-    if (start_on_end_note(const_cast<GuitarBend *>(bend))) {
+    if (start_on_end_note(bend)) {
         Note *end_n = bend->end_note();
         start_pos = end_n->system_pos();
         Chord *end_chord = end_n->chord();

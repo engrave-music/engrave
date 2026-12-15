@@ -1475,7 +1475,7 @@ void MusicXmlParserPass1::score_partwise() {
     // multi-staff parts w/o explicit brackets get a brace
     for (const Part *p : il) {
         if (p->nstaves() > 1 && !engrave::base::contains(part_set, p)) {
-            Staff *staff = p->staff(0);
+            const Staff *staff = p->staff(0);
             const loia::usize column = score_->bracket_levels(staff->idx()) + 1;
             EditStaffBrackets::set_bracket_type(score_, staff->idx(), column, BracketType::BRACE);
             EditStaffBrackets::set_bracket_span(score_, staff->idx(), column, p->nstaves());

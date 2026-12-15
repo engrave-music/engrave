@@ -114,7 +114,7 @@ Part *Staff::origin_part(const Fraction &tick) const {
     return p->origin_part(staff2track(idx(), 0), tick);
 }
 
-void Staff::trigger_layout_impl() const { score()->set_layout_all(idx(), this); }
+void Staff::trigger_layout_impl() { score()->set_layout_all(idx(), this); }
 
 void Staff::trigger_layout(const Fraction &tick) { score()->set_layout(tick, idx()); }
 
@@ -131,8 +131,8 @@ Staff *Staff::find_linked_in_score_impl(const Score *score) const {
 track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const track_idx_t original_track) const {
     IF_ASSERT_FAILED(linked_staff && original_track != engrave::base::nidx) { return engrave::base::nidx; }
 
-    Score *this_score = score();
-    Score *linked_staff_score = linked_staff->score();
+    const Score *this_score = score();
+    const Score *linked_staff_score = linked_staff->score();
     staff_idx_t linked_staff_idx = linked_staff->idx();
 
     if (this_score == linked_staff_score) {
@@ -164,7 +164,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
     // then use it to find the linked track in linkeStaff's part.
 
     if (this_score->is_master()) {
-        const TracksMap &tracks_map = linked_staff_score->excerpt()->tracks_mapping();
+        const TracksMap &tracks_map = linked_staff_score->excerpt()->compute_tracks_mapping();
         loia::Vec<track_idx_t> linked_tracks = engrave::base::values(tracks_map, ref_track);
         for (track_idx_t track : linked_tracks) {
             if (track2staff(track) == linked_staff_idx) {
@@ -175,7 +175,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
         return engrave::base::nidx;
     }
 
-    const TracksMap &this_tracks_map = this_score->excerpt()->tracks_mapping();
+    const TracksMap &this_tracks_map = this_score->excerpt()->compute_tracks_mapping();
     track_idx_t linked_track_in_score = engrave::base::nidx;
     for (auto pair : this_tracks_map) {
         track_idx_t track_in_score = pair.first;
@@ -195,7 +195,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
         return linked_track_in_score;
     }
 
-    const TracksMap &linked_tracks_map = linked_staff_score->excerpt()->tracks_mapping();
+    const TracksMap &linked_tracks_map = linked_staff_score->excerpt()->compute_tracks_mapping();
     loia::Vec<track_idx_t> linked_tracks = engrave::base::values(linked_tracks_map, linked_track_in_score);
     for (track_idx_t track : linked_tracks) {
         if (track2staff(track) == linked_staff_idx) {
@@ -206,7 +206,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
     return engrave::base::nidx;
 }
 
-bool Staff::track_has_links_in_voice_zero(track_idx_t track) {
+bool Staff::track_has_links_in_voice_zero(track_idx_t track) const {
     for (Staff *linked_staff : staff_list()) {
         track_idx_t linked_track = get_linked_track_in_staff(linked_staff, track);
         if (linked_track != engrave::base::nidx && track2voice(linked_track) == 0) {

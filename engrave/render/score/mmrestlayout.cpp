@@ -137,7 +137,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
             mmr->set_duration_type(DurationType::V_MEASURE);
             mmr->set_ticks(mmr_measure->ticks());
             mmr->set_track(track);
-            ctx.mut_dom().add_element_tracked(mmr);
+            chord_rest_seg->add(mmr);
         } else if (existing->is_mm_rest()) {
             // a reused mmrMeasure may have changed length, so keep its MM rests in sync
             to_mm_rest(existing)->set_ticks(mmr_measure->ticks());
@@ -346,7 +346,8 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
             const MStaff &ms = m->mstaves()[staff_idx];
             MMRestRange *rr = ms.mm_range_text();
             if (rr && (m->is_mm_rest() || rr->generated())) {
-                ctx.mut_dom().remove_element_tracked(rr);
+                m->remove(rr);
+                delete rr;
             }
         }
 

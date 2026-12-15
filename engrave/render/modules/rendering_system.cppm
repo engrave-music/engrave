@@ -25,19 +25,19 @@ struct ScoreLayout {
 };
 
 struct BoxLayout {
-    static void layout_box(const Box *item, Box::LayoutData *ldata, const LayoutContext &ctx); // factory
+    static void layout_box(const Box *item, Box::LayoutData *ldata, LayoutContext &ctx); // factory
 
-    static void layout_h_box(const HBox *item, HBox::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_h_box2(HBox *item, const LayoutContext &ctx);
+    static void layout_h_box(const HBox *item, HBox::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_h_box2(HBox *item, LayoutContext &ctx);
 
-    static void layout_v_box(const VBox *item, VBox::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutContext &ctx);
 
-    static void layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_t_box(const TBox *item, TBox::LayoutData *ldata, LayoutContext &ctx);
 
-    static void layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutContext &ctx);
 
 private:
-    static void layout_base_box(const Box *item, Box::LayoutData *ldata, const LayoutContext &ctx); // base class
+    static void layout_base_box(const Box *item, Box::LayoutData *ldata, LayoutContext &ctx); // base class
 };
 
 struct HeaderFooterLayout {
@@ -308,7 +308,7 @@ struct SystemLayout {
 
     static void layout2(System *system, LayoutContext &ctx);
     static void restore_layout2(System *system, LayoutContext &ctx);
-    static void set_measure_height(System *system, double height, const LayoutContext &ctx);
+    static void set_measure_height(System *system, double height, LayoutContext &ctx);
 
     static double min_distance(System *top, const System *bottom, const LayoutContext &ctx);
 

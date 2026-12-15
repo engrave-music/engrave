@@ -607,9 +607,9 @@ void ScoreAutomationController::copy_curves_for_rebuild(const AutomationCurveMap
 void ScoreAutomationController::add_segment_points(const Segment *segment, int tick_offset, const StaffRange &range, UpdateContext &ctx) {
 
     double fermata_stretch = 0.0;
-    const Fermata *fermata = nullptr;
+    Fermata *fermata = nullptr;
 
-    for (const EngravingItem *annotation : segment->annotations()) {
+    for (EngravingItem *annotation : segment->annotations()) {
         if (!annotation) {
             continue;
         }
@@ -619,7 +619,7 @@ void ScoreAutomationController::add_segment_points(const Segment *segment, int t
                 add_dynamic_points(to_dynamic(annotation), tick_offset, range, ctx);
             }
         } else if (ctx.request.include_tempo && annotation->is_fermata() && to_fermata(annotation)->play()) {
-            const Fermata *f = to_fermata(annotation);
+            Fermata *f = to_fermata(annotation);
             if (f->time_stretch() > fermata_stretch) {
                 fermata_stretch = f->time_stretch();
                 fermata = f;
@@ -634,7 +634,7 @@ void ScoreAutomationController::add_segment_points(const Segment *segment, int t
     }
 }
 
-void ScoreAutomationController::add_dynamic_points(const Dynamic *dynamic, int tick_offset, const StaffRange &range, UpdateContext &ctx) {
+void ScoreAutomationController::add_dynamic_points(Dynamic *dynamic, int tick_offset, const StaffRange &range, UpdateContext &ctx) {
 
     if (!dynamic->play_dynamic()) {
         return;
@@ -750,7 +750,7 @@ void ScoreAutomationController::add_spanner_points(const Score *score, int repea
 
     const auto &intervals = spanner_map.find_overlapping(overlap_start, overlap_stop);
     for (const auto &interval : intervals) {
-        const Spanner *spanner = interval.value;
+        Spanner *spanner = interval.value;
         if (!spanner->play_spanner()) {
             continue;
         }
@@ -759,7 +759,7 @@ void ScoreAutomationController::add_spanner_points(const Score *score, int repea
             if (!ctx.request.include_dynamics) {
                 continue;
             }
-            const Hairpin *hairpin = to_hairpin(spanner);
+            Hairpin *hairpin = to_hairpin(spanner);
             const loia::Vec<AutomationCurveKey> keys = resolve_keys(hairpin, AutomationType::DYNAMICS, range);
             if (!keys.empty()) {
                 add_hairpin_points(hairpin, tick_offset, keys, ctx);
@@ -772,7 +772,7 @@ void ScoreAutomationController::add_spanner_points(const Score *score, int repea
     }
 }
 
-void ScoreAutomationController::add_hairpin_points(const Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys,
+void ScoreAutomationController::add_hairpin_points(Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys,
                                                    UpdateContext &ctx) {
     HairpinInfo info;
     info.from = hairpin->tick().ticks() + tick_offset;
@@ -1015,7 +1015,7 @@ void ScoreAutomationController::collect_pauses(const Measure *measure, int tick_
     }
 }
 
-void ScoreAutomationController::add_tempo_text_point(const TempoText *tt, int tick_offset, UpdateContext &ctx) {
+void ScoreAutomationController::add_tempo_text_point(TempoText *tt, int tick_offset, UpdateContext &ctx) {
     if (!tt->play_tempo_text()) {
         return;
     }
@@ -1044,7 +1044,7 @@ void ScoreAutomationController::add_tempo_text_point(const TempoText *tt, int ti
     }
 }
 
-void ScoreAutomationController::add_fermata_stretch_points(const Fermata *fermata, int tick_offset, double stretch, UpdateContext &ctx) {
+void ScoreAutomationController::add_fermata_stretch_points(Fermata *fermata, int tick_offset, double stretch, UpdateContext &ctx) {
     const Segment *segment = fermata->segment();
     const utick_t tick = segment->tick().ticks() + tick_offset;
 
@@ -1075,8 +1075,7 @@ void ScoreAutomationController::add_fermata_stretch_points(const Fermata *fermat
     }
 }
 
-void ScoreAutomationController::add_gradual_tempo_change_points(const GradualTempoChange *tempo_change, int tick_offset,
-                                                                UpdateContext &ctx) {
+void ScoreAutomationController::add_gradual_tempo_change_points(GradualTempoChange *tempo_change, int tick_offset, UpdateContext &ctx) {
     const utick_t tick_from = tempo_change->tick().ticks() + tick_offset;
     const utick_t tick_to = tick_from + tempo_change->ticks().ticks();
     const real_t normalized_current = current_tempo_at(ctx.tempo_curve(), tick_from);

@@ -275,7 +275,7 @@ Json excerpts_json_array(const Score *score) {
 
     const auto &excerpts = master->excerpts();
     for (loia::usize i = 0; i < excerpts.size(); ++i) {
-        const Excerpt *e = excerpts[i];
+        Excerpt *e = excerpts[i];
         if (!e) {
             continue;
         }

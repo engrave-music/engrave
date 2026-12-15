@@ -200,6 +200,16 @@ class CppRulesTest(unittest.TestCase):
                 self.assertTrue(any(e.startswith(path) and "class Widget" in e for e in errors))
                 self.assertTrue(any(e.startswith(path) and "mutable" in e for e in errors))
 
+    def test_render_forbids_const_cast(self) -> None:
+        with EngineTree() as tree:
+            code = "auto p = const_cast /* split */\n    <Widget *>(source);\n"
+            write(tree.root, "engrave/render/score/layout.cpp", code)
+            write(tree.root, "engrave/render/modules/view.cppm", 'const char *s = "const_cast"; // const_cast\n')
+            write(tree.root, "engrave/score/dom/item.cpp", code)
+            errors = tree.audit()
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("engrave/render/score/layout.cpp:1: forbidden 'const_cast'", errors[0])
+
     def test_mutable_member_and_lambda(self) -> None:
         with EngineTree() as tree:
             write(

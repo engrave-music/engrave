@@ -253,7 +253,7 @@ loia::String composition_input() {
 
 loia::Vec<Score *> native_scores(MasterScore &master) {
     auto scores = loia::Vec<Score *>::of(&master);
-    for (const auto *excerpt : master.excerpts()) scores.push_back(excerpt->excerpt_score());
+    for (auto *excerpt : master.excerpts()) scores.push_back(excerpt->excerpt_score());
     return scores;
 }
 

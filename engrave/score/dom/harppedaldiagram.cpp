@@ -152,7 +152,7 @@ void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal
     set_playable_tpcs();
 }
 
-loia::String HarpPedalDiagram::create_diagram_text() {
+loia::String HarpPedalDiagram::create_diagram_text() const {
     loia::String diagram;
     if (is_diagram_) {
         for (loia::usize idx = 0; idx < pedal_state_.size(); idx++) {

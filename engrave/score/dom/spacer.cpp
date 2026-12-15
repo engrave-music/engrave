@@ -90,7 +90,7 @@ PropertyValue Spacer::property_default_impl(Pid id) const {
     }
 }
 
-void Spacer::trigger_layout_impl() const {
+void Spacer::trigger_layout_impl() {
     if (!ownership_parent()) {
         return;
     }

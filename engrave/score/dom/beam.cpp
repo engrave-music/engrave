@@ -78,7 +78,7 @@ EngravingItem *Beam::layout_parent_impl() const { return system(); }
 
 staff_idx_t Beam::v_staff_idx_impl() const { return ldata()->visual_staff_idx.value_or(staff_idx()); }
 
-Staff *Beam::visual_staff() const { return has_staff() && !score()->staves().empty() ? score()->staff(v_staff_idx()) : nullptr; }
+const Staff *Beam::visual_staff() const { return has_staff() && !score()->staves().empty() ? score()->staff(v_staff_idx()) : nullptr; }
 
 double Beam::visual_spatium() const {
     const Staff *staff = visual_staff();
@@ -561,7 +561,7 @@ void Beam::reset_impl() {
 //   triggerLayout
 //---------------------------------------------------------
 
-void Beam::trigger_layout_impl() const {
+void Beam::trigger_layout_impl() {
     if (const auto els = elements(); !els.empty()) {
         els.front()->trigger_layout();
         els.back()->trigger_layout();

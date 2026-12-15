@@ -96,7 +96,7 @@ engrave::score::TextBase *staff_text_of(MasterScore &master) {
 
 engrave::score::Chord *add_test_grace(engrave::score::Chord *chord, engrave::score::NoteType type) {
     using namespace engrave::score;
-    Chord *grace = Factory::copy_chord(*chord);
+    Chord *grace = Factory::copy_chord(chord->score(), *chord);
     grace->set_note_type(type);
     grace->set_duration_type(DurationType::V_EIGHTH);
     grace->set_ticks(Fraction(1, 8));

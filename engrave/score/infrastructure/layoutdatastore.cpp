@@ -229,6 +229,12 @@ ItemLayoutData *LayoutDataStore::mut_data(EngravingItem &item) {
     });
 }
 
+void LayoutDataStore::retire_lyrics_line(LyricsLine *&line) {
+    if (!line) return;
+    engrave::base::remove(output_.lyrics_lines, line);
+    delete loia::exchange(line, nullptr);
+}
+
 void LayoutDataStore::erase(EngravingItem &item) {
     if (item.layout_store_ != this) return;
     if (!clearing_) {
@@ -261,6 +267,7 @@ void LayoutDataStore::erase(EngravingItem &item) {
         item.layout_slot_ = EngravingItem::invalid_layout_slot;
 
         const SlotDestroyGuard guard{pool, slot, data};
+        if constexpr (loia::is_same_v<Data, Lyrics::LayoutData>) retire_lyrics_line(data->separator);
         data->disconnect_snapped_items();
     });
 }
@@ -683,6 +690,9 @@ void LayoutDataStore::discard_score_output() {
         // Systems unlink their borrowers while pages and source owners are alive.
         engrave::base::delete_all(output_.systems);
         output_.systems.clear();
+        records_->pool<Lyrics::LayoutData>().for_each_live_data([](Lyrics::LayoutData &data) { data.separator = nullptr; });
+        engrave::base::delete_all(output_.lyrics_lines);
+        output_.lyrics_lines.clear();
         engrave::base::delete_all(output_.beams);
         output_.beams.clear();
         retire_shared_auxiliary_output();

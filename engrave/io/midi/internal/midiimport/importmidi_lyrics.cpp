@@ -188,7 +188,7 @@ void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, loia::String> &
 }
 
 void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
-                         const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, const Staff *staff_add_to) {
+                         const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, Staff *staff_add_to) {
     Score *score = staff_add_to->score();
 
     add_title_if_any(lyric_track, score);

@@ -429,7 +429,7 @@ void MeasureBase::compute_min_width() {
 //   triggerLayout
 //---------------------------------------------------------
 
-void MeasureBase::trigger_layout_impl() const {
+void MeasureBase::trigger_layout_impl() {
     // for measurebases within other measurebases (e.g., hbox within vbox), use top level
     const MeasureBase *mb = top();
     // avoid triggering layout before getting added to a score

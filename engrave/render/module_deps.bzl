@@ -249,7 +249,6 @@ SRC_IMPORTS = {
             "engrave.draw",
             "engrave.render",
             "engrave.score.dom",
-            "engrave.score.editing",
             "engrave.score.types",
             "loia",
         ],

@@ -62,11 +62,11 @@ void ParenthesisLayout::layout_parentheses(const EngravingItem *parent, const La
     layout_parentheses(left_paren, right_paren, dummy_item_shape, item_add_to_skyline, ctx);
 }
 
-void ParenthesisLayout::layout_chord_parentheses(const Chord *chord, const LayoutContext & /*ctx*/) {
+void ParenthesisLayout::layout_chord_parentheses(const Chord *chord, Chord::LayoutData *ldata) {
     if (!chord->has_layout_data()) {
         return;
     }
-    auto &groups = const_cast<Chord *>(chord)->mutldata()->parentheses;
+    auto &groups = ldata->parentheses;
     if (groups.empty()) {
         return;
     }

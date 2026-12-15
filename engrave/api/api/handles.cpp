@@ -621,7 +621,7 @@ loia::Optional<Address> address_of(const EngravingObject &object) {
     }
     if (object.type() == ElementType::PAGE) {
         const auto &page = static_cast<const Page &>(object);
-        Score *score = page.score();
+        const Score *score = page.score();
         if (!score) return loia::nullopt;
         PageAddress address;
         address.score = selection_of(*score);
@@ -630,7 +630,7 @@ loia::Optional<Address> address_of(const EngravingObject &object) {
     }
     if (object.type() == ElementType::SYSTEM) {
         const auto &system = static_cast<const System &>(object);
-        Score *score = system.score();
+        const Score *score = system.score();
         const Page *page = system.page();
         if (!score || !page) return loia::nullopt;
         SystemAddress address;

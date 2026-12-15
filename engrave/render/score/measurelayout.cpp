@@ -485,29 +485,27 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
 }
 
 void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
-    MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
-
-    Score *score = m->score();
-
-    const loia::Vec<MStaff> &measure_staves = m->mstaves();
-
-    for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
-        if (staff_idx >= measure_staves.size()) {
-            break;
-        }
-
-        if (m->show_measure_number_on_staff(staff_idx)) {
-            MeasureNumber *measure_number = measure_staves[staff_idx].measure_number();
-            if (!measure_number) {
-                measure_number = Factory::create_measure_number(m);
-                measure_number->set_track(staff2track(staff_idx));
-                measure_number->set_generated(true);
-                m->add(measure_number);
+    auto &numbers = m->mutldata()->generated_numbers;
+    const auto count = loia::min(m->score()->nstaves(), m->mstaves().size());
+    for (loia::usize i = count; i < numbers.size(); ++i) delete numbers[i];
+    if (numbers.size() > count) numbers.resize(count);
+    for (staff_idx_t idx = 0; idx < count; ++idx) {
+        auto *number = m->measure_number(idx);
+        const bool show = m->show_measure_number_on_staff(idx);
+        if (number || !show) {
+            if (idx < numbers.size()) delete loia::exchange(numbers[idx], nullptr);
+            if (!show) continue;
+        } else {
+            if (idx >= numbers.size()) numbers.resize(count, nullptr);
+            if (!numbers[idx]) {
+                ScopedLayoutAllocation allocation(m->score());
+                numbers[idx] = Factory::create_measure_number(m);
+                numbers[idx]->set_track(staff2track(idx));
+                numbers[idx]->set_generated(true);
             }
-
-            measure_number->set_system_flag(placement_mode != MeasureNumberPlacement::ON_ALL_STAVES);
-            TLayout::layout_measure_number(measure_number, measure_number->mutldata(), ctx);
+            number = numbers[idx];
         }
+        TLayout::layout_measure_number(number, number->mutldata(), ctx);
     }
 }
 

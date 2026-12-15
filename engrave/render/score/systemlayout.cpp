@@ -879,20 +879,17 @@ void SystemLayout::layout_lyrics(const ElementsToLayout &elements, LayoutContext
     // Lyric
     //-------------------------------------------------------------
     // Layout lyrics dashes and melisma
-    // NOTE: loop on a *copy* of unmanagedSpanners because in some cases
-    // the underlying operation may invalidate some of the iterators.
-    // TODO: figure out why lyrics lines are in this "unmanagedSpanners" container
     bool dash_on_first_note_syllable = ctx.conf().style().style_b(Sid::LYRICS_SHOW_DASH_IF_SYLLABLE_ON_FIRST_NOTE);
-    auto unmanaged_spanners = ctx.dom().unmanaged_spanners();
-    for (Spanner *sp : unmanaged_spanners) {
+    const auto lines = ctx.mut_layout_data().score_output().lyrics_lines;
+    for (LyricsLine *sp : lines) {
         if (!sp->system_flag() && sp->staff() && !sp->staff()->layout_show()) {
             continue;
         }
-        bool dash_on_first = dash_on_first_note_syllable && !to_lyrics_line(sp)->is_end_melisma();
+        bool dash_on_first = dash_on_first_note_syllable && !sp->is_end_melisma();
         if (sp->tick() >= etick || sp->tick2() < stick || (sp->tick2() == stick && !dash_on_first)) {
             continue;
         }
-        TLayout::layout_system_lyrics_line(to_lyrics_line(sp), system, ctx);
+        TLayout::layout_system_lyrics_line(sp, system, ctx);
     }
     LyricsLayout::compute_vertical_positions(system, ctx);
 }
@@ -1351,7 +1348,7 @@ void SystemLayout::collect_elements_to_layout(Measure *measure, ElementsToLayout
     System *system = elements.system;
     for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         if (measure->show_measure_number_on_staff(staff_idx)) {
-            if (MeasureNumber *mno = measure->measure_number(staff_idx)) {
+            if (MeasureNumber *mno = measure->rendered_measure_number(staff_idx)) {
                 elements.measure_numbers.push_back(mno);
             }
         }
@@ -2333,7 +2330,7 @@ void SystemLayout::restore_layout2(System *system, LayoutContext &ctx) {
     SystemHeaderLayout::set_instrument_names_vertical_pos(system, ctx);
 }
 
-void SystemLayout::set_measure_height(System *system, double height, const LayoutContext &ctx) {
+void SystemLayout::set_measure_height(System *system, double height, LayoutContext &ctx) {
     double spatium = system->spatium();
     for (MeasureBase *m : system->measures()) {
         MeasureBase::LayoutData *mldata = m->mutldata();
@@ -2820,8 +2817,8 @@ bool SystemLayout::mm_rest_should_be_centered_between_staves(const MMRest *mm_re
 bool SystemLayout::whammy_bar_should_be_centered_between_staves(const WhammyBar *wbar, const TextLineBaseSegmentData &seg,
                                                                 const System *system) {
     staff_idx_t staff_idx = seg.staff_idx();
-    Staff *this_staff = wbar->score()->staff(staff_idx);
-    Staff *next_staff = wbar->score()->staff(staff_idx + 1);
+    const Staff *this_staff = wbar->score()->staff(staff_idx);
+    const Staff *next_staff = wbar->score()->staff(staff_idx + 1);
     bool next_is_linked_tab = next_staff && next_staff->is_tab_staff(wbar->tick()) && this_staff->is_linked(next_staff);
     SysStaff *next_sys_staff = system->staff(staff_idx + 1);
     return wbar->place_below() && next_is_linked_tab && next_sys_staff && next_sys_staff->show();
@@ -2862,9 +2859,8 @@ static SkylineLine skyline_facing_gap(const System *system, staff_idx_t staff_id
 
     SkylineLine filtered_skyline = skyline.get_filtered_copy([&items_to_ignore](const ShapeElement &shape_el) {
         const EngravingItem *shape_item = shape_el.item();
-        return shape_item &&
-               (engrave::base::contains(items_to_ignore, shape_item) ||
-                engrave::base::contains(items_to_ignore, const_cast<const EngravingItem *>(shape_item->ownership_parent_item())));
+        return shape_item && (engrave::base::contains(items_to_ignore, shape_item) ||
+                              engrave::base::contains(items_to_ignore, shape_item->ownership_parent_item()));
     });
 
     if (y_shift != 0.0) {

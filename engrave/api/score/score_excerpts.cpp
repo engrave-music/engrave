@@ -29,7 +29,7 @@ engrave::Result<Score *> select_score(MasterScore *score, int excerpt_id) {
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::NOT_FOUND, "select_score: excerpt id is out of range"});
     }
 
-    const Excerpt *excerpt = excerpts[static_cast<loia::usize>(excerpt_id)];
+    Excerpt *excerpt = excerpts[static_cast<loia::usize>(excerpt_id)];
     if (!excerpt) {
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "select_score: null excerpt entry"});
     }

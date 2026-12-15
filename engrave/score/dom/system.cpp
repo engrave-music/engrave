@@ -350,7 +350,7 @@ loia::usize System::get_brackets_columns_count() const {
 
 staff_idx_t System::first_visible_staff_from(staff_idx_t start_staff_idx) const {
     for (staff_idx_t i = start_staff_idx; i < staves_.size(); ++i) {
-        Staff *s = score()->staff(i);
+        const Staff *s = score()->staff(i);
         SysStaff *ss = staves_[i];
 
         if (s->layout_show() && ss->show()) {
@@ -370,7 +370,7 @@ staff_idx_t System::prev_visible_staff(staff_idx_t start_staff_idx) const {
     start_staff_idx = loia::min(start_staff_idx, static_cast<staff_idx_t>(staves_.size()));
 
     for (staff_idx_t i = start_staff_idx - 1;; --i) {
-        Staff *s = score()->staff(i);
+        const Staff *s = score()->staff(i);
         SysStaff *ss = staves_[i];
 
         if (s->layout_show() && ss->show()) {
@@ -392,7 +392,7 @@ staff_idx_t System::last_visible_staff() const {
     }
 
     for (staff_idx_t i = nstaves - 1;; --i) {
-        Staff *staff = score()->staff(i);
+        const Staff *staff = score()->staff(i);
         SysStaff *sys_staff = staves_[i];
         if (staff->layout_show() && sys_staff->show()) {
             return i;

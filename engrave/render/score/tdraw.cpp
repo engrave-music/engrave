@@ -813,7 +813,7 @@ void TDraw::draw(const Ambitus *item, Painter *painter) {
     // draw ledger lines (if not in a palette)
     if (item->segment() && item->track() != engrave::base::nidx) {
         Fraction tick = item->segment()->tick();
-        Staff *staff = item->score()->staff(item->staff_idx());
+        const Staff *staff = item->score()->staff(item->staff_idx());
         double line_dist = staff->line_distance(tick);
         int num_of_lines = staff->lines(tick);
         double step = line_dist * spatium;
@@ -1323,8 +1323,7 @@ void TDraw::draw(const Clef *item, Painter *painter) {
     const Clef::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
-    if (ldata->sym_id == SymId::NO_SYM ||
-        (item->staff() && !const_cast<const Staff *>(item->staff())->staff_type(item->tick())->gen_clef())) {
+    if (ldata->sym_id == SymId::NO_SYM || (item->staff() && !item->staff()->staff_type(item->tick())->gen_clef())) {
         return;
     }
 
@@ -2296,7 +2295,7 @@ void TDraw::draw(const Text *item, Painter *painter) { draw_text_base(item, pain
 
 void TDraw::draw(const TimeSig *item, Painter *painter) {
 
-    if (item->staff() && !const_cast<const Staff *>(item->staff())->staff_type(item->tick())->gen_timesig()) {
+    if (item->staff() && !item->staff()->staff_type(item->tick())->gen_timesig()) {
         return;
     }
     if (!item->show_on_this_staff()) {

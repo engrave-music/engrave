@@ -335,7 +335,7 @@ private:
                                   double vertical_pad, double arrow_height, double arrow_width, const PointF &start_pos,
                                   const PointF &prev_end_point);
     static void check_conflict_with_other_bends(GuitarBend *bend, GuitarBendSegmentData &seg);
-    static bool start_on_end_note(GuitarBend *bend);
+    static bool start_on_end_note(const GuitarBend *bend);
 };
 
 struct GuitarDiveLayout {
@@ -367,7 +367,7 @@ private:
 
 struct ParenthesisLayout {
     static void layout_parentheses(const EngravingItem *parent, const LayoutContext &ctx);
-    static void layout_chord_parentheses(const Chord *chord, const LayoutContext &ctx);
+    static void layout_chord_parentheses(const Chord *chord, Chord::LayoutData *ldata);
     static void layout_parenthesis(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx);
 
     static double compute_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2, ElementType type2);

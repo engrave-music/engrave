@@ -566,7 +566,7 @@ json semantic_dump(MasterScore *score) {
     merge_object(out, score_body(score));
 
     loia::JsonArray excerpts;
-    for (const Excerpt *excerpt : score->excerpts()) {
+    for (Excerpt *excerpt : score->excerpts()) {
         loia::JsonObject e;
         e.set("name", str(excerpt->name()));
         loia::JsonArray part_ids;

@@ -112,7 +112,7 @@ void Lyrics::remove_impl(EngravingItem *el) {
 //   isMelisma
 //---------------------------------------------------------
 
-bool Lyrics::is_melisma() const { return ticks_ > Fraction(0, 1) || (separator() && source_melisma()); }
+bool Lyrics::is_melisma() const { return source_melisma(); }
 
 bool Lyrics::source_melisma() const {
     // entered as melisma using underscore?
@@ -125,7 +125,7 @@ bool Lyrics::source_melisma() const {
     if (syllabic_ == LyricsSyllabic::BEGIN || syllabic_ == LyricsSyllabic::MIDDLE) {
         // find next CR and check for existence of lyric in same verse and placement (in any voice)
         const ChordRest *cr = chord_rest();
-        if (cr) {
+        if (cr && cr->segment()) {
             const Segment *s = cr->segment()->next1();
             const track_idx_t strack = staff_idx() * ::engrave::score::voices;
             const track_idx_t etrack = strack + ::engrave::score::voices;
@@ -192,6 +192,7 @@ void Lyrics::set_need_remove_invalid_segments() { need_remove_invalid_segments_ 
 //---------------------------------------------------------
 
 void Lyrics::remove_from_score() {
+    release_layout_data();
     if (ticks_.is_not_zero()) {
         // clear melismaEnd flag from end cr
         ChordRest *ecr = score()->find_cr(end_tick(), track());
@@ -320,7 +321,7 @@ PropertyValue Lyrics::property_default_impl(Pid id) const {
     }
 }
 
-void Lyrics::trigger_layout_impl() const {
+void Lyrics::trigger_layout_impl() {
     if (LyricsLine *separ = separator()) {
         // The separator may extend to next system(s), so we must use Spanner::triggerLayout()
         separ->trigger_layout();

@@ -61,8 +61,7 @@ void BeamTremoloLayout::setup_l_data(const BeamBase *item, BeamBase::LayoutData 
             ldata->beam = nullptr;
         }
         ldata->up = compute_tremolo_up(ldata);
-        //! HACK Temporary
-        const_cast<TremoloTwoChord *>(ldata->trem)->set_up(ldata->up);
+        ldata->computed_up = ldata->up;
         is_grace = ldata->trem->chord1()->is_grace();
     }
 

@@ -84,7 +84,7 @@ public:
     System *system() const;
     EngravingItem *layout_parent_impl() const;
     staff_idx_t v_staff_idx_impl() const;
-    Staff *visual_staff() const;
+    const Staff *visual_staff() const;
     double visual_spatium() const;
 
     loia::SmallVec<ChordRest *, 8> elements() const;
@@ -178,7 +178,7 @@ public:
 
     void add_skyline(Skyline &);
 
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
 
     bool has_all_rests();
 
@@ -460,7 +460,7 @@ public:
 
     bool cross_staff_beam_between() const;
 
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
 
     inline TremoloStyle tremolo_style() const { return style_; }
 

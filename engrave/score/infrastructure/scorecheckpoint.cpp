@@ -491,7 +491,7 @@ struct CheckpointAccess::Impl {
             if (auto it = staff_type_owners.find(stc.staff_type()); it != staff_type_owners.end()) {
                 data.staff_type_changes.push_back(
                     StaffTypeChangeRebind{DomHandle<StaffTypeChange>{id}, it->second.first, it->second.second});
-            } else if (Staff *st = stc.staff()) {
+            } else if (const Staff *st = stc.staff()) {
                 data.staff_type_changes.push_back(
                     StaffTypeChangeRebind{DomHandle<StaffTypeChange>{id}, st->dom_handle<Staff>(), stc.tick().ticks()});
             }

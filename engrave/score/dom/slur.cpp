@@ -195,9 +195,11 @@ void Slur::set_track_impl(track_idx_t n) {
     }
 }
 
-bool Slur::is_cross_staff() {
-    return start_cr() && end_cr() &&
-           (start_cr()->staff_move() != 0 || end_cr()->staff_move() != 0 || start_cr()->v_staff_idx() != end_cr()->v_staff_idx());
+bool Slur::is_cross_staff() const {
+    const auto *start = start_element() && start_element()->score() == score() ? start_element() : find_start_cr();
+    const auto *end = end_element() && end_element()->score() == score() ? end_element() : find_end_cr();
+    if (!start || !end || !start->is_chord_rest() || !end->is_chord_rest()) return false;
+    return to_chord_rest(start)->staff_move() != 0 || to_chord_rest(end)->staff_move() != 0 || start->v_staff_idx() != end->v_staff_idx();
 }
 
 bool Slur::has_cross_beams() {

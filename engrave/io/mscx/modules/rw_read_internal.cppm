@@ -30,7 +30,7 @@ AuthoredChildKey &read_child_key(const EngravingItem &item, Context &ctx) {
 }
 
 template <typename Context>
-EngravingItem *read_child_owner(const EngravingItem &item, Context &) {
+EngravingItem *read_child_owner(EngravingItem &item, Context &) {
     auto *owner = item.ownership_parent_item();
     if (!owner) return nullptr;
     return authored_override_table(owner) ? owner : nullptr;

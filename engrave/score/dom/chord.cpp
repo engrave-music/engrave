@@ -281,11 +281,11 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     }
 
     for (Note *onote : c.notes()) {
-        Note *nnote = Factory::copy_note(*onote, link);
+        Note *nnote = Factory::copy_note(score(), *onote, link);
         add(nnote);
     }
     for (Chord *gn : c.grace_notes()) {
-        Chord *nc = Factory::copy_chord(*gn, link);
+        Chord *nc = Factory::copy_chord(score(), *gn, link);
         nc->set_grace_index(grace_notes_.size());
         add(nc);
     }
@@ -320,14 +320,14 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     }
 
     if (TremoloSingleChord *orig_tsc = c.tremolo_single_chord()) {
-        TremoloSingleChord *t = Factory::copy_tremolo_single_chord(*orig_tsc);
+        TremoloSingleChord *t = Factory::copy_tremolo_single_chord(score(), *orig_tsc);
         if (link) {
             mutate_link_objects(t, orig_tsc);
         }
         add(t);
     } else if (TremoloTwoChord *orig_trem = c.tremolo_two_chord()) {
         if (orig_trem->chord1_id() == c.dom_handle<Chord>()) {
-            TremoloTwoChord *t = Factory::copy_tremolo_two_chord(*orig_trem);
+            TremoloTwoChord *t = Factory::copy_tremolo_two_chord(score(), *orig_trem);
             if (link) {
                 mutate_link_objects(t, orig_trem);
             }
@@ -339,7 +339,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     for (EngravingItem *e : c.el()) {
         if (e->is_chord_line()) {
             ChordLine *cl = to_chord_line(e);
-            ChordLine *ncl = Factory::copy_chord_line(*cl);
+            ChordLine *ncl = Factory::copy_chord_line(score(), *cl);
             add(ncl);
             if (cl->note()) {
                 ncl->set_note(find_note(cl->note()->pitch()));
@@ -468,7 +468,7 @@ Chord::~Chord() {
     delete_all_notes();
 }
 
-EngravingItem *Chord::linked_clone_impl() { return Factory::copy_chord(*this, true); }
+EngravingItem *Chord::linked_clone_impl() { return Factory::copy_chord(score(), *this, true); }
 
 double Chord::note_head_width() const { return score()->note_head_width() * mag(); }
 

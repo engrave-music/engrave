@@ -8,7 +8,6 @@ import engrave.base;
 import engrave.draw;
 import engrave.score.types;
 import engrave.score.dom;
-import engrave.score.editing;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -273,35 +272,6 @@ DummyParent *DomAccessor::dummy_parent() const {
     return score()->dummy();
 }
 
-void DomAccessor::add_element_tracked(EngravingItem *item) {
-    IF_ASSERT_FAILED(score()) { return; }
-    if (item->generated()) {
-        add_element(item);
-    } else {
-        mutate_add_element(item);
-    }
-}
-
-void DomAccessor::add_element_linked(EngravingItem *item, bool add_to_linked_staves, bool ctrl_modifier) {
-    IF_ASSERT_FAILED(score()) { return; }
-    score()->add_element_linked(item, add_to_linked_staves, ctrl_modifier);
-}
-
-void DomAccessor::remove_element_tracked(EngravingItem *item) {
-    IF_ASSERT_FAILED(score()) { return; }
-    if (item->generated()) {
-        remove_element(item);
-        item->delete_later();
-    } else {
-        mutate_remove_element(item);
-    }
-}
-
-void DomAccessor::remove_element_linked(EngravingItem *item) {
-    IF_ASSERT_FAILED(score()) { return; }
-    score()->remove_element_linked(item);
-}
-
 void DomAccessor::add_element(EngravingItem *item) {
     IF_ASSERT_FAILED(score()) { return; }
     if (item->generated() && item->ownership_parent() && item->ownership_parent()->is_segment()) {
@@ -321,21 +291,6 @@ void DomAccessor::remove_element(EngravingItem *item) {
         }
     }
     score()->remove_element(item);
-}
-
-void DomAccessor::change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents) {
-    IF_ASSERT_FAILED(score()) { return; }
-    score()->change_parent(element, parent, staff, change_links_parents);
-}
-
-void DomAccessor::add_unmanaged_spanner(Spanner *s) {
-    IF_ASSERT_FAILED(score()) { return; }
-    score()->add_unmanaged_spanner(s);
-}
-
-loia::Vec<Spanner *> DomAccessor::unmanaged_spanners() const {
-    IF_ASSERT_FAILED(score()) { return {}; }
-    return score()->unmanaged_spanners();
 }
 
 // =============================================================

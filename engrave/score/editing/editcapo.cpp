@@ -102,8 +102,8 @@ void EditCapo::apply_capo_transpose(int start_tick, int end_tick, UpdateCtx &ctx
 }
 
 // static
-void EditCapo::update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, const Staff *staff,
-                                               int start_tick, int end_tick) {
+void EditCapo::update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, Staff *staff, int start_tick,
+                                               int end_tick) {
     UpdateCtx ctx;
     ctx.staff = staff;
     ctx.params = new_params;

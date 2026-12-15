@@ -12,9 +12,9 @@ namespace engrave::score {
 struct CloneDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
 
-    using Fn = EngravingItem *(*)(const EngravingItem &);
+    using Fn = EngravingItem *(*)(Score *, const EngravingItem &);
 
-    static constexpr Fn null_clone = +[](const EngravingItem &) -> EngravingItem * { return nullptr; };
+    static constexpr Fn null_clone = +[](Score *, const EngravingItem &) -> EngravingItem * { return nullptr; };
 
     template <typename T>
     static constexpr void bind(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
@@ -23,9 +23,8 @@ struct CloneDispatch::Impl {
         if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
         if (seen[idx]) loia::consteval_fail("duplicate ElementType in CloneDispatch");
         seen[idx] = true;
-        table[idx] = +[](const EngravingItem &i) -> EngravingItem * {
+        table[idx] = +[](Score *sc, const EngravingItem &i) -> EngravingItem * {
             const auto &src = static_cast<const T &>(i);
-            Score *sc = src.score();
             const bool is_layout =
                 src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
             return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return mem ? ::new (mem) T(src) : new T(src); });
@@ -39,9 +38,8 @@ struct CloneDispatch::Impl {
         if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
         if (seen[idx]) loia::consteval_fail("duplicate ElementType in CloneDispatch");
         seen[idx] = true;
-        table[idx] = +[](const EngravingItem &i) -> EngravingItem * {
+        table[idx] = +[](Score *sc, const EngravingItem &i) -> EngravingItem * {
             const auto &src = static_cast<const T &>(i);
-            Score *sc = src.score();
             const bool is_layout =
                 src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
             return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return mem ? ::new (mem) T(src, false) : new T(src, false); });
@@ -222,6 +220,8 @@ struct CloneDispatch::Impl {
 
 constinit const loia::Array<CloneDispatch::Impl::Fn, 256> CloneDispatch::Impl::table = CloneDispatch::Impl::make_table();
 
-EngravingItem *CloneDispatch::clone(const EngravingItem &item) { return Impl::table[static_cast<unsigned char>(item.type())](item); }
+EngravingItem *CloneDispatch::clone(Score *sc, const EngravingItem &item) {
+    return Impl::table[static_cast<unsigned char>(item.type())](sc, item);
+}
 
 } // namespace engrave::score

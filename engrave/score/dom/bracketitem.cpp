@@ -34,7 +34,7 @@ BracketItem::BracketItem(DummyParentOr<EngravingItem> parent) : EngravingItem(El
 BracketItem::BracketItem(DummyParentOr<EngravingItem> parent, BracketType bracket_type, loia::usize span)
     : EngravingItem(ElementType::BRACKET_ITEM, parent), bracket_type_(bracket_type), bracket_span_(span) {}
 
-Staff *BracketItem::start_staff() const { return score() ? score()->staff(start_staff_idx_) : nullptr; }
+const Staff *BracketItem::start_staff() const { return score() ? score()->staff(start_staff_idx_) : nullptr; }
 
 PropertyValue BracketItem::get_property_impl(Pid id) const {
     switch (id) {

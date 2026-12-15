@@ -748,7 +748,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     play_events_ = n.play_events_;
 
     if (LaissezVib *src_lv = n.laissez_vib()) {
-        Tie *tf = Factory::copy_laissez_vib(*src_lv);
+        Tie *tf = Factory::copy_laissez_vib(score(), *src_lv);
         tf->set_ownership_parent(this);
         tf->set_start_note(this);
         tf->set_tick(tick());
@@ -757,7 +757,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
             mutate_link_objects(tf, src_lv);
         }
     } else if (PartialTie *src_pt = n.outgoing_partial_tie()) {
-        Tie *tf = Factory::copy_partial_tie(*src_pt);
+        Tie *tf = Factory::copy_partial_tie(score(), *src_pt);
         tf->set_ownership_parent(this);
         tf->set_start_note(this);
         tf->set_tick(tick());
@@ -766,7 +766,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
             mutate_link_objects(tf, src_pt);
         }
     } else if (Tie *src_tf = n.tie_for()) {
-        Tie *tf = Factory::copy_tie(*src_tf);
+        Tie *tf = Factory::copy_tie(score(), *src_tf);
         tf->set_start_note(this);
         tf->set_tick(tick());
         tf->set_end_note(0);
@@ -774,7 +774,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     }
 
     if (PartialTie *src_in_pt = n.incoming_partial_tie()) {
-        Tie *tb = Factory::copy_partial_tie(*src_in_pt);
+        Tie *tb = Factory::copy_partial_tie(score(), *src_in_pt);
         tb->set_ownership_parent(this);
         tb->set_end_note(this);
         tb->set_tick(tick());

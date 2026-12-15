@@ -305,7 +305,7 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
-    bool is_cross_staff();
+    bool is_cross_staff() const;
     bool has_cross_beams();
 
     inline const StemFloated &stem_floated() const { return stem_floated_; }

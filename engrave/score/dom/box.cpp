@@ -554,7 +554,7 @@ TBox::TBox(const TBox &tbox) : VBox(ElementType::TBOX, tbox) {
         return;
     }
     if (Text *t = tbox.text()) {
-        add(Factory::copy_text(*t));
+        add(Factory::copy_text(score(), *t));
     }
 }
 

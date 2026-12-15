@@ -147,13 +147,12 @@ export extern "C++" {
                                             loia::Optional<TempoOverride> tempo_override, UpdateContext &ctx);
 
         static void add_segment_points(const Segment *segment, int tick_offset, const StaffRange &range, UpdateContext &ctx);
-        static void add_dynamic_points(const Dynamic *dynamic, int tick_offset, const StaffRange &range, UpdateContext &ctx);
+        static void add_dynamic_points(Dynamic *dynamic, int tick_offset, const StaffRange &range, UpdateContext &ctx);
         static void add_dynamic_points(const DynamicInfo &info, const AutomationCurveKey &key, UpdateContext &ctx);
 
         static void add_spanner_points(const Score *score, int repeat_start_tick, int repeat_end_tick, int tick_offset,
                                        const StaffRange &range, UpdateContext &ctx);
-        static void add_hairpin_points(const Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys,
-                                       UpdateContext &ctx);
+        static void add_hairpin_points(Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys, UpdateContext &ctx);
         static void add_hairpin_points(const HairpinInfo &info, const AutomationCurveKey &key, UpdateContext &ctx);
 
         static void fill_voice_curves_from_base(UpdateContext &ctx);
@@ -165,9 +164,9 @@ export extern "C++" {
         void fill_no_repeat_tempo_curve(const AutomationCurve &tempo_curve, AutomationCurve &no_repeat_tempo_curve);
 
         static void collect_pauses(const Measure *measure, int tick_offset, PausesMap &pauses, PausesMap &no_repeat_pauses);
-        static void add_tempo_text_point(const TempoText *tt, int tick_offset, UpdateContext &ctx);
-        static void add_fermata_stretch_points(const Fermata *fermata, int tick_offset, double stretch, UpdateContext &ctx);
-        static void add_gradual_tempo_change_points(const GradualTempoChange *tempo_change, int tick_offset, UpdateContext &ctx);
+        static void add_tempo_text_point(TempoText *tt, int tick_offset, UpdateContext &ctx);
+        static void add_fermata_stretch_points(Fermata *fermata, int tick_offset, double stretch, UpdateContext &ctx);
+        static void add_gradual_tempo_change_points(GradualTempoChange *tempo_change, int tick_offset, UpdateContext &ctx);
         static void add_volta_tempo_reset_point(const Volta *volta, UpdateContext &ctx);
         static void resolve_pending_tempo_resets(UpdateContext &ctx);
         static void fix_anacrusis_tempo(UpdateContext &ctx);

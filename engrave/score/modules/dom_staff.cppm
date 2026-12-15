@@ -948,7 +948,7 @@ public:
 #endif
 
     using EngravingItem::trigger_layout;
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
     void trigger_layout(const Fraction &tick);
 
     Staff *find_linked_in_score_impl(const Score *score) const;
@@ -956,7 +956,7 @@ public:
     inline Staff *find_linked_in_score(const Score *score) const { return find_linked_in_score_impl(score); }
 
     track_idx_t get_linked_track_in_staff(const Staff *linked_staff, const track_idx_t strack) const;
-    bool track_has_links_in_voice_zero(track_idx_t track);
+    bool track_has_links_in_voice_zero(track_idx_t track) const;
 
     bool should_show_measure_numbers() const;
 
@@ -1114,7 +1114,7 @@ public:
 
     inline void set_start_staff_idx(staff_idx_t staff_idx) { start_staff_idx_ = staff_idx; }
 
-    Staff *start_staff() const;
+    const Staff *start_staff() const;
 
     inline loia::usize column() const { return column_; }
 

@@ -225,16 +225,9 @@ struct DomAccessor {
     const Score *score() const;
     Score *score();
     DummyParent *dummy_parent() const;
-    void add_element_tracked(EngravingItem *);
-    void add_element_linked(EngravingItem *item, bool add_to_linked_staves = true, bool ctrl_modifier = false);
-    void remove_element_tracked(EngravingItem *item);
-    void remove_element_linked(EngravingItem *item);
     void add_element(EngravingItem *item);
     void remove_element(EngravingItem *item);
-    void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents = true);
 
-    void add_unmanaged_spanner(Spanner *s);
-    loia::Vec<Spanner *> unmanaged_spanners() const;
 
 private:
     LayoutContext *get_score_ = nullptr;
@@ -483,8 +476,8 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<Bend, 16, ElementType::BEND>, LayoutDataBinding<Dynamic, 16, ElementType::DYNAMIC>,
     LayoutDataBinding<Expression, 16, ElementType::EXPRESSION>,
     LayoutDataBinding<TextBase, 64, ElementType::CAPO, ElementType::HARP_DIAGRAM, ElementType::INSTRUMENT_CHANGE, ElementType::JUMP,
-                      ElementType::LYRICS, ElementType::MARKER, ElementType::MEASURE_NUMBER, ElementType::MMREST_RANGE,
-                      ElementType::PLAY_COUNT_TEXT, ElementType::PLAYTECH_ANNOTATION, ElementType::REHEARSAL_MARK, ElementType::STAFF_TEXT,
+                      ElementType::MARKER, ElementType::MEASURE_NUMBER, ElementType::MMREST_RANGE, ElementType::PLAY_COUNT_TEXT,
+                      ElementType::PLAYTECH_ANNOTATION, ElementType::REHEARSAL_MARK, ElementType::STAFF_TEXT,
                       ElementType::STAVE_SHARING_LABEL, ElementType::STICKING, ElementType::STRING_TUNINGS, ElementType::SYSTEM_TEXT,
                       ElementType::TAPPING_TEXT, ElementType::TEMPO_TEXT, ElementType::TEXT, ElementType::TRIPLET_FEEL>,
     LayoutDataBinding<Chord, 64, ElementType::CHORD>, LayoutDataBinding<ChordLine, 16, ElementType::CHORDLINE>,
@@ -499,7 +492,7 @@ using LayoutDataTypes = LayoutDataDispatch<
                       ElementType::PICK_SCRAPE, ElementType::TEXTLINE, ElementType::PEDAL, ElementType::NOTELINE,
                       ElementType::TEXTLINE_BASE>,
     LayoutDataBinding<Glissando, 16, ElementType::GLISSANDO>, LayoutDataBinding<Trill, 16, ElementType::TRILL>,
-    LayoutDataBinding<Vibrato, 16, ElementType::VIBRATO>,
+    LayoutDataBinding<Vibrato, 16, ElementType::VIBRATO>, LayoutDataBinding<Lyrics, 64, ElementType::LYRICS>,
     LayoutDataBinding<LyricsLine, 16, ElementType::LYRICSLINE, ElementType::PARTIAL_LYRICSLINE>,
     LayoutDataBinding<Hairpin, 16, ElementType::HAIRPIN>, LayoutDataBinding<FretDiagram, 16, ElementType::FRET_DIAGRAM>,
     LayoutDataBinding<GuitarBend, 16, ElementType::GUITAR_BEND>, LayoutDataBinding<Harmony, 16, ElementType::HARMONY>,
@@ -862,7 +855,7 @@ struct TLayout {
     static void layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata, const LayoutConfiguration &conf);
     static void layout_chord_bracket(const ChordBracket *item, ChordBracket::LayoutData *ldata, const LayoutConfiguration &conf);
-    static void layout_articulation(Articulation *item, Articulation::LayoutData *ldata);
+    static void layout_articulation(const Articulation *item, Articulation::LayoutData *ldata);
     static void fill_articulation_shape(const Articulation *item, Articulation::LayoutData *ldata);
 
     static void layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, const LayoutContext &ctx);
@@ -871,10 +864,10 @@ struct TLayout {
     static void layout_beam1(Beam *item, LayoutContext &ctx);
     static void layout_bend(const Bend *item, Bend::LayoutData *ldata);
 
-    static void layout_h_box(const HBox *item, HBox::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_v_box(const VBox *item, VBox::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_h_box(const HBox *item, HBox::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_t_box(const TBox *item, TBox::LayoutData *ldata, LayoutContext &ctx);
 
     static void layout_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf);
     static void layout_bracket(System *system, const Score *score, System::BracketData &b, const LayoutConfiguration &conf);
@@ -935,8 +928,8 @@ struct TLayout {
     static void layout_lyrics_line_segment(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
 
     static void layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
-    static void layout_measure_base(MeasureBase *item, LayoutContext &ctx);                                                  // factory
-    static void layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, const LayoutContext &ctx); // base class
+    static void layout_measure_base(MeasureBase *item, LayoutContext &ctx);                                            // factory
+    static void layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, LayoutContext &ctx); // base class
     static void layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_measure_repeat_extender(const MeasureRepeat *item, MeasureRepeat::LayoutData *ldata, const LayoutContext &ctx);

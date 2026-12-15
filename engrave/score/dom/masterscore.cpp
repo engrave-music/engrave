@@ -655,13 +655,13 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
         // move clef, barline, time, key signatures
         //
         for (TimeSig *ts : time_sig_list) {
-            TimeSig *nts = Factory::copy_time_sig(*ts);
+            TimeSig *nts = Factory::copy_time_sig(ts->score(), *ts);
             Segment *s = new_measure->ensure_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
             nts->set_ownership_parent(s);
             add_element_tracked(nts);
         }
         for (KeySig *ks : key_sig_list) {
-            KeySig *nks = Factory::copy_key_sig(*ks);
+            KeySig *nks = Factory::copy_key_sig(ks->score(), *ks);
             Segment *s = new_measure->ensure_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
             if (new_measure->tick().is_zero()) {
                 s->set_header(true);
@@ -673,33 +673,33 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
             add_element_tracked(nks);
         }
         for (Clef *clef : init_clef_list) {
-            Clef *n_clef = Factory::copy_clef(*clef);
+            Clef *n_clef = Factory::copy_clef(clef->score(), *clef);
             Segment *s = new_measure->ensure_segment_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
             s->set_header(true);
             n_clef->set_ownership_parent(s);
             add_element_tracked(n_clef);
         }
         for (Clef *clef : after_barline_clefs) {
-            Clef *n_clef = Factory::copy_clef(*clef);
+            Clef *n_clef = Factory::copy_clef(clef->score(), *clef);
             Segment *s = new_measure->ensure_segment_r(SegmentType::CLEF, Fraction(0, 1));
             s->set_header(true);
             n_clef->set_ownership_parent(s);
             add_element_tracked(n_clef);
         }
         for (Clef *clef : previous_clef_list) {
-            Clef *n_clef = Factory::copy_clef(*clef);
+            Clef *n_clef = Factory::copy_clef(clef->score(), *clef);
             Segment *s = new_measure->ensure_segment_r(SegmentType::CLEF, new_measure->ticks());
             n_clef->set_ownership_parent(s);
             add_element_tracked(n_clef);
         }
         for (Clef *clef : special_case_clefs) {
-            Clef *n_clef = Factory::copy_clef(*clef);
+            Clef *n_clef = Factory::copy_clef(clef->score(), *clef);
             Segment *s = new_measure->ensure_segment_r(SegmentType::CLEF, new_measure->ticks());
             n_clef->set_ownership_parent(s);
             add_element_tracked(n_clef);
         }
         for (BarLine *bar_line : previous_bar_lines_list) {
-            BarLine *n_bar_line = Factory::copy_bar_line(*bar_line);
+            BarLine *n_bar_line = Factory::copy_bar_line(bar_line->score(), *bar_line);
             Segment *s = new_measure->ensure_segment_r(SegmentType::END_BAR_LINE, new_measure->ticks());
             n_bar_line->set_ownership_parent(s);
             add_element_tracked(n_bar_line);

@@ -130,7 +130,9 @@ void PropertyFlagsStorage::free_heap(loia::u64 *data) noexcept {
     loia::free_bytes(data, total_words * sizeof(loia::u64), alignof(loia::u64));
 }
 
-MasterScore *EngravingObject::master_score() const { return score_->master_score(); }
+MasterScore *EngravingObject::master_score() { return score_->master_score(); }
+
+const MasterScore *EngravingObject::master_score() const { return score_->master_score(); }
 
 const MStyle &EngravingObject::style() const { return score_->style(); }
 
@@ -440,6 +442,11 @@ void EngravingObject::set_score_impl(Score *s) {
             set_ownership_parent(s);
         }
     }
+}
+
+void EngravingObject::set_layout_owner(const EngravingObject &owner) {
+    LOIA_DEBUG_ASSERT(is_layout_owned() && on_same_score(&owner) && parent_list_kind_ == ParentListKind::NONE);
+    parent_ = owner.dom_handle();
 }
 
 void EngravingObject::set_ownership_parent(EngravingObject *p) {
@@ -768,7 +775,7 @@ void EngravingObject::unlink() {
     }
 }
 
-bool EngravingObject::is_linked(EngravingObject *se) const {
+bool EngravingObject::is_linked(const EngravingObject *se) const {
     if (se == this || link_group_id_ == 0) {
         return false;
     }
@@ -907,9 +914,9 @@ const char *EngravingObject::type_name() const {
 
 EID EngravingObject::eid() const { return master_score()->eid_register()->eid_from_item(this); }
 
-bool EngravingObject::set_eid(EID id) const { return master_score()->eid_register()->register_item_eid(id, this); }
+bool EngravingObject::set_eid(EID id) { return master_score()->eid_register()->register_item_eid(id, this); }
 
-EID EngravingObject::assign_new_eid() const { return master_score()->eid_register()->new_eid_for_item(this); }
+EID EngravingObject::assign_new_eid() { return master_score()->eid_register()->new_eid_for_item(this); }
 
 SourceHandle EngravingObject::source_handle() const {
     if (!score_ || !Score::is_alive(score_)) {

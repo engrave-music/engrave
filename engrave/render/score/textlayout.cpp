@@ -53,7 +53,10 @@ void TextLayout::layout_base_text_base(TextBase *item, LayoutContext &) { layout
 
 void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutData *ldata) {
 
-    if (item->is_measure_number() && item->ownership_parent() && item->ownership_parent()->is_measure()) {
+    if (item->is_harp_pedal_diagram()) {
+        const auto display = to_harp_pedal_diagram(item)->create_diagram_text();
+        item->create_blocks(ldata, false, &display);
+    } else if (item->is_measure_number() && item->ownership_parent() && item->ownership_parent()->is_measure()) {
         const auto display = engrave::base::text_ops::number(to_measure(item->ownership_parent())->measure_number() + 1);
         item->create_blocks(ldata, false, &display);
     } else if (item->is_capo() && (to_capo(item)->should_automatically_generate_text() || item->empty()) && item->origin_part() &&

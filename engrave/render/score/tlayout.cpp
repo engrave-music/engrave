@@ -60,7 +60,7 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_chord_bracket(item_cast<const ChordBracket *>(item), static_cast<ChordBracket::LayoutData *>(ldata), ctx.conf());
             break;
         case ElementType::ARTICULATION:
-            layout_articulation(item_cast<Articulation *>(item), static_cast<Articulation::LayoutData *>(ldata));
+            layout_articulation(item_cast<const Articulation *>(item), static_cast<Articulation::LayoutData *>(ldata));
             break;
         case ElementType::BAR_LINE:
             layout_bar_line(item_cast<const BarLine *>(item), static_cast<BarLine::LayoutData *>(ldata), ctx);
@@ -631,7 +631,7 @@ void TLayout::layout_chord_bracket(const ChordBracket *item, Arpeggio::LayoutDat
     }
 }
 
-void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *ldata) {
+void TLayout::layout_articulation(const Articulation *item, Articulation::LayoutData *ldata) {
     if (item->is_hidden_on_tab_staff()) {
         ldata->set_is_skip_draw(true);
         return;
@@ -643,18 +643,16 @@ void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *
 
     if (item->text_type() != ArticulationTextType::NO_TEXT) {
         if (!item->text()) {
-            Text *text = Factory::create_text(item, TextStyleType::ARTICULATION);
+            Text *text = item->create_layout_text();
             static const ElementStyle element_style;
             text->init_element_style(&element_style);
-            item->set_text(text);
+            ldata->text = text;
         }
 
         Text *text = item->text();
         text->set_xml_text(TConv::text(item->text_type()));
         text->set_track(item->track());
-        text->set_ownership_parent(item);
-
-        TextLayout::layout_base_text_base(item->text(), item->text()->mutldata());
+        TextLayout::layout_base_text_base(text, text->mutldata());
     }
 
     fill_articulation_shape(item, ldata);
@@ -1006,22 +1004,13 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
     ldata->set_pos(PointF());
 }
 
-void TLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const LayoutContext &ctx) {
-    BoxLayout::layout_h_box(item, ldata, ctx);
-}
+void TLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, LayoutContext &ctx) { BoxLayout::layout_h_box(item, ldata, ctx); }
 
-void TLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const LayoutContext &ctx) {
-    BoxLayout::layout_v_box(item, ldata, ctx);
-}
+void TLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutContext &ctx) { BoxLayout::layout_v_box(item, ldata, ctx); }
 
-void TLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx) {
+void TLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutContext &ctx) { BoxLayout::layout_f_box(item, ldata, ctx); }
 
-    BoxLayout::layout_f_box(item, ldata, ctx);
-}
-
-void TLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx) {
-    BoxLayout::layout_t_box(item, ldata, ctx);
-}
+void TLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, LayoutContext &ctx) { BoxLayout::layout_t_box(item, ldata, ctx); }
 
 void TLayout::layout_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf) {
     layout_bracket(system, system->score(), b, conf);
@@ -1352,7 +1341,7 @@ void TLayout::layout_clef(const Clef *item, Clef::LayoutData *ldata, const Layou
 
     // check clef visibility and type compatibility
     if (clef_seg && item->staff()) {
-        StaffType *st_visibility = item->staff()->staff_type(item->tick());
+        const StaffType *st_visibility = item->staff()->staff_type(item->tick());
         const bool show = st_visibility->gen_clef() && compatible;
 
         const bool end_of_measure_clef = clef_seg->rtick() == clef_seg->measure()->ticks();
@@ -1916,7 +1905,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                 } else {
                     RectF r = ldata->bbox().translated(measure->pos() + segment->pos() + chord->pos() + note->pos() + item->pos());
                     SkylineLine sk(false);
-                    sk.add(r, const_cast<Fingering *>(item));
+                    sk.add(r, item);
                     double d = sk.min_distance(ss->skyline().north());
                     double yd = 0.0;
                     if (d > 0.0 && item->is_styled(Pid::MIN_DISTANCE)) {
@@ -1946,7 +1935,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                 } else {
                     RectF r = ldata->bbox().translated(measure->pos() + segment->pos() + chord->pos() + note->pos() + item->pos());
                     SkylineLine sk(true);
-                    sk.add(r, const_cast<Fingering *>(item));
+                    sk.add(r, item);
                     double d = ss->skyline().south().min_distance(sk);
                     double yd = 0.0;
                     if (d > 0.0 && item->is_styled(Pid::MIN_DISTANCE)) {
@@ -2701,8 +2690,6 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSe
 }
 
 void TLayout::layout_harp_pedal_diagram(const HarpPedalDiagram *item, HarpPedalDiagram::LayoutData *ldata) {
-    const_cast<HarpPedalDiagram *>(item)->update_diagram_text();
-
     TextLayout::layout_base_text_base(item, ldata);
 
     Autoplace::autoplace_segment_element(item, ldata);
@@ -2740,7 +2727,6 @@ void TLayout::layout_image(const Image *item, Image::LayoutData *ldata) {
     IF_ASSERT_FAILED(item->layout_parent()) { return; }
 
     ldata->set_pos(0.0, 0.0);
-    const_cast<Image *>(item)->init();
 
     SizeF image_size = item->size();
 
@@ -3191,13 +3177,13 @@ void TLayout::layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutConte
 
 void TLayout::layout_measure_base(MeasureBase *item, LayoutContext &ctx) { layout_item(item, ctx); }
 
-void TLayout::layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, const LayoutContext &ctx) {
+void TLayout::layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, LayoutContext &ctx) {
 
     for (EngravingItem *e : item->el()) {
         if (e->is_layout_break() || e->is_marker() || e->is_jump()) {
             continue;
         }
-        layout_item(e, const_cast<LayoutContext &>(ctx));
+        layout_item(e, ctx);
     }
 }
 
@@ -3614,7 +3600,7 @@ void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata,
 
     ldata->set_shape(Shape());
 
-    layout_articulation(const_cast<Ornament *>(item), ldata);
+    layout_articulation(item, ldata);
 
     double spatium_value = item->spatium();
     double vert_margin = 0.35 * spatium_value;

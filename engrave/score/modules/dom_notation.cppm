@@ -206,7 +206,7 @@ public:
 
     inline Text *text() const { return is_layout_data_current() ? ldata()->text : nullptr; }
 
-    inline void set_text(Text *t) { mutldata()->text = t; }
+    Text *create_layout_text() const;
 
     void set_up(bool val);
 
@@ -1042,7 +1042,7 @@ public:
 
     void set_playable_tpcs();
 
-    loia::String create_diagram_text();
+    loia::String create_diagram_text() const;
     void update_diagram_text();
 
     bool is_tpc_playable(int tpc);
@@ -1211,7 +1211,7 @@ public:
 
     bool no_string_visible() const;
 
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
 
 private:
     loia::String generate_text() const;

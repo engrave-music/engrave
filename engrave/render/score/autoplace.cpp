@@ -231,6 +231,6 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
         return item_to_autoplace->find_ancestor(ElementType::SEGMENT) != item_in_skyline->find_ancestor(ElementType::SEGMENT);
     }
 
-    const SnapNode node{const_cast<EngravingItem *>(item_to_autoplace), seg_idx1};
+    const ConstSnapNode node{item_to_autoplace, seg_idx1};
     return snap_node_before(node).item == item_in_skyline || snap_node_after(node).item == item_in_skyline;
 }

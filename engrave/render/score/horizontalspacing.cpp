@@ -494,7 +494,7 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
             for (const ShapeElement &shape_el : shape.elements()) {
                 if (shape_el.is_type(ElementType::LYRICS) && shape_el.item()) {
                     const Lyrics *lyrics = to_lyrics(shape_el.item());
-                    bool has_melisma = lyrics->separator() && lyrics->separator()->is_end_melisma();
+                    bool has_melisma = lyrics->rendered_separator() && lyrics->rendered_separator()->is_end_melisma();
                     bool has_dash = lyrics->syllabic() == LyricsSyllabic::BEGIN || lyrics->syllabic() == LyricsSyllabic::MIDDLE;
                     double right_edge = x + shape_el.right();
                     if (has_dash) {
@@ -1259,7 +1259,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
 
     double ww = loia::lowest_value<double>(); // can remain negative
     double d = 0.0;
-    Score *score = f->score();
+    const Score *score = f->score();
     for (unsigned staff_idx = 0; staff_idx < f->shapes().size(); ++staff_idx) {
         if (score->staff(staff_idx) && !score->staff(staff_idx)->layout_show()) {
             continue;
@@ -1534,7 +1534,7 @@ void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const Engr
     const MStyle &style = lyrics1->style();
 
     bool leave_space_for_melisma =
-        lyrics1->separator() && lyrics1->separator()->is_end_melisma() && style.style_b(Sid::LYRICS_MELISMA_FORCE);
+        lyrics1->rendered_separator() && lyrics1->rendered_separator()->is_end_melisma() && style.style_b(Sid::LYRICS_MELISMA_FORCE);
     if (leave_space_for_melisma) {
         double space_for_melisma = style.style_absolute(Sid::LYRICS_MELISMA_MIN_LENGTH) + 2 * style.style_absolute(Sid::LYRICS_MELISMA_PAD);
         padding = loia::max(padding, space_for_melisma);
@@ -1742,7 +1742,7 @@ KerningType HorizontalSpacing::compute_lyrics_kerning_type(const Lyrics *lyrics1
     }
 
     if ((type2 == ElementType::NOTE || type2 == ElementType::REST) && lyrics1->style().style_b(Sid::LYRICS_MELISMA_FORCE)) {
-        LyricsLine *melisma_line = lyrics1->separator();
+        LyricsLine *melisma_line = lyrics1->rendered_separator();
         if (melisma_line && melisma_line->is_end_melisma() && item2->tick() >= melisma_line->tick2()) {
             return KerningType::NON_KERNING;
         }

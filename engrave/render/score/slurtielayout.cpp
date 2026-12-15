@@ -1235,7 +1235,7 @@ double SlurTieLayout::compute_arc_clearance(double spatium, double slur_length, 
 void SlurTieLayout::compute_adjustment_balance(const Slur *slur, const SlurTieSegmentData &slur_seg, const ChordRest *start_cr,
                                                const ChordRest *end_cr, double &left_balance, double &right_balance) {
     if (slur_seg.is_single_begin_type() && !slur->stem_floated().left) {
-        if (slur_seg.is_begin_type() || has_articulation_above(slur->up(), start_cr) || const_cast<Slur *>(slur)->is_cross_staff()) {
+        if (slur_seg.is_begin_type() || has_articulation_above(slur->up(), start_cr) || slur->is_cross_staff()) {
             left_balance = 0.1;
         } else {
             left_balance = 0.4;
@@ -1245,7 +1245,7 @@ void SlurTieLayout::compute_adjustment_balance(const Slur *slur, const SlurTieSe
     }
 
     if (slur_seg.is_single_end_type() && !slur->stem_floated().right) {
-        if (slur_seg.is_end_type() || has_articulation_above(slur->up(), end_cr) || const_cast<Slur *>(slur)->is_cross_staff()) {
+        if (slur_seg.is_end_type() || has_articulation_above(slur->up(), end_cr) || slur->is_cross_staff()) {
             right_balance = 0.1;
         } else {
             right_balance = 0.4;
@@ -1394,7 +1394,7 @@ void SlurTieLayout::avoid_pre_bends_on_tab(const Chord *sc, const Chord *ec, Slu
 
 bool SlurTieLayout::tie_segment_should_be_skipped(const Tie *item) {
     Note *start_note = item->start_note();
-    StaffType *st = item->staff()->staff_type(start_note ? start_note->tick() : Fraction(0, 1));
+    const StaffType *st = item->staff()->staff_type(start_note ? start_note->tick() : Fraction(0, 1));
     if (!st || !st->is_tab_staff()) {
         return false;
     }
@@ -3099,7 +3099,7 @@ void SlurTieLayout::layout_segment(Slur *slur, SlurTieSegmentData &seg, const Po
 
 void SlurTieLayout::compute_mid_thickness(const EngravingItem *owner, bool is_slur, SlurStyleType style_type, double scaling_factor,
                                           SlurTieSegmentData &slur_tie_seg, double slur_tie_length_in_sp) {
-    Staff *staff = owner->score() ? owner->score()->staff(slur_tie_seg.v_staff_idx()) : nullptr;
+    const Staff *staff = owner->score() ? owner->score()->staff(slur_tie_seg.v_staff_idx()) : nullptr;
     const double mag = staff ? staff->staff_mag(owner->tick()) : 1.0;
 
     const double dotted_width = owner->style().style_absolute(is_slur ? Sid::SLUR_DOTTED_WIDTH : Sid::TIE_DOTTED_WIDTH);

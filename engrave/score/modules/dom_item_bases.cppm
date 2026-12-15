@@ -392,7 +392,7 @@ public:
 
     inline Fraction end_tick() const { return tick_ + len_; }
 
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
 
     double pause() const;
 
@@ -610,7 +610,7 @@ public:
     void detach_all_segments();
     bool either_end_visible() const;
 
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
     void removed_impl();
 
     inline void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}

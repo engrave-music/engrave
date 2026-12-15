@@ -276,8 +276,8 @@ struct EngravingObject {
     const char *type_name() const;
 
     EID eid() const;
-    bool set_eid(EID id) const;
-    EID assign_new_eid() const;
+    bool set_eid(EID id);
+    EID assign_new_eid();
 
     SourceHandle source_handle() const;
 
@@ -289,6 +289,7 @@ struct EngravingObject {
     inline ObjectId parent_id() const noexcept { return parent_; }
 
     void set_ownership_parent(EngravingObject *p);
+    void set_layout_owner(const EngravingObject &owner);
 
     //! The parent this object is attached to. Null while it is parked on the dummy,
     //! i.e. not attached to anything.
@@ -308,9 +309,12 @@ struct EngravingObject {
     void set_score(Score *s);
     void set_score_impl(Score *s);
 
-    inline Score *score() const noexcept { return score_; }
+    inline Score *score() noexcept { return score_; }
 
-    MasterScore *master_score() const;
+    inline const Score *score() const noexcept { return score_; }
+
+    MasterScore *master_score();
+    const MasterScore *master_score() const;
 
     inline bool on_same_score(const EngravingObject *other) const noexcept { return score_ == other->score_; }
 
@@ -380,7 +384,7 @@ struct EngravingObject {
 
     void link_to(EngravingObject *);
     void unlink();
-    bool is_linked(EngravingObject *se = nullptr) const;
+    bool is_linked(const EngravingObject *se = nullptr) const;
 
     inline bool has_links() const noexcept { return link_group_id_ != 0; }
 
@@ -896,6 +900,15 @@ struct SnapNode {
     bool operator==(const SnapNode &) const noexcept = default;
 };
 
+struct ConstSnapNode {
+    const EngravingItem *item = nullptr;
+    loia::u32 seg_idx = SnapNode::no_segment;
+
+    inline bool is_segment() const noexcept { return seg_idx != SnapNode::no_segment; }
+};
+
+ConstSnapNode snap_node_before(const ConstSnapNode &node);
+ConstSnapNode snap_node_after(const ConstSnapNode &node);
 SnapNode snap_node_before(const SnapNode &node);
 SnapNode snap_node_after(const SnapNode &node);
 const System *snap_node_system(const SnapNode &node);
@@ -1180,7 +1193,12 @@ public:
 
     //! Item-typed variant of ownershipParent(); additionally null when the
     //! owner is not an item.
-    inline EngravingItem *ownership_parent_item() const noexcept {
+    inline const EngravingItem *ownership_parent_item() const noexcept {
+        const EngravingObject *p = ownership_parent();
+        return (p && p->is_engraving_item()) ? static_cast<const EngravingItem *>(p) : nullptr;
+    }
+
+    inline EngravingItem *ownership_parent_item() noexcept {
         EngravingObject *p = ownership_parent();
         return (p && p->is_engraving_item()) ? static_cast<EngravingItem *>(p) : nullptr;
     }
@@ -1321,7 +1339,8 @@ public:
     staff_idx_t v_staff_idx_impl() const;
     voice_idx_t voice() const;
     void set_voice(voice_idx_t v);
-    Staff *staff() const noexcept;
+    Staff *staff() noexcept;
+    const Staff *staff() const noexcept;
 
     inline bool has_staff() const noexcept { return track_ != engrave::base::nidx; }
 
@@ -1446,10 +1465,10 @@ public:
 
     bool concert_pitch() const;
 
-    void trigger_layout() const;
-    void trigger_layout_impl() const;
-    void trigger_layout_all() const;
-    void trigger_layout_to_end() const;
+    void trigger_layout();
+    void trigger_layout_impl();
+    void trigger_layout_all();
+    void trigger_layout_to_end();
 
     double style_p(Sid idx) const;
 

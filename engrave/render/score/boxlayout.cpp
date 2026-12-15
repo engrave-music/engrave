@@ -37,7 +37,7 @@ using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 using namespace engrave::base::draw;
 
-void BoxLayout::layout_box(const Box *item, Box::LayoutData *ldata, const LayoutContext &ctx) {
+void BoxLayout::layout_box(const Box *item, Box::LayoutData *ldata, LayoutContext &ctx) {
     switch (item->type()) {
         case ElementType::HBOX:
             BoxLayout::layout_h_box(static_cast<const HBox *>(item), static_cast<HBox::LayoutData *>(ldata), ctx);
@@ -55,11 +55,11 @@ void BoxLayout::layout_box(const Box *item, Box::LayoutData *ldata, const Layout
     }
 }
 
-void BoxLayout::layout_base_box(const Box *item, Box::LayoutData *ldata, const LayoutContext &ctx) {
+void BoxLayout::layout_base_box(const Box *item, Box::LayoutData *ldata, LayoutContext &ctx) {
     TLayout::layout_base_measure_base(item, ldata, ctx);
 }
 
-void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const LayoutContext &ctx) {
+void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, LayoutContext &ctx) {
     if (item->ownership_parent() && item->ownership_parent()->is_v_box()) {
         const VBox *parent_v_box = to_v_box(item->ownership_parent());
 
@@ -85,9 +85,9 @@ void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const La
     layout_base_box(item, ldata, ctx);
 }
 
-void BoxLayout::layout_h_box2(HBox *item, const LayoutContext &ctx) { layout_base_box(item, item->mutldata(), ctx); }
+void BoxLayout::layout_h_box2(HBox *item, LayoutContext &ctx) { layout_base_box(item, item->mutldata(), ctx); }
 
-void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const LayoutContext &ctx) {
+void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutContext &ctx) {
     ldata->set_pos(PointF());
 
     if (item->system()) {
@@ -99,7 +99,7 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const La
     }
 
     for (EngravingItem *e : item->el()) {
-        TLayout::layout_item(e, const_cast<LayoutContext &>(ctx));
+        TLayout::layout_item(e, ctx);
     }
     bool box_auto_size = item->get_property(Pid::BOX_AUTOSIZE).to_bool();
     bool height_changed = false;
@@ -116,14 +116,14 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const La
 
     if (height_changed) {
         for (EngravingItem *e : item->el()) {
-            TLayout::layout_item(e, const_cast<LayoutContext &>(ctx));
+            TLayout::layout_item(e, ctx);
         }
     }
 
     layout_base_box(item, ldata, ctx);
 }
 
-void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx) {
+void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutContext &ctx) {
     ldata->set_pos(PointF());
 
     loia::Vec<FretDiagram *> fret_diagrams;
@@ -151,7 +151,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
         Harmony *harmony = fret_diagram->harmony();
         harmony->mutldata()->set_mag(item->text_scale());
 
-        TLayout::layout_item(fret_diagram, const_cast<LayoutContext &>(ctx));
+        TLayout::layout_item(fret_diagram, ctx);
 
         fret_diagram->mutldata()->set_is_skip_draw(false);
         harmony->mutldata()->set_is_skip_draw(false);
@@ -262,7 +262,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
     ldata->set_bbox(0.0, 0.0, width, height);
 }
 
-void BoxLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx) {
+void BoxLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, LayoutContext &ctx) {
     const System *parent_system = item->system();
 
     ldata->set_pos(PointF());

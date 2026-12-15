@@ -105,6 +105,13 @@ public:
     void set_need_remove_invalid_segments();
     void remove_invalid_segments();
 
+    struct LayoutData : TextBase::LayoutData {
+        LyricsLine *separator = nullptr;
+    };
+    DECLARE_LAYOUTDATA_METHODS(Lyrics)
+
+    inline LyricsLine *rendered_separator() const { return ldata()->separator; }
+
     LyricsLine *separator() const;
 
     inline LyricsLineId separator_id() const noexcept { return separator_; }
@@ -121,7 +128,7 @@ public:
     PropertyValue property_default_impl(Pid id) const;
     void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     void reset_impl();
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
 
     double y_relative_to_staff() const;
     void set_y_relative_to_staff(double y);

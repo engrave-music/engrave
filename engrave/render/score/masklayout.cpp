@@ -229,7 +229,7 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
         const Measure *measure = to_measure(mb);
         for (staff_idx_t i = 0; i < measure->mstaves().size(); ++i) {
             if (measure->show_measure_number_on_staff(i)) {
-                if (MeasureNumber *measure_number = measure->measure_number(i)) {
+                if (MeasureNumber *measure_number = measure->rendered_measure_number(i)) {
                     all_text.push_back(SystemTextMaskSource{.dom_text = measure_number});
                 }
             }

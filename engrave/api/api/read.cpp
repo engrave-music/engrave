@@ -604,7 +604,7 @@ loia::Optional<loia::i32> current_pages(const Score &score, loia::u64 revision, 
 
 void fill_excerpts(Outline &outline, MasterScore &master, loia::u64 revision, loia::u64 font_generation) {
     for (const engrave::score::Excerpt *excerpt : master.excerpts()) {
-        Score *score = excerpt ? excerpt->excerpt_score() : nullptr;
+        const Score *score = excerpt ? excerpt->excerpt_score() : nullptr;
         if (!score) continue;
         ExcerptInfo info;
         if (score->eid().is_valid()) info.id = from_engine(score->eid());

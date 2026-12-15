@@ -323,7 +323,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *fm, c
             const bool range_has_section_break = layout_break != nullptr;
             OwnedPtr<LayoutBreak> saved_section_break;
             if (layout_break && staff_idx == engrave::base::nidx) {
-                saved_section_break.reset(Factory::copy_layout_break(*layout_break));
+                saved_section_break.reset(Factory::copy_layout_break(layout_break->score(), *layout_break));
             }
 
             if (auto rewritten = rewrite_measures(score, fm1, lm, ns, staff_idx); !rewritten) {
@@ -424,7 +424,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *fm, c
             TimeSig *ots = end_of_measure_time_sig_seg ? to_time_sig(end_of_measure_time_sig_seg->element(staff2track(i))) :
                                                          score->staff(i)->time_sig(nm->tick());
             if (ots) {
-                TimeSig *nts = Factory::copy_time_sig(*ots);
+                TimeSig *nts = Factory::copy_time_sig(ots->score(), *ots);
                 nts->set_ownership_parent(time_sig_seg);
                 if (has_section_break) {
                     nts->set_generated(false);
@@ -601,7 +601,7 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
                 }
                 TimeSig *nsig = to_time_sig(seg->element(si * ::engrave::score::voices));
                 if (nsig == 0) {
-                    nsig = Factory::copy_time_sig(*ts);
+                    nsig = Factory::copy_time_sig(ts->score(), *ts);
                     nsig->set_score(lscore);
                     nsig->set_track(si * ::engrave::score::voices);
                     nsig->set_ownership_parent(seg);

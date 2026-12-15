@@ -889,7 +889,7 @@ int RestLayout::compute_whole_or_breve_rest_offset(const Rest *item, int voice_o
 
 void RestLayout::update_symbol(const Rest *item, Rest::LayoutData *ldata) {
     Fraction t = item->tick();
-    Staff *st = item->staff();
+    const Staff *st = item->staff();
     if (st->is_jianpu_staff(t)) {
         return;
     }

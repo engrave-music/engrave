@@ -401,7 +401,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     layout_lv_articulation(item, ctx);
 
     create_paren_groups(item);
-    ParenthesisLayout::layout_chord_parentheses(item, ctx);
+    ParenthesisLayout::layout_chord_parentheses(item, item->mutldata());
 
     refresh_shape(item);
 }
@@ -748,7 +748,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     layout_lv_articulation(item, ctx);
 
     create_paren_groups(item);
-    ParenthesisLayout::layout_chord_parentheses(item, ctx);
+    ParenthesisLayout::layout_chord_parentheses(item, item->mutldata());
 
     refresh_shape(item);
 }

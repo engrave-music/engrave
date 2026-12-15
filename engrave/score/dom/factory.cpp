@@ -46,8 +46,7 @@ T *Factory::alloc_for_parent(Parent &&parent, Args &&...args) {
 }
 
 template <typename T, typename... Args>
-T *Factory::alloc_copy(const T &src, Args &&...args) {
-    Score *sc = src.score();
+T *Factory::alloc_copy(Score *sc, const T &src, Args &&...args) {
     const bool is_layout = src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
     return alloc_dom_with<T>(sc, is_layout, [&](void *mem) {
         return mem ? ::new (mem) T(src, loia::forward<Args>(args)...) : new T(src, loia::forward<Args>(args)...);
@@ -250,7 +249,7 @@ EngravingItem *Factory::create_item_by_name(loia::StrView name, DummyParentOr<En
     T *Factory::create_name(P parent) { return alloc_for_parent<T>(parent); }
 
 #define COPY_ITEM_IMPL(T, copy_name) \
-    T *Factory::copy_name(const T &src) { return alloc_copy<T>(src); }
+    T *Factory::copy_name(Score *sc, const T &src) { return alloc_copy<T>(sc, src); }
 
 CREATE_ITEM_IMPL(Accidental, DummyParentOr<EngravingItem>, create_accidental)
 
@@ -283,7 +282,7 @@ CREATE_ITEM_IMPL(Breath, DummyParentOr<Segment>, create_breath)
 
 CREATE_ITEM_IMPL(Chord, DummyParentOr<Segment>, create_chord)
 
-Chord *Factory::copy_chord(const Chord &src, bool link) { return alloc_copy<Chord>(src, link); }
+Chord *Factory::copy_chord(Score *sc, const Chord &src, bool link) { return alloc_copy<Chord>(sc, src, link); }
 
 CREATE_ITEM_IMPL(ChordLine, DummyParentOr<Chord>, create_chord_line)
 COPY_ITEM_IMPL(ChordLine, copy_chord_line)
@@ -337,7 +336,7 @@ COPY_ITEM_IMPL(StringTunings, copy_string_tunings)
 
 CREATE_ITEM_IMPL(Note, DummyParentOr<Chord>, create_note)
 
-Note *Factory::copy_note(const Note &src, bool link) { return alloc_copy<Note>(src, link); }
+Note *Factory::copy_note(Score *sc, const Note &src, bool link) { return alloc_copy<Note>(sc, src, link); }
 
 CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
 
@@ -356,7 +355,7 @@ CREATE_ITEM_IMPL(Rest, DummyParentOr<Segment>, create_rest)
 
 Rest *Factory::create_rest(DummyParentOr<Segment> parent, const TDuration &t) { return alloc_for_parent<Rest>(parent, t); }
 
-Rest *Factory::copy_rest(const Rest &src, bool link) { return alloc_copy<Rest>(src, link); }
+Rest *Factory::copy_rest(Score *sc, const Rest &src, bool link) { return alloc_copy<Rest>(sc, src, link); }
 
 CREATE_ITEM_IMPL(Segment, DummyParentOr<Measure>, create_segment)
 
@@ -432,11 +431,11 @@ COPY_ITEM_IMPL(Text, copy_text)
 
 CREATE_ITEM_IMPL(Tie, DummyParentOr<EngravingItem>, create_tie)
 
-Tie *Factory::copy_tie(const Tie &src) {
+Tie *Factory::copy_tie(Score *sc, const Tie &src) {
     if (src.is_laissez_vib()) {
-        return alloc_copy<LaissezVib>(*to_laissez_vib(&src));
+        return alloc_copy<LaissezVib>(sc, *to_laissez_vib(&src));
     }
-    return alloc_copy<Tie>(src);
+    return alloc_copy<Tie>(sc, src);
 }
 
 CREATE_ITEM_IMPL(TimeSig, DummyParentOr<Segment>, create_time_sig)
@@ -501,7 +500,7 @@ CREATE_ITEM_IMPL(Dynamic, DummyParentOr<Segment>, create_dynamic)
 
 CREATE_ITEM_IMPL(MMRest, DummyParentOr<Segment>, create_mm_rest)
 
-MMRest *Factory::copy_mm_rest(const MMRest &src, bool link) { return alloc_copy<MMRest>(src, link); }
+MMRest *Factory::copy_mm_rest(Score *sc, const MMRest &src, bool link) { return alloc_copy<MMRest>(sc, src, link); }
 
 CREATE_ITEM_IMPL(VBox, Score *, create_v_box)
 

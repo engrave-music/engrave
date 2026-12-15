@@ -363,7 +363,7 @@ bool TrackList::truncate(const Fraction &f) {
 //   read
 //---------------------------------------------------------
 
-void TrackList::read(const Segment *fs, const Segment *es) {
+void TrackList::read(Segment *fs, const Segment *es) {
     Fraction tick = fs->tick();
 
     const Segment *s;
@@ -386,7 +386,7 @@ void TrackList::read(const Segment *fs, const Segment *es) {
         if (e->is_measure_repeat()) {
             // TODO: copy previous measure contents?
             MeasureRepeat *rm = to_measure_repeat(e);
-            Rest *r = Factory::copy_rest(*rm);
+            Rest *r = Factory::copy_rest(rm->score(), *rm);
             r->reset();
             append(r);
             tick += r->ticks();
@@ -841,7 +841,7 @@ bool ScoreRange::make_note_endpoint_ref(Note *note, NoteEndpointRef &out) {
     }
 
     out.range_chord = range->second;
-    out.staff = registry.enroll(*chord->staff());
+    out.staff = registry.enroll(*note->staff());
     out.is_grace = chord->is_grace();
     out.is_after_grace = chord->is_grace_after();
     const Note *primary_note = main == primary ? note : to_note(note->find_linked_in_staff(primary->staff()));

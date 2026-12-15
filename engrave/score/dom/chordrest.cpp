@@ -83,7 +83,7 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
     }
 
     for (Lyrics *l : cr.lyrics()) { // make deep copy
-        Lyrics *nl = Factory::copy_lyrics(*l);
+        Lyrics *nl = Factory::copy_lyrics(score(), *l);
         if (link) {
             nl->link_to(l);
         }

@@ -1214,6 +1214,9 @@ struct LayoutDataStore {
         loia::Vec<Beam *> beams;
         loia::Vec<Page *> pages;
         loia::Vec<System *> systems;
+        // Indexed in creation order for system layout. Each Lyrics payload
+        // retires its line when the syllable or its layout data goes away.
+        loia::Vec<LyricsLine *> lyrics_lines;
         loia::Vec<Spanner *> shared_spanners;
         loia::Vec<const Spanner *> suppressed_shared_spanners;
         loia::Vec<Tuplet *> shared_tuplets;
@@ -1227,7 +1230,9 @@ struct LayoutDataStore {
         loia::usize published_composites = 0;
     };
 
-    inline Score *score() const { return score_; }
+    inline Score *score() { return score_; }
+
+    inline const Score *score() const { return score_; }
 
     inline DomPoolStore &dom_pool() noexcept { return *layout_dom_pool_; }
 
@@ -1245,6 +1250,7 @@ struct LayoutDataStore {
     void retire_shared_auxiliary_output();
     loia::Vec<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
     void retire_measure_borrowers(Measure &measure);
+    void retire_lyrics_line(LyricsLine *&line);
     void retire_spanner_refs(const Spanner &spanner);
     Beam *create_beam();
     void retire_beam_borrowers(const BeamBase &beam);

@@ -292,7 +292,14 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     }
 }
 
-Staff *EngravingItem::staff() const noexcept {
+Staff *EngravingItem::staff() noexcept {
+    if (!has_staff() || score_->no_staves()) {
+        return nullptr;
+    }
+    return score_->staff(staff_idx());
+}
+
+const Staff *EngravingItem::staff() const noexcept {
     if (!has_staff() || score_->no_staves()) {
         return nullptr;
     }
@@ -363,7 +370,10 @@ EngravingItem *EngravingItem::layout_parent() const {
     return GeometryDispatch::layout_parent(*this);
 }
 
-EngravingItem *EngravingItem::layout_parent_impl() const { return ownership_parent_item(); }
+EngravingItem *EngravingItem::layout_parent_impl() const {
+    auto *parent = ownership_parent();
+    return parent && parent->is_engraving_item() ? to_engraving_item(parent) : nullptr;
+}
 
 EngravingItem *EngravingItem::element_base() const { return GeometryDispatch::element_base(*this); }
 
@@ -396,7 +406,7 @@ double EngravingItem::spatium() const {
     if (system_flag() || (p && p->system_flag())) {
         return style().spatium();
     }
-    Staff *s = staff();
+    const Staff *s = staff();
     return s ? s->spatium(this) : style().spatium();
 }
 
@@ -501,6 +511,9 @@ bool EngravingItem::system_flag() const {
     if (is_time_sig()) {
         return to_time_sig(this)->system_flag_impl();
     }
+    if (is_measure_number()) {
+        return style().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>() != MeasureNumberPlacement::ON_ALL_STAVES;
+    }
     return system_flag_impl();
 }
 
@@ -528,11 +541,11 @@ PlacementV EngravingItem::placement_impl() const {
 
 double EngravingItem::mag_s() const { return mag() * (style().spatium() / default_spatium()); }
 
-EngravingItem *EngravingItem::clone_item() const { return CloneDispatch::clone(*this); }
+EngravingItem *EngravingItem::clone_item() const { return CloneDispatch::clone(score_, *this); }
 
 EngravingItem *EngravingItem::clone_layout_item() const {
-    ScopedLayoutAllocation layout_alloc(score());
-    return CloneDispatch::clone(*this);
+    ScopedLayoutAllocation layout_alloc(score_);
+    return CloneDispatch::clone(score_, *this);
 }
 
 EngravingItem *EngravingItem::linked_clone() { return MutationDispatch::linked_clone(*this); }
@@ -600,7 +613,7 @@ void EngravingItem::change_impl(EngravingItem *o, EngravingItem *n) {
 }
 
 const StaffType *EngravingItem::staff_type() const {
-    Staff *s = staff();
+    const Staff *s = staff();
     return s ? s->staff_type_for_element(this) : nullptr;
 }
 
@@ -777,7 +790,7 @@ Fraction EngravingItem::beat() const {
 }
 
 Part *EngravingItem::part() const {
-    Staff *s = staff();
+    const Staff *s = staff();
     return s ? s->part() : 0;
 }
 
@@ -1799,9 +1812,9 @@ bool EngravingItem::sym_is_valid(SymId id) const { return score()->engraving_fon
 
 bool EngravingItem::concert_pitch() const { return style().style_b(Sid::CONCERT_PITCH); }
 
-void EngravingItem::trigger_layout() const { GeometryDispatch::trigger_layout(*this); }
+void EngravingItem::trigger_layout() { GeometryDispatch::trigger_layout(*this); }
 
-void EngravingItem::trigger_layout_impl() const {
+void EngravingItem::trigger_layout_impl() {
     if (ownership_parent()) {
         score()->set_layout(tick(), staff_idx(), this);
     }
@@ -1812,13 +1825,13 @@ void EngravingItem::trigger_layout_impl() const {
 //   This causes a layout of the entire score: extremely expensive and
 //   likely unnecessary! Consider overriding triggerLayout() instead.
 
-void EngravingItem::trigger_layout_all() const {
+void EngravingItem::trigger_layout_all() {
     if (ownership_parent()) {
         score()->set_layout_all(staff_idx(), this);
     }
 }
 
-void EngravingItem::trigger_layout_to_end() const {
+void EngravingItem::trigger_layout_to_end() {
     if (ownership_parent()) {
         score()->set_layout(tick(), score()->end_tick(), staff_idx(), staff_idx(), this);
     }
@@ -2147,7 +2160,7 @@ static TextLineBaseSegmentData *mutable_snap_segment(const SnapNode &node) noexc
     return node.seg_idx < segs.size() ? &segs[node.seg_idx] : nullptr;
 }
 
-static const TextLineBaseSegmentData *const_snap_segment(const SnapNode &node) noexcept {
+static const TextLineBaseSegmentData *const_snap_segment(const auto &node) noexcept {
     if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
         return nullptr;
     }
@@ -2155,7 +2168,7 @@ static const TextLineBaseSegmentData *const_snap_segment(const SnapNode &node) n
     return node.seg_idx < segs.size() ? &segs[node.seg_idx] : nullptr;
 }
 
-SnapNode snap_node_before(const SnapNode &node) {
+static SnapNode read_snap_before(const auto &node) {
     if (!node.item) {
         return {};
     }
@@ -2166,7 +2179,7 @@ SnapNode snap_node_before(const SnapNode &node) {
     return node.item->has_layout_data() ? node.item->ldata()->snapped_before() : SnapNode{};
 }
 
-SnapNode snap_node_after(const SnapNode &node) {
+static SnapNode read_snap_after(const auto &node) {
     if (!node.item) {
         return {};
     }
@@ -2175,6 +2188,20 @@ SnapNode snap_node_after(const SnapNode &node) {
         return seg ? seg->snapped_after : SnapNode{};
     }
     return node.item->has_layout_data() ? node.item->ldata()->snapped_after() : SnapNode{};
+}
+
+SnapNode snap_node_before(const SnapNode &node) { return read_snap_before(node); }
+
+SnapNode snap_node_after(const SnapNode &node) { return read_snap_after(node); }
+
+ConstSnapNode snap_node_before(const ConstSnapNode &node) {
+    const auto peer = read_snap_before(node);
+    return {peer.item, peer.seg_idx};
+}
+
+ConstSnapNode snap_node_after(const ConstSnapNode &node) {
+    const auto peer = read_snap_after(node);
+    return {peer.item, peer.seg_idx};
 }
 
 const System *snap_node_system(const SnapNode &node) {

@@ -1251,7 +1251,8 @@ TEST("DomPool/StaveSharingDisplayLyricsUseLayoutPoolSeparators") {
                     if (!copy || !copy->is_chord()) continue;
                     for (Lyrics *lyr : to_chord(copy)->lyrics()) {
                         CHECK(lyr->is_layout_owned());
-                        if (LyricsLine *sep = lyr->separator()) {
+                        CHECK(lyr->separator() == nullptr);
+                        if (LyricsLine *sep = lyr->rendered_separator()) {
                             ++display_separators;
                             CHECK(sep->is_layout_owned());
                             CHECK(sep->pool_kind() == EngravingObject::PoolKind::LayoutPool);
@@ -1264,10 +1265,11 @@ TEST("DomPool/StaveSharingDisplayLyricsUseLayoutPoolSeparators") {
                 if (!el || !el->is_chord()) continue;
                 for (Lyrics *lyr : to_chord(el)->lyrics()) {
                     CHECK(!lyr->is_layout_owned());
-                    if (LyricsLine *sep = lyr->separator()) {
+                    CHECK(lyr->separator() == nullptr);
+                    if (LyricsLine *sep = lyr->rendered_separator()) {
                         ++authored_separators;
-                        CHECK(!sep->is_layout_owned());
-                        CHECK(sep->pool_kind() == EngravingObject::PoolKind::AuthoredPool);
+                        CHECK(sep->is_layout_owned());
+                        CHECK(sep->pool_kind() == EngravingObject::PoolKind::LayoutPool);
                     }
                 }
             }

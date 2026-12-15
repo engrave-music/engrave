@@ -1096,7 +1096,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
-    void trigger_layout_impl() const;
+    void trigger_layout_impl();
 
     struct LayoutData : public EngravingItem::LayoutData {
         PainterPath path;
