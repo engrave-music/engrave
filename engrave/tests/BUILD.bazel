@@ -278,6 +278,7 @@ cc_module_binary(
         "music_api_spanners_test.cpp",
         "normalize_scope_test.cpp",
         "process_state_test.cpp",
+        "projection_test.cpp",
         "propertyvalue_test.cpp",
         "read_breaks_beams_test.cpp",
         "read_export470_test.cpp",

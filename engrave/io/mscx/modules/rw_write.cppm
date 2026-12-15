@@ -23,6 +23,140 @@ export extern "C++" {
     } // namespace engrave::write470
 
     namespace engrave::score::write {
+    enum struct Disposition470 : loia::u8 {
+        PRESERVE,
+        CONVERT,
+        OMIT_WITH_WARNING,
+        REJECT,
+    };
+
+    enum struct Feature470Id : loia::u16 {
+        PRESERVED = 0,
+        UNSUPPORTED_TARGET,
+        INVALID_TIE,
+        UNSUPPORTED_FEATURE,
+
+        // OMIT_WITH_WARNING (frozen B470_* codes & messages)
+        SHARED_PART,
+        STAVE_SHARING_LABEL,
+        MASK_SLURS_STYLE,
+        MASK_TIES_STYLE,
+        LYRICS_STACKING_ORDER_STYLE,
+        PAGE_LOCK,
+        GROUP_BRACKET,
+        INSTRUMENT_GROUP_NAME,
+
+        // CONVERT (defined downgrade / legacy serialization)
+        LEGACY_INSTRUMENT_NAMES,
+        LEGACY_BRACKET_ATTRIBUTES,
+        LEGACY_SPANNER_CONNECTORS,
+        LEGACY_NOTE_PAREN_GROUP,
+        LEGACY_HARMONY_CASE,
+        LEGACY_GUITAR_BEND_TYPE,
+        LEGACY_BEAM_FRAGMENT,
+        LEGACY_SPANNER_SEGMENTS,
+        LEGACY_MEASURE_REPEAT_TICK,
+        LEGACY_CHORDLINE_OFFSETS,
+        LEGACY_PART_TRACK_NAME,
+        LEGACY_INLINE_EXCERPTS,
+        LEGACY_SPANNER_LINKS,
+        LEGACY_PARENTHESIS_LINKS,
+        LEGACY_LYRICS_LINE_TRACK,
+        LEGACY_NEUTRAL_MASK_OMIT,
+        LEGACY_NEUTRAL_EXCLUDE_V_ALIGN,
+        LEGACY_NEUTRAL_JIANPU_KEYSIG,
+        LEGACY_NEUTRAL_REPEAT_OFFSET,
+        LEGACY_NEUTRAL_PARTIAL_LYRICS,
+        LEGACY_STAFF_LABEL_OMIT,
+
+        // REJECT (specific 5.0-only constructs refused by planner)
+        JIANPU_STAFF_TYPE,
+        JIANPU_TEXT_STYLE,
+        JIANPU_KEYSIG_NUMBERING,
+        ACTIVE_MASK_SLURTIE,
+        ACTIVE_SPANNER_TEXT_SPATIUM_DEP,
+        ACTIVE_LYRICS_CENTER_BETWEEN_STAVES,
+        ACTIVE_PARTIAL_LYRICS_CENTER,
+        UNSUPPORTED_TREMOLO_SUBTYPE,
+        UNSUPPORTED_TREMOLO_STEM_DIRECTION,
+        UNSUPPORTED_BEAM_FRAGMENT,
+        UNSUPPORTED_SPANNER_SEGMENT_OVERRIDE,
+        UNSUPPORTED_CHORDLINE_OFFSET,
+        ACTIVE_HARMONY_EXCLUDE_VERTICAL_ALIGN,
+        UNSUPPORTED_HARMONY_CASE,
+        ACTIVE_MEASURE_REPEAT_NUMBER_OFFSET,
+        UNSUPPORTED_GUITAR_BEND_TYPE,
+        UNSUPPORTED_STAFFTYPE_CHANGE_LABEL,
+        UNSUPPORTED_BRACKET_TYPE,
+        UNSUPPORTED_STAFF_LABEL_POSITION,
+        INVALID_INSTRUMENT_LABEL_XML,
+        UNSUPPORTED_NOTE_PAREN_GROUP,
+        UNSUPPORTED_SPANNER_ENDPOINT,
+        AUTHORED_AUTOMATION,
+        UNSUPPORTED_EXCERPT_INITIAL_PART_ID,
+        UNSUPPORTED_EXCERPT_TRACKLIST,
+        UNSUPPORTED_STYLE_VALUE,
+        UNSUPPORTED_CHORD_LIST,
+        UNSUPPORTED_ELEMENT_TYPE,
+
+        COUNT,
+    };
+
+    struct Feature470 {
+        Feature470Id id = Feature470Id::PRESERVED;
+        Disposition470 disposition = Disposition470::PRESERVE;
+        loia::StrView code;
+        loia::StrView message;
+        loia::StrView object_kind;
+    };
+
+    enum struct Sid470Gate : loia::u8 {
+        NONE,
+        JIANPU,
+        NAMES,
+        DASHED_BARS,
+        LYRICS,
+        LYRICS_AND_GRAND_STAFF,
+        LYRICS_AND_VOCAL_STAVES,
+        DYNAMICS_AND_VOCAL_STAVES,
+        SLURS_EXPLICIT,
+        TIES_EXPLICIT,
+    };
+
+    struct Sid470Entry {
+        Disposition470 disposition = Disposition470::PRESERVE;
+        Sid470Gate gate = Sid470Gate::NONE;
+        Feature470Id owner = Feature470Id::PRESERVED;
+    };
+
+    struct ElementType470Entry {
+        Disposition470 disposition = Disposition470::REJECT;
+        Feature470Id feature = Feature470Id::UNSUPPORTED_ELEMENT_TYPE;
+        bool allowed_in_voice = false;
+        bool allowed_voice_spanner = false;
+    };
+
+    struct Property470Entry {
+        ElementType element_type = ElementType::INVALID;
+        Pid pid = Pid::END;
+        Disposition470 disposition = Disposition470::PRESERVE;
+        Feature470Id feature = Feature470Id::PRESERVED;
+    };
+
+    const Feature470 &feature_470(Feature470Id id) noexcept;
+    loia::Span<const Feature470> all_features_470() noexcept;
+
+    const Sid470Entry &sid_470(Sid sid) noexcept;
+    loia::Span<const Sid470Entry> all_sids_470() noexcept;
+    loia::Span<const Sid> omitted_warning_sids_470() noexcept;
+    bool is_legacy_style_470(Sid sid) noexcept;
+
+    const ElementType470Entry &element_type_470(ElementType type) noexcept;
+    loia::Span<const ElementType470Entry> all_element_types_470() noexcept;
+
+    const Property470Entry *property_470(ElementType type, Pid pid) noexcept;
+    loia::Span<const Property470Entry> all_property_rules_470() noexcept;
+
     struct Write470Features {
         bool lyrics = false, slurs = false, ties = false, dynamics = false, dashed_bars = false;
         bool grand_staff = false, vocal_staves = false, names = false, force_names = false, jianpu = false;
@@ -106,6 +240,12 @@ export extern "C++" {
         const Write470Plan *plan_470 = nullptr;
 
         inline bool is_470() const noexcept { return msc_version == 470; }
+
+        inline bool omits(Feature470Id id) const noexcept {
+            return is_470() && feature_470(id).disposition == Disposition470::OMIT_WITH_WARNING;
+        }
+
+        inline bool converts(Feature470Id id) const noexcept { return is_470() && feature_470(id).disposition == Disposition470::CONVERT; }
 
         EID first_emitted_spanner_link(loia::u32 link_group_id, ElementType type, EID eid);
 

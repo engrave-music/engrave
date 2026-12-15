@@ -5,6 +5,7 @@ import loia;
 import engrave.base;
 import engrave.score.dom;
 import engrave.score.editing;
+import engrave.io.mscx;
 import engrave.api.internal;
 
 namespace engrave {
@@ -130,10 +131,11 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
             return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, loia::format("the engine does not write {}", to_string(options.format))});
     }
     if (options.native_version != "5.00" && (!native || options.native_version != "4.70")) {
+        const auto &target_feat = engrave::score::write::feature_470(engrave::score::write::Feature470Id::UNSUPPORTED_TARGET);
         Error error{ErrorCode::UNSUPPORTED,
                     loia::format("native score version '{}' is not supported for {}", options.native_version, to_string(options.format))};
-        error.export_warnings.push_back({"B470_UNSUPPORTED_TARGET", "Cannot write the requested score version.",
-                                         ExportWarningObject{"request", "version:" + options.native_version}});
+        error.export_warnings.push_back({loia::String(target_feat.code), loia::String(target_feat.message),
+                                         ExportWarningObject{loia::String(target_feat.object_kind), "version:" + options.native_version}});
         return loia::Unexpected(loia::move(error));
     }
     const auto excerpt = excerpt_id_of(*st.master, options.score);

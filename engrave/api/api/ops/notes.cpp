@@ -3,6 +3,7 @@ module engrave.api.internal;
 import loia;
 import engrave.score.dom;
 import engrave.score.editing;
+import engrave.score.semantic;
 
 namespace engrave::api {
 namespace {
@@ -33,14 +34,7 @@ Result<EngravingItem *> edited_item(EditContext &context, const Target &target) 
 // tpc in the staff's concert key, then transposed into what the staff writes, as
 // Note::setTpcFromPitch spells a note that the score enters.
 loia::Pair<int, int> spell(const Note &note, int pitch, loia::Optional<int> tpc) {
-    const int tpc1 = tpc.value_or(note.tpc1default(pitch));
-    engrave::score::Interval interval = note.staff()->transpose(note.chord()->tick());
-    int tpc2 = tpc1;
-    if (!interval.is_zero()) {
-        interval.flip();
-        tpc2 = Transpose::transpose_tpc(tpc1, interval, true);
-    }
-    return {tpc1, tpc2};
+    return engrave::score::semantic::spell_note_tpcs(note, pitch, tpc);
 }
 
 // What the engine's pitch change does not do: it sets the pitch of one note and of its

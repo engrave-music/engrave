@@ -728,6 +728,7 @@ struct CheckpointAccess::Impl {
 
         master.source_revision_ = data.source_revision;
         master.saved_revision_ = data.saved_revision;
+        ++master.projection_epoch_;
         if (master.sigmap_) {
             *master.sigmap_ = loia::move(data.sigmap);
         }

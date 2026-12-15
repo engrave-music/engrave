@@ -5,6 +5,7 @@ module engrave.test_score;
 import loia;
 import engrave.score.types;
 import engrave.score.dom;
+import engrave.score.semantic;
 import engrave.test_json;
 
 using namespace engrave::score;
@@ -222,9 +223,10 @@ loia::JsonObject measure_element_json(const EngravingItem *item) {
 
 loia::JsonObject note_json(const Note *note) {
     loia::JsonObject out;
-    out.set("pitch", note->pitch());
-    out.set("tpc1", note->tpc1());
-    out.set("tpc2", note->tpc2());
+    const auto pv = engrave::score::semantic::pitch_view(*note);
+    out.set("pitch", pv.stored);
+    out.set("tpc1", pv.tpc_concert);
+    out.set("tpc2", pv.tpc_written);
     out.set("head", str(TConv::to_xml(note->head_group())));
     out.set("headType", str(TConv::to_xml(note->head_type())));
     if (note->fret() >= 0 || note->string() >= 0) {

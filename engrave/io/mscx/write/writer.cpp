@@ -296,13 +296,14 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     }
     ctx.set_cur_track(engrave::base::nidx);
 
-    if (!ctx.is_470()) {
+    if (!ctx.converts(Feature470Id::LEGACY_SPANNER_CONNECTORS)) {
         TWrite::write_score_spanners(score, xml, ctx);
     }
 
     // Test mode always embeds the parts: its reference files are single .mscx documents.
     // 4.70 embeds excerpts inline inside the master score for both MSCX and MSCZ.
-    if ((ctx.is_470() || ctx.inline_excerpts() || MScore::test_mode) && score->is_master() && !ctx.should_write_range()) {
+    if ((ctx.converts(Feature470Id::LEGACY_INLINE_EXCERPTS) || ctx.inline_excerpts() || MScore::test_mode) && score->is_master() &&
+        !ctx.should_write_range()) {
         for (const Excerpt *excerpt : static_cast<MasterScore *>(score)->excerpts()) {
             if (xml.has_error()) return;
             if (excerpt->excerpt_score() && excerpt->excerpt_score() != score) {
@@ -311,7 +312,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
         }
     }
 
-    if (!ctx.is_470()) {
+    if (!ctx.omits(Feature470Id::PAGE_LOCK)) {
         TWrite::write_page_locks(score, xml);
     }
     TWrite::write_system_locks(score, xml);

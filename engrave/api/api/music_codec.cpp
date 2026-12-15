@@ -5,113 +5,31 @@ import engrave.base;
 import engrave.score.dom;
 import engrave.score.types;
 import engrave.score.editing;
+import engrave.score.semantic;
 
 namespace engrave::api {
 
 namespace {
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
-
-int effective_ottava_offset(const engrave::score::Staff &staff, const engrave::score::Fraction &tick, int linked_ottava,
-                            bool use_staff_links) {
-    if (staff.is_drum_staff(tick)) return 0;
-    if (const int offset = staff.pitch_offset(tick); offset != 0) return offset;
-    if (linked_ottava != 0) return linked_ottava;
-    if (use_staff_links && staff.has_links()) {
-        for (const auto *link : staff.link_list()) {
-            if (!link || !link->is_staff()) continue;
-            if (const int offset = engrave::score::to_staff(link)->pitch_offset(tick); offset != 0) return offset;
-        }
-    }
-    return 0;
-}
 } // namespace
 
-int sounding_pitch(const engrave::score::Note &note) {
-    const auto &staff = *note.staff();
-    const auto tick = note.chord()->tick();
-    if (staff.is_drum_staff(tick)) return note.pitch();
-    // Ottavas change the octave without respelling the pitch class. Playback-only capos do not.
-    return note.pitch() + staff.pitch_offset(tick) + note.linked_ottava_pitch_offset();
-}
+int sounding_pitch(const engrave::score::Note &note) { return engrave::score::semantic::pitch_view(note).sounding; }
 
-SpelledPitch spelling(int pitch, int tpc) {
-    if (!engrave::score::tpc_is_valid(tpc)) {
-        tpc = engrave::score::pitch2tpc(pitch, engrave::score::Key::C, engrave::score::Prefer::NEAREST);
-    }
-    return {static_cast<StepName>(engrave::score::tpc2step(tpc)), static_cast<int>(engrave::score::tpc2alter(tpc)),
-            (pitch - engrave::score::tpc2pitch(tpc)) / engrave::score::pitch_delta_octave - 1};
-}
+SpelledPitch spelling(int pitch, int tpc) { return engrave::score::semantic::spell_pitch(pitch, tpc); }
 
-MarkScope annotation_scope(const engrave::score::EngravingItem &item) {
-    using engrave::score::ElementType;
-    using engrave::score::VoiceAssignment;
-    const auto type = item.type();
-    if (item.system_flag() || type == ElementType::TEMPO_TEXT || type == ElementType::SYSTEM_TEXT || type == ElementType::REHEARSAL_MARK)
-        return MarkScope::SYSTEM;
-    if (type == ElementType::DYNAMIC || type == ElementType::EXPRESSION) {
-        switch (static_cast<const engrave::score::TextBase &>(item).voice_assignment()) {
-            case VoiceAssignment::ALL_VOICE_IN_INSTRUMENT: return MarkScope::INSTRUMENT;
-            case VoiceAssignment::CURRENT_VOICE_ONLY: return MarkScope::VOICE;
-            case VoiceAssignment::ALL_VOICE_IN_STAFF: break;
-        }
-    }
-    return MarkScope::STAFF;
-}
+MarkScope annotation_scope(const engrave::score::EngravingItem &item) { return engrave::score::semantic::mark_scope(item); }
 
-TextMark::Kind text_kind(engrave::score::ElementType type) {
-    using engrave::score::ElementType;
-    if (type == ElementType::STAFF_TEXT) return TextMark::Kind::STAFF;
-    if (type == ElementType::SYSTEM_TEXT) return TextMark::Kind::SYSTEM;
-    if (type == ElementType::REHEARSAL_MARK) return TextMark::Kind::REHEARSAL;
-    return TextMark::Kind::EXPRESSION;
-}
+TextMark::Kind text_kind(engrave::score::ElementType type) { return engrave::score::semantic::mark_text_kind(type); }
 
 Result<void> validate_pitch(const Pitch &pitch, PitchDomain domain) {
-    if (domain != PitchDomain::Concert && domain != PitchDomain::Written) return invalid("unknown pitch domain");
-    if (!pitch.spelled) {
-        if (!engrave::score::pitch_is_valid(pitch.pitch)) return invalid(loia::format("{} is not a pitch", pitch.pitch));
-        if (pitch.tpc && !engrave::score::tpc_is_valid(*pitch.tpc))
-            return invalid(loia::format("{} is not a tonal pitch class", *pitch.tpc));
-        if (pitch.tpc && (pitch.pitch - engrave::score::tpc2pitch(*pitch.tpc)) % engrave::score::pitch_delta_octave != 0)
-            return invalid("the MIDI pitch and tonal pitch class disagree");
-        return {};
-    }
-    if (pitch.tpc) return invalid("spelled and tpc are mutually exclusive");
-    const auto &spelled = pitch.spelled;
-    const auto step = static_cast<int>(spelled->step);
-    if (step < 0 || step >= engrave::score::step_delta_octave || spelled->alter < -3 || spelled->alter > 3)
-        return invalid("a pitch needs a step from C through B and an alteration from -3 through 3");
-    return {};
+    return engrave::score::semantic::validate_pitch_input(pitch, domain);
 }
 
 Result<Pitch> entry_pitch(const Pitch &pitch, const engrave::score::Staff &staff, engrave::score::Fraction tick, PitchDomain domain,
                           int linked_ottava, bool use_staff_links) {
-    using engrave::score::Transpose;
-    if (auto valid = validate_pitch(pitch, domain); !valid) return loia::Unexpected(valid.error());
-    const bool apply_ottava = !staff.is_drum_staff(tick) && (domain == PitchDomain::Concert || !pitch.spelled);
-    const int ottava = apply_ottava ? effective_ottava_offset(staff, tick, linked_ottava, use_staff_links) : 0;
-    if (!pitch.spelled) {
-        const loia::i64 midi = static_cast<loia::i64>(pitch.pitch) - ottava;
-        if (midi < engrave::score::min_pitch || midi > engrave::score::max_pitch) return invalid("the concert pitch is outside MIDI range");
-        return Pitch{static_cast<int>(midi), pitch.tpc};
-    }
-    const auto &spelled = pitch.spelled;
-    const auto step = static_cast<int>(spelled->step);
-    const auto tpc = engrave::score::step2tpc(step, static_cast<engrave::score::AccidentalVal>(spelled->alter));
-    const auto interval = staff.transpose(tick);
-    const auto midi = (static_cast<loia::i64>(spelled->octave) + 1) * engrave::score::pitch_delta_octave + engrave::score::tpc2pitch(tpc) +
-                      (domain == PitchDomain::Written ? interval.chromatic : -ottava);
-    if (midi < engrave::score::min_pitch || midi > engrave::score::max_pitch) return invalid("the concert pitch is outside MIDI range");
-
-    int concert_tpc = tpc;
-    if (domain == PitchDomain::Written) {
-        concert_tpc = Transpose::transpose_tpc(tpc, interval, true);
-        auto inverse = interval;
-        inverse.flip();
-        if (Transpose::transpose_tpc(concert_tpc, inverse, true) != tpc)
-            return invalid("the written pitch cannot retain its spelling under this transposition");
-    }
-    return Pitch{static_cast<int>(midi), concert_tpc};
+    auto resolved = engrave::score::semantic::resolve_stored_pitch(staff, tick, pitch, domain, linked_ottava, use_staff_links);
+    if (!resolved) return loia::Unexpected(loia::move(resolved.error()));
+    return Pitch{resolved->stored, resolved->tpc_concert};
 }
 
 loia::StrView barline_token(loia::StrView input) {

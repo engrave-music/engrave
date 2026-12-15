@@ -97,6 +97,7 @@ cc_module_library(
         "mscx/write/staffwrite.cpp",
         "mscx/write/twrite.cpp",
         "mscx/write/write470plan.cpp",
+        "mscx/write/write470table.cpp",
         "mscx/write/writecontext.cpp",
         "mscx/write/writer.cpp",
         "mscx/xmlreader.cpp",

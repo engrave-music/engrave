@@ -603,6 +603,12 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
+        "mscx/write/write470table.cpp": [
+            "engrave.io.mscx",
+            "engrave.score.dom",
+            "engrave.score.types",
+            "loia",
+        ],
         "mscx/write/writecontext.cpp": [
             "engrave",
             "engrave.base",

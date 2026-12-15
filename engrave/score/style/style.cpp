@@ -381,7 +381,6 @@ void MStyle::save(XmlWriter &xml, bool optimize) {
 }
 
 namespace {
-static_assert(StyleDef::style_values.size() == style470_dispositions.size());
 static_assert(loia::is_constructible_v<write::Write470Validator, decltype(&validate_style_470)>);
 static_assert(loia::is_constructible_v<write::Write470Validator, decltype(validate_style_470) &>);
 static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>, decltype(&validate_style_470)>);
@@ -392,19 +391,18 @@ bool poll_write_budget() {
     return !budget || budget->poll();
 }
 
-bool is_active_five_only(Style470Disposition disposition, const MStyle &style, const write::Write470Features &features) noexcept {
-    switch (disposition) {
-        case Style470Disposition::LEGACY:
-        case Style470Disposition::DROP_ALWAYS: return false;
-        case Style470Disposition::CHECK_IF_JIANPU: return features.jianpu;
-        case Style470Disposition::CHECK_IF_NAMES: return features.names;
-        case Style470Disposition::CHECK_IF_DASHED_BARS: return features.dashed_bars;
-        case Style470Disposition::CHECK_IF_LYRICS: return features.lyrics;
-        case Style470Disposition::CHECK_IF_LYRICS_AND_GRAND_STAFF: return features.lyrics && features.grand_staff;
-        case Style470Disposition::CHECK_IF_LYRICS_AND_VOCAL_STAVES: return features.lyrics && features.vocal_staves;
-        case Style470Disposition::CHECK_IF_DYNAMICS_AND_VOCAL_STAVES: return features.dynamics && features.vocal_staves;
-        case Style470Disposition::CHECK_IF_SLURS_EXPLICIT: return features.slurs && style.has_explicit_value(Sid::MASK_SLURS);
-        case Style470Disposition::CHECK_IF_TIES_EXPLICIT: return features.ties && style.has_explicit_value(Sid::MASK_TIES);
+bool is_active_five_only(const write::Sid470Entry &entry, const MStyle &style, const write::Write470Features &features) noexcept {
+    switch (entry.gate) {
+        case write::Sid470Gate::NONE: return false;
+        case write::Sid470Gate::JIANPU: return features.jianpu;
+        case write::Sid470Gate::NAMES: return features.names;
+        case write::Sid470Gate::DASHED_BARS: return features.dashed_bars;
+        case write::Sid470Gate::LYRICS: return features.lyrics;
+        case write::Sid470Gate::LYRICS_AND_GRAND_STAFF: return features.lyrics && features.grand_staff;
+        case write::Sid470Gate::LYRICS_AND_VOCAL_STAVES: return features.lyrics && features.vocal_staves;
+        case write::Sid470Gate::DYNAMICS_AND_VOCAL_STAVES: return features.dynamics && features.vocal_staves;
+        case write::Sid470Gate::SLURS_EXPLICIT: return features.slurs && style.has_explicit_value(Sid::MASK_SLURS);
+        case write::Sid470Gate::TIES_EXPLICIT: return features.ties && style.has_explicit_value(Sid::MASK_TIES);
     }
     return false;
 }
@@ -465,7 +463,7 @@ void MStyle::save_470(XmlWriter &xml, [[maybe_unused]] const write::Write470Feat
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
         if (xml.has_error() || !poll_write_budget()) return;
         const Sid idx = st.sid;
-        if (idx == Sid::SPATIUM || !is_legacy_style_470(idx)) {
+        if (idx == Sid::SPATIUM || !write::is_legacy_style_470(idx)) {
             continue;
         }
         if (idx == Sid::DEFAULTS_VERSION) {
@@ -489,8 +487,8 @@ void MStyle::save_470(XmlWriter &xml, [[maybe_unused]] const write::Write470Feat
 
 namespace engrave::score {
 bool style_sid_is_470_compatible(const MStyle &style, Sid sid, const write::Write470Features &features) {
-    const Style470Disposition disposition = style470_disposition(sid);
-    if (!is_active_five_only(disposition, style, features)) {
+    const auto &entry = write::sid_470(sid);
+    if (!is_active_five_only(entry, style, features)) {
         return true;
     }
     return is_neutral_five_only(style, sid);
@@ -511,8 +509,8 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
     loia::String rejected;
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
         if (!poll_write_budget()) return loia::nullopt;
-        // The export plan reports these score-level styles as defined visual losses.
-        if (st.sid == Sid::MASK_SLURS || st.sid == Sid::MASK_TIES || st.sid == Sid::LYRICS_STACKING_ORDER) continue;
+        // Only REJECT styles refuse export; OMIT_WITH_WARNING styles are reported by the planner.
+        if (write::sid_470(st.sid).disposition != write::Disposition470::REJECT) continue;
         if (!style_sid_is_470_compatible(style, st.sid, features)) {
             if (!rejected.empty()) {
                 rejected += ", ";

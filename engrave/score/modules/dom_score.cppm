@@ -1065,15 +1065,21 @@ public:
 
     inline loia::u64 source_revision() const { return source_revision_; }
 
+    inline loia::u64 projection_epoch() const noexcept { return projection_epoch_; }
+
     inline loia::u64 saved_revision() const { return saved_revision_; }
 
     inline void mark_saved() { saved_revision_ = source_revision_; }
 
-    inline void advance_source_revision() noexcept { ++source_revision_; }
+    inline void advance_source_revision() noexcept {
+        ++source_revision_;
+        ++projection_epoch_;
+    }
 
     inline void restore_source_revisions(loia::u64 current, loia::u64 saved) noexcept {
         source_revision_ = current;
         saved_revision_ = saved;
+        ++projection_epoch_;
     }
 
     void set_automation_data(AutomationDataPtr data);
@@ -1200,6 +1206,7 @@ private:
     EIDRegister eid_register_;
     mutable loia::Optional<loia::Box<MutationSession>> mutation_session_;
     loia::u64 source_revision_ = 0;
+    loia::u64 projection_epoch_ = 0;
     loia::u64 saved_revision_ = 0;
     TimeSigMap *sigmap_ = nullptr;
     RepeatList *expanded_repeat_list_ = nullptr;

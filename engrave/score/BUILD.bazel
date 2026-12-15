@@ -744,6 +744,30 @@ cc_module_library(
 )
 
 # ---------------------------------------------------------------------------
+# Semantic projection modules
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engraving_semantic_iface",
+    copts = ENGINE_COPTS,
+    interface = "modules/semantic.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.score.semantic",
+    two_phase = True,
+    deps = MODULE_DEPS.get("engraving_semantic_iface", []),
+)
+
+cc_module_library(
+    name = "engraving_semantic_impl",
+    srcs = [
+        "semantic/projection.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engraving_semantic_impl", []),
+    src_imports = SRC_IMPORTS.get("engraving_semantic_impl", {}),
+)
+
+# ---------------------------------------------------------------------------
 # Playback modules
 # ---------------------------------------------------------------------------
 

@@ -3,6 +3,7 @@ module engrave.api.internal;
 import loia;
 import engrave.score.dom;
 import engrave.score.types;
+import engrave.score.semantic;
 
 namespace engrave::api {
 namespace {
@@ -76,7 +77,8 @@ Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const
     if (notes.size() == 1) return notes.front();
     loia::String list;
     for (auto *note : notes) {
-        const auto pitch = spelling(sounding_pitch(*note), note->tpc1());
+        const auto pv = engrave::score::semantic::pitch_view(*note);
+        const auto pitch = engrave::score::semantic::spell_pitch(pv.sounding, pv.tpc_concert);
         static constexpr loia::StrView accidentals[] = {"bbb", "bb", "b", "", "#", "##", "###"};
         loia::format_to(list, "{}{}{}{}", list.empty() ? "" : ", ", "CDEFGAB"[int(pitch.step)], accidentals[pitch.alter + 3], pitch.octave);
     }
@@ -118,58 +120,15 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
             loia::find(found.begin(), found.end(), candidate) == found.end())
             found.push_back(candidate);
     };
-    // Match the read traversal: segment annotations, then principal and grace
-    // attachments. Within a scope the stable order is the order in the DOM.
-    for (auto &part : measure.segments()) {
-        if (part.rtick() != offset) continue;
-        if (!part.is_chord_rest_type()) collect(part.element(engrave::score::staff2track(at.staff)));
-        for (auto *annotation : part.annotations()) {
-            if (!annotation || annotation->generated()) continue;
-            if (annotation->is_fret_diagram()) annotation = engrave::score::to_fret_diagram(annotation)->harmony();
-            if (!annotation || !matches(*annotation, *ref.type)) continue;
-            const auto scope = annotation_scope(*annotation);
-            // Specific system aliases remain addressable from any staff. A generic
-            // text selector on a lower staff addresses that staff's own markings.
-            if (scope == MarkScope::SYSTEM && at.staff > 0 && *ref.type == "text") continue;
-            if (scope != MarkScope::SYSTEM &&
-                (annotation->staff_idx() != static_cast<loia::usize>(at.staff) || (ref.voice_explicit && annotation->track() != track)))
-                continue;
-            if ((scope == MarkScope::SYSTEM || scope == MarkScope::INSTRUMENT) && annotation->link_group_id() &&
-                loia::any_of(found.begin(), found.end(), [&](const auto *other) {
-                    return other->type() == annotation->type() && other->link_group_id() == annotation->link_group_id();
-                }))
-                continue;
-            collect(annotation);
-        }
+    // Shared semantic projection guarantees selector order matches read_music mark order.
+    const bool include_system = !(at.staff > 0 && *ref.type == "text");
+    const auto marks =
+        engrave::score::semantic::marks_at(measure, offset, static_cast<engrave::score::staff_idx_t>(at.staff),
+                                           static_cast<engrave::score::voice_idx_t>(at.voice), ref.voice_explicit, include_system);
+    for (const auto &mark : marks) {
+        collect(const_cast<EngravingItem *>(mark.item));
     }
-    loia::stable_sort(found.begin(), found.end(), [](const auto *a, const auto *b) noexcept {
-        const auto left = annotation_scope(*a);
-        const auto right = annotation_scope(*b);
-        if (left != right) return left < right;
-        if (left == MarkScope::VOICE && a->voice() != b->voice()) return a->voice() < b->voice();
-        return text_kind(a->type()) < text_kind(b->type());
-    });
-    auto attachments = [&](engrave::score::ChordRest *event) {
-        for (auto *lyric : event->lyrics()) collect(lyric);
-        if (!event->is_chord()) return;
-        auto *source = engrave::score::to_chord(event);
-        for (auto *art : source->articulations()) collect(art);
-        collect(source->arpeggio());
-        collect(source->tremolo_single_chord());
-        if (auto *pair = source->tremolo_two_chord(); pair && pair->chord1() == source) collect(pair);
-    };
-    if (cr) {
-        collect(cr);
-        attachments(cr);
-    }
-    if (chord) {
-        for (auto *grace : chord->grace_notes_before()) attachments(grace);
-        for (auto *grace : chord->grace_notes_after()) attachments(grace);
-    }
-    if (*ref.type == "lyric" || *ref.type == "Lyrics")
-        loia::stable_sort(found.begin(), found.end(), [](const auto *a, const auto *b) noexcept {
-            return engrave::score::to_lyrics(a)->verse() < engrave::score::to_lyrics(b)->verse();
-        });
+    if (cr) collect(cr);
     const auto sum = measure.tick() + offset;
     const auto onset = to_reduced_engine_fraction({sum.numerator64(), sum.denominator64()});
     if (!onset) return rejected("the offset produces an unrepresentable score tick");

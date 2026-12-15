@@ -104,6 +104,15 @@ VIRTUAL_ALLOWLIST = frozenset(
     }
 )
 
+# Single-source 4.70 disposition table: B470_ diagnostic code literals live in write470table.cpp
+# (plus the public API constant declarations in export_warning.cppm, verified against the table in tests).
+B470_LITERAL_ALLOWLIST = frozenset(
+    {
+        "engrave/io/mscx/write/write470table.cpp",
+        "engrave/api/modules/export_warning.cppm",
+    }
+)
+
 # MNX import reads untrusted documents: lookups go through ValidatedMnxIndex/ImportBindings
 # checked finders (pointer/Optional results), never a throwing `.at()` or a `loia::panic`.
 MNX_CHECKED_LOOKUP_DIRS = ("engrave/io/mnx/internal/import/", "engrave/io/mnx/model/")
@@ -528,6 +537,19 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
             errors.append(
                 _at(rel, stripped, match, f"production code must not import test-only module '{match.group(1)}'")
             )
+
+        if rel not in B470_LITERAL_ALLOWLIST and "B470_" in text:
+            for match in _CPP_TOKEN_RE.finditer(text):
+                if match.lastgroup in ("string", "raw") and "B470_" in match.group(0):
+                    errors.append(
+                        _at(
+                            rel,
+                            text,
+                            match,
+                            "forbidden 'B470_' diagnostic literal outside write470table.cpp "
+                            "(route through engrave::score::write::feature_470)",
+                        )
+                    )
 
     for rel in sorted(VIRTUAL_ALLOWLIST - virtual_files):
         errors.append(

@@ -4,9 +4,13 @@
 
 import loia;
 import loia.test;
+import engrave;
 import engrave.base;
+import engrave.fs;
+import engrave.io.mscx;
 import engrave.score.types;
 import engrave.score.dom;
+import engrave.test_source;
 
 using namespace engrave::score;
 using loia::String;
@@ -131,4 +135,111 @@ TEST("StaticTables/NormalizedDynamics") {
     CHECK(sfpp.first.raw() == 0.575);
     CHECK(sfpp.second.raw() == 0.375);
     CHECK(!compound_dynamic_value(DynamicType::SFZ));
+}
+
+TEST("StaticTables/Write470DispositionTableExhaustivenessAndConsistency") {
+    using namespace engrave::score::write;
+
+    // 1. Every Feature470 row has matching id, and OMIT_WITH_WARNING/REJECT carry B470_ codes & messages.
+    const auto features = all_features_470();
+    REQUIRE(features.size() == static_cast<loia::usize>(Feature470Id::COUNT));
+    for (loia::usize i = 0; i < features.size(); ++i) {
+        const auto &f = features[i];
+        CHECK(static_cast<loia::usize>(f.id) == i);
+        if (f.disposition == Disposition470::OMIT_WITH_WARNING || f.disposition == Disposition470::REJECT) {
+            CHECK(f.code.starts_with("B470_"), "feature {} missing B470_ code", i);
+            CHECK(!f.message.empty(), "feature {} missing message", i);
+        } else {
+            CHECK(f.code.empty(), "preserved/converted feature {} should not carry warning code", i);
+        }
+    }
+
+    // 2. Every Sid is covered; non-PRESERVE entries point to a valid owning Feature470Id.
+    const auto sids = all_sids_470();
+    REQUIRE(sids.size() == static_cast<loia::usize>(Sid::STYLES));
+    loia::usize warn_sid_count = 0;
+    for (loia::usize i = 0; i < sids.size(); ++i) {
+        const auto &entry = sids[i];
+        if (entry.disposition == Disposition470::PRESERVE) {
+            CHECK(entry.owner == Feature470Id::PRESERVED);
+            CHECK(is_legacy_style_470(static_cast<Sid>(i)));
+        } else {
+            CHECK(entry.owner != Feature470Id::PRESERVED, "Sid {} drop/reject must name owning feature", i);
+            CHECK(!is_legacy_style_470(static_cast<Sid>(i)));
+            if (entry.disposition == Disposition470::OMIT_WITH_WARNING) {
+                ++warn_sid_count;
+                CHECK(feature_470(entry.owner).disposition == Disposition470::OMIT_WITH_WARNING);
+            }
+        }
+    }
+    CHECK(warn_sid_count == omitted_warning_sids_470().size());
+
+    // 3. Every ElementType is covered and matches its Feature470 disposition.
+    const auto elem_types = all_element_types_470();
+    REQUIRE(elem_types.size() == tot_element_types);
+    for (loia::usize i = 0; i < elem_types.size(); ++i) {
+        const auto &entry = elem_types[i];
+        CHECK(feature_470(entry.feature).disposition == entry.disposition, "ElementType {} mismatch", i);
+    }
+
+    // 4. Every (ElementType, Pid) rule resolves via property_470 and matches its feature disposition.
+    const auto props = all_property_rules_470();
+    CHECK(!props.empty());
+    for (const auto &rule : props) {
+        CHECK(rule.element_type != ElementType::INVALID);
+        CHECK(rule.pid != Pid::END);
+        const auto *found = property_470(rule.element_type, rule.pid);
+        REQUIRE(found != nullptr);
+        CHECK(found->feature == rule.feature);
+        CHECK(feature_470(rule.feature).disposition == rule.disposition);
+    }
+
+    // 5. Public export_warning_code::* B470 constants match write470table.cpp rows.
+    namespace codes = engrave::export_warning_code;
+    CHECK(feature_470(Feature470Id::MASK_SLURS_STYLE).code == codes::mask_style_dropped);
+    CHECK(feature_470(Feature470Id::MASK_TIES_STYLE).code == codes::mask_style_dropped);
+    CHECK(feature_470(Feature470Id::LYRICS_STACKING_ORDER_STYLE).code == codes::lyrics_stacking_style_dropped);
+    CHECK(feature_470(Feature470Id::SHARED_PART).code == codes::shared_part);
+    CHECK(feature_470(Feature470Id::STAVE_SHARING_LABEL).code == codes::stave_sharing_label);
+    CHECK(feature_470(Feature470Id::PAGE_LOCK).code == codes::page_lock);
+    CHECK(feature_470(Feature470Id::GROUP_BRACKET).code == codes::group_bracket);
+    CHECK(feature_470(Feature470Id::INSTRUMENT_GROUP_NAME).code == codes::instrument_group_name);
+    CHECK(feature_470(Feature470Id::INVALID_TIE).code == codes::invalid_tie);
+    CHECK(feature_470(Feature470Id::UNSUPPORTED_FEATURE).code == codes::unsupported_construct);
+    CHECK(feature_470(Feature470Id::UNSUPPORTED_TARGET).code == codes::unsupported_target);
+
+    // 6. Consistency with docs/write470.md Frozen Warning Codes table.
+    const auto doc_path = engrave::fs::join(engrave::test::source_root(), "docs/write470.md");
+    REQUIRE(engrave::fs::exists(doc_path));
+    const auto doc_bytes = engrave::fs::read_file_bytes(doc_path);
+    REQUIRE(doc_bytes);
+    const loia::StrView doc_text(reinterpret_cast<const char *>(doc_bytes->data()), doc_bytes->size());
+    loia::usize doc_rows = 0;
+    loia::usize pos = 0;
+    while (pos < doc_text.size()) {
+        const auto nl = doc_text.find('\n', pos);
+        const loia::StrView line = nl ? doc_text.substr(pos, *nl - pos) : doc_text.substr(pos);
+        pos = nl ? *nl + 1 : doc_text.size();
+        if (!line.starts_with("| `B470_")) continue;
+        const auto code_end = line.find('`', 3);
+        REQUIRE(code_end.has_value());
+        const loia::StrView code = line.substr(3, *code_end - 3);
+        const auto bar1 = line.find('|', *code_end);
+        REQUIRE(bar1.has_value());
+        const auto bar2 = line.find('|', *bar1 + 1);
+        REQUIRE(bar2.has_value());
+        loia::StrView msg = line.substr(*bar1 + 1, *bar2 - *bar1 - 1);
+        while (!msg.empty() && (msg.front() == ' ' || msg.front() == '\t')) msg.remove_prefix(1);
+        while (!msg.empty() && (msg.back() == ' ' || msg.back() == '\t' || msg.back() == '\r')) msg.remove_suffix(1);
+        const bool matched = loia::any_of(features.begin(), features.end(),
+                                          [&](const Feature470 &f) noexcept { return f.code == code && f.message == msg; });
+        CHECK(matched, "docs/write470.md row ({}, {}) missing from write470table.cpp", code, msg);
+        ++doc_rows;
+    }
+    CHECK(doc_rows == 11u);
+    for (const auto &f : features) {
+        if (f.code.empty()) continue;
+        CHECK(doc_text.contains(f.code), "table code {} missing from docs/write470.md", f.code);
+        CHECK(doc_text.contains(f.message), "table message '{}' missing from docs/write470.md", f.message);
+    }
 }

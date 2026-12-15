@@ -68,6 +68,7 @@ cc_module_library(
         "//engrave/score:engraving_dom_impl",
         "//engrave/score:engraving_editing_impl",
         "//engrave/score:engraving_playback_impl",
+        "//engrave/score:engraving_semantic_impl",
         "//engrave/score:engraving_types_impl",
     ],
 )

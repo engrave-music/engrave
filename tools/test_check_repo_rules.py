@@ -273,6 +273,36 @@ class AntiRegressionRulesTest(unittest.TestCase):
                 ],
             )
 
+    def test_b470_literals_confined_to_write470table_and_public_codes(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "engrave/io/mscx/write/write470table.cpp",
+                'const char *ok = "B470_PAGE_LOCK_DROPPED";\n',
+            )
+            write(
+                tree.root,
+                "engrave/api/modules/export_warning.cppm",
+                'export module engrave:export_warning;\nexport constexpr char k[] = "B470_PAGE_LOCK_DROPPED";\n',
+            )
+            write(
+                tree.root,
+                "engrave/io/mscx/write/write470plan.cpp",
+                '// B470_COMMENT_OK is ignored in comments\n'
+                'const char *bad = "B470_SHARED_PART_DROPPED";\n'
+                'const char *raw_bad = R"(B470_INVALID_TIE)";\n',
+            )
+            write(tree.root, "engrave/tests/export470_test.cpp", 'const char *t = "B470_INVALID_TIE";\n')
+            self.assertEqual(
+                tree.audit(),
+                [
+                    "engrave/io/mscx/write/write470plan.cpp:2: forbidden 'B470_' diagnostic literal outside "
+                    "write470table.cpp (route through engrave::score::write::feature_470)",
+                    "engrave/io/mscx/write/write470plan.cpp:3: forbidden 'B470_' diagnostic literal outside "
+                    "write470table.cpp (route through engrave::score::write::feature_470)",
+                ],
+            )
+
 
 class PublicModuleTest(unittest.TestCase):
     def audit(self, name: str, text: str) -> list[str]:
