@@ -355,6 +355,34 @@ TEST("PhraseCodec/WindowTextStopsOnABarUnderItsBudget") {
     CHECK(whole.text.contains("s1v1 " + print_phrase(parsed("C4 D4 E4 F4"))));
 }
 
+TEST("PhraseCodec/SecondaryVoiceGapAfterTriplet") {
+    auto source = open_fixture(piano_score_xml(R"(<Measure>
+<voice><Rest><durationType>measure</durationType></Rest></voice><voice>
+<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>eighth</baseNote></Tuplet>
+<Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord><endTuplet/>
+<location><fractions>1/4</fractions></location>
+<Chord><durationType>quarter</durationType><Note><pitch>67</pitch><tpc>15</tpc></Note></Chord></voice></Measure>)"));
+    REQUIRE(source);
+    const auto lanes = to_phrase(read_all(**source, 1));
+    const auto lane = find_if_in(lanes, [](const auto &item) { return item.start.voice == 1; });
+    REQUIRE(lane != lanes.end());
+    const auto text = print_phrase(lane->items);
+    CHECK(text.contains(") @1/2 "), "{}", text);
+    auto clone = empty_bars(1);
+    PhraseLane copy{{clone->measure_ids()->front(), {}, 0, 1}, PitchDomain::Written, parsed(text)};
+    write(*clone, {.lanes = loia::Vec<PhraseLane>::of(loia::move(copy))});
+    const auto window = read_all(*clone, 1);
+    const auto &voices = window.measures.front().voices;
+    const auto voice = find_if_in(voices, [](const auto &item) { return item.voice == 1; });
+    REQUIRE(voice != voices.end());
+    const auto quarter =
+        find_if_in(voice->events, [](const auto &e) { return loia::get_if<ChordMusic>(&e.body) && e.elapsed_duration == Fraction{1, 4}; });
+    REQUIRE(quarter != voice->events.end());
+    expect_fraction(quarter->offset, 1, 2);
+}
+
 TEST("PhraseCodec/WritingAWindowIntoAnEmptyCloneReadsBackEqual") {
     auto source = empty_bars(4);
     const auto bars = *source->measure_ids();

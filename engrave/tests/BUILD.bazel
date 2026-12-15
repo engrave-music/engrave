@@ -192,7 +192,7 @@ cc_module_binary(
 cc_module_binary(
     name = "archive_test",
     testonly = True,
-    srcs = ["archive_test.cpp"],
+    srcs = ["archive_probe.cpp"],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("archive_test", []),
     src_imports = SRC_IMPORTS.get("archive_test", {}),
@@ -250,6 +250,7 @@ cc_module_binary(
     testonly = True,
     srcs = [
         "api_test.cpp",
+        "archive_test.cpp",
         "audio_mix_test.cpp",
         "layout_differential_test.cpp",
         "layout_drift_test.cpp",

@@ -9,15 +9,35 @@ namespace engrave {
 Result<DocumentMix> DocumentState::mix_for(const ScoreSel &selection, loia::Span<const ScoreMix> edits) const {
     auto selected = select_score(*master, selection);
     if (!selected) return loia::Unexpected(selected.error());
-    auto index = excerpt_id_of(*master, selection);
-    if (!index) return loia::Unexpected(index.error());
     auto tracks = runtime::score_audio_track_info(*selected);
-    const auto *excerpt = *index < 0 ? nullptr : master->excerpts()[*index];
-    const auto name = excerpt && excerpt->has_file_name() ? excerpt->file_name() : loia::String{};
-    const auto defaults = runtime::score_audio_default_mix(audio_defaults, tracks.as_span(), *index, name);
     const DocumentMix *saved = nullptr;
-    for (const auto &entry : edits)
+    const DocumentMix *project = nullptr;
+    for (const auto &entry : edits) {
         if (entry.score.excerpt == selection.excerpt) saved = &entry.mix;
+        if (!entry.score.excerpt) project = &entry.mix;
+    }
+    const runtime::ExcerptMixOverrides empty;
+    const runtime::ExcerptMixOverrides *overrides = nullptr;
+    const runtime::ScoreAudioSettings &imported = audio_defaults;
+    loia::Optional<runtime::ScoreAudioSettings> effective;
+    if (selection.excerpt) {
+        overrides = &empty;
+        for (const auto &[id, settings] : audio_defaults.excerpts)
+            if (id == *selection.excerpt) overrides = &settings;
+        if (project && !saved) {
+            effective.emplace(imported);
+            effective->master = project->master;
+            effective->reverb = project->reverb;
+            effective->reverb_send = project->reverb_send;
+            for (const auto &track : project->tracks) {
+                const auto part = resolve(*master, track.track.part);
+                if (!part || !part->object->is_part()) continue;
+                const auto id = score::to_part(part->object)->id().to_string();
+                effective->tracks[{id, track.track.instrument_id}] = {track.gain_db, track.pan, track.mute, track.solo};
+            }
+        }
+    }
+    const auto defaults = runtime::score_audio_default_mix(effective ? *effective : imported, tracks.as_span(), overrides);
     DocumentMix result{.master = saved ? saved->master : defaults.master,
                        .reverb = saved ? saved->reverb : defaults.reverb,
                        .reverb_send = saved ? saved->reverb_send : defaults.reverb_send};

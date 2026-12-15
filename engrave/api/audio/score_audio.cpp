@@ -24,19 +24,20 @@ using engrave::score::Score;
 constexpr loia::usize max_audio_settings_bytes = 1024 * 1024;
 constexpr loia::usize max_audio_settings_tracks = 4096;
 
-void apply_settings_output(engrave::AudioMix &output, loia::JsonRef settings) {
-    if (const auto volume = settings["volumeDb"].try_f64(); volume && *volume >= -120.0 && *volume <= 24.0) {
-        output.volume_db = *volume;
-    }
-    if (const auto balance = settings["balance"].try_f64(); balance && *balance >= -1.0 && *balance <= 1.0) {
-        output.balance = *balance;
-    }
+MixPatch read_levels(loia::JsonRef levels, loia::JsonRef switches) {
+    MixPatch patch;
+    if (const auto volume = levels["volumeDb"].try_f64(); volume && *volume >= -120.0 && *volume <= 24.0) patch.gain_db = *volume;
+    if (const auto balance = levels["balance"].try_f64(); balance && *balance >= -1.0 && *balance <= 1.0) patch.pan = *balance;
+    patch.solo = switches["solo"].try_bool();
+    patch.mute = switches["mute"].try_bool();
+    return patch;
 }
 
-template <class Output>
-void apply_solo_mute(Output &output, loia::JsonRef state) {
-    if (const auto solo = state["solo"].try_bool(); solo.has_value()) output.solo = *solo;
-    if (const auto mute = state["mute"].try_bool(); mute.has_value()) output.mute = *mute;
+void apply_levels(AudioMix &output, const MixPatch &patch) {
+    output.volume_db = patch.gain_db.value_or(output.volume_db);
+    output.balance = patch.pan.value_or(output.balance);
+    output.solo = patch.solo.value_or(output.solo);
+    output.mute = patch.mute.value_or(output.mute);
 }
 
 template <class Fn>
@@ -103,31 +104,20 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
     return result;
 }
 
-namespace {
-
-const engrave::base::ZipReader::FileInfo *find_zip_entry(loia::Span<const engrave::base::ZipReader::FileInfo> entries, loia::StrView name) {
-    for (const auto &entry : entries) {
-        if (loia::StrView(entry.file_path) == name) {
-            return &entry;
-        }
-    }
-    return nullptr;
-}
-
-loia::Optional<loia::Json> read_audio_settings(engrave::base::ZipReader &zip, loia::Span<const engrave::base::ZipReader::FileInfo> entries,
-                                               loia::StrView file_path) {
-    const auto *entry = find_zip_entry(entries, file_path);
-    if (!entry || entry->size > max_audio_settings_bytes) return loia::nullopt;
-
-    const loia::Vec<loia::u8> bytes = zip.file_data(file_path);
-    if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return loia::nullopt;
+loia::Optional<ExcerptMixOverrides> read_mix_overrides(loia::Span<const loia::u8> bytes) {
+    if (bytes.empty() || bytes.size() > max_audio_settings_bytes) return loia::nullopt;
     const loia::StrView text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
     auto settings = loia::parse_json(text, {.max_depth = 64});
     if (!settings || !settings->is_object()) return loia::nullopt;
-    return loia::move(*settings);
+    ExcerptMixOverrides result;
+    result.master = read_levels((*settings)["master"], (*settings)["master"]);
+    result.reverb = (*settings)["reverb"].try_bool();
+    if (auto send = (*settings)["reverbSend"].try_f64(); send && *send >= 0 && *send <= 1) result.reverb_send = *send;
+    for_each_track(*settings, [&](auto key, loia::JsonRef track) {
+        result.tracks.emplace(loia::move(key), read_levels(track["out"], track["soloMuteState"]));
+    });
+    return result;
 }
-
-} // namespace
 
 ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
     ScoreAudioMixDefaults result;
@@ -141,86 +131,41 @@ ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
     const auto file_infos = zip.file_info_list();
     if (file_infos.empty() || file_infos.size() > 4096) return result;
 
-    const auto read = [&](loia::StrView path, ScoreAudioSettings &dest, bool excerpt) {
-        if (excerpt) {
-            dest.master = result.master;
-            dest.reverb = result.reverb;
-            dest.reverb_send = result.reverb_send;
-        }
-        const auto settings = read_audio_settings(zip, file_infos, path);
-        if (!settings) return;
-        apply_settings_output(dest.master, (*settings)["master"]);
-        apply_solo_mute(dest.master, (*settings)["master"]);
-        dest.reverb = (*settings)["reverb"].try_bool().value_or(dest.reverb);
-        if (auto send = (*settings)["reverbSend"].try_f64(); send && *send >= 0 && *send <= 1) dest.reverb_send = *send;
-        for_each_track(*settings, [&](auto key, loia::JsonRef track) {
-            engrave::AudioMix output;
-            if (excerpt) {
-                if (const auto parent = result.tracks.find(key); parent != result.tracks.end()) {
-                    output.volume_db = parent->second.volume_db;
-                    output.balance = parent->second.balance;
-                }
-            }
-            apply_settings_output(output, track["out"]);
-            apply_solo_mute(output, track["soloMuteState"]);
-            dest.tracks.emplace(loia::move(key), output);
-        });
-    };
-    read("audiosettings.json", result, false);
-
-    loia::Vec<loia::String> excerpt_names;
     for (const auto &entry : file_infos) {
-        const loia::String &path = entry.file_path;
-        if (path.starts_with("Excerpts/") && (path.ends_with(".mscx") || path.ends_with(".MSCX"))) {
-            const auto slash = path.find('/', 9);
-            if (slash) {
-                loia::String name = path.substr(9, *slash - 9);
-                if (!name.empty() && loia::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
-                    excerpt_names.push_back(loia::move(name));
-                }
-            }
-        }
-    }
-    for (const auto &entry : file_infos) {
-        const loia::String &path = entry.file_path;
-        if (path.starts_with("Excerpts/") && path.ends_with("/audiosettings.json")) {
-            loia::String name = path.substr(9, path.size() - 9 - 18);
-            if (!name.empty() && loia::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
-                excerpt_names.push_back(loia::move(name));
-            }
-        }
-    }
-
-    for (const auto &name : excerpt_names) {
-        ScoreAudioSettings excerpt;
-        read("Excerpts/" + name + "/audiosettings.json", excerpt, true);
-        result.excerpts.emplace_back(name, loia::move(excerpt));
+        if (entry.file_path != "audiosettings.json" || entry.size > max_audio_settings_bytes) continue;
+        auto bytes = zip.file_data(entry.file_path);
+        if (zip.has_error()) break;
+        auto settings = read_mix_overrides(bytes.as_span());
+        if (!settings) break;
+        apply_levels(result.master, settings->master);
+        result.reverb = settings->reverb.value_or(result.reverb);
+        result.reverb_send = settings->reverb_send.value_or(result.reverb_send);
+        for (const auto &[key, patch] : settings->tracks) apply_levels(result.tracks[key], patch);
+        break;
     }
     return result;
 }
 
-ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Span<const ScoreAudioTrackInfo> tracks,
-                                             int excerpt_id, loia::StrView excerpt_name) {
-    const ScoreAudioSettings *settings = &defaults;
-    if (excerpt_id >= 0) {
-        const auto found = loia::find_if(defaults.excerpts.begin(), defaults.excerpts.end(),
-                                         [&](const auto &entry) { return entry.first == excerpt_name; });
-        if (found != defaults.excerpts.end())
-            settings = &found->second;
-        else if (excerpt_name.empty() && static_cast<loia::usize>(excerpt_id) < defaults.excerpts.size())
-            settings = &defaults.excerpts[excerpt_id].second;
+ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioSettings &defaults, loia::Span<const ScoreAudioTrackInfo> tracks,
+                                             const ExcerptMixOverrides *excerpt) {
+    ScoreAudioDefaultMix mix{defaults.reverb, defaults.reverb_send, defaults.master};
+    if (excerpt) {
+        apply_levels(mix.master, excerpt->master);
+        mix.reverb = excerpt->reverb.value_or(mix.reverb);
+        mix.reverb_send = excerpt->reverb_send.value_or(mix.reverb_send);
     }
-    ScoreAudioDefaultMix mix{settings->reverb, settings->reverb_send, settings->master};
     mix.tracks.reserve(tracks.size());
     for (const auto &track : tracks) {
         const TrackIdentityKey key{track.part_id, track.instrument_id};
-        engrave::AudioMix output{.mute = track.chord_symbols};
+        AudioMix output{.mute = track.chord_symbols};
         if (const auto parent = defaults.tracks.find(key); parent != defaults.tracks.end()) {
-            output.volume_db = parent->second.volume_db;
-            output.balance = parent->second.balance;
+            output = parent->second;
         }
-        if (excerpt_id < 0 || settings != &defaults) {
-            if (const auto found = settings->tracks.find(key); found != settings->tracks.end()) output = found->second;
+        if (excerpt) {
+            // Linked parts inherit levels but own their track switches.
+            output.mute = track.chord_symbols;
+            output.solo = false;
+            if (const auto found = excerpt->tracks.find(key); found != excerpt->tracks.end()) apply_levels(output, found->second);
         }
         mix.tracks.push_back(output);
     }

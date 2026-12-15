@@ -548,6 +548,17 @@ void MeasureBase::move_break(MeasureBase &to, LayoutBreakType type) {
         from->change_break(false, type);
         return;
     }
+    loia::Vec<loia::Pair<MeasureBase *, MeasureBase *>> linked_moves;
+    if (type == LayoutBreakType::SECTION && score()->is_master()) {
+        for (auto *linked : moving->link_list()) {
+            if (linked == moving || !linked->is_layout_break() || linked->score()->is_master()) continue;
+            auto *copy = to_layout_break(linked);
+            if (!copy->is_section_break() || !copy->is_property_linked_to_master(Pid::LAYOUT_BREAK)) continue;
+            auto *source = from->get_in_score(copy->score());
+            auto *target = dest->get_in_score(copy->score());
+            if (source && target && source->section_break_element() == copy) linked_moves.emplace_back(source, target);
+        }
+    }
     for (auto *item : conflicts) score()->remove_element_linked(item, false);
 
     note_change(from);
@@ -556,6 +567,7 @@ void MeasureBase::move_break(MeasureBase &to, LayoutBreakType type) {
     from->remove(moving);
     moving->set_ownership_parent(dest);
     dest->add(moving);
+    for (const auto &[source, target] : linked_moves) source->move_break(*target, type);
 }
 
 void MeasureBase::cleanup_layout_breaks(bool undo) {

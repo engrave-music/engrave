@@ -122,6 +122,12 @@ struct EditPageLocks {
 };
 
 struct EditSystemLocks {
+    struct PageLockChange {
+        RangeLock original;
+        loia::Optional<RangeLock> replacement;
+    };
+
+    static loia::Vec<PageLockChange> page_lock_changes(const RangeLock &lock);
     static void add_system_lock(const RangeLock &lock);
     static void remove_system_lock(const RangeLock &lock);
 

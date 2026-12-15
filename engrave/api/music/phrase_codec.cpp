@@ -481,10 +481,17 @@ struct LaneWriter {
         }
     }
 
-    void add(const MusicEvent &source) {
+    void add(const MusicEvent &source, Fraction cursor) {
         loia::usize shared = 0;
         while (shared < open.size() && shared < source.tuplet_path.size() && open[shared].id == source.tuplet_path[shared]) ++shared;
         close_to(shared);
+        if (shared == 0 && source.offset != cursor) items.emplace_back(OffsetSeek{source.offset});
+        const auto *rest = loia::get_if<RestMusic>(&source.body);
+        if (rest && rest->measure_repeat_count) {
+            close_to(0);
+            items.emplace_back(MeasureRepeat{*rest->measure_repeat_count});
+            return;
+        }
         Fraction expected = source.written_duration;
         for (loia::usize depth = 0; depth < source.tuplet_path.size(); ++depth) {
             const auto *row = tuplet(source.tuplet_path[depth]);
@@ -588,16 +595,9 @@ loia::Vec<PhraseLane> to_phrase(const MusicWindow &window) {
                 if (!writer) {
                     writer.emplace(LaneWriter{window, {}, {}});
                     start = {bar.measure.id, event.offset, track.staff, track.voice, bar.measure.index};
-                } else if (event.offset != cursor && writer->open.empty()) {
-                    writer->items.emplace_back(OffsetSeek{event.offset});
+                    cursor = event.offset;
                 }
-                const auto *rest = loia::get_if<RestMusic>(&event.body);
-                if (rest && rest->measure_repeat_count) {
-                    writer->close_to(0);
-                    writer->items.emplace_back(MeasureRepeat{*rest->measure_repeat_count});
-                } else {
-                    writer->add(event);
-                }
+                writer->add(event, cursor);
                 cursor = add(event.offset, event.elapsed_duration);
             }
             writer->close_to(0);

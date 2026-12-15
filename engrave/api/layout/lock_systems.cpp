@@ -146,6 +146,11 @@ loia::Vec<LockConflict> collect_lock_conflicts(const Score &score, loia::Span<co
                                      loia::String("locking this system splits a multi-measure rest")});
             }
         }
+        for (const auto &change : EditSystemLocks::page_lock_changes(RangeLock(start_m, end_m))) {
+            conflicts.push_back({LockConflictKind::EXISTING_LOCK_OVERLAP, position_of(change.original.start_mb(), indices),
+                                 loia::String(change.replacement ? "locking this system changes an existing page lock" :
+                                                                   "locking this system removes an existing page lock")});
+        }
         for (const auto &existing : existing_locks) {
             if (!existing.start_mb() || !existing.end_mb()) continue;
             if (existing.start_mb()->is_before_or_equal(end_m) && existing.end_mb()->is_after_or_equal(start_m)) {

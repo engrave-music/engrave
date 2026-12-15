@@ -120,3 +120,76 @@ TEST("Archive/LinkedPartMixSurvivesSave") {
     CHECK(mix->reverb_send == 0.6);
     CHECK((*reopened)->audio_mix()->master.volume_db == 0);
 }
+
+TEST("AudioMix/ImportedExcerptDefaultsSurviveCheckpointFolderRename") {
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    const auto add = [&](loia::StrView name, loia::StrView text) { writer.add_file(name, text.as_bytes()); };
+    add_linked_score(writer, "Violin", "Violin", "violin");
+    add("Excerpts/Violin/audiosettings.json", R"({"master":{"volumeDb":-7},"reverb":false,
+"tracks":[{"partId":"1","instrumentId":"violin","out":{"balance":0.5},"soloMuteState":{"solo":true}}]})");
+    writer.close();
+    buffer.close();
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    const auto outline = (*doc)->outline();
+    REQUIRE((outline && outline->excerpts.size() == 1u));
+    const ScoreSel part{outline->excerpts.front().id};
+    auto before = (*doc)->audio_mix(part);
+    REQUIRE((before && !before->tracks.empty()));
+    CHECK(before->master.volume_db == -7);
+    CHECK(!before->reverb);
+    CHECK(before->tracks.front().pan == 0.5);
+    CHECK(before->tracks.front().solo);
+    REQUIRE((*doc)->checkpoint("import"));
+    REQUIRE(!refused((*doc)->set_audio_mix({.score = part, .reverb = true})));
+    REQUIRE((*doc)->restore_checkpoint("import"));
+    auto *excerpt = read_test::master_of(**doc).excerpts().front();
+    CHECK(excerpt->file_name() == "0_Violin");
+    auto restored = (*doc)->audio_mix(part);
+    REQUIRE(restored);
+    CHECK(*restored == *before);
+
+    // Only fields present in the imported settings override later project edits.
+    auto project = (*doc)->audio_mix();
+    REQUIRE((project && !project->tracks.empty()));
+    SetAudioMix patch{.master = MixPatch{.gain_db = -2, .mute = true}};
+    patch.tracks.push_back({.track = project->tracks.front().track, .gain_db = -6, .pan = -0.5});
+    REQUIRE(!refused((*doc)->set_audio_mix(patch)));
+    auto live = (*doc)->audio_mix(part);
+    REQUIRE(live);
+    CHECK(live->master.volume_db == -7);
+    CHECK(live->master.mute);
+    CHECK(live->tracks.front().gain_db == -6);
+    CHECK(live->tracks.front().pan == 0.5);
+    auto reopened = reload(**doc);
+    REQUIRE(reopened);
+    CHECK(*(*reopened)->audio_mix(part) == *live);
+}
+
+TEST("AudioMix/UntouchedExcerptInheritsCurrentMasterUntilEdited") {
+    auto doc = open_fixture(piano_score_xml(R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)"));
+    REQUIRE(doc);
+    const auto part = (*doc)->outline()->parts.front().id;
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}))));
+    const ScoreSel excerpt{(*doc)->outline()->excerpts.front().id};
+    REQUIRE(!refused((*doc)->set_audio_mix({.master = MixPatch{.mute = true}, .reverb_send = 0.75})));
+    auto live = (*doc)->audio_mix(excerpt);
+    REQUIRE(live);
+    CHECK(live->master.mute);
+    CHECK(live->reverb_send == 0.75);
+    auto reopened = reload(**doc);
+    REQUIRE(reopened);
+    CHECK(*(*reopened)->audio_mix(excerpt) == *live);
+    REQUIRE(!refused((*doc)->set_audio_mix({.score = excerpt, .master = MixPatch{.gain_db = -4}})));
+    REQUIRE(!refused((*doc)->set_audio_mix({.master = MixPatch{.mute = false}})));
+    auto independent = (*doc)->audio_mix(excerpt);
+    REQUIRE(independent);
+    CHECK(independent->master.mute);
+    CHECK(independent->master.volume_db == -4);
+    auto saved = reload(**doc);
+    REQUIRE(saved);
+    CHECK(*(*saved)->audio_mix(excerpt) == *independent);
+}

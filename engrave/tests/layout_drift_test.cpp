@@ -287,6 +287,27 @@ TEST("LayoutDrift/LockSystemsConflictPreviewAndSectionBreakPreservation") {
     REQUIRE(orig_section != nullptr);
     const auto orig_eid = orig_section->eid();
     REQUIRE(orig_section->link_list().size() >= 2u);
+    auto *excerpt = master.excerpts().front()->excerpt_score();
+    auto *copy = excerpt->first_measure()->section_break_element();
+    REQUIRE(copy);
+    const auto copy_eid = copy->eid();
+    copy->set_pause(2.25);
+    const auto check_sections = [&](Document &document) {
+        auto &score = read_test::master_of(document);
+        REQUIRE(score.excerpts().size() == 1u);
+        auto *part = score.excerpts().front()->excerpt_score();
+        for (auto *s : loia::Array{static_cast<Score *>(&score), part}) {
+            CHECK(!s->first_measure()->section_break());
+            auto *section = harness::measure_at(s, 3)->section_break_element();
+            REQUIRE(section);
+            CHECK(section->eid() == (s == part ? copy_eid : orig_eid));
+            CHECK_NEAR(section->pause(), s == part ? 2.25 : 4.5, 1e-9);
+            CHECK(section->start_with_long_names());
+            CHECK(section->start_with_measure_one());
+            CHECK(section->first_system_indentation());
+            CHECK(section->link_list().size() == 2u);
+        }
+    };
     CHECK(total_layouts(**doc) == 0u);
 
     // Preview explicit lock covering bars 0..3 -> must detect SECTION_BREAK_MOVED, PAGE_BREAK_MOVED, LINE_BREAK_REMOVED, NO_BREAK_REMOVED with 0 layouts.
@@ -329,15 +350,9 @@ TEST("LayoutDrift/LockSystemsConflictPreviewAndSectionBreakPreservation") {
     CHECK(total_layouts(**doc) == 0u);
 
     // Verify section break moved to m3, preserving ALL properties, persisted EID, excerpt links, AND coexisting with PAGE break!
-    CHECK(!m0->section_break());
-    auto *moved_section = m3->section_break_element();
-    REQUIRE(moved_section != nullptr);
-    CHECK(moved_section->eid() == orig_eid);
-    CHECK_NEAR(moved_section->pause(), 4.5, 1e-9);
-    CHECK(moved_section->start_with_long_names());
-    CHECK(moved_section->start_with_measure_one());
-    CHECK(moved_section->first_system_indentation());
-    CHECK(moved_section->link_list().size() >= 2u);
+    check_sections(**doc);
+    CHECK(m3->section_break_element() == orig_section);
+    CHECK(harness::measure_at(excerpt, 3)->section_break_element() == copy);
     CHECK(m3->page_break());
     CHECK(!m2->line_break());
     CHECK(!m3->no_break());
@@ -358,13 +373,19 @@ TEST("LayoutDrift/LockSystemsConflictPreviewAndSectionBreakPreservation") {
     REQUIRE(!refused(unlocked));
     CHECK(total_layouts(**doc) == 0u);
     CHECK(master.system_locks()->all_locks().empty());
-    REQUIRE(m3->section_break_element() != nullptr);
-    CHECK(m3->section_break_element()->eid() == orig_eid);
-    CHECK_NEAR(m3->section_break_element()->pause(), 4.5, 1e-9);
-    CHECK(m3->section_break_element()->start_with_long_names());
-    CHECK(m3->section_break_element()->start_with_measure_one());
-    CHECK(m3->section_break_element()->first_system_indentation());
-    CHECK(m3->section_break_element()->link_list().size() >= 2u);
+    check_sections(**doc);
+    auto reopened = reload(**doc);
+    REQUIRE(reopened);
+    check_sections(**reopened);
+    auto &saved = read_test::master_of(**reopened);
+    auto *saved_part = saved.excerpts().front()->excerpt_score();
+    auto *independent = harness::measure_at(saved_part, 3)->section_break_element();
+    independent->set_appearance_linked_to_master(false);
+    lock_op.groups.front().last = MeasureIndex{5};
+    REQUIRE(!refused((*reopened)->edit(make_batch(lock_op))));
+    CHECK(saved.last_measure()->section_break());
+    CHECK(harness::measure_at(saved_part, 3)->section_break_element() == independent);
+    CHECK(!saved_part->last_measure()->section_break());
 
     // Mode::CURRENT_LAYOUT is an explicit geometry op that locks the laid-out systems.
     LockSystems current_op;
@@ -374,6 +395,66 @@ TEST("LayoutDrift/LockSystemsConflictPreviewAndSectionBreakPreservation") {
     REQUIRE(!refused(locked_current));
     CHECK(total_layouts(**doc) > 0u);
     CHECK(!master.system_locks()->all_locks().empty());
+}
+
+TEST("LayoutDrift/ExplicitSystemLockWithMultiMeasureRestsUsesSourceRanges") {
+    auto doc = open_fixture(piano_score_xml(R"(
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)"));
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetStyle{{}, "createMultiMeasureRests", true}))));
+    auto &score = read_test::master_of(**doc);
+    REQUIRE(score.style().style_b(score::Sid::CREATE_MULTI_MEASURE_RESTS));
+    const score::RangeLock page(score.first_measure(), score.last_measure());
+    score.add_page_lock(page);
+    LockSystems op{.mode = LockSystems::Mode::EXPLICIT};
+    op.groups.push_back({MeasureIndex{0}, MeasureIndex{1}});
+    auto preview = (*doc)->preview_lock_systems(op);
+    REQUIRE((preview && preview->empty()));
+    REQUIRE(!refused((*doc)->edit(make_batch(op))));
+    CHECK(score.system_locks()->all_locks() == loia::Vec<score::RangeLock>::of(page));
+    CHECK(score.page_locks()->all_locks() == loia::Vec<score::RangeLock>::of(page));
+    CHECK(total_layouts(**doc) == 0u);
+}
+
+TEST("LayoutDrift/PageLockChangesRequireAcceptance") {
+    auto doc = open_fixture(piano_score_xml(R"(
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)"));
+    REQUIRE(doc);
+    auto &score = read_test::master_of(**doc);
+    auto bars = harness::measures_of(&score);
+    REQUIRE(bars.size() == 4u);
+    score.add_page_lock({bars[0], bars[1]});
+    score.add_page_lock({bars[2], bars[3]});
+    const auto before = score.page_locks()->all_locks();
+    const auto revision = (*doc)->revision();
+    LockSystems op{.mode = LockSystems::Mode::EXPLICIT};
+    op.groups.push_back({MeasureIndex{1}, MeasureIndex{2}});
+    auto preview = (*doc)->preview_lock_systems(op);
+    REQUIRE(preview);
+    CHECK(count_if_in(*preview, [](const auto &c) { return c.kind == LockConflictKind::EXISTING_LOCK_OVERLAP; }) == 2u);
+    auto rejected = (*doc)->edit(make_batch(op));
+    REQUIRE((rejected && rejected->rejection));
+    CHECK(rejected->rejection->error.reason == Reason::LOCK_CONFLICT);
+    CHECK((*doc)->revision() == revision);
+    CHECK(score.page_locks()->all_locks() == before);
+    CHECK(score.system_locks()->all_locks().empty());
+    op.accept_conflicts = true;
+    REQUIRE(!refused((*doc)->edit(make_batch(op))));
+    const auto after = score.page_locks()->all_locks();
+    REQUIRE(after.size() == 2u);
+    CHECK(after[0] == score::RangeLock(bars[0], bars[2]));
+    CHECK(after[1] == score::RangeLock(bars[3], bars[3]));
+    op.groups.front().last = MeasureIndex{3};
+    auto merged = (*doc)->preview_lock_systems(op);
+    REQUIRE(merged);
+    CHECK(any_of_in(*merged, [](const auto &c) { return c.at.measure_index == 3 && c.kind == LockConflictKind::EXISTING_LOCK_OVERLAP; }));
+    REQUIRE(!refused((*doc)->edit(make_batch(op))));
+    CHECK(score.page_locks()->all_locks() == loia::Vec<score::RangeLock>::of(score::RangeLock(bars[0], bars[3])));
+    CHECK(total_layouts(**doc) == 0u);
 }
 
 TEST("LayoutDrift/GeometryLintRules") {

@@ -54,10 +54,30 @@ void EditSystemLocks::add_system_lock(const RangeLock &lock) {
 
 void EditSystemLocks::remove_system_lock(const RangeLock &lock) { apply_remove_system_lock(lock); }
 
+loia::Vec<EditSystemLocks::PageLockChange> EditSystemLocks::page_lock_changes(const RangeLock &lock) {
+    // Work on the authored ranges. Display endpoints can belong to a collapsed MMRest.
+    loia::Vec<PageLockChange> changes;
+    auto *first = lock.start_mb();
+    auto *last = lock.end_mb();
+    for (const auto &[_, page] : first->score()->page_locks()->entries()) {
+        auto *start = page.start_mb();
+        auto *end = page.end_mb();
+        if (!start || !end || end->is_before(first)) continue;
+        if (start->is_after(last)) break;
+        if (start->is_after(first)) {
+            // A page starting mid-system loses the covered prefix, possibly the whole page.
+            auto &change = changes.emplace_back(PageLockChange{page, {}});
+            if (end->is_after(last) && last->next()) change.replacement.emplace(last->next(), end);
+        } else if (end->is_before(last)) {
+            changes.push_back({page, RangeLock(start, last)});
+        }
+    }
+    return changes;
+}
+
 void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &lock) {
     MeasureBase *section_src = nullptr;
     MeasureBase *page_src = nullptr;
-    MeasureBase *page_lock_start_mb_value = nullptr;
     for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next()) {
         mb->change_break(false, LayoutBreakType::LINE);
         if (mb != lock.end_mb()) {
@@ -75,33 +95,12 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &l
             // System lock and no-break would conflict
             mb->change_break(false, LayoutBreakType::NOBREAK);
         }
-
-        if (mb != lock.start_mb() && mb->is_start_of_page_lock()) {
-            // Page lock starting within range of new system lock
-            // Move start of page lock to measure following end of system lock
-            // (a page lock starting together with the system lock does not conflict with it)
-            const RangeLock page_lock = *mb->page_lock();
-            MeasureBase *page_lock_end_mb = page_lock.end_mb();
-
-            if (page_lock_end_mb->is_after(lock.end_mb()) && lock.end_mb()->next()) {
-                EditPageLocks::remove_page_lock(page_lock);
-                EditPageLocks::add_page_lock(RangeLock(lock.end_mb()->next(), page_lock_end_mb));
-            }
-        }
-
-        if (mb->is_end_of_page_lock()) {
-            // Create an updated page lock which extends to the end of the new range
-            const RangeLock page_lock = *mb->page_lock();
-            if (!page_lock_start_mb_value) {
-                page_lock_start_mb_value = page_lock.start_mb();
-            }
-            EditPageLocks::remove_page_lock(page_lock);
-        }
     }
 
-    if (page_lock_start_mb_value) {
-        EditPageLocks::add_page_lock(RangeLock(page_lock_start_mb_value, lock.end_mb()));
-    }
+    const auto changes = page_lock_changes(lock);
+    for (const auto &change : changes) EditPageLocks::remove_page_lock(change.original);
+    for (const auto &change : changes)
+        if (change.replacement) EditPageLocks::add_page_lock(*change.replacement);
     if (section_src) {
         section_src->move_break(*lock.end_mb(), LayoutBreakType::SECTION);
     }

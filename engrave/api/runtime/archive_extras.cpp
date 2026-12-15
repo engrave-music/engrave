@@ -14,6 +14,11 @@ loia::StrView excerpt_folder(loia::StrView path) {
     return end ? path.substr(9, *end - 9) : loia::StrView{};
 }
 
+bool is_audio_settings(loia::StrView path) {
+    const auto folder = excerpt_folder(path);
+    return path == "audiosettings.json" || (!folder.empty() && path.substr(9 + folder.size()) == "/audiosettings.json");
+}
+
 loia::Json &object_field(loia::Json &object, loia::StrView key) {
     auto &field = (*object.try_object())[key];
     if (!field.is_object()) field = loia::Json::object();
@@ -30,11 +35,14 @@ void patch_switches(loia::Json &output, bool mute, bool solo) {
     output.try_object()->set("solo", solo);
 }
 
-loia::String patch_audio(loia::Span<const loia::u8> bytes, const DocumentMix &mix, engrave::score::Score &score) {
+loia::Optional<loia::String> patch_audio(const ArchiveExtra *original, const DocumentMix &mix, engrave::score::Score &score) {
     auto settings = loia::Json::object();
-    if (!bytes.empty()) {
+    if (original) {
+        const auto &bytes = original->bytes;
+        if (bytes.empty()) return loia::nullopt;
         auto parsed = loia::parse_json(loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()), {.max_depth = 64});
-        if (parsed && parsed->is_object()) settings = loia::move(*parsed);
+        if (!parsed || !parsed->is_object()) return loia::nullopt;
+        settings = loia::move(*parsed);
     }
     auto &master = object_field(settings, "master");
     patch_levels(master, mix.master.volume_db, mix.master.balance);
@@ -87,6 +95,10 @@ void DocumentState::capture_extras(loia::StrView bytes, loia::Span<const loia::S
             for (const auto *excerpt : master->excerpts()) {
                 if (!excerpt->has_file_name() || excerpt->file_name() != folder || !excerpt->excerpt_score()) continue;
                 extra.excerpt = from_engine(excerpt->excerpt_score()->eid());
+                if (is_audio_settings(path)) {
+                    if (auto settings = runtime::read_mix_overrides(extra.bytes.as_span()))
+                        audio_defaults.excerpts.emplace_back(*extra.excerpt, loia::move(*settings));
+                }
                 break;
             }
         }
@@ -105,13 +117,19 @@ bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput
         output.archive.push_back({path, action, reason});
         output.warnings.emplace_back("ARCHIVE_MEMBER_DROPPED", loia::move(reason), ExportWarningObject{"archive", path});
     };
-    const auto write_audio = [&](const loia::String &path, const ScoreSel &sel, loia::Span<const loia::u8> original) {
+    const auto write_audio = [&](const loia::String &path, const ScoreSel &sel, const ArchiveExtra *original) {
         auto mix = mix_for(sel, mixes.as_span());
         auto selected = select_score(*master, sel);
         if (!mix || !selected) return false;
         const auto json = patch_audio(original, *mix, **selected);
+        if (!json) {
+            output.warnings.emplace_back("AUDIO_SETTINGS_UNPATCHED", "Invalid audio settings were preserved. Mix edits could not be saved.",
+                                         ExportWarningObject{"archive", path});
+            output.archive.push_back({path, PRESERVED});
+            return writer.add_member(path, original->bytes.as_span());
+        }
         output.archive.push_back({path, PATCHED});
-        return writer.add_member(path, json.view().as_bytes());
+        return writer.add_member(path, json->view().as_bytes());
     };
     for (const auto &extra : extras) {
         auto path = extra.path;
@@ -127,10 +145,10 @@ bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput
             }
             path = "Excerpts/" + folders[index] + path.substr(9 + excerpt_folder(path).size());
         }
-        const bool audio = path == "audiosettings.json" || (extra.excerpt && path.ends_with("/audiosettings.json"));
+        const bool audio = is_audio_settings(path);
         const auto edited = loia::any_of(mixes.begin(), mixes.end(), [&](const auto &m) { return m.score.excerpt == extra.excerpt; });
         if (audio && edited) {
-            if (!write_audio(path, ScoreSel{extra.excerpt}, extra.bytes.as_span())) return false;
+            if (!write_audio(path, ScoreSel{extra.excerpt}, &extra)) return false;
             continue;
         }
         if (!writer.add_member(path, extra.bytes.as_span())) return false;
@@ -147,7 +165,7 @@ bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput
             path = "Excerpts/" + folders[index] + "/audiosettings.json";
         }
         auto files = writer.members();
-        if (loia::find(files.begin(), files.end(), path) == files.end() && !write_audio(path, entry.score, {})) return false;
+        if (loia::find(files.begin(), files.end(), path) == files.end() && !write_audio(path, entry.score, nullptr)) return false;
     }
     output.archive.push_back({"META-INF/container.xml", REGENERATED});
     return true;

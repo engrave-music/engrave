@@ -320,7 +320,7 @@ MODULE_IMPL_DEPS = {
 
 SRC_IMPORTS = {
     "archive_test": {
-        "archive_test.cpp": [
+        "archive_probe.cpp": [
             "engrave.base",
             "engrave.fs",
             "engrave.test_json",
@@ -373,6 +373,13 @@ SRC_IMPORTS = {
             "engrave.fs",
             "engrave.score.dom",
             "engrave.test_core",
+            "loia",
+            "loia.test",
+        ],
+        "archive_test.cpp": [
+            "engrave.base",
+            "engrave.test_core",
+            "engrave.test_music_api",
             "loia",
             "loia.test",
         ],

@@ -62,6 +62,21 @@ inline loia::String piano_score_xml(loia::StrView measures) {
     return xml;
 }
 
+inline void add_linked_score(engrave::base::ZipWriter &writer, loia::StrView folder, loia::StrView name, loia::StrView instrument) {
+    const auto xml = [&](loia::StrView staff) {
+        return loia::format(R"(<museScore version="5.00"><Score><Division>480</Division><metaTag name="partName">{}</metaTag>
+<Part id="1"><Staff>{}</Staff><trackName>{}</trackName><Instrument id="{}"/></Part>
+<Staff id="1"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>)",
+                            name, staff, name, instrument);
+    };
+    const auto add = [&](loia::StrView path, loia::StrView data) { writer.add_file(path, data.as_bytes()); };
+    add("score.mscx", xml("<eid>S_A</eid>"));
+    add("META-INF/container.xml", R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)");
+    const auto base = loia::format("Excerpts/{}/{}", folder, folder);
+    add(base + ".mscx", xml("<eid>S_B</eid><linkedTo>S_A</linkedTo>"));
+    add(base + ".mss", R"(<museScore version="5.00"><Style/></museScore>)");
+}
+
 inline engrave::Result<loia::Box<engrave::Document>> reload(engrave::Document &document) {
     auto bytes = document.export_score({.format = engrave::Format::MSCZ});
     if (!bytes) return loia::Unexpected(loia::move(bytes.error()));

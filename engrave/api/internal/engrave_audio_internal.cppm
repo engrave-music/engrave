@@ -117,17 +117,25 @@ struct ScoreAudioSettings {
     }
 };
 
+struct ExcerptMixOverrides {
+    MixPatch master;
+    loia::Optional<bool> reverb;
+    loia::Optional<double> reverb_send;
+    loia::HashMap<TrackIdentityKey, MixPatch, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
+};
+
 struct ScoreAudioMixDefaults : ScoreAudioSettings {
-    loia::Vec<loia::Pair<loia::String, ScoreAudioSettings>> excerpts;
+    loia::Vec<loia::Pair<ElementId, ExcerptMixOverrides>> excerpts;
 };
 
 // Reads audiosettings.json from MSCZ bytes. Always succeeds: invalid archives,
 // absent files and malformed JSON all produce neutral defaults. Values outside
 // the supported range are ignored field by field.
 ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes);
+loia::Optional<ExcerptMixOverrides> read_mix_overrides(loia::Span<const loia::u8> bytes);
 
-ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Span<const ScoreAudioTrackInfo> tracks,
-                                             int excerpt_id = -1, loia::StrView excerpt_name = {});
+ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioSettings &defaults, loia::Span<const ScoreAudioTrackInfo> tracks,
+                                             const ExcerptMixOverrides *excerpt = nullptr);
 
 } // namespace engrave::runtime
 
