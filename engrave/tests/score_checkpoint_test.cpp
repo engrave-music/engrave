@@ -1386,8 +1386,7 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
         REQUIRE(master.sanity_check().has_value());
     }
 
-    // Subcase B: ScopedDeferCleanupDetached keeps a detached Excerpt* alive if layout triggers
-    // CmdStateLocker::~CmdStateLocker -> cleanup_detached() mid-batch before rollback.
+    // Layout must leave a detached excerpt alive until the batch rolls back.
     {
         auto doc = open_path(fixture_path("engrave/tests/data/write470/excerpts.mscx"));
         REQUIRE(doc);
@@ -1408,7 +1407,7 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
             REQUIRE(master.excerpts().size() == baseline_excerpts - 1);
             REQUIRE(master.mutation_session()->detached().has_sources());
 
-            // Force a full layout pass mid-batch; CmdStateLocker::~CmdStateLocker calls cleanup_detached().
+            // Force a full layout pass while the edit still owns detached objects.
             master.set_layout_all();
             master.ensure_layout();
             CHECK(master.mutation_session()->detached().has_sources());

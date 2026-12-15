@@ -54,22 +54,22 @@ void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
                     continue;
                 }
 
-                auto create_stems = [](Chord *chord) {
+                auto create_stems = [&ctx](Chord *chord) {
                     if (!chord->should_have_stem()) {
                         const bool had_artifacts = chord->stem() || chord->hook() || chord->stem_slash();
                         if (chord->has_layout_data()) {
-                            chord->mutldata()->stem.reset();
-                            chord->mutldata()->hook.reset();
-                            chord->mutldata()->stem_slash.reset();
+                            ctx.mut_ldata(chord)->stem.reset();
+                            ctx.mut_ldata(chord)->hook.reset();
+                            ctx.mut_ldata(chord)->stem_slash.reset();
                         }
                         if (had_artifacts) {
-                            ChordLayout::refresh_shape(chord);
+                            ChordLayout::refresh_shape(ctx.mut_layout_data(), chord);
                         }
                         return;
                     }
 
                     if (!chord->stem()) {
-                        auto &stem = chord->mutldata()->stem.emplace();
+                        auto &stem = ctx.mut_ldata(chord)->stem.emplace();
                         stem.track = chord->track();
                         apply_stem_overrides(*chord, stem);
                     }
@@ -218,7 +218,7 @@ void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
     // No next measure, so these segments are useless
     if (!next_measure) {
         for (Segment *seg : segs_to_move_to_next_measure) {
-            seg->mutldata()->suppressed = true;
+            ctx.mut_ldata(seg)->suppressed = true;
             seg->set_enabled(false);
         }
         return;
@@ -264,8 +264,8 @@ void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
         }
     }
 
-    const auto suppress = [](Segment *segment) {
-        segment->mutldata()->suppressed = true;
+    const auto suppress = [&ctx](Segment *segment) {
+        ctx.mut_ldata(segment)->suppressed = true;
         segment->set_enabled(false);
     };
     const auto relocate = [&](Segment *segment, Measure *destination, const Fraction &tick) {

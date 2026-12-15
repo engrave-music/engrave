@@ -38,8 +38,8 @@ import :items;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-double HorizontalSpacing::compute_spacing_for_full_system(System *system, double stretch_reduction, double squeeze_factor,
-                                                          bool override_min_measure_width) {
+double HorizontalSpacing::compute_spacing_for_full_system(LayoutDataStore &store, System *system, double stretch_reduction,
+                                                          double squeeze_factor, bool override_min_measure_width) {
 
     const auto score_staves = system->score()->staves();
     if (loia::none_of(score_staves.begin(), score_staves.end(), [](const Staff *staff) noexcept { return staff->layout_show(); })) {
@@ -64,10 +64,10 @@ double HorizontalSpacing::compute_spacing_for_full_system(System *system, double
 
     for (MeasureBase *mb : system->measures()) {
         if (mb->is_h_box()) {
-            space_measure_group(measure_group, ctx);
+            space_measure_group(store, measure_group, ctx);
             measure_group.clear();
 
-            mb->mutldata()->set_pos_x(ctx.x_cur);
+            store.mut_data(*mb)->set_pos_x(ctx.x_cur);
             mb->compute_min_width();
             ctx.x_cur += mb->width();
         } else {
@@ -75,12 +75,13 @@ double HorizontalSpacing::compute_spacing_for_full_system(System *system, double
         }
     }
 
-    space_measure_group(measure_group, ctx);
+    space_measure_group(store, measure_group, ctx);
 
     return ctx.x_cur;
 }
 
-double HorizontalSpacing::update_spacing_for_last_added_measure(System *system, bool start_of_continuous_layout_region) {
+double HorizontalSpacing::update_spacing_for_last_added_measure(LayoutDataStore &store, System *system,
+                                                                bool start_of_continuous_layout_region) {
 
     const auto score_staves = system->score()->staves();
     if (loia::none_of(score_staves.begin(), score_staves.end(), [](const Staff *staff) noexcept { return staff->layout_show(); })) {
@@ -109,20 +110,20 @@ double HorizontalSpacing::update_spacing_for_last_added_measure(System *system, 
     }
 
     if (last->is_h_box()) {
-        last->mutldata()->set_pos_x(ctx.x_cur);
+        store.mut_data(*last)->set_pos_x(ctx.x_cur);
         last->compute_min_width();
         ctx.x_cur += last->width();
     } else if (!second_to_last || second_to_last->is_h_box() || start_of_continuous_layout_region) {
-        space_measure_group(loia::Vec<Measure *>::of(to_measure(last)), ctx);
+        space_measure_group(store, loia::Vec<Measure *>::of(to_measure(last)), ctx);
     } else {
         ctx.start_meas = to_measure(last);
-        space_measure_group(loia::Vec<Measure *>::of(to_measure(second_to_last), to_measure(last)), ctx);
+        space_measure_group(store, loia::Vec<Measure *>::of(to_measure(second_to_last), to_measure(last)), ctx);
     }
 
     return ctx.x_cur;
 }
 
-void HorizontalSpacing::squeeze_system_to_fit(System *system, double &cur_sys_width, double target_sys_width) {
+void HorizontalSpacing::squeeze_system_to_fit(LayoutDataStore &store, System *system, double &cur_sys_width, double target_sys_width) {
 
     Measure *first_measure = system->first_measure();
     if (!first_measure) {
@@ -136,7 +137,7 @@ void HorizontalSpacing::squeeze_system_to_fit(System *system, double &cur_sys_wi
     double stretch_reduction = 1 - stretch_reduction_step; // Reduces duration stretch
 
     while (cur_sys_width > target_sys_width && engrave::base::real_is_equal_or_more(squeeze_factor, 0.0)) {
-        cur_sys_width = HorizontalSpacing::compute_spacing_for_full_system(system, stretch_reduction, squeeze_factor, true);
+        cur_sys_width = HorizontalSpacing::compute_spacing_for_full_system(store, system, stretch_reduction, squeeze_factor, true);
         squeeze_factor -= squeeze_step;
         stretch_reduction -= stretch_reduction_step;
     }
@@ -170,7 +171,7 @@ void HorizontalSpacing::squeeze_system_to_fit(System *system, double &cur_sys_wi
     }
 }
 
-void HorizontalSpacing::justify_system(System *system, double cur_sys_width, double target_system_width) {
+void HorizontalSpacing::justify_system(LayoutDataStore &store, System *system, double cur_sys_width, double target_system_width) {
     double rest = target_system_width - cur_sys_width;
     if (engrave::base::real_is_null(rest)) {
         return;
@@ -186,7 +187,8 @@ void HorizontalSpacing::justify_system(System *system, double cur_sys_width, dou
         }
         for (Segment *rendered = to_measure(mb)->rendered_first(); rendered; rendered = rendered->rendered_next()) {
             Segment &s = *rendered;
-            if (s.is_chord_rest_type() && s.ticks() > Fraction(0, 1) && s.visible() && s.enabled() && !s.all_elements_invisible()) {
+            if (s.is_chord_rest_type() && s.rendered_ticks() > Fraction(0, 1) && s.rendered_visible() && s.enabled() &&
+                !s.all_elements_invisible()) {
                 double spring_const = 1 / s.stretch();
                 double width = s.width() - s.width_offset();
                 double pre_tension = width * spring_const;
@@ -202,17 +204,18 @@ void HorizontalSpacing::justify_system(System *system, double cur_sys_width, dou
         if (mb->is_measure()) {
             to_measure(mb)->respace_segments();
         }
-        mb->mutldata()->set_pos_x(x);
+        store.mut_data(*mb)->set_pos_x(x);
         x += mb->width();
     }
 }
 
-void HorizontalSpacing::space_measure_group(const loia::Vec<Measure *> &measure_group, HorizontalSpacingContext &ctx) {
+void HorizontalSpacing::space_measure_group(LayoutDataStore &store, const loia::Vec<Measure *> &measure_group,
+                                            HorizontalSpacingContext &ctx) {
     if (measure_group.empty()) {
         return;
     }
 
-    measure_group.front()->mutldata()->set_pos_x(ctx.x_cur);
+    store.mut_data(*measure_group.front())->set_pos_x(ctx.x_cur);
 
     loia::Vec<Segment *> seg_list;
     seg_list.reserve(2 * measure_group.size());
@@ -233,10 +236,10 @@ void HorizontalSpacing::space_measure_group(const loia::Vec<Measure *> &measure_
     loia::Vec<SegmentPosition> segment_positions = space_segments(seg_list, start_seg_idx, ctx);
     move_right_aligned_segments(segment_positions, ctx);
 
-    set_positions_and_widths(segment_positions);
+    set_positions_and_widths(store, segment_positions);
 
     if (!ctx.override_min_measure_width) {
-        enforce_minimum_measure_widths(measure_group);
+        enforce_minimum_measure_widths(store, measure_group);
     }
 
     Measure *last_meas = measure_group.back();
@@ -403,7 +406,7 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
     Segment *prev_seg = prev_seg_pos.segment;
     Segment *cur_seg = cur_seg_pos.segment;
 
-    Fraction prev_seg_end_tick = prev_seg->tick() + prev_seg->ticks();
+    Fraction prev_seg_end_tick = prev_seg->tick() + prev_seg->rendered_ticks();
     Fraction cur_seg_tick = cur_seg->tick();
 
     if (prev_seg_end_tick >= cur_seg_tick || cur_seg->has_time_sig_above_staves()) {
@@ -724,12 +727,12 @@ double HorizontalSpacing::compute_segment_duration_stretch(const Segment *cur_se
         return duration_stretch_for_mm_rests(cur_seg);
     }
 
-    Fraction seg_ticks = cur_seg->ticks();
+    Fraction seg_ticks = cur_seg->rendered_ticks();
     Fraction shortest_cr = cur_seg->shortest_chord_rest();
     Fraction prev_shortest_cr = prev_seg ? prev_seg->shortest_chord_rest() : Fraction(0, 1);
 
     bool has_adjacent = cur_seg->is_chord_rest_type() && shortest_cr == seg_ticks;
-    bool prev_has_adjacent = prev_seg && (prev_seg->is_chord_rest_type() && prev_shortest_cr == prev_seg->ticks());
+    bool prev_has_adjacent = prev_seg && (prev_seg->is_chord_rest_type() && prev_shortest_cr == prev_seg->rendered_ticks());
 
     double dur_stretch;
     const MStyle &style = cur_seg->style();
@@ -793,7 +796,7 @@ bool HorizontalSpacing::needs_cue_size_spacing(const Segment *segment) {
         const ChordRest *cr = to_chord_rest(item);
         if (cr->is_small()) {
             has_cue_sized_cr = true;
-        } else if (cr->actual_ticks() == segment->ticks()) {
+        } else if (cr->actual_ticks() == segment->rendered_ticks()) {
             return false;
         }
     }
@@ -930,7 +933,7 @@ HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacin
             return false;
         }
         Beam *beam = this_cr->beam();
-        if (!beam && this_cr->actual_ticks() <= this_seg->ticks()) {
+        if (!beam && this_cr->actual_ticks() <= this_seg->rendered_ticks()) {
             can_be_adjusted = false;
         }
         if (!beam || (beam->rendered_elements().size() == 2 && this_cr->up())) {
@@ -1011,7 +1014,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
     return min_width;
 }
 
-void HorizontalSpacing::enforce_minimum_measure_widths(const loia::Vec<Measure *> measure_group) {
+void HorizontalSpacing::enforce_minimum_measure_widths(LayoutDataStore &store, const loia::Vec<Measure *> measure_group) {
     for (loia::usize i = 0; i < measure_group.size(); ++i) {
         Measure *measure = measure_group[i];
         if (measure->is_mm_rest()) {
@@ -1022,7 +1025,7 @@ void HorizontalSpacing::enforce_minimum_measure_widths(const loia::Vec<Measure *
         if (diff > 0) {
             stretch_measure_to_target_width(measure, min_width);
             for (loia::usize j = i + 1; j < measure_group.size(); ++j) {
-                measure_group[j]->mutldata()->move_x(diff);
+                store.mut_data(*measure_group[j])->move_x(diff);
             }
         }
     }
@@ -1034,7 +1037,7 @@ void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double targe
     loia::Vec<Spring> springs;
     for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &s = *rendered;
-        if (s.is_chord_rest_type() && s.visible() && s.enabled() && !s.all_elements_invisible()) {
+        if (s.is_chord_rest_type() && s.rendered_visible() && s.enabled() && !s.all_elements_invisible()) {
             double spring_const = 1 / s.stretch();
             double width = s.width() - s.width_offset();
             double pre_tension = width * spring_const;
@@ -1073,7 +1076,7 @@ void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, do
     }
 }
 
-void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition> &segment_positions) {
+void HorizontalSpacing::set_positions_and_widths(LayoutDataStore &store, const loia::Vec<SegmentPosition> &segment_positions) {
     loia::usize segments_size = segment_positions.size();
     for (loia::usize i = 0; i < segments_size; ++i) {
         const SegmentPosition &seg_pos = segment_positions[i];
@@ -1110,7 +1113,7 @@ void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition
 
         if (cur_seg_measure != next_seg_measure) {
             cur_seg_measure->set_width(cur_x + seg_width - cur_seg_measure->x());
-            next_seg_measure->mutldata()->set_pos_x(cur_x + seg_width);
+            store.mut_data(*next_seg_measure)->set_pos_x(cur_x + seg_width);
         }
 
         cur_seg->set_x_pos_in_system_coords(cur_x);

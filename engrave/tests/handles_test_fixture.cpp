@@ -259,8 +259,8 @@ loia::Vec<Score *> native_scores(MasterScore &master) {
 
 void expect_no_layout(MasterScore &master) {
     for (const auto *score : native_scores(master)) {
-        CHECK(score->layout_state.whole_count == 0u);
-        CHECK(score->layout_state.range_count == 0u);
+        CHECK(score->layout_data_store()->layout_state.whole_count == 0u);
+        CHECK(score->layout_data_store()->layout_state.range_count == 0u);
         CHECK(score->pages().empty());
     }
 }

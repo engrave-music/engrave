@@ -245,7 +245,7 @@ struct CheckpointAccess::Impl {
         score.excerpt_ = snap.excerpt;
         score.mscore_version_ = loia::move(snap.mscore_version);
         score.mscore_revision_ = snap.mscore_revision;
-        score.engraving_font_ = snap.engraving_font;
+        score.set_engraving_font(snap.engraving_font);
         score.page_number_offset_ = snap.page_number_offset;
 
         score.measures_.owner_ = &score;
@@ -311,9 +311,9 @@ struct CheckpointAccess::Impl {
             score.page_locks_.range_locks_.insert_or_assign(lock.start_mb_id(), lock);
         }
         score.update_padding_tables();
-        score.layout_state.dirty = true;
-        score.layout_state.start = Fraction(0, 1);
-        score.layout_state.end = Fraction(-1, 1);
+        score.layout_data_store()->layout_state.dirty = true;
+        score.layout_data_store()->layout_state.start = Fraction(0, 1);
+        score.layout_data_store()->layout_state.end = Fraction(-1, 1);
     }
 
     static void clear_score_dom_handles_for_shell_teardown(Score &score) noexcept {

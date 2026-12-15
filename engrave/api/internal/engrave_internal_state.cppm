@@ -264,7 +264,10 @@ struct DocumentState {
     }
 
     static engrave::score::rendering::score::LayoutDataStore &adopt_layout_output(engrave::score::Score &score, LayoutOutputs &outputs);
-    void ensure_layout(engrave::score::Score &score);
+    void ensure_layout(const engrave::score::Score &score, engrave::score::rendering::score::LayoutDataStore &store);
+
+    inline void ensure_layout(const engrave::score::Score &score) { score.ensure_layout(); }
+
     void discard_layout_output(engrave::score::Score &score);
 
     static loia::Box<Document> make(const loia::Arc<EngineState> &engine, loia::Box<engrave::score::MasterScore> master,

@@ -49,11 +49,14 @@ void TextLayout::layout_base_text_base(const TextBase *item, TextBase::LayoutDat
     layout_base_text_base1(item, ldata);
 }
 
-void TextLayout::layout_base_text_base(TextBase *item, LayoutContext &) { layout_base_text_base(item, item->mutldata()); }
+void TextLayout::layout_base_text_base(const TextBase *item, LayoutContext &ctx) { layout_base_text_base(item, ctx.mut_ldata(item)); }
 
 void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutData *ldata) {
 
-    if (item->is_harp_pedal_diagram()) {
+    if (item->is_string_tunings()) {
+        const auto display = to_string_tunings(item)->generate_text();
+        item->create_blocks(ldata, false, &display);
+    } else if (item->is_harp_pedal_diagram()) {
         const auto display = to_harp_pedal_diagram(item)->create_diagram_text();
         item->create_blocks(ldata, false, &display);
     } else if (item->is_measure_number() && item->ownership_parent() && item->ownership_parent()->is_measure()) {
@@ -155,7 +158,9 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
     ldata->move(default_pos);
 }
 
-void TextLayout::layout_base_text_base1(TextBase *item, const LayoutContext &) { layout_base_text_base1(item, item->mutldata()); }
+void TextLayout::layout_base_text_base1(const TextBase *item, const LayoutContext &ctx) {
+    layout_base_text_base1(item, ctx.mut_ldata(item));
+}
 
 namespace {
 ValueTextFontParams font_params_for(const TextBase *t) {

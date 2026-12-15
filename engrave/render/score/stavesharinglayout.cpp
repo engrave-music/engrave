@@ -38,7 +38,7 @@ using namespace engrave::score;
 
 namespace engrave::score::rendering::score {
 namespace {
-LayoutDataStore &output(EngravingItem *item) { return item->renderer()->layout_data_store(*item->score()); }
+LayoutDataStore &output(EngravingItem *item) { return *item->score()->layout_data_store(); }
 
 void add_shared_output(EngravingItem *item) {
     LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
@@ -124,7 +124,7 @@ EngravingItem *shared_slot(Segment *segment, track_idx_t track) {
 
 void connect_output(EngravingItem *shared, EngravingItem *origin) {
     EngravingItem::connect_shared_item(shared, origin);
-    origin->score()->register_layout_copy(*origin, *shared);
+    output(origin).register_layout_copy(*origin, *shared);
 }
 } // namespace
 
@@ -160,7 +160,7 @@ void StaveSharingLayout::relayout_measures_on_track_map_changed(System *system, 
     SystemHeaderLayout::update_system_header_width(system, ctx);
     for (MeasureBase *mb : system->measures()) {
         if (mb->is_measure()) {
-            to_measure(mb)->mutldata()->set_need_layout(true);
+            ctx.mut_ldata(to_measure(mb))->set_need_layout(true);
             MeasureLayout::layout_measure(mb, ctx);
         }
     }
@@ -172,22 +172,22 @@ void StaveSharingLayout::update_notation_without_recomputing_track_map(Measure *
         return;
     }
 
-    for (Part *p : ssctx.layout_ctx.dom().parts()) {
+    for (const Part *p : ssctx.layout_ctx.dom().parts()) {
         if (p->is_shared_part() && to_shared_part(p)->layout_show()) {
-            SharedPart *shared_part = to_shared_part(p);
+            const SharedPart *shared_part = to_shared_part(p);
             ssctx.cur_shared_part = shared_part;
             update_notation(ssctx);
         }
     }
 
-    measure->mutldata()->set_need_layout(true);
+    ctx.mut_ldata(measure)->set_need_layout(true);
     MeasureLayout::layout_measure(measure, ctx);
 }
 
 void StaveSharingLayout::update_stave_sharing(StaveSharingContext &ctx) {
-    for (Part *p : ctx.layout_ctx.dom().parts()) {
+    for (const Part *p : ctx.layout_ctx.dom().parts()) {
         if (p->is_shared_part() && to_shared_part(p)->layout_show()) {
-            SharedPart *shared_part = to_shared_part(p);
+            const SharedPart *shared_part = to_shared_part(p);
             ctx.cur_shared_part = shared_part;
             ctx.collect_overlapping_spanners();
             update_track_maps(ctx);
@@ -255,7 +255,7 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
 }
 
 void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
-    SharedPart &part = *ctx.cur_shared_part;
+    const SharedPart &part = *ctx.cur_shared_part;
     const Fraction start = ctx.s_tick;
     const Fraction end = ctx.e_tick;
     const auto &authored = part.authored_states();
@@ -313,8 +313,9 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
                          });
     }
 
-    part.remove_rendered_states(start, end);
-    for (auto &[tick, state] : states) part.set_rendered_state(tick, loia::move(state));
+    auto &dest = ctx.layout_ctx.mut_layout_data().score_output().stave_sharing_states[&part];
+    dest.erase(dest.lower_bound(start), dest.lower_bound(end));
+    for (auto &[tick, state] : states) dest.insert_or_assign(tick, loia::move(state));
 }
 
 loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const TrackGroup &origin_tracks, StaveSharingContext &ctx) {
@@ -1029,7 +1030,7 @@ void StaveSharingLayout::compute_segments_to_update(StaveSharingContext &ctx) {
 }
 
 void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
-    SharedPart *p = ctx.cur_shared_part;
+    const SharedPart *p = ctx.cur_shared_part;
 
     const TrackRange range = p->track_range();
 
@@ -1040,10 +1041,10 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
         for (auto *source : seg->annotations()) {
             if (source->system_flag() || source->track() < range.start_track || source->track() >= range.end_track) continue;
             if (engrave::base::contains(seg->ldata()->suppressed_annotations, source)) continue;
-            seg->mutldata()->suppressed_annotations.push_back(source);
+            ctx.layout_ctx.mut_ldata(seg)->suppressed_annotations.push_back(source);
             auto *copy = source->clone_layout();
             add_shared_output(copy);
-            ctx.score->register_layout_copy(*source, *copy);
+            ctx.layout_ctx.mut_layout_data().register_layout_copy(*source, *copy);
         }
         if (!seg->header()) {
             for (track_idx_t track = range.start_track; track < range.end_track; ++track) {
@@ -1052,7 +1053,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
                 auto *copy = source->clone_layout();
                 copy->set_ownership_parent(seg);
                 add_shared_output(copy);
-                ctx.score->register_layout_copy(*source, *copy);
+                ctx.layout_ctx.mut_layout_data().register_layout_copy(*source, *copy);
             }
         }
         for (EngravingItem *item : seg->rendered_annotations()) {
@@ -1252,7 +1253,7 @@ void StaveSharingLayout::make_shared_clef_key_time_sigs(StaveSharingContext &ctx
 }
 
 void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
-    Score *score = ctx.score;
+    auto &store = ctx.layout_ctx.mut_layout_data();
 
     ctx.shared_unison_notes.clear();
 
@@ -1286,7 +1287,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                 shared_cr->set_ownership_parent(seg);
                 add_shared_output(shared_cr);
             }
-            score->register_layout_copy(*origin_cr, *shared_cr);
+            store.register_layout_copy(*origin_cr, *shared_cr);
 
             DurationElement *shared_de = shared_cr;
             for (DurationElement *origin_de = origin_cr; origin_de;) {
@@ -1372,7 +1373,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                     shared_grace->set_ownership_parent(shared_chord);
                     add_shared_output(shared_grace);
                 }
-                score->register_layout_copy(*origin_grace, *shared_grace);
+                store.register_layout_copy(*origin_grace, *shared_grace);
 
                 make_shared_notes(origin_grace, shared_grace);
             }
@@ -1888,7 +1889,7 @@ void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(loia::
 }
 
 void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
-    SharedPart *p = ctx.cur_shared_part;
+    const SharedPart *p = ctx.cur_shared_part;
 
     const TrackRange range = p->track_range();
 

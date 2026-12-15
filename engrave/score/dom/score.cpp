@@ -344,7 +344,7 @@ void Score::on_element_destruction(EngravingItem *e) {
         on_bracket_item_destruction(score, to_bracket_item(e));
     }
 
-    score->cmd_state().unset_element(e);
+    if (!e->is_layout_owned()) score->cmd_state().unset_element(e);
 }
 
 void Score::add_measure(MeasureBase *m, MeasureBase *pos) { measures_.insert_before(pos, m); }
@@ -478,7 +478,7 @@ void Score::spatium_changed(double old_value, double new_value) {
     for (Staff *staff : staves()) {
         staff->spatium_changed(old_value, new_value);
     }
-    layout_options_.note_head_width = engraving_font_->width(SymId::NOTEHEAD_BLACK, new_value / style().default_spatium());
+    set_note_head_width(engraving_font()->width(SymId::NOTEHEAD_BLACK, new_value / style().default_spatium()));
     update_padding_tables();
 }
 
@@ -2480,9 +2480,8 @@ bool Score::auto_layout_enabled() const { return is_open(); }
 //    do a complete (re-) layout
 
 void Score::invalidate_layout(const Fraction &start, const Fraction &end) {
-    // Layout locks CmdState while it builds generated elements. Those writes
-    // must not invalidate scores that an earlier pass already laid out.
-    if (master_score_ && master_score_->cmd_state().locked()) return;
+    if (!layout_data_store_ || is_layout_locked()) return;
+    auto &layout_state = layout_data_store_->layout_state;
     if (!layout_state.dirty) {
         layout_state.start = start;
         layout_state.end = end;
@@ -2494,7 +2493,7 @@ void Score::invalidate_layout(const Fraction &start, const Fraction &end) {
 }
 
 void Score::invalidate_layouts(const Fraction &start, const Fraction &end) {
-    if (master_score()->cmd_state().locked()) return;
+    if (is_layout_locked()) return;
     master_score()->invalidate_layout(start, end);
     // score_list() builds a linked list. Invalidation runs for every layout
     // trigger, so walk the existing excerpt storage without allocating.
@@ -2503,15 +2502,13 @@ void Score::invalidate_layouts(const Fraction &start, const Fraction &end) {
     }
 }
 
-void Score::ensure_layout() {
-    if (master_score()->layout_boundaries && (*master_score()->layout_boundaries)->layout)
-        (*master_score()->layout_boundaries)->layout(*this);
-    else
-        layout_if_dirty();
-}
-
-void Score::layout_if_dirty() {
-    if (layout_state.dirty) do_layout_range(layout_state.start, layout_state.end);
+void Score::ensure_layout() const {
+    if (master_score()->layout_boundaries && (*master_score()->layout_boundaries)->layout) {
+        (*master_score()->layout_boundaries)->layout(*this, *layout_data_store_);
+    } else {
+        const auto &state = layout_data_store_->layout_state;
+        if (state.dirty) renderer()->layout_score(*this, *layout_data_store_, state.start, state.end);
+    }
 }
 
 void Score::do_layout() {
@@ -2523,38 +2520,7 @@ void Score::do_layout() {
 void Score::do_layout_range(const Fraction &st, const Fraction &et) {
     normalize_score(*this);
 
-    Fraction start = st;
-    Fraction end = et;
-    if (layout_state.dirty) {
-        start = loia::min(start, layout_state.start);
-        end = (end < Fraction(0, 1) || layout_state.end < Fraction(0, 1)) ? Fraction(-1, 1) : loia::max(end, layout_state.end);
-    }
-
-    auto spanners = score()->spanner_map().find_overlapping(start.ticks(), end.ticks());
-    for (auto interval : spanners) {
-        Spanner *spanner = interval.value;
-        if (!spanner->staff()->visible()) {
-            continue;
-        }
-        start = loia::min(start, spanner->tick());
-        end = loia::max(end, spanner->tick2());
-    }
-
-    engraving_font_ = engraving_fonts()->font_by_name(style().value(Sid::MUSICAL_SYMBOL_FONT).value<loia::String>());
-    layout_options_.note_head_width = engraving_font_->width(SymId::NOTEHEAD_BLACK, style().spatium() / style().default_spatium());
-
-    if (start <= Fraction(0, 1) && (end < Fraction(0, 1) || end == Fraction::max()))
-        ++layout_state.whole_count;
-    else
-        ++layout_state.range_count;
-    // If rendering throws, preserve the requested range for a later retry.
-    layout_state.dirty = true;
-    layout_state.start = start;
-    layout_state.end = end;
-    renderer()->layout_score(this, start, end);
-    layout_state.last_start = start;
-    layout_state.last_end = end;
-    layout_state.dirty = false;
+    renderer()->layout_score(*this, *layout_data_store_, st, et);
 }
 
 const PaddingTables &Score::padding_tables() const { return **padding_tables_; }

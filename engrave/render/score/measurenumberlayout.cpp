@@ -37,7 +37,7 @@ PlacementV MeasureNumberLayout::effective_placement(const MeasureNumber *item, c
     return placement_mode != MeasureNumberPlacement::ON_ALL_STAVES ? PlacementV::ABOVE : item->placement();
 }
 
-void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx) {
+void MeasureNumberLayout::layout_measure_number(const MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx) {
     const PlacementV placement = effective_placement(item, ctx);
 
     layout_measure_number_base(item, ldata, placement);
@@ -91,7 +91,7 @@ void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumb
         ldata->move_x(-item_b_box.right());
     }
 
-    Staff *staff = item->staff();
+    const Staff *staff = item->staff();
     const OffsetSids offsets = text_style(item->text_style_type())->offset_sids;
     const Sid default_pos_sid = placement == PlacementV::ABOVE ? offsets.above : offsets.below;
     PointF default_pos;
@@ -106,7 +106,7 @@ void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumb
     check_barline_collisions(item, barline_seg, h_placement, placement, ldata);
 }
 
-void MeasureNumberLayout::layout_mm_rest_range(MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx) {
+void MeasureNumberLayout::layout_mm_rest_range(const MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx) {
     layout_measure_number_base(item, ldata, item->placement());
 
     const Measure *measure = item->measure();
@@ -126,19 +126,20 @@ void MeasureNumberLayout::layout_mm_rest_range(MMRestRange *item, MMRestRange::L
         ldata->set_pos_x(measure_start_end.x1 - item_b_box.left());
     }
 
-    Staff *staff = item->staff();
+    const Staff *staff = item->staff();
     PointF default_pos = item->default_pos() * (staff ? staff->staff_mag(item->tick()) : 1.0);
 
     ldata->move(default_pos);
 }
 
-void MeasureNumberLayout::layout_measure_number_base(MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata, PlacementV placement) {
+void MeasureNumberLayout::layout_measure_number_base(const MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata,
+                                                     PlacementV placement) {
     ldata->set_pos(PointF());
 
     TextLayout::layout_base_text_base1(item, ldata);
 
     staff_idx_t effective_staff_idx = item->effective_staff_idx();
-    Staff *staff = item->score()->staff(effective_staff_idx);
+    const Staff *staff = item->score()->staff(effective_staff_idx);
 
     if (placement == PlacementV::BELOW) {
         double yoff = ldata->bbox().height();

@@ -59,13 +59,9 @@ void CmdState::reset() {
     one_element_ = true;
     mb_ = nullptr;
     one_measure_base_ = true;
-    locked_ = false;
 }
 
 void CmdState::set_tick(const Fraction &t) {
-    if (locked_) {
-        return;
-    }
 
     if (start_tick_ == Fraction(-1, 1) || t < start_tick_) {
         start_tick_ = t;
@@ -77,7 +73,7 @@ void CmdState::set_tick(const Fraction &t) {
 }
 
 void CmdState::set_staff(staff_idx_t st) {
-    if (locked_ || st == engrave::base::nidx) {
+    if (st == engrave::base::nidx) {
         return;
     }
 
@@ -90,7 +86,7 @@ void CmdState::set_staff(staff_idx_t st) {
 }
 
 void CmdState::set_measure_base(const MeasureBase *mb) {
-    if (!mb || mb_ == mb || locked_) {
+    if (!mb || mb_ == mb) {
         return;
     }
 
@@ -99,7 +95,7 @@ void CmdState::set_measure_base(const MeasureBase *mb) {
 }
 
 void CmdState::set_element(const EngravingItem *e) {
-    if (!e || el_ == e || locked_) {
+    if (!e || el_ == e) {
         return;
     }
 

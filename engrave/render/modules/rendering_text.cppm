@@ -20,7 +20,7 @@ private:
 };
 
 struct HarmonyLayout {
-    static void layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_harmony(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
 
 private:
 
@@ -51,16 +51,16 @@ private:
     static PointF calculate_bounding_rect(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_modifier_parentheses(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
 
-    static void render(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
-    static void render_display_action(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
+    static void render(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
+    static void render_display_action(const Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                       HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
-    static void render_action_set(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
+    static void render_action_set(const Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                   HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
-    static void render_action_move(Harmony *item, const RenderActionMove &a, HarmonyRenderCtx &harmony_ctx);
-    static void render_action_move_x_height(Harmony *item, const RenderActionMoveXHeight &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_move(const Harmony *item, const RenderActionMove &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_move_x_height(const Harmony *item, const RenderActionMoveXHeight &a, HarmonyRenderCtx &harmony_ctx);
     static void render_action_push(HarmonyRenderCtx &harmony_ctx);
     static void render_action_pop(const RenderActionPop &a, HarmonyRenderCtx &harmony_ctx);
-    static void render_action_paren(Harmony *item, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_paren(const Harmony *item, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx);
 
     static void kern_characters(const Harmony *item, const loia::String &text, HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
 };
@@ -128,10 +128,10 @@ private:
 };
 
 struct MarkerLayout {
-    static void layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_marker(const Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
 
 private:
-    static void do_layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
+    static void do_layout_marker(const Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
     static double compute_custom_text_offset(const Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
 };
 
@@ -148,7 +148,7 @@ private:
 
     static void compute_barline_masks(const Segment *barline_sement, const System *system,
                                       const loia::Vec<SystemTextMaskSource> &all_system_text, LayoutContext &ctx);
-    static void mask_barline_for_text(BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text);
+    static void mask_barline_for_text(LayoutDataStore &store, BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text);
     static loia::Vec<SystemTextMaskSource> collect_all_system_text(const System *system);
 
     static void compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &seg);
@@ -165,11 +165,11 @@ private:
 
 struct MeasureNumberLayout {
     static PlacementV effective_placement(const MeasureNumber *item, const LayoutContext &ctx);
-    static void layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_mm_rest_range(MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_measure_number(const MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_mm_rest_range(const MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx);
 
 private:
-    static void layout_measure_number_base(MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata, PlacementV placement);
+    static void layout_measure_number_base(const MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata, PlacementV placement);
 
     static const Segment *ref_barline_segment(const MeasureNumber *item, bool align_to_barline, AlignH h_placement);
     static void check_barline_collisions(const MeasureNumber *item, const Segment *barline_seg, AlignH h_placement, PlacementV placement,
@@ -178,9 +178,9 @@ private:
 
 struct TextLayout {
     static void layout_base_text_base(const TextBase *item, TextBase::LayoutData *data);
-    static void layout_base_text_base(TextBase *item, LayoutContext &ctx);
+    static void layout_base_text_base(const TextBase *item, LayoutContext &ctx);
     static void layout_base_text_base1(const TextBase *item, TextBase::LayoutData *data);
-    static void layout_base_text_base1(TextBase *item, const LayoutContext &ctx);
+    static void layout_base_text_base1(const TextBase *item, const LayoutContext &ctx);
     static void layout_value_text(const EngravingItem *ctx_owner, ValueTextData &text, bool apply_default_pos = true);
 
     static void compute_text_high_res_shape(const TextBase *item, TextBase::LayoutData *ldata);

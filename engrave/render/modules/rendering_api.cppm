@@ -105,6 +105,13 @@ export namespace engrave::score::rendering::score {
 struct LayoutContext;
 
 struct LayoutConfiguration {
+    LayoutDataStore &mut_layout_data() const;
+
+    template <typename T>
+    inline typename T::LayoutData *mut_ldata(const T *item) const {
+        return mut_layout_data().mut_data(*item);
+    }
+
     LayoutConfiguration(LayoutContext *s);
 
     // Native files retain their view mode; engraving always uses page geometry.
@@ -120,7 +127,7 @@ struct LayoutConfiguration {
 
     inline bool is_show_v_box() const { return options().is_show_v_box; }
 
-    inline double note_head_width() const { return options().note_head_width; }
+    inline double note_head_width() const { return score()->note_head_width(); }
 
     int page_number_offset() const;
     bool is_vertical_spread_enabled() const;
@@ -170,9 +177,9 @@ struct DomAccessor {
     DomAccessor(LayoutContext *s);
 
     // Const access
-    DomHandleRange<Part> parts() const;
+    DomHandleRange<const Part> parts() const;
     loia::usize visible_part_count() const;
-    loia::Vec<Part *> visible_parts() const;
+    loia::Vec<const Part *> visible_parts() const;
 
     loia::usize npages() const;
     const loia::Vec<Page *> &pages() const;
@@ -181,7 +188,7 @@ struct DomAccessor {
 
     loia::usize nstaves() const;
     loia::usize visible_staff_count() const;
-    DomHandleRange<Staff> staves() const;
+    DomHandleRange<const Staff> staves() const;
     const Staff *staff(staff_idx_t idx) const;
     bool all_staves_invisible() const;
 
@@ -206,28 +213,10 @@ struct DomAccessor {
 
     const PaddingTable &padding_table() const;
 
-    DomHandleRange<BracketItem> brackets(staff_idx_t staff_idx) const;
+    DomHandleRange<const BracketItem> brackets(staff_idx_t staff_idx) const;
 
-    // Mutable access
-    loia::Vec<Page *> &pages();
-    loia::Vec<System *> &systems();
-
-    MeasureBase *first();
-    Measure *first_measure();
-    Measure *last_measure();
-    Measure *last_measure_mm();
-    Measure *tick2measure(const Fraction &tick);
-    Measure *tick2measure_mm(const Fraction &tick);
-
-    ChordRest *find_cr(Fraction tick, track_idx_t track);
-
-    // Create/Remove
+    const MeasureBase *first() const;
     const Score *score() const;
-    Score *score();
-    DummyParent *dummy_parent() const;
-    void add_element(EngravingItem *item);
-    void remove_element(EngravingItem *item);
-
 
 private:
     LayoutContext *get_score_ = nullptr;
@@ -269,8 +258,6 @@ struct LayoutState {
     inline const MeasureBase *system_old_measure() const { return system_old_measure_; }
 
     inline const MeasureBase *page_old_measure() const { return page_old_measure_; }
-
-    inline int measure_number() const { return measure_number_; }
 
     inline bool range_done() const { return range_done_; }
 
@@ -329,8 +316,6 @@ struct LayoutState {
 
     inline void set_page_old_measure(MeasureBase *m) { page_old_measure_ = m; }
 
-    inline void set_measure_number(int n) { measure_number_ = n; }
-
     inline void set_range_done(bool val) { range_done_ = val; }
 
     inline void add_system_needing_centering(System *s) { systems_needing_centering_.insert(s); }
@@ -366,7 +351,6 @@ private:
     MeasureBase *next_measure_ = nullptr;
     MeasureBase *system_old_measure_ = nullptr;
     MeasureBase *page_old_measure_ = nullptr;
-    int measure_number_ = 0;
 
     bool range_done_ = false;
 
@@ -381,14 +365,20 @@ private:
 };
 
 struct LayoutContext {
-    LayoutContext(Score *s);
+    LayoutContext(const Score &score, LayoutDataStore &store);
     ~LayoutContext();
 
     LayoutContext(const LayoutContext &) = delete;
     LayoutContext &operator=(const LayoutContext &) = delete;
 
     bool is_valid() const;
-    LayoutDataStore &mut_layout_data();
+
+    inline LayoutDataStore &mut_layout_data() const { return store_; }
+
+    template <typename T>
+    inline typename T::LayoutData *mut_ldata(const T *item) const {
+        return store_.mut_data(*item);
+    }
 
     // Conf
     EngravingFontPtr engraving_font() const;
@@ -397,7 +387,6 @@ struct LayoutContext {
 
     // Dom access
     const DomAccessor &dom() const;
-    DomAccessor &mut_dom();
 
     // State
     const LayoutState &state() const;
@@ -412,9 +401,10 @@ private:
     friend struct LayoutConfiguration;
     friend struct DomAccessor;
 
-    inline Score *score() { return score_; }
+    inline const Score *score() const { return &score_; }
 
-    Score *score_ = nullptr;
+    const Score &score_;
+    LayoutDataStore &store_;
 
     LayoutConfiguration configuration_;
     DomAccessor dom_;
@@ -422,7 +412,7 @@ private:
     // Keep SIMD implementation headers from changing global math overloads in layout clients.
     struct GraceGroups;
     loia::Optional<loia::Box<GraceGroups>> grace_groups_;
-    void clear_grace_attachments(EngravingObject *object) const;
+    void clear_grace_attachments(const EngravingObject *object) const;
 };
 
 template <typename Item, loia::usize ChunkSize, ElementType... Types>
@@ -543,11 +533,11 @@ export extern "C++" {
         }
 
         // Main interface
-        void layout_score(Score *score, const Fraction &st, const Fraction &et) const;
-        void layout_headers_footers(Score *score) const;
+        void layout_score(const Score &source, LayoutDataStore &store, const Fraction &st, const Fraction &et) const;
+        void layout_headers_footers(const Score &source, LayoutDataStore &store) const;
 
         SizeF page_size_inch(const Score *score) const;
-        void paint_score(engrave::base::draw::Painter *painter, Score *score, const ScorePaintOptions &opt) const;
+        void paint_score(engrave::base::draw::Painter *painter, const Score *score, const ScorePaintOptions &opt) const;
 
         //! TODO Investigation is required, probably these functions or their calls should not be.
         // Other
@@ -555,7 +545,7 @@ export extern "C++" {
         void layout_stem(Chord *item);
 
         // Layout Text 1
-        void layout_text1(TextBase *item, bool base = false);
+        void layout_text1(const TextBase *item, LayoutDataStore &store, bool base = false);
 
         bool score_has_timestamp_headers_footers(const Score *score) const;
 
@@ -679,7 +669,7 @@ struct OffsetInfo {
 struct ChordLayout {
 
     static void layout(Chord *item, LayoutContext &ctx);
-    static void layout_note_lines(const Chord *chord);
+    static void layout_note_lines(LayoutDataStore &store, const Chord *chord);
 
     static void layout_spanners(Chord *item, LayoutContext &ctx);
 
@@ -688,7 +678,7 @@ struct ChordLayout {
     static void layout_articulations3(Chord *item, Slur *s, LayoutContext &ctx);
 
     static void layout_stem(Chord *item, const LayoutContext &ctx);
-    static void refresh_shape(Chord *item);
+    static void refresh_shape(LayoutDataStore &store, Chord *item);
 
     static void compute_up(const Chord *item, ChordRest::LayoutData *ldata, const LayoutContext &ctx);
     static void compute_up(ChordRest *item, const LayoutContext &ctx);
@@ -717,8 +707,6 @@ struct ChordLayout {
     static void layout_voice_offsets(System *system, staff_idx_t staff_idx, LayoutContext &ctx,
                                      loia::Span<const MeasureBase *const> relaid = {});
 
-    static void cross_measure_setup(Chord *chord, bool on, LayoutContext &ctx);
-
     static void check_start_end_slurs(Chord *chord, LayoutContext &ctx);
 
     static void fill_shape(const ChordRest *item, ChordRest::LayoutData *ldata, const LayoutConfiguration &conf);
@@ -741,15 +729,16 @@ private:
 
     static void layout_note2(Note *note, LayoutContext &ctx);
 
-    static void create_paren_groups(Chord *chord);
+    static void create_paren_groups(LayoutDataStore &store, Chord *chord);
 
     static void place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<Note *> &notes, LayoutContext &ctx);
 
     static void set_dot_relative_line(Note *note, int dot_move, LayoutContext &ctx);
-    static void set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<double, 3 * ::engrave::score::voices> &dot_pos,
-                          const Staff *staff, const double up_dot_pos_x, const double down_dot_pos_x);
+    static void set_dot_x(LayoutDataStore &store, const loia::Vec<Chord *> &chords,
+                          const loia::Array<double, 3 * ::engrave::score::voices> &dot_pos, const Staff *staff, const double up_dot_pos_x,
+                          const double down_dot_pos_x);
 
-    static void skip_accidentals(Segment *segment, track_idx_t start_track, track_idx_t end_track);
+    static void skip_accidentals(LayoutDataStore &store, Segment *segment, track_idx_t start_track, track_idx_t end_track);
 
     static Shape chord_rest_shape(const ChordRest *item);
 
@@ -781,18 +770,17 @@ struct MeasureLayout {
 
     MeasureLayout() = default;
 
-    static void layout2(Measure *item, LayoutContext &ctx);
+    static void layout2(const Measure *item, LayoutContext &ctx);
 
     static void get_next_measure(LayoutContext &ctx);
-    static void update_ticks_meas_numbers_and_mm_rests(MeasureBase *current_mb, LayoutContext &ctx);
     static void layout_measure(MeasureBase *current_mb, LayoutContext &ctx);
 
     static void compute_pre_spacing_items(Measure *m, LayoutContext &ctx);
 
-    static void layout_staff_lines(Measure *m, LayoutContext &ctx);
-    static void layout_play_count_text(Measure *m, LayoutContext &ctx);
+    static void layout_staff_lines(const Measure *m, LayoutContext &ctx);
+    static void layout_play_count_text(const Measure *m, LayoutContext &ctx);
     static void layout_measure_number(Measure *m, LayoutContext &ctx);
-    static void layout_measure_elements(Measure *m, LayoutContext &ctx);
+    static void layout_measure_elements(const Measure *m, LayoutContext &ctx);
 
     static void create_end_bar_lines(Measure *m, bool is_last_measure_in_system, LayoutContext &ctx);
     static Segment *add_header_clef(Measure *m, bool is_first_clef, const Staff *staff, LayoutContext &ctx);
@@ -810,7 +798,7 @@ struct MeasureLayout {
 
     static void stretch_measure_in_practice_mode(Measure *m, double target_width, LayoutContext &ctx);
 
-    static void layout_time_tick_anchors(Measure *m, LayoutContext &ctx);
+    static void layout_time_tick_anchors(const Measure *m, LayoutContext &ctx);
 
     static MeasureStartEndPos get_measure_start_end_pos(const Measure *measure, const Segment *first_cr_seg, const staff_idx_t staff_idx,
                                                         const bool needs_header_exception, const bool modern_mm_rest,
@@ -818,17 +806,16 @@ struct MeasureLayout {
 
     static void update_key_signatures(const Measure *measure, LayoutContext &ctx);
 
-    static int adjust_measure_number(Measure *m, int measure_number);
 
 private:
     static void bar_lines_set_span(Segment *seg, LayoutContext &ctx);
 
-    static void layout_partial_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx, double w,
+    static void layout_partial_width(const Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx, double w,
                                      double w_partial, bool align_left);
 
     static void move_to_next_measure(LayoutContext &ctx);
 
-    static void set_clef_seg_visibility(Measure *m, bool is_last_measure_in_system, LayoutContext &ctx);
+    static void set_clef_seg_visibility(const Measure *m, bool is_last_measure_in_system, LayoutContext &ctx);
 
     static void set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_tick, const Fraction &courtesy_sig_tick,
                                       const SegmentType seg_type, LayoutContext &ctx);
@@ -841,21 +828,21 @@ private:
     static void remove_repeat_courtesy_parenthesis(EngravingItem *item, const DirectionH direction = DirectionH::AUTO);
     static void add_repeat_courtesy_parentheses(Measure *m, const bool continuation, LayoutContext &ctx);
     static void add_repeat_courtesies(Measure *m, LayoutContext &ctx);
-    static void remove_repeat_courtesies(Measure *m);
+    static void remove_repeat_courtesies(LayoutDataStore &store, Measure *m);
     static void add_repeat_continuation_courtesies(Measure *m, LayoutContext &ctx);
-    static void remove_repeat_continuation_courtesies(Measure *m);
+    static void remove_repeat_continuation_courtesies(LayoutDataStore &store, Measure *m);
 };
 
 struct TLayout {
 
     static void layout_item(EngravingItem *item, LayoutContext &ctx); // factory
-    static void complete_item_shape(EngravingItem &item, EngravingItem::LayoutData &data, const LayoutConfiguration &conf);
+    static void complete_item_shape(const EngravingItem &item, EngravingItem::LayoutData &data, const LayoutConfiguration &conf);
 
     static void layout_accidental(const Accidental *item, Accidental::LayoutData *ldata, const LayoutConfiguration &conf);
     static void layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata, const LayoutConfiguration &conf);
     static void layout_chord_bracket(const ChordBracket *item, ChordBracket::LayoutData *ldata, const LayoutConfiguration &conf);
-    static void layout_articulation(const Articulation *item, Articulation::LayoutData *ldata);
+    static void layout_articulation(const Articulation *item, Articulation::LayoutData *ldata, LayoutDataStore &store);
     static void fill_articulation_shape(const Articulation *item, Articulation::LayoutData *ldata);
 
     static void layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, const LayoutContext &ctx);
@@ -905,7 +892,7 @@ struct TLayout {
     static void layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSegmentData &seg, LayoutContext &ctx);
     static void layout_harp_pedal_diagram(const HarpPedalDiagram *item, HarpPedalDiagram::LayoutData *ldata);
     static void layout_harmonic_mark_segment(HarmonicMark *item, TextLineBaseSegmentData &seg, LayoutContext &ctx);
-    static void layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_harmony(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_hook(const Chord *chord, Chord::HookData &hook);
 
     static void layout_image(const Image *item, Image::LayoutData *ldata);
@@ -927,14 +914,14 @@ struct TLayout {
     static void layout_lyrics_line(LyricsLine *item);
     static void layout_lyrics_line_segment(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
 
-    static void layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_marker(const Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
     static void layout_measure_base(MeasureBase *item, LayoutContext &ctx);                                            // factory
     static void layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, LayoutContext &ctx); // base class
-    static void layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_measure_number(const MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_measure_repeat_extender(const MeasureRepeat *item, MeasureRepeat::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_mm_rest_range(MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx);
+    static void layout_mm_rest_range(const MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx);
 
     static void layout_note(const Note *item, Note::LayoutData *ldata);
     static KeySigEvent jianpu_key_sig_event(const Note &note);
@@ -955,7 +942,7 @@ struct TLayout {
     static void layout_pedal(Pedal *item, LayoutContext &ctx);
     static void layout_pedal_segment(Pedal *item, TextLineBaseSegmentData &seg, LayoutContext &ctx);
     static void layout_pick_scrape_segment(PickScrape *item, TextLineBaseSegmentData &seg, LayoutContext &ctx);
-    static void layout_play_count_text(PlayCountText *item, PlayCountText::LayoutData *ldata);
+    static void layout_play_count_text(const PlayCountText *item, PlayCountText::LayoutData *ldata);
     static void layout_play_tech_annotation(const PlayTechAnnotation *item, PlayTechAnnotation::LayoutData *ldata);
 
     static void layout_rasgueado_segment(Rasgueado *item, TextLineBaseSegmentData &seg, LayoutContext &ctx);
@@ -964,10 +951,10 @@ struct TLayout {
 
     static void layout_value_line(SLine *item, LayoutContext &ctx);
     static void layout_slur(Slur *item, LayoutContext &ctx);
-    static void layout_spacer(Spacer *item, LayoutContext &ctx);
+    static void layout_spacer(const Spacer *item, LayoutContext &ctx);
     static void layout_spanner(Spanner *item, LayoutContext &ctx);
-    static void layout_staff_lines(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx);
-    static void layout_for_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, double w, LayoutContext &ctx);
+    static void layout_staff_lines(const Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx);
+    static void layout_for_width(const Measure *m, staff_idx_t staff_idx, StaffLinesData &data, double w, LayoutContext &ctx);
     static void layout_staff_state(const StaffState *item, StaffState::LayoutData *ldata);
     static void layout_staff_text(const StaffText *item, StaffText::LayoutData *ldata);
     static void layout_stave_sharing_label(const StaveSharingLabel *item, StaveSharingLabel::LayoutData *ldata);
@@ -975,7 +962,7 @@ struct TLayout {
     static void layout_stem(const Chord *chord, Chord::StemData &stem, const LayoutConfiguration &conf);
     static void layout_stem_slash(const Chord *chord, Chord::StemSlashData &slash, const LayoutConfiguration &conf);
     static void layout_sticking(const Sticking *item, Sticking::LayoutData *ldata);
-    static void layout_string_tunings(StringTunings *item, LayoutContext &ctx);
+    static void layout_string_tunings(const StringTunings *item, LayoutContext &ctx);
 
     static void layout_symbol(const Symbol *item, Symbol::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_f_symbol(const FSymbol *item, FSymbol::LayoutData *ldata);
@@ -998,7 +985,7 @@ struct TLayout {
 
     static void layout_tie(Tie *item, LayoutContext &ctx);
     static void layout_time_sig(const TimeSig *item, TimeSig::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_time_tick_anchor(TimeTickAnchor *item, LayoutContext &);
+    static void layout_time_tick_anchor(const TimeTickAnchor *item, LayoutContext &);
     static void layout_tremolo_single(TremoloSingleChord *item, LayoutContext &ctx);
     static void layout_tremolo_two(TremoloTwoChord *item, LayoutContext &ctx);
     static void layout_tremolo_bar(const TremoloBar *item, TremoloBar::LayoutData *ldata);

@@ -905,6 +905,8 @@ struct ConstSnapNode {
     loia::u32 seg_idx = SnapNode::no_segment;
 
     inline bool is_segment() const noexcept { return seg_idx != SnapNode::no_segment; }
+
+    inline bool operator==(const SnapNode &other) const noexcept { return item == other.item && seg_idx == other.seg_idx; }
 };
 
 ConstSnapNode snap_node_before(const ConstSnapNode &node);
@@ -916,7 +918,7 @@ void connect_snap_nodes(SnapNode before, SnapNode after);
 void disconnect_snap_before(SnapNode node);
 void disconnect_snap_after(SnapNode node);
 void disconnect_snap_node(SnapNode node);
-void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef<void(SnapNode)> func);
 
@@ -1104,7 +1106,7 @@ protected:
     friend struct rendering::score::LayoutDataStore;
     friend void set_snap_before_raw(SnapNode node, SnapNode value);
     friend void set_snap_after_raw(SnapNode node, SnapNode value);
-    friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+    friend void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 
     static constexpr loia::u16 k_no_snap_seg = static_cast<loia::u16>(~loia::u16{0});
@@ -1160,8 +1162,6 @@ private:
     M_PROPERTY2(bool, is_appearance_linked_to_master, set_appearance_linked_to_master, true)
     M_PROPERTY2(bool, exclude_from_other_parts, set_exclude_from_other_parts, false)
     bool exclude_vertical_align_ = false;
-    static constexpr loia::u32 invalid_layout_slot = ~loia::u32{0};
-    loia::u32 layout_slot_ = invalid_layout_slot;
 
 public:
     using LayoutData = ItemLayoutData;
@@ -1320,7 +1320,8 @@ public:
 
     bool intersects(const RectF &r) const;
 
-    track_idx_t track() const;
+    inline track_idx_t track() const { return has_staff() ? track_ : engrave::base::nidx; }
+
     void set_track(track_idx_t val);
     void set_track_impl(track_idx_t val);
 
@@ -1342,7 +1343,7 @@ public:
     Staff *staff() noexcept;
     const Staff *staff() const noexcept;
 
-    inline bool has_staff() const noexcept { return track_ != engrave::base::nidx; }
+    inline bool has_staff() const noexcept { return track_ != no_track; }
 
     const StaffType *staff_type() const;
     bool on_tab_staff() const;
@@ -1509,7 +1510,7 @@ public:
     double mag_impl() const;
 
     // Storage belongs only to elements explicitly touched by layout/mutators.
-    inline bool has_layout_data() const { return layout_data_ != nullptr; }
+    bool has_layout_data() const;
 
     bool is_layout_data_current() const;
 
@@ -1610,7 +1611,7 @@ protected:
     EngravingItem(ElementType type, const EngravingItem &, bool link = false);
     void release_layout_data();
 
-    inline rendering::score::LayoutDataStore *bound_layout_store() const noexcept { return layout_store_; }
+    rendering::score::LayoutDataStore *bound_layout_store() const noexcept;
 
     int z_ = 0;
     Color color_; // element color attribute
@@ -1619,7 +1620,9 @@ private:
     ElementFlags flags_;
 
 protected:
-    track_idx_t track_ = engrave::base::nidx; // staffIdx * VOICES + voice
+    // Segment track counts are 32-bit. Preserve the public nidx sentinel on expansion.
+    static constexpr auto no_track = loia::max_value<loia::u32>();
+    loia::u32 track_ = no_track;
 
     static bool element_applies_to_track(const track_idx_t element_track, const track_idx_t ref_track,
                                          const VoiceAssignment voice_assignment, const Part *part);
@@ -1631,7 +1634,7 @@ private:
     friend struct ItemLayoutData;
     friend struct rendering::score::LayoutDataStore;
     friend struct EngravingObject;
-    friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+    friend void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     void transfer_layout_data(Score *destination);
 
@@ -1640,9 +1643,6 @@ private:
     PointF offset_; // offset from reference position, set by autoplace or user
 
     Spatium min_distance_; // autoplace min distance
-
-    LayoutData *layout_data_ = nullptr;
-    rendering::score::LayoutDataStore *layout_store_ = nullptr; // borrowed; runtime owns payloads
 
     ParenthesisId left_parenthesis_{};
     ParenthesisId right_parenthesis_{};
@@ -1661,7 +1661,7 @@ inline const EngravingItem *to_engraving_item(const EngravingObject *e) {
 }
 
 static_assert(!__is_polymorphic(EngravingItem));
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 136);
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 112);
 
 using LayoutParentObserver = void (*)(const EngravingItem *);
 
@@ -1774,11 +1774,7 @@ struct CmdState {
 
     inline staff_idx_t end_staff() const { return end_staff_; }
 
-    inline bool locked() const { return locked_; }
 
-    inline void lock() { locked_ = true; }
-
-    inline void unlock() { locked_ = false; }
 
 private:
     void set_measure_base(const MeasureBase *mb);
@@ -1792,7 +1788,5 @@ private:
     const MeasureBase *mb_ = nullptr;
     bool one_element_ = true;
     bool one_measure_base_ = true;
-
-    bool locked_ = false;
 };
 } // namespace engrave::score

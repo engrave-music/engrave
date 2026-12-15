@@ -10,15 +10,15 @@ import :api;
 
 namespace engrave::score::rendering::score {
 struct AlignmentLayout {
-    static void align_items_with_their_snapping_chain(const loia::Vec<SnapNode> &elements, const System *system);
-    static void align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system);
-    static void align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system);
-    static void align_items_group(const loia::Vec<SnapNode> &elements, const System *system);
-    static void align_hopo_letters(HammerOnPullOff *hopo, const System *system);
+    static void align_items_with_their_snapping_chain(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system);
+    static void align_items_for_system(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_group(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_group(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system);
+    static void align_hopo_letters(LayoutDataStore &store, HammerOnPullOff *hopo, const System *system);
 
 private:
-    static void move_item_to_y(EngravingItem *item, double y, const System *system);
-    static void move_item_to_y(SnapNode node, double y, const System *system);
+    static void move_item_to_y(LayoutDataStore &store, EngravingItem *item, double y, const System *system);
+    static void move_item_to_y(LayoutDataStore &store, SnapNode node, double y, const System *system);
     static double y_optical_center(const EngravingItem *item);
     static double y_optical_center(SnapNode node);
     static bool is_above(const EngravingItem *item);
@@ -59,11 +59,12 @@ struct Autoplace {
 
 struct HorizontalSpacing {
 
-    static double compute_spacing_for_full_system(System *system, double stretch_reduction = 1.0, double squeeze_factor = 1.0,
-                                                  bool override_min_measure_width = false);
-    static double update_spacing_for_last_added_measure(System *system, bool start_of_continuous_layout_region = false);
-    static void squeeze_system_to_fit(System *system, double &cur_sys_width, double target_sys_width);
-    static void justify_system(System *system, double cur_sys_width, double target_system_width);
+    static double compute_spacing_for_full_system(LayoutDataStore &store, System *system, double stretch_reduction = 1.0,
+                                                  double squeeze_factor = 1.0, bool override_min_measure_width = false);
+    static double update_spacing_for_last_added_measure(LayoutDataStore &store, System *system,
+                                                        bool start_of_continuous_layout_region = false);
+    static void squeeze_system_to_fit(LayoutDataStore &store, System *system, double &cur_sys_width, double target_sys_width);
+    static void justify_system(LayoutDataStore &store, System *system, double cur_sys_width, double target_system_width);
 
     static double min_horizontal_distance(const Shape &f, const Shape &s, double spatium, double squeeze_factor = 1.0);
     //! NOTE Temporary solution
@@ -117,7 +118,7 @@ private:
         bool ensure_min_stem_distance = false;
     };
 
-    static void space_measure_group(const loia::Vec<Measure *> &measure_group, HorizontalSpacingContext &ctx);
+    static void space_measure_group(LayoutDataStore &store, const loia::Vec<Measure *> &measure_group, HorizontalSpacingContext &ctx);
     static double get_first_segment_x_pos(Segment *segment, HorizontalSpacingContext &ctx);
     static loia::Vec<SegmentPosition> space_segments(const loia::Vec<Segment *> &seg_list, int start_seg_idx,
                                                      HorizontalSpacingContext &ctx);
@@ -145,13 +146,13 @@ private:
     static CrossBeamSpacing compute_cross_beam_spacing(Segment *this_seg, Segment *next_seg);
     static double min_stem_dist_on_non_adjacent_cross(const Segment *this_seg, const Segment *next_seg);
 
-    static void enforce_minimum_measure_widths(const loia::Vec<Measure *> measure_group);
+    static void enforce_minimum_measure_widths(LayoutDataStore &store, const loia::Vec<Measure *> measure_group);
     static double compute_min_measure_width(Measure *m);
     static void stretch_measure_to_target_width(Measure *m, double target_width);
 
     static void stretch_segments_to_width(loia::Vec<Spring> &springs, double width);
 
-    static void set_positions_and_widths(const loia::Vec<SegmentPosition> &segment_positions);
+    static void set_positions_and_widths(LayoutDataStore &store, const loia::Vec<SegmentPosition> &segment_positions);
 
     static bool is_special_note_padding_type(ElementType type);
     static void compute_note_padding(const Note *note, const EngravingItem *item2, ElementType type2, double &padding, double scaling);

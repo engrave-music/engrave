@@ -48,8 +48,8 @@ void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bend
     }
 
     for (GuitarBend *dive : dives) {
-        dive->compute_bend_amount();
-        dive->mutldata()->reset_dive_levels();
+        dive->compute_bend_text();
+        ctx.mut_ldata(dive)->reset_dive_levels();
     }
 
     for (loia::usize i = dives.size(); i-- > 0;) {
@@ -97,8 +97,8 @@ void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bend
             tab_pos == DirectionV::UP || (tab_pos == DirectionV::AUTO && ctx.conf().style_b(Sid::GUITAR_DIVES_ABOVE_STAFF));
 
         for (GuitarBend *d : dive_sequence) {
-            d->mutldata()->set_dive_levels(dive_levels);
-            d->mutldata()->set_above_staff(layout_above_staff);
+            ctx.mut_ldata(d)->set_dive_levels(dive_levels);
+            ctx.mut_ldata(d)->set_above_staff(layout_above_staff);
         }
     }
 }
@@ -129,29 +129,29 @@ void GuitarDiveLayout::layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegment
         bool align_to_grace = ctx.conf().style_b(Sid::ALIGN_PRE_BEND_AND_PRE_DIVE_TO_GRACE_NOTE);
         for (Note *note : start_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
-                note->mutldata()->visible = align_to_grace;
+                ctx.mut_ldata(note)->visible = align_to_grace;
             }
         }
         for (Note *note : end_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
-                note->mutldata()->visible = !align_to_grace;
+                ctx.mut_ldata(note)->visible = !align_to_grace;
             }
         }
     } else if (bend->is_full_release_dive() || seg.is_end_type()) {
         for (Note *note : end_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
-                note->mutldata()->visible = true;
+                ctx.mut_ldata(note)->visible = true;
             }
-            const auto visible = note->mutldata()->visible;
-            note->mutldata()->reset();
-            note->mutldata()->visible = visible;
-            note->mutldata()->ghost = true;
+            const auto visible = ctx.mut_ldata(note)->visible;
+            ctx.mut_ldata(note)->reset();
+            ctx.mut_ldata(note)->visible = visible;
+            ctx.mut_ldata(note)->ghost = true;
         }
         TLayout::layout_chord(end_note->chord(), ctx);
     } else if (!bend->is_full_release_dive() || !ctx.conf().style_b(Sid::SHOW_FRET_ON_FULL_BEND_RELEASE)) {
         for (Note *note : end_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
-                note->mutldata()->visible = false;
+                ctx.mut_ldata(note)->visible = false;
             }
         }
     }

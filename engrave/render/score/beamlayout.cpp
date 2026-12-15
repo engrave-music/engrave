@@ -34,10 +34,10 @@ using namespace engrave::score::rendering::score;
 
 // Rendering counterpart of the geometry-free edit helper. Preserve hook/stem
 // preparation and the remaining beam's geometry only during a layout run.
-void BeamLayout::detach_beam_for_layout(ChordRest *cr, bool beamed) {
+void BeamLayout::detach_beam_for_layout(LayoutDataStore &store, ChordRest *cr, bool beamed) {
     Beam *beam = cr->beam();
     const bool remaining = beam && beam->rendered_elements().size() > 1;
-    cr->mutldata()->rendered_beam = nullptr;
+    store.mut_data(*cr)->rendered_beam = nullptr;
     cr->clear_beamlet();
     if (beam) beam->remove_rendered(cr);
     if (remaining) cr->renderer()->layout_beam1(beam);
@@ -45,31 +45,31 @@ void BeamLayout::detach_beam_for_layout(ChordRest *cr, bool beamed) {
         auto *chord = to_chord(cr);
         if (chord->should_have_hook()) {
             if (!chord->hook()) {
-                auto &hook = chord->mutldata()->hook.emplace();
+                auto &hook = store.mut_data(*chord)->hook.emplace();
                 hook.track = chord->track();
                 apply_hook_overrides(*chord, hook);
             }
         } else if (chord->hook()) {
-            chord->mutldata()->hook.reset();
+            store.mut_data(*chord)->hook.reset();
         }
         chord->renderer()->layout_stem(chord);
     } else if (cr->is_chord()) {
-        ChordLayout::refresh_shape(to_chord(cr));
+        ChordLayout::refresh_shape(store, to_chord(cr));
     }
 }
 
-static void replace_beam_for_layout(ChordRest *cr, Beam *beam) {
+static void replace_beam_for_layout(LayoutDataStore &store, ChordRest *cr, Beam *beam) {
     if (cr->beam() == beam) {
         beam->add_rendered(cr);
         return;
     }
-    BeamLayout::detach_beam_for_layout(cr, true);
+    BeamLayout::detach_beam_for_layout(store, cr, true);
     beam->add_rendered(cr);
 }
 
 void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
 
-    Beam::LayoutData *ldata = item->mutldata();
+    Beam::LayoutData *ldata = ctx.mut_ldata(item);
     // all of the beam layout code depends on _elements being in order by tick
     // this may not be the case if two cr's were recently swapped.
     loia::sort(item->rendered_elements().begin(), item->rendered_elements().end(),
@@ -141,7 +141,7 @@ void BeamLayout::layout_if_need(Beam *item, const LayoutContext &ctx) {
 //    - calculate stem direction and set chord
 //---------------------------------------------------------
 void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
-    Beam::LayoutData *ldata = item->mutldata();
+    Beam::LayoutData *ldata = ctx.mut_ldata(item);
     ldata->effective_cross_staff_move.reset();
 
     const StaffType *staff_type = item->visual_staff() ? item->visual_staff()->staff_type_for_element(item) : nullptr;
@@ -309,7 +309,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
 
 void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<ChordRest *> &chord_rests, SpannerSegmentType, int frag) {
 
-    BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
+    BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
     ChordRest *start_cr = nullptr;
     ChordRest *end_cr = nullptr;
     if (chord_rests.empty()) {
@@ -361,7 +361,7 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         const auto endpoints = manual->value.value<PairF>();
         item->beam_fragments()[frag]->py1[fragment_index] = endpoints.first * item->visual_spatium();
         item->beam_fragments()[frag]->py2[fragment_index] = endpoints.second * item->visual_spatium();
-        BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
+        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
         double start_y = item->beam_fragments()[frag]->py1[fragment_index];
         double end_y = item->beam_fragments()[frag]->py2[fragment_index];
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
@@ -377,7 +377,7 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         end_y += item->page_pos().y();
         item->start_anchor().set_y(start_y);
         item->end_anchor().set_y(end_y);
-        item->mutldata()->set_anchors(item->start_anchor(), item->end_anchor());
+        ctx.mut_ldata(item)->set_anchors(item->start_anchor(), item->end_anchor());
         item->compute_and_set_slope();
         create_beam_segments(item, ctx, chord_rests);
         BeamLayout::set_trem_anchors(item, ctx);
@@ -388,14 +388,14 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
     // location depends on _isBesideTabStaff
 
     if (is_jianpu_staff) {
-        BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
-        BeamTremoloLayout::calculate_anchors(item, item->mutldata(), ctx, chord_rests, item->note_positions());
+        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
+        BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, item->note_positions());
         item->set_start_anchor(item->ldata()->start_anchor);
         item->set_end_anchor(item->ldata()->end_anchor);
         item->set_slope(0.0);
     } else if (!item->is_beside_tab_staff()) {
-        BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
-        BeamTremoloLayout::calculate_anchors(item, item->mutldata(), ctx, chord_rests, item->note_positions());
+        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
+        BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, item->note_positions());
         item->set_start_anchor(item->ldata()->start_anchor);
         item->set_end_anchor(item->ldata()->end_anchor);
         item->compute_and_set_slope();
@@ -409,13 +409,13 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
                 break;
             }
         }
-        BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
+        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
         double x1 = BeamTremoloLayout::chord_beam_anchor_x(item->ldata(), chord_rests.front(), ChordBeamAnchorType::START);
         double x2 = BeamTremoloLayout::chord_beam_anchor_x(item->ldata(), chord_rests.back(), ChordBeamAnchorType::END);
         double y = BeamTremoloLayout::chord_beam_anchor_y(item->ldata(), start_chord2);
         item->start_anchor() = PointF(x1, y);
         item->end_anchor() = PointF(x2, y);
-        item->mutldata()->set_anchors(item->start_anchor(), item->end_anchor());
+        ctx.mut_ldata(item)->set_anchors(item->start_anchor(), item->end_anchor());
     }
 
     item->beam_fragments()[frag]->py1[fragment_index] = item->start_anchor().y() - item->page_pos().y();
@@ -541,19 +541,19 @@ void BeamLayout::break_cross_measure_beams(Measure *measure, LayoutContext &ctx)
         }
 
         if (m_elements.size() == 1) {
-            detach_beam_for_layout(m_elements[0], false);
+            detach_beam_for_layout(ctx.mut_layout_data(), m_elements[0], false);
         }
 
         Beam *new_beam = nullptr;
         if (next_elements.size() > 1) {
-            new_beam = ctx.mut_dom().score()->renderer()->layout_data_store(*ctx.mut_dom().score()).create_beam();
+            new_beam = ctx.mut_layout_data().create_beam();
             new_beam->set_generated(true);
             new_beam->set_track(track);
         }
 
         const bool next_beamed = bool(new_beam);
         for (ChordRest *next_cr : next_elements) {
-            detach_beam_for_layout(next_cr, next_beamed);
+            detach_beam_for_layout(ctx.mut_layout_data(), next_cr, next_beamed);
             if (new_beam) {
                 new_beam->add_rendered(next_cr);
             }
@@ -581,18 +581,18 @@ void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool aft
             layout1(beam, ctx);
             beam = nullptr;
         }
-        if (step.discard) detach_beam_for_layout(step.discard, false);
-        if (step.detach) detach_beam_for_layout(cr, false);
+        if (step.discard) detach_beam_for_layout(ctx.mut_layout_data(), step.discard, false);
+        if (step.detach) detach_beam_for_layout(ctx.mut_layout_data(), cr, false);
         if (step.first) {
             beam = step.first->beam();
             if (!beam || beam->rendered_elements().empty() || beam->rendered_elements().front() != step.first) {
-                beam = ctx.mut_dom().score()->renderer()->layout_data_store(*ctx.mut_dom().score()).create_beam();
+                beam = ctx.mut_layout_data().create_beam();
                 beam->set_generated(true);
                 beam->set_track(main_note->track());
-                replace_beam_for_layout(step.first, beam);
+                replace_beam_for_layout(ctx.mut_layout_data(), step.first, beam);
             }
         }
-        if (step.append) replace_beam_for_layout(cr, beam);
+        if (step.append) replace_beam_for_layout(ctx.mut_layout_data(), cr, beam);
         if (step.finish_after) {
             beam->set_is_grace(true);
             layout1(beam, ctx);
@@ -604,15 +604,15 @@ void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool aft
         beam->set_is_grace(true);
         layout1(beam, ctx);
     } else if (a1) {
-        detach_beam_for_layout(a1, false);
+        detach_beam_for_layout(ctx.mut_layout_data(), a1, false);
     }
 }
 
 void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
 
-    const auto prepare = [](ChordRest *cr) {
+    const auto prepare = [&ctx](ChordRest *cr) {
         if (auto *previous = cr->ldata()->rendered_beam.value_or(cr->authored_beam())) previous->remove_rendered(cr);
-        cr->mutldata()->rendered_beam = cr->authored_beam();
+        ctx.mut_ldata(cr)->rendered_beam = cr->authored_beam();
         if (auto *authored = cr->authored_beam()) authored->add_rendered(cr);
     };
     for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
@@ -681,7 +681,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                 // Handle cross-measure beams
                 BeamMode mode = cr->beam_mode();
                 if (mode == BeamMode::MID || mode == BeamMode::END || mode == BeamMode::BEGIN16 || mode == BeamMode::BEGIN32) {
-                    ChordRest *prev_cr = ctx.mut_dom().find_cr(measure->tick() - Fraction::eps(), track);
+                    ChordRest *prev_cr = ctx.dom().score()->find_cr(measure->tick() - Fraction::eps(), track);
                     if (prev_cr) {
                         Beam *prev_beam = prev_cr->beam();
                         if (ctx.state().prev_measure() && Beam::can_continue_across_measure(prev_cr, cr)) {
@@ -689,8 +689,8 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                             if (prev_cr->is_chord()) {
                                 Chord *prev_chord = to_chord(prev_cr);
                                 if (prev_chord->hook()) {
-                                    prev_chord->mutldata()->hook.reset();
-                                    ChordLayout::refresh_shape(prev_chord);
+                                    ctx.mut_ldata(prev_chord)->hook.reset();
+                                    ChordLayout::refresh_shape(ctx.mut_layout_data(), prev_chord);
                                 }
                             }
                             //a1 = beam ? beam->rendered_elements().front() : prevCR;
@@ -698,7 +698,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                         } else if (prev_beam && prev_beam == cr->beam() && prev_beam->rendered_elements().front() == prev_cr) {
                             // remove the beam from the previous chordrest because we do not currently
                             // support cross-system beams
-                            detach_beam_for_layout(prev_cr, false);
+                            detach_beam_for_layout(ctx.mut_layout_data(), prev_cr, false);
                         }
                     }
                 }
@@ -707,7 +707,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
             bool has_all_rest = cr->beam() && cr->beam()->has_all_rests();
             bool is_a_rest_beam_start = cr->is_rest() && cr->beam_mode() == BeamMode::BEGIN;
             if (has_all_rest && !is_a_rest_beam_start) {
-                detach_beam_for_layout(cr, false);
+                detach_beam_for_layout(ctx.mut_layout_data(), cr, false);
             }
 
             // handle grace notes
@@ -728,18 +728,18 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                 if (step.detach) remove_pending = beam->rendered_elements().size() <= 1 || beam->has_all_rests();
                 beam = nullptr;
             }
-            if (step.discard && remove_pending) detach_beam_for_layout(step.discard, false);
-            if (step.detach) detach_beam_for_layout(cr, false);
+            if (step.discard && remove_pending) detach_beam_for_layout(ctx.mut_layout_data(), step.discard, false);
+            if (step.detach) detach_beam_for_layout(ctx.mut_layout_data(), cr, false);
             if (step.first) {
                 beam = step.first->beam();
                 if (!beam || beam->rendered_elements().empty() || beam->rendered_elements().front() != step.first) {
-                    beam = ctx.mut_dom().score()->renderer()->layout_data_store(*ctx.mut_dom().score()).create_beam();
+                    beam = ctx.mut_layout_data().create_beam();
                     beam->set_generated(true);
                     beam->set_track(track);
-                    replace_beam_for_layout(step.first, beam);
+                    replace_beam_for_layout(ctx.mut_layout_data(), step.first, beam);
                 }
             }
-            if (step.append) replace_beam_for_layout(cr, beam);
+            if (step.append) replace_beam_for_layout(ctx.mut_layout_data(), cr, beam);
             if (step.finish_after) {
                 layout1(beam, ctx);
                 beam = nullptr;
@@ -755,7 +755,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
             Beam *b = a1->beam();
             if (!(b && !b->rendered_elements().empty() && !b->has_all_rests() && b->rendered_elements().front() == a1 && next_cr &&
                   beam_mode_mid(next_cr->beam_mode()))) {
-                detach_beam_for_layout(a1, false);
+                detach_beam_for_layout(ctx.mut_layout_data(), a1, false);
             }
         }
     }
@@ -860,9 +860,9 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
         }
         line_moves *= up ? 1 : -1;
         double y_move = line_moves * line_distance;
-        rest->mutldata()->move_y(y_move);
+        ctx.mut_ldata(rest)->move_y(y_move);
         for (Rest *merged_rest : rest->ldata()->merged_rests) {
-            merged_rest->mutldata()->move_y(y_move);
+            ctx.mut_ldata(merged_rest)->move_y(y_move);
         }
 
         Segment *segment = rest->segment();
@@ -871,7 +871,7 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
         loia::Vec<Chord *> chords;
         loia::Vec<Rest *> rests;
         collect_chords_and_rest(segment, staff_idx, chords, rests);
-        RestLayout::resolve_rest_vs_chord(rests, chords, staff, segment);
+        RestLayout::resolve_rest_vs_chord(ctx.mut_layout_data(), rests, chords, staff, segment);
         RestLayout::resolve_rest_vs_rest(rests, staff, segment, ctx, /*considerBeams*/ true);
     }
 
@@ -913,7 +913,7 @@ void BeamLayout::check_cross_pos_and_stem_consistency(Beam *beam, LayoutContext 
         inconsistency_found = true;
         int cur_cross_staff_move = beam->ldata()->effective_cross_staff_move.value_or(beam->cross_staff_move());
         int diff = correct_cross_staff_idx - beam_cross_staff_idx;
-        beam->mutldata()->effective_cross_staff_move = cur_cross_staff_move + diff;
+        ctx.mut_ldata(beam)->effective_cross_staff_move = cur_cross_staff_move + diff;
     }
 
     if (inconsistency_found) {
@@ -1349,7 +1349,7 @@ void BeamLayout::create_beamlet_segment(Beam *item, const LayoutContext &ctx, Ch
     segments.push_back(b);
     cr->set_beamlet(BeamletRef{item, beamlet_index});
 
-    ChordLayout::fill_shape(cr, cr->mutldata(), ctx.conf());
+    ChordLayout::fill_shape(cr, ctx.mut_ldata(cr), ctx.conf());
     //! NOTE Moved from ChordRest::setBeamlet
     cr->segment()->create_shape(cr->v_staff_idx());
 }

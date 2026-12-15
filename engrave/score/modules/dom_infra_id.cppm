@@ -267,6 +267,7 @@ T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;
 
 template <typename T>
 struct DomHandleRange {
+    using Handle = DomHandle<loia::remove_cv_t<T>>;
     using value_type = T *;
     using size_type = loia::usize;
     using difference_type = loia::isize;
@@ -279,7 +280,7 @@ struct DomHandleRange {
 
         constexpr Iterator() noexcept = default;
 
-        constexpr Iterator(const Score *score, const DomHandle<T> *ptr) noexcept : score_(score), ptr_(ptr) {}
+        constexpr Iterator(const Score *score, const Handle *ptr) noexcept : score_(score), ptr_(ptr) {}
 
         T *operator*() const noexcept { return resolve_dom_handle(score_, *ptr_); }
 
@@ -331,12 +332,12 @@ struct DomHandleRange {
 
     private:
         const Score *score_ = nullptr;
-        const DomHandle<T> *ptr_ = nullptr;
+        const Handle *ptr_ = nullptr;
     };
 
     constexpr DomHandleRange() noexcept = default;
 
-    constexpr DomHandleRange(const Score *score, loia::Span<const DomHandle<T>> handles) noexcept : score_(score), handles_(handles) {}
+    constexpr DomHandleRange(const Score *score, loia::Span<const Handle> handles) noexcept : score_(score), handles_(handles) {}
 
     constexpr Iterator begin() const noexcept { return Iterator(score_, handles_.data()); }
 
@@ -356,12 +357,12 @@ struct DomHandleRange {
 
     T *back() const noexcept { return resolve_dom_handle(score_, handles_.back()); }
 
-    constexpr loia::Span<const DomHandle<T>> handles() const noexcept { return handles_; }
+    constexpr loia::Span<const Handle> handles() const noexcept { return handles_; }
 
     loia::Vec<T *> to_vec() const {
         loia::Vec<T *> out;
         out.reserve(handles_.size());
-        for (DomHandle<T> h : handles_) {
+        for (Handle h : handles_) {
             out.push_back(resolve_dom_handle(score_, h));
         }
         return out;
@@ -369,7 +370,7 @@ struct DomHandleRange {
 
 private:
     const Score *score_ = nullptr;
-    loia::Span<const DomHandle<T>> handles_{};
+    loia::Span<const Handle> handles_{};
 };
 
 } // namespace engrave::score

@@ -39,16 +39,16 @@ using namespace engrave::score::rendering::score;
 
 // MMR measures are display overlays. Authored items stay on real measures;
 // visible overlays own copies with no source identity or semantic registration.
-static EngravingItem *display_copy(const EngravingItem &source, EngravingItem &parent) {
+static EngravingItem *display_copy(LayoutDataStore &store, const EngravingItem &source, EngravingItem &parent) {
     EngravingItem *copy = source.clone_layout();
     copy->set_ownership_parent(&parent);
-    parent.score()->register_layout_copy(source, *copy);
+    store.register_layout_copy(source, *copy);
     return copy;
 }
 
-void MMRestLayout::clear_display_copies(Measure *measure) {
-    if (auto *store = measure->score()->layout_data_store()) store->retire_measure_borrowers(*measure);
-    measure->score()->clear_layout_copies(*measure);
+void MMRestLayout::clear_display_copies(Measure *measure, LayoutDataStore &store) {
+    store.retire_measure_borrowers(*measure);
+    store.clear_layout_copies(*measure);
     const auto items = measure->el().to_vec();
     for (auto *item : items) {
         if (!item->is_layout_copy()) continue;
@@ -108,10 +108,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     if (mmr_measure) {
         reuse_existing_mm_rest(ctx, mmr_measure, len);
     } else {
-        {
-            ScopedLayoutAllocation layout_alloc(ctx.mut_dom().score());
-            mmr_measure = Factory::create_measure(ctx.mut_dom().score());
-        }
+        mmr_measure = ctx.mut_layout_data().create_mm_rest();
         mmr_measure->set_ticks(len);
         mmr_measure->set_tick(first_measure->tick());
         apply_change_mmrest(first_measure, mmr_measure);
@@ -122,8 +119,8 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     mmr_measure->set_mm_rest_count(num_measures_in_mm_rest);
     mmr_measure->set_measure_number(first_measure->measure_number());
 
-    mmr_measure->mutldata()->mm_rest_first = first_measure;
-    mmr_measure->mutldata()->mm_rest_last = last_measure;
+    ctx.mut_ldata(mmr_measure)->mm_rest_first = first_measure;
+    ctx.mut_ldata(mmr_measure)->mm_rest_last = last_measure;
 
     mmr_measure->set_repeat_start(first_measure->repeat_start() || last_measure->repeat_start());
     mmr_measure->set_repeat_end(first_measure->repeat_end() || last_measure->repeat_end());
@@ -148,13 +145,13 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
 }
 
 void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last_measure, Measure *mmr_measure, LayoutContext &ctx) {
-    clear_display_copies(mmr_measure);
+    clear_display_copies(mmr_measure, ctx.mut_layout_data());
     // Jumps and breaks belong to the last real measure; left markers to the first.
     loia::Vec<EngravingItem *> items = last_measure->el().to_vec();
     for (EngravingItem *item : first_measure->el()) {
         if (item->is_marker() && first_measure != last_measure) items.push_back(item);
     }
-    for (const auto *item : items) mmr_measure->add_layout_element(display_copy(*item, *mmr_measure));
+    for (const auto *item : items) mmr_measure->add_layout_element(display_copy(ctx.mut_layout_data(), *item, *mmr_measure));
     mmr_measure->set_repeat_jump(last_measure->repeat_jump());
     mmr_measure->set_page_break(last_measure->page_break());
     mmr_measure->set_line_break(last_measure->line_break());
@@ -175,7 +172,8 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
             static const MMRestDecoration defaults;
             (record ? *record : defaults).apply(*rest);
             if (record)
-                for (auto id : record->children) rest->add(display_copy(*first_measure->score()->resolve(id), *rest));
+                for (auto id : record->children)
+                    rest->add(display_copy(ctx.mut_layout_data(), *first_measure->score()->resolve(id), *rest));
         }
         delete target.vspacer_up();
         delete target.vspacer_down();
@@ -183,7 +181,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
         target.set_vspacer_down(nullptr);
         if (record) {
             auto add_spacer = [&](SpacerType type, Spatium gap) {
-                ScopedLayoutAllocation allocation(ctx.mut_dom().score());
+                ScopedLayoutAllocation allocation(ctx.mut_layout_data());
                 auto *spacer = Factory::create_spacer(mmr_measure);
                 spacer->set_track(staff2track(staff));
                 spacer->set_spacer_type(type);
@@ -195,10 +193,12 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
         }
         delete target.measure_number();
         target.set_measure_number(nullptr);
-        if (auto *number = source.measure_number(); number && !number->generated()) mmr_measure->add(display_copy(*number, *mmr_measure));
+        if (auto *number = source.measure_number(); number && !number->generated())
+            mmr_measure->add(display_copy(ctx.mut_layout_data(), *number, *mmr_measure));
         delete target.mm_range_text();
         target.set_mm_range_text(nullptr);
-        if (auto *range = source.mm_range_text(); range && !range->generated()) mmr_measure->add(display_copy(*range, *mmr_measure));
+        if (auto *range = source.mm_range_text(); range && !range->generated())
+            mmr_measure->add(display_copy(ctx.mut_layout_data(), *range, *mmr_measure));
     }
     for (const auto type : loia::Array{SegmentType::HEADER_CLEF, SegmentType::CLEF})
         copy_elements(first_measure->find_segment_r(type, Fraction(0, 1)), mmr_measure, Fraction(0, 1), ctx, false);
@@ -273,9 +273,9 @@ void MMRestLayout::copy_annotations(const Segment *source, Segment *display, con
     if (!source || !display) return;
     for (const EngravingItem *item : source->rendered_annotations()) {
         if (!mm_rest_annotation(item->type())) continue;
-        if (const auto *existing = display->score()->layout_copy(*item); existing && existing->ownership_parent() == display) continue;
+        if (const auto *existing = ctx.mut_layout_data().layout_copy(*item); existing && existing->ownership_parent() == display) continue;
         if (check_visibility && (!item->visible() || !ctx.dom().staff(item->staff_idx())->layout_show())) continue;
-        display->add_layout_annotation(display_copy(*item, *display));
+        display->add_layout_annotation(display_copy(ctx.mut_layout_data(), *item, *display));
     }
 }
 
@@ -288,14 +288,12 @@ Segment *MMRestLayout::copy_elements(const Segment *source, Measure *measure, co
         const EngravingItem *item = rendered_source ? source->effective_element(track) : source->element(track);
         if (!item || !item->visible() || (check_visibility && !ctx.dom().staff(staff)->layout_show())) continue;
         if (auto *old = display->element(track)) {
-            if (auto *store = display->score()->layout_data_store()) {
-                store->retire_measure_borrowers(*measure);
-                store->retire_layout_copy(*old);
-            }
+            ctx.mut_layout_data().retire_measure_borrowers(*measure);
+            ctx.mut_layout_data().retire_layout_copy(*old);
             display->set_element(track, nullptr);
             delete old;
         }
-        display->set_element(track, display_copy(*item, *display));
+        display->set_element(track, display_copy(ctx.mut_layout_data(), *item, *display));
     }
     copy_annotations(source, display, ctx, check_visibility);
     return display;
@@ -307,37 +305,22 @@ void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, La
         return;
     }
 
-    int mn = ctx.state().measure_number();
-
     if (ctx.conf().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
         const auto run = mm_rest_run(*first_measure->score(), first_measure->style(), first_measure);
         if (auto *last_measure = run.last) {
-            for (auto *m = first_measure; m != last_measure;) {
-                m = m->next_measure();
-                ctx.mut_state().set_measure_number(MeasureLayout::adjust_measure_number(m, ctx.state().measure_number()));
-            }
             create_mm_rest(ctx, first_measure, last_measure, run.duration);
             ctx.mut_state().set_cur_measure(first_measure->mm_rest());
             ctx.mut_state().set_next_measure(ctx.conf().is_show_v_box() ? last_measure->next() : last_measure->next_measure());
-        } else {
-            if (first_measure->mm_rest()) {
-                remove_mm_rest_elements(first_measure->mm_rest(), ctx);
-                apply_change_mmrest(first_measure, nullptr);
-            }
-            ctx.mut_state().set_measure_number(mn);
+            return;
         }
-    } else if (first_measure->mm_rest()) {
+    }
+    if (auto *old = first_measure->mm_rest()) {
+        remove_mm_rest_elements(old, ctx);
         apply_change_mmrest(first_measure, nullptr);
-
-        if (first_measure->mm_rest_count() > 0) {
-            LOGD("mmrest: measureNumber %d += %d", ctx.state().measure_number(), first_measure->mm_rest_count());
-            int measure_number = ctx.state().measure_number() + first_measure->mm_rest_count() - 1;
-            ctx.mut_state().set_measure_number(measure_number);
-        }
     }
 }
 
-void MMRestLayout::remove_mm_rest_elements(Measure *measure, LayoutContext &) { clear_display_copies(measure); }
+void MMRestLayout::remove_mm_rest_elements(Measure *measure, LayoutContext &ctx) { clear_display_copies(measure, ctx.mut_layout_data()); }
 
 void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     if (!m->is_mm_rest() || !ctx.conf().style_b(Sid::MM_REST_SHOW_MEASURE_NUMBER_RANGE)) {
@@ -375,6 +358,6 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
         }
         // setXmlText is reimplemented to take care of brackets
         rr->set_xml_text(s);
-        TLayout::layout_mm_rest_range(rr, rr->mutldata(), ctx);
+        TLayout::layout_mm_rest_range(rr, ctx.mut_ldata(rr), ctx);
     }
 }

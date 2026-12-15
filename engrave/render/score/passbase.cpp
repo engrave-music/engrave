@@ -31,4 +31,4 @@ import :system;
 
 using namespace engrave::score::rendering::score;
 
-void PassBase::run(Score *score, LayoutContext &ctx) { do_run(score, ctx); }
+void PassBase::run(const Score *score, LayoutContext &ctx) { do_run(score, ctx); }

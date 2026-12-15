@@ -108,7 +108,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
             if (auto *mb = ctx.state().cur_measure(); mb->is_measure()) {
                 const auto start = mb->tick();
                 const auto end = to_measure(mb)->end_tick();
-                for (Part *p : ctx.dom().parts()) {
+                for (const Part *p : ctx.dom().parts()) {
                     if (!p->is_shared_part()) continue;
                     auto *part = to_shared_part(p);
                     const auto &states = part->rendered_states();
@@ -159,11 +159,11 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
             MeasureLayout::update_grace_notes(m, ctx);
 
             if (!system_lock) {
-                cur_sys_width = HorizontalSpacing::update_spacing_for_last_added_measure(system);
+                cur_sys_width = HorizontalSpacing::update_spacing_for_last_added_measure(ctx.mut_layout_data(), system);
             }
         } else if (ctx.state().cur_measure()->is_h_box()) {
             if (!system_lock) {
-                cur_sys_width = HorizontalSpacing::update_spacing_for_last_added_measure(system);
+                cur_sys_width = HorizontalSpacing::update_spacing_for_last_added_measure(ctx.mut_layout_data(), system);
             }
         } else {
             // vbox:
@@ -181,9 +181,6 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
             loia::Vec<const MeasureBase *> evicted = loia::Vec<const MeasureBase *>::of(ctx.state().cur_measure());
             while (ctx.state().prev_measure() && ctx.state().prev_measure()->no_break() && system->measures().size() > 1) {
                 ctx.mut_state().set_tick(ctx.state().tick() - ctx.state().cur_measure()->ticks());
-                if (ctx.state().cur_measure()->is_measure()) {
-                    ctx.mut_state().set_measure_number(to_measure(ctx.state().cur_measure())->measure_number());
-                }
 
                 ctx.mut_state().set_next_measure(ctx.mut_state().cur_measure());
                 ctx.mut_state().set_cur_measure(ctx.mut_state().prev_measure());
@@ -226,7 +223,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
             MeasureLayout::update_grace_notes(m, ctx);
 
             if (!system_lock) {
-                cur_sys_width = HorizontalSpacing::update_spacing_for_last_added_measure(system);
+                cur_sys_width = HorizontalSpacing::update_spacing_for_last_added_measure(ctx.mut_layout_data(), system);
             }
 
             if (ctx.state().cur_measure()->is_measure()) {
@@ -397,14 +394,14 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
     update_time_sig_above_staves_x_pos(system, ctx);
 
     // Recompute spacing to account for the last changes (barlines, hidden staves, etc)
-    cur_sys_width = HorizontalSpacing::compute_spacing_for_full_system(system);
+    cur_sys_width = HorizontalSpacing::compute_spacing_for_full_system(ctx.mut_layout_data(), system);
 
     if (cur_sys_width > target_system_width) {
-        HorizontalSpacing::squeeze_system_to_fit(system, cur_sys_width, target_system_width);
+        HorizontalSpacing::squeeze_system_to_fit(ctx.mut_layout_data(), system, cur_sys_width, target_system_width);
     }
 
     if (should_be_justified(system, cur_sys_width, target_system_width, ctx)) {
-        HorizontalSpacing::justify_system(system, cur_sys_width, target_system_width);
+        HorizontalSpacing::justify_system(ctx.mut_layout_data(), system, cur_sys_width, target_system_width);
     }
 
     clear_big_time_sig_not_shown(system, ctx);
@@ -487,14 +484,14 @@ System *SystemLayout::get_next_system(LayoutContext &ctx) {
     bool is_v_box = ctx.state().cur_measure()->is_v_box();
     System *system = nullptr;
     if (ctx.state().system_list().empty()) {
-        system = Factory::create_system(ctx.mut_dom().score());
+        system = ctx.mut_layout_data().create_system();
         ctx.mut_state().set_system_old_measure(nullptr);
     } else {
         system = engrave::base::take_first(ctx.mut_state().system_list());
         ctx.mut_state().set_system_old_measure(system->measures().empty() ? 0 : system->measures().back());
         system->clear(); // remove measures from system
     }
-    ctx.mut_dom().systems().push_back(system);
+    ctx.mut_layout_data().score_output().systems.push_back(system);
     if (!is_v_box) {
         loia::usize nstaves = ctx.dom().nstaves();
         system->adjust_staves_number(nstaves);
@@ -639,7 +636,7 @@ void SystemLayout::hide_empty_staves(System *system, LayoutContext &ctx, bool is
 
     const Fraction stick = system->first()->tick();
     const Fraction etick = system->last()->end_tick();
-    const auto &spanners = ctx.dom().score()->layout_data_store()->rendered_spanners(stick.ticks(), etick.ticks() - 1);
+    const auto &spanners = ctx.mut_layout_data().rendered_spanners(stick.ticks(), etick.ticks() - 1);
 
     const bool global_hide_if_empty =
         ctx.conf().style_b(Sid::HIDE_EMPTY_STAVES) && !(is_first_system && ctx.conf().style_b(Sid::DONT_HIDE_STAVES_IN_FIRST_SYSTEM));
@@ -775,12 +772,12 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                 Parenthesis *left_paren = time_sig->left_paren();
                 Parenthesis *right_paren = time_sig->right_paren();
                 if (!engrave::base::contains(time_sig_to_keep, time_sig)) {
-                    time_sig->mutldata()->reset(); // Eliminates the shape
+                    ctx.mut_ldata(time_sig)->reset(); // Eliminates the shape
                     if (left_paren) {
-                        left_paren->mutldata()->reset();
+                        ctx.mut_ldata(left_paren)->reset();
                     }
                     if (right_paren) {
-                        right_paren->mutldata()->reset();
+                        ctx.mut_ldata(right_paren)->reset();
                     }
                     continue;
                 }
@@ -789,7 +786,7 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                     // Center timeSig on its segment
                     RectF bbox = time_sig->ldata()->bbox();
                     double new_x_pos = -0.5 * (bbox.right() + bbox.left());
-                    time_sig->mutldata()->set_pos_x(new_x_pos);
+                    ctx.mut_ldata(time_sig)->set_pos_x(new_x_pos);
                 } else if (!seg.is_time_sig_repeat_announce_type()) {
                     // Left-align to parenthesis if present
                     double x_left_parens = loia::max_value<double>();
@@ -797,7 +794,7 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                         x_left_parens = left_paren->x() + left_paren->ldata()->bbox().left();
                     }
                     if (x_left_parens != loia::max_value<double>()) {
-                        time_sig->mutldata()->move_x(-x_left_parens);
+                        ctx.mut_ldata(time_sig)->move_x(-x_left_parens);
                     }
                 } else {
                     // TimeSigRepeatAnnounce: right-align to segment
@@ -810,7 +807,7 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                         x_right = loia::max(x_right, right_paren->ldata()->bbox().right() + right_paren->x());
                     }
                     if (x_right != loia::lowest_value<double>()) {
-                        time_sig->mutldata()->move_x(-x_right);
+                        ctx.mut_ldata(time_sig)->move_x(-x_right);
                     }
                 }
             }
@@ -840,7 +837,7 @@ void SystemLayout::clear_big_time_sig_not_shown(System *system, LayoutContext &c
                     continue;
                 }
                 if (!ts->show_on_this_staff() || ts->effective_staff_idx() == engrave::base::nidx) {
-                    ts->mutldata()->reset(); // Deletes shape
+                    ctx.mut_ldata(ts)->reset(); // Deletes shape
                 }
             }
         }
@@ -861,7 +858,7 @@ void SystemLayout::layout_sticking(const loia::Vec<Sticking *> stickings, System
     for (Sticking *sticking : stickings) {
         sticking_items.push_back(sticking);
     }
-    AlignmentLayout::align_items_for_system(sticking_items, system);
+    AlignmentLayout::align_items_for_system(ctx.mut_layout_data(), sticking_items, system);
 }
 
 void SystemLayout::layout_lyrics(const ElementsToLayout &elements, LayoutContext &ctx) {
@@ -922,7 +919,7 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
         }
 
         if (voltas_to_align.size() > 1) {
-            AlignmentLayout::align_items_group(voltas_to_align, system);
+            AlignmentLayout::align_items_group(ctx.mut_layout_data(), voltas_to_align, system);
             for (SnapNode vs : voltas_to_align) {
                 aligned_voltas.insert(to_volta(vs.item));
             }
@@ -938,7 +935,7 @@ void SystemLayout::layout_dynamic_expression_and_hairpins(const ElementsToLayout
     for (Dynamic *dynamic : elements_to_layout.dynamics) {
         TLayout::layout_item(dynamic, ctx);
         if (dynamic->autoplace()) {
-            Autoplace::autoplace_segment_element(dynamic, dynamic->mutldata());
+            Autoplace::autoplace_segment_element(dynamic, ctx.mut_ldata(dynamic));
             dynamics_expr_and_hairpins_to_align.push_back(SnapNode{dynamic});
         }
     }
@@ -958,10 +955,10 @@ void SystemLayout::layout_dynamic_expression_and_hairpins(const ElementsToLayout
         }
     }
 
-    AlignmentLayout::align_items_with_their_snapping_chain(dynamics_expr_and_hairpins_to_align, system);
+    AlignmentLayout::align_items_with_their_snapping_chain(ctx.mut_layout_data(), dynamics_expr_and_hairpins_to_align, system);
 }
 
-void SystemLayout::layout_parenthesis_and_big_time_sigs(const ElementsToLayout &elements_to_layout) {
+void SystemLayout::layout_parenthesis_and_big_time_sigs(LayoutDataStore &store, const ElementsToLayout &elements_to_layout) {
     System *system = elements_to_layout.system;
 
     for (Parenthesis *e : elements_to_layout.parenthesis) {
@@ -975,7 +972,7 @@ void SystemLayout::layout_parenthesis_and_big_time_sigs(const ElementsToLayout &
             TimeSigPlacement time_sig_placement = time_sig->style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>();
             if (time_sig_placement == TimeSigPlacement::ACROSS_STAVES) {
                 if (!time_sig->show_on_this_staff()) {
-                    e->mutldata()->reset();
+                    store.mut_data(*e)->reset();
                 }
                 continue;
             }
@@ -987,22 +984,22 @@ void SystemLayout::layout_parenthesis_and_big_time_sigs(const ElementsToLayout &
     }
 
     for (TimeSig *time_sig : elements_to_layout.time_sig_above_staves) {
-        Autoplace::autoplace_segment_element(time_sig, time_sig->mutldata());
+        Autoplace::autoplace_segment_element(time_sig, store.mut_data(*time_sig));
     }
 }
 
-static void autoplace_harmony(EngravingItem *harmony) {
+static void autoplace_harmony(LayoutDataStore &store, EngravingItem *harmony) {
     FretDiagram *fd_parent = harmony->parent()->is_fret_diagram() ? to_fret_diagram(harmony->parent()) : nullptr;
     if (fd_parent && !fd_parent->visible()) {
-        harmony->mutldata()->move_y(-fd_parent->pos().y());
+        store.mut_data(*harmony)->move_y(-fd_parent->pos().y());
     }
-    Autoplace::autoplace_segment_element(harmony, harmony->mutldata());
+    Autoplace::autoplace_segment_element(harmony, store.mut_data(*harmony));
 }
 
 void SystemLayout::layout_harmonies(const loia::Vec<Harmony *> harmonies, System *system, LayoutContext &ctx) {
     if (!ctx.conf().style_b(Sid::VERTICALLY_ALIGN_CHORD_SYMBOLS)) {
         for (Harmony *harmony : harmonies) {
-            autoplace_harmony(harmony);
+            autoplace_harmony(ctx.mut_layout_data(), harmony);
         }
         return;
     }
@@ -1018,27 +1015,27 @@ void SystemLayout::layout_harmonies(const loia::Vec<Harmony *> harmonies, System
             continue;
         }
 
-        TLayout::layout_harmony(h, h->mutldata(), ctx);
-        autoplace_harmony(h);
+        TLayout::layout_harmony(h, ctx.mut_ldata(h), ctx);
+        autoplace_harmony(ctx.mut_layout_data(), h);
         harmony_items_align.push_back(h);
         harmony_positions.insert({h->tick(), h->staff_idx()});
     }
 
-    AlignmentLayout::align_items_for_system(harmony_items_align, system);
+    AlignmentLayout::align_items_for_system(ctx.mut_layout_data(), harmony_items_align, system);
 
     for (EngravingItem *harmony : harmony_items_no_align) {
-        autoplace_harmony(harmony);
+        autoplace_harmony(ctx.mut_layout_data(), harmony);
     }
 }
 
 void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System *system, LayoutContext &ctx) {
     if (!ctx.conf().style_b(Sid::VERTICALLY_ALIGN_CHORD_SYMBOLS)) {
         for (FretDiagram *fret_diag : elements.fret_diagrams) {
-            Autoplace::autoplace_segment_element(fret_diag, fret_diag->mutldata());
+            Autoplace::autoplace_segment_element(fret_diag, ctx.mut_ldata(fret_diag));
         }
 
         for (Harmony *harmony : elements.harmonies) {
-            autoplace_harmony(harmony);
+            autoplace_harmony(ctx.mut_layout_data(), harmony);
         }
 
         for (FretDiagram *fret_diag : elements.fret_diagrams) {
@@ -1069,8 +1066,8 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
             continue;
         }
 
-        TLayout::layout_fret_diagram(fd, fd->mutldata(), ctx);
-        Autoplace::autoplace_segment_element(fd, fd->mutldata());
+        TLayout::layout_fret_diagram(fd, ctx.mut_ldata(fd), ctx);
+        Autoplace::autoplace_segment_element(fd, ctx.mut_ldata(fd));
         fret_items_align.push_back(fd);
         fret_harmony_positions.insert({fd->tick(), fd->staff_idx()});
     }
@@ -1086,25 +1083,25 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
             continue;
         }
 
-        Autoplace::autoplace_segment_element(h, h->mutldata());
+        Autoplace::autoplace_segment_element(h, ctx.mut_ldata(h));
         fret_harmony_positions.insert({h->tick(), h->staff_idx()});
     }
 
     // align 1 fret diagram per tick & staff
-    AlignmentLayout::align_items_for_system(fret_items_align, system);
+    AlignmentLayout::align_items_for_system(ctx.mut_layout_data(), fret_items_align, system);
 
     layout_harmonies(harmony_items_align, system, ctx);
 
     // autoplace everything else
     for (EngravingItem *item : fret_or_harmony_items_no_align) {
         if (item->is_fret_diagram()) {
-            Autoplace::autoplace_segment_element(item, item->mutldata());
+            Autoplace::autoplace_segment_element(item, ctx.mut_ldata(item));
             Harmony *harmony = to_fret_diagram(item)->harmony();
             if (harmony) {
-                autoplace_harmony(harmony);
+                autoplace_harmony(ctx.mut_layout_data(), harmony);
             }
         } else if (item->is_harmony()) {
-            autoplace_harmony(item);
+            autoplace_harmony(ctx.mut_layout_data(), item);
         }
     }
 }
@@ -1147,21 +1144,21 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
     }
 
     for (Chord *chord : elements_to_layout.chords) {
-        if (auto &symbol = chord->mutldata()->tab_dur) {
+        if (auto &symbol = ctx.mut_ldata(chord)->tab_dur) {
             TLayout::layout_tab_duration_symbol2(chord, *symbol);
-            ChordLayout::fill_shape(chord, chord->mutldata());
+            ChordLayout::fill_shape(chord, ctx.mut_ldata(chord));
         }
     }
 
     for (ChordRest *cr : elements_to_layout.chord_rests) {
         BeamLayout::layout_non_cross_beams(cr, ctx);
-        ChordLayout::fill_shape(cr, cr->mutldata(), ctx.conf());
+        ChordLayout::fill_shape(cr, ctx.mut_ldata(cr), ctx.conf());
     }
 
     // Beam layout changes grace stem lengths after horizontal spacing. Refresh
     // the chord/group shapes before skyline collection, including on first layout.
     for (Chord *chord : elements_to_layout.chords) {
-        for (Chord *grace : chord->grace_notes()) ChordLayout::fill_shape(grace, grace->mutldata(), ctx.conf());
+        for (Chord *grace : chord->grace_notes()) ChordLayout::fill_shape(grace, ctx.mut_ldata(grace), ctx.conf());
         if (!chord->grace_notes().empty()) {
             GraceNotesGroup &grace_before = ctx.update_grace_group(chord, false);
             GraceNotesGroup &grace_after = ctx.update_grace_group(chord, true);
@@ -1174,7 +1171,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
     RestLayout::check_full_measure_rest_collisions(elements_to_layout.system, ctx);
 
     for (BarLine *bl : elements_to_layout.barlines) {
-        TLayout::update_barline_shape(bl, bl->mutldata(), ctx);
+        TLayout::update_barline_shape(bl, ctx.mut_ldata(bl), ctx);
     }
 
     create_skylines(elements_to_layout, ctx);
@@ -1219,7 +1216,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
             StaffType *staff_type = slur->staff()->staff_type(slur->tick());
             if ((staff_type->is_tab_staff() && ctx.conf().style_b(Sid::HOPO_ALIGN_LETTERS_TAB_STAVES)) ||
                 (!staff_type->is_tab_staff() && ctx.conf().style_b(Sid::HOPO_ALIGN_LETTERS_STANDARD_STAVES))) {
-                AlignmentLayout::align_hopo_letters(to_hammer_on_pull_off(slur), system);
+                AlignmentLayout::align_hopo_letters(ctx.mut_layout_data(), to_hammer_on_pull_off(slur), system);
             }
         }
     }
@@ -1235,7 +1232,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
     for (FiguredBass *item : elements_to_layout.figured_bass) {
         TLayout::layout_item(item, ctx);
         if (item->autoplace()) {
-            Autoplace::autoplace_segment_element(item, item->mutldata(), true);
+            Autoplace::autoplace_segment_element(item, ctx.mut_ldata(item), true);
         }
     }
 
@@ -1252,14 +1249,14 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
             continue;
         }
         const bool above = MeasureNumberLayout::effective_placement(mno, ctx) == PlacementV::ABOVE;
-        Autoplace::autoplace_measure_element(mno, mno->mutldata(), above, true);
+        Autoplace::autoplace_measure_element(mno, ctx.mut_ldata(mno), above, true);
         system->staff(mno->staff_idx())
             ->skyline()
             .add(mno->ldata()->bbox().translated(mno->measure()->pos() + mno->pos() + mno->staff_offset()), mno);
     }
 
     for (MMRestRange *mmrr : elements_to_layout.mmr_ranges) {
-        Autoplace::autoplace_measure_element(mmrr, mmrr->mutldata());
+        Autoplace::autoplace_measure_element(mmrr, ctx.mut_ldata(mmrr));
         system->staff(mmrr->staff_idx())->skyline().add(mmrr->ldata()->bbox().translated(mmrr->measure()->pos() + mmrr->pos()), mmrr);
     }
 
@@ -1296,7 +1293,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
     }
 
     for (SystemText *system_text : elements_to_layout.system_text) {
-        TLayout::layout_system_text(system_text, system_text->mutldata());
+        TLayout::layout_system_text(system_text, ctx.mut_ldata(system_text));
     }
 
     layout_voltas(elements_to_layout, ctx);
@@ -1319,16 +1316,16 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
     }
 
     for (PlayCountText *pt : elements_to_layout.play_count_text) {
-        TLayout::layout_play_count_text(pt, pt->mutldata());
+        TLayout::layout_play_count_text(pt, ctx.mut_ldata(pt));
         if (pt->autoplace()) {
-            Autoplace::autoplace_segment_element(pt, pt->mutldata());
+            Autoplace::autoplace_segment_element(pt, ctx.mut_ldata(pt));
         }
     }
 
-    AlignmentLayout::align_items_with_their_snapping_chain(tempo_elements_to_align, system);
+    AlignmentLayout::align_items_with_their_snapping_chain(ctx.mut_layout_data(), tempo_elements_to_align, system);
 
     for (RehearsalMark *rehears_mark : elements_to_layout.reh_marks) {
-        Autoplace::autoplace_segment_element(rehears_mark, rehears_mark->mutldata());
+        Autoplace::autoplace_segment_element(rehears_mark, ctx.mut_ldata(rehears_mark));
     }
 
     for (EngravingItem *item : elements_to_layout.markers_and_jumps) {
@@ -1339,7 +1336,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         TLayout::layout_item(image, ctx);
     }
 
-    layout_parenthesis_and_big_time_sigs(elements_to_layout);
+    layout_parenthesis_and_big_time_sigs(ctx.mut_layout_data(), elements_to_layout);
 }
 
 void SystemLayout::collect_elements_to_layout(Measure *measure, ElementsToLayout &elements, const LayoutContext &ctx) {
@@ -1488,7 +1485,7 @@ void SystemLayout::collect_spanners_to_layout(ElementsToLayout &elements, const 
     Fraction stick = system->measures().front()->tick();
     Fraction etick = system->measures().back()->end_tick();
 
-    auto all_spanners = ctx.dom().score()->layout_data_store()->rendered_spanners(stick.ticks(), etick.ticks());
+    auto all_spanners = ctx.mut_layout_data().rendered_spanners(stick.ticks(), etick.ticks());
     loia::sort(all_spanners.begin(), all_spanners.end(),
                [](const auto *first, const auto *second) noexcept { return first->tick() < second->tick(); });
 
@@ -2077,7 +2074,7 @@ void SystemLayout::layout_system(System *system, LayoutContext &ctx, double lead
 
     SystemHeaderLayout::set_brackets_x_position(system, system->left_margin() + leading_h_boxes_width);
 
-    SystemHeaderLayout::set_instrument_names_horizontal_pos(system);
+    SystemHeaderLayout::set_instrument_names_horizontal_pos(system, ctx.mut_layout_data());
     SystemHeaderLayout::set_group_brackets_horizontal_pos(system);
 
     for (MeasureBase *mb : system->measures()) {
@@ -2101,7 +2098,7 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
 
     Box *vb = system->vbox();
     if (vb) {
-        BoxLayout::layout_box(vb, vb->mutldata(), ctx);
+        BoxLayout::layout_box(vb, ctx.mut_ldata(vb), ctx);
         system->setbbox(vb->ldata()->bbox());
         return;
     }
@@ -2291,8 +2288,8 @@ double SystemLayout::min_vert_space_for_cross_staff_beams(System *system, staff_
                 }
                 if (limiting_chord_above && limiting_chord_below) {
                     double min_space_required = limit_from_above - limit_from_below;
-                    beam->mutldata()->limiting_chord_above = limiting_chord_above;
-                    beam->mutldata()->limiting_chord_below = limiting_chord_below;
+                    ctx.mut_ldata(beam)->limiting_chord_above = limiting_chord_above;
+                    ctx.mut_ldata(beam)->limiting_chord_below = limiting_chord_below;
 
                     const BeamSegment *top_beam_segment_for_chord_above = beam->top_level_segment_for_element(limiting_chord_above);
                     const BeamSegment *top_beam_segment_for_chord_below = beam->top_level_segment_for_element(limiting_chord_below);
@@ -2333,7 +2330,7 @@ void SystemLayout::restore_layout2(System *system, LayoutContext &ctx) {
 void SystemLayout::set_measure_height(System *system, double height, LayoutContext &ctx) {
     double spatium = system->spatium();
     for (MeasureBase *m : system->measures()) {
-        MeasureBase::LayoutData *mldata = m->mutldata();
+        MeasureBase::LayoutData *mldata = ctx.mut_ldata(m);
         if (m->is_measure()) {
             // note that the factor 2 * _spatium must be corrected for when exporting
             // system distance in MusicXML (issue #24733)
@@ -2342,9 +2339,9 @@ void SystemLayout::set_measure_height(System *system, double height, LayoutConte
             mldata->set_bbox(m->absolute_from_spatium(to_h_box(m)->top_gap()), 0.0, m->width(), height);
             BoxLayout::layout_h_box2(to_h_box(m), ctx);
         } else if (m->is_t_box()) {
-            BoxLayout::layout_t_box(to_t_box(m), to_t_box(m)->mutldata(), ctx);
+            BoxLayout::layout_t_box(to_t_box(m), ctx.mut_ldata(to_t_box(m)), ctx);
         } else if (m->is_f_box()) {
-            BoxLayout::layout_f_box(to_f_box(m), to_f_box(m)->mutldata(), ctx);
+            BoxLayout::layout_f_box(to_f_box(m), ctx.mut_ldata(to_f_box(m)), ctx);
         } else {
             LOGD("unhandled measure type %s", m->type_name());
         }
@@ -2485,28 +2482,28 @@ void SystemLayout::update_skyline_for_element(EngravingItem *element, const Syst
     }
 }
 
-void SystemLayout::center_elements_between_staves(const System *system) {
+void SystemLayout::center_elements_between_staves(LayoutDataStore &store, const System *system) {
     loia::Vec<Gap> gaps;                    // populated by collectCenterableItems
     loia::Vec<MMRest *> mm_rests_to_center; // populated by collectCenterableItems
 
     collect_centerable_items(system, gaps, mm_rests_to_center);
 
     for (MMRest *mmrest : mm_rests_to_center) {
-        center_mm_rest_between_staves(mmrest, system);
+        center_mm_rest_between_staves(store, mmrest, system);
     }
 
     const double min_horizontal_clearance = system->style().style_absolute(Sid::SKYLINE_MIN_HORIZONTAL_CLEARANCE);
 
     for (const Gap &gap : gaps) {
         if (!gap.items.empty()) {
-            center_items_in_gap(gap, system, min_horizontal_clearance);
+            center_items_in_gap(store, gap, system, min_horizontal_clearance);
         }
     }
 }
 
 void SystemLayout::center_pending_systems(LayoutContext &ctx) {
     for (System *system : ctx.state().systems_needing_centering()) {
-        center_elements_between_staves(system);
+        center_elements_between_staves(ctx.mut_layout_data(), system);
     }
 
     ctx.mut_state().clear_systems_needing_centering();
@@ -2694,7 +2691,7 @@ bool SystemLayout::shapes_stack_vertically(const Shape &shape1, const Shape &sha
     return false;
 }
 
-void SystemLayout::center_big_time_sigs_across_staves(const System *system) {
+void SystemLayout::center_big_time_sigs_across_staves(LayoutDataStore &store, const System *system) {
     staff_idx_t nstaves = system->score()->nstaves();
     for (MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
@@ -2732,7 +2729,7 @@ void SystemLayout::center_big_time_sigs_across_staves(const System *system) {
                 double y_top = system->staff(this_staff_idx)->y() + system->score()->staff(this_staff_idx)->staff_height(segment.tick());
                 double y_bottom = system->staff(next_staff_idx)->y() + system->score()->staff(next_staff_idx)->staff_height(segment.tick());
                 double new_y_pos = 0.5 * (y_bottom - y_top);
-                time_sig->mutldata()->set_pos_y(new_y_pos);
+                store.mut_data(*time_sig)->set_pos_y(new_y_pos);
             }
         }
     }
@@ -2870,7 +2867,7 @@ static SkylineLine skyline_facing_gap(const System *system, staff_idx_t staff_id
     return filtered_skyline;
 }
 
-void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, double min_horizontal_clearance) {
+void SystemLayout::center_items_in_gap(LayoutDataStore &store, const Gap &gap, const System *system, double min_horizontal_clearance) {
     /* Nothing which is itself centered in this gap may take part in measuring it */
     loia::HashSet<const EngravingItem *> movable_items;
     for (const CenterableItem &gap_item : gap.items) {
@@ -2931,7 +2928,7 @@ void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, dou
         }
 
         for (const loia::Vec<const CenterableItem *> &group : group_items_to_center_together(items_to_center, min_horizontal_clearance)) {
-            center_item_group(group, system, upper_skyline, lower_skyline, gap.y_staff_diff, min_horizontal_clearance);
+            center_item_group(store, group, system, upper_skyline, lower_skyline, gap.y_staff_diff, min_horizontal_clearance);
         }
         return;
     }
@@ -3050,8 +3047,9 @@ double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem 
     return slack == loia::max_value<double>() ? 0.0 : loia::max(slack, 0.0);
 }
 
-void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &group, const System *system, const SkylineLine &upper_skyline,
-                                     const SkylineLine &lower_skyline, double y_staff_diff, double min_horizontal_clearance) {
+void SystemLayout::center_item_group(LayoutDataStore &store, const loia::Vec<const CenterableItem *> &group, const System *system,
+                                     const SkylineLine &upper_skyline, const SkylineLine &lower_skyline, double y_staff_diff,
+                                     double min_horizontal_clearance) {
     // The least space each half has on either side
     double upper_half_space_above = loia::max_value<double>();
     double upper_half_space_below = loia::max_value<double>();
@@ -3123,13 +3121,13 @@ void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &gr
                 seg->pos.ry() += item_move;
             }
         } else {
-            centerable_item->item->mutldata()->move_y(item_move);
+            store.mut_data(*centerable_item->item)->move_y(item_move);
         }
         update_skyline_for_element(centerable_item->item, system, item_move);
     }
 }
 
-void SystemLayout::center_mm_rest_between_staves(MMRest *mm_rest, const System *system) {
+void SystemLayout::center_mm_rest_between_staves(LayoutDataStore &store, MMRest *mm_rest, const System *system) {
     staff_idx_t this_idx = mm_rest->staff_idx();
     IF_ASSERT_FAILED(this_idx > 0) { return; }
 
@@ -3146,7 +3144,7 @@ void SystemLayout::center_mm_rest_between_staves(MMRest *mm_rest, const System *
     double y_base_line = 0.5 * (y_staff_diff - number_bbox.height());
     double y_diff = y_base_line - number_bbox.top();
 
-    mm_rest->mutldata()->y_number_pos += y_diff;
+    store.mut_data(*mm_rest)->y_number_pos += y_diff;
 }
 
 void SystemLayout::MeasureState::clear() {
@@ -3165,15 +3163,16 @@ void SystemLayout::MeasureState::restore_measure(LayoutContext &ctx) {
     for (const auto &[part, saved] : stave_sharing_states) {
         const auto &current = part->rendered_states();
         if (loia::equal(current.lower_bound(tick), current.lower_bound(end_tick), saved.begin(), saved.end())) continue;
-        part->remove_rendered_states(tick, end_tick);
-        for (const auto &[state_tick, state] : saved) part->set_rendered_state(state_tick, state);
+        auto &dest = ctx.mut_layout_data().score_output().stave_sharing_states[part];
+        dest.erase(dest.lower_bound(tick), dest.lower_bound(end_tick));
+        for (const auto &[state_tick, state] : saved) dest.insert_or_assign(state_tick, state);
         map_changed = true;
     }
     if (map_changed) {
         StaveSharingLayout::update_notation_without_recomputing_track_map(measure, ctx);
     }
 
-    measure->mutldata()->set_pos_x(measure_pos);
+    ctx.mut_ldata(measure)->set_pos_x(measure_pos);
     measure->set_width(measure_width);
     for (auto pair : element_positions) {
         pair.first->set_pos(pair.second);

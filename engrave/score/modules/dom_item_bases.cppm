@@ -1504,7 +1504,7 @@ public:
     loia::usize value_line_segment_count() const;
     LineSegmentDataBase *value_line_segment_at(loia::usize idx);
     const LineSegmentDataBase *value_line_segment_at(loia::usize idx) const;
-    loia::usize raw_value_line_segment_count();
+    loia::usize raw_value_line_segment_count() const;
     LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx);
     const LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx) const;
     LineSegmentDataBase *front_value_line_segment();

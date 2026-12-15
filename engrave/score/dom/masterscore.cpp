@@ -320,6 +320,7 @@ void MasterScore::add_layout_flags_master(LayoutFlags val) {
 }
 
 void MasterScore::set_layout_all(staff_idx_t staff, const EngravingItem *e) {
+    if (is_layout_locked()) return;
     invalidate_source_scores(*this);
     invalidate_layouts(Fraction(0, 1), Fraction(-1, 1));
     cmd_state_.set_tick(Fraction(0, 1));
@@ -341,6 +342,7 @@ void MasterScore::set_layout_all(staff_idx_t staff, const EngravingItem *e) {
 //---------------------------------------------------------
 
 void MasterScore::set_layout(const Fraction &t, staff_idx_t staff, const EngravingItem *e) {
+    if (is_layout_locked()) return;
     if (t >= Fraction(0, 1)) {
         invalidate_normalization_at(*this, t);
         invalidate_layouts(t, t);
@@ -355,6 +357,7 @@ void MasterScore::set_layout(const Fraction &t, staff_idx_t staff, const Engravi
 }
 
 void MasterScore::set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e) {
+    if (is_layout_locked()) return;
     if (tick1 >= Fraction(0, 1)) {
         invalidate_normalization_at(*this, tick1);
         invalidate_layouts(tick1, tick1);

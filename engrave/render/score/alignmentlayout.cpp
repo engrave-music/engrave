@@ -34,7 +34,7 @@ import :system;
  */
 
 namespace engrave::score::rendering::score {
-void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system) {
     if (elements.empty()) {
         return;
     }
@@ -46,11 +46,11 @@ void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elemen
     }
 
     for (EngravingItem *element : elements) {
-        move_item_to_y(element, outermost_y, system);
+        move_item_to_y(store, element, outermost_y, system);
     }
 }
 
-void AlignmentLayout::align_items_group(const loia::Vec<SnapNode> &elements, const System *system) {
+void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system) {
     if (elements.empty()) {
         return;
     }
@@ -62,15 +62,15 @@ void AlignmentLayout::align_items_group(const loia::Vec<SnapNode> &elements, con
     }
 
     for (SnapNode element : elements) {
-        move_item_to_y(element, outermost_y, system);
+        move_item_to_y(store, element, outermost_y, system);
     }
 }
 
-void AlignmentLayout::align_hopo_letters(HammerOnPullOff *hopo, const System *system) {
+void AlignmentLayout::align_hopo_letters(LayoutDataStore &store, HammerOnPullOff *hopo, const System *system) {
     IF_ASSERT_FAILED(!hopo->segments_empty()) { return; }
 
     SlurTieSegmentData *hopo_segment = nullptr;
-    for (SlurTieSegmentData &seg : hopo->mutldata()->slur_segments) {
+    for (SlurTieSegmentData &seg : store.mut_data(*hopo)->slur_segments) {
         if (seg.system == system) {
             hopo_segment = &seg;
             break;
@@ -131,11 +131,12 @@ void AlignmentLayout::align_hopo_letters(HammerOnPullOff *hopo, const System *sy
     }
 
     for (EngravingItem *art : tappings_to_align) {
-        move_item_to_y(art, outermost_y, system);
+        move_item_to_y(store, art, outermost_y, system);
     }
 }
 
-void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<SnapNode> &elements, const System *system) {
+void AlignmentLayout::align_items_with_their_snapping_chain(LayoutDataStore &store, const loia::Vec<SnapNode> &elements,
+                                                            const System *system) {
     loia::HashSet<SnapNode> aligned_items;
 
     double outermost_y = 0.0;
@@ -150,9 +151,9 @@ void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<Snap
         }
     };
 
-    auto move_elements_to_outermost_y = [&outermost_y, &aligned_items, system](SnapNode node) {
+    auto move_elements_to_outermost_y = [&store, &outermost_y, &aligned_items, system](SnapNode node) {
         aligned_items.insert(node);
-        move_item_to_y(node, outermost_y, system);
+        move_item_to_y(store, node, outermost_y, system);
     };
 
     for (SnapNode node : elements) {
@@ -165,7 +166,7 @@ void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<Snap
     }
 }
 
-void AlignmentLayout::align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_for_system(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system) {
     struct StaffItemGroups {
         loia::Vec<EngravingItem *> items_above;
         loia::Vec<EngravingItem *> items_below;
@@ -181,21 +182,21 @@ void AlignmentLayout::align_items_for_system(const loia::Vec<EngravingItem *> &e
     }
 
     for (const auto &staff_item : staff_items) {
-        AlignmentLayout::align_items_group(staff_item.second.items_above, system);
-        AlignmentLayout::align_items_group(staff_item.second.items_below, system);
+        AlignmentLayout::align_items_group(store, staff_item.second.items_above, system);
+        AlignmentLayout::align_items_group(store, staff_item.second.items_below, system);
     }
 }
 
-void AlignmentLayout::move_item_to_y(EngravingItem *item, double y, const System *system) {
+void AlignmentLayout::move_item_to_y(LayoutDataStore &store, EngravingItem *item, double y, const System *system) {
     double cur_y = y_optical_center(item);
     double y_diff = y - cur_y;
-    item->mutldata()->move_y(y_diff);
+    store.mut_data(*item)->move_y(y_diff);
     SystemLayout::update_skyline_for_element(item, system, y_diff);
 }
 
-void AlignmentLayout::move_item_to_y(SnapNode node, double y, const System *system) {
+void AlignmentLayout::move_item_to_y(LayoutDataStore &store, SnapNode node, double y, const System *system) {
     if (!node.is_segment()) {
-        move_item_to_y(node.item, y, system);
+        move_item_to_y(store, node.item, y, system);
         return;
     }
     double cur_y = y_optical_center(node);

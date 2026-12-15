@@ -136,7 +136,7 @@ System::~System() {
             if (auto *seg = static_cast<SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
                 if (ref.spanner->is_text_line_base()) {
                     auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
-                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+                    clear_snap_peer_links(ConstSnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
                 }
                 seg->system = nullptr;
             }
@@ -230,7 +230,7 @@ void System::clear() {
             if (auto *seg = static_cast<SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
                 if (ref.spanner->is_text_line_base()) {
                     auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
-                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+                    clear_snap_peer_links(ConstSnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
                 }
                 seg->system = nullptr;
             }
@@ -258,7 +258,7 @@ void System::remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType
     segment_refs_.erase_if([target](const SpannerSegmentRef &ref) noexcept { return ref == target; });
 }
 
-void System::remove_spanner_refs(Spanner *spanner) noexcept {
+void System::remove_spanner_refs(const Spanner *spanner) noexcept {
     segment_refs_.erase_if([spanner](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner; });
 }
 

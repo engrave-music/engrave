@@ -79,10 +79,10 @@ TimeTickAnchor *EditTimeTickAnchors::create_time_tick_anchor(Measure *measure, F
 }
 
 void EditTimeTickAnchors::update_layout(Measure *measure) {
-    measure->compute_rendered_ticks();
+    measure->compute_rendered_ticks(*measure->score()->layout_data_store());
 
     Score *score = measure->score();
-    LayoutContext ctx(score);
+    LayoutContext ctx(*score, *score->layout_data_store());
     MeasureLayout::layout_time_tick_anchors(measure, ctx);
 }
 

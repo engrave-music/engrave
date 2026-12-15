@@ -238,6 +238,8 @@ struct Session {
         MasterScore &master = master_of(*doc);
         change(master);
         master.set_layout_all();
+        // Finish the direct source edit before observing it. Rendering no longer normalizes the score.
+        normalize_document(master);
         trace.push_back(observe(*doc, "direct"));
     }
 

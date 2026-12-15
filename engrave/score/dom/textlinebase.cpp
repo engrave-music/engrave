@@ -50,7 +50,7 @@ TextLineBase::LayoutData::~LayoutData() noexcept {
         Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
         for (loia::u32 i = 0; i < static_cast<loia::u32>(segments.size()); ++i) {
             TextLineBaseSegmentData &seg = segments[i];
-            clear_snap_peer_links(SnapNode{owner, i}, seg.snapped_before, seg.snapped_after);
+            clear_snap_peer_links(ConstSnapNode{owner, i}, seg.snapped_before, seg.snapped_after);
             if (seg.system) {
                 seg.system->remove_spanner_refs(owner);
                 seg.system = nullptr;

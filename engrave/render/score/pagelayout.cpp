@@ -47,11 +47,11 @@ using namespace engrave::score::rendering::score;
 
 void PageLayout::get_next_page(LayoutContext &ctx) {
     LayoutState &state = ctx.mut_state();
-    DomAccessor &dom = ctx.mut_dom();
+    const auto &dom = ctx.dom();
 
     if (!state.page() || state.page_idx() >= dom.npages()) {
-        state.set_page(Factory::create_page(dom.score()));
-        dom.pages().push_back(state.page());
+        state.set_page(ctx.mut_layout_data().create_page());
+        ctx.mut_layout_data().score_output().pages.push_back(state.page());
         state.set_prev_system(nullptr);
         state.set_page_old_measure(nullptr);
     } else {
@@ -69,7 +69,7 @@ void PageLayout::get_next_page(LayoutContext &ctx) {
         }
         state.set_prev_system(systems.empty() ? nullptr : systems.back());
     }
-    state.page()->mutldata()->set_bbox(0.0, 0.0, ctx.conf().lo_width(), ctx.conf().lo_height());
+    ctx.mut_ldata(state.page())->set_bbox(0.0, 0.0, ctx.conf().lo_width(), ctx.conf().lo_height());
     state.page()->set_page_number(state.page_idx());
     double x = 0.0;
     double y = 0.0;
@@ -202,14 +202,14 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         } else if (ctx.state().range_done()) {
             // take next system unchanged
             if (system_idx > 0) {
-                next_system = engrave::base::value(ctx.mut_dom().systems(), system_idx++);
+                next_system = engrave::base::value(ctx.mut_layout_data().score_output().systems, system_idx++);
                 if (!next_system) {
                     // TODO: handle next movement
                 }
             } else {
                 next_system = ctx.state().system_list().empty() ? 0 : engrave::base::take_first(ctx.mut_state().system_list());
                 if (next_system) {
-                    ctx.mut_dom().systems().push_back(next_system);
+                    ctx.mut_layout_data().score_output().systems.push_back(next_system);
                 }
             }
         } else {
@@ -384,20 +384,20 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
     if (ctx.conf().is_mode(LayoutMode::SYSTEM)) {
         const System *s = page->systems().back();
         double height = s ? s->pos().y() + s->height() + s->min_bottom() : ctx.state().page()->tm();
-        page->mutldata()->set_bbox(0.0, 0.0, ctx.conf().lo_width(), height + ctx.state().page()->bm());
+        ctx.mut_ldata(page)->set_bbox(0.0, 0.0, ctx.conf().lo_width(), height + ctx.state().page()->bm());
     }
 
     layout_cross_staff_elements(ctx, page);
 
     for (System *system : page->systems()) {
-        SystemLayout::center_elements_between_staves(system);
+        SystemLayout::center_elements_between_staves(ctx.mut_layout_data(), system);
         ctx.mut_state().remove_system_needing_centering(system);
     }
 
     if (ctx.conf().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() == TimeSigPlacement::ACROSS_STAVES &&
         ctx.conf().style_b(Sid::TIME_SIG_CENTER_ACROSS_STAVE_GROUP)) {
         for (const System *system : page->systems()) {
-            SystemLayout::center_big_time_sigs_across_staves(system);
+            SystemLayout::center_big_time_sigs_across_staves(ctx.mut_layout_data(), system);
         }
     }
 
@@ -431,7 +431,7 @@ void PageLayout::layout_cross_staff_slurs(LayoutContext &ctx, System *system) {
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->end_tick();
 
-    const auto spanners = ctx.dom().score()->layout_data_store()->rendered_spanners(stick.ticks(), etick.ticks());
+    const auto spanners = ctx.mut_layout_data().rendered_spanners(stick.ticks(), etick.ticks());
     for (Spanner *sp : spanners) {
         if (!sp->is_slur() || sp->tick() == etick || !system->staff(sp->staff_idx())->show()) {
             continue;
@@ -452,12 +452,12 @@ void PageLayout::layout_cross_staff_slurs(LayoutContext &ctx, System *system) {
     }
 }
 
-void PageLayout::repair_shared_spanners(Score &score) {
-    const auto &systems = score.systems();
-    auto &pages = score.pages();
+void PageLayout::repair_shared_spanners(LayoutContext &ctx) {
+    auto &store = ctx.mut_layout_data();
+    const auto &systems = store.score_output().systems;
+    auto &pages = store.score_output().pages;
     if (systems.empty() || pages.empty()) return;
 
-    auto &store = *score.layout_data_store();
     bool refit = false;
     for (auto *span : store.score_output().shared_spanners) {
         // Note-anchored copies are laid out with their notes, outside the system spanner pass.
@@ -483,7 +483,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
                 stale |= !segment || segment->authored_ordinal != covered.size();
                 covered.push_back(system);
             }
-            auto &segments = slur->mutldata()->slur_segments;
+            auto &segments = ctx.mut_ldata(slur)->slur_segments;
             for (loia::u32 i = 0; i < static_cast<loia::u32>(segments.size()); ++i) {
                 if (!segments[i].system || loia::find(covered.begin(), covered.end(), segments[i].system) != covered.end()) continue;
                 slur->move_segment_to_system(i, nullptr);
@@ -518,7 +518,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
         loia::Optional<PlacementV> placement;
         if (line->is_hairpin()) {
             auto *hairpin = to_hairpin(line);
-            hairpin->mutldata()->voice_placement = hairpin->directed_placement();
+            ctx.mut_ldata(hairpin)->voice_placement = hairpin->directed_placement();
             placement = hairpin->placement();
         }
 
@@ -565,7 +565,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
 
     // Shared output is final now. Rebuild the skylines in normal stacking
     // order, then fit the existing systems to pages using their new heights.
-    LayoutContext fit(&score);
+    LayoutContext fit(*ctx.dom().score(), store);
     auto &state = fit.mut_state();
     state.set_tick(systems.back()->end_tick());
     state.set_end_tick(state.tick());
@@ -624,7 +624,7 @@ void PageLayout::layout_artic_and_fingering_on_cross_staff_beams(LayoutContext &
                         }
                         Fingering *fingering = to_fingering(e);
                         if (fingering->is_on_cross_beam_side()) {
-                            TLayout::layout_fingering(fingering, fingering->mutldata());
+                            TLayout::layout_fingering(fingering, ctx.mut_ldata(fingering));
                             if (fingering->add_to_skyline()) {
                                 const Note *n = fingering->note();
                                 const RectF r = fingering->ldata()->bbox().translated(fingering->pos() + n->pos() + n->chord()->pos() +
@@ -731,11 +731,11 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
     double y = page->systems()[0]->y();
     for (int i = 0; i < gaps; ++i) {
         System *s1 = page->systems()[i];
-        s1->mutldata()->set_pos_y(y);
+        ctx.mut_ldata(s1)->set_pos_y(y);
         y += s1->distance();
     }
 
-    page->systems().back()->mutldata()->set_pos_y(y);
+    ctx.mut_ldata(page->systems().back())->set_pos_y(y);
 }
 
 void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer_padding, bool squeeze_to_fit) {
@@ -921,7 +921,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
         if (prv_system == vgd->system) {
             staff_shift += vgd->actual_added_space();
         } else {
-            vgd->system->mutldata()->move_y(system_shift);
+            ctx.mut_ldata(vgd->system)->move_y(system_shift);
             if (prv_system) {
                 prv_system->set_distance(vgd->system->y() - prv_system->y());
                 prv_system->set_height(prv_system->height() + staff_shift);
@@ -977,7 +977,7 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
 
     DO_ASSERT(system && next_system);
 
-    Score *score = system->score();
+    const Score *score = system->score();
     loia::usize system_idx = engrave::base::index_of(score->systems(), system);
     IF_ASSERT_FAILED(system_idx != engrave::base::nidx) { return; }
 

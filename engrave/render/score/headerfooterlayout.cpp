@@ -179,9 +179,9 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
         Text *dummy_text = nullptr;
         {
             ScopedLayoutAllocation layout_alloc(page->score());
-            dummy_text = Factory::create_text(ctx.dom().dummy_parent(), text->text_style_type());
+            dummy_text = ctx.mut_layout_data().create_header_text(text->text_style_type());
         }
-        dummy_text->mutldata()->blocks = loia::Vec<TextBlock>::of(replace_text_macros(ctx, page, old_block));
+        ctx.mut_ldata(dummy_text)->blocks = loia::Vec<TextBlock>::of(replace_text_macros(ctx, page, old_block));
         dummy_text->gen_text();
         dummy_text->create_blocks();
         if (dummy_text->xml_text().empty()) {
@@ -197,8 +197,8 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
         return false;
     }
 
-    text->mutldata()->blocks = new_blocks;
-    TLayout::layout_text(text, text->mutldata());
+    ctx.mut_ldata(text)->blocks = new_blocks;
+    TLayout::layout_text(text, ctx.mut_ldata(text));
 
     return true;
 }

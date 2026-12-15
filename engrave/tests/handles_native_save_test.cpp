@@ -41,7 +41,7 @@ TEST("NativeSave/ColdEqualsWarm") {
             auto rendered = document.render({.score = score->is_master() ? engrave::ScoreSel{} : engrave::ScoreSel{engine_id(*score)},
                                              .format = engrave::RenderFormat::SVG});
             REQUIRE(rendered, "{}", rendered.error().message.c_str());
-            CHECK(score->layout_state.whole_count > 0u);
+            CHECK(score->layout_data_store()->layout_state.whole_count > 0u);
             CHECK(!score->pages().empty());
         }
         CHECK(cold == native_captures(document));
@@ -200,12 +200,14 @@ TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
         engrave::ExportOptions options{.format = engrave::Format::MSCZ};
         if (!selected->is_master()) options.score.excerpt = engine_id(*selected);
         loia::Vec<loia::Pair<loia::u64, loia::u64>> counts;
-        for (auto *score : native_scores(master)) counts.push_back({score->layout_state.whole_count, score->layout_state.range_count});
+        for (auto *score : native_scores(master))
+            counts.push_back({score->layout_data_store()->layout_state.whole_count, score->layout_data_store()->layout_state.range_count});
         const auto saved = (*document)->export_score(options);
         REQUIRE(saved);
         loia::usize index = 0;
         for (auto *score : native_scores(master)) {
-            const loia::Pair<loia::u64, loia::u64> current{score->layout_state.whole_count, score->layout_state.range_count};
+            const loia::Pair<loia::u64, loia::u64> current{score->layout_data_store()->layout_state.whole_count,
+                                                           score->layout_data_store()->layout_state.range_count};
             CHECK(current == counts[index++]);
         }
         auto copy = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCZ});

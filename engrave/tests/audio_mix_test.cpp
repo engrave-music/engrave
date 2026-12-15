@@ -87,7 +87,7 @@ TEST("Archive/PreservesBytesAndPatchesOnlyMixFields") {
     CHECK(member(older, "audiosettings.json") == member(zip, "audiosettings.json"));
     CHECK(!older.file_exists("Thumbnails/thumbnail.png"));
     const auto &master = read_test::master_of(**doc);
-    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+    CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
     REQUIRE((*doc)->restore_checkpoint("mix"));
     CHECK(*(*doc)->audio_mix() == *initial);
 }

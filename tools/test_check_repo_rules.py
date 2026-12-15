@@ -210,6 +210,22 @@ class CppRulesTest(unittest.TestCase):
             self.assertEqual(len(errors), 1, errors)
             self.assertIn("engrave/render/score/layout.cpp:1: forbidden 'const_cast'", errors[0])
 
+    def test_render_score_boundary(self) -> None:
+        with EngineTree() as tree:
+            code = (
+                "void layout(Score *s, engrave::score::MasterScore /* comment */ *const master);\n"
+                "void visit([[maybe_unused]] MasterScore\n *, Score volatile *);\n"
+                "void f() { ctx.mut_dom /* split */ ().score (); }\n"
+                "void view(const Score *s, MasterScore const *m, const Score &r);\n"
+                'const char *s = "mut_dom().score()"; // void ignored(Score *s);\n'
+            )
+            write(tree.root, "engrave/render/modules/view.cppm", code)
+            write(tree.root, "engrave/score/dom/item.cpp", code)
+            errors = tree.audit()
+            self.assertEqual(sum("score pointer parameters" in error for error in errors), 4, errors)
+            self.assertEqual(sum("mut_dom().score()" in error for error in errors), 1, errors)
+            self.assertEqual(len(errors), 5, errors)
+
     def test_mutable_member_and_lambda(self) -> None:
         with EngineTree() as tree:
             write(

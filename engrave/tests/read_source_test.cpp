@@ -79,7 +79,7 @@ TEST("Read/OutlineCountsAreAbsentUntilCurrentAndMetadataIgnoresDisplayPositions"
     CHECK(moved->title == initial->title);
     CHECK(moved->composer == initial->composer);
     CHECK(ItemLayoutSpy::count == 0u);
-    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+    CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
     auto count = document.page_count();
     REQUIRE(count);
     auto current = document.outline();
@@ -93,7 +93,7 @@ TEST("Read/OutlineCountsAreAbsentUntilCurrentAndMetadataIgnoresDisplayPositions"
     auto dirty = document.outline();
     REQUIRE(dirty);
     CHECK(!dirty->pages.has_value());
-    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 1u);
+    CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 1u);
 }
 
 TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
@@ -115,7 +115,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
         const auto id = hairpins->elements.front().id;
 
         // Cold/dirty score must still reject a valid SpannerSegmentAddress edit as INVALID_ARGUMENT.
-        REQUIRE(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+        REQUIRE(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
         const auto edit_cold = document.edit(
             {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
         REQUIRE(!edit_cold);
@@ -134,7 +134,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
             {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
         REQUIRE(!edit_oob_cold);
         CHECK(edit_oob_cold.error().code == engrave::ErrorCode::STALE_HANDLE);
-        CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+        CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
     }
 
     {
@@ -225,7 +225,7 @@ TEST("Read/DerivedClefAndTimeSigFlagsRejectPropertyEdits") {
         REQUIRE(!edit);
         CHECK(edit.error().code == engrave::ErrorCode::INVALID_ARGUMENT);
     }
-    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+    CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
 }
 
 TEST("Read/DeletingSnappedItemDisconnectsTheSurvivingItem") {
@@ -238,7 +238,7 @@ TEST("Read/DeletingSnappedItemDisconnectsTheSurvivingItem") {
     first->mutldata()->connect_snapped_after(engrave::score::SnapNode{second});
     delete second;
     CHECK(!first->ldata()->snapped_after());
-    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+    CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
 }
 
 TEST("Read/OutlineMetadataAndMeasureIdsMatchForMasterAndExcerpt") {

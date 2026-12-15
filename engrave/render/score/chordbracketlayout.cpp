@@ -144,7 +144,7 @@ Shape ChordBracketLayout::bracket_collision_shape(const ChordBracket *bracket, c
 //---------------------------------------------------------
 //   layoutHorizontal
 //---------------------------------------------------------
-void ChordBracketLayout::layout_horizontal(ChordBracket *bracket) {
+void ChordBracketLayout::layout_horizontal(LayoutDataStore &store, ChordBracket *bracket) {
     Chord *owner = bracket->chord();
     Segment *segment = owner->segment();
     const TrackRange range = bracket->part()->track_range();
@@ -160,7 +160,7 @@ void ChordBracketLayout::layout_horizontal(ChordBracket *bracket) {
         }
 
         Chord *chord = to_chord(item);
-        ChordLayout::fill_shape(chord, chord->mutldata());
+        ChordLayout::fill_shape(chord, store.mut_data(*chord));
         Shape chord_shape = chord->shape();
         static const auto ignored_types = [] {
             constexpr ElementType entries[] = {ElementType::CHORD_BRACKET};
@@ -183,7 +183,7 @@ void ChordBracketLayout::layout_horizontal(ChordBracket *bracket) {
         required_distance = loia::max(required_distance, distance);
     }
 
-    bracket->mutldata()->set_pos_x(bracket->right_side() ? required_distance : -required_distance);
+    store.mut_data(*bracket)->set_pos_x(bracket->right_side() ? required_distance : -required_distance);
 }
 
 //---------------------------------------------------------
@@ -204,10 +204,10 @@ void ChordBracketLayout::layout_segment(Segment *segment, LayoutContext &ctx) {
         // Initialize the bracket's width, vertical geometry, and Shape.
         // Replace the chord-local horizontal position with the segment-level result.
         TLayout::layout_item(bracket, ctx);
-        layout_horizontal(bracket);
+        layout_horizontal(ctx.mut_layout_data(), bracket);
 
         // Rebuild the owner Shape after moving the bracket.
-        ChordLayout::fill_shape(owner, owner->mutldata());
+        ChordLayout::fill_shape(owner, ctx.mut_ldata(owner));
     });
 }
 
@@ -268,12 +268,12 @@ void ChordBracketLayout::update_vertical_geometry(ChordBracket *bracket, LayoutC
     // Re-layout the final height without changing the horizontal position.
     const double x = bracket->ldata()->pos().x();
     TLayout::layout_item(bracket, ctx);
-    bracket->mutldata()->set_pos_x(x);
+    ctx.mut_ldata(bracket)->set_pos_x(x);
 
     // Refresh cached shapes after restoring the segment-level position.
     Chord *chord = bracket->chord();
     Segment *segment = chord->segment();
-    ChordLayout::fill_shape(chord, chord->mutldata());
+    ChordLayout::fill_shape(chord, ctx.mut_ldata(chord));
 
     const BracketVisualSpan span = bracket_visual_span(bracket);
     for (staff_idx_t staff_idx = span.top_staff; staff_idx <= span.bottom_staff; ++staff_idx) {

@@ -286,7 +286,7 @@ void BeamTremoloLayout::offset_beam_with_anchor_shortening(const BeamBase::Layou
 }
 
 void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *chord, double addition) {
-    LayoutContext ctx(chord->score());
+    LayoutContext ctx(*chord->score(), *chord->score()->layout_data_store());
 
     PointF anchor = chord_beam_anchor(ldata, chord, ChordBeamAnchorType::MIDDLE);
     double desired_y;
@@ -308,7 +308,7 @@ void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *ch
         TLayout::layout_stem_slash(chord, *slash, ctx.conf());
     }
 
-    ChordLayout::refresh_shape(chord);
+    ChordLayout::refresh_shape(ctx.mut_layout_data(), chord);
 }
 
 bool BeamTremoloLayout::is_beam_inside_staff(int y_pos, int staff_lines, bool allow_floater) {

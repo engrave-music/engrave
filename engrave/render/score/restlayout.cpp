@@ -99,16 +99,16 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
         switch (e->type()) {
             case ElementType::DEAD_SLAPPED: {
                 DeadSlapped *ds = item_cast<DeadSlapped *>(e);
-                TLayout::layout_dead_slapped(ds, ds->mutldata());
+                TLayout::layout_dead_slapped(ds, ctx.mut_ldata(ds));
             } break;
             case ElementType::SYMBOL: {
                 Symbol *s = item_cast<Symbol *>(e);
                 // LD_X not clear yet
-                TLayout::layout_symbol(s, s->mutldata(), ctx);
+                TLayout::layout_symbol(s, ctx.mut_ldata(s), ctx);
             } break;
             case ElementType::IMAGE: {
                 Image *im = item_cast<Image *>(e);
-                TLayout::layout_image(im, im->mutldata());
+                TLayout::layout_image(im, ctx.mut_ldata(im));
             } break;
             default: UNREACHABLE;
         }
@@ -269,7 +269,7 @@ void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *se
 
     const Staff *staff = ctx.dom().staff(staff_idx);
     if (!chords.empty()) {
-        resolve_rest_vs_chord(rests, chords, staff, segment);
+        resolve_rest_vs_chord(ctx.mut_layout_data(), rests, chords, staff, segment);
     }
 
     if (rests.size() < 2) {
@@ -279,7 +279,8 @@ void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *se
     resolve_rest_vs_rest(rests, staff, segment, ctx);
 }
 
-void RestLayout::resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff, Segment *segment) {
+void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff,
+                                       Segment *segment) {
     Fraction tick = segment->tick();
     int lines = staff->lines(tick);
     double spatium = staff->spatium(tick);
@@ -350,17 +351,17 @@ void RestLayout::resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord
             if (use_half_space_steps) {
                 int steps = clamp_to_int(loia::ceil(loia::abs(margin) / (line_distance / 2)));
                 y_move = steps * line_distance / 2 * up_sign;
-                rest->mutldata()->move_y(y_move);
+                store.mut_data(*rest)->move_y(y_move);
             } else {
                 int steps = clamp_to_int(loia::ceil(loia::abs(margin) / line_distance));
                 y_move = steps * line_distance * up_sign;
-                rest->mutldata()->move_y(y_move);
+                store.mut_data(*rest)->move_y(y_move);
             }
             for (Rest *merged_rest : rest->ldata()->merged_rests) {
-                merged_rest->mutldata()->move_y(y_move);
+                store.mut_data(*merged_rest)->move_y(y_move);
             }
             if (is_whole_or_half) {
-                update_symbol(rest, rest->mutldata()); // Because it may need to use the symbol with ledger line now
+                update_symbol(rest, store.mut_data(*rest)); // Because it may need to use the symbol with ledger line now
             }
         }
     }
@@ -442,8 +443,8 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
         }
         step1 = loia::min(step1, max_step1);
         step2 = loia::min(step2, max_step2);
-        rest1->mutldata()->move_y(step1 * line_distance * (first_above ? -1 : 1));
-        rest2->mutldata()->move_y(step2 * line_distance * (first_above ? 1 : -1));
+        ctx.mut_ldata(rest1)->move_y(step1 * line_distance * (first_above ? -1 : 1));
+        ctx.mut_ldata(rest2)->move_y(step2 * line_distance * (first_above ? 1 : -1));
 
         Beam *beam1 = rest1->beam();
         Beam *beam2 = rest2->beam();
@@ -474,16 +475,16 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
                 steps2 = loia::ceil((center_y - lower_bound) / line_distance);
             }
             double move_y = steps2 * line_distance;
-            rest1->mutldata()->move_y(move_y);
-            rest2->mutldata()->move_y(move_y);
+            ctx.mut_ldata(rest1)->move_y(move_y);
+            ctx.mut_ldata(rest2)->move_y(move_y);
             shape1.translate(PointF(0.0, move_y));
             shape2.translate(PointF(0.0, move_y));
 
             double half_line_distance = 0.5 * line_distance;
             if (shape1.bottom() < -half_line_distance) {
-                rest1->mutldata()->move_y(half_line_distance);
+                ctx.mut_ldata(rest1)->move_y(half_line_distance);
             } else if (center_y >= (lines - 1) * line_distance + half_line_distance) {
-                rest2->mutldata()->move_y(-half_line_distance);
+                ctx.mut_ldata(rest2)->move_y(-half_line_distance);
             }
 
             rest1->vertical_clearance().set_locked(true);
@@ -496,10 +497,10 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
         bool rest2_is_whole_or_half = rest2->is_whole_rest() || rest2->duration_type() == DurationType::V_HALF;
 
         if (rest1_is_whole_or_half) {
-            update_symbol(rest1, rest1->mutldata());
+            update_symbol(rest1, ctx.mut_ldata(rest1));
         }
         if (rest2_is_whole_or_half) {
-            update_symbol(rest2, rest2->mutldata());
+            update_symbol(rest2, ctx.mut_ldata(rest2));
         }
     }
 }
@@ -532,9 +533,9 @@ void RestLayout::align_rests(const System *system, LayoutContext &ctx) {
             if (loia::abs(required_move) > rest_vert_clearance) {
                 y_result = align_upwards ? y_cur - rest_vert_clearance : y_cur + rest_vert_clearance;
             }
-            rest->mutldata()->set_pos_y(y_result);
+            ctx.mut_ldata(rest)->set_pos_y(y_result);
             if (rest->is_whole_rest() || rest->duration_type() == DurationType::V_HALF) {
-                update_symbol(rest, rest->mutldata());
+                update_symbol(rest, ctx.mut_ldata(rest));
             }
         }
     }
@@ -743,8 +744,8 @@ void RestLayout::check_full_measure_rest_collisions(const System *system, Layout
                 double diff = min_vert_clearance - vertical_clearance;
                 int step_moves = clamp_to_int(loia::ceil(diff / line_dist));
                 double y_move = step_moves * line_dist;
-                full_measure_rest->mutldata()->move_y(align_above ? -y_move : y_move);
-                update_symbol(full_measure_rest, full_measure_rest->mutldata());
+                ctx.mut_ldata(full_measure_rest)->move_y(align_above ? -y_move : y_move);
+                update_symbol(full_measure_rest, ctx.mut_ldata(full_measure_rest));
             }
         }
     }

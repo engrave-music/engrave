@@ -353,8 +353,8 @@ TEST("ElementSpec/AuthoredTargetRefRoundTripLayoutFree") {
     MasterScore &score = master_of(**doc);
 
     // Must start with zero layout passes.
-    CHECK(score.layout_state.whole_count == 0u);
-    CHECK(score.layout_state.range_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.whole_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.range_count == 0u);
 
     auto *measure = score.first_measure();
     REQUIRE(measure != nullptr);
@@ -385,8 +385,8 @@ TEST("ElementSpec/AuthoredTargetRefRoundTripLayoutFree") {
     CHECK(before->front().name == "visible");
     CHECK(loia::holds_alternative<loia::Monostate>(before->front().value));
     CHECK(before->front().is_default);
-    CHECK(score.layout_state.whole_count == 0u);
-    CHECK(score.layout_state.range_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.whole_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.range_count == 0u);
 
     // Non-settable structural/derived properties are rejected cleanly.
     const auto bad_structural = (*doc)->edit(engrave::harness::make_batch(SetProperty{stem_ref, "TICK", Value{engrave::Fraction{0, 1}}}));
@@ -405,8 +405,8 @@ TEST("ElementSpec/AuthoredTargetRefRoundTripLayoutFree") {
     const auto set_res = (*doc)->edit(engrave::harness::make_batch(SetProperty{stem_ref, "visible", Value{false}}));
     REQUIRE(set_res, "{}", set_res.error().message.c_str());
     REQUIRE(!set_res->rejection);
-    CHECK(score.layout_state.whole_count == 0u);
-    CHECK(score.layout_state.range_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.whole_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.range_count == 0u);
 
     const auto after_set = (*doc)->get(stem_ref, visible_only);
     REQUIRE(after_set, "{}", after_set.error().message.c_str());
@@ -418,23 +418,23 @@ TEST("ElementSpec/AuthoredTargetRefRoundTripLayoutFree") {
     REQUIRE(all_set, "{}", all_set.error().message.c_str());
     CHECK(loia::any_of(all_set->begin(), all_set->end(),
                        [](const engrave::PropertyRead &r) { return r.name == "visible" && r.value == Value{false}; }));
-    CHECK(score.layout_state.whole_count == 0u);
-    CHECK(score.layout_state.range_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.whole_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.range_count == 0u);
 
     // ResetProperty clears the override layout-free.
     const auto reset_res = (*doc)->edit(engrave::harness::make_batch(ResetProperty{stem_ref, "visible"}));
     REQUIRE(reset_res, "{}", reset_res.error().message.c_str());
     REQUIRE(!reset_res->rejection);
-    CHECK(score.layout_state.whole_count == 0u);
-    CHECK(score.layout_state.range_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.whole_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.range_count == 0u);
 
     const auto after_reset = (*doc)->get(stem_ref, visible_only);
     REQUIRE(after_reset, "{}", after_reset.error().message.c_str());
     REQUIRE(after_reset->size() == 1u);
     CHECK(loia::holds_alternative<loia::Monostate>(after_reset->front().value));
     CHECK(after_reset->front().is_default);
-    CHECK(score.layout_state.whole_count == 0u);
-    CHECK(score.layout_state.range_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.whole_count == 0u);
+    CHECK(score.layout_data_store()->layout_state.range_count == 0u);
 }
 
 TEST("ElementSpec/DescribePropInfoMutationMatchesSettable") {

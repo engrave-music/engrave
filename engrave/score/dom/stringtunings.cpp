@@ -46,7 +46,6 @@ StringTunings::StringTunings(const StringTunings &s) : StaffTextBase(s) {
     visible_strings_ = s.visible_strings_;
     string_data_ = s.string_data_;
 
-    no_string_visible_ = s.no_string_visible_;
     strings_number_ = s.strings_number_;
 }
 
@@ -147,18 +146,10 @@ const loia::Vec<string_idx_t> &StringTunings::visible_strings() const { return v
 
 void StringTunings::set_visible_strings(const loia::Vec<string_idx_t> &visible_strings) { visible_strings_ = visible_strings; }
 
-void StringTunings::update_text() {
-    loia::String updated_text = generate_text();
-    change_property(Pid::TEXT, updated_text, PropertyFlags::STYLED);
-
-    if (updated_text.empty()) {
-        no_string_visible_ = true;
-    } else {
-        no_string_visible_ = false;
-    }
+bool StringTunings::no_string_visible() const {
+    const auto &blocks = ldata()->blocks;
+    return blocks.empty() || (blocks.size() == 1 && blocks.front().columns() == 0);
 }
-
-bool StringTunings::no_string_visible() const { return no_string_visible_; }
 
 void StringTunings::trigger_layout_impl() {
     if (!part()) {

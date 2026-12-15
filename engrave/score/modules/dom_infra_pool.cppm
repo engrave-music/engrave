@@ -1209,6 +1209,41 @@ struct LayoutDataStore {
     LayoutDataStore(const LayoutDataStore &) = delete;
     LayoutDataStore &operator=(const LayoutDataStore &) = delete;
 
+    // Persistent geometry state: CmdState is reset after each mutation session.
+    struct LayoutState {
+        EngravingFont *font = nullptr;
+        double note_head_width = 0.0;
+        bool dirty = true;
+        Fraction start{0, 1};
+        Fraction end{-1, 1};
+        loia::u64 whole_count = 0;
+        loia::u64 range_count = 0;
+        loia::u64 font_generation = 0;
+        loia::u64 revision = 0;
+        Fraction last_start{0, 1};
+        Fraction last_end{-1, 1};
+    };
+
+    LayoutState layout_state;
+
+    inline bool is_layout_locked() const noexcept { return layout_in_progress_; }
+
+    struct LayoutPass {
+        explicit LayoutPass(LayoutDataStore &store);
+        ~LayoutPass();
+        LayoutPass(const LayoutPass &) = delete;
+        LayoutPass &operator=(const LayoutPass &) = delete;
+    private:
+        LayoutDataStore &store_;
+        LayoutDataStore *previous_;
+    };
+
+    Text *create_header_text(TextStyleType type);
+    Page *create_page();
+    System *create_system();
+    Measure *create_mm_rest();
+    LyricsLine *copy_lyrics_line(const LyricsLine &source);
+
     struct ScoreOutput {
         // LayoutState temporarily borrows a raw tail during range reuse.
         loia::Vec<Beam *> beams;
@@ -1230,8 +1265,6 @@ struct LayoutDataStore {
         loia::usize published_composites = 0;
     };
 
-    inline Score *score() { return score_; }
-
     inline const Score *score() const { return score_; }
 
     inline DomPoolStore &dom_pool() noexcept { return *layout_dom_pool_; }
@@ -1249,7 +1282,7 @@ struct LayoutDataStore {
     void discard_score_output();
     void retire_shared_auxiliary_output();
     loia::Vec<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
-    void retire_measure_borrowers(Measure &measure);
+    void retire_measure_borrowers(const Measure &measure);
     void retire_lyrics_line(LyricsLine *&line);
     void retire_spanner_refs(const Spanner &spanner);
     Beam *create_beam();
@@ -1260,19 +1293,42 @@ struct LayoutDataStore {
 
     loia::usize size() const;
     const ItemLayoutData *find(const EngravingItem &item) const;
-    ItemLayoutData *mut_data(EngravingItem &item);
-    void erase(EngravingItem &item);
+    ItemLayoutData *mut_data(const EngravingItem &item);
+
+    template <typename T>
+    inline const typename T::LayoutData *find(const T &item) const {
+        return static_cast<const typename T::LayoutData *>(find(static_cast<const EngravingItem &>(item)));
+    }
+
+    template <typename T>
+    inline typename T::LayoutData *mut_data(const T &item) {
+        return static_cast<typename T::LayoutData *>(mut_data(static_cast<const EngravingItem &>(item)));
+    }
+
+    void erase(const EngravingItem &item);
     // Invalidate geometry before retiring payloads and their generated children.
     // Call only after active layout borrowers have unwound.
     void clear();
     void detach_score();
     // Explicit producer pass. The callback may mutate payloads, not membership.
-    void for_each_output(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> complete);
+    void for_each_output(loia::FnRef<void(const EngravingItem &, ItemLayoutData &)> complete);
 
 private:
     void drain_records();
     bool has_borrower_containers() const;
-    bool is_layout_locked() const;
+
+    struct Entry {
+        ItemLayoutData *data = nullptr;
+        loia::u32 slot = 0;
+        loia::u32 generation = 0;
+    };
+
+    // Authored and generated objects have independent slot and generation spaces.
+    using Table = loia::Array<loia::Vec<Entry>, 256>;
+    loia::Array<Table, 2> tables_;
+    loia::HashMap<const EngravingItem *, Entry> unpooled_;
+    auto *lookup(this auto &self, const EngravingItem &item) noexcept;
+    bool layout_in_progress_ = false;
     void clear_spanner_segment_skylines(const Spanner &spanner);
     void retire_all_shape_borrowers();
 
@@ -1293,7 +1349,7 @@ private:
 
 export namespace engrave::score {
 struct LayoutBoundaries {
-    loia::UniqueFn<void(Score &)> layout;
+    loia::UniqueFn<void(const Score &, rendering::score::LayoutDataStore &) const> layout;
     loia::UniqueFn<rendering::score::LayoutDataStore &(Score &)> store;
 };
 } // namespace engrave::score

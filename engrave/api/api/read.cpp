@@ -597,7 +597,7 @@ void fill_signatures(Outline &outline, Score &score) {
 }
 
 loia::Optional<loia::i32> current_pages(const Score &score, loia::u64 revision, loia::u64 font_generation) {
-    const auto &state = score.layout_state;
+    const auto &state = score.layout_data_store()->layout_state;
     if (state.dirty || state.revision != revision || state.font_generation != font_generation) return loia::nullopt;
     return static_cast<loia::i32>(score.npages());
 }

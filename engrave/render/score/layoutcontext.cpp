@@ -40,6 +40,8 @@ using namespace engrave::score::rendering::score;
 
 LayoutConfiguration::LayoutConfiguration(LayoutContext *s) : get_score_(s) {}
 
+LayoutDataStore &LayoutConfiguration::mut_layout_data() const { return get_score_->mut_layout_data(); }
+
 const Score *LayoutConfiguration::score() const {
     const Score *score = get_score_->score();
     IF_ASSERT_FAILED(score) { return nullptr; }
@@ -83,11 +85,9 @@ DomAccessor::DomAccessor(LayoutContext *s) : get_score_(s) {}
 
 const Score *DomAccessor::score() const { return get_score_->score(); }
 
-Score *DomAccessor::score() { return get_score_->score(); }
-
-DomHandleRange<Part> DomAccessor::parts() const {
+DomHandleRange<const Part> DomAccessor::parts() const {
     IF_ASSERT_FAILED(score()) { return {}; }
-    return score()->parts();
+    return {score(), score()->parts().handles()};
 }
 
 loia::usize DomAccessor::visible_part_count() const {
@@ -95,9 +95,12 @@ loia::usize DomAccessor::visible_part_count() const {
     return score()->visible_part_count();
 }
 
-loia::Vec<Part *> DomAccessor::visible_parts() const {
+loia::Vec<const Part *> DomAccessor::visible_parts() const {
     IF_ASSERT_FAILED(score()) { return {}; }
-    return score()->visible_parts();
+    loia::Vec<const Part *> result;
+    for (const auto *part : parts())
+        if (part->show()) result.push_back(part);
+    return result;
 }
 
 loia::usize DomAccessor::npages() const {
@@ -113,25 +116,9 @@ const loia::Vec<Page *> &DomAccessor::pages() const {
     return score()->pages();
 }
 
-loia::Vec<Page *> &DomAccessor::pages() {
-    IF_ASSERT_FAILED(score()) {
-        static loia::Vec<Page *> dummy;
-        return dummy;
-    }
-    return score()->pages();
-}
-
 const loia::Vec<System *> &DomAccessor::systems() const {
     IF_ASSERT_FAILED(score()) {
         static const loia::Vec<System *> dummy;
-        return dummy;
-    }
-    return score()->systems();
-}
-
-loia::Vec<System *> &DomAccessor::systems() {
-    IF_ASSERT_FAILED(score()) {
-        static loia::Vec<System *> dummy;
         return dummy;
     }
     return score()->systems();
@@ -149,9 +136,9 @@ loia::usize DomAccessor::visible_staff_count() const {
     return static_cast<loia::usize>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
 }
 
-DomHandleRange<Staff> DomAccessor::staves() const {
+DomHandleRange<const Staff> DomAccessor::staves() const {
     IF_ASSERT_FAILED(score()) { return {}; }
-    return score()->staves();
+    return {score(), score()->staves().handles()};
 }
 
 const Staff *DomAccessor::staff(staff_idx_t idx) const {
@@ -190,11 +177,6 @@ const Measure *DomAccessor::first_measure() const {
     return score()->first_measure();
 }
 
-Measure *DomAccessor::first_measure() {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->first_measure();
-}
-
 const Measure *DomAccessor::last_measure() const {
     IF_ASSERT_FAILED(score()) { return nullptr; }
     return score()->last_measure();
@@ -203,26 +185,6 @@ const Measure *DomAccessor::last_measure() const {
 const Measure *DomAccessor::last_measure_mm() const {
     IF_ASSERT_FAILED(score()) { return nullptr; }
     return score()->last_measure_mm();
-}
-
-Measure *DomAccessor::last_measure() {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->last_measure();
-}
-
-Measure *DomAccessor::last_measure_mm() {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->last_measure_mm();
-}
-
-Measure *DomAccessor::tick2measure(const Fraction &tick) {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->tick2measure(tick);
-}
-
-Measure *DomAccessor::tick2measure_mm(const Fraction &tick) {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->tick2measure_mm(tick);
 }
 
 const SpannerMap &DomAccessor::spanner_map() const {
@@ -255,60 +217,17 @@ const RangeLocks *DomAccessor::page_locks() const {
 
 const PaddingTable &DomAccessor::padding_table() const { return score()->padding_tables().horizontal_padding_table(); }
 
-DomHandleRange<BracketItem> DomAccessor::brackets(staff_idx_t staff_idx) const { return score()->brackets(staff_idx); }
-
-ChordRest *DomAccessor::find_cr(Fraction tick, track_idx_t track) {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->find_cr(tick, track);
+DomHandleRange<const BracketItem> DomAccessor::brackets(staff_idx_t staff_idx) const {
+    return {score(), score()->brackets(staff_idx).handles()};
 }
 
-MeasureBase *DomAccessor::first() {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->first();
-}
+const MeasureBase *DomAccessor::first() const { return score()->first(); }
 
-DummyParent *DomAccessor::dummy_parent() const {
-    IF_ASSERT_FAILED(score()) { return nullptr; }
-    return score()->dummy();
-}
+bool LayoutContext::is_valid() const { return store_.score() == &score_; }
 
-void DomAccessor::add_element(EngravingItem *item) {
-    IF_ASSERT_FAILED(score()) { return; }
-    if (item->generated() && item->ownership_parent() && item->ownership_parent()->is_segment()) {
-        to_segment(item->ownership_parent())->add_generated(item);
-        return;
-    }
-    score()->add_element(item);
-}
-
-void DomAccessor::remove_element(EngravingItem *item) {
-    IF_ASSERT_FAILED(score()) { return; }
-    if (item->ownership_parent() && item->ownership_parent()->is_segment()) {
-        auto *segment = to_segment(item->ownership_parent());
-        if (segment->owns_generated(item)) {
-            segment->remove_generated(item);
-            return;
-        }
-    }
-    score()->remove_element(item);
-}
-
-// =============================================================
-// LayoutContext
-// =============================================================
-
-bool LayoutContext::is_valid() const { return score_ != nullptr; }
-
-LayoutDataStore &LayoutContext::mut_layout_data() { return score_->renderer()->layout_data_store(*score_); }
-
-EngravingFontPtr LayoutContext::engraving_font() const {
-    IF_ASSERT_FAILED(score_) { return nullptr; }
-    return score_->engraving_font();
-}
+EngravingFontPtr LayoutContext::engraving_font() const { return score_.engraving_font(); }
 
 const DomAccessor &LayoutContext::dom() const { return dom_; }
-
-DomAccessor &LayoutContext::mut_dom() { return dom_; }
 
 const LayoutState &LayoutContext::state() const { return state_; }
 

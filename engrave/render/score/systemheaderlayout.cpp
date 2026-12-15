@@ -46,7 +46,7 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
 
     for (loia::usize staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         for (loia::usize i = 0; i < columns; ++i) {
-            for (BracketItem *bi : ctx.dom().brackets(staff_idx)) {
+            for (const BracketItem *bi : ctx.dom().brackets(staff_idx)) {
                 if (bi->column() != i || bi->bracket_type() == BracketType::NO_BRACKET) {
                     continue;
                 }
@@ -74,7 +74,7 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
     return total_bracket_width;
 }
 
-System::BracketData *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, loia::usize column,
+System::BracketData *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, const BracketItem *bi, loia::usize column,
                                                         staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, Measure *measure) {
     if (!measure) {
         return nullptr;
@@ -160,7 +160,7 @@ void SystemHeaderLayout::add_brackets(System *system, Measure *measure, LayoutCo
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         for (loia::usize i = 0; i < columns; ++i) {
-            for (BracketItem *bi : ctx.dom().brackets(staff_idx)) {
+            for (const BracketItem *bi : ctx.dom().brackets(staff_idx)) {
                 if (bi->column() != i || bi->bracket_type() == BracketType::NO_BRACKET) {
                     continue;
                 }
@@ -199,7 +199,7 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
     loia::usize nstaves = ctx.dom().nstaves();
     loia::Vec<double> bracket_width = loia::Vec<double>::filled(nstaves, 0.0);
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-        for (BracketItem *bi : ctx.dom().brackets(staff_idx)) {
+        for (const BracketItem *bi : ctx.dom().brackets(staff_idx)) {
             if (bi->bracket_type() == BracketType::NO_BRACKET || !bi->visible() || bi->bracket_type() == BracketType::GROUP) {
                 continue;
             }
@@ -349,11 +349,11 @@ void SystemHeaderLayout::compute_instrument_name_offset(System *system, LayoutCo
     text_size_scaling = loia::max(text_size_scaling, 1.0);
     instrument_name_offset *= text_size_scaling;
 
-    system->mutldata()->set_instrument_name_offset(instrument_name_offset);
+    ctx.mut_ldata(system)->set_instrument_name_offset(instrument_name_offset);
 }
 
 void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutContext &ctx) {
-    System::LayoutData *ldata = system->mutldata();
+    System::LayoutData *ldata = ctx.mut_ldata(system);
     ldata->clear_group_brackets_width();
 
     loia::Vec<const System::BracketData *> group_brackets;
@@ -441,7 +441,7 @@ double SystemHeaderLayout::name_width_including_group_brackets(InstrumentName *n
 void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutContext &ctx) {
     compute_group_brackets_widths(system, ctx);
 
-    System::LayoutData *ldata = system->mutldata();
+    System::LayoutData *ldata = ctx.mut_ldata(system);
     ldata->set_first_column_width(0.0);
     ldata->set_second_column_width(0.0);
     ldata->set_total_names_width(0.0);
@@ -462,13 +462,13 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
                 group_name->effective_staff_idx() == engrave::base::nidx) {
                 // NOTE: We can only do this for long-name systems because they don't need to have
                 // the left barline aligned with the other systems across the page.
-                group_name->mutldata()->set_is_skip_draw(true);
+                ctx.mut_ldata(group_name)->set_is_skip_draw(true);
                 continue;
             }
-            group_name->mutldata()->set_is_skip_draw(false);
+            ctx.mut_ldata(group_name)->set_is_skip_draw(false);
 
             group_names.push_back(group_name);
-            group_name->mutldata()->set_column(1);
+            ctx.mut_ldata(group_name)->set_column(1);
             for (staff_idx_t group_idx = group_name->staff_idx(); group_idx < group_name->ldata()->end_idx_of_group(); ++group_idx) {
                 parts_with_group_names.insert(ctx.dom().staff(group_idx)->part());
             }
@@ -486,12 +486,12 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
             if (name->instrument_name_type() == InstrumentNameType::LONG && !sys_staff->show()) {
                 // NOTE: We can only do this for long-name systems because they don't need to have
                 // the left barline aligned with the other systems across the page.
-                name->mutldata()->set_is_skip_draw(true);
+                ctx.mut_ldata(name)->set_is_skip_draw(true);
                 continue;
             }
-            name->mutldata()->set_is_skip_draw(false);
+            ctx.mut_ldata(name)->set_is_skip_draw(false);
 
-            name->mutldata()->set_column(0);
+            ctx.mut_ldata(name)->set_column(0);
             parts_with_individual_staff_names.insert(ctx.dom().staff(staff_idx)->part());
             ldata->set_first_column_width(loia::max(ldata->first_column_width(), name->width()));
             ldata->set_total_names_width(loia::max(ldata->total_names_width(), name_width_including_group_brackets(name, system)));
@@ -519,10 +519,10 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         if (instr_name->instrument_name_type() == InstrumentNameType::LONG && instr_name->effective_staff_idx() == engrave::base::nidx) {
             // NOTE: We can only do this for long-name systems because they don't need to have
             // the left barline aligned with the other systems across the page.
-            instr_name->mutldata()->set_is_skip_draw(true);
+            ctx.mut_ldata(instr_name)->set_is_skip_draw(true);
             continue;
         }
-        instr_name->mutldata()->set_is_skip_draw(false);
+        ctx.mut_ldata(instr_name)->set_is_skip_draw(false);
 
         if (instr_name->instrument_name_role() == InstrumentNameRole::PART) {
             instrument_names.push_back(instr_name);
@@ -533,10 +533,10 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         ldata->set_total_names_width(loia::max(ldata->total_names_width(), name_width_including_group_brackets(instr_name, system)));
 
         if (parts_with_group_names.count(part)) {
-            instr_name->mutldata()->set_column(0);
+            ctx.mut_ldata(instr_name)->set_column(0);
             ldata->set_first_column_width(loia::max(ldata->first_column_width(), instr_name->width()));
         } else {
-            instr_name->mutldata()->set_column(1);
+            ctx.mut_ldata(instr_name)->set_column(1);
             ldata->set_second_column_width(
                 loia::max(ldata->second_column_width(), name_width_including_group_brackets(instr_name, system)));
         }
@@ -614,8 +614,8 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
             if (InstrumentName *individual_name = s->name(role)) {
                 const RectF &staff_b_box = s->bbox();
                 const RectF &name_b_box = individual_name->ldata()->bbox();
-                individual_name->mutldata()->set_pos_y(0.5 *
-                                                       (staff_b_box.top() + staff_b_box.bottom() - name_b_box.bottom() - name_b_box.top()));
+                ctx.mut_ldata(individual_name)
+                    ->set_pos_y(0.5 * (staff_b_box.top() + staff_b_box.bottom() - name_b_box.bottom() - name_b_box.top()));
                 parts_with_individual_staff_names.insert(ctx.dom().staff(staff_idx)->part());
             }
         }
@@ -650,7 +650,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
             SysStaff *bottom_st = system->staff(visible_staves_of_part.back());
             y1 = top_st->bbox().top();
             y2 = bottom_st->bbox().bottom();
-            t->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+            ctx.mut_ldata(t)->set_pos_y(0.5 * (y1 + y2) - y_center);
 
             staff_idx += nstaves;
             continue;
@@ -661,7 +661,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
             SysStaff *staff_below_mid = system->staff(visible_staves_of_part[visible_staves_count / 2]);
             y1 = staff_above_mid->bbox().top();
             y2 = staff_below_mid->bbox().bottom();
-            t->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+            ctx.mut_ldata(t)->set_pos_y(0.5 * (y1 + y2) - y_center);
 
             staff_idx += nstaves;
             continue;
@@ -675,13 +675,13 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
                 double line_spacing = t->line_spacing();
                 double instr_name_bottom = t->ldata()->blocks.back().y();
                 double center_y = 0.5 * (mid_staff->bbox().top() + mid_staff->bbox().bottom());
-                t->mutldata()->set_pos_y(center_y - instr_name_bottom - 0.25 * line_spacing);
+                ctx.mut_ldata(t)->set_pos_y(center_y - instr_name_bottom - 0.25 * line_spacing);
                 double staff_name_top = staff_name->ldata()->blocks.front().y();
-                staff_name->mutldata()->set_pos_y(center_y - staff_name_top + 0.75 * line_spacing);
+                ctx.mut_ldata(staff_name)->set_pos_y(center_y - staff_name_top + 0.75 * line_spacing);
             } else if (staff_name->ldata()->rows() == 1 && t->ldata()->rows() == 1) {
-                t->mutldata()->set_pos_y(staff_name->y());
+                ctx.mut_ldata(t)->set_pos_y(staff_name->y());
             } else {
-                t->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+                ctx.mut_ldata(t)->set_pos_y(0.5 * (y1 + y2) - y_center);
             }
         }
 
@@ -717,7 +717,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
 
             y1 = staff_above_mid->bbox().top();
             y2 = staff_below_mid->bbox().bottom();
-            group_name->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+            ctx.mut_ldata(group_name)->set_pos_y(0.5 * (y1 + y2) - y_center);
 
             continue;
         }
@@ -743,31 +743,31 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
                 double line_spacing = group_name->line_spacing();
                 double group_name_bottom = group_name->ldata()->blocks.back().y();
                 if (visible_staves_count % 2 && system->staff(visible_staves[visible_staves_count / 2])->name(InstrumentNameRole::STAFF)) {
-                    group_name->mutldata()->set_pos_y(instr_name->y() - group_name_bottom - line_spacing);
+                    ctx.mut_ldata(group_name)->set_pos_y(instr_name->y() - group_name_bottom - line_spacing);
                 } else {
                     double center_y = 0.5 * (y1 + y2);
-                    group_name->mutldata()->set_pos_y(center_y - group_name_bottom - 0.25 * line_spacing);
+                    ctx.mut_ldata(group_name)->set_pos_y(center_y - group_name_bottom - 0.25 * line_spacing);
                     double instr_name_top = instr_name->ldata()->blocks.front().y();
-                    instr_name->mutldata()->set_pos_y(center_y - instr_name_top + 0.75 * line_spacing);
+                    ctx.mut_ldata(instr_name)->set_pos_y(center_y - instr_name_top + 0.75 * line_spacing);
                 }
             } else if (instr_name->ldata()->rows() == 1 && group_name->ldata()->rows() == 1) {
-                group_name->mutldata()->set_pos_y(instr_name->y());
+                ctx.mut_ldata(group_name)->set_pos_y(instr_name->y());
             } else {
-                group_name->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+                ctx.mut_ldata(group_name)->set_pos_y(0.5 * (y1 + y2) - y_center);
             }
 
             continue;
         }
 
         if (visible_staves_count % 2 == 0) {
-            group_name->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+            ctx.mut_ldata(group_name)->set_pos_y(0.5 * (y1 + y2) - y_center);
             continue;
         }
 
         SysStaff *mid_staff = system->staff(visible_staves[visible_staves_count / 2]);
         InstrumentName *staff_name = mid_staff->name(InstrumentNameRole::STAFF);
         if (!staff_name) {
-            group_name->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+            ctx.mut_ldata(group_name)->set_pos_y(0.5 * (y1 + y2) - y_center);
             continue;
         }
 
@@ -775,25 +775,25 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
             double line_spacing = group_name->line_spacing();
             double group_name_bottom = group_name->ldata()->blocks.back().y();
             double center_y = 0.5 * (y1 + y2);
-            group_name->mutldata()->set_pos_y(center_y - group_name_bottom - 0.25 * line_spacing);
+            ctx.mut_ldata(group_name)->set_pos_y(center_y - group_name_bottom - 0.25 * line_spacing);
             double staff_name_top = staff_name->ldata()->blocks.front().y();
-            staff_name->mutldata()->set_pos_y(center_y - staff_name_top + 0.75 * line_spacing);
+            ctx.mut_ldata(staff_name)->set_pos_y(center_y - staff_name_top + 0.75 * line_spacing);
         } else if (staff_name->ldata()->rows() == 1 && group_name->ldata()->rows() == 1) {
-            group_name->mutldata()->set_pos_y(staff_name->y());
+            ctx.mut_ldata(group_name)->set_pos_y(staff_name->y());
         } else {
-            group_name->mutldata()->set_pos_y(0.5 * (y1 + y2) - y_center);
+            ctx.mut_ldata(group_name)->set_pos_y(0.5 * (y1 + y2) - y_center);
         }
     }
 }
 
-void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
+void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system, LayoutDataStore &store) {
     //---------------------------------------------------
     //  layout instrument names x position
     //     at this point it is not clear which staves will
     //     be hidden, so layout all instrument names
     //---------------------------------------------------
 
-    System::LayoutData *ldata = system->mutldata();
+    System::LayoutData *ldata = store.mut_data(*system);
     double total_names_width = ldata->total_names_width();
     double first_column_width = ldata->first_column_width();
     // Ignore long/short overrides
@@ -806,15 +806,15 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
         const RectF &bbox = name->ldata()->bbox();
         if (align == InstrumentNamesAlign::CENTER_CENTER) {
             double group_brackets_width = ldata->group_brackets_width_at_staff_idx(name->effective_staff_idx());
-            name->mutldata()->set_pos_x(0.5 * total_names_width - 0.5 * (bbox.right() + bbox.left()) + group_brackets_width);
+            store.mut_data(*name)->set_pos_x(0.5 * total_names_width - 0.5 * (bbox.right() + bbox.left()) + group_brackets_width);
         } else {
             switch (name->position()) {
                 case AlignH::JUSTIFY:
-                case AlignH::LEFT: name->mutldata()->set_pos_x(total_names_width - first_column_width - bbox.left()); break;
+                case AlignH::LEFT: store.mut_data(*name)->set_pos_x(total_names_width - first_column_width - bbox.left()); break;
                 case AlignH::HCENTER:
-                    name->mutldata()->set_pos_x(total_names_width - 0.5 * first_column_width - 0.5 * (bbox.right() + bbox.left()));
+                    store.mut_data(*name)->set_pos_x(total_names_width - 0.5 * first_column_width - 0.5 * (bbox.right() + bbox.left()));
                     break;
-                case AlignH::RIGHT: name->mutldata()->set_pos_x(total_names_width - bbox.right());
+                case AlignH::RIGHT: store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             }
         }
     };
@@ -836,32 +836,32 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
         double group_brackets_width = ldata->group_brackets_width_at_staff_idx(name->effective_staff_idx());
 
         if (align == InstrumentNamesAlign::LEFT_RIGHT) {
-            name->mutldata()->set_pos_x(group_brackets_width - bbox.left());
+            store.mut_data(*name)->set_pos_x(group_brackets_width - bbox.left());
             return;
         }
 
         if (align == InstrumentNamesAlign::CENTER_CENTER) {
-            name->mutldata()->set_pos_x(0.5 * total_names_width - 0.5 * (bbox.right() + bbox.left()) + 0.5 * group_brackets_width);
+            store.mut_data(*name)->set_pos_x(0.5 * total_names_width - 0.5 * (bbox.right() + bbox.left()) + 0.5 * group_brackets_width);
             return;
         }
 
         if (align == InstrumentNamesAlign::CENTER_RIGHT) {
-            name->mutldata()->set_pos_x(0.5 * ldata->second_column_width() - 0.5 * (bbox.right() + bbox.left()) +
-                                        0.5 * group_brackets_width);
+            store.mut_data(*name)->set_pos_x(0.5 * ldata->second_column_width() - 0.5 * (bbox.right() + bbox.left()) +
+                                             0.5 * group_brackets_width);
             return;
         }
 
         if (do_stack_vertically) {
-            name->mutldata()->set_pos_x(total_names_width - bbox.right());
+            store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             return;
         }
 
         if (name->instrument_name_role() == InstrumentNameRole::SHARED_STAFF) {
             if (InstrumentName *staff_name = system->staff(name->staff_idx())->name(InstrumentNameRole::STAFF)) {
-                name->mutldata()->set_pos_x(staff_name->x() + staff_name->ldata()->bbox().left() - bbox.right() -
-                                            ldata->instrument_name_offset());
+                store.mut_data(*name)->set_pos_x(staff_name->x() + staff_name->ldata()->bbox().left() - bbox.right() -
+                                                 ldata->instrument_name_offset());
             } else {
-                name->mutldata()->set_pos_x(total_names_width - bbox.right());
+                store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             }
 
             return;
@@ -872,16 +872,16 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
             loia::Vec<staff_idx_t> visible_staves_for_part = system->visible_staves_of_part(p);
             loia::usize visible_stave_count = visible_staves_for_part.size();
             if (visible_stave_count % 2 == 0) {
-                name->mutldata()->set_pos_x(total_names_width - bbox.right());
+                store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
                 return;
             }
 
             staff_idx_t center_staff = visible_staves_for_part[visible_stave_count / 2];
             if (InstrumentName *staff_name = system->staff(center_staff)->name(InstrumentNameRole::STAFF)) {
-                name->mutldata()->set_pos_x(staff_name->x() + staff_name->ldata()->bbox().left() - bbox.right() -
-                                            ldata->instrument_name_offset());
+                store.mut_data(*name)->set_pos_x(staff_name->x() + staff_name->ldata()->bbox().left() - bbox.right() -
+                                                 ldata->instrument_name_offset());
             } else {
-                name->mutldata()->set_pos_x(total_names_width - bbox.right());
+                store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             }
 
             return;
@@ -890,30 +890,30 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
         loia::Vec<Part *> visible_parts_of_group = system->visible_parts_of_group(staff_idx, name->ldata()->end_idx_of_group());
         loia::usize visible_parts_count = visible_parts_of_group.size();
         if (visible_parts_count % 2 == 0) {
-            name->mutldata()->set_pos_x(total_names_width - bbox.right());
+            store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             return;
         }
 
         Part *center_part = visible_parts_of_group[visible_parts_count / 2];
         if (InstrumentName *instr_name = system->staff(*center_part->stave_idx_list().begin())->name(InstrumentNameRole::PART)) {
-            name->mutldata()->set_pos_x(instr_name->x() + instr_name->ldata()->bbox().left() - bbox.right() -
-                                        ldata->instrument_name_offset());
+            store.mut_data(*name)->set_pos_x(instr_name->x() + instr_name->ldata()->bbox().left() - bbox.right() -
+                                             ldata->instrument_name_offset());
             return;
         }
 
         loia::Vec<staff_idx_t> visible_staves_of_part = system->visible_staves_of_part(center_part);
         loia::usize visible_staves_count = visible_staves_of_part.size();
         if (visible_staves_count % 2 == 0) {
-            name->mutldata()->set_pos_x(total_names_width - bbox.right());
+            store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             return;
         }
 
         staff_idx_t center_staff = visible_staves_of_part[visible_staves_count / 2];
         if (InstrumentName *staff_name = system->staff(center_staff)->name(InstrumentNameRole::STAFF)) {
-            name->mutldata()->set_pos_x(staff_name->x() + staff_name->ldata()->bbox().left() - bbox.right() -
-                                        ldata->instrument_name_offset());
+            store.mut_data(*name)->set_pos_x(staff_name->x() + staff_name->ldata()->bbox().left() - bbox.right() -
+                                             ldata->instrument_name_offset());
         } else {
-            name->mutldata()->set_pos_x(total_names_width - bbox.right());
+            store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
         }
     };
 
@@ -976,7 +976,7 @@ InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staf
 
     if (name.empty()) {
         if (iname) {
-            ctx.mut_dom().remove_element(iname);
+            system->remove(iname);
         }
         return nullptr;
     }
@@ -987,15 +987,15 @@ InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staf
         iname->set_sys_staff(sys_staff);
         iname->set_track(staff_idx * ::engrave::score::voices);
         iname->set_instrument_name_role(role);
-        ctx.mut_dom().add_element(iname);
+        system->add(iname);
     }
 
     iname->set_instrument_name_type(type);
     iname->set_align(Align(iname->align().horizontal, AlignV::BASELINE));
     iname->set_xml_text(name);
 
-    iname->mutldata()->set_column(0); // Reset here, will be computed later
-    TLayout::layout_instrument_name(iname, iname->mutldata());
+    ctx.mut_ldata(iname)->set_column(0); // Reset here, will be computed later
+    TLayout::layout_instrument_name(iname, ctx.mut_ldata(iname));
 
     return iname;
 }
@@ -1116,7 +1116,7 @@ loia::String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_
         return loia::String();
     }
 
-    Score *score = origin_parts.front()->score();
+    const Score *score = origin_parts.front()->score();
     const MStyle &style = score->style();
     bool trailing_dot_single = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
     bool trailing_dot_multiple = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_MULTIPLE);
@@ -1283,7 +1283,7 @@ InstrumentLabelVisibility SystemHeaderLayout::resolve_instrument_label_visibilit
     }
 
     if (ctx.conf().style_b(Sid::HIDE_INSTRUMENT_NAME_IF_ONE_INSTRUMENT) && ctx.dom().visible_part_count() <= 1) {
-        loia::Vec<Part *> visible_parts = ctx.dom().visible_parts();
+        const auto visible_parts = ctx.dom().visible_parts();
         if (visible_parts.size() == 0) {
             return InstrumentLabelVisibility::HIDE;
         }
@@ -1320,7 +1320,7 @@ void SystemHeaderLayout::set_instrument_names(System *system, LayoutContext &ctx
                               InstrumentLabelVisibility::LONG;
     bool long_name = ctx.mut_state().first_system() ? ctx.mut_state().start_with_long_names() : subs_sys_long_name;
 
-    System::LayoutData *ldata = system->mutldata();
+    System::LayoutData *ldata = ctx.mut_ldata(system);
     ldata->set_use_long_names(long_name);
 
     update_group_names(system, ctx, tick);
@@ -1446,7 +1446,7 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
 void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, const Fraction &tick) {
     bool first_system = ctx.state().first_system();
 
-    System::LayoutData *ldata = system->mutldata();
+    System::LayoutData *ldata = ctx.mut_ldata(system);
     ldata->clear_parts_with_group_names();
 
     for (staff_idx_t start_of_group = 0; start_of_group < system->staves().size();) {
@@ -1501,7 +1501,7 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
             InstrumentName *group_name = update_name(system, start_of_group, ctx, name, type, InstrumentNameRole::GROUP);
 
             if (group_name) {
-                group_name->mutldata()->set_end_idx_of_group(end_of_group);
+                ctx.mut_ldata(group_name)->set_end_idx_of_group(end_of_group);
 
                 for (Part *p : parts_in_this_group) {
                     ldata->add_part_with_group_names(p, group_name);

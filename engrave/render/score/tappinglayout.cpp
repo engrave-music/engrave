@@ -105,7 +105,7 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
         text->set_align(Align(AlignH::LEFT, AlignV::BASELINE));
         TextLayout::layout_base_text_base(text, ctx);
         // Move the circle up very slightly to look better centered on the T
-        text->mutldata()->frame.translate(0.0, -0.02 * text->height());
+        ctx.mut_ldata(text)->frame.translate(0.0, -0.02 * text->height());
     }
 }
 

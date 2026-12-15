@@ -146,7 +146,6 @@ struct LayoutOptions {
     LayoutMode mode = LayoutMode::PAGE;
 
     bool is_show_v_box = true;
-    double note_head_width = 0.0;
 
     inline bool is_mode(LayoutMode m) const { return mode == m; }
 

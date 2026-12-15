@@ -275,7 +275,9 @@ loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type) {
     return loia::nullopt;
 }
 
-loia::u64 layout_count(const engrave::score::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
+loia::u64 layout_count(const engrave::score::Score &score) {
+    return score.layout_data_store()->layout_state.whole_count + score.layout_data_store()->layout_state.range_count;
+}
 
 loia::String dynamics_musicxml(loia::StrView direction, loia::StrView notations, loia::StrView note_attributes) {
     return loia::format(R"xml(<score-partwise version="4.0">
@@ -468,9 +470,9 @@ void expect_discard_rebuild_parity(engrave::Document &document, engrave::score::
         engrave::DocAccess::impl(document).discard_layout_output(score);
         CHECK(score.layout_data_store() == store);
         CHECK(store->size() == 0u);
-        CHECK(score.layout_state.dirty);
-        CHECK(score.layout_state.start == Fraction(0, 1));
-        CHECK(score.layout_state.end == Fraction(-1, 1));
+        CHECK(score.layout_data_store()->layout_state.dirty);
+        CHECK(score.layout_data_store()->layout_state.start == Fraction(0, 1));
+        CHECK(score.layout_data_store()->layout_state.end == Fraction(-1, 1));
         CHECK(score.pages().empty());
         CHECK(score.systems().empty());
         const auto check_segment = [](const Segment *segment) {

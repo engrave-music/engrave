@@ -104,11 +104,11 @@ void MaskLayout::compute_barline_masks(const Segment *barline_sement, const Syst
         if (!barline || !barline->span_staff()) {
             continue;
         }
-        mask_barline_for_text(barline, all_system_text);
+        mask_barline_for_text(ctx.mut_layout_data(), barline, all_system_text);
     }
 }
 
-void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text) {
+void MaskLayout::mask_barline_for_text(LayoutDataStore &store, BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text) {
 
     PointF barline_pos = barline->page_pos();
     Shape barline_shape = barline->shape().translated(barline_pos);
@@ -168,7 +168,7 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
     }
 
     if (mask.empty()) {
-        barline->mutldata()->set_mask(loia::move(mask));
+        store.mut_data(*barline)->set_mask(loia::move(mask));
         return;
     }
 
@@ -178,7 +178,7 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
     const double min_fragment_lengh = 0.5 * spatium;
     cleanup_mask(barline_shape, mask, min_fragment_lengh);
 
-    barline->mutldata()->set_mask(loia::move(mask));
+    store.mut_data(*barline)->set_mask(loia::move(mask));
 }
 
 void MaskLayout::cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, double min_fragment_length) {
@@ -378,7 +378,7 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
         }
     }
 
-    auto &staff_lines = measure->mutldata()->staff_lines;
+    auto &staff_lines = ctx.mut_ldata(measure)->staff_lines;
     if (staff_idx < staff_lines.size()) {
         staff_lines[staff_idx].mask = loia::move(mask);
     }

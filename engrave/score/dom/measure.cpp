@@ -2631,29 +2631,18 @@ void Measure::respace_segments() {
 }
 } // namespace engrave::score
 
-void Measure::compute_rendered_ticks() {
-    Segment *start = rendered_first_enabled();
+void Measure::compute_rendered_ticks(rendering::score::LayoutDataStore &store) const {
+    const Segment *start = rendered_first_enabled();
     if (start && !start->is_active()) start = start->rendered_next_active();
-    for (Segment *segment = start; segment; segment = segment->rendered_next_active()) {
-        Segment *next_segment = segment->rendered_next_active();
-        Fraction next_tick = next_segment ? next_segment->rtick() : ticks();
-        segment->set_ticks(next_tick - segment->rtick());
+    for (auto *segment = start; segment; segment = segment->rendered_next_active()) {
+        const auto *next = segment->rendered_next_active();
+        store.mut_data(*segment)->rendered_ticks = (next ? next->rtick() : ticks()) - segment->rtick();
     }
 
-    for (Segment *segment = rendered_first(SegmentType::TIME_TICK); segment; segment = segment->rendered_next(SegmentType::TIME_TICK)) {
-        segment->set_ticks(Fraction(0, 1));
-        Segment *next_segment = segment->rendered_next();
-        while (next_segment) {
-            Fraction tick_diff = next_segment->rtick() - segment->rtick();
-            if (!tick_diff.is_zero()) {
-                segment->set_ticks(tick_diff);
-                break;
-            }
-            next_segment = next_segment->rendered_next();
-        }
-        if (segment->ticks().is_zero()) {
-            segment->set_ticks(ticks() - segment->rtick());
-        }
+    for (const auto *segment = rendered_first(SegmentType::TIME_TICK); segment; segment = segment->rendered_next(SegmentType::TIME_TICK)) {
+        const auto *next = segment->rendered_next();
+        while (next && next->rtick() == segment->rtick()) next = next->rendered_next();
+        store.mut_data(*segment)->rendered_ticks = (next ? next->rtick() : ticks()) - segment->rtick();
     }
 }
 

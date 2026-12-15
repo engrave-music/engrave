@@ -130,7 +130,7 @@ void TremoloLayout::layout_one_note_tremolo(TremoloSingleChord *item, const Layo
         y = loia::max(y, 0.0);
     }
     item->set_pos(x, y);
-    ChordLayout::refresh_shape(item->chord());
+    ChordLayout::refresh_shape(ctx.mut_layout_data(), item->chord());
 }
 
 void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
@@ -187,7 +187,7 @@ void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
 
 void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const LayoutContext &ctx) {
 
-    TremoloTwoChord::LayoutData *ldata = item->mutldata();
+    TremoloTwoChord::LayoutData *ldata = ctx.mut_ldata(item);
 
     // make sure both stems are in the same direction
     if (item->chord1()->beam() && item->chord1()->beam() == item->chord2()->beam()) {
@@ -205,7 +205,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         }
     }
 
-    BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
+    BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
     item->set_start_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord1(), ChordBeamAnchorType::START));
     item->set_end_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord2(), ChordBeamAnchorType::END));
 
@@ -226,7 +226,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         end_y += item->page_pos().y();
         item->start_anchor().set_y(start_y);
         item->end_anchor().set_y(end_y);
-        item->mutldata()->set_anchors(item->start_anchor(), item->end_anchor());
+        ctx.mut_ldata(item)->set_anchors(item->start_anchor(), item->end_anchor());
 
         ChordLayout::layout_stem(item->chord1(), ctx);
         ChordLayout::layout_stem(item->chord2(), ctx);
@@ -257,7 +257,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
 
     loia::sort(notes.begin(), notes.end());
     ldata->set_mag(mag);
-    BeamTremoloLayout::calculate_anchors(item, item->mutldata(), ctx, chord_rests, notes);
+    BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, notes);
     item->set_start_anchor(item->ldata()->start_anchor);
     item->set_end_anchor(item->ldata()->end_anchor);
 

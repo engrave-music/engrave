@@ -1992,7 +1992,7 @@ void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
         const PointF note_pos = chord_pos + note->pos();
         lv_seg.pos_relative_to_note = s_pos.p1 - note_pos;
 
-        TLayout::fill_note_shape(note, note->mutldata());
+        TLayout::fill_note_shape(note, ctx.mut_ldata(note));
     }
 }
 

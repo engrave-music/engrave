@@ -37,7 +37,7 @@ import engrave.score.editing;
 using namespace engrave::score;
 
 namespace engrave::score {
-static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
+static_assert(sizeof(void *) != 8 || sizeof(Segment) == 264);
 
 const char *Segment::sub_type_name() const { return sub_type_name(segment_type_); }
 
@@ -411,15 +411,8 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     if (is_checkpoint_copy_active()) {
         seg_index_ = s.seg_index_;
         ticks_ = s.ticks_;
-        stretch_ = s.stretch_;
-        width_offset_ = s.width_offset_;
         annotations_ = s.annotations_;
         elist_ = s.elist_;
-        pre_appended_items_.clear();
-        pre_appended_count_ = 0;
-        has_pre_appended_shapes_ = 0;
-        shapes_ = s.shapes_;
-        spacing_ = s.spacing_;
         return;
     }
 
@@ -434,11 +427,6 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     for (EngravingItem *e : s.annotations()) {
         add(e->clone());
     }
-    // Reset transient collision shapes and pre-appended slots rather than borrowing source item pointers on an unlaid-out clone.
-    pre_appended_items_.clear();
-    pre_appended_count_ = 0;
-    has_pre_appended_shapes_ = 0;
-    shapes_ = loia::Vec<Shape>(s.shapes_.size());
 }
 
 void Segment::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
@@ -522,10 +510,6 @@ void Segment::init() {
     ntracks_ = static_cast<loia::u32>(tracks);
     elist_mask_ = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(tracks), 0);
     elist_.clear();
-    pre_appended_items_.clear();
-    pre_appended_count_ = 0;
-    has_pre_appended_shapes_ = 0;
-    shapes_ = loia::Vec<Shape>(staves);
 }
 
 Fraction Segment::tick_impl() const { return measure() ? tick_ + measure()->tick() : tick_; }
@@ -743,7 +727,7 @@ Segment *Segment::prev1_mm(SegmentType types) const {
 
 Segment *Segment::next_active() const {
     Segment *ns = next();
-    while (ns && (ns->is_time_tick_type() || !ns->visible())) {
+    while (ns && (ns->is_time_tick_type() || !ns->rendered_visible())) {
         ns = ns->next();
     }
     return ns;
@@ -821,12 +805,15 @@ void Segment::insert_staff(staff_idx_t staff) {
     }
     ntracks_ = static_cast<loia::u32>(new_ntracks);
 
-    if (!pre_appended_items_.empty()) {
-        for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
-            pre_appended_items_.insert(pre_appended_items_.begin() + track, nullptr);
+    if (has_layout_data()) {
+        auto *data = mutldata();
+        if (!data->pre_appended_items_.empty()) {
+            for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
+                data->pre_appended_items_.insert(data->pre_appended_items_.begin() + track, nullptr);
+            }
         }
+        data->shapes.insert(data->shapes.begin() + staff, Shape());
     }
-    shapes_.insert(shapes_.begin() + staff, Shape());
 
     for (EngravingItem *e : annotations()) {
         if (move_down_when_adding_staves(e, staff)) {
@@ -868,19 +855,23 @@ void Segment::remove_staff(staff_idx_t staff) {
     elist_mask_.resize(new_words);
     ntracks_ = static_cast<loia::u32>(new_ntracks);
 
-    if (!pre_appended_items_.empty()) {
-        for (track_idx_t t = track; t < track + ::engrave::score::voices; ++t) {
-            if (pre_appended_items_[t]) {
-                --pre_appended_count_;
+    if (has_layout_data()) {
+        auto *data = mutldata();
+        if (!data->pre_appended_items_.empty()) {
+            for (track_idx_t t = track; t < track + ::engrave::score::voices; ++t) {
+                if (data->pre_appended_items_[t]) {
+                    --data->pre_appended_count_;
+                }
+            }
+            if (data->pre_appended_count_ == 0) {
+                data->pre_appended_items_ = {};
+            } else {
+                data->pre_appended_items_.erase(data->pre_appended_items_.begin() + track,
+                                                data->pre_appended_items_.begin() + track + ::engrave::score::voices);
             }
         }
-        if (pre_appended_count_ == 0) {
-            pre_appended_items_ = {};
-        } else {
-            pre_appended_items_.erase(pre_appended_items_.begin() + track, pre_appended_items_.begin() + track + ::engrave::score::voices);
-        }
+        data->shapes.erase(data->shapes.begin() + staff);
     }
-    shapes_.erase(shapes_.begin() + staff);
 
     for (EngravingItem *e : annotations()) {
         staff_idx_t staff_idx = e->staff_idx();
@@ -1277,26 +1268,25 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
     elist_mask_ = loia::move(new_mask);
     elist_ = loia::move(new_elist);
 
-    if (!pre_appended_items_.empty()) {
-        loia::Vec<GraceNotesGroup *> new_pre = loia::Vec<GraceNotesGroup *>::filled(new_ntracks, nullptr);
-        loia::u32 new_count = 0;
-        for (staff_idx_t i = 0; i < dst.size(); ++i) {
-            const track_idx_t src_start = dst[i] * ::engrave::score::voices;
-            const track_idx_t dst_start = i * ::engrave::score::voices;
-            for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
-                if (src_start + v < pre_appended_items_.size()) {
-                    if (GraceNotesGroup *g = pre_appended_items_[src_start + v]) {
-                        new_pre[dst_start + v] = g;
-                        ++new_count;
+    if (has_layout_data()) {
+        auto *data = mutldata();
+        if (!data->pre_appended_items_.empty()) {
+            loia::Vec<GraceNotesGroup *> new_pre = loia::Vec<GraceNotesGroup *>::filled(new_ntracks, nullptr);
+            loia::u32 new_count = 0;
+            for (staff_idx_t i = 0; i < dst.size(); ++i) {
+                const track_idx_t src_start = dst[i] * ::engrave::score::voices;
+                const track_idx_t dst_start = i * ::engrave::score::voices;
+                for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
+                    if (src_start + v < data->pre_appended_items_.size()) {
+                        if (GraceNotesGroup *g = data->pre_appended_items_[src_start + v]) {
+                            new_pre[dst_start + v] = g;
+                            ++new_count;
+                        }
                     }
                 }
             }
-        }
-        pre_appended_count_ = new_count;
-        if (new_count == 0) {
-            pre_appended_items_ = {};
-        } else {
-            pre_appended_items_ = loia::move(new_pre);
+            data->pre_appended_count_ = new_count;
+            data->pre_appended_items_ = new_count ? loia::move(new_pre) : loia::Vec<GraceNotesGroup *>{};
         }
     }
 
@@ -1769,15 +1759,15 @@ EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
 }
 
 void Segment::create_shapes() {
-    set_visible(false);
-    has_pre_appended_shapes_ = false;
+    mutldata()->visible = false;
+    clear_pre_appended_shapes();
     for (loia::usize staff_idx = 0; staff_idx < score()->nstaves(); ++staff_idx) {
         create_shape(staff_idx);
     }
 }
 
 void Segment::create_shape(staff_idx_t staff_idx) {
-    Shape &s = shapes_[staff_idx];
+    Shape &s = staff_shape(staff_idx);
     s.clear();
 
     if (const System *system = this->system()) {
@@ -1797,7 +1787,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
     for_each_effective_element([&](EngravingItem *e) {
         track_idx_t effective_track = e->v_staff_idx() * ::engrave::score::voices + e->voice();
         if (effective_track >= strack && effective_track < etrack) {
-            set_visible(true);
+            mutldata()->visible = true;
             if (e->is_rest() && to_rest(e)->is_full_measure_rest() && measure()->has_rendered_voices(e->staff_idx())) {
                 // A full measure rest in a measure with multiple voices must be ignored
                 // Unless the measure is made of *only* full rests
@@ -1818,9 +1808,9 @@ void Segment::create_shape(staff_idx_t staff_idx) {
             }
             if (e->add_to_skyline() || (e->is_chord_rest() && to_chord_rest(e)->lyrics().size() > 0)) {
                 if (e->is_chord_rest()) {
-                    rendering::score::LayoutContext ctx(score());
+                    rendering::score::LayoutContext ctx(*score(), *score()->layout_data_store());
                     auto *cr = to_chord_rest(e);
-                    rendering::score::ChordLayout::fill_shape(cr, cr->mutldata(), ctx.conf());
+                    rendering::score::ChordLayout::fill_shape(cr, ctx.mut_ldata(cr), ctx.conf());
                 }
                 e->append_shape(s, (e->is_clef() ? e->ldata()->pos() : e->pos()) + e->staff_offset());
             }
@@ -1836,7 +1826,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
             return;
         }
 
-        set_visible(true);
+        mutldata()->visible = true;
 
         // Still include harmony attached to fret diagram
         if (e->is_fret_diagram() && !e->add_to_skyline() && to_fret_diagram(e)->harmony()) {
@@ -1954,9 +1944,9 @@ double Segment::min_left() const {
     return distance != loia::max_value<double>() ? -distance : 0.0;
 }
 
-void Segment::set_spacing(double val) { spacing_ = val; }
+void Segment::set_spacing(double val) { mutldata()->spacing = val; }
 
-double Segment::spacing() const { return spacing_; }
+double Segment::spacing() const { return ldata()->spacing; }
 
 bool Segment::has_time_sig_above_staves() const {
     return is_type(SegmentType::TIME_SIG_TYPES) &&

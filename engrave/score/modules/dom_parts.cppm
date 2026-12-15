@@ -960,8 +960,6 @@ public:
     const SharedTrackMap &track_map_at_tick(const Fraction &tick) const;
     const RenderedStaveSharingState *rendered_state_at_tick(const Fraction &tick) const;
     const RenderedStaveSharingStates &rendered_states() const;
-    void set_rendered_state(const Fraction &tick, RenderedStaveSharingState state);
-    void remove_rendered_states(const Fraction &start_tick, const Fraction &end_tick);
 
     inline const AuthoredStaveSharingStates &authored_states() const { return authored_states_; }
 

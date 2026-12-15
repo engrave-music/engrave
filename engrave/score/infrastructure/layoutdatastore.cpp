@@ -11,7 +11,60 @@ import engrave.render;
 
 /* SPDX-License-Identifier: GPL-3.0-only */
 
+namespace engrave::score {
+namespace {
+thread_local const rendering::score::LayoutDataStore *allocation_store = nullptr;
+thread_local rendering::score::LayoutDataStore *active_pass = nullptr;
+} // namespace
+
+ScopedLayoutAllocation::ScopedLayoutAllocation(const Score *score) noexcept : previous_(allocation_store) {
+    if (score) allocation_store = score->layout_data_store();
+}
+
+ScopedLayoutAllocation::ScopedLayoutAllocation(Store &store) noexcept : previous_(loia::exchange(allocation_store, &store)) {}
+
+ScopedLayoutAllocation::~ScopedLayoutAllocation() noexcept { allocation_store = previous_; }
+
+bool Score::is_layout_allocation_active() const noexcept { return allocation_store && allocation_store == layout_data_store(); }
+
+bool Score::is_layout_locked() const noexcept {
+    if (layout_data_store_ && layout_data_store_->is_layout_locked()) return true;
+    // Command invalidation fans out to siblings through the master.
+    return active_pass && active_pass->score()->master_score() == master_score();
+}
+} // namespace engrave::score
+
 namespace engrave::score::rendering::score {
+LayoutDataStore::LayoutPass::LayoutPass(LayoutDataStore &store) : store_(store), previous_(active_pass) {
+    if (store_.layout_in_progress_) loia::panic("recursive layout");
+    active_pass = &store_;
+    store_.layout_in_progress_ = true;
+}
+
+LayoutDataStore::LayoutPass::~LayoutPass() {
+    store_.layout_in_progress_ = false;
+    active_pass = previous_;
+}
+
+Text *LayoutDataStore::create_header_text(TextStyleType type) {
+    ScopedLayoutAllocation allocation(*this);
+    return Factory::create_text(score_->dummy(), type);
+}
+
+Page *LayoutDataStore::create_page() { return Factory::create_page(score_); }
+
+System *LayoutDataStore::create_system() { return Factory::create_system(score_); }
+
+Measure *LayoutDataStore::create_mm_rest() {
+    ScopedLayoutAllocation allocation(*this);
+    return Factory::create_measure(score_);
+}
+
+LyricsLine *LayoutDataStore::copy_lyrics_line(const LyricsLine &source) {
+    ScopedLayoutAllocation allocation(*this);
+    return Factory::copy_lyrics_line(score_, source);
+}
+
 namespace {
 struct BoolGuard {
     bool &flag;
@@ -22,8 +75,8 @@ struct BoolGuard {
     ~BoolGuard() { flag = previous; }
 };
 
-Measure *enclosing_measure_by_ownership(const EngravingItem &item) noexcept {
-    for (EngravingObject *cur = const_cast<EngravingItem *>(&item); cur; cur = cur->ownership_parent()) {
+const Measure *enclosing_measure_by_ownership(const EngravingItem &item) noexcept {
+    for (const EngravingObject *cur = &item; cur; cur = cur->ownership_parent()) {
         if (cur->is_measure()) return to_measure(cur);
     }
     return nullptr;
@@ -49,7 +102,7 @@ void for_each_score_chord(Score *score, Fn &&visit) {
 
 namespace {
 template <typename Binding>
-using LayoutPool = engrave::base::SlabPool<typename Binding::Data, EngravingItem, Binding::chunk_size>;
+using LayoutPool = engrave::base::SlabPool<typename Binding::Data, const EngravingItem, Binding::chunk_size>;
 
 template <typename Dispatch>
 struct LayoutDataPools;
@@ -59,10 +112,12 @@ struct LayoutDataPools<LayoutDataDispatch<Bindings...>> : LayoutPool<Bindings>..
     template <typename Data>
     auto &pool() {
         constexpr auto chunk_size = (loia::usize{0} + ... + (loia::is_same_v<Data, typename Bindings::Data> ? Bindings::chunk_size : 0));
-        return static_cast<engrave::base::SlabPool<Data, EngravingItem, chunk_size> &>(*this);
+        return static_cast<engrave::base::SlabPool<Data, const EngravingItem, chunk_size> &>(*this);
     }
 
-    void for_each_live(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live(visit), ...); }
+    void for_each_live(loia::FnRef<void(const EngravingItem &, ItemLayoutData &)> visit) {
+        (LayoutPool<Bindings>::for_each_live(visit), ...);
+    }
 
     void for_each_live_data(loia::FnRef<void(ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live_data(visit), ...); }
 
@@ -127,12 +182,11 @@ LayoutDataStore::~LayoutDataStore() { detach_score(); }
 void LayoutDataStore::register_layout_copy(const EngravingItem &source, EngravingItem &display) {
     if (&source == &display) return;
     LOIA_DEBUG_ASSERT(display.is_layout_owned());
-    const auto collect_direct_children = [](const EngravingItem &owner) {
-        loia::Vec<EngravingItem *> result;
-        const auto add = [&](const EngravingItem *child) {
-            if (!child) return;
-            auto *mutable_child = const_cast<EngravingItem *>(child);
-            if (!engrave::base::contains(result, mutable_child)) result.push_back(mutable_child);
+    const auto collect_direct_children = [](auto &owner) {
+        using Pointer = decltype(&owner);
+        loia::Vec<Pointer> result;
+        const auto add = [&](Pointer child) {
+            if (child && !engrave::base::contains(result, child)) result.push_back(child);
         };
         for_each_owned_item_child(owner, add);
         return result;
@@ -208,22 +262,46 @@ void LayoutDataStore::note_shape_written() noexcept {
 
 loia::usize LayoutDataStore::size() const { return total_size_; }
 
-const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
-    return item.layout_store_ == this ? item.layout_data_ : nullptr;
+auto *LayoutDataStore::lookup(this auto &self, const EngravingItem &item) noexcept {
+    const DomId id = item.dom_id();
+    if (!id) {
+        auto it = self.unpooled_.find(&item);
+        return it == self.unpooled_.end() ? nullptr : &it->second;
+    }
+    auto &entries = self.tables_[id.is_layout_pool()][static_cast<loia::u8>(id.type())];
+    if (id.index() < entries.size()) {
+        auto &entry = entries[id.index()];
+        if (entry.generation == id.generation() && entry.data && entry.data->item_ == &item) return &entry;
+    }
+    return static_cast<decltype(&entries[0])>(nullptr);
 }
 
-ItemLayoutData *LayoutDataStore::mut_data(EngravingItem &item) {
-    if (item.layout_data_) {
-        if (item.layout_store_ != this) loia::panic("layout payload belongs to a different store");
-        item.layout_data_->mark_needs_completion();
-        return item.layout_data_;
+const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
+    const auto *entry = lookup(item);
+    return entry ? entry->data : nullptr;
+}
+
+ItemLayoutData *LayoutDataStore::mut_data(const EngravingItem &item) {
+    LOIA_DEBUG_ASSERT(!EngravingObject::is_checkpoint_copy_active());
+    if (auto *entry = lookup(item)) {
+        entry->data->mark_needs_completion();
+        return entry->data;
+    }
+    if (!score_ || item.score() != score_ || score_->layout_data_store() != this)
+        loia::panic("layout payload requires the item's bound store");
+    const auto id = item.dom_id();
+    if (id) {
+        auto &entries = tables_[id.is_layout_pool()][static_cast<loia::u8>(id.type())];
+        if (entries.size() <= id.index()) entries.resize(id.index() + 1);
+        if (entries[id.index()].data) loia::panic("unretired layout slot");
     }
     return LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() -> ItemLayoutData * {
         const auto [slot, data] = records_->pool<Data>().emplace(&item);
         data->item_ = &item;
-        item.layout_store_ = this;
-        item.layout_data_ = data;
-        item.layout_slot_ = slot;
+        if constexpr (loia::is_same_v<Data, Segment::LayoutData>)
+            data->shapes.resize(to_segment(&item)->ntracks() / ::engrave::score::voices);
+        auto &entry = id ? tables_[id.is_layout_pool()][static_cast<loia::u8>(id.type())][id.index()] : unpooled_[&item];
+        entry = {data, slot, id.generation()};
         ++total_size_;
         return data;
     });
@@ -235,8 +313,10 @@ void LayoutDataStore::retire_lyrics_line(LyricsLine *&line) {
     delete loia::exchange(line, nullptr);
 }
 
-void LayoutDataStore::erase(EngravingItem &item) {
-    if (item.layout_store_ != this) return;
+void LayoutDataStore::erase(const EngravingItem &item) {
+    const auto *entry = lookup(item);
+    if (!entry) return;
+    const auto [payload, slot, generation] = *entry;
     if (!clearing_) {
         if (item.is_spanner()) {
             clear_spanner_segment_skylines(*to_spanner(&item));
@@ -250,21 +330,24 @@ void LayoutDataStore::erase(EngravingItem &item) {
     }
     if (item.is_measure()) retired_measures_.erase(to_measure(&item));
     if (item.is_measure_base()) {
-        const auto *data = static_cast<const MeasureBase::LayoutData *>(item.layout_data_);
+        const auto *data = static_cast<const MeasureBase::LayoutData *>(payload);
         // The base destructor has already unlinked placement before erasing here.
-        if (auto *system = data->system) system->remove_measure(to_measure_base(&item));
+        if (auto *system = data->system) system->measures().erase_if([&](const MeasureBase *mb) { return mb == &item; });
     }
-    if (auto *shared = item.layout_data_->sharing_links.shared_item) EngravingItem::disconnect_shared_item(shared, &item);
-    EngravingItem::disconnect_all_origin_items(&item);
+    if (auto *shared = payload->sharing_links.shared_item) {
+        shared->mut_sharing_links().origin_items.erase_if([&](const EngravingItem *origin) { return origin == &item; });
+    }
+    for (auto *origin : payload->sharing_links.origin_items) origin->mut_sharing_links().shared_item = nullptr;
 
     LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() {
         auto &pool = records_->pool<Data>();
-        const auto slot = item.layout_slot_;
         auto *data = pool.detach(slot);
         --total_size_;
-        item.layout_data_ = nullptr;
-        item.layout_store_ = nullptr;
-        item.layout_slot_ = EngravingItem::invalid_layout_slot;
+        // Unpublish before a recursive destructor can recycle either identity.
+        if (item.dom_id())
+            *lookup(item) = {};
+        else
+            unpooled_.erase(&item);
 
         const SlotDestroyGuard guard{pool, slot, data};
         if constexpr (loia::is_same_v<Data, Lyrics::LayoutData>) retire_lyrics_line(data->separator);
@@ -272,15 +355,20 @@ void LayoutDataStore::erase(EngravingItem &item) {
     });
 }
 
-void LayoutDataStore::for_each_output(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> complete) { records_->for_each_live(complete); }
+void LayoutDataStore::for_each_output(loia::FnRef<void(const EngravingItem &, ItemLayoutData &)> complete) {
+    records_->for_each_live(complete);
+}
 
 void LayoutDataStore::drain_records() {
     BoolGuard guard(clearing_, true);
     // Erasing a payload can delete other owners, including owners in the same pool.
     while (total_size_ > 0) {
-        records_->drain_owners([&](EngravingItem &owner) { erase(owner); });
+        records_->drain_owners([&](const EngravingItem &owner) { erase(owner); });
     }
     records_->release_all_chunks();
+    for (auto &table : tables_)
+        for (auto &row : table) row = {};
+    unpooled_.clear();
 }
 
 void LayoutDataStore::detach_score() {
@@ -293,7 +381,7 @@ void LayoutDataStore::detach_score() {
 
 void LayoutDataStore::clear() {
     if (score_) {
-        if (score_->master_score()->cmd_state().locked()) loia::panic("cannot discard output during layout");
+        if (is_layout_locked()) loia::panic("cannot discard output during layout");
         score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
     discard_score_output();
@@ -322,11 +410,6 @@ Beam *LayoutDataStore::create_beam() {
 
 bool LayoutDataStore::has_borrower_containers() const { return total_size_ != 0 || !output_.pages.empty() || !output_.systems.empty(); }
 
-bool LayoutDataStore::is_layout_locked() const {
-    return score_ && Score::is_alive(score_) && score_->master_score() && Score::is_alive(score_->master_score()) &&
-           score_->master_score()->cmd_state().locked();
-}
-
 void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
     if (!has_borrower_containers()) return;
     const auto invalidate_system = [&](System &sys) {
@@ -342,24 +425,24 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
     const auto add_system = [&](System *sys) {
         if (sys && !engrave::base::contains(affected, sys)) affected.push_back(sys);
     };
-    auto &sp = const_cast<Spanner &>(spanner);
+    const auto &sp = spanner;
     if (sp.has_layout_data()) {
         if (sp.is_slur_tie()) {
-            for (const auto &seg : static_cast<SlurTie &>(sp).mutldata()->slur_segments) add_system(seg.system);
+            for (const auto &seg : mut_data(static_cast<const SlurTie &>(sp))->slur_segments) add_system(seg.system);
         } else if (sp.is_s_line() || sp.is_lyrics_line()) {
-            auto &line = static_cast<SLine &>(sp);
+            const auto &line = static_cast<const SLine &>(sp);
             const loia::usize n = line.raw_value_line_segment_count();
             for (loia::usize i = 0; i < n; ++i) {
                 if (const auto *seg = line.raw_value_line_segment_at(i)) add_system(seg->system);
             }
             if (sp.is_text_line_base()) {
-                auto &segs = static_cast<TextLineBase &>(sp).mutldata()->segments;
+                auto &segs = mut_data(static_cast<const TextLineBase &>(sp))->segments;
                 for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
-                    clear_snap_peer_links(SnapNode{&sp, i}, segs[i].snapped_before, segs[i].snapped_after);
+                    clear_snap_peer_links(ConstSnapNode{&sp, i}, segs[i].snapped_before, segs[i].snapped_after);
                 }
             }
             if (sp.is_guitar_bend()) {
-                for (const auto &hseg : static_cast<GuitarBend &>(sp).mutldata()->hold_segments) add_system(hseg.system);
+                for (const auto &hseg : mut_data(static_cast<const GuitarBend &>(sp))->hold_segments) add_system(hseg.system);
             }
         }
     }
@@ -390,8 +473,9 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
             invalidate_system(sys);
         }
     };
-    records_->pool<System::LayoutData>().for_each_live(
-        [&](EngravingItem &owner, System::LayoutData &) { scrub_system(*to_system(&owner)); });
+    records_->pool<System::LayoutData>().for_each_live([&](const EngravingItem &owner, System::LayoutData &) {
+        if (auto *sys = score_->resolve(DomHandle<System>{owner.dom_id()})) scrub_system(*sys);
+    });
     for (auto *sys : output_.systems) {
         if (!sys->has_layout_data()) scrub_system(*sys);
     }
@@ -401,10 +485,10 @@ void LayoutDataStore::retire_spanner_refs(const Spanner &spanner) {
     if (clearing_) return;
     clear_spanner_segment_skylines(spanner);
     if ((spanner.is_guitar_bend() || spanner.is_laissez_vib()) && !all_shapes_cleared_ && has_borrower_containers()) {
-        loia::Vec<Measure *> affected_measures;
+        loia::Vec<const Measure *> affected_measures;
         const auto record_measure = [&](const EngravingItem *item) {
             if (!item) return;
-            if (Measure *m = enclosing_measure_by_ownership(*item); m && !engrave::base::contains(affected_measures, m)) {
+            if (const Measure *m = enclosing_measure_by_ownership(*item); m && !engrave::base::contains(affected_measures, m)) {
                 affected_measures.push_back(m);
             }
         };
@@ -417,36 +501,36 @@ void LayoutDataStore::retire_spanner_refs(const Spanner &spanner) {
             }
             return false;
         };
-        records_->pool<Note::LayoutData>().for_each_live([&](EngravingItem &owner, Note::LayoutData &data) {
+        records_->pool<Note::LayoutData>().for_each_live([&](const EngravingItem &owner, Note::LayoutData &data) {
             if (data.has_shape_ && has_ref(data.shape_)) {
                 data.clear_shape();
                 record_measure(&owner);
             }
         });
-        records_->pool<Chord::LayoutData>().for_each_live([&](EngravingItem &owner, Chord::LayoutData &data) {
+        records_->pool<Chord::LayoutData>().for_each_live([&](const EngravingItem &owner, Chord::LayoutData &data) {
             if (data.has_shape_ && has_ref(data.shape_)) {
                 data.clear_shape();
                 record_measure(&owner);
             }
         });
-        records_->pool<Segment::LayoutData>().for_each_live([&](EngravingItem &owner, Segment::LayoutData &) {
-            auto *seg = to_segment(&owner);
-            for (const Shape &s : static_cast<const Segment *>(seg)->shapes()) {
+        records_->pool<Segment::LayoutData>().for_each_live([&](const EngravingItem &owner, Segment::LayoutData &data) {
+            for (const Shape &s : data.shapes) {
                 if (has_ref(s)) {
-                    seg->clear_shapes();
+                    data.clear_shapes();
                     record_measure(&owner);
                     break;
                 }
             }
         });
-        for (Measure *m : affected_measures) {
+        for (const Measure *m : affected_measures) {
             retire_measure_borrowers(*m);
         }
     }
     const SpannerId retired_id{spanner.dom_id()};
     const auto is_retired = [retired_id](SpannerId id) noexcept { return id == retired_id; };
-    records_->pool<Chord::LayoutData>().for_each_live(
-        [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
+    records_->pool<Chord::LayoutData>().for_each_live([&](const EngravingItem &owner, Chord::LayoutData &) {
+        if (auto *chord = score_->resolve(ChordId{owner.dom_id()})) chord->remove_spanner_borrowers(is_retired);
+    });
     for_each_score_chord(score_, [&](Chord &chord) {
         if (!find(chord)) chord.remove_spanner_borrowers(is_retired);
     });
@@ -474,20 +558,19 @@ void LayoutDataStore::retire_all_shape_borrowers() {
     if (clearing_ || all_shapes_cleared_ || !has_borrower_containers()) return;
     all_shapes_cleared_ = true;
     retired_measures_.clear();
-    records_->for_each_live([](EngravingItem &owner, ItemLayoutData &data) {
+    records_->for_each_live([](const EngravingItem &owner, ItemLayoutData &data) {
         if (owner.is_page() || owner.is_system()) return;
         if (data.is_set_shape()) data.clear_shape();
     });
-    const auto clear_skyline = [](System &system) {
+    const auto clear_skyline = [](const System &system) {
         for (auto *staff : system.staves()) staff->skyline().clear();
     };
     records_->pool<System::LayoutData>().for_each_live(
-        [&](EngravingItem &owner, System::LayoutData &) { clear_skyline(*to_system(&owner)); });
+        [&](const EngravingItem &owner, System::LayoutData &) { clear_skyline(*to_system(&owner)); });
     for (auto *system : output_.systems) {
         if (!system->has_layout_data()) clear_skyline(*system);
     }
-    records_->pool<Segment::LayoutData>().for_each_live(
-        [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
+    records_->pool<Segment::LayoutData>().for_each_live([](const EngravingItem &, Segment::LayoutData &data) { data.clear_shapes(); });
     if (score_ && Score::is_alive(score_) && !is_layout_locked()) {
         score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
@@ -504,10 +587,11 @@ void LayoutDataStore::retire_destroyed_item(const EngravingItem &item) {
 
 void LayoutDataStore::prune_spanner_segments() {
     loia::Vec<Spanner *> spanners;
-    records_->for_each_spanner_data([&](EngravingItem &owner, Spanner::LayoutData &) {
-        if (owner.is_spanner()) spanners.push_back(to_spanner(&owner));
+    records_->for_each_spanner_data([&](const EngravingItem &owner, Spanner::LayoutData &) {
+        if (owner.is_spanner()) spanners.push_back(score_->resolve(SpannerId{owner.dom_id()}));
     });
-    for (auto *spanner : spanners) spanner->erase_detached_segments();
+    for (auto *spanner : spanners)
+        if (spanner) spanner->erase_detached_segments();
     output_.beams.erase_if([](Beam *beam) {
         if (!beam->rendered_elements().empty()) return false;
         delete beam;
@@ -515,7 +599,7 @@ void LayoutDataStore::prune_spanner_segments() {
     });
 }
 
-void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
+void LayoutDataStore::retire_measure_borrowers(const Measure &measure) {
     if (clearing_ || !score_) return;
     clear_output_anchors(*score_, &measure);
     if (!all_shapes_cleared_ && retired_measures_.insert(&measure).second) {
@@ -528,15 +612,14 @@ void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
         }
         if (auto *system = data ? data->system : nullptr) {
             for (auto *staff : system->staves()) staff->skyline().clear();
-            records_->pool<Segment::LayoutData>().for_each_live([&](EngravingItem &owner, Segment::LayoutData &) {
-                auto *segment = to_segment(&owner);
-                if (const auto *m = segment->measure()) {
+            records_->pool<Segment::LayoutData>().for_each_live([&](const EngravingItem &owner, Segment::LayoutData &data) {
+                if (const auto *m = to_segment(&owner)->measure()) {
                     const auto *other = static_cast<const Measure::LayoutData *>(find(*m));
-                    if (other && other->system == system) segment->clear_shapes();
+                    if (other && other->system == system) data.clear_shapes();
                 }
             });
         }
-        records_->for_each_live([&](EngravingItem &owner, ItemLayoutData &data) {
+        records_->for_each_live([&](const EngravingItem &owner, ItemLayoutData &data) {
             if (data.is_set_shape() && enclosing_measure_by_ownership(owner) == &measure) data.clear_shape();
         });
     }
@@ -582,8 +665,7 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
         score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
     const loia::HashSet<const EngravingItem *> retired(shared_spanners.begin(), shared_spanners.end());
-    records_->pool<Segment::LayoutData>().for_each_live(
-        [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
+    records_->pool<Segment::LayoutData>().for_each_live([](const EngravingItem &, Segment::LayoutData &data) { data.clear_shapes(); });
     // A range pass can retain display chords/notes after their shared spanners are retired.
     if (!retired.empty()) {
         loia::HashSet<SpannerId> retired_ids;
@@ -592,8 +674,9 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
             if (sp && !sp->dom_id().is_null()) retired_ids.insert(SpannerId{sp->dom_id()});
         }
         const auto is_retired = [&retired_ids](SpannerId id) noexcept { return retired_ids.contains(id); };
-        records_->pool<Chord::LayoutData>().for_each_live(
-            [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
+        records_->pool<Chord::LayoutData>().for_each_live([&](const EngravingItem &owner, Chord::LayoutData &) {
+            if (auto *chord = score_->resolve(ChordId{owner.dom_id()})) chord->remove_spanner_borrowers(is_retired);
+        });
         for_each_score_chord(score_, [&](Chord &chord) {
             if (!find(chord)) chord.remove_spanner_borrowers(is_retired);
         });
@@ -606,10 +689,10 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
                 }
                 return false;
             };
-            records_->pool<Note::LayoutData>().for_each_live([&](EngravingItem &, Note::LayoutData &data) {
+            records_->pool<Note::LayoutData>().for_each_live([&](const EngravingItem &, Note::LayoutData &data) {
                 if (data.has_shape_ && has_retired_ref(data.shape_)) data.clear_shape();
             });
-            records_->pool<Chord::LayoutData>().for_each_live([&](EngravingItem &, Chord::LayoutData &data) {
+            records_->pool<Chord::LayoutData>().for_each_live([&](const EngravingItem &, Chord::LayoutData &data) {
                 if (data.has_shape_ && has_retired_ref(data.shape_)) data.clear_shape();
             });
         }
@@ -627,7 +710,7 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
 
 void LayoutDataStore::discard_score_output() {
     // Clear every cached shape and mask before any layout-owned item or shared spanner is freed.
-    records_->for_each_live([](EngravingItem &, ItemLayoutData &data) {
+    records_->for_each_live([](const EngravingItem &, ItemLayoutData &data) {
         data.clear_shape();
         data.clear_mask();
     });
@@ -639,38 +722,8 @@ void LayoutDataStore::discard_score_output() {
         for (auto *system : output_.systems) {
             for (auto *staff : system->staves()) staff->skyline().clear();
         }
-        // Staff shapes live on the segment even when its layout payload is absent.
-        const auto clear_measure_segments = [&](auto &&self, Measure &measure) -> void {
-            for (Segment *seg = measure.first(); seg; seg = seg->next()) {
-                if (!find(*seg)) seg->clear_shapes();
-            }
-            if (const auto *meas_data = static_cast<const Measure::LayoutData *>(find(measure))) {
-                if (meas_data->mm_rest) self(self, *meas_data->mm_rest);
-                for (auto *seg : meas_data->segments) {
-                    if (seg && !find(*seg)) seg->clear_shapes();
-                }
-            }
-        };
-        for (MeasureBase *mb = score_->first(); mb; mb = mb->next()) {
-            if (mb->is_measure()) clear_measure_segments(clear_measure_segments, *to_measure(mb));
-        }
-        if (auto *dummy = score_->dummy()) {
-            for (auto *child : dummy->owned()) {
-                if (child->score() != score_) continue;
-                if (child->is_segment()) {
-                    if (!find(*to_segment(child))) to_segment(child)->clear_shapes();
-                } else if (child->is_measure()) {
-                    clear_measure_segments(clear_measure_segments, *to_measure(child));
-                }
-            }
-        }
-        for (auto *child : score_->owned_children()) {
-            if (child->score() != score_) continue;
-            if (child->is_segment() && !find(*to_segment(child))) to_segment(child)->clear_shapes();
-        }
     }
-    records_->pool<Segment::LayoutData>().for_each_live(
-        [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
+    records_->pool<Segment::LayoutData>().for_each_live([](const EngravingItem &, Segment::LayoutData &data) { data.clear_shapes(); });
     records_->for_each_beam_data([](auto &data) {
         if constexpr (loia::is_same_v<loia::remove_reference_t<decltype(data)>, Beam::LayoutData>) data.members.reset();
         data.beam = nullptr;

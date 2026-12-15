@@ -32,43 +32,43 @@ import :system;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-static void reset_item_layout_data(EngravingItem &item) {
+static void reset_item_layout_data(const EngravingItem &item, LayoutContext &ctx) {
     if (!item.has_layout_data()) {
         return;
     }
     if (item.is_articulation_family()) {
-        to_articulation(&item)->mutldata()->reset();
+        ctx.mut_ldata(to_articulation(&item))->reset();
     } else {
-        item.mutldata()->reset();
+        ctx.mut_ldata(&item)->reset();
     }
     if (item.is_note()) {
         // A removed bend no longer produces these overrides on the next pass.
-        auto *ld = to_note(&item)->mutldata();
+        auto *ld = ctx.mut_ldata(to_note(&item));
         ld->visible.reset();
         ld->ghost.reset();
     }
 }
 
-static void reset_layout_data(EngravingItem *item) {
+static void reset_layout_data(const EngravingItem *item, LayoutContext &ctx) {
     if (!item) return;
-    reset_item_layout_data(*item);
+    reset_item_layout_data(*item, ctx);
     if (item->has_layout_data()) {
-        for_each_layout_payload_child(*item, *item->ldata(), [](EngravingItem *child) {
-            if (child) reset_layout_data(child);
+        for_each_layout_payload_child(*item, *item->ldata(), [&](const EngravingItem *child) {
+            if (child) reset_layout_data(child, ctx);
         });
     }
-    for_each_owned_item_child(*item, [](EngravingItem *child) {
-        if (child) reset_layout_data(child);
+    for_each_owned_item_child(*item, [&](const EngravingItem *child) {
+        if (child) reset_layout_data(child, ctx);
     });
 }
 
-void PassResetLayoutData::do_run(Score *score, LayoutContext &ctx) {
+void PassResetLayoutData::do_run(const Score *score, LayoutContext &ctx) {
     if (ctx.state().is_layout_all()) {
-        ctx.mut_layout_data().for_each_output([](EngravingItem &item, ItemLayoutData &) { reset_item_layout_data(item); });
+        ctx.mut_layout_data().for_each_output([&](const EngravingItem &item, ItemLayoutData &) { reset_item_layout_data(item, ctx); });
     } else {
         MeasureBase *m = ctx.mut_state().next_measure();
         while (m && m->tick() <= ctx.state().end_tick()) {
-            reset_layout_data(m);
+            reset_layout_data(m, ctx);
             m = m->next();
         }
     }

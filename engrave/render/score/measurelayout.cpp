@@ -46,7 +46,7 @@ using namespace engrave::score::rendering::score;
 //    called after layout of page
 //---------------------------------------------------------
 
-void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
+void MeasureLayout::layout2(const Measure *item, LayoutContext &ctx) {
     LOIA_DEBUG_ASSERT(item->system());
     LOIA_DEBUG_ASSERT(ctx.dom().nstaves() == item->mstaves().size());
 
@@ -54,22 +54,22 @@ void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
         if (Spacer *sp = item->vspacer_down(staff_idx)) {
             TLayout::layout_spacer(sp, ctx);
             double y = item->system()->staff(staff_idx)->y() + sp->staff_offset_y();
-            sp->set_pos(item->spatium() * .5, y + sp->staff()->staff_height(item->tick()));
+            ctx.mut_ldata(sp)->set_pos(item->spatium() * .5, y + sp->staff()->staff_height(item->tick()));
         }
         if (Spacer *sp = item->vspacer_up(staff_idx)) {
             TLayout::layout_spacer(sp, ctx);
             double y = item->system()->staff(staff_idx)->y() + sp->staff_offset_y();
-            sp->set_pos(item->spatium() * .5, y - sp->absolute_gap());
+            ctx.mut_ldata(sp)->set_pos(item->spatium() * .5, y - sp->absolute_gap());
         }
     }
 
-    TLayout::layout_base_measure_base(item, item->mutldata(), ctx);
+    TLayout::layout_base_measure_base(item, ctx.mut_ldata(item), ctx);
 
     //---------------------------------------------------
     //    layout cross-staff ties
     //---------------------------------------------------
 
-    auto layout_cross_staff_ties = [](Chord *chord, Measure *item, const Fraction &stick, LayoutContext &ctx) -> void {
+    auto layout_cross_staff_ties = [](Chord *chord, const Measure *item, const Fraction &stick, LayoutContext &ctx) -> void {
         for (Note *note : chord->notes()) {
             Tie *tie_for = note->tie_for();
             Tie *tie_back = note->tie_back();
@@ -115,7 +115,7 @@ void MeasureLayout::move_to_next_measure(LayoutContext &ctx) {
     state.set_prev_measure(state.cur_measure());
     state.set_cur_measure(state.next_measure());
     if (!state.cur_measure()) {
-        state.set_next_measure(ctx.conf().is_show_v_box() ? ctx.mut_dom().first() : ctx.mut_dom().first_measure());
+        state.set_next_measure(ctx.conf().is_show_v_box() ? ctx.dom().score()->first() : ctx.dom().score()->first_measure());
     } else {
         MeasureBase *m = ctx.conf().is_show_v_box() ? state.cur_measure()->next() : state.cur_measure()->next_measure();
         state.set_next_measure(m);
@@ -141,12 +141,13 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         return;
     }
 
-    measure->mutldata()->set_need_layout(false);
+    ctx.mut_ldata(measure)->set_need_layout(false);
 
     // Semantic repairs have run at the score layout boundary.
     for (const Segment &segment : measure->segments()) {
         for (EngravingItem *item : segment.effective_elements()) {
-            if (item && item->is_chord() && item->staff()->layout_show()) ChordLayout::layout_note_lines(to_chord(item));
+            if (item && item->is_chord() && item->staff()->layout_show())
+                ChordLayout::layout_note_lines(ctx.mut_layout_data(), to_chord(item));
         }
     }
     ModifyDom::create_stems(measure, ctx);
@@ -265,7 +266,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
             BarLine *b = to_bar_line(seg->effective_element(staff_idx * ::engrave::score::voices));
             if (b) {
                 b->set_bar_line_type(BarLineType::START_REPEAT);
-                TLayout::layout_bar_line(b, b->mutldata(), ctx);
+                TLayout::layout_bar_line(b, ctx.mut_ldata(b), ctx);
             }
         }
     } else if (seg) {
@@ -280,8 +281,8 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         s.create_shapes();
     }
 
-    measure->compute_rendered_ticks(); // Must be called *after* Segment::createShapes() because it relies on the
-    // Segment::visible() property, which is determined by Segment::createShapes().
+    // The active sequence depends on the visibility calculated by create_shapes().
+    measure->compute_rendered_ticks(ctx.mut_layout_data());
 }
 
 void MeasureLayout::update_grace_notes(Measure *measure, LayoutContext &ctx) {
@@ -325,53 +326,16 @@ void MeasureLayout::get_next_measure(LayoutContext &ctx) {
 
     move_to_next_measure(ctx);
 
-    update_ticks_meas_numbers_and_mm_rests(ctx.mut_state().cur_measure(), ctx);
+    auto *current = ctx.mut_state().cur_measure();
+    if (!current || !current->is_measure()) return;
 
-    MeasureBase *mb = ctx.mut_state().cur_measure();
-    if (mb && mb->is_measure()) {
-        to_measure(mb)->mutldata()->set_need_layout(true);
-    }
+    // Normalization has already set the source timeline and measure numbers.
+    // The layout cursor can advance over a generated multi-measure rest.
+    MMRestLayout::create_multi_measure_rests_if_need(to_measure(current), ctx);
+    const auto *display = to_measure(ctx.state().cur_measure());
+    ctx.mut_state().set_tick(display->end_tick());
+    ctx.mut_ldata(display)->set_need_layout(true);
 }
-
-void MeasureLayout::update_ticks_meas_numbers_and_mm_rests(MeasureBase *current_mb, LayoutContext &ctx) {
-    IF_ASSERT_FAILED(current_mb == ctx.state().cur_measure()) { return; }
-
-    if (!current_mb) {
-        return;
-    }
-
-    if (!current_mb->is_measure()) {
-        LOIA_DEBUG_ASSERT(current_mb->tick() == ctx.state().tick());
-
-        const LayoutBreak *layout_break = current_mb->section_break_element();
-        if (layout_break && layout_break->start_with_measure_one()) {
-            ctx.mut_state().set_measure_number(0);
-        }
-
-        return;
-    }
-
-    Measure *measure = to_measure(current_mb);
-
-    int measure_number = adjust_measure_number(measure, ctx.state().measure_number());
-
-    ctx.mut_state().set_measure_number(measure_number);
-
-    MMRestLayout::create_multi_measure_rests_if_need(measure, ctx);
-
-    current_mb = ctx.mut_state().cur_measure();
-    measure = to_measure(current_mb);
-
-    measure->move_ticks(ctx.state().tick() - measure->tick());
-
-    ctx.mut_state().set_tick(ctx.state().tick() + measure->ticks());
-}
-
-//---------------------------------------------------------
-//   adjustMeasureNumber
-//---------------------------------------------------------
-
-int MeasureLayout::adjust_measure_number(Measure *m, int measure_number) { return normalize_measure_number(*m, measure_number); }
 
 /****************************************************************
  * computePreSpacingItems
@@ -423,8 +387,8 @@ void MeasureLayout::compute_pre_spacing_items(Measure *m, LayoutContext &ctx) {
     }
 }
 
-void MeasureLayout::layout_staff_lines(Measure *m, LayoutContext &ctx) {
-    auto &staff_lines = m->mutldata()->staff_lines;
+void MeasureLayout::layout_staff_lines(const Measure *m, LayoutContext &ctx) {
+    auto &staff_lines = ctx.mut_ldata(m)->staff_lines;
     const loia::usize nstaves = m->mstaves().size();
     staff_lines.resize(nstaves);
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
@@ -443,12 +407,12 @@ void MeasureLayout::layout_staff_lines(Measure *m, LayoutContext &ctx) {
     }
 }
 
-void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
+void MeasureLayout::layout_play_count_text(const Measure *m, LayoutContext &ctx) {
     if (!m->repeat_end()) {
         return;
     }
 
-    Score *score = m->score();
+    const Score *score = m->score();
     const loia::Vec<MStaff> &measure_staves = m->mstaves();
 
     for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
@@ -458,7 +422,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
         track_idx_t track = staff2track(staff_idx);
 
         Segment *end_bar_seg = m->rendered_last(SegmentType::BAR_LINE_TYPES);
-        PlayCountText *play_count =
+        const PlayCountText *play_count =
             end_bar_seg ? to_play_count_text(end_bar_seg->find_annotation(ElementType::PLAY_COUNT_TEXT, track, track)) : nullptr;
         if (!play_count) {
             continue;
@@ -477,15 +441,15 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
                     text = default_text;
                 }
                 break;
-            case AutoCustomHide::HIDE: play_count->mutldata()->set_is_skip_draw(true); break;
+            case AutoCustomHide::HIDE: ctx.mut_ldata(play_count)->set_is_skip_draw(true); break;
         }
 
-        play_count->set_xml_text(text);
+        play_count->create_blocks(ctx.mut_ldata(play_count), false, &text);
     }
 }
 
 void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
-    auto &numbers = m->mutldata()->generated_numbers;
+    auto &numbers = ctx.mut_ldata(m)->generated_numbers;
     const auto count = loia::min(m->score()->nstaves(), m->mstaves().size());
     for (loia::usize i = count; i < numbers.size(); ++i) delete numbers[i];
     if (numbers.size() > count) numbers.resize(count);
@@ -505,7 +469,7 @@ void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
             }
             number = numbers[idx];
         }
-        TLayout::layout_measure_number(number, number->mutldata(), ctx);
+        TLayout::layout_measure_number(number, ctx.mut_ldata(number), ctx);
     }
 }
 
@@ -565,7 +529,7 @@ MeasureLayout::MeasureStartEndPos MeasureLayout::get_measure_start_end_pos(const
 //  performed elsewhere and only the layout tasks are kept.
 //-----------------------------------------------------------------------------
 
-void MeasureLayout::layout_measure_elements(Measure *m, LayoutContext &ctx) {
+void MeasureLayout::layout_measure_elements(const Measure *m, LayoutContext &ctx) {
     //---------------------------------------------------
     //    layout individual elements
     //---------------------------------------------------
@@ -602,16 +566,16 @@ void MeasureLayout::layout_measure_elements(Measure *m, LayoutContext &ctx) {
                     // center multimeasure rest
                     double d = ctx.conf().style_absolute(Sid::MULTI_MEASURE_REST_MARGIN);
                     double w = x2 - x1 - 2 * d;
-                    MMRest::LayoutData *mmrest_ld = mmrest->mutldata();
+                    MMRest::LayoutData *mmrest_ld = ctx.mut_ldata(mmrest);
                     mmrest_ld->rest_width = w;
-                    TLayout::layout_mm_rest(mmrest, mmrest->mutldata(), ctx);
+                    TLayout::layout_mm_rest(mmrest, ctx.mut_ldata(mmrest), ctx);
                     mmrest_ld->set_pos_x(x1 - s.x() + d);
                 } else if (e->is_measure_repeat() && !(to_measure_repeat(e)->num_measures() % 2)) {
                     // two- or four-measure repeat, center on following barline
                     double measure_width = x2 - s.x() + .5 * (m->style_p(Sid::BAR_WIDTH));
-                    e->mutldata()->set_pos_x(measure_width - .5 * e->width());
+                    ctx.mut_ldata(e)->set_pos_x(measure_width - .5 * e->width());
                     if (to_measure_repeat(e)->num_measures() == 4 && ctx.conf().style_b(Sid::FOUR_MEASURE_REPEAT_SHOW_EXTENDERS)) {
-                        TLayout::layout_measure_repeat_extender(to_measure_repeat(e), to_measure_repeat(e)->mutldata(), ctx);
+                        TLayout::layout_measure_repeat_extender(to_measure_repeat(e), ctx.mut_ldata(to_measure_repeat(e)), ctx);
                     }
                 } else {
                     // full measure rest or one-measure repeat, center within this measure
@@ -626,12 +590,12 @@ void MeasureLayout::layout_measure_elements(Measure *m, LayoutContext &ctx) {
                         sh_el = sh.get_first();
                     }
                     if (sh_el) {
-                        e->mutldata()->set_pos_x((x2 - x1 - sh_el->width()) * .5 + x1 - s.x() - sh_el->x());
+                        ctx.mut_ldata(e)->set_pos_x((x2 - x1 - sh_el->width()) * .5 + x1 - s.x() - sh_el->x());
                     }
                 }
                 s.create_shape(staff_idx); // DEBUG
             } else if (e->is_rest()) {
-                e->mutldata()->set_pos_x(0);
+                ctx.mut_ldata(e)->set_pos_x(0);
             } else if (e->is_chord()) {
                 Chord *c = to_chord(e);
                 if (c->tremolo_single_chord()) {
@@ -662,10 +626,10 @@ void MeasureLayout::layout_measure_elements(Measure *m, LayoutContext &ctx) {
                     }
                 }
             } else if (e->is_bar_line()) {
-                e->mutldata()->set_pos_y(0.0);
+                ctx.mut_ldata(e)->set_pos_y(0.0);
                 // for end barlines, x position was set in createEndBarLines
                 if (s.segment_type() != SegmentType::END_BAR_LINE) {
-                    e->mutldata()->set_pos_x(0.0);
+                    ctx.mut_ldata(e)->set_pos_x(0.0);
                 }
             }
         }
@@ -674,7 +638,7 @@ void MeasureLayout::layout_measure_elements(Measure *m, LayoutContext &ctx) {
 
 void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
     int track = 0;
-    for (Staff *staff : ctx.dom().staves()) {
+    for (const Staff *staff : ctx.dom().staves()) {
         BarLine *bl = to_bar_line(seg->effective_element(track)); // get existing bar line for this staff, if any
         if (bl) {
             if (bl->generated()) {
@@ -692,8 +656,8 @@ void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
             bl->set_span_staff(staff->bar_line_span());
             bl->set_span_from(staff->bar_line_from());
             bl->set_span_to(staff->bar_line_to());
-            TLayout::layout_bar_line(bl, bl->mutldata(), ctx);
-            ctx.mut_dom().add_element(bl);
+            TLayout::layout_bar_line(bl, ctx.mut_ldata(bl), ctx);
+            seg->add_generated(bl);
         }
         track += ::engrave::score::voices;
     }
@@ -833,9 +797,9 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
                 bar_line->set_span_from(staff->bar_line_from());
                 bar_line->set_span_to(staff->bar_line_to());
                 bar_line->set_bar_line_type(bl_type);
-                ctx.mut_dom().add_element(bar_line);
+                barline_seg->add_generated(bar_line);
             } else {
-                bar_line->mutldata()->bar_line_type.reset();
+                ctx.mut_ldata(bar_line)->bar_line_type.reset();
                 // do not change bar line type if bar line is user modified
                 // and its not a repeat start/end barline (forced)
 
@@ -845,11 +809,11 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
                     bar_line->set_span_to(staff->bar_line_to());
                     bar_line->set_bar_line_type(bl_type);
                 } else if (bar_line->display_bar_line_type() != bl_type && force) {
-                    bar_line->mutldata()->bar_line_type = bl_type;
+                    ctx.mut_ldata(bar_line)->bar_line_type = bl_type;
                 }
             }
 
-            TLayout::layout_bar_line(bar_line, bar_line->mutldata(), ctx);
+            TLayout::layout_bar_line(bar_line, ctx.mut_ldata(bar_line), ctx);
             barline_width = loia::max(barline_width, bar_line->width());
         }
         // right align within segment
@@ -859,7 +823,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
             if (!bar_line) {
                 continue;
             }
-            bar_line->mutldata()->move_x(barline_width - bar_line->width());
+            ctx.mut_ldata(bar_line)->move_x(barline_width - bar_line->width());
         }
         barline_seg->create_shapes();
     }
@@ -867,7 +831,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
     set_clef_seg_visibility(m, is_last_measure_in_system, ctx);
 }
 
-void MeasureLayout::set_clef_seg_visibility(Measure *m, bool is_last_measure_in_system, LayoutContext &ctx) {
+void MeasureLayout::set_clef_seg_visibility(const Measure *m, bool is_last_measure_in_system, LayoutContext &ctx) {
     const loia::usize nstaves = ctx.dom().nstaves();
     bool section_break_hide_courtesy = false;
     if (LayoutBreak *section_break_element = m->section_break_element()) {
@@ -909,19 +873,19 @@ void MeasureLayout::set_clef_seg_visibility(Measure *m, bool is_last_measure_in_
             clef->clear();
             clef_seg->create_shape(staff_idx);
         } else {
-            TLayout::layout_clef(clef, clef->mutldata(), ctx.conf());
+            TLayout::layout_clef(clef, ctx.mut_ldata(clef), ctx.conf());
             clef_seg->create_shape(staff_idx);
             visible_clef = true;
         }
     }
 
     if (visible_clef) { // there is at least one visible clef in the clef segment
-        clef_seg->set_visible(true);
+        ctx.mut_ldata(clef_seg)->visible = true;
     } else if (!visible_clef && clef_found) { // all (courtesy) clefs in the clef segment are not visible
-        clef_seg->set_visible(false);
+        ctx.mut_ldata(clef_seg)->visible = false;
     } else { // should never happen
         LOGD("Clef Segment without Clef elements at tick %d/%d", clef_seg->tick().numerator(), clef_seg->tick().denominator());
-        clef_seg->set_visible(false);
+        ctx.mut_ldata(clef_seg)->visible = false;
         return;
     }
 }
@@ -1002,7 +966,7 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
                     courtesy_sig_seg->remove_generated(courtesy_time_sig);
                     courtesy_time_sig->delete_later();
                 } else {
-                    courtesy_time_sig->mutldata()->set_is_skip_draw(true);
+                    ctx.mut_ldata(courtesy_time_sig)->set_is_skip_draw(true);
                 }
             }
             continue;
@@ -1020,14 +984,14 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
         }
 
         // Layout & create shapes
-        courtesy_time_sig->mutldata()->set_is_skip_draw(false);
+        ctx.mut_ldata(courtesy_time_sig)->set_is_skip_draw(false);
         if (courtesy_sig_seg->owns_generated(courtesy_time_sig)) courtesy_time_sig->set_from(actual_time_sig);
         if (courtesy_sig_seg->owns_generated(courtesy_time_sig) && courtesy_time_sig->is_styled(Pid::SCALE)) {
             // If this courtesyTimeSig was previously disabled its scale style may have not been updated
             courtesy_time_sig->set_scale(courtesy_time_sig->property_default(Pid::SCALE).value<ScaleF>());
         }
 
-        TLayout::layout_time_sig(courtesy_time_sig, courtesy_time_sig->mutldata(), ctx);
+        TLayout::layout_time_sig(courtesy_time_sig, ctx.mut_ldata(courtesy_time_sig), ctx);
     }
 
     if (courtesy_sig_seg &&
@@ -1141,7 +1105,7 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
                     courtesy_sig_seg->remove_generated(courtesy_key_sig);
                     courtesy_key_sig->delete_later();
                 } else {
-                    courtesy_key_sig->mutldata()->set_is_skip_draw(true);
+                    ctx.mut_ldata(courtesy_key_sig)->set_is_skip_draw(true);
                 }
             }
             continue;
@@ -1157,11 +1121,11 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
             courtesy_key_sig->set_is_courtesy(true);
             courtesy_sig_seg->add_generated(courtesy_key_sig);
         }
-        courtesy_key_sig->mutldata()->set_is_skip_draw(false);
+        ctx.mut_ldata(courtesy_key_sig)->set_is_skip_draw(false);
         if (courtesy_sig_seg->owns_generated(courtesy_key_sig)) courtesy_key_sig->set_key_sig_event(ref_key);
 
         // Layout & create shapes
-        TLayout::layout_key_sig(courtesy_key_sig, courtesy_key_sig->mutldata(), ctx.conf());
+        TLayout::layout_key_sig(courtesy_key_sig, ctx.mut_ldata(courtesy_key_sig), ctx.conf());
     }
 
     if (courtesy_sig_seg && ((!is_continuation_courtesy && !m->has_courtesy_key_sig()) || !ctx.conf().style_b(Sid::GEN_COURTESY_KEYSIG))) {
@@ -1270,7 +1234,7 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
                     courtesy_clef_seg->remove_generated(courtesy_clef);
                     courtesy_clef->delete_later();
                 } else {
-                    courtesy_clef->mutldata()->set_is_skip_draw(true);
+                    ctx.mut_ldata(courtesy_clef)->set_is_skip_draw(true);
                 }
             }
             continue;
@@ -1290,8 +1254,8 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
         }
 
         // Layout & create shapes
-        courtesy_clef->mutldata()->set_is_skip_draw(false);
-        TLayout::layout_clef(courtesy_clef, courtesy_clef->mutldata(), ctx.conf());
+        ctx.mut_ldata(courtesy_clef)->set_is_skip_draw(false);
+        TLayout::layout_clef(courtesy_clef, ctx.mut_ldata(courtesy_clef), ctx.conf());
     }
 
     if (courtesy_clef_seg && (!ctx.conf().style_b(Sid::GEN_COURTESY_CLEF) || (!is_continuation_courtesy && !m->has_courtesy_clef()))) {
@@ -1412,31 +1376,34 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
                 height += 2.5 * spatium;
             }
 
-            right_paren->mutldata()->start_y.set_value(top);
-            right_paren->mutldata()->height.set_value(height);
-            right_paren->mutldata()->mid_point_thickness.set_value(height / 60 * right_paren->ldata()->mag()); // 0.1sp for a height of 6sp
-            left_paren->mutldata()->start_y.set_value(top);
-            left_paren->mutldata()->height.set_value(height);
-            left_paren->mutldata()->mid_point_thickness.set_value(height / 60 * left_paren->ldata()->mag()); // 0.1sp for a height of 6sp
+            ctx.mut_ldata(right_paren)->start_y.set_value(top);
+            ctx.mut_ldata(right_paren)->height.set_value(height);
+            ctx.mut_ldata(right_paren)
+                ->mid_point_thickness.set_value(height / 60 * right_paren->ldata()->mag()); // 0.1sp for a height of 6sp
+            ctx.mut_ldata(left_paren)->start_y.set_value(top);
+            ctx.mut_ldata(left_paren)->height.set_value(height);
+            ctx.mut_ldata(left_paren)->mid_point_thickness.set_value(height / 60 * left_paren->ldata()->mag()); // 0.1sp for a height of 6sp
 
             double mag = loia::max(left_paren->ldata()->mag(), right_paren->ldata()->mag());
-            left_paren->mutldata()->set_mag(mag);
-            right_paren->mutldata()->set_mag(mag);
+            ctx.mut_ldata(left_paren)->set_mag(mag);
+            ctx.mut_ldata(right_paren)->set_mag(mag);
         } else if (left_paren || right_paren) {
             const Staff *staff = left_paren ? left_paren->staff() : right_paren->staff();
             const double spatium = left_paren ? left_paren->spatium() : right_paren->spatium();
             const Fraction tick = left_paren ? left_paren->tick() : right_paren->tick();
             if (left_paren) {
-                left_paren->mutldata()->start_y.set_value(-spatium);
-                left_paren->mutldata()->height.set_value(staff->staff_height(tick) + 2 * spatium * left_paren->mag());
-                left_paren->mutldata()->mid_point_thickness.set_value(left_paren->ldata()->height / 60 *
-                                                                      left_paren->ldata()->mag()); // 0.1sp for a height of 6sp
+                ctx.mut_ldata(left_paren)->start_y.set_value(-spatium);
+                ctx.mut_ldata(left_paren)->height.set_value(staff->staff_height(tick) + 2 * spatium * left_paren->mag());
+                ctx.mut_ldata(left_paren)
+                    ->mid_point_thickness.set_value(left_paren->ldata()->height / 60 *
+                                                    left_paren->ldata()->mag()); // 0.1sp for a height of 6sp
             }
             if (right_paren) {
-                right_paren->mutldata()->start_y.set_value(-spatium);
-                right_paren->mutldata()->height.set_value(staff->staff_height(tick) + 2 * spatium * right_paren->mag());
-                right_paren->mutldata()->mid_point_thickness.set_value(right_paren->ldata()->height / 60 *
-                                                                       right_paren->ldata()->mag()); // 0.1sp for a height of 6sp
+                ctx.mut_ldata(right_paren)->start_y.set_value(-spatium);
+                ctx.mut_ldata(right_paren)->height.set_value(staff->staff_height(tick) + 2 * spatium * right_paren->mag());
+                ctx.mut_ldata(right_paren)
+                    ->mid_point_thickness.set_value(right_paren->ldata()->height / 60 *
+                                                    right_paren->ldata()->mag()); // 0.1sp for a height of 6sp
             }
         }
 
@@ -1580,7 +1547,7 @@ void MeasureLayout::set_repeat_courtesies_and_parens(Measure *m, LayoutContext &
 
     if (!show_courtesy_repeats && !show_courtesy_other_jumps) {
         MeasureLayout::remove_repeat_courtesy_parentheses_measure(m, false, ctx);
-        remove_repeat_courtesies(m);
+        remove_repeat_courtesies(ctx.mut_layout_data(), m);
     }
 
     const bool courtesies_after_cancelling_repeats = m->prev_measure_mm() && m->prev_measure_mm()->repeat_end() &&
@@ -1609,14 +1576,14 @@ void MeasureLayout::set_repeat_courtesies_and_parens(Measure *m, LayoutContext &
 
     if (!courtesies_after_cancelling_repeats && !courtesies_after_cancelling_other_jumps) {
         MeasureLayout::remove_repeat_courtesy_parentheses_measure(m, true, ctx);
-        remove_repeat_continuation_courtesies(m);
+        remove_repeat_continuation_courtesies(ctx.mut_layout_data(), m);
     }
 }
 
 void MeasureLayout::add_repeat_courtesies(Measure *m, LayoutContext &ctx) {
     const loia::Vec<Measure *> measures = find_following_repeat_measures(m);
     if (measures.empty()) {
-        remove_repeat_courtesies(m);
+        remove_repeat_courtesies(ctx.mut_layout_data(), m);
         return;
     }
 
@@ -1638,11 +1605,11 @@ void MeasureLayout::add_repeat_courtesies(Measure *m, LayoutContext &ctx) {
     }
 
     if (!has_courtesies) {
-        remove_repeat_courtesies(m);
+        remove_repeat_courtesies(ctx.mut_layout_data(), m);
     }
 }
 
-void MeasureLayout::remove_repeat_courtesies(Measure *m) {
+void MeasureLayout::remove_repeat_courtesies(LayoutDataStore &store, Measure *m) {
     for (Segment *seg = m->rendered_last(); seg != m->rendered_first(); seg = seg->rendered_prev()) {
         if (seg->is_chord_rest_type()) {
             break;
@@ -1651,7 +1618,7 @@ void MeasureLayout::remove_repeat_courtesies(Measure *m) {
                           SegmentType::KEY_SIG_REPEAT_ANNOUNCE)) {
             continue;
         }
-        seg->mutldata()->reset();
+        store.mut_data(*seg)->reset();
 
         if (seg->enabled()) {
             seg->set_enabled(false);
@@ -1668,7 +1635,7 @@ void MeasureLayout::add_repeat_continuation_courtesies(Measure *m, LayoutContext
     set_courtesy_clef(m, m->tick(), m->tick(), SegmentType::CLEF_START_REPEAT_ANNOUNCE, ctx);
 }
 
-void MeasureLayout::remove_repeat_continuation_courtesies(Measure *m) {
+void MeasureLayout::remove_repeat_continuation_courtesies(LayoutDataStore &store, Measure *m) {
     for (Segment *seg = m->rendered_first(); seg != m->rendered_last(); seg = seg->rendered_next()) {
         if (seg->is_chord_rest_type()) {
             break;
@@ -1678,7 +1645,7 @@ void MeasureLayout::remove_repeat_continuation_courtesies(Measure *m) {
             continue;
         }
 
-        seg->mutldata()->reset();
+        store.mut_data(*seg)->reset();
 
         if (seg->enabled()) {
             seg->set_enabled(false);
@@ -1739,16 +1706,16 @@ Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const St
             clef->set_clef_type(cl);
         }
         clef->set_small(false);
-        clef->mutldata()->set_is_skip_draw(false);
-        clef->mutldata()->reset();
-        TLayout::layout_clef(clef, clef->mutldata(), ctx.conf());
+        ctx.mut_ldata(clef)->set_is_skip_draw(false);
+        ctx.mut_ldata(clef)->reset();
+        TLayout::layout_clef(clef, ctx.mut_ldata(clef), ctx.conf());
         c_segment->set_enabled(true);
     } else if (clef) {
         if (c_segment->owns_generated(clef)) {
             c_segment->remove_generated(clef);
             clef->delete_later();
         } else {
-            clef->mutldata()->set_is_skip_draw(true);
+            ctx.mut_ldata(clef)->set_is_skip_draw(true);
         }
     }
 
@@ -1807,8 +1774,8 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
             k_segment->add_generated(keysig);
         }
         if (k_segment->owns_generated(keysig)) keysig->set_key_sig_event(key_idx);
-        keysig->mutldata()->reset();
-        TLayout::layout_key_sig(keysig, keysig->mutldata(), ctx.conf());
+        ctx.mut_ldata(keysig)->reset();
+        TLayout::layout_key_sig(keysig, ctx.mut_ldata(keysig), ctx.conf());
         k_segment->set_enabled(true);
     } else if (keysig && is_pitched_staff) {
         // do not remove user modified keysigs
@@ -1854,7 +1821,7 @@ void MeasureLayout::add_system_header(Measure *m, bool is_first_system, LayoutCo
             const Fraction clef_tick = staff->current_clef_tick(m->tick());
             const Fraction key_sig_tick = staff->current_key_tick(m->tick());
             // Get first measure whether MMR or not
-            Measure *search_measure = ctx.mut_dom().tick2measure(loia::min(clef_tick, key_sig_tick));
+            const Measure *search_measure = ctx.dom().tick2measure(loia::min(clef_tick, key_sig_tick));
             search_measure = search_measure->has_mm_rest() && ctx.conf().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) ?
                                  search_measure->mm_rest() :
                                  search_measure;
@@ -1982,7 +1949,7 @@ void MeasureLayout::remove_system_trailer(Measure *m, LayoutContext &ctx) {
                 }
                 Clef *clef = to_clef(el);
                 clef->set_is_trailer(false);
-                TLayout::layout_clef(clef, clef->mutldata(), ctx.conf());
+                TLayout::layout_clef(clef, ctx.mut_ldata(clef), ctx.conf());
             }
             seg->create_shapes();
         }
@@ -2031,7 +1998,7 @@ void MeasureLayout::create_system_begin_bar_line(Measure *m, LayoutContext &ctx)
                 s->add_generated(bl);
             }
 
-            TLayout::layout_bar_line(bl, bl->mutldata(), ctx);
+            TLayout::layout_bar_line(bl, ctx.mut_ldata(bl), ctx);
         }
         s->create_shapes();
         s->set_enabled(true);
@@ -2043,7 +2010,7 @@ void MeasureLayout::create_system_begin_bar_line(Measure *m, LayoutContext &ctx)
 }
 
 void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_width, LayoutContext &ctx) {
-    Measure::LayoutData *ldata = m->mutldata();
+    Measure::LayoutData *ldata = ctx.mut_ldata(m);
     ldata->set_width(target_width);
 
     //---------------------------------------------------
@@ -2063,7 +2030,7 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
 
         //        if (!s.enabled() || !s.visible())
         //            ;continue;
-        Fraction t = s.ticks();
+        Fraction t = s.rendered_ticks();
         if (t.is_not_zero()) {
             springs.emplace(0.0, &s);
         }
@@ -2110,7 +2077,7 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
             double width_without_spacing = s->width() - spacing;
             double segment_stretch = s->stretch();
             x += spacing * (engrave::base::real_is_null(segment_stretch) ? 1 : segment_stretch);
-            s->mutldata()->set_pos_x(x);
+            ctx.mut_ldata(s)->set_pos_x(x);
             x += width_without_spacing * (engrave::base::real_is_null(segment_stretch) ? 1 : segment_stretch);
             s = s->rendered_next_enabled();
         }
@@ -2158,19 +2125,19 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
                     double d = ctx.conf().style_absolute(Sid::MULTI_MEASURE_REST_MARGIN);
                     double w = x2 - x1 - 2 * d;
 
-                    mmrest->mutldata()->rest_width = w;
-                    TLayout::layout_mm_rest(mmrest, mmrest->mutldata(), ctx);
+                    ctx.mut_ldata(mmrest)->rest_width = w;
+                    TLayout::layout_mm_rest(mmrest, ctx.mut_ldata(mmrest), ctx);
                     e->set_pos(x1 - s.x() + d, e->staff()->staff_height() * .5); // center vertically in measure
                     s.create_shape(staff_idx);
                 } else { // if (rest->isFullMeasureRest()) {
                     //
                     // center full measure rest
                     //
-                    e->mutldata()->set_pos_x((x2 - x1 - e->width()) * .5 + x1 - s.x() - e->ldata()->bbox().x());
+                    ctx.mut_ldata(e)->set_pos_x((x2 - x1 - e->width()) * .5 + x1 - s.x() - e->ldata()->bbox().x());
                     s.create_shape(staff_idx); // DEBUG
                 }
             } else if (t == ElementType::REST) {
-                e->mutldata()->set_pos_x(0);
+                ctx.mut_ldata(e)->set_pos_x(0);
             } else if (t == ElementType::CHORD) {
                 Chord *c = to_chord(e);
                 if (c->tremolo_single_chord()) {
@@ -2184,17 +2151,17 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
                     }
                 }
             } else if (t == ElementType::BAR_LINE) {
-                e->mutldata()->set_pos_y(0.0);
+                ctx.mut_ldata(e)->set_pos_y(0.0);
                 // for end barlines, x position was set in createEndBarLines
                 if (s.segment_type() != SegmentType::END_BAR_LINE) {
-                    e->mutldata()->set_pos_x(0.0);
+                    ctx.mut_ldata(e)->set_pos_x(0.0);
                 }
             }
         }
     }
 }
 
-void MeasureLayout::layout_time_tick_anchors(Measure *m, LayoutContext &ctx) {
+void MeasureLayout::layout_time_tick_anchors(const Measure *m, LayoutContext &ctx) {
     bool darker = true;
     for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &segment = *rendered;
@@ -2210,30 +2177,30 @@ void MeasureLayout::layout_time_tick_anchors(Measure *m, LayoutContext &ctx) {
             }
         }
 
-        if (!ref_cr_seg || ref_cr_seg->ticks().is_zero()) {
+        if (!ref_cr_seg || ref_cr_seg->rendered_ticks().is_zero()) {
             continue;
         }
 
-        Fraction ref_seg_duration = ref_cr_seg->ticks();
-        Fraction this_duration = segment.ticks();
+        Fraction ref_seg_duration = ref_cr_seg->rendered_ticks();
+        Fraction this_duration = segment.rendered_ticks();
         Fraction relative_tick = segment.rtick() - ref_cr_seg->rtick();
 
-        Segment *next_seg = m->find_segment_r(SegmentType::CHORD_REST, ref_cr_seg->rtick() + ref_cr_seg->ticks());
+        Segment *next_seg = m->find_segment_r(SegmentType::CHORD_REST, ref_cr_seg->rtick() + ref_cr_seg->rendered_ticks());
         if (!(next_seg && next_seg->is_active())) {
-            next_seg = m->find_rendered_segment_r(SegmentType::BAR_LINE_TYPES, ref_cr_seg->rtick() + ref_cr_seg->ticks());
+            next_seg = m->find_rendered_segment_r(SegmentType::BAR_LINE_TYPES, ref_cr_seg->rtick() + ref_cr_seg->rendered_ticks());
         }
         double width = next_seg ? next_seg->x() - ref_cr_seg->x() : ref_cr_seg->width();
 
-        double relative_x = width * (relative_tick.to_double() / ref_cr_seg->ticks().to_double());
+        double relative_x = width * (relative_tick.to_double() / ref_cr_seg->rendered_ticks().to_double());
         double relative_width = width * (this_duration.to_double() / ref_seg_duration.to_double());
 
-        segment.mutldata()->set_pos_x(ref_cr_seg->x() + relative_x);
+        ctx.mut_ldata(&segment)->set_pos_x(ref_cr_seg->x() + relative_x);
         segment.set_width(relative_width);
 
         for (EngravingItem *item : segment.effective_elements()) {
             if (item) {
                 TLayout::layout_item(item, ctx);
-                to_time_tick_anchor(item)->mutldata()->set_darker(darker);
+                ctx.mut_ldata(to_time_tick_anchor(item))->set_darker(darker);
             }
         }
         darker = !darker;
@@ -2246,7 +2213,7 @@ void MeasureLayout::layout_time_tick_anchors(Measure *m, LayoutContext &ctx) {
 ///   to the left or right of the measure
 //---------------------------------------------------------
 
-void MeasureLayout::layout_partial_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx, double w,
+void MeasureLayout::layout_partial_width(const Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx, double w,
                                          double w_partial, bool align_right) {
     const Staff *s = m->score()->staff(staff_idx);
     const double spatium_value = s ? s->spatium(m->tick()) : m->style().spatium();
@@ -2312,7 +2279,7 @@ void MeasureLayout::update_key_signatures(const Measure *measure, LayoutContext 
 
             KeySig *ks = to_key_sig(el);
 
-            TLayout::layout_key_sig(ks, ks->mutldata(), ctx.conf());
+            TLayout::layout_key_sig(ks, ctx.mut_ldata(ks), ctx.conf());
         }
     }
 }

@@ -358,7 +358,7 @@ void mutate_text_format(TextBase &text, Pid id, const PropertyValue &value, Prop
 bool note_change(EngravingObject *object) {
     if (!object) return false;
     auto *master = object->master_score();
-    if (!master || !master->mutation_session()->is_active() || master->cmd_state().locked()) return false;
+    if (!master || !master->mutation_session()->is_active() || master->is_layout_locked()) return false;
     auto &state = master->cmd_state();
     master->eid_register()->touch(*object);
     ++state.mutation_count;

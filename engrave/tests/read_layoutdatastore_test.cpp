@@ -267,9 +267,9 @@ TEST("LayoutDataStore/RangePassCompletesOnlyDirtyCompositeShapesWithFullLayoutPa
         note->change_property(Pid::PITCH, note->pitch() + 2);
         cmd.commit();
     }
-    const auto range_layouts = master.layout_state.range_count;
+    const auto range_layouts = master.layout_data_store()->layout_state.range_count;
     master.ensure_layout();
-    REQUIRE(master.layout_state.range_count == range_layouts + 1);
+    REQUIRE(master.layout_data_store()->layout_state.range_count == range_layouts + 1);
     CHECK(output.completed_composites > 0u);
     CHECK(output.completed_composites * 2u < output.published_composites, "{} of {}", output.completed_composites,
           output.published_composites);
@@ -294,17 +294,80 @@ TEST("LayoutDataStore/RangePassCompletesOnlyDirtyCompositeShapesWithFullLayoutPa
     CHECK(full_render->pages == range_render->pages);
 }
 
+TEST("LayoutDataStore/ConstLookupRetiresReusedDomSlotsAndRestoresNestedScopes") {
+    using namespace engrave::score;
+    auto first = g_engine->open(write470_fixture());
+    auto second = g_engine->open(write470_fixture());
+    REQUIRE(first);
+    REQUIRE(second);
+    auto &master = master_of(**first);
+    auto &other = master_of(**second);
+    auto &store = *master.layout_data_store();
+    const auto &view = store;
+    const auto initial_size = store.size();
+    DomId previous;
+    {
+        DeletePtr<Articulation> source(Factory::create_articulation(master.dummy()));
+        const Articulation &item = *source;
+        previous = item.dom_id();
+        REQUIRE(previous);
+        CHECK(!previous.is_layout_pool());
+        Articulation::LayoutData *payload = store.mut_data(item);
+        CHECK(view.find(item) == payload);
+        CHECK(item.ldata() == payload);
+        CHECK(other.layout_data_store()->find(item) == nullptr);
+        ScopedLayoutAllocation allocation(store);
+        CHECK(master.is_layout_allocation_active());
+        {
+            ScopedLayoutAllocation nested(*other.layout_data_store());
+            CHECK(!master.is_layout_allocation_active());
+            CHECK(other.is_layout_allocation_active());
+        }
+        CHECK(master.is_layout_allocation_active());
+        CHECK(!other.is_layout_allocation_active());
+        DeletePtr<Articulation> display(Factory::create_articulation(master.dummy()));
+        REQUIRE(display->dom_id().is_layout_pool());
+        CHECK(store.mut_data(*display) != payload);
+        CHECK(view.find(item) == payload);
+    }
+    CHECK(!master.is_layout_allocation_active());
+    CHECK(store.size() == initial_size);
+    DeletePtr<Articulation> replacement(Factory::create_articulation(master.dummy()));
+    REQUIRE(replacement->dom_id().index() == previous.index());
+    CHECK(replacement->dom_id().generation() != previous.generation());
+    CHECK(view.find(*replacement) == nullptr);
+    CHECK(store.mut_data(*replacement) != nullptr);
+    store.erase(*replacement);
+    CHECK(view.find(*replacement) == nullptr);
+    CHECK(store.size() == initial_size);
+}
+
 TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
     using namespace engrave::score;
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
 
+    // A scratch store owns its own layout pool. Bind it for the duration of the test.
+    struct Scratch {
+        Score &score;
+        rendering::score::LayoutDataStore *previous;
+        rendering::score::LayoutDataStore store;
+
+        explicit Scratch(Score &s) : score(s), previous(s.layout_data_store()), store(s) { score.bind_layout_data_store(&store); }
+
+        ~Scratch() {
+            store.detach_score();
+            score.bind_layout_data_store(previous);
+        }
+    };
+
     // Scratch store teardown detaches borrowers before item destruction.
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     DeletePtr<Note> note(Factory::create_note(chord));
     {
-        rendering::score::LayoutDataStore scratch(master);
+        Scratch binding(master);
+        auto &scratch = binding.store;
         scratch.mut_data(*note);
         REQUIRE(note->has_layout_data());
         note->mutldata()->set_pos(3.25, 4.5);
@@ -314,7 +377,8 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
     note.reset();
 
     // Erasing a Measure with a layout-owned MMRest preserves live siblings and reuses both slab slots.
-    rendering::score::LayoutDataStore scratch(master);
+    Scratch binding(master);
+    auto &scratch = binding.store;
     DeletePtr<Measure> outer(Factory::create_measure(&master));
     DeletePtr<Measure> sibling(Factory::create_measure(&master));
     Measure *mm_rest = nullptr;
@@ -408,7 +472,7 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
     }
     measure->add_output_segment(output_seg);
     {
-        rendering::score::LayoutContext ctx(&master);
+        rendering::score::LayoutContext ctx(master, *master.layout_data_store());
         auto &group = ctx.update_grace_group(chord, true);
         output_seg->pre_append(&group, 0);
         REQUIRE(output_seg->pre_appended_item(0) == (&group));

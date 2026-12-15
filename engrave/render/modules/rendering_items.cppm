@@ -16,7 +16,8 @@ struct AccidentalsLayout {
 
 private:
     struct AccidentalsLayoutContext {
-        AccidentalsLayoutContext(loia::Vec<Accidental *> acc, loia::Vec<Chord *> ch);
+        LayoutDataStore &store;
+        AccidentalsLayoutContext(LayoutDataStore &output, loia::Vec<Accidental *> acc, loia::Vec<Chord *> ch);
 
         loia::Vec<Accidental *> all_accidentals;
         loia::Vec<Chord *> chords;
@@ -175,7 +176,7 @@ private:
     static AccidentalGroups split_according_to_accid_displacement(loia::Vec<Accidental *> &accidentals,
                                                                   const AccidentalsLayoutContext &ctx);
     static AccidentalGroups group_accidentals_by_x_pos(loia::Vec<Accidental *> &accidentals, const AccidentalsLayoutContext &ctx);
-    static void move_octaves_to_second_group(AccidentalGroups &sub_groups);
+    static void move_octaves_to_second_group(LayoutDataStore &store, AccidentalGroups &sub_groups);
 
     static AccidentalGroups split_according_to_note_displacement(loia::Vec<Accidental *> &accidentals, const AccidentalsLayoutContext &ctx);
     static AccidentalGroups group_accidentals_by_note_x_pos(const loia::Vec<Accidental *> &accidentals);
@@ -191,7 +192,7 @@ private:
                                        AccidentalsVectorView &accidentals_to_place, AccidentalsLayoutContext &ctx, bool accept_above = true,
                                        bool accept_below = true);
 
-    static void apply_ordering_offsets(loia::Vec<Accidental *> &accidentals);
+    static void apply_ordering_offsets(LayoutDataStore &store, loia::Vec<Accidental *> &accidentals);
 
     static double min_accidental_to_chord_distance(Accidental *acc, const Shape &acc_shape, const AccidentalsLayoutContext &ctx);
     static double kerning_limitations_into_chord(Accidental *acc, const Shape &acc_shape, const ShapeElement &chord_element,
@@ -224,7 +225,7 @@ private:
     static bool is_exception_of_naturals_sixth(const Accidental *acc1, const Accidental *acc2);
     static bool is_octave(const Accidental *acc1, const Accidental *acc2);
 
-    static void set_xpos_relative_to_segment(Accidental *accidental, double x);
+    static void set_xpos_relative_to_segment(LayoutDataStore &store, Accidental *accidental, double x);
     static double x_pos_relative_to_segment(const Accidental *accidental);
 
     static void sort_top_down(loia::Vec<Accidental *> &accidentals);
@@ -260,7 +261,7 @@ struct BeamLayout {
 
     static bool is_start_of_non_cross_beam(ChordRest *cr);
     static bool is_start_of_cross_beam(ChordRest *cr);
-    static void detach_beam_for_layout(ChordRest *cr, bool beamed);
+    static void detach_beam_for_layout(LayoutDataStore &store, ChordRest *cr, bool beamed);
     static void create_beams(LayoutContext &ctx, Measure *measure);
     static void restore_beams(Measure *m, LayoutContext &ctx);
     static bool measure_may_have_beams_joined_into_next(const Measure *measure);
@@ -304,7 +305,7 @@ private:
 
     static BracketVisualSpan bracket_visual_span(const ChordBracket *bracket);
     static Shape bracket_collision_shape(const ChordBracket *bracket, const BracketVisualSpan &span, staff_idx_t staff_idx, double x);
-    static void layout_horizontal(ChordBracket *bracket);
+    static void layout_horizontal(LayoutDataStore &store, ChordBracket *bracket);
 };
 
 struct GuitarBendLayout {
@@ -320,11 +321,11 @@ struct GuitarBendLayout {
 private:
     // Standard staff layout
     static void layout_angular_bend(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
-    static void compute_up(GuitarBend *item);
-    static void compute_is_inside(GuitarBend *item);
+    static void compute_up(LayoutDataStore &store, GuitarBend *item);
+    static void compute_is_inside(LayoutDataStore &store, GuitarBend *item);
     static void avoid_bad_staff_line_intersection(const GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &point);
-    static void adjust_x(GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &start_pos, PointF &end_pos, const Note *start_note,
-                         const Note *end_note);
+    static void adjust_x(LayoutDataStore &store, GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &start_pos, PointF &end_pos,
+                         const Note *start_note, const Note *end_note);
     static void layout_slight_bend(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &);
 
     // TAB layout
@@ -407,7 +408,8 @@ struct RestLayout {
     static void fill_shape(const Rest *item, Rest::LayoutData *ldata, const LayoutConfiguration &conf);
 
     static void resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx);
-    static void resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff, Segment *segment);
+    static void resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff,
+                                      Segment *segment);
     static void resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *staff, Segment *segment, LayoutContext &ctx,
                                      bool consider_beams = false);
 
@@ -628,13 +630,13 @@ struct TupletLayout {
 
 private:
     static void create_number(Tuplet *item, LayoutContext &ctx);
-    static void compute_direction(Tuplet *item);
+    static void compute_direction(LayoutDataStore &store, Tuplet *item);
     static void compute_start_end_cr(Tuplet *item, const ChordRest **cr1, const ChordRest **cr2);
     static void layout_bracket(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2, LayoutContext &ctx);
     static bool place_number_on_rhythmic_center(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2, LayoutContext &ctx);
     static bool is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2);
     static double compute_rhythmic_center(Tuplet *item, const ChordRest *end_chord);
     static Fraction center_tick(Tuplet *item);
-    static void extend_to_end_of_duration(Tuplet *item, const ChordRest *end_cr);
+    static void extend_to_end_of_duration(LayoutDataStore &store, Tuplet *item, const ChordRest *end_cr);
 };
 } // namespace engrave::score::rendering::score

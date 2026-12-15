@@ -324,7 +324,7 @@ Result<LayoutDrift> Document::layout_drift(const ScoreSel &selection, bool rebas
     }
 
     if (!rebase && found->cached_geometry_generation && *found->cached_geometry_generation == st.geometry_generation &&
-        found->cached_font_generation == st.engine->font_generation && !score.layout_state.dirty) {
+        found->cached_font_generation == st.engine->font_generation && !score.layout_data_store()->layout_state.dirty) {
         return LayoutDrift{
             .has_baseline = true,
             .baseline_revision = found->baseline_revision,
@@ -388,8 +388,8 @@ Result<LayoutStats> Document::layout_stats(const ScoreSel &selection) const {
     auto selected = select_score(*st.master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     return LayoutStats{
-        .whole_layout_count = (*selected)->layout_state.whole_count,
-        .range_layout_count = (*selected)->layout_state.range_count,
+        .whole_layout_count = (*selected)->layout_data_store()->layout_state.whole_count,
+        .range_layout_count = (*selected)->layout_data_store()->layout_state.range_count,
     };
 }
 

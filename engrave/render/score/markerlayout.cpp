@@ -36,7 +36,7 @@ import :text;
 
 using namespace engrave::score::rendering::score;
 
-void MarkerLayout::layout_marker(Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
+void MarkerLayout::layout_marker(const Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
     do_layout_marker(item, ldata, ctx);
 
     double custom_text_offset = compute_custom_text_offset(item, ldata, ctx);
@@ -45,15 +45,14 @@ void MarkerLayout::layout_marker(Marker *item, TextBase::LayoutData *ldata, Layo
     Autoplace::autoplace_measure_element(item, ldata);
 }
 
-void MarkerLayout::do_layout_marker(Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
+void MarkerLayout::do_layout_marker(const Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
     Measure *measure = item->measure();
     IF_ASSERT_FAILED(measure) { LOGD() << "Marker has no measure"; }
 
-    // If "Center on symbol" is on, override user position. Restore later
-    AlignH user_position = item->get_property(Pid::POSITION).value<AlignH>();
     AlignH h_pos =
         item->center_on_symbol() && !item->symbol_string().empty() ? AlignH::HCENTER : item->get_property(Pid::POSITION).value<AlignH>();
-    item->set_position(h_pos);
+    const auto previous = ldata->position;
+    ldata->position = h_pos;
 
     TextLayout::layout_base_text_base(item, ldata);
 
@@ -118,7 +117,7 @@ void MarkerLayout::do_layout_marker(Marker *item, TextBase::LayoutData *ldata, L
         }
     }
 
-    item->set_position(user_position);
+    ldata->position = previous;
     ldata->move_x(x_adj);
 }
 
@@ -136,7 +135,7 @@ double MarkerLayout::compute_custom_text_offset(const Marker *item, TextBase::La
 
     Marker reference_marker(*item);
     reference_marker.set_xml_text(reference_string);
-    do_layout_marker(&reference_marker, reference_marker.mutldata(), ctx);
+    do_layout_marker(&reference_marker, ctx.mut_ldata(&reference_marker), ctx);
 
     TextFragment reference_fragment;
     if (!reference_marker.ldata()->blocks.empty()) {

@@ -40,7 +40,7 @@ using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
 void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
-    Tuplet::LayoutData *ldata = item->mutldata();
+    Tuplet::LayoutData *ldata = ctx.mut_ldata(item);
     if (item->elements().empty()) {
         LOGD("Tuplet::layout(): tuplet is empty");
         return;
@@ -54,14 +54,14 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
 
     create_number(item, ctx);
 
-    compute_direction(item);
+    compute_direction(ctx.mut_layout_data(), item);
 
     const ChordRest *cr1 = nullptr;
     const ChordRest *cr2 = nullptr;
     compute_start_end_cr(item, &cr1, &cr2);
 
     bool has_bracket = item->calc_has_bracket(cr1, cr2);
-    item->mutldata()->has_bracket = has_bracket;
+    ctx.mut_ldata(item)->has_bracket = has_bracket;
 
     double mag = (cr1->mag() + cr2->mag()) / 2;
     ldata->set_mag(mag);
@@ -76,21 +76,21 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
         r |= num->bbox.translated(num->effective_pos());
         if (item->has_bracket()) {
             RectF b;
-            b.set_coords(item->mutldata()->bracket_l[1].x(), item->mutldata()->bracket_l[1].y(), item->mutldata()->bracket_r[2].x(),
-                         item->mutldata()->bracket_r[2].y());
+            b.set_coords(ctx.mut_ldata(item)->bracket_l[1].x(), ctx.mut_ldata(item)->bracket_l[1].y(),
+                         ctx.mut_ldata(item)->bracket_r[2].x(), ctx.mut_ldata(item)->bracket_r[2].y());
             r |= b;
         }
     } else if (item->has_bracket()) {
         RectF b;
-        b.set_coords(item->mutldata()->bracket_l[1].x(), item->mutldata()->bracket_l[1].y(), item->mutldata()->bracket_l[3].x(),
-                     item->mutldata()->bracket_l[3].y());
+        b.set_coords(ctx.mut_ldata(item)->bracket_l[1].x(), ctx.mut_ldata(item)->bracket_l[1].y(), ctx.mut_ldata(item)->bracket_l[3].x(),
+                     ctx.mut_ldata(item)->bracket_l[3].y());
         r |= b;
     }
     item->setbbox(r);
     TLayout::fill_tuplet_shape(item, ldata);
 
     if (!item->cross()) {
-        Autoplace::autoplace_measure_element(item, item->mutldata(), item->is_up(), /* add to skyline */ true);
+        Autoplace::autoplace_measure_element(item, ctx.mut_ldata(item), item->is_up(), /* add to skyline */ true);
     }
 }
 
@@ -150,11 +150,11 @@ bool TupletLayout::not_top_tuplet(ChordRest *cr) {
 
 void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     if (item->number_type() == TupletNumberType::NO_TEXT) {
-        item->mutldata()->number.reset();
+        ctx.mut_ldata(item)->number.reset();
         return;
     }
 
-    ValueTextData &num = item->mutldata()->number.emplace();
+    ValueTextData &num = ctx.mut_ldata(item)->number.emplace();
     num.element_type = ElementType::TEXT;
     num.text_style_type = TextStyleType::TUPLET;
     num.track = item->track();
@@ -179,10 +179,10 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
 
     apply_value_text_overrides(*item, {AuthoredChildRole::TUPLET_NUMBER}, num);
 
-    item->mutldata()->is_small = true;
+    ctx.mut_ldata(item)->is_small = true;
     for (const DurationElement *e : item->elements()) {
         if ((e->is_chord_rest() && !to_chord_rest(e)->is_small()) || (e->is_tuplet() && !to_tuplet(e)->is_small())) {
-            item->mutldata()->is_small = false;
+            ctx.mut_ldata(item)->is_small = false;
             break;
         }
     }
@@ -190,9 +190,9 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     num.mag = item->is_small() ? style.style_d(Sid::SMALL_NOTE_MAG) : 1.0;
 }
 
-void TupletLayout::compute_direction(Tuplet *item) {
+void TupletLayout::compute_direction(LayoutDataStore &store, Tuplet *item) {
     if (item->direction() != DirectionV::AUTO) {
-        item->mutldata()->up = item->direction() == DirectionV::UP;
+        store.mut_data(*item)->up = item->direction() == DirectionV::UP;
         return;
     }
 
@@ -217,7 +217,7 @@ void TupletLayout::compute_direction(Tuplet *item) {
         }
     }
 
-    item->mutldata()->up = up > 0;
+    store.mut_data(*item)->up = up > 0;
 }
 
 void TupletLayout::compute_start_end_cr(Tuplet *item, const ChordRest **cr1, const ChordRest **cr2) {
@@ -281,13 +281,13 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         v_head_distance = -v_head_distance;
     }
 
-    item->mutldata()->p1 = cr1->page_pos();
-    item->mutldata()->p2 = cr2->page_pos();
+    ctx.mut_ldata(item)->p1 = cr1->page_pos();
+    ctx.mut_ldata(item)->p2 = cr2->page_pos();
 
-    item->mutldata()->p1.rx() -= note_left;
-    item->mutldata()->p2.rx() += ctx.conf().note_head_width() + note_right;
-    item->mutldata()->p1.ry() += v_head_distance; // TODO: Direction ?
-    item->mutldata()->p2.ry() += v_head_distance;
+    ctx.mut_ldata(item)->p1.rx() -= note_left;
+    ctx.mut_ldata(item)->p2.rx() += ctx.conf().note_head_width() + note_right;
+    ctx.mut_ldata(item)->p1.ry() += v_head_distance; // TODO: Direction ?
+    ctx.mut_ldata(item)->p2.ry() += v_head_distance;
 
     double xx1 = item->p1().x(); // use to center the number on the beam
 
@@ -312,12 +312,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             }
             if (chord1->up() && stem) {
                 const RectF stem_rect = chord1->stem_page_bounding_rect();
-                item->mutldata()->p1.ry() = stem_rect.y();
+                ctx.mut_ldata(item)->p1.ry() = stem_rect.y();
                 l2l = v_stem_distance;
-                item->mutldata()->p1.rx() = stem_rect.left() - stem_left;
+                ctx.mut_ldata(item)->p1.rx() = stem_rect.left() - stem_left;
             } else {
-                item->mutldata()->p1.ry() = chord1->up_note()->page_bounding_rect().top();
-                item->mutldata()->p1.rx() = left_note_edge - note_left;
+                ctx.mut_ldata(item)->p1.ry() = chord1->up_note()->page_bounding_rect().top();
+                ctx.mut_ldata(item)->p1.rx() = left_note_edge - note_left;
             }
         }
 
@@ -326,12 +326,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             const Chord::StemData *stem = chord2->stem();
             if (stem && chord2->up()) {
                 const RectF stem_rect = chord2->stem_page_bounding_rect();
-                item->mutldata()->p2.ry() = stem_rect.top();
+                ctx.mut_ldata(item)->p2.ry() = stem_rect.top();
                 l2r = v_stem_distance;
-                item->mutldata()->p2.rx() = stem_rect.right() + stem_right;
+                ctx.mut_ldata(item)->p2.rx() = stem_rect.right() + stem_right;
             } else {
-                item->mutldata()->p2.ry() = chord2->up_note()->page_bounding_rect().top();
-                item->mutldata()->p2.rx() = right_note_edge + note_right;
+                ctx.mut_ldata(item)->p2.ry() = chord2->up_note()->page_bounding_rect().top();
+                ctx.mut_ldata(item)->p2.rx() = right_note_edge + note_right;
             }
         }
         //
@@ -340,15 +340,15 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         //
         if (!cr1->is_chord() && cr2->is_chord()) {
             if (item->p2().y() < item->p1().y()) {
-                item->mutldata()->p1.set_y(item->p2().y());
+                ctx.mut_ldata(item)->p1.set_y(item->p2().y());
             } else {
-                item->mutldata()->p2.set_y(item->p1().y());
+                ctx.mut_ldata(item)->p2.set_y(item->p1().y());
             }
         } else if (cr1->is_chord() && !cr2->is_chord()) {
             if (item->p1().y() < item->p2().y()) {
-                item->mutldata()->p2.set_y(item->p1().y());
+                ctx.mut_ldata(item)->p2.set_y(item->p1().y());
             } else {
-                item->mutldata()->p1.set_y(item->p2().y());
+                ctx.mut_ldata(item)->p1.set_y(item->p2().y());
             }
         }
 
@@ -356,12 +356,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         if (out_of_staff) {
             double min = cr1->measure()->staff_page_bounding_rect(cr1->staff_idx() + move).y();
             if (min < item->p1().y()) {
-                item->mutldata()->p1.ry() = min;
+                ctx.mut_ldata(item)->p1.ry() = min;
                 l2l = v_stem_distance;
             }
             min = cr2->measure()->staff_page_bounding_rect(cr2->staff_idx() + move).y();
             if (min < item->p2().y()) {
-                item->mutldata()->p2.ry() = min;
+                ctx.mut_ldata(item)->p2.ry() = min;
                 l2r = v_stem_distance;
             }
         }
@@ -370,10 +370,10 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         double d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
         if (d < -max_slope) {
             // move p1 y up
-            item->mutldata()->p1.ry() = item->p2().y() + max_slope * (item->p2().x() - item->p1().x());
+            ctx.mut_ldata(item)->p1.ry() = item->p2().y() + max_slope * (item->p2().x() - item->p1().x());
         } else if (d > max_slope) {
             // move p2 y up
-            item->mutldata()->p2.ry() = item->mutldata()->p1.ry() + max_slope * (item->p2().x() - item->p1().x());
+            ctx.mut_ldata(item)->p2.ry() = ctx.mut_ldata(item)->p1.ry() + max_slope * (item->p2().x() - item->p1().x());
         }
 
         // check for collisions
@@ -393,8 +393,8 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
                         double y0 = item->p1().y() + (x3 - item->p1().x()) * d;
                         double c = y0 - y3;
                         if (c > 0) {
-                            item->mutldata()->p1.ry() -= c;
-                            item->mutldata()->p2.ry() -= c;
+                            ctx.mut_ldata(item)->p1.ry() -= c;
+                            ctx.mut_ldata(item)->p2.ry() -= c;
                         }
                     }
                 }
@@ -409,12 +409,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             }
             if (!chord1->up() && stem) {
                 const RectF stem_rect = chord1->stem_page_bounding_rect();
-                item->mutldata()->p1.ry() = stem_rect.bottom();
+                ctx.mut_ldata(item)->p1.ry() = stem_rect.bottom();
                 l2l = v_stem_distance;
-                item->mutldata()->p1.rx() = stem_rect.left() - stem_left;
+                ctx.mut_ldata(item)->p1.rx() = stem_rect.left() - stem_left;
             } else {
-                item->mutldata()->p1.ry() = chord1->down_note()->page_bounding_rect().bottom();
-                item->mutldata()->p1.rx() = left_note_edge - note_left;
+                ctx.mut_ldata(item)->p1.ry() = chord1->down_note()->page_bounding_rect().bottom();
+                ctx.mut_ldata(item)->p1.rx() = left_note_edge - note_left;
             }
         }
 
@@ -423,12 +423,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             const Chord::StemData *stem = chord2->stem();
             if (stem && !chord2->up()) {
                 const RectF stem_rect = chord2->stem_page_bounding_rect();
-                item->mutldata()->p2.ry() = stem_rect.bottom();
+                ctx.mut_ldata(item)->p2.ry() = stem_rect.bottom();
                 l2r = v_stem_distance;
-                item->mutldata()->p2.rx() = stem_rect.right() + stem_right;
+                ctx.mut_ldata(item)->p2.rx() = stem_rect.right() + stem_right;
             } else {
-                item->mutldata()->p2.ry() = chord2->down_note()->page_bounding_rect().bottom();
-                item->mutldata()->p2.rx() = right_note_edge + note_right;
+                ctx.mut_ldata(item)->p2.ry() = chord2->down_note()->page_bounding_rect().bottom();
+                ctx.mut_ldata(item)->p2.rx() = right_note_edge + note_right;
             }
         }
         //
@@ -437,27 +437,27 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         //
         if (!cr1->is_chord() && cr2->is_chord()) {
             if (item->p2().y() > item->p1().y()) {
-                item->mutldata()->p1.set_y(item->p2().y());
+                ctx.mut_ldata(item)->p1.set_y(item->p2().y());
             } else {
-                item->mutldata()->p2.set_y(item->p1().y());
+                ctx.mut_ldata(item)->p2.set_y(item->p1().y());
             }
         } else if (cr1->is_chord() && !cr2->is_chord()) {
             if (item->p1().y() > item->p2().y()) {
-                item->mutldata()->p2.set_y(item->p1().y());
+                ctx.mut_ldata(item)->p2.set_y(item->p1().y());
             } else {
-                item->mutldata()->p1.set_y(item->p2().y());
+                ctx.mut_ldata(item)->p1.set_y(item->p2().y());
             }
         }
         // outOfStaff
         if (out_of_staff) {
             double max = cr1->measure()->staff_page_bounding_rect(cr1->staff_idx() + move).bottom();
             if (max > item->p1().y()) {
-                item->mutldata()->p1.ry() = max;
+                ctx.mut_ldata(item)->p1.ry() = max;
                 l2l = v_stem_distance;
             }
             max = cr2->measure()->staff_page_bounding_rect(cr2->staff_idx() + move).bottom();
             if (max > item->p2().y()) {
-                item->mutldata()->p2.ry() = max;
+                ctx.mut_ldata(item)->p2.ry() = max;
                 l2r = v_stem_distance;
             }
         }
@@ -465,10 +465,10 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         double d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
         if (d < -max_slope) {
             // move p1 y up
-            item->mutldata()->p2.ry() = item->p1().y() - max_slope * (item->p2().x() - item->p1().x());
+            ctx.mut_ldata(item)->p2.ry() = item->p1().y() - max_slope * (item->p2().x() - item->p1().x());
         } else if (d > max_slope) {
             // move p2 y up
-            item->mutldata()->p1.ry() = item->mutldata()->p2.ry() - max_slope * (item->p2().x() - item->p1().x());
+            ctx.mut_ldata(item)->p1.ry() = ctx.mut_ldata(item)->p2.ry() - max_slope * (item->p2().x() - item->p1().x());
         }
 
         // check for collisions
@@ -488,8 +488,8 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
                         double y0 = item->p1().y() + (x3 - item->p1().x()) * d;
                         double c = y0 - y3;
                         if (c < 0) {
-                            item->mutldata()->p1.ry() -= c;
-                            item->mutldata()->p2.ry() -= c;
+                            ctx.mut_ldata(item)->p1.ry() -= c;
+                            ctx.mut_ldata(item)->p2.ry() -= c;
                         }
                     }
                 }
@@ -498,14 +498,14 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     }
 
     if (!cr1->is_chord()) {
-        item->mutldata()->p1.rx() = cr1->page_bounding_rect().left() - note_left;
+        ctx.mut_ldata(item)->p1.rx() = cr1->page_bounding_rect().left() - note_left;
     }
     if (!cr2->is_chord()) {
         Shape shape = cr2->ldata()->shape();
         auto sh_el =
             shape.find_if([](const ShapeElement &i) { return i.item() && i.type() == i.item()->type() && i.item()->is_chord_rest(); });
         DO_ASSERT(sh_el);
-        item->mutldata()->p2.rx() = sh_el->translated(cr2->page_pos()).right() + note_right;
+        ctx.mut_ldata(item)->p2.rx() = sh_el->translated(cr2->page_pos()).right() + note_right;
     }
 
     PointF mp(item->layout_parent()->page_pos());
@@ -516,23 +516,23 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             mp.ry() += tuplet_staff ? tuplet_staff->y() : 0.0;
         }
     }
-    item->mutldata()->p1 -= mp;
-    item->mutldata()->p2 -= mp;
+    ctx.mut_ldata(item)->p1 -= mp;
+    ctx.mut_ldata(item)->p2 -= mp;
 
-    item->mutldata()->p1 += item->user_p1();
-    item->mutldata()->p2 += item->user_p2();
+    ctx.mut_ldata(item)->p1 += item->user_p1();
+    ctx.mut_ldata(item)->p2 += item->user_p2();
     xx1 -= mp.x();
 
-    item->mutldata()->p1.ry() -= l2l * (item->is_up() ? 1.0 : -1.0);
-    item->mutldata()->p2.ry() -= l2r * (item->is_up() ? 1.0 : -1.0);
+    ctx.mut_ldata(item)->p1.ry() -= l2l * (item->is_up() ? 1.0 : -1.0);
+    ctx.mut_ldata(item)->p2.ry() -= l2r * (item->is_up() ? 1.0 : -1.0);
 
     const double y_offset = item->staff_offset_y();
 
-    item->mutldata()->p1.ry() -= y_offset;
-    item->mutldata()->p2.ry() -= y_offset;
+    ctx.mut_ldata(item)->p1.ry() -= y_offset;
+    ctx.mut_ldata(item)->p2.ry() -= y_offset;
 
     if (style.style_b(Sid::TUPLET_EXTEND_TO_END_OF_DURATION)) {
-        extend_to_end_of_duration(item, to_chord_rest(cr2));
+        extend_to_end_of_duration(ctx.mut_layout_data(), item, to_chord_rest(cr2));
     }
 
     // l2l l2r, mp, _p1, _p2 const
@@ -540,7 +540,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     // center number
     double x_number = 0.0;
     double number_width = 0.0;
-    if (auto &opt_num = item->mutldata()->number) {
+    if (auto &opt_num = ctx.mut_ldata(item)->number) {
         ValueTextData &num = *opt_num;
         TextLayout::layout_value_text(item, num, false);
         number_width = num.bbox.width();
@@ -576,47 +576,47 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             if (item->number()) {
                 //set width of bracket hole
                 double x = x_number - number_width * .5 - number_gap;
-                item->mutldata()->p1.rx() = loia::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
+                ctx.mut_ldata(item)->p1.rx() = loia::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
                 double y = item->p1().y() + (x - item->p1().x()) * slope;
-                item->mutldata()->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
-                item->mutldata()->bracket_l[1] = PointF(item->p1().x(), item->p1().y() - l1);
-                item->mutldata()->bracket_l[2] = PointF(x, y - l1);
+                ctx.mut_ldata(item)->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
+                ctx.mut_ldata(item)->bracket_l[1] = PointF(item->p1().x(), item->p1().y() - l1);
+                ctx.mut_ldata(item)->bracket_l[2] = PointF(x, y - l1);
 
                 //set width of bracket hole
                 x = x_number + number_width * .5 + number_gap;
-                item->mutldata()->p2.rx() = loia::max(item->p2().x(), x + 0.5 * l1); // ensure enough space for the number
+                ctx.mut_ldata(item)->p2.rx() = loia::max(item->p2().x(), x + 0.5 * l1); // ensure enough space for the number
                 y = item->p1().y() + (x - item->p1().x()) * slope;
-                item->mutldata()->bracket_r[0] = PointF(x, y - l1);
-                item->mutldata()->bracket_r[1] = PointF(item->p2().x(), item->p2().y() - l1);
-                item->mutldata()->bracket_r[2] = PointF(item->p2().x(), item->p2().y());
+                ctx.mut_ldata(item)->bracket_r[0] = PointF(x, y - l1);
+                ctx.mut_ldata(item)->bracket_r[1] = PointF(item->p2().x(), item->p2().y() - l1);
+                ctx.mut_ldata(item)->bracket_r[2] = PointF(item->p2().x(), item->p2().y());
             } else {
-                item->mutldata()->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
-                item->mutldata()->bracket_l[1] = PointF(item->p1().x(), item->p1().y() - l1);
-                item->mutldata()->bracket_l[2] = PointF(item->p2().x(), item->p2().y() - l1);
-                item->mutldata()->bracket_l[3] = PointF(item->p2().x(), item->p2().y());
+                ctx.mut_ldata(item)->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
+                ctx.mut_ldata(item)->bracket_l[1] = PointF(item->p1().x(), item->p1().y() - l1);
+                ctx.mut_ldata(item)->bracket_l[2] = PointF(item->p2().x(), item->p2().y() - l1);
+                ctx.mut_ldata(item)->bracket_l[3] = PointF(item->p2().x(), item->p2().y());
             }
         } else {
             if (item->number()) {
                 //set width of bracket hole
                 double x = x_number - number_width * .5 - number_gap;
-                item->mutldata()->p1.rx() = loia::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
+                ctx.mut_ldata(item)->p1.rx() = loia::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
                 double y = item->p1().y() + (x - item->p1().x()) * slope;
-                item->mutldata()->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
-                item->mutldata()->bracket_l[1] = PointF(item->p1().x(), item->p1().y() + l1);
-                item->mutldata()->bracket_l[2] = PointF(x, y + l1);
+                ctx.mut_ldata(item)->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
+                ctx.mut_ldata(item)->bracket_l[1] = PointF(item->p1().x(), item->p1().y() + l1);
+                ctx.mut_ldata(item)->bracket_l[2] = PointF(x, y + l1);
 
                 //set width of bracket hole
                 x = x_number + number_width * .5 + number_gap;
-                item->mutldata()->p2.rx() = loia::max(item->p2().x(), x + 0.5 * l1);
+                ctx.mut_ldata(item)->p2.rx() = loia::max(item->p2().x(), x + 0.5 * l1);
                 y = item->p1().y() + (x - item->p1().x()) * slope;
-                item->mutldata()->bracket_r[0] = PointF(x, y + l1);
-                item->mutldata()->bracket_r[1] = PointF(item->p2().x(), item->p2().y() + l1);
-                item->mutldata()->bracket_r[2] = PointF(item->p2().x(), item->p2().y());
+                ctx.mut_ldata(item)->bracket_r[0] = PointF(x, y + l1);
+                ctx.mut_ldata(item)->bracket_r[1] = PointF(item->p2().x(), item->p2().y() + l1);
+                ctx.mut_ldata(item)->bracket_r[2] = PointF(item->p2().x(), item->p2().y());
             } else {
-                item->mutldata()->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
-                item->mutldata()->bracket_l[1] = PointF(item->p1().x(), item->p1().y() + l1);
-                item->mutldata()->bracket_l[2] = PointF(item->p2().x(), item->p2().y() + l1);
-                item->mutldata()->bracket_l[3] = PointF(item->p2().x(), item->p2().y());
+                ctx.mut_ldata(item)->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
+                ctx.mut_ldata(item)->bracket_l[1] = PointF(item->p1().x(), item->p1().y() + l1);
+                ctx.mut_ldata(item)->bracket_l[2] = PointF(item->p2().x(), item->p2().y() + l1);
+                ctx.mut_ldata(item)->bracket_l[3] = PointF(item->p2().x(), item->p2().y());
             }
         }
     }
@@ -653,7 +653,7 @@ bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordR
         }
         Segment *first_seg = tuplet_segments[i];
         Segment *second_seg = tuplet_segments[j];
-        if (first_seg->ticks() != second_seg->ticks()) {
+        if (first_seg->rendered_ticks() != second_seg->rendered_ticks()) {
             return false;
         }
     }
@@ -722,7 +722,7 @@ Fraction TupletLayout::center_tick(Tuplet *item) {
     return center_tick;
 }
 
-void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_cr) {
+void TupletLayout::extend_to_end_of_duration(LayoutDataStore &store, Tuplet *item, const ChordRest *end_cr) {
     Fraction base_duration = item->base_len().ticks();
     if (end_cr->ticks() <= base_duration) {
         return;
@@ -738,7 +738,7 @@ void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_
         ref_segment = next_cr_seg;
     }
 
-    Fraction tick_ratio = (last_tuplet_subdivision - ref_segment->tick()) / ref_segment->ticks();
+    Fraction tick_ratio = (last_tuplet_subdivision - ref_segment->tick()) / ref_segment->rendered_ticks();
 
     double x_result = ref_segment->page_pos().x() + ref_segment->width() * tick_ratio.to_double() + item->score()->note_head_width();
 
@@ -770,5 +770,5 @@ void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_
     x_result = loia::min(x_result, left - padding);
 
     double cur_pos = item->p2().x();
-    item->mutldata()->p2.rx() = loia::max(cur_pos, x_result - item->measure()->page_pos().x());
+    store.mut_data(*item)->p2.rx() = loia::max(cur_pos, x_result - item->measure()->page_pos().x());
 }

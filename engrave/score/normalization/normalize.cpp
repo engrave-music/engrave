@@ -122,7 +122,7 @@ static void record_document_full(MasterScore &master, NormalizeDeps reason) {
 
 void engrave::score::invalidate_normalization(Score &score, NormalizeDeps reason) {
     auto &state = score.normalize_state;
-    if (state.running || score.master_score()->cmd_state().locked()) return;
+    if (state.running || score.is_layout_locked()) return;
     state.mark_full(reason);
 }
 

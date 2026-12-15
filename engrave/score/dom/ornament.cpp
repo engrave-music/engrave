@@ -123,7 +123,7 @@ void Ornament::set_track_impl(track_idx_t val) {
     if (Chord *cue = cue_note_chord()) {
         cue->set_track(val);
     }
-    track_ = val;
+    track_ = static_cast<loia::u32>(val);
 }
 
 void Ornament::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {

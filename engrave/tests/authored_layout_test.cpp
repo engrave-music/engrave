@@ -445,7 +445,7 @@ TEST("AuthoredLayout/RenderedAddressGeneration") {
     const AuthoredChildKey key{AuthoredChildRole::BEAM_FRAGMENT};
     CHECK(!rendered_target(score, owner, key, revision, 0));
     REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
-    const auto generation = score.layout_state.whole_count + score.layout_state.range_count;
+    const auto generation = score.layout_data_store()->layout_state.whole_count + score.layout_data_store()->layout_state.range_count;
     CHECK(!rendered_target(score, owner, key, revision + 1, generation));
     CHECK(!rendered_target(score, owner, key, revision, generation - 1));
     const auto target = rendered_target(score, owner, key, revision, generation);
@@ -453,7 +453,7 @@ TEST("AuthoredLayout/RenderedAddressGeneration") {
     REQUIRE(set_authored(score, *target, Pid::BEAM_POS, PairF(-1.25, -2.5)));
     CHECK(!rendered_target(score, owner, key, revision, generation));
     REQUIRE(first->authored_beam());
-    CHECK(score.layout_state.whole_count + score.layout_state.range_count == generation);
+    CHECK(score.layout_data_store()->layout_state.whole_count + score.layout_data_store()->layout_state.range_count == generation);
     CHECK(source_native(score).contains("<Fragment"));
 }
 

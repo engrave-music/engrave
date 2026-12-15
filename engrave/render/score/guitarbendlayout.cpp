@@ -57,7 +57,7 @@ void GuitarBendLayout::update_segments_and_layout(GuitarBend *item, LayoutContex
     }
 
     item->move_value_line_segment_to_system(0, system1);
-    auto &segments = item->mutldata()->bend_segments;
+    auto &segments = ctx.mut_ldata(item)->bend_segments;
     if (segments_needed == 1) {
         segments[0].segment_type = SpannerSegmentType::SINGLE;
     } else {
@@ -74,11 +74,11 @@ void GuitarBendLayout::update_segments_and_layout(GuitarBend *item, LayoutContex
         TLayout::layout_guitar_bend_segment(item, segment, ctx);
     }
 
-    TLayout::fill_note_shape(start_note, start_note->mutldata());
+    TLayout::fill_note_shape(start_note, ctx.mut_ldata(start_note));
 }
 
-void GuitarBendLayout::update_hold_segments_and_layout(GuitarBend *item, LayoutContext &, System *system) {
-    GuitarBend::LayoutData *ldata = item->mutldata();
+void GuitarBendLayout::update_hold_segments_and_layout(GuitarBend *item, LayoutContext &ctx, System *system) {
+    GuitarBend::LayoutData *ldata = ctx.mut_ldata(item);
     Note *start_note = ldata->hold_start_note;
     Note *end_note = ldata->hold_end_note;
     if (!start_note || !end_note) {
@@ -115,7 +115,7 @@ void GuitarBendLayout::update_hold_segments_and_layout(GuitarBend *item, LayoutC
         layout_hold_line(item, segment);
     }
 
-    TLayout::fill_note_shape(start_note, start_note->mutldata());
+    TLayout::fill_note_shape(start_note, ctx.mut_ldata(start_note));
 }
 
 void GuitarBendLayout::layout_standard_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
@@ -131,8 +131,8 @@ void GuitarBendLayout::layout_standard_staff(GuitarBend *bend, GuitarBendSegment
 }
 
 void GuitarBendLayout::layout_angular_bend(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
-    compute_up(bend);
-    compute_is_inside(bend);
+    compute_up(ctx.mut_layout_data(), bend);
+    compute_is_inside(ctx.mut_layout_data(), bend);
 
     Note *start_note = bend->start_note();
     Note *end_note = bend->end_note();
@@ -198,7 +198,7 @@ void GuitarBendLayout::layout_angular_bend(GuitarBend *bend, GuitarBendSegmentDa
 
     avoid_bad_staff_line_intersection(bend, seg, start_pos);
     avoid_bad_staff_line_intersection(bend, seg, end_pos);
-    adjust_x(bend, seg, start_pos, end_pos, start_note, end_note);
+    adjust_x(ctx.mut_layout_data(), bend, seg, start_pos, end_pos, start_note, end_note);
 
     if (bend->is_dive() && bend->overlapping_bend_or_dive()) {
         double y_off = (up ? -1 : 1) * spatium;
@@ -247,17 +247,17 @@ void GuitarBendLayout::layout_angular_bend(GuitarBend *bend, GuitarBendSegmentDa
     seg.bbox = r;
 }
 
-void GuitarBendLayout::compute_up(GuitarBend *item) {
+void GuitarBendLayout::compute_up(LayoutDataStore &store, GuitarBend *item) {
     // NOTE: at some point, it would be good to find a way to reuse the logic of Tie::computeUp() (M.S.)
 
-    GuitarBend::LayoutData *layout_data = item->mutldata();
+    GuitarBend::LayoutData *layout_data = store.mut_data(*item);
 
     if (item->direction() != DirectionV::AUTO) {
         layout_data->set_up(item->direction() == DirectionV::UP);
         return;
     }
 
-    Measure *measure = item->score()->tick2measure(item->tick());
+    const Measure *measure = item->score()->tick2measure(item->tick());
     if (!measure) {
         return;
     }
@@ -303,8 +303,8 @@ void GuitarBendLayout::compute_up(GuitarBend *item) {
     layout_data->set_up(up);
 }
 
-void GuitarBendLayout::compute_is_inside(GuitarBend *item) {
-    GuitarBend::LayoutData *layout_data = item->mutldata();
+void GuitarBendLayout::compute_is_inside(LayoutDataStore &store, GuitarBend *item) {
+    GuitarBend::LayoutData *layout_data = store.mut_data(*item);
     Note *start_n = item->start_note();
     Chord *start_chord = start_n->chord();
     Note *end_n = item->end_note();
@@ -340,9 +340,9 @@ void GuitarBendLayout::avoid_bad_staff_line_intersection(const GuitarBend *bend,
     }
 }
 
-void GuitarBendLayout::adjust_x(GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &start_pos, PointF &end_pos,
-                                const Note *start_note, const Note *end_note) {
-    GuitarBend::LayoutData *layout_data = bend->mutldata();
+void GuitarBendLayout::adjust_x(LayoutDataStore &store, GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &start_pos,
+                                PointF &end_pos, const Note *start_note, const Note *end_note) {
+    GuitarBend::LayoutData *layout_data = store.mut_data(*bend);
     bool up = bend->ldata()->up();
     Chord *start_chord = start_note->chord();
     Chord *end_chord = end_note->chord();
@@ -532,20 +532,20 @@ void GuitarBendLayout::layout_bend_tab_staff(GuitarBend *bend, GuitarBendSegment
 
     if (start_on_end_note(bend)) {
         if (!start_note->override_bend_visibility_rules()) {
-            start_note->mutldata()->visible = false;
+            ctx.mut_ldata(start_note)->visible = false;
         }
         if (!end_note->override_bend_visibility_rules()) {
-            end_note->mutldata()->visible = true;
+            ctx.mut_ldata(end_note)->visible = true;
         }
     } else if (bend->bend_type() != GuitarBendType::SLIGHT_BEND &&
                (!style.style_b(Sid::SHOW_FRET_ON_FULL_BEND_RELEASE) || !bend->is_full_release())) {
         if (bend->bend_type() == GuitarBendType::GRACE_NOTE_BEND || bend->bend_type() == GuitarBendType::PRE_BEND) {
             if (!start_note->override_bend_visibility_rules()) {
-                start_note->mutldata()->visible = true;
+                ctx.mut_ldata(start_note)->visible = true;
             }
         }
         if (!end_note->override_bend_visibility_rules()) {
-            end_note->mutldata()->visible = false;
+            ctx.mut_ldata(end_note)->visible = false;
         }
     }
 

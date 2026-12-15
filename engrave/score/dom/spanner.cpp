@@ -96,7 +96,6 @@ Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
 Spanner::~Spanner() {
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
     if (score_store) score_store->retire_spanner_refs(*this);
-    if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
     if (has_layout_data()) {
         erase_spanner_segments();
     }
@@ -137,7 +136,6 @@ void Spanner::detach_all_segments() {
 void Spanner::removed_impl() {
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
     if (score_store) score_store->retire_spanner_refs(*this);
-    if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
     detach_all_segments();
 }
 
@@ -160,7 +158,6 @@ void Spanner::remove_unmanaged() {
 void Spanner::remove_unmanaged_impl() {
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
     if (score_store) score_store->retire_spanner_refs(*this);
-    if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
     detach_all_segments();
     score()->remove_unmanaged_spanner(this);
 }
@@ -888,7 +885,7 @@ bool Spanner::is_voice_specific() const {
     return voice_specific_spanners.find(type()) != voice_specific_spanners.end();
 }
 
-track_idx_t Spanner::track2() const { return can_be_cross_staff() ? track2_ : track_; }
+track_idx_t Spanner::track2() const { return can_be_cross_staff() ? track2_ : track(); }
 
 void Spanner::set_track2(track_idx_t v) {
     if (!can_be_cross_staff()) {
@@ -898,7 +895,7 @@ void Spanner::set_track2(track_idx_t v) {
     track2_ = v;
 }
 
-track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != engrave::base::nidx ? track2_ : track_; }
+track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != engrave::base::nidx ? track2_ : track(); }
 
 void Spanner::trigger_layout_impl() {
     // Don't trigger layout until the tick is correctly set, otherwise is triggers layout of the entire score

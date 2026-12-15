@@ -12,16 +12,16 @@ namespace engrave::score::rendering::score {
 struct PassBase {
     virtual ~PassBase() = default;
 
-    void run(Score *score, LayoutContext &ctx);
+    void run(const Score *score, LayoutContext &ctx);
 
 private:
 
-    virtual void do_run(Score *score, LayoutContext &ctx) = 0;
+    virtual void do_run(const Score *score, LayoutContext &ctx) = 0;
 };
 
 struct ScoreLayout {
 
-    static void layout_range(Score *score, const Fraction &st, const Fraction &et);
+    static void layout_range(const Score &source, LayoutDataStore &store, const Fraction &st, const Fraction &et);
 };
 
 struct BoxLayout {
@@ -82,7 +82,7 @@ private:
 
     static void reuse_existing_mm_rest(LayoutContext &ctx, Measure *measure, Fraction len);
     static void remove_mm_rest_elements(Measure *measure, LayoutContext &ctx);
-    static void clear_display_copies(Measure *measure);
+    static void clear_display_copies(Measure *measure, LayoutDataStore &store);
     static void populate_display_copies(Measure *first, Measure *last, Measure *display, LayoutContext &ctx);
     static void copy_annotations(const Segment *source, Segment *display, const LayoutContext &ctx, bool check_visibility);
     static Segment *copy_elements(const Segment *source, Measure *display, const Fraction &tick, LayoutContext &ctx, bool check_visibility,
@@ -102,7 +102,7 @@ struct PageLayout {
 
     static void get_next_page(LayoutContext &ctx);
     static void collect_page(LayoutContext &ctx, loia::Span<System *const> *fitted_systems = nullptr);
-    static void repair_shared_spanners(Score &score);
+    static void repair_shared_spanners(LayoutContext &ctx);
 
 private:
     static void layout_page(LayoutContext &ctx, Page *page, double rest_height, double footer_padding, bool squeeze_to_fit);
@@ -118,19 +118,19 @@ private:
 
 struct ScorePageViewLayout {
 
-    static void layout_page_view(Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick);
+    static void layout_page_view(const Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick);
     static void layout_headers_footers(LayoutContext &ctx);
 
 private:
 
     static void init_layout_context(const Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick);
-    static void prepare_score(Score *score, const LayoutContext &ctx);
+    static void prepare_score(const Score *score, const LayoutContext &ctx);
 
     static void do_layout(LayoutContext &ctx);
 
     static void do_layout_headers_footers(LayoutContext &ctx);
 
-    static void layout_finished(Score *score, LayoutContext &ctx);
+    static void layout_finished(const Score *score, LayoutContext &ctx);
 };
 
 struct SegmentLayout {
@@ -168,12 +168,12 @@ private:
         loia::Vec<Segment *> cr_segments_to_update;
         loia::Vec<Spanner *> overlapping_spanners;
 
-        SharedPart *cur_shared_part = nullptr;
+        const SharedPart *cur_shared_part = nullptr;
         loia::HashSet<Note *> shared_unison_notes;
         loia::Vec<StaveSharingLabel *> old_stave_sharing_labels;
         loia::Vec<StaveSharingLabel *> updated_stave_sharing_labels;
 
-        Score *score = nullptr;
+        const Score *score = nullptr;
         LayoutContext &layout_ctx;
         const MStyle &style;
 
@@ -256,7 +256,7 @@ struct SystemHeaderLayout {
     static void compute_instrument_name_offset(System *system, LayoutContext &ctx);
     static void compute_instrument_names_width(System *system, LayoutContext &ctx);
     static void set_instrument_names_vertical_pos(System *system, LayoutContext &ctx);
-    static void set_instrument_names_horizontal_pos(System *system);
+    static void set_instrument_names_horizontal_pos(System *system, LayoutDataStore &store);
     static void set_group_brackets_horizontal_pos(System *system);
     static void set_instrument_names(System *system, LayoutContext &ctx);
     static loia::String formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names);
@@ -265,7 +265,7 @@ struct SystemHeaderLayout {
                                                   bool trailing_dot_multiple, int hyphen_limit);
 
 private:
-    static System::BracketData *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, loia::usize column,
+    static System::BracketData *create_bracket(System *system, LayoutContext &ctx, const BracketItem *bi, loia::usize column,
                                                staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, Measure *measure);
     static void compute_group_brackets_widths(System *system, LayoutContext &ctx);
     static void compute_stacked_brackets_width(const System *system, const System::BracketData *first,
@@ -312,13 +312,13 @@ struct SystemLayout {
 
     static double min_distance(System *top, const System *bottom, const LayoutContext &ctx);
 
-    static void center_elements_between_staves(const System *system);
+    static void center_elements_between_staves(LayoutDataStore &store, const System *system);
     /* Centers the systems which were laid out during this layout but whose page was not
      * collected (e.g. the first system of the next page, re-laid out by a partial layout),
      * so centerElementsBetweenStaves has not been called for them yet. Call it after the
      * system/page collection loop, before any leftover systems are deleted. */
     static void center_pending_systems(LayoutContext &ctx);
-    static void center_big_time_sigs_across_staves(const System *system);
+    static void center_big_time_sigs_across_staves(LayoutDataStore &store, const System *system);
 
     static void update_skyline_for_element(EngravingItem *element, const System *system, double y_move);
     static void remove_element_from_skyline(EngravingItem *element, const System *system);
@@ -330,7 +330,7 @@ private:
         double measure_pos = 0.0;
         loia::BTreeMap<EngravingItem *, PointF> element_positions;
         loia::BTreeMap<EngravingItem *, double> element_widths;
-        loia::Vec<loia::Pair<SharedPart *, RenderedStaveSharingStates>> stave_sharing_states;
+        loia::Vec<loia::Pair<const SharedPart *, RenderedStaveSharingStates>> stave_sharing_states;
         bool cur_header = false;
         bool cur_trailer = false;
 
@@ -436,13 +436,14 @@ private:
     static void collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center);
     static loia::Vec<loia::Vec<const CenterableItem *>> group_items_to_center_together(const loia::Vec<const CenterableItem *> &items,
                                                                                        double min_horizontal_clearance);
-    static void center_items_in_gap(const Gap &gap, const System *system, double min_horizontal_clearance);
+    static void center_items_in_gap(LayoutDataStore &store, const Gap &gap, const System *system, double min_horizontal_clearance);
     static double gap_converge_distance(const loia::Vec<const CenterableItem *> &group, double y_staff_diff,
                                         double min_horizontal_clearance);
     static double convergence_move_for(const CenterableItem *centerable_item, double converge_distance);
-    static void center_item_group(const loia::Vec<const CenterableItem *> &group, const System *system, const SkylineLine &upper_skyline,
-                                  const SkylineLine &lower_skyline, double y_staff_diff, double min_horizontal_clearance);
-    static void center_mm_rest_between_staves(MMRest *mm_rest, const System *system);
+    static void center_item_group(LayoutDataStore &store, const loia::Vec<const CenterableItem *> &group, const System *system,
+                                  const SkylineLine &upper_skyline, const SkylineLine &lower_skyline, double y_staff_diff,
+                                  double min_horizontal_clearance);
+    static void center_mm_rest_between_staves(LayoutDataStore &store, MMRest *mm_rest, const System *system);
 
     static bool should_be_justified(System *system, double cur_sys_width, double target_system_width, LayoutContext &ctx);
 
@@ -457,7 +458,7 @@ private:
 
     static void layout_dynamic_expression_and_hairpins(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
 
-    static void layout_parenthesis_and_big_time_sigs(const ElementsToLayout &elements_to_layout);
+    static void layout_parenthesis_and_big_time_sigs(LayoutDataStore &store, const ElementsToLayout &elements_to_layout);
 
     static void layout_harmonies(const loia::Vec<Harmony *> harmonies, System *system, LayoutContext &ctx);
     static void layout_fret_diagrams(const ElementsToLayout &elements, System *system, LayoutContext &ctx);
@@ -470,6 +471,6 @@ struct PassResetLayoutData : PassBase {
     PassResetLayoutData() = default;
 
 private:
-    void do_run(Score *score, LayoutContext &ctx) override;
+    void do_run(const Score *score, LayoutContext &ctx) override;
 };
 } // namespace engrave::score::rendering::score

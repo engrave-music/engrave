@@ -1207,20 +1207,17 @@ public:
     const loia::Vec<string_idx_t> &visible_strings() const;
     void set_visible_strings(const loia::Vec<string_idx_t> &visible_strings);
 
-    void update_text();
-
+    loia::String generate_text() const;
     bool no_string_visible() const;
 
     void trigger_layout_impl();
 
 private:
-    loia::String generate_text() const;
 
     loia::String preset_;
     loia::Vec<string_idx_t> visible_strings_;
     StringData string_data_;
 
-    bool no_string_visible_ = false;
     loia::Optional<int> strings_number_;
 };
 

@@ -138,16 +138,18 @@ decltype(auto) visit_value_line_segments_const(const SLine *line, Fn &&fn) {
 
 template <typename Fn>
 decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
+    // Teardown may run behind the source read barrier. Inspect only existing payloads.
+    const auto *store = line->score()->layout_data_store();
     switch (line->type()) {
         case ElementType::LYRICSLINE:
-        case ElementType::PARTIAL_LYRICSLINE: return fn(static_cast<const LyricsLine *>(line)->ldata()->segments);
-        case ElementType::TRILL: return fn(static_cast<const Trill *>(line)->ldata()->segments);
-        case ElementType::VIBRATO: return fn(static_cast<const Vibrato *>(line)->ldata()->segments);
-        case ElementType::GLISSANDO: return fn(static_cast<const Glissando *>(line)->ldata()->segments);
-        case ElementType::GUITAR_BEND: return fn(static_cast<const GuitarBend *>(line)->ldata()->bend_segments);
+        case ElementType::PARTIAL_LYRICSLINE: return fn(store->find(static_cast<const LyricsLine &>(*line))->segments);
+        case ElementType::TRILL: return fn(store->find(static_cast<const Trill &>(*line))->segments);
+        case ElementType::VIBRATO: return fn(store->find(static_cast<const Vibrato &>(*line))->segments);
+        case ElementType::GLISSANDO: return fn(store->find(static_cast<const Glissando &>(*line))->segments);
+        case ElementType::GUITAR_BEND: return fn(store->find(static_cast<const GuitarBend &>(*line))->bend_segments);
         default:
             if (line->is_text_line_base()) {
-                return fn(static_cast<const TextLineBase *>(line)->ldata()->segments);
+                return fn(store->find(static_cast<const TextLineBase &>(*line))->segments);
             }
             ASSERT_X("SLine::visit_raw_value_line_segments_const: unexpected type");
             loia::panic("SLine::visit_raw_value_line_segments_const: unexpected type");
@@ -157,7 +159,7 @@ decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
 template <typename Seg>
 void clear_segment_snap_links([[maybe_unused]] SLine *line, [[maybe_unused]] loia::u32 idx, [[maybe_unused]] Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
-        clear_snap_peer_links(SnapNode{line, idx}, seg.snapped_before, seg.snapped_after);
+        clear_snap_peer_links(ConstSnapNode{line, idx}, seg.snapped_before, seg.snapped_after);
     }
 }
 
@@ -204,9 +206,9 @@ const LineSegmentDataBase *SLine::value_line_segment_at(loia::usize idx) const {
         this, [idx](const auto &segs) -> const LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
 }
 
-loia::usize SLine::raw_value_line_segment_count() {
+loia::usize SLine::raw_value_line_segment_count() const {
     if (!has_layout_data()) return 0;
-    return visit_value_line_segments(this, [](const auto &segs) { return segs.size(); });
+    return visit_raw_value_line_segments_const(this, [](const auto &segs) { return segs.size(); });
 }
 
 LineSegmentDataBase *SLine::raw_value_line_segment_at(loia::usize idx) {

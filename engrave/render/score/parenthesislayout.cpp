@@ -49,11 +49,11 @@ void ParenthesisLayout::layout_parentheses(const EngravingItem *parent, const La
         return;
     }
     if (left_paren) {
-        layout_parenthesis(left_paren, left_paren->mutldata(), ctx);
+        layout_parenthesis(left_paren, ctx.mut_ldata(left_paren), ctx);
     }
 
     if (right_paren) {
-        layout_parenthesis(right_paren, right_paren->mutldata(), ctx);
+        layout_parenthesis(right_paren, ctx.mut_ldata(right_paren), ctx);
     }
 
     bool item_add_to_skyline = parent->autoplace() && !parent->ldata()->is_skip_draw();
@@ -130,7 +130,7 @@ void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis 
     if (!left_paren || !right_paren) {
         // 1 parenthesis
         Parenthesis *paren = left_paren ? left_paren : right_paren;
-        Parenthesis::LayoutData *ldata = paren->mutldata();
+        Parenthesis::LayoutData *ldata = ctx.mut_ldata(paren);
         const bool left_bracket = paren->direction() == DirectionH::LEFT;
         double min_dist = 0.0;
         if (!left_bracket && item_add_to_skyline) {
@@ -142,7 +142,7 @@ void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis 
             min_dist =
                 -HorizontalSpacing::min_horizontal_distance(paren->shape().translated(ldata->pos()), dummy_item_shape, paren->spatium());
         }
-        paren->mutldata()->move_x(min_dist);
+        ctx.mut_ldata(paren)->move_x(min_dist);
 
         return;
     }
@@ -154,8 +154,8 @@ void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis 
         return;
     }
 
-    Parenthesis::LayoutData *left_ldata = left_paren->mutldata();
-    Parenthesis::LayoutData *right_ldata = right_paren->mutldata();
+    Parenthesis::LayoutData *left_ldata = ctx.mut_ldata(left_paren);
+    Parenthesis::LayoutData *right_ldata = ctx.mut_ldata(right_paren);
 
     const double item_left_x = dummy_item_shape.bbox().x();
     const double parent_width = dummy_item_shape.bbox().width();

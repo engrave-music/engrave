@@ -44,7 +44,7 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
         return;
     }
 
-    Lyrics::LayoutData *ldata = item->mutldata();
+    Lyrics::LayoutData *ldata = ctx.mut_ldata(item);
 
     //
     // parse leading verse number and/or punctuation, so we can factor it into layout separately
@@ -162,9 +162,9 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
 
     if (item->ticks().is_not_zero()) {
         // set melisma end
-        ChordRest *ecr = ctx.mut_dom().find_cr(item->end_tick(), item->track());
+        const ChordRest *ecr = ctx.dom().find_cr(item->end_tick(), item->track());
         if (ecr) {
-            ecr->set_melisma_end(true);
+            ctx.mut_ldata(ecr)->melisma_end = true;
         }
     }
 }
@@ -394,7 +394,7 @@ static Fraction lyrics_line_duration(const Lyrics &item) {
 
 void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx) {
     auto &store = ctx.mut_layout_data();
-    auto *&line = item->mutldata()->separator;
+    auto *&line = ctx.mut_ldata(item)->separator;
     if (item->ticks().is_zero() && item->syllabic() != LyricsSyllabic::BEGIN && item->syllabic() != LyricsSyllabic::MIDDLE) {
         store.retire_lyrics_line(line);
         return;
@@ -406,7 +406,7 @@ void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx
     if (source) store.retire_lyrics_line(line);
     if (!line) {
         ScopedLayoutAllocation allocation(store.score());
-        line = source ? Factory::copy_lyrics_line(store.score(), *source) : Factory::create_lyrics_line(item);
+        line = source ? store.copy_lyrics_line(*source) : Factory::create_lyrics_line(item);
         line->set_generated(true);
         store.score_output().lyrics_lines.push_back(line);
     }

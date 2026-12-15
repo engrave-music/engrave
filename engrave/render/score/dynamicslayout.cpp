@@ -61,12 +61,11 @@ void DynamicsLayout::do_layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata
     ldata->voice_placement =
         item->placement_based_on_voice_assignment(conf.style_v(Sid::DYNAMICS_HAIRPIN_VOICE_BASED_PLACEMENT).value<DirectionV>());
 
-    // If "Center on notehead" is on, override user position. Restore later
-    AlignH user_position = item->get_property(Pid::POSITION).value<AlignH>();
     AlignH h_pos = item->center_on_notehead() ? AlignH::HCENTER : item->position();
-    item->set_position(h_pos);
+    const auto previous = ldata->position;
+    ldata->position = h_pos;
     TextLayout::layout_base_text_base(item, ldata);
-    item->set_position(user_position);
+    ldata->position = previous;
 
     const Segment *s = item->segment();
     if (!s || (!item->center_on_notehead() && item->position() == AlignH::LEFT)) {
@@ -106,7 +105,7 @@ double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::Layout
 
     Dynamic reference_dynamic(*item);
     reference_dynamic.set_xml_text(reference_string);
-    do_layout_dynamic(&reference_dynamic, reference_dynamic.mutldata(), conf);
+    do_layout_dynamic(&reference_dynamic, conf.mut_ldata(&reference_dynamic), conf);
 
     TextFragment reference_fragment;
     if (!reference_dynamic.ldata()->blocks.empty()) {

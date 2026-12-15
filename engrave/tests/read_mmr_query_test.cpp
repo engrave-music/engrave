@@ -261,13 +261,13 @@ TEST("Read/DirtyLayoutRangeSurvivesCommandReset") {
     master.cmd_state().reset();
     master.set_layout(Fraction(3, 4), 0);
     master.cmd_state().reset();
-    CHECK(master.layout_state.dirty);
-    CHECK(master.layout_state.start == Fraction(1, 4));
-    CHECK(master.layout_state.end == Fraction(3, 4));
+    CHECK(master.layout_data_store()->layout_state.dirty);
+    CHECK(master.layout_data_store()->layout_state.start == Fraction(1, 4));
+    CHECK(master.layout_data_store()->layout_state.end == Fraction(3, 4));
     const auto count = layout_count(master);
     REQUIRE((*document)->page_count());
     CHECK(layout_count(master) == count + 1);
-    CHECK(!master.layout_state.dirty);
+    CHECK(!master.layout_data_store()->layout_state.dirty);
     REQUIRE((*document)->page_count());
     CHECK(layout_count(master) == count + 1);
 }
@@ -286,10 +286,10 @@ TEST("Read/LayoutRangeIncludesEveryOverlappingSpanner") {
         hairpin->set_tick2(range.second);
         master.add_spanner(hairpin);
     }
-    master.layout_state.dirty = false; // Isolate expansion from insertion dirtiness.
+    master.layout_data_store()->layout_state.dirty = false; // Isolate expansion from insertion dirtiness.
     master.do_layout_range(Fraction(1, 2), Fraction(5, 8));
-    CHECK(master.layout_state.last_start == Fraction(0, 1));
-    CHECK(master.layout_state.last_end >= Fraction(1, 1));
+    CHECK(master.layout_data_store()->layout_state.last_start == Fraction(0, 1));
+    CHECK(master.layout_data_store()->layout_state.last_end >= Fraction(1, 1));
 }
 
 TEST("Read/PositionsExpandRepeatsInRawPageUnitsWithoutEditing") {

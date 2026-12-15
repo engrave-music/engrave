@@ -16,15 +16,14 @@ struct LayoutContext::GraceGroups {
     loia::HashMap<const Chord *, Groups> chords;
 };
 
-LayoutContext::LayoutContext(Score *score) : score_(score), configuration_(this), dom_(this) {
-    if (score) {
-        state_.set_first_system_indent(score->style().style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM));
-    }
+LayoutContext::LayoutContext(const Score &score, LayoutDataStore &store) : score_(score), store_(store), configuration_(this), dom_(this) {
+    if (!is_valid()) loia::panic("layout context/store mismatch");
+    state_.set_first_system_indent(score.style().style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM));
 }
 
 LayoutContext::~LayoutContext() {
     if (grace_groups_) {
-        clear_grace_attachments(score_);
+        clear_grace_attachments(&score_);
     }
 }
 
@@ -56,24 +55,24 @@ const GraceNotesGroup *LayoutContext::grace_group(const Chord *chord, bool after
     return group ? group->get() : nullptr;
 }
 
-void LayoutContext::clear_grace_attachments(EngravingObject *object) const {
+void LayoutContext::clear_grace_attachments(const EngravingObject *object) const {
     if (!object) {
         return;
     }
     if (object->is_segment()) {
-        Segment *segment = to_segment(object);
+        const Segment *segment = to_segment(object);
         for (track_idx_t track = 0; track < segment->pre_appended_items().size(); ++track) {
             const GraceNotesGroup *group = segment->pre_appended_item(track);
             if (!group) {
                 continue;
             }
             if (grace_group(group->parent(), false) == group || grace_group(group->parent(), true) == group) {
-                segment->clear_pre_appended(track);
+                mut_ldata(segment)->clear_pre_appended(track);
             }
         }
     }
     if (object->is_score()) {
-        Score *sc = to_score(object);
+        const Score *sc = to_score(object);
         for (MeasureBase *mb = sc->first(); mb; mb = mb->next()) {
             if (mb->parent() != sc) clear_grace_attachments(mb);
         }
@@ -83,7 +82,7 @@ void LayoutContext::clear_grace_attachments(EngravingObject *object) const {
         return;
     }
     if (object->is_type(ElementType::DUMMY)) {
-        for (EngravingObject *child : static_cast<DummyParent *>(object)->owned()) {
+        for (EngravingObject *child : static_cast<const DummyParent *>(object)->owned()) {
             clear_grace_attachments(child);
         }
         return;
@@ -91,11 +90,11 @@ void LayoutContext::clear_grace_attachments(EngravingObject *object) const {
     if (object->is_engraving_item()) {
         auto *item = to_engraving_item(object);
         if (item->has_layout_data()) {
-            for_each_layout_payload_child(*item, *item->ldata(), [&](EngravingItem *child) {
+            for_each_layout_payload_child(*item, *item->ldata(), [&](const EngravingItem *child) {
                 if (child) clear_grace_attachments(child);
             });
         }
-        for_each_owned_item_child(*item, [&](EngravingItem *child) {
+        for_each_owned_item_child(*item, [&](const EngravingItem *child) {
             if (child) clear_grace_attachments(child);
         });
     }

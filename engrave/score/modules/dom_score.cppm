@@ -632,26 +632,13 @@ public:
 
     bool auto_layout_enabled() const;
 
-    // Persistent geometry state: CmdState is reset after each mutation session.
-    struct LayoutState {
-        bool dirty = true;
-        Fraction start{0, 1};
-        Fraction end{-1, 1};
-        loia::u64 whole_count = 0;
-        loia::u64 range_count = 0;
-        loia::u64 font_generation = 0;
-        loia::u64 revision = 0;
-        Fraction last_start{0, 1};
-        Fraction last_end{-1, 1};
-    };
-
     // Geometry consumers use this map after ensure_layout(); semantic readers
     // always keep the original source item. Copies are owned by display measures.
     void register_layout_copy(const EngravingItem &source, EngravingItem &display);
     const EngravingItem *layout_copy(const EngravingItem &source) const;
     void clear_layout_copies(const Measure &display);
 
-    LayoutState layout_state;
+    bool is_layout_locked() const noexcept;
 
     inline rendering::score::LayoutDataStore *layout_data_store() { return layout_data_store_; }
 
@@ -684,8 +671,7 @@ public:
     loia::Optional<loia::Box<LayoutBoundaries>> layout_boundaries;
     void invalidate_layout(const Fraction &start, const Fraction &end);
     void invalidate_layouts(const Fraction &start, const Fraction &end);
-    void ensure_layout();
-    void layout_if_dirty();
+    void ensure_layout() const;
     void do_layout();
     void do_layout_range(const Fraction &st, const Fraction &et);
 
@@ -744,9 +730,9 @@ public:
         invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
 
-    inline double note_head_width() const { return layout_options_.note_head_width; }
+    inline double note_head_width() const { return layout_data_store_ ? layout_data_store_->layout_state.note_head_width : 0.0; }
 
-    inline void set_note_head_width(double n) { layout_options_.note_head_width = n; }
+    inline void set_note_head_width(double n) { layout_data_store_->layout_state.note_head_width = n; }
 
     // temporary methods
     inline bool is_layout_mode(LayoutMode lm) const { return layout_options_.is_mode(lm); }
@@ -806,9 +792,14 @@ public:
     ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const;
     void insert_time(const Fraction &tick_pos, const Fraction &tick_len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
-    inline EngravingFont *engraving_font() const { return engraving_font_; }
+    inline EngravingFont *engraving_font() const {
+        return layout_data_store_ && layout_data_store_->layout_state.font ? layout_data_store_->layout_state.font : engraving_font_;
+    }
 
-    inline void set_engraving_font(EngravingFont *f) { engraving_font_ = f; }
+    inline void set_engraving_font(EngravingFont *f) {
+        engraving_font_ = f;
+        if (layout_data_store_) layout_data_store_->layout_state.font = nullptr;
+    }
 
     loia::Vec<staff_idx_t> unique_staves() const;
 
@@ -840,14 +831,7 @@ public:
 
     const PaddingTables &padding_tables() const;
 
-    inline bool is_layout_allocation_active() const noexcept { return layout_alloc_depth_ > 0; }
-
-    inline void begin_layout_allocation() noexcept { ++layout_alloc_depth_; }
-
-    inline void end_layout_allocation() noexcept {
-        LOIA_DEBUG_ASSERT(layout_alloc_depth_ > 0);
-        --layout_alloc_depth_;
-    }
+    bool is_layout_allocation_active() const noexcept;
 
     inline const RangeLocks *system_locks() const { return &system_locks_; }
 
@@ -985,22 +969,19 @@ private:
 
     loia::Optional<loia::Box<PaddingTables>> padding_tables_;
     double minimum_padding_unit_ = 0.0;
-    loia::u32 layout_alloc_depth_ = 0;
 };
 
 struct ScopedLayoutAllocation {
-    Score *score = nullptr;
+    using Store = rendering::score::LayoutDataStore;
+    explicit ScopedLayoutAllocation(const Score *score) noexcept;
 
-    inline explicit ScopedLayoutAllocation(Score *sc) noexcept : score(sc) {
-        if (score) score->begin_layout_allocation();
-    }
+    inline explicit ScopedLayoutAllocation(const Score &score) noexcept : ScopedLayoutAllocation(&score) {}
 
-    inline explicit ScopedLayoutAllocation(Score &sc) noexcept : score(&sc) { score->begin_layout_allocation(); }
+    explicit ScopedLayoutAllocation(Store &store) noexcept;
+    ~ScopedLayoutAllocation() noexcept;
 
-    inline ~ScopedLayoutAllocation() noexcept {
-        if (score) score->end_layout_allocation();
-    }
-
+private:
+    const Store *previous_;
     ScopedLayoutAllocation(const ScopedLayoutAllocation &) = delete;
     ScopedLayoutAllocation &operator=(const ScopedLayoutAllocation &) = delete;
 };

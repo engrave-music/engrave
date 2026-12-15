@@ -369,7 +369,7 @@ public:
         BracketData &operator=(BracketData &&) noexcept = default;
         ~BracketData() noexcept = default;
 
-        BracketItem *bi = nullptr;
+        const BracketItem *bi = nullptr;
         Measure *measure = nullptr;
         loia::usize first_staff = 0;
         loia::usize last_staff = 0;
@@ -446,7 +446,7 @@ public:
 
     void add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID);
     void remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
-    void remove_spanner_refs(Spanner *spanner) noexcept;
+    void remove_spanner_refs(const Spanner *spanner) noexcept;
     void remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept;
     void remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
 

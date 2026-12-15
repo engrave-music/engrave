@@ -38,21 +38,9 @@ import :system;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-struct CmdStateLocker {
-private:
-    Score *score_ = nullptr;
-public:
-    CmdStateLocker(Score *s) : score_(s) { score_->cmd_state().lock(); }
-
-    ~CmdStateLocker() {
-        score_->cmd_state().unlock();
-        score_->mutation_session()->cleanup_detached();
-    }
-};
-
 namespace {
-Measure *enclosing_measure(EngravingItem &item) noexcept {
-    for (EngravingObject *cur = &item; cur; cur = cur->ownership_parent()) {
+const Measure *enclosing_measure(const EngravingItem &item) noexcept {
+    for (const EngravingObject *cur = &item; cur; cur = cur->ownership_parent()) {
         if (cur->is_measure()) return to_measure(cur);
     }
     return nullptr;
@@ -82,8 +70,8 @@ void complete_output_shapes(LayoutContext &ctx, bool all) {
     auto &store = ctx.mut_layout_data();
     loia::HashSet<const Measure *> dirty_measures;
     loia::HashSet<const System *> dirty_systems;
-    loia::Vec<Measure *> display_measures;
-    store.for_each_output([&](EngravingItem &item, ItemLayoutData &data) {
+    loia::Vec<const Measure *> display_measures;
+    store.for_each_output([&](const EngravingItem &item, ItemLayoutData &data) {
         if (!data.needs_completion()) return;
         if (item.is_segment()) {
             if (has_display_output(static_cast<const Segment::LayoutData &>(data))) {
@@ -101,9 +89,9 @@ void complete_output_shapes(LayoutContext &ctx, bool all) {
         }
     });
     for (auto *measure : display_measures) {
-        if (!measure->ldata()->has_display_output) measure->mutldata()->has_display_output = true;
+        if (!measure->ldata()->has_display_output) ctx.mut_ldata(measure)->has_display_output = true;
     }
-    const auto composite_dirty = [&](EngravingItem &item) {
+    const auto composite_dirty = [&](const EngravingItem &item) {
         if (!is_shape_composite(item.type())) return false;
         const Measure *measure = enclosing_measure(item);
         if (!measure || dirty_measures.contains(measure)) return true;
@@ -113,7 +101,7 @@ void complete_output_shapes(LayoutContext &ctx, bool all) {
     auto &output = store.score_output();
     output.completed_composites = 0;
     output.published_composites = 0;
-    store.for_each_output([&](EngravingItem &item, ItemLayoutData &data) {
+    store.for_each_output([&](const EngravingItem &item, ItemLayoutData &data) {
         const bool composite = is_shape_composite(item.type()) && item.ownership_parent();
         output.published_composites += composite;
         if (all || data.needs_completion() || composite_dirty(item)) {
@@ -125,10 +113,11 @@ void complete_output_shapes(LayoutContext &ctx, bool all) {
 }
 } // namespace
 
-void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction &et) {
+void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, const Fraction &st, const Fraction &et) {
 
-    CmdStateLocker cmd_state_locker(score);
-    LayoutContext ctx(score);
+    LayoutDataStore::LayoutPass pass(store);
+    LayoutContext ctx(source, store);
+    const auto *score = &source;
 
     Fraction stick(st);
     Fraction etick(et);
@@ -157,7 +146,7 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
 
     // A source insertion can supersede output still borrowed by a reused
     // system. Retire those views before deleting nodes, and rebuild that system.
-    const auto retire_collisions = [&](Measure *measure) {
+    const auto retire_collisions = [&](const Measure *measure) {
         bool collision = measure->ldata()->segment_output_invalid ||
                          (measure->ldata()->output_ticks >= Fraction(0, 1) && measure->ldata()->output_ticks != measure->ticks());
         for (auto *output : measure->ldata()->segments) {
@@ -168,11 +157,11 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
         for (auto *segment = measure->rendered_first(); segment; segment = segment->rendered_next()) {
             if (has_display_output(*segment->ldata())) {
                 display_output = true;
-                measure->mutldata()->segment_output_invalid = true;
+                ctx.mut_ldata(measure)->segment_output_invalid = true;
                 collision = true;
             }
         }
-        if (measure->ldata()->has_display_output != display_output) measure->mutldata()->has_display_output = display_output;
+        if (measure->ldata()->has_display_output != display_output) ctx.mut_ldata(measure)->has_display_output = display_output;
         for (auto *source = measure->first(); source; source = source->next()) {
             const auto &generated = source->ldata()->generated;
             collision |= !generated.empty() && generated.size() != score->ntracks();
@@ -219,7 +208,7 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
     } else {
         // A subsequent edit may make the group representable again.
         sharing_output.suspended_shared_parts.clear();
-        LayoutContext retry(score);
+        LayoutContext retry(source, store);
         retry.mut_state().set_is_layout_all(true);
         ScorePageViewLayout::layout_page_view(score, retry, Fraction(0, 1), score->end_tick());
     }
@@ -240,11 +229,11 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
 
         full_layout = true;
         retire_segment_output(true);
-        LayoutContext retry(score);
+        LayoutContext retry(source, store);
         retry.mut_state().set_is_layout_all(true);
         ScorePageViewLayout::layout_page_view(score, retry, Fraction(0, 1), score->end_tick());
     }
-    PageLayout::repair_shared_spanners(*score);
+    PageLayout::repair_shared_spanners(ctx);
     ctx.mut_layout_data().prune_spanner_segments();
     complete_output_shapes(ctx, full_layout);
 }

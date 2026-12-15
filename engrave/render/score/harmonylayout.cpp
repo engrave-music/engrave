@@ -42,7 +42,7 @@ using namespace engrave::score::rendering::score;
 // Layout only reads the chord list; the mutable accessor would retire its checkpoint image.
 static const ChordList &chord_list_of(const Harmony *item) { return *static_cast<const Score *>(item->score())->chord_list(); }
 
-void HarmonyLayout::layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
+void HarmonyLayout::layout_harmony(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
     render(item, ldata, ctx);
 
     if (ldata->layout_invalid) {
@@ -353,7 +353,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
 //    construct Chord Symbol
 //---------------------------------------------------------
 
-void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
+void HarmonyLayout::render(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
     ldata->render_item_list.clear();
     loia::Vec<loia::Vec<Harmony::DisplayAction>> display_chords;
     const Staff *display_staff = item->staff();
@@ -492,7 +492,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     }
 }
 
-void HarmonyLayout::render_display_action(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
+void HarmonyLayout::render_display_action(const Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                           HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx) {
     using Kind = Harmony::DisplayAction::Kind;
     harmony_ctx.scale = action.scale;
@@ -540,7 +540,7 @@ void HarmonyLayout::render_action_pop(const RenderActionPop &a, HarmonyRenderCtx
     harmony_ctx.pos = PointF(a.pop_x() ? pt.x() : harmony_ctx.x(), a.pop_y() ? pt.y() : harmony_ctx.y());
 }
 
-void HarmonyLayout::render_action_paren(Harmony * /*item*/, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx) {
+void HarmonyLayout::render_action_paren(const Harmony * /*item*/, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx) {
     harmony_ctx.render_item_list.push(ChordSymbolParen(a.direction(), harmony_ctx.h_align, harmony_ctx.x(), harmony_ctx.y()));
 }
 
@@ -600,7 +600,7 @@ void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &tex
     }
 }
 
-void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
+void HarmonyLayout::render_action_set(const Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                       HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx) {
     const ChordList *chord_list = &chord_list_of(item);
     const auto &a = action.command.as<RenderActionSet>();
@@ -622,12 +622,12 @@ void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata,
     }
 }
 
-void HarmonyLayout::render_action_move(Harmony *item, const RenderActionMove &a, HarmonyRenderCtx &harmony_ctx) {
+void HarmonyLayout::render_action_move(const Harmony *item, const RenderActionMove &a, HarmonyRenderCtx &harmony_ctx) {
     const double scale = (a.scaled() ? harmony_ctx.scale : 1.0) * item->mag();
     harmony_ctx.pos = harmony_ctx.pos + a.vec() * FontMetrics::cap_height(item->font()) * scale;
 }
 
-void HarmonyLayout::render_action_move_x_height(Harmony *item, const RenderActionMoveXHeight &a, HarmonyRenderCtx &harmony_ctx) {
+void HarmonyLayout::render_action_move_x_height(const Harmony *item, const RenderActionMoveXHeight &a, HarmonyRenderCtx &harmony_ctx) {
     const int direction = a.up() ? -1 : 1;
     const double scale = a.scaled() ? harmony_ctx.scale : 1.0;
     const FontMetrics fm = FontMetrics(item->font());

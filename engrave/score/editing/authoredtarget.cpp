@@ -324,7 +324,7 @@ loia::Vec<AuthoredTarget> enumerate_authored(Score &score) {
 
 loia::Optional<AuthoredTarget> rendered_target(Score &score, SourceHandle owner, AuthoredChildKey key, loia::u64 revision,
                                                loia::u64 layout_generation) {
-    const auto &state = score.layout_state;
+    const auto &state = score.layout_data_store()->layout_state;
     if (state.dirty || revision != score.master_score()->source_revision() || layout_generation != state.whole_count + state.range_count)
         return loia::nullopt;
     ChildOverride target{owner, key};

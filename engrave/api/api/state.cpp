@@ -92,8 +92,8 @@ loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, lo
     state->master->init_automation();
     state->bind_layout_boundary(*state->master, state->layout_outputs);
     for (auto *score : state->master->score_list()) {
-        score->layout_state.font_generation = engine->font_generation;
-        score->layout_state.revision = state->geometry_generation;
+        score->layout_data_store()->layout_state.font_generation = engine->font_generation;
+        score->layout_data_store()->layout_state.revision = state->geometry_generation;
     }
     state->audio_defaults = loia::move(audio_defaults);
     state->diagnostics = loia::move(diagnostics);
@@ -107,7 +107,7 @@ void DocumentState::bind_layout_boundary(engrave::score::MasterScore &master, La
     for (auto *score : master.score_list())
         if (score->layout_data_store()) adopt_layout_output(*score, outputs);
     master.layout_boundaries = loia::make_box<engrave::score::LayoutBoundaries>();
-    (*master.layout_boundaries)->layout = [this](engrave::score::Score &score) { ensure_layout(score); };
+    (*master.layout_boundaries)->layout = [this](const engrave::score::Score &score, auto &store) { ensure_layout(score, store); };
     (*master.layout_boundaries)->store = [this](engrave::score::Score &score) -> auto & { return adopt_layout_output(score); };
 }
 
@@ -203,12 +203,15 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
                           engrave::score::Fraction &out_start, engrave::score::Fraction &out_end) {
     using namespace engrave::score;
     using engrave::score::Fraction;
+    const auto *store = score.layout_data_store();
+    if (!store || score.pages().empty()) return false;
+    const auto &layout = store->layout_state;
     // Predicate 1: incremental layout enabled, clean prior full layout, non-structural footprint.
-    if (score.layout_state.whole_count == 0 || score.pages().empty() || !score.layout_data_store()) return false;
+    if (layout.whole_count == 0) return false;
     if (!inc.baseline_sig.valid || !inc.footprint.active || inc.footprint.structural) return false;
     if (inc.footprint.start < Fraction(0, 1) || inc.footprint.end < inc.footprint.start) return false;
     // If engine internals already invalidated the whole score, fall back conservatively.
-    if (score.layout_state.dirty && (score.layout_state.end < Fraction(0, 1) || score.layout_state.end == Fraction::max())) return false;
+    if (layout.dirty && (layout.end < Fraction(0, 1) || layout.end == Fraction::max())) return false;
 
     // Predicate 3: measure count, signatures, parts/excerpts, style, breaks, locks, MMRest plan, font gen unchanged.
     const auto current_sig = compute_layout_range_signature(score, engine);
@@ -219,9 +222,9 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
 
     Fraction start = inc.footprint.start;
     Fraction end = inc.footprint.end;
-    if (score.layout_state.dirty) {
-        if (score.layout_state.start >= Fraction(0, 1)) start = loia::min(start, score.layout_state.start);
-        if (score.layout_state.end >= Fraction(0, 1)) end = loia::max(end, score.layout_state.end);
+    if (layout.dirty) {
+        if (layout.start >= Fraction(0, 1)) start = loia::min(start, layout.start);
+        if (layout.end >= Fraction(0, 1)) end = loia::max(end, layout.end);
     }
 
     const Measure *m_start = score.tick2measure(start);
@@ -297,8 +300,9 @@ void DocumentState::refresh_incremental_baselines() {
     if (!enable_incremental_layout) return;
     for (const auto *score : master->score_list()) {
         auto &inc = incremental_states[score];
-        if (score->layout_state.whole_count > 0 && !score->layout_state.dirty && score->layout_state.revision == geometry_generation &&
-            score->layout_state.font_generation == engine->font_generation && !score->pages().empty()) {
+        if (score->layout_data_store()->layout_state.whole_count > 0 && !score->layout_data_store()->layout_state.dirty &&
+            score->layout_data_store()->layout_state.revision == geometry_generation &&
+            score->layout_data_store()->layout_state.font_generation == engine->font_generation && !score->pages().empty()) {
             inc.baseline_sig = compute_layout_range_signature(*score, *engine);
             inc.footprint = {};
         }
@@ -307,32 +311,32 @@ void DocumentState::refresh_incremental_baselines() {
 
 void DocumentState::reset_incremental_states() { incremental_states.clear(); }
 
-void DocumentState::ensure_layout(engrave::score::Score &score) {
-    adopt_layout_output(score);
-    if (score.layout_state.font_generation != engine->font_generation) {
-        // Justified fragments retain font-dependent splits, not only geometry.
-        score.scan_elements([](engrave::score::EngravingItem *item) {
-            if (item->is_text_base()) engrave::score::to_text_base(item)->mutldata()->layout_invalid = true;
+void DocumentState::ensure_layout(const engrave::score::Score &score, engrave::score::rendering::score::LayoutDataStore &store) {
+    using namespace engrave::score;
+    using engrave::score::Fraction;
+    auto &state = store.layout_state;
+    if (state.font_generation != engine->font_generation) {
+        // Only existing text payloads can retain font-dependent line breaks.
+        store.for_each_output([](const EngravingItem &item, ItemLayoutData &data) {
+            if (item.is_text_base()) static_cast<TextBase::LayoutData &>(data).layout_invalid = true;
         });
-        score.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
-        score.layout_if_dirty();
-        score.layout_state.font_generation = engine->font_generation;
-    } else if (score.layout_state.revision != geometry_generation) {
-        engrave::score::Fraction range_start{0, 1};
-        engrave::score::Fraction range_end{-1, 1};
+        score.renderer()->layout_score(score, store, Fraction(0, 1), Fraction(-1, 1));
+        state.font_generation = engine->font_generation;
+    } else if (state.revision != geometry_generation) {
+        Fraction start{0, 1};
+        Fraction end{-1, 1};
         const auto inc_it = incremental_states.find(&score);
         if (enable_incremental_layout && inc_it != incremental_states.end() &&
-            can_use_range_layout(score, inc_it->second, *engine, range_start, range_end)) {
-            score.layout_state.dirty = false;
-            score.do_layout_range(range_start, range_end);
+            can_use_range_layout(score, inc_it->second, *engine, start, end)) {
+            state.dirty = false;
+            score.renderer()->layout_score(score, store, start, end);
         } else {
-            score.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
-            score.layout_if_dirty();
+            score.renderer()->layout_score(score, store, Fraction(0, 1), Fraction(-1, 1));
         }
-    } else {
-        score.layout_if_dirty();
+    } else if (state.dirty) {
+        score.renderer()->layout_score(score, store, state.start, state.end);
     }
-    score.layout_state.revision = geometry_generation;
+    state.revision = geometry_generation;
     if (enable_incremental_layout) {
         auto &inc = incremental_states[&score];
         inc.baseline_sig = compute_layout_range_signature(score, *engine);
@@ -451,8 +455,8 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
     ++mix_generation;
     const auto restored_revision = advance_revision ? revision + 1 : meta.revision;
     for (auto *score : scores) {
-        score->layout_state.revision = geometry_generation;
-        score->layout_state.font_generation = engine->font_generation;
+        score->layout_data_store()->layout_state.revision = geometry_generation;
+        score->layout_data_store()->layout_state.font_generation = engine->font_generation;
         score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     }
     // The old master needs its layout stores throughout DOM teardown.
@@ -494,8 +498,8 @@ void DocumentState::rollback_score_checkpoint(engrave::score::ScoreCheckpoint ch
     for (auto &slot : layout_baselines) slot.cached_geometry_generation.reset();
     score_master.eid_register()->end_id_diff();
     for (auto *score : live_scores) {
-        score->layout_state.revision = geometry_generation;
-        score->layout_state.font_generation = engine->font_generation;
+        score->layout_data_store()->layout_state.revision = geometry_generation;
+        score->layout_data_store()->layout_state.font_generation = engine->font_generation;
         score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     }
 }

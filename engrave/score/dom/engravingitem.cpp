@@ -58,7 +58,7 @@ LayoutReadBarrier::~LayoutReadBarrier() { --layout_read_barriers; }
 bool LayoutReadBarrier::active() noexcept { return layout_read_barriers != 0; }
 
 static_assert(!__is_polymorphic(EngravingItem));
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136, "EngravingItem size must not grow");
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 112, "EngravingItem size must not grow");
 
 namespace {
 thread_local LayoutParentObserver g_layout_parent_observer = nullptr;
@@ -262,9 +262,6 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
         z_ = e.z_;
         left_parenthesis_ = e.left_parenthesis_;
         right_parenthesis_ = e.right_parenthesis_;
-        layout_data_ = nullptr;
-        layout_store_ = nullptr;
-        layout_slot_ = invalid_layout_slot;
         return;
     }
 
@@ -309,15 +306,12 @@ const Staff *EngravingItem::staff() const noexcept {
 void EngravingItem::clear_dom_links_for_rollback() noexcept {
     left_parenthesis_ = {};
     right_parenthesis_ = {};
-    layout_data_ = nullptr;
-    layout_store_ = nullptr;
-    layout_slot_ = invalid_layout_slot;
     EngravingObject::clear_dom_links_for_rollback();
 }
 
 void EngravingItem::release_layout_data() {
-    if (layout_store_) {
-        layout_store_->erase(*this);
+    if (auto *store = bound_layout_store()) {
+        store->erase(*this);
     }
 }
 
@@ -335,14 +329,15 @@ EngravingItem::~EngravingItem() {
         master_score()->eid_register()->touch_destroying(*this);
     // Snapping links are reciprocal non-owning display pointers. Detach while
     // both objects are still alive, including deletion between layout runs.
-    if (layout_data_) {
-        layout_data_->disconnect_snapped_items();
-        if (auto *shared = layout_data_->sharing_links.shared_item) disconnect_shared_item(shared, this);
+    if (auto *store = bound_layout_store()) {
+        auto *data = store->mut_data(*this);
+        data->disconnect_snapped_items();
+        if (auto *shared = data->sharing_links.shared_item) disconnect_shared_item(shared, this);
         disconnect_all_origin_items(this);
     }
     Score::on_element_destruction(this);
-    if (layout_store_) {
-        layout_store_->erase(*this);
+    if (auto *store = bound_layout_store()) {
+        store->erase(*this);
     } else if (score() && Score::is_alive(score())) {
         if (auto *store = score()->layout_data_store()) store->retire_destroyed_item(*this);
     }
@@ -627,8 +622,6 @@ bool EngravingItem::on_jianpu_staff() const {
     return st ? st->is_jianpu_staff(tick()) : false;
 }
 
-track_idx_t EngravingItem::track() const { return track_; }
-
 void EngravingItem::set_track(track_idx_t val) { TreeDispatch::set_track(*this, val); }
 
 void EngravingItem::set_track_impl(track_idx_t val) {
@@ -638,9 +631,9 @@ void EngravingItem::set_track_impl(track_idx_t val) {
         return;
     }
 
-    if (track_ != val && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
+    if (track() != val && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
         master_score()->eid_register()->touch(*this);
-    track_ = val;
+    track_ = static_cast<loia::u32>(val);
 
     if (Parenthesis *lp = left_paren()) {
         lp->set_track(val);
@@ -660,7 +653,7 @@ void EngravingItem::set_z(int val) {
     set_z_impl(val);
 }
 
-staff_idx_t EngravingItem::staff_idx() const { return track2staff(track_); }
+staff_idx_t EngravingItem::staff_idx() const { return track2staff(track()); }
 
 void EngravingItem::set_staff_idx(staff_idx_t val) {
     voice_idx_t voice_idx = voice();
@@ -748,9 +741,9 @@ staff_idx_t EngravingItem::v_staff_idx() const { return GeometryDispatch::v_staf
 
 staff_idx_t EngravingItem::v_staff_idx_impl() const { return staff_idx(); }
 
-voice_idx_t EngravingItem::voice() const { return track2voice(track_); }
+voice_idx_t EngravingItem::voice() const { return track2voice(track()); }
 
-void EngravingItem::set_voice(voice_idx_t v) { set_track((track_ / ::engrave::score::voices) * ::engrave::score::voices + v); }
+void EngravingItem::set_voice(voice_idx_t v) { set_track((track() / ::engrave::score::voices) * ::engrave::score::voices + v); }
 
 Fraction EngravingItem::tick() const { return GeometryDispatch::tick(*this); }
 
@@ -2062,34 +2055,40 @@ void EngravingItem::unlink_property_from_master(Pid id) {
     }
 }
 
+rendering::score::LayoutDataStore *EngravingItem::bound_layout_store() const noexcept {
+    auto *store = score_ ? score_->layout_data_store() : nullptr;
+    return store && store->find(*this) ? store : nullptr;
+}
+
+bool EngravingItem::has_layout_data() const { return bound_layout_store() != nullptr; }
+
 bool EngravingItem::is_layout_data_current() const {
-    return has_layout_data() && score() && (!score()->layout_state.dirty || score()->cmd_state().locked());
+    const auto *store = bound_layout_store();
+    return store && (!store->layout_state.dirty || store->is_layout_locked());
 }
 
 const EngravingItem::LayoutData *EngravingItem::ldata() const {
     LOIA_DEBUG_ASSERT(layout_read_barriers == 0 && "computed layout accessed from source editing or native export");
-    return layout_data_ ? layout_data_ : &rendering::score::empty_layout_data(type());
+    if (const auto *store = score_ ? score_->layout_data_store() : nullptr) {
+        if (const auto *data = store->find(*this)) return data;
+    }
+    return &rendering::score::empty_layout_data(type());
 }
 
 EngravingItem::LayoutData *EngravingItem::mutldata() {
     LOIA_DEBUG_ASSERT(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
-    if (layout_data_) {
-        layout_data_->mark_needs_completion();
-        return layout_data_;
-    }
-    return score()->renderer()->layout_data_store(*score()).mut_data(*this);
+    auto *store = score_->layout_data_store();
+    if (!store) store = &score_->renderer()->layout_data_store(*score_);
+    return store->mut_data(*this);
 }
 
 void EngravingItem::transfer_layout_data(Score *destination) {
-    if (layout_store_) {
-        if (layout_store_->score() != destination) {
-            if (is_spanner()) layout_store_->retire_spanner_refs(*to_spanner(this));
-            layout_store_->erase(*this);
-        }
-        return;
-    }
-    if (score() && score() != destination && Score::is_alive(score())) {
-        if (auto *store = score()->layout_data_store()) store->retire_destroyed_item(*this);
+    if (!score_ || score_ == destination || !Score::is_alive(score_)) return;
+    if (auto *store = bound_layout_store()) {
+        if (is_spanner()) store->retire_spanner_refs(*to_spanner(this));
+        store->erase(*this);
+    } else if (auto *store = score_->layout_data_store()) {
+        store->retire_destroyed_item(*this);
     }
 }
 
@@ -2117,8 +2116,8 @@ bool EngravingItem::element_applies_to_track(const track_idx_t element_track, co
 }
 
 void ItemLayoutData::note_shape_written() noexcept {
-    if (item_ && item_->layout_store_) {
-        item_->layout_store_->note_shape_written();
+    if (item_) {
+        if (auto *store = item_->bound_layout_store()) store->note_shape_written();
     }
 }
 
@@ -2245,7 +2244,7 @@ void set_snap_after_raw(SnapNode node, SnapNode value) {
     }
 }
 
-void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept {
+void clear_snap_peer_links(ConstSnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept {
     if (SnapNode before = snapped_before) {
         snapped_before = {};
         if (before.item != self.item && before.item->has_layout_data()) {
@@ -2253,8 +2252,8 @@ void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &sn
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(before); seg && seg->snapped_after == self) {
                     seg->snapped_after = {};
                 }
-            } else if (before.item->layout_data_ && before.item->layout_data_->snapped_after() == self) {
-                before.item->layout_data_->set_snapped_after_raw({});
+            } else if (before.item->mutldata()->snapped_after() == self) {
+                before.item->mutldata()->set_snapped_after_raw({});
             }
         }
     }
@@ -2265,8 +2264,8 @@ void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &sn
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(after); seg && seg->snapped_before == self) {
                     seg->snapped_before = {};
                 }
-            } else if (after.item->layout_data_ && after.item->layout_data_->snapped_before() == self) {
-                after.item->layout_data_->set_snapped_before_raw({});
+            } else if (after.item->mutldata()->snapped_before() == self) {
+                after.item->mutldata()->set_snapped_before_raw({});
             }
         }
     }
@@ -2279,8 +2278,8 @@ void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapp
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(before); seg && seg->snapped_after == old_self) {
                     seg->snapped_after = new_self;
                 }
-            } else if (before.item->layout_data_ && before.item->layout_data_->snapped_after() == old_self) {
-                before.item->layout_data_->set_snapped_after_raw(new_self);
+            } else if (before.item->mutldata()->snapped_after() == old_self) {
+                before.item->mutldata()->set_snapped_after_raw(new_self);
             }
         }
     }
@@ -2290,8 +2289,8 @@ void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapp
                 if (TextLineBaseSegmentData *seg = mutable_snap_segment(after); seg && seg->snapped_before == old_self) {
                     seg->snapped_before = new_self;
                 }
-            } else if (after.item->layout_data_ && after.item->layout_data_->snapped_before() == old_self) {
-                after.item->layout_data_->set_snapped_before_raw(new_self);
+            } else if (after.item->mutldata()->snapped_before() == old_self) {
+                after.item->mutldata()->set_snapped_before_raw(new_self);
             }
         }
     }

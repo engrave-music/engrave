@@ -40,32 +40,32 @@ void SegmentLayout::layout_measure_independent_elements(const Segment &segment, 
     if (segment.is_just_type(SegmentType::KEY_SIG)) {
         KeySig *ks = to_key_sig(segment.effective_element(track));
         if (ks) {
-            TLayout::layout_key_sig(ks, ks->mutldata(), ctx.conf());
+            TLayout::layout_key_sig(ks, ctx.mut_ldata(ks), ctx.conf());
         }
     } else if (segment.is_just_type(SegmentType::CLEF)) {
         Clef *cl = item_cast<Clef *>(segment.effective_element(track));
         if (cl) {
-            TLayout::layout_clef(cl, cl->mutldata(), ctx.conf());
+            TLayout::layout_clef(cl, ctx.mut_ldata(cl), ctx.conf());
         }
     } else if (segment.is_type(SegmentType::HEADER_CLEF)) {
         Clef *cl = item_cast<Clef *>(segment.effective_element(track));
         if (cl) {
-            TLayout::layout_clef(cl, cl->mutldata(), ctx.conf());
+            TLayout::layout_clef(cl, ctx.mut_ldata(cl), ctx.conf());
         }
     } else if (segment.is_type(SegmentType::TIME_SIG)) {
         TimeSig *ts = item_cast<TimeSig *>(segment.effective_element(track));
         if (ts) {
-            TLayout::layout_time_sig(ts, ts->mutldata(), ctx);
+            TLayout::layout_time_sig(ts, ctx.mut_ldata(ts), ctx);
         }
     } else if (segment.is_type(SegmentType::AMBITUS)) {
         Ambitus *am = item_cast<Ambitus *>(segment.effective_element(track));
         if (am) {
-            TLayout::layout_ambitus(am, am->mutldata(), ctx);
+            TLayout::layout_ambitus(am, ctx.mut_ldata(am), ctx);
         }
     } else if (segment.is_type(SegmentType::BAR_LINE)) {
         BarLine *bl = to_bar_line(segment.effective_element(track));
         if (bl) {
-            TLayout::layout_bar_line(bl, bl->mutldata(), ctx);
+            TLayout::layout_bar_line(bl, ctx.mut_ldata(bl), ctx);
         }
     }
 }
@@ -94,10 +94,10 @@ void SegmentLayout::set_chord_mag(const Staff *staff, const Segment &segment, tr
             double grace_mag = m * grace_note_mag;
             Chord *chord = to_chord(cr);
             for (Chord *c : chord->grace_notes()) {
-                c->mutldata()->set_mag(grace_mag);
+                conf.mut_ldata(c)->set_mag(grace_mag);
             }
         }
-        cr->mutldata()->set_mag(m);
+        conf.mut_ldata(cr)->set_mag(m);
     }
 }
 
@@ -131,7 +131,7 @@ void SegmentLayout::layout_chord_drumset(const Staff *staff, const Segment &segm
 
     const StaffType *st = staff->staff_type_for_element(&segment);
 
-    auto layout_drumset = [](Chord *c, const Drumset *drumset, const StaffType *st, double spatium) {
+    auto layout_drumset = [&conf](Chord *c, const Drumset *drumset, const StaffType *st, double spatium) {
         for (Note *note : c->notes()) {
             int pitch = note->pitch();
             if (!drumset->is_valid(pitch)) {
@@ -142,7 +142,7 @@ void SegmentLayout::layout_chord_drumset(const Staff *staff, const Segment &segm
 
                 int off = st->step_offset();
                 double ld = st->line_distance().val();
-                note->mutldata()->set_pos_y((line + off * 2.0) * spatium * .5 * ld);
+                conf.mut_ldata(note)->set_pos_y((line + off * 2.0) * spatium * .5 * ld);
             }
         }
     };

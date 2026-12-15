@@ -204,10 +204,10 @@ TEST("Audio/UnrenderedEditsMidiAudioAndSemanticReadsMatchEagerOutput") {
         CHECK(audio.result.frames == eager_audio.result.frames);
         CHECK((*deferred)->revision() == revision);
         CHECK(item_layouts == 0u);
-        CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
-        CHECK(master.layout_state.dirty);
+        CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
+        CHECK(master.layout_data_store()->layout_state.dirty);
         REQUIRE((*deferred)->page_count());
-        CHECK(master.layout_state.whole_count + master.layout_state.range_count == 1u);
+        CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 1u);
     }
 }
 

@@ -378,9 +378,6 @@ public:
         elist_mask_.clear();
         elist_.clear();
         annotations_.clear();
-        pre_appended_items_.clear();
-        pre_appended_count_ = 0;
-        has_pre_appended_shapes_ = 0;
         EngravingItem::clear_dom_links_for_rollback();
     }
 
@@ -388,7 +385,7 @@ public:
 
     void set_score_impl(Score *);
 
-    inline bool is_active() const { return !is_time_tick_type() && enabled() && visible(); }
+    inline bool is_active() const { return !is_time_tick_type() && enabled() && rendered_visible(); }
 
     static constexpr loia::u32 invalid_seg_index = ~loia::u32{0};
 
@@ -456,6 +453,8 @@ public:
     void remove_generated(EngravingItem *item);
     bool owns_generated(const EngravingItem *item) const;
 
+    inline bool rendered_visible() const { return ldata()->visible; }
+
     inline bool enabled() const { return ldata()->enabled; }
 
     inline void set_enabled(bool value) { mutldata()->enabled = value; }
@@ -470,12 +469,42 @@ public:
 
     struct LayoutData : EngravingItem::LayoutData {
         ~LayoutData();
+        double stretch = 1.0;
+        double width_offset = 0.0;
+        double spacing = 0.0;
+        loia::Vec<Shape> shapes;
+        loia::Vec<GraceNotesGroup *> pre_appended_items_;
+        loia::u32 pre_appended_count_ = 0;
+        bool has_pre_appended_shapes_ = false;
+
+        inline void clear_shapes() {
+            for (auto &shape : shapes) shape.clear();
+            has_pre_appended_shapes_ = false;
+        }
+
+        inline void clear_pre_appended(track_idx_t track) {
+            if (track >= pre_appended_items_.size()) {
+                return;
+            }
+            auto *&slot = pre_appended_items_[track];
+            if (!slot) {
+                return;
+            }
+            slot = nullptr;
+            --pre_appended_count_;
+            if (pre_appended_count_ == 0) {
+                pre_appended_items_ = {};
+            }
+        }
+
         loia::Vec<EngravingItem *> display_copies;
         loia::Vec<EngravingItem *> display_annotations;
         loia::Vec<bool> suppressed_source_tracks;
         loia::Vec<EngravingItem *> suppressed_annotations;
         bool suppressed = false;
         loia::Vec<EngravingItem *> generated;
+        loia::Optional<Fraction> rendered_ticks;
+        bool visible = true;
         bool enabled = true;
         bool header = false;
         bool trailer = false;
@@ -574,9 +603,9 @@ public:
 
     void fix_staff_idx();
 
-    inline double stretch() const { return stretch_; }
+    inline double stretch() const { return ldata()->stretch; }
 
-    inline void set_stretch(double v) { stretch_ = v; }
+    inline void set_stretch(double v) { mutldata()->stretch = v; }
 
     inline Fraction rtick_impl() const { return tick_; }
 
@@ -585,6 +614,8 @@ public:
     Fraction tick_impl() const;
 
     inline Fraction ticks() const { return ticks_; }
+
+    inline Fraction rendered_ticks() const { return ldata()->rendered_ticks.value_or(ticks_); }
 
     inline void set_ticks(const Fraction &v) { ticks_ = v; }
 
@@ -642,17 +673,18 @@ public:
 
     EngravingItem *first_element(staff_idx_t staff_idx) const;
 
-    inline loia::Vec<Shape> shapes() { return shapes_; }
+    inline const loia::Vec<Shape> &shapes() const { return ldata()->shapes; }
 
-    inline const loia::Vec<Shape> &shapes() const { return shapes_; }
+    inline const Shape &staff_shape(staff_idx_t staff_idx) const {
+        static const Shape empty;
+        const auto &values = shapes();
+        return staff_idx < values.size() ? values[staff_idx] : empty;
+    }
 
-    inline const Shape &staff_shape(staff_idx_t staff_idx) const { return shapes_[staff_idx]; }
-
-    inline Shape &staff_shape(staff_idx_t staff_idx) { return shapes_[staff_idx]; }
+    inline Shape &staff_shape(staff_idx_t staff_idx) { return mutldata()->shapes[staff_idx]; }
 
     inline void clear_shapes() {
-        for (auto &shape : shapes_) shape.clear();
-        has_pre_appended_shapes_ = 0;
+        if (has_layout_data()) mutldata()->clear_shapes();
     }
 
     void create_shapes();
@@ -660,13 +692,13 @@ public:
     double min_right() const;
     double min_left() const;
 
-    inline double width_offset() const { return width_offset_; }
+    inline double width_offset() const { return ldata()->width_offset; }
 
-    inline void clear_width_offset() { width_offset_ = 0.0; }
+    inline void clear_width_offset() { mutldata()->width_offset = 0.0; }
 
-    inline void add_width_offset(double w) { width_offset_ += w; }
+    inline void add_width_offset(double w) { mutldata()->width_offset += w; }
 
-    inline void set_width_offset(double w) { width_offset_ = w; }
+    inline void set_width_offset(double w) { mutldata()->width_offset = w; }
 
     //! spacing is additional width of segment, for example accidental needs this spacing to avoid overlapping
     void set_spacing(double);
@@ -736,19 +768,20 @@ public:
 
     bool has_accidentals() const;
 
-    inline const loia::Vec<GraceNotesGroup *> &pre_appended_items() const { return pre_appended_items_; }
+    inline const loia::Vec<GraceNotesGroup *> &pre_appended_items() const { return ldata()->pre_appended_items_; }
 
     inline GraceNotesGroup *pre_appended_item(track_idx_t track) const {
-        return track < pre_appended_items_.size() ? pre_appended_items_[track] : nullptr;
+        const auto &items = pre_appended_items();
+        return track < items.size() ? items[track] : nullptr;
     }
 
-    inline bool has_pre_appended_items() const { return pre_appended_count_ != 0; }
+    inline bool has_pre_appended_items() const { return ldata()->pre_appended_count_ != 0; }
 
-    inline bool has_pre_appended_shapes() const { return has_pre_appended_shapes_ != 0; }
+    inline bool has_pre_appended_shapes() const { return ldata()->has_pre_appended_shapes_ != 0; }
 
-    inline void mark_pre_appended_shapes() { has_pre_appended_shapes_ = 1; }
+    inline void mark_pre_appended_shapes() { mutldata()->has_pre_appended_shapes_ = 1; }
 
-    inline void clear_pre_appended_shapes() { has_pre_appended_shapes_ = 0; }
+    inline void clear_pre_appended_shapes() { mutldata()->has_pre_appended_shapes_ = 0; }
 
     inline void pre_append(GraceNotesGroup *item, track_idx_t track) {
         if (!item) {
@@ -759,27 +792,17 @@ public:
         if (track >= ntracks_) {
             return;
         }
-        if (pre_appended_items_.empty()) {
-            pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(ntracks_, nullptr);
+        auto &items = mutldata()->pre_appended_items_;
+        if (items.empty()) {
+            items = loia::Vec<GraceNotesGroup *>::filled(ntracks_, nullptr);
         }
-        auto *&slot = pre_appended_items_[track];
-        pre_appended_count_ += static_cast<loia::u32>(slot == nullptr);
+        auto *&slot = items[track];
+        mutldata()->pre_appended_count_ += static_cast<loia::u32>(slot == nullptr);
         slot = item;
     }
 
     inline void clear_pre_appended(track_idx_t track) {
-        if (track >= pre_appended_items_.size()) {
-            return;
-        }
-        auto *&slot = pre_appended_items_[track];
-        if (!slot) {
-            return;
-        }
-        slot = nullptr;
-        --pre_appended_count_;
-        if (pre_appended_count_ == 0) {
-            pre_appended_items_ = {};
-        }
+        if (has_layout_data()) mutldata()->clear_pre_appended(track);
     }
 
     bool goes_before(const Segment *next_segment, bool rendered = false) const;
@@ -814,8 +837,6 @@ private:
     Fraction tick_;  // { Fraction(0, 1) };
     Fraction ticks_; // { Fraction(0, 1) };
     Spatium extra_leading_space_;
-    double stretch_ = 1.0;
-    double width_offset_ = 0.0; // part of the segment width that will not be stretched during system justification
 
     loia::Vec<ItemId> annotations_;
 
@@ -843,13 +864,8 @@ private:
     void store_element(track_idx_t track, EngravingItem *el);
 
     loia::u32 ntracks_ = 0;
-    loia::u32 pre_appended_count_ : 31 = 0;
-    loia::u32 has_pre_appended_shapes_ : 1 = 0;
-    loia::SmallVec<loia::u64, 1> elist_mask_;         // 1 bit per track; inline word covers up to 16 staves (64 tracks).
-    loia::SmallVec<ItemId, 4> elist_;                 // Packed non-null items in ascending track order.
-    loia::Vec<GraceNotesGroup *> pre_appended_items_; // Lazily allocated to ntracks_ only while pre_appended_count_ > 0.
-    loia::Vec<Shape> shapes_;                         // size = staves
-    double spacing_ = 0;
+    loia::SmallVec<loia::u64, 1> elist_mask_; // 1 bit per track; inline word covers up to 16 staves (64 tracks).
+    loia::SmallVec<ItemId, 4> elist_;         // Packed non-null items in ascending track order.
 };
 
 inline Segment *to_segment(EngravingObject *e) {
@@ -1311,7 +1327,7 @@ public:
 
     void compute_ticks();
 
-    void compute_rendered_ticks();
+    void compute_rendered_ticks(rendering::score::LayoutDataStore &store) const;
 
     Fraction anacrusis_offset() const;
 

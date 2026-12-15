@@ -28,7 +28,7 @@ TEST("Lint/SourceFindingsNeedNoLayout") {
     auto edited = (*doc)->edit(make_batch(add_mark(DynamicMark{"f"}, onset(0))));
     REQUIRE(!refused(edited));
     CHECK(!edited->findings.empty());
-    CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
+    CHECK(master.layout_data_store()->layout_state.whole_count + master.layout_data_store()->layout_state.range_count == 0u);
     auto bad = (*doc)->lint({.last_measure = 2});
     REQUIRE(!bad);
     CHECK(bad.error().reason == Reason::INDEX_OUT_OF_RANGE);

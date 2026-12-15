@@ -33,7 +33,7 @@ using namespace engrave::base::draw;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::ScorePaintOptions &opt) {
+void Paint::paint_score(Painter *painter, const Score *score, const ScoreRenderer::ScorePaintOptions &opt) {
     if (!painter || !score || painter->has_error()) {
         return;
     }
@@ -650,7 +650,7 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
             .item = item,
             .kind = item->type(),
             .sub_index = 0,
-            .z = item->z(),
+            .z = item->is_spacer() ? 0 : item->z(),
             .track = item->track(),
             .page_pos = item->page_pos(),
         });
@@ -786,7 +786,7 @@ void Paint::paint_items(Painter &painter, const loia::Vec<EngravingItem *> &item
             .item = item,
             .kind = item->type(),
             .sub_index = 0,
-            .z = item->z(),
+            .z = item->is_spacer() ? 0 : item->z(),
             .track = item->track(),
             .page_pos = item->page_pos(),
         });

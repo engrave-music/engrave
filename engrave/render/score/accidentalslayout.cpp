@@ -35,8 +35,9 @@ import :items;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-AccidentalsLayout::AccidentalsLayoutContext::AccidentalsLayoutContext(loia::Vec<Accidental *> acc, loia::Vec<Chord *> ch)
-    : all_accidentals(loia::move(acc)), chords(loia::move(ch)) {
+AccidentalsLayout::AccidentalsLayoutContext::AccidentalsLayoutContext(LayoutDataStore &output, loia::Vec<Accidental *> acc,
+                                                                      loia::Vec<Chord *> ch)
+    : store(output), all_accidentals(loia::move(acc)), chords(loia::move(ch)) {
     sort_top_down(all_accidentals);
     stacked_accidentals.reserve(all_accidentals.size());
     stacked_accidentals_shape.elements().reserve(4 * all_accidentals.size());
@@ -76,7 +77,7 @@ void AccidentalsLayout::layout_accidentals(const loia::Vec<Chord *> &chords, Lay
 
     for (Accidental *acc : invisible_accidentals) {
         acc->compute_mag();
-        TLayout::layout_accidental(acc, acc->mutldata(), ctx.conf());
+        TLayout::layout_accidental(acc, ctx.mut_ldata(acc), ctx.conf());
         double x = -acc->ldata()->bbox().width();
         x -= acc->note() ? acc->note()->pos().x() : 0.0;
         acc->set_pos(x, 0.0);
@@ -94,10 +95,10 @@ void AccidentalsLayout::layout_accidentals(const loia::Vec<Chord *> &chords, Lay
     for (Accidental *acc : all_accidentals) {
         acc->set_pos(0.0, 0.0);
         acc->compute_mag();
-        TLayout::layout_accidental(acc, acc->mutldata(), ctx.conf());
+        TLayout::layout_accidental(acc, ctx.mut_ldata(acc), ctx.conf());
     }
 
-    AccidentalsLayoutContext accidentals_layout_context(loia::move(all_accidentals), chords);
+    AccidentalsLayoutContext accidentals_layout_context(ctx.mut_layout_data(), loia::move(all_accidentals), chords);
     do_accidental_placement(accidentals_layout_context);
 }
 
@@ -146,9 +147,9 @@ void AccidentalsLayout::do_accidental_placement(AccidentalsLayoutContext &ctx) {
 
 void AccidentalsLayout::find_octaves_and_seconds(const AccidentalsLayoutContext &ctx) {
     for (Accidental *acc1 : ctx.all_accidentals) {
-        loia::Vec<Accidental *> &octaves = acc1->mutldata()->octaves.mut_value();
+        loia::Vec<Accidental *> &octaves = ctx.store.mut_data(*acc1)->octaves.mut_value();
         octaves.clear();
-        loia::Vec<Accidental *> &seconds = acc1->mutldata()->seconds.mut_value();
+        loia::Vec<Accidental *> &seconds = ctx.store.mut_data(*acc1)->seconds.mut_value();
         seconds.clear();
         for (Accidental *acc2 : ctx.all_accidentals) {
             if (acc2 == acc1) {
@@ -285,7 +286,7 @@ void AccidentalsLayout::stack_accidental(Accidental *acc, AccidentalsLayoutConte
     acc_shape.translate_x(-min_dist_to_accid_group);
     x += min_dist_to_accid_group;
 
-    set_xpos_relative_to_segment(acc, -x);
+    set_xpos_relative_to_segment(ctx.store, acc, -x);
 
     check_zero_column(acc, ctx);
     ctx.stacked_accidentals_shape.add(acc_shape);
@@ -305,7 +306,7 @@ void AccidentalsLayout::check_zero_column(Accidental *acc, const AccidentalsLayo
             column = loia::max(column, stacked_acc->ldata()->column.value() + 1);
         }
     }
-    acc->mutldata()->column = column;
+    ctx.store.mut_data(*acc)->column = column;
 }
 
 void AccidentalsLayout::compute_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
@@ -317,7 +318,7 @@ void AccidentalsLayout::compute_ordering(loia::Vec<Accidental *> &accidentals, A
         accidentals.append_range(group.as_span());
     }
 
-    apply_ordering_offsets(accidentals);
+    apply_ordering_offsets(ctx.store, accidentals);
 }
 
 AccidentalGroups AccidentalsLayout::split_into_priority_groups(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
@@ -353,7 +354,7 @@ AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(loia::
     engrave::base::remove_if(sub_groups, [](auto &sub_group) { return sub_group.size() == 0; });
 
     if (sub_groups.size() > 1 && sub_groups[0].size() > 1) {
-        move_octaves_to_second_group(sub_groups);
+        move_octaves_to_second_group(ctx.store, sub_groups);
     }
 
     for (loia::Vec<Accidental *> &sub_group : sub_groups) {
@@ -389,12 +390,12 @@ AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(loia::Vec<Acciden
         if (pair.first >= split_point) {
             for (Accidental *acc : pair.second) {
                 sub_groups[0].push_back(acc);
-                acc->mutldata()->vertical_subgroup = 0;
+                ctx.store.mut_data(*acc)->vertical_subgroup = 0;
             }
         } else {
             for (Accidental *acc : pair.second) {
                 sub_groups[1].push_back(acc);
-                acc->mutldata()->vertical_subgroup = 1;
+                ctx.store.mut_data(*acc)->vertical_subgroup = 1;
             }
         }
     }
@@ -402,7 +403,7 @@ AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(loia::Vec<Acciden
     return sub_groups;
 }
 
-void AccidentalsLayout::move_octaves_to_second_group(AccidentalGroups &sub_groups) {
+void AccidentalsLayout::move_octaves_to_second_group(LayoutDataStore &store, AccidentalGroups &sub_groups) {
     IF_ASSERT_FAILED(sub_groups.size() == 2) { return; }
 
     loia::Vec<Accidental *> &first_group = sub_groups[0];
@@ -415,7 +416,7 @@ void AccidentalsLayout::move_octaves_to_second_group(AccidentalGroups &sub_group
             if (engrave::base::contains(second_group, octave_acc)) {
                 remove_one = true;
                 second_group.push_back(acc);
-                acc->mutldata()->vertical_subgroup = 1;
+                store.mut_data(*acc)->vertical_subgroup = 1;
                 break;
             }
         }
@@ -437,7 +438,7 @@ AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(loia::V
 
     for (loia::usize i = 0; i < sub_groups.size(); ++i) {
         for (Accidental *acc : sub_groups[i]) {
-            acc->mutldata()->vertical_subgroup = static_cast<int>(i);
+            ctx.store.mut_data(*acc)->vertical_subgroup = static_cast<int>(i);
         }
     }
 
@@ -680,21 +681,21 @@ bool AccidentalsLayout::find_and_insert_octave(Accidental *acc, loia::Vec<Accide
     return found_octave;
 }
 
-void AccidentalsLayout::apply_ordering_offsets(loia::Vec<Accidental *> &accidentals) {
+void AccidentalsLayout::apply_ordering_offsets(LayoutDataStore &store, loia::Vec<Accidental *> &accidentals) {
     int stacking_number = 0;
     for (Accidental *acc : accidentals) {
-        acc->mutldata()->stacking_number = stacking_number;
-        acc->mutldata()->stacking_order_offset = acc->stacking_order_offset();
+        store.mut_data(*acc)->stacking_number = stacking_number;
+        store.mut_data(*acc)->stacking_order_offset = acc->stacking_order_offset();
         ++stacking_number;
     }
 
     for (Accidental *acc : accidentals) {
         int actual_stacking_order = acc->stacking_order();
         if (actual_stacking_order < 0) {
-            acc->mutldata()->stacking_order_offset -= actual_stacking_order;
+            store.mut_data(*acc)->stacking_order_offset -= actual_stacking_order;
         } else if (actual_stacking_order >= stacking_number) {
             int diff = actual_stacking_order - stacking_number;
-            acc->mutldata()->stacking_order_offset -= diff + 1;
+            store.mut_data(*acc)->stacking_order_offset -= diff + 1;
         }
     }
 
@@ -827,7 +828,7 @@ double AccidentalsLayout::min_accidental_to_accidental_group_distance(Accidental
 
     IF_ASSERT_FAILED(iter < safety_net) { LOGE() << "Accidental layout error."; }
 
-    acc->mutldata()->column = column;
+    ctx.store.mut_data(*acc)->column = column;
 
     return dist;
 }
@@ -961,7 +962,7 @@ void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Ac
                         max_column = loia::max(max_column, acc->ldata()->column.value());
                     }
                     for (Accidental *acc : vertical_set) {
-                        acc->mutldata()->column = max_column;
+                        ctx.store.mut_data(*acc)->column = max_column;
                     }
                 }
             }
@@ -1025,7 +1026,7 @@ void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, Acciden
         }
         for (Accidental *acc : vert_set) {
             double bbox_right = acc->ldata()->bbox().right();
-            set_xpos_relative_to_segment(acc, x - bbox_right);
+            set_xpos_relative_to_segment(ctx.store, acc, x - bbox_right);
         }
 
         // Re-check the outer ones for collisions
@@ -1042,7 +1043,7 @@ void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, Acciden
                     double min_dist_to_accid_group =
                         min_accidental_to_accidental_group_distance(acc, acc_shape, accidental_group_shape, ctx);
                     acc_shape.translate_x(-min_dist_to_accid_group);
-                    set_xpos_relative_to_segment(acc, cur_x_pos - min_dist_to_accid_group);
+                    set_xpos_relative_to_segment(ctx.store, acc, cur_x_pos - min_dist_to_accid_group);
                 }
                 accidental_group_shape.add(acc_shape);
             }
@@ -1050,7 +1051,7 @@ void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, Acciden
     }
 }
 
-void AccidentalsLayout::set_xpos_relative_to_segment(Accidental *accidental, double x) {
+void AccidentalsLayout::set_xpos_relative_to_segment(LayoutDataStore &store, Accidental *accidental, double x) {
     Note *note = accidental->note();
     Chord *chord = note ? note->chord() : nullptr;
     if (note) {
@@ -1059,7 +1060,7 @@ void AccidentalsLayout::set_xpos_relative_to_segment(Accidental *accidental, dou
     if (chord && !keep_accidentals_close_to_chord(chord)) {
         x -= chord->pos().x();
     }
-    accidental->mutldata()->set_pos_x(x);
+    store.mut_data(*accidental)->set_pos_x(x);
 }
 
 double AccidentalsLayout::x_pos_relative_to_segment(const Accidental *accidental) {

@@ -95,27 +95,7 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
         }
         state.set_next_measure(next_measure);
 
-        if (!state.next_measure()->prev_measure()) {
-            state.set_measure_number(0);
-            state.set_tick(Fraction(0, 1));
-        } else {
-            const MeasureBase *mb = state.next_measure()->prev();
-            if (mb) {
-                mb = mb->mb_with_preceding_section_break();
-            }
-
-            const LayoutBreak *layout_break = mb->section_break_element();
-            // TODO: also use mb in else clause here?
-            // probably not, only actual measures have meaningful numbers
-            if (layout_break && layout_break->start_with_measure_one()) {
-                state.set_measure_number(0);
-            } else {
-                state.set_measure_number(
-                    state.next_measure()->prev_measure()->measure_number()                       // will be adjusted later with respect
-                    + (state.next_measure()->prev_measure()->exclude_from_numbering() ? 0 : 1)); // to the user-defined offset.
-            }
-            state.set_tick(ctx.state().next_measure()->tick());
-        }
+        state.set_tick(state.next_measure()->prev_measure() ? state.next_measure()->tick() : Fraction(0, 1));
     } else {
         state.set_next_measure(ctx.conf().is_show_v_box() ? score->first() : score->first_measure());
     }
@@ -123,20 +103,21 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
     state.set_prev_measure(nullptr);
 }
 
-void ScorePageViewLayout::prepare_score(Score *score, const LayoutContext &ctx) {
+void ScorePageViewLayout::prepare_score(const Score *score, const LayoutContext &ctx) {
 
     if (!ctx.state().is_layout_all() && ctx.state().cur_system()) {
         system_idx_t system_index = engrave::base::index_of(score->systems(), ctx.state().cur_system());
-        score->systems().erase(score->systems().begin() + system_index, score->systems().end());
+        auto &systems = ctx.mut_layout_data().score_output().systems;
+        systems.erase(systems.begin() + system_index, systems.end());
     } else {
-        auto &store = *score->layout_data_store();
+        auto &store = ctx.mut_layout_data();
         auto suspended = loia::move(store.score_output().suspended_shared_parts);
         store.discard_score_output();
         store.score_output().suspended_shared_parts = loia::move(suspended);
     }
 }
 
-void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick) {
+void ScorePageViewLayout::layout_page_view(const Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick) {
 
     // initLayoutContext moves the tail of Score::systems() into the layout's list of
     // reusable systems; the layout then re-collects them, deletes them or hands them
@@ -145,19 +126,19 @@ void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, con
     // being in Score::systems(), still pointing at their page, and outlive it. Give
     // them back, so that the next layout collects, reuses or deletes them again.
     struct ReturnsReusableSystems {
-        Score *score;
+        loia::Vec<System *> &systems;
         loia::Vec<System *> &reusable;
 
         ~ReturnsReusableSystems() noexcept {
             if (reusable.empty()) {
                 return;
             }
-            if (score->systems().try_reserve(score->systems().size() + reusable.size())) {
-                score->systems().append_range(reusable.as_span());
+            if (systems.try_reserve(systems.size() + reusable.size())) {
+                systems.append_range(reusable.as_span());
                 reusable.clear();
             }
         }
-    } returns_reusable_systems{score, ctx.mut_state().system_list()};
+    } returns_reusable_systems{ctx.mut_layout_data().score_output().systems, ctx.mut_state().system_list()};
 
     init_layout_context(score, ctx, stick, etick);
 
@@ -204,7 +185,7 @@ void ScorePageViewLayout::do_layout(LayoutContext &ctx) {
     SystemLayout::center_pending_systems(ctx);
 }
 
-void ScorePageViewLayout::layout_finished(Score *score, LayoutContext &ctx) {
+void ScorePageViewLayout::layout_finished(const Score *score, LayoutContext &ctx) {
 
     LayoutState &state = ctx.mut_state();
 
@@ -216,12 +197,12 @@ void ScorePageViewLayout::layout_finished(Score *score, LayoutContext &ctx) {
         // ...and the remaining pages too
         while (score->npages() > state.page_idx()) {
             Page *p = score->pages().back();
-            score->pages().pop_back();
+            ctx.mut_layout_data().score_output().pages.pop_back();
             delete p;
         }
     }
 
-    score->systems().append_range(state.system_list().as_span());
+    ctx.mut_layout_data().score_output().systems.append_range(state.system_list().as_span());
     // The reusable systems now belong to the score again; anything left in the list
     // would make layoutPageView's guard insert them a second time.
     state.system_list().clear();

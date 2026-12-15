@@ -86,7 +86,7 @@ TEST("Checkpoint/RestoresSourceAndIdsBeforeNativeSave") {
     for (const auto &entry : engrave::live_ids(master_of(**document))) restored_ids.push_back(entry.id);
     CHECK(restored_ids == ids);
     for (const auto *score : master_of(**document).score_list())
-        CHECK(score->layout_state.whole_count + score->layout_state.range_count == 0u);
+        CHECK(score->layout_data_store()->layout_state.whole_count + score->layout_data_store()->layout_state.range_count == 0u);
     auto reopened = reopen_doc(**document, engrave::Format::MSCZ);
     REQUIRE(reopened);
     const auto restored_outline = (*reopened)->outline();

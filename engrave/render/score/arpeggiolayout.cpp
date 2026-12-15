@@ -168,7 +168,7 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
                       cur_arp_shape.bbox().width(), ::engrave::score::rendering::score::ArpeggioLayout::arbitrary_arpeggio_length));
         }
 
-        ChordLayout::fill_shape(chord, chord->mutldata(), ctx.conf());
+        ChordLayout::fill_shape(chord, ctx.mut_ldata(chord), ctx.conf());
         Shape chord_shape = chord->shape();
         chord_shape.translate(chord->page_pos());
         // Remove any element which isn't an accidental the arpeggio intersects
@@ -202,7 +202,7 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
         }
     }
     if (!engrave::base::real_is_null(largest_overlap)) {
-        item->mutldata()->move_x(largest_overlap);
+        ctx.mut_ldata(item)->move_x(largest_overlap);
     }
 }
 

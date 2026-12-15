@@ -4073,7 +4073,7 @@ bool MusicXmlParserDirection::is_likely_tempo_line(const track_idx_t track) cons
 Text *MusicXmlParserDirection::add_text_to_header(const TextStyleType text_style_type) {
     Text *t = Factory::create_text(score_->dummy(), text_style_type);
     t->set_xml_text(loia::String(engrave::base::text_ops::trim_unicode(words_text_)));
-    t->renderer()->layout_text1(t);
+    t->renderer()->layout_text1(t, *score_->layout_data_store());
     MeasureBase *const first_measure = score_->measures()->first();
     VBox *vbox = first_measure->is_v_box() ? to_v_box(first_measure) :
                                              MusicXmlParserPass1::create_and_add_v_box_for_credit_words(score_, Fraction(0, 1));

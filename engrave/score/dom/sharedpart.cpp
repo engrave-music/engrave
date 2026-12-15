@@ -145,16 +145,6 @@ const RenderedStaveSharingState *SharedPart::rendered_state_at_tick(const Fracti
     return &next->second;
 }
 
-void SharedPart::set_rendered_state(const Fraction &tick, RenderedStaveSharingState state) {
-    auto &states = score()->renderer()->layout_data_store(*score()).score_output().stave_sharing_states[this];
-    states.insert_or_assign(tick, loia::move(state));
-}
-
-void SharedPart::remove_rendered_states(const Fraction &start_tick, const Fraction &end_tick) {
-    auto &states = score()->renderer()->layout_data_store(*score()).score_output().stave_sharing_states[this];
-    states.erase(states.lower_bound(start_tick), states.lower_bound(end_tick));
-}
-
 const AuthoredStaveSharingState *SharedPart::exact_authored_state(const Fraction &tick) const {
     const auto it = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
                                       [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });

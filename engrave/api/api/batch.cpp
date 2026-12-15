@@ -699,7 +699,7 @@ Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) cons
         return fail(ErrorCode::REVISION_CONFLICT,
                     loia::format("the document is at revision {}, not {}", document.revision, *expected_revision));
     const auto &master = context_.master();
-    if (master.read_only() || master.cmd_state().locked() || master.mutation_session()->is_active())
+    if (master.read_only() || master.is_layout_locked() || master.mutation_session()->is_active())
         return loia::Unexpected(
             Error{.code = ErrorCode::EDIT_REJECTED, .message = "the score cannot be edited now", .reason = Reason::LOCK_CONFLICT});
     return {};
