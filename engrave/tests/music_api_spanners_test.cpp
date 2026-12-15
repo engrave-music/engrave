@@ -31,7 +31,7 @@ TEST("MusicRead/OverlappingSpansRetainEndpointsInLinkedPart") {
     const auto secondary = (*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(1)});
     REQUIRE((master_window && part_window && secondary));
     REQUIRE(secondary->spanners.size() == 1u);
-    CHECK(secondary->spanners[0].type == "Ottava");
+    CHECK(line_type(secondary->spanners[0]) == "Ottava");
     const auto part_bars = (*document)->outline(excerpt)->measures;
     for (const auto *window : {&*master_window, &*part_window}) {
         const auto &score_bars = window == &*master_window ? bars : part_bars;
@@ -39,19 +39,19 @@ TEST("MusicRead/OverlappingSpansRetainEndpointsInLinkedPart") {
         const auto &volta = window->voltas[0];
         CHECK(volta.endings == (loia::Vec<int>::of(1, 2)));
         CHECK(!volta.closed);
-        CHECK(volta.span.start.measure == score_bars[1].id);
-        CHECK(volta.span.end.measure == score_bars[1].id);
-        CHECK(volta.span.start.measure_index == 1);
-        CHECK(volta.span.end.measure_index == 1);
-        expect_fraction(volta.span.end.offset, 3, 4);
-        const auto line = find_member(window->spanners, loia::String("Ottava"), &SpanMusic::type);
-        REQUIRE(line != window->spanners.end());
-        CHECK(line->start.measure == score_bars[0].id);
-        CHECK(line->end.measure == score_bars[2].id);
-        expect_fraction(line->end.offset, 3, 4);
-        const auto slur = find_member(window->spanners, loia::String("Slur"), &SpanMusic::type);
-        REQUIRE(slur != window->spanners.end());
-        CHECK(slur->end_element == window->measures[0].voices[0].events[0].id);
+        CHECK(volta.start.measure == score_bars[1].id);
+        CHECK(volta.end.measure == score_bars[1].id);
+        CHECK(volta.start.measure_index == 1);
+        CHECK(volta.end.measure_index == 1);
+        expect_fraction(volta.end.offset, 3, 4);
+        const auto line = find_line(window->spanners, "Ottava");
+        REQUIRE((line != window->spanners.end() && line->end));
+        CHECK(line->start.at.measure == score_bars[0].id);
+        CHECK(line->end->at.measure == score_bars[2].id);
+        expect_fraction(line->end->at.offset, 3, 4);
+        const auto slur = find_line(window->spanners, "Slur");
+        REQUIRE((slur != window->spanners.end() && slur->end));
+        CHECK(slur->end->event == window->measures[0].voices[0].events[0].id);
         const auto &notes = loia::get<ChordMusic>(window->measures[0].voices[0].events[0].body).notes;
         const auto &pitch = loia::get<PitchedNote>(notes[0].pitch);
         CHECK(pitch.midi == 72);
@@ -64,8 +64,8 @@ TEST("MusicRead/OverlappingSpansRetainEndpointsInLinkedPart") {
     REQUIRE(laid_out->spanners.size() == master_window->spanners.size());
     for (loia::usize i = 0; i < laid_out->spanners.size(); ++i) {
         CHECK(laid_out->spanners[i].id == master_window->spanners[i].id);
-        CHECK(laid_out->spanners[i].start_element == master_window->spanners[i].start_element);
-        CHECK(laid_out->spanners[i].end_element == master_window->spanners[i].end_element);
+        CHECK(laid_out->spanners[i].start == master_window->spanners[i].start);
+        CHECK(laid_out->spanners[i].end == master_window->spanners[i].end);
     }
 }
 
@@ -101,9 +101,9 @@ TEST("MusicRead/NarrowWindowKeepsDistantEndpointsWithoutReadingTheirTempoText") 
     REQUIRE(window->measures.size() == 1u);
     CHECK(window->measures.front().signature_changes.empty());
     REQUIRE(window->spanners.size() == 1u);
-    CHECK(window->spanners.front().type == "Slur");
-    CHECK(window->spanners.front().start.measure_index == 0);
-    CHECK(window->spanners.front().end.measure_index == bar_count - 1);
+    CHECK(line_type(window->spanners.front()) == "Slur");
+    CHECK(window->spanners.front().start.at.measure_index == 0);
+    CHECK(window->spanners.front().end->at.measure_index == bar_count - 1);
 }
 
 TEST("MusicRead/NoteOwnedLineCrossesAWindowWithoutEitherAnchor") {
@@ -119,12 +119,13 @@ TEST("MusicRead/NoteOwnedLineCrossesAWindowWithoutEitherAnchor") {
     REQUIRE(window);
     REQUIRE(window->spanners.size() == 1u);
     const auto &line = window->spanners[0];
-    CHECK(line.type == "Glissando");
-    CHECK(line.subtype == "straight");
-    CHECK(line.start_element == element_id_from_string("A_B"));
-    CHECK(line.end_element == element_id_from_string("A_C"));
-    CHECK(line.start.measure_index == 0);
-    CHECK(line.end.measure_index == 2);
+    CHECK(line_type(line) == "Glissando");
+    CHECK(line_subtype(line) == "straight");
+    CHECK(line.start.event == element_id_from_string("A_B"));
+    CHECK(line.end->event == element_id_from_string("A_C"));
+    CHECK(line.start.note == 0);
+    CHECK(line.start.at.measure_index == 0);
+    CHECK(line.end->at.measure_index == 2);
     CHECK((loia::get<RestMusic>(window->measures[0].voices[0].events[0].body).measure_repeat_count) == 1);
 
     const auto full = (*document)->read_music({.measure_count = 3});
@@ -132,7 +133,7 @@ TEST("MusicRead/NoteOwnedLineCrossesAWindowWithoutEitherAnchor") {
     const auto start = full->measures[0].voices[0].events[0].id;
     const auto end = full->measures[2].voices[0].events[0].id;
     const auto edit = (*document)->edit(make_batch(
-        SetProperty{line.id, "GLISS_TYPE", Enum{"1"}}, SetProperty{line.id, "GLISS_TEXT", loia::String("<i>glide</i>")},
+        SetProperty{*line.id, "GLISS_TYPE", Enum{"1"}}, SetProperty{*line.id, "GLISS_TEXT", loia::String("<i>glide</i>")},
         AddSpanner{"Slur", start, end, make_props(Prop{"up", Enum{"down"}})},
         AddSpanner{"HairPin", start, end,
                    make_props(Prop{"hairpinCircledTip", true}, Prop{"beginText", loia::String("grow")},
@@ -152,50 +153,45 @@ TEST("MusicRead/NoteOwnedLineCrossesAWindowWithoutEitherAnchor") {
     REQUIRE(crossing);
     REQUIRE(crossing->spanners.size() == 7u);
     for (const auto &span : crossing->spanners) {
-        INFO("{}", span.type.c_str());
-        CHECK(span.start.measure == full->measures[0].measure.id);
-        CHECK(span.end.measure == full->measures[2].measure.id);
-        expect_fraction(span.start.offset, 0, 1);
-        expect_fraction(span.end.offset, 0, 1);
-        if (span.type == "Slur") {
-            REQUIRE(span.detail);
-            CHECK(span.detail->direction == "down");
-            CHECK(span.start_element == start);
-            CHECK(span.end_element == end);
-        } else if (span.type == "Glissando") {
-            CHECK(span.subtype == "wavy");
-            REQUIRE(span.detail);
-            CHECK(span.detail->text == "glide");
-            CHECK(span.start_element == element_id_from_string("A_B"));
-            CHECK(span.end_element == element_id_from_string("A_C"));
-        } else if (span.type == "HairPin") {
-            CHECK(span.subtype == "crescendo");
-            REQUIRE(span.detail);
-            CHECK(span.detail->niente);
-            CHECK(span.detail->begin_text == "grow");
-            CHECK(span.detail->continue_text == "(grow)");
-        } else if (span.type == "Ottava") {
-            CHECK(span.subtype == "15ma");
-            CHECK(!span.detail);
-        } else if (span.type == "Trill") {
-            CHECK(span.subtype == "prallprall");
-            CHECK(!span.detail);
+        const auto type = line_type(span);
+        INFO("{}", type.c_str());
+        REQUIRE(span.end);
+        CHECK(span.start.at.measure == full->measures[0].measure.id);
+        CHECK(span.end->at.measure == full->measures[2].measure.id);
+        expect_fraction(span.start.at.offset, 0, 1);
+        expect_fraction(span.end->at.offset, 0, 1);
+        if (const auto *slur = loia::get_if<SlurMark>(&span.body)) {
+            CHECK(slur->direction == "down");
+            CHECK(span.start.event == start);
+            CHECK(span.end->event == end);
+        } else if (const auto *glissando = loia::get_if<GlissandoMark>(&span.body)) {
+            CHECK(glissando->subtype == "wavy");
+            CHECK(glissando->text == "glide");
+            CHECK(span.start.event == element_id_from_string("A_B"));
+            CHECK(span.end->event == element_id_from_string("A_C"));
+        } else if (const auto *hairpin = loia::get_if<HairpinMark>(&span.body)) {
+            CHECK(hairpin->subtype == "crescendo");
+            CHECK(hairpin->niente);
+            CHECK(hairpin->begin_text == "grow");
+            CHECK(hairpin->continue_text == "(grow)");
+        } else if (const auto *ottava = loia::get_if<OttavaMark>(&span.body)) {
+            CHECK(ottava->subtype == "15ma");
+            CHECK((!ottava->begin_text && !ottava->continue_text && !ottava->end_text));
+        } else if (const auto *trill = loia::get_if<TrillMark>(&span.body)) {
+            CHECK(trill->subtype == "prallprall");
+        } else if (const auto *pedal = loia::get_if<PedalMark>(&span.body)) {
+            CHECK(pedal->begin_text == "Ped.");
+            CHECK(pedal->continue_text == "hold");
+            CHECK(pedal->end_text == "*");
+            CHECK(pedal->begin_hook == "hook_90");
+            CHECK(pedal->end_hook == "hook_45");
         } else {
-            REQUIRE(span.detail);
-            if (span.type == "Pedal") {
-                CHECK(span.detail->begin_text == "Ped.");
-                CHECK(span.detail->continue_text == "hold");
-                CHECK(span.detail->end_text == "*");
-                CHECK(span.detail->begin_hook == "hook_90");
-                CHECK(span.detail->end_hook == "hook_45");
-            } else {
-                CHECK(span.type == "TextLine");
-                CHECK(span.detail->begin_text == "rit.");
-                CHECK(span.detail->continue_text == "slow & clear");
-                CHECK(span.detail->end_text == "ord.");
-                CHECK(span.detail->begin_hook == "hook_45");
-                CHECK(span.detail->end_hook == "hook_90");
-            }
+            const auto &text_line = loia::get<TextLineMark>(span.body);
+            CHECK(text_line.begin_text == "rit.");
+            CHECK(text_line.continue_text == "slow & clear");
+            CHECK(text_line.end_text == "ord.");
+            CHECK(text_line.begin_hook == "hook_45");
+            CHECK(text_line.end_hook == "hook_90");
         }
     }
 }
@@ -204,9 +200,9 @@ TEST("MusicRead/OttavaSelectorsResolveSoundingMidiToTheSameNote") {
     for (const int shift : {12, -12}) {
         auto doc = blank_pair();
         REQUIRE(doc);
-        REQUIRE(!refused((*doc)->edit(
-            make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{72})},
-                       AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = shift > 0 ? "8va" : "8vb"}))));
+        REQUIRE(
+            !refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{72})},
+                                             add_mark(OttavaMark{loia::String(shift > 0 ? "8va" : "8vb")}, onset(0), MeasureIndex{0})))));
         const auto music = (*doc)->read_music({});
         REQUIRE(music);
         const auto &notes = loia::get<ChordMusic>(music->measures[0].voices[0].events[0].body).notes;
@@ -238,8 +234,8 @@ TEST("MusicRead/SimultaneousSpannersHaveCanonicalOrderAcrossNativeVersions") {
         REQUIRE(copy);
         const auto window = (*copy)->read_music({});
         REQUIRE((window && window->spanners.size() == 2u));
-        CHECK(window->spanners[0].type == "HairPin");
-        CHECK(window->spanners[1].type == "Pedal");
+        CHECK(line_type(window->spanners[0]) == "HairPin");
+        CHECK(line_type(window->spanners[1]) == "Pedal");
     }
 }
 
@@ -248,9 +244,8 @@ TEST("MusicRead/OttavaConcertPitchRoundTripAndOverlappingSpans") {
     {
         auto doc = blank_pair();
         REQUIRE(doc);
-        REQUIRE(
-            !refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
-                                             AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = "8va"}))));
+        REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+                                                 add_mark(OttavaMark{"8va"}, onset(0), MeasureIndex{0})))));
         const auto before = (*doc)->read_music({.measure_count = 1});
         REQUIRE(before);
         const auto &note = loia::get<PitchedNote>(loia::get<ChordMusic>(before->measures[0].voices[0].events[0].body).notes[0].pitch);
@@ -291,8 +286,8 @@ TEST("MusicRead/OttavaConcertPitchRoundTripAndOverlappingSpans") {
         auto doc = blank_pair();
         REQUIRE(doc);
         REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 60), single(2, 60), single(3, 60),
-                                                 AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = "8va"},
-                                                 AddMarking{.type = "ottava", .start = onset(1), .end = onset(2), .subtype = "15ma"}))));
+                                                 add_mark(OttavaMark{"8va"}, onset(0), MeasureIndex{0}),
+                                                 add_mark(OttavaMark{"15ma"}, onset(1), onset(2))))));
         const auto *staff = read_test::master_of(**doc).staff(0);
         CHECK(staff->pitch_offset({0, 1}) == 12);
         CHECK(staff->pitch_offset({1, 4}) == 24);
@@ -311,8 +306,8 @@ TEST("MusicWrite/BarEndHairpinKeepsTheAnchorVoice") {
     REQUIRE((edit && !edit->rejection));
     const auto voice_two = (*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(1)});
     REQUIRE((voice_two && voice_two->spanners.size() == 1u));
-    CHECK(voice_two->spanners[0].type == "HairPin");
-    CHECK(voice_two->spanners[0].start.voice == 1);
+    CHECK(line_type(voice_two->spanners[0]) == "HairPin");
+    CHECK(voice_two->spanners[0].start.at.voice == 1);
     CHECK((*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(0)})->spanners.empty());
 }
 
@@ -479,9 +474,8 @@ TEST("MusicWrite/Phase0AuditP1Guards") {
     {
         auto doc = blank_pair();
         REQUIRE(doc);
-        REQUIRE(
-            !refused((*doc)->edit(make_batch(single(0, 60), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})},
-                                             AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = "8va"}))));
+        REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})},
+                                                 add_mark(OttavaMark{"8va"}, onset(0), MeasureIndex{0})))));
         auto &master = read_test::master_of(**doc);
         auto *excerpt = master.excerpts().front()->excerpt_score();
         const auto excerpt_id = from_engine(excerpt->eid());
@@ -541,14 +535,11 @@ TEST("Symmetry/LinesUseLiveNotesAndMeasureEnds") {
     const auto d = onset(3);
     auto high = c;
     high.note_index = 1;
-    auto edit = (*doc)->edit(make_batch(
-        single(0, 60), single(1, 62), EnterNotes{c.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{67})}, single(3, 65),
-        AddMarking{.type = "glissando", .start = a, .end = b, .subtype = "wavy", .text = "slide"}, AddSpanner{"Glissando", high, d},
-        AddMarking{.type = "slur", .start = a, .end = b}, AddMarking{.type = "diminuendo_line", .start = b, .end = MeasureIndex{0}},
-        AddMarking{.type = "Ottava", .start = b, .end = d, .subtype = "8vb"},
-        AddMarking{.type = "trill", .start = b, .end = c, .subtype = "downprall"},
-        AddMarking{.type = "Pedal", .start = a, .end = MeasureIndex{0}},
-        AddMarking{.type = "text_line", .start = c, .end = d, .text = "rit."}));
+    auto edit = (*doc)->edit(make_batch(single(0, 60), single(1, 62), EnterNotes{c.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{67})},
+                                        single(3, 65), add_mark(GlissandoMark{"wavy", "slide"}, a, b), AddSpanner{"Glissando", high, d},
+                                        add_mark(SlurMark{}, a, b), add_mark(HairpinMark{"diminuendo_line"}, b, MeasureIndex{0}),
+                                        add_mark(OttavaMark{"8vb"}, b, d), add_mark(TrillMark{"downprall"}, b, c),
+                                        add_mark(PedalMark{}, a, MeasureIndex{0}), add_mark(TextLineMark{.begin_text = "rit."}, c, d)));
     REQUIRE(edit, "{}", edit.error().message);
     REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
     CHECK(refused((*doc)->edit(make_batch(AddSpanner{"Glissando", c, d}))));
@@ -561,13 +552,13 @@ TEST("Symmetry/LinesUseLiveNotesAndMeasureEnds") {
         const auto &lines = window->spanners;
         CHECK(lines.size() == 8u);
         for (auto name : {"Slur", "HairPin", "Ottava", "Pedal", "TextLine", "Trill", "Glissando"})
-            CHECK(any_of_in(lines, [&](const auto &line) { return line.type == name; }), "{}", name);
-        CHECK(any_of_in(lines, [](const auto &line) { return line.subtype == "wavy" && line.detail && line.detail->text == "slide"; }));
+            CHECK(any_of_in(lines, [&](const auto &line) { return line_type(line) == name; }), "{}", name);
+        CHECK(any_of_in(lines, [](const auto &line) { return line.body == MarkBody{GlissandoMark{"wavy", "slide"}}; }));
         CHECK(any_of_in(lines, [](const auto &line) {
-            return line.subtype == "diminuendo_line" && line.end.measure_index == 1 && line.end.offset.num == 0;
+            return line_subtype(line) == "diminuendo_line" && line.end->at.measure_index == 1 && line.end->at.offset.num == 0;
         }));
-        CHECK(any_of_in(lines, [](const auto &line) { return line.subtype == "8vb"; }));
-        CHECK(any_of_in(lines, [](const auto &line) { return line.subtype == "downprall"; }));
+        CHECK(any_of_in(lines, [](const auto &line) { return line_subtype(line) == "8vb"; }));
+        CHECK(any_of_in(lines, [](const auto &line) { return line_subtype(line) == "downprall"; }));
         for (auto name : {"glissando", "slur", "pedal"}) {
             auto target = a;
             target.type = loia::String(name);
@@ -589,7 +580,7 @@ TEST("Symmetry/ArpeggioSpanCountsTracksWithinTheAnchoredPart") {
     for (auto span : {-1, 0, 4, loia::max_value<int>()}) {
         const auto props = make_props(Prop{"arpeggioSpan", loia::i64(span)});
         expect_refusal(**doc, make_batch(Add{a, "Arpeggio", props}));
-        expect_refusal(**doc, make_batch(AddMarking{.type = "arpeggio", .anchor = a, .props = props}));
+        expect_refusal(**doc, make_batch(add_mark(ArpeggioMark{}, a, {}, props)));
     }
     auto added = (*doc)->edit(make_batch(Add{a, "Arpeggio", make_props(Prop{"arpeggioSpan", loia::i64(3)})}));
     REQUIRE(!refused(added));
@@ -610,8 +601,7 @@ TEST("Symmetry/ArpeggioSpanCountsTracksWithinTheAnchoredPart") {
 TEST("Symmetry/GlissandoTextFollowsStyleBeforeAndAfterCreation") {
     auto doc = blank_pair();
     REQUIRE(doc);
-    REQUIRE(!refused((*doc)->edit(
-        make_batch(single(0, 60), single(1, 62), single(2, 64), AddMarking{.type = "glissando", .start = onset(0), .end = onset(1)}))));
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), single(2, 64), add_mark(GlissandoMark{}, onset(0), onset(1))))));
     const auto check = [&](int quarter, bool visible) {
         const auto props = (*doc)->get(marking_at("glissando", quarter), loia::Vec<loia::String>::of("glissandoShowText"));
         REQUIRE(props);
@@ -619,8 +609,7 @@ TEST("Symmetry/GlissandoTextFollowsStyleBeforeAndAfterCreation") {
         CHECK(props->front().value == Value{visible});
     };
     check(0, true);
-    REQUIRE(!refused((*doc)->edit(
-        make_batch(SetStyle{{}, "glissandoShowText", false}, AddMarking{.type = "glissando", .start = onset(1), .end = onset(2)}))));
+    REQUIRE(!refused((*doc)->edit(make_batch(SetStyle{{}, "glissandoShowText", false}, add_mark(GlissandoMark{}, onset(1), onset(2))))));
     check(0, false);
     check(1, false);
 }
@@ -629,9 +618,9 @@ TEST("Symmetry/MeasureEndDoesNotSelectFollowingSpanners") {
     auto doc = blank_pair();
     REQUIRE(doc);
     const auto a = onset(0, 1);
-    auto result = (*doc)->edit(make_batch(single(0, 60, 1), single(1, 62, 1), AddMarking{.type = "hairpin", .start = a, .end = onset(1, 1)},
+    auto result = (*doc)->edit(make_batch(single(0, 60, 1), single(1, 62, 1), add_mark(HairpinMark{}, a, onset(1, 1)),
                                           AddVolta{MeasureIndex{1}, MeasureIndex{1}, loia::Vec<int>::of(1)},
-                                          AddMarking{.type = "barline", .anchor = MeasureIndex{0}, .subtype = "double"}));
+                                          add_mark(BarlineMark{"double"}, MeasureIndex{0})));
     REQUIRE(!refused(result));
     for (const auto *type : {"hairpin", "volta"}) {
         expect_refusal(**doc, make_batch(Remove{marking_at(type, 4)}), ErrorCode::EDIT_REJECTED, "offset");

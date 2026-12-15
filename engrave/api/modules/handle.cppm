@@ -83,6 +83,8 @@ struct SpelledPitch {
     StepName step = StepName::C;
     loia::i32 alter = 0;
     loia::i32 octave = 4;
+
+    bool operator==(const SpelledPitch &) const = default;
 };
 
 // NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public PitchDomain spelling.

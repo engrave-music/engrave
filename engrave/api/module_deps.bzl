@@ -233,7 +233,6 @@ SRC_IMPORTS = {
             "loia",
         ],
         "api/music_write.cpp": [
-            "engrave",
             "engrave.api.internal",
             "engrave.score.dom",
             "engrave.score.editing",
@@ -348,6 +347,20 @@ SRC_IMPORTS = {
             "engrave.base",
             "engrave.score.dom",
             "engrave.score.playback",
+            "loia",
+        ],
+        "music/phrase_codec.cpp": [
+            "engrave",
+            "loia",
+        ],
+        "music/tokens.cpp": [
+            "engrave",
+            "engrave.score.dom",
+            "engrave.score.types",
+            "loia",
+        ],
+        "music/window_print.cpp": [
+            "engrave",
             "loia",
         ],
         "render/score_render.cpp": [

@@ -94,7 +94,8 @@ TEST("MusicWrite/PianoPhraseCrossesPickupAndMeterChangeWithSelectiveTies") {
                     PhraseEvent{{1, 2},
                                 loia::Vec<PhraseNote>::of(PhraseNote{g4}),
                                 {},
-                                loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, loia::Vec<EntryPitch>::of(e4)})}),
+                                loia::Vec<PhraseGrace>::of(
+                                    PhraseGrace{GraceKind::Grace8After, {1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})}),
             lane_of(bars[1].id, {1, 8}, 0, 1, PitchDomain::Concert, note_ev({1, 4}, g4)),
             lane_of(bars[1].id, {1, 4}, 1, 0, PitchDomain::Concert, note_ev({1, 4}, c4))),
     };
@@ -187,15 +188,17 @@ TEST("MusicWrite/TupletMembersAndOrderedGracesSurviveNativeSave") {
     const auto bar = (*document)->outline()->measures[1].id;
     const TupletGroup triplet{
         .members = loia::Vec<TupletMember>::of(
-            PhraseEvent{{1, 8},
-                        loia::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{g4}),
-                        loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<EntryPitch>::of(e4)},
-                                                   PhraseGrace{GraceKind::Acciaccatura, {1, 16}, loia::Vec<EntryPitch>::of(g4)}),
-                        loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, loia::Vec<EntryPitch>::of(c4)},
-                                                   PhraseGrace{GraceKind::Grace16After, {1, 16}, loia::Vec<EntryPitch>::of(e4)})},
-            PhraseEvent{{1, 8},
-                        loia::Vec<PhraseNote>::of(PhraseNote{c4}),
-                        loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<EntryPitch>::of(c4)})},
+            PhraseEvent{
+                {1, 8},
+                loia::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{g4}),
+                loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{e4})},
+                                           PhraseGrace{GraceKind::Acciaccatura, {1, 16}, loia::Vec<PhraseNote>::of(PhraseNote{g4})}),
+                loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c4})},
+                                           PhraseGrace{GraceKind::Grace16After, {1, 16}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})},
+            PhraseEvent{
+                {1, 8},
+                loia::Vec<PhraseNote>::of(PhraseNote{c4}),
+                loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
             PhraseEvent{{1, 8}}),
     };
     const auto edit = (*document)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {1, 8}, triplet))});
@@ -496,7 +499,7 @@ TEST("Symmetry/PhraseRunsTiesAndMarkingsAreAtomic") {
     both.notes.front().tie_to_next = true;
     Phrase phrase{.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[1].id, {}, both, incoming, OffsetSeek{{3, 4}}, note_ev({1, 4}, g4)),
                                                      lane_of(bars[1].id, {1, 2}, note_ev({1, 4}, e4))),
-                  .markings = loia::Vec<AddMarking>::of(AddMarking{"ff", onset(0, 1)})};
+                  .markings = loia::Vec<Mark>::of(mark_at(DynamicMark{"ff"}, bars[1].id))};
     auto edit = (*doc)->write_phrase(phrase);
     REQUIRE(edit, "{}", edit.error().message);
     REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
@@ -522,7 +525,7 @@ TEST("Symmetry/PhraseRunsTiesAndMarkingsAreAtomic") {
     CHECK(!(*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, note_ev({1, 4}, c4), OffsetSeek{{1, 8}}))}));
     auto rollback =
         (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, note_ev({1, 4}, g4))),
-                              .markings = loia::Vec<AddMarking>::of(AddMarking{"arpeggio", onset(0)}, AddMarking{"arpeggio", onset(0)})});
+                              .markings = loia::Vec<Mark>::of(mark_at(ArpeggioMark{}, bars[0].id), mark_at(ArpeggioMark{}, bars[0].id))});
     REQUIRE((rollback && rollback->rejection));
     CHECK(rollback->rejection->error.message.starts_with("markings[1]: "));
     CHECK((*doc)->revision() == revision);
@@ -582,7 +585,7 @@ TEST("Symmetry/PhraseTiesToExistingNextMeasureAndLabelsPreflightErrors") {
     Phrase phrase{.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {3, 4}, note_ev({1, 4}, e4, true)))};
     CHECK(!(*doc)->write_phrase(phrase));
     phrase.lanes.front() = lane_of(bar, {3, 4}, note_ev({1, 4}, c4, true));
-    phrase.markings.push_back(AddMarking{.type = "mf", .anchor = onset(3), .value = "p"});
+    phrase.markings.push_back(mark_at(ArpeggioMark{"sideways"}, bar, {3, 4}));
     const auto bad = (*doc)->write_phrase(phrase);
     REQUIRE(!bad);
     CHECK(bad.error().message.starts_with("markings[0]: "), "{}", bad.error().message);

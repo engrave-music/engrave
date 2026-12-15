@@ -198,12 +198,12 @@ TEST("TextOps/StructuredTempoRoundTripAndWarning") {
     CHECK(warn_res->diagnostics.front().severity == Severity::WARNING);
     CHECK_NEAR(master_of(**doc).tempo_timeline(false).tempo(0).val, 96.0 * 1.5 / 60.0, 1e-9);
 
-    // AddMarking{.type = "tempo"} keeps working with plain-default and rich opt-in.
-    const auto mark_plain = (*doc)->edit(make_batch(AddMarking{.type = "tempo", .anchor = onset(0, 1), .text = "♩ = 84"}));
+    // A tempo text style follows its text, plain by default and rich on request.
+    const auto mark_plain = (*doc)->edit(make_batch(AddText{onset(0, 1).at, "tempo", "♩ = 84"}));
     REQUIRE(!refused(mark_plain));
     CHECK(mark_plain->diagnostics.empty());
     CHECK_NEAR(master_of(**doc).tempo_timeline(false).tempo(engrave::score::Fraction(1, 1).ticks()).val, 1.4, 1e-9);
-    const auto mark_bad_rich = (*doc)->edit(make_batch(AddMarking{.type = "tempo", .anchor = onset(0, 1), .text = "A & B", .rich = true}));
+    const auto mark_bad_rich = (*doc)->edit(make_batch(AddText{.at = onset(0, 1).at, .style = "tempo", .text = "A & B", .rich = true}));
     REQUIRE((!mark_bad_rich || mark_bad_rich->rejection));
 }
 
@@ -250,8 +250,8 @@ TEST("TextOps/PercussionHeadInheritanceAndOverride") {
     REQUIRE(events.size() >= 2u);
     const auto &n0 = loia::get<ChordMusic>(events[0].body).notes.front();
     const auto &n1 = loia::get<ChordMusic>(events[1].body).notes.front();
-    CHECK(!n0.head.has_value());
-    CHECK(n1.head == loia::String("diamond"));
+    CHECK(!n0.attrs.head.has_value());
+    CHECK(n1.attrs.head == loia::String("diamond"));
 
     // Changing the drumkit head updates the inherited note automatically while leaving the authored override intact.
     Drumset *kit = score.parts().front()->instrument(engrave::score::Fraction(0, 1))->drumset();
@@ -279,8 +279,7 @@ TEST("TextOps/GlissandoHarpAndExcerptStyle") {
     using namespace engrave::score;
     auto doc = doc_with_part("harp");
     REQUIRE(doc);
-    REQUIRE(!refused(
-        (*doc)->edit(make_batch(single(0, 60), single(1, 67), AddMarking{.type = "glissando", .start = onset(0), .end = onset(1)}))));
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 67), add_mark(GlissandoMark{}, onset(0), onset(1))))));
     auto &score = master_of(**doc);
     Chord *c0 = to_chord(score.find_cr(engrave::score::Fraction(0, 1), 0));
     REQUIRE((c0 && !c0->notes().empty() && !c0->notes().front()->spanner_for().empty()));
@@ -290,7 +289,7 @@ TEST("TextOps/GlissandoHarpAndExcerptStyle") {
 
     // Set an unstyled non-diatonic style (WHITE_KEYS): on harp, effective style clamps to DIATONIC,
     // without overwriting the authored value.
-    const auto gliss_id = (*doc)->read_music({})->spanners.front().id;
+    const auto gliss_id = *(*doc)->read_music({})->spanners.front().id;
     REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{gliss_id, "glissandoStyle", Enum{"whitekeys"}}))));
     CHECK(!gliss->is_styled(Pid::GLISS_STYLE));
     CHECK(gliss->authored_glissando_style() == GlissandoStyle::WHITE_KEYS);
@@ -412,8 +411,8 @@ TEST("TextOps/DeadAndGhostProvenance") {
     const auto window = (*doc)->read_music({});
     REQUIRE(window);
     const auto &note_music = loia::get<ChordMusic>(window->measures.front().voices.front().events.front().body).notes.front();
-    CHECK(note_music.ghost);
-    CHECK(!note_music.dead);
+    CHECK(note_music.attrs.ghost);
+    CHECK(!note_music.attrs.dead);
 }
 
 } // namespace

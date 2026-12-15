@@ -275,15 +275,18 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
 }
 
 Result<Step> prepare(EditContext &context, const Add &op) {
-    return prepare_add(context, op, engrave::score::ArticulationTextType::NO_TEXT);
+    auto anchor = context.target(op.anchor, "anchor", Selector::POSITION);
+    if (!anchor) return loia::Unexpected(anchor.error());
+    return prepare_add(context, loia::move(*anchor), op.type, op.props, engrave::score::ArticulationTextType::NO_TEXT);
 }
 
-Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::ArticulationTextType text_type) {
-    const ElementType type = engrave::score::TConv::from_xml(op.type, ElementType::INVALID);
-    if (type == ElementType::INVALID) return invalid(loia::format("no element type '{}'", op.type));
+Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, const Props &op_props,
+                         engrave::score::ArticulationTextType text_type) {
+    const ElementType type = engrave::score::TConv::from_xml(type_name, ElementType::INVALID);
+    if (type == ElementType::INVALID) return invalid(loia::format("no element type '{}'", type_name));
     const loia::String name(engrave::score::TConv::to_xml(type));
     if (!addable(name)) return invalid(loia::format("Add creates {}; not a {}", add_pairs_text(), name));
-    auto props = settings(op.props, name);
+    auto props = settings(op_props, name);
     if (!props) return loia::Unexpected(props.error());
     if (type == ElementType::HARMONY) {
         const Setting *last_text = nullptr;
@@ -297,13 +300,11 @@ Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::Ar
         if (auto valid = engrave::score::EditHarmony::validate_initial_text(last_text->value.value<loia::String>()); !valid)
             return loia::Unexpected(loia::move(valid.error()));
     }
-    auto anchor = context.target(op.anchor, "anchor", Selector::POSITION);
-    if (!anchor) return loia::Unexpected(anchor.error());
     // Deferred anchors are checked when the step runs against the live score.
-    if (anchor->object && !(anchor->object->is_chord_rest() && add_pair("Segment", name))) {
-        if (auto pair = check_pair(*anchor->object, name); !pair) return loia::Unexpected(pair.error());
+    if (anchor.object && !(anchor.object->is_chord_rest() && add_pair("Segment", name))) {
+        if (auto pair = check_pair(*anchor.object, name); !pair) return loia::Unexpected(pair.error());
     }
-    return [anchor = *anchor, type, name, text_type, props = loia::move(*props)](EditContext &context) -> Result<void> {
+    return [anchor = loia::move(anchor), type, name, text_type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         if (type == ElementType::HARMONY) {
             engrave::score::Measure *measure = nullptr;
             engrave::score::Fraction rtick;
@@ -313,13 +314,13 @@ Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::Ar
             if (anchor.is_position()) {
                 const auto at = context.position(anchor);
                 if (!at) return loia::Unexpected(at.error());
-                const auto *relative = loia::get_if<RelativePosition>(&anchor.ref);
-                const auto found = context.segment(*at, anchor, relative != nullptr);
+                const auto offset = anchor.offset();
+                const auto found = context.segment(*at, anchor, offset.has_value());
                 if (!found) return loia::Unexpected(found.error());
                 measure = at->measure;
                 existing_segment = *found;
-                create_missing = relative != nullptr;
-                rtick = existing_segment ? existing_segment->rtick() : *to_reduced_engine_fraction(relative->offset);
+                create_missing = offset.has_value();
+                rtick = existing_segment ? existing_segment->rtick() : *to_reduced_engine_fraction(*offset);
                 track = engrave::score::staff2track(at->address.staff, at->address.voice);
             } else {
                 const auto found = context.object(anchor);

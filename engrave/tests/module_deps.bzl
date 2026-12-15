@@ -679,6 +679,16 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "phrase_codec_test.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.score.dom",
+            "engrave.score.types",
+            "engrave.test_core",
+            "engrave.test_music_api",
+            "loia",
+            "loia.test",
+        ],
         "process_state_test.cpp": [
             "engrave.score.dom",
             "engrave.test_core",

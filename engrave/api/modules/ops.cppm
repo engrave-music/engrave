@@ -1,6 +1,7 @@
 export module engrave:ops;
 
 import :handle;
+import :music;
 import :value;
 import loia.containers.seq;
 import loia.core;
@@ -56,16 +57,14 @@ struct EnterNotes {
     loia::Vec<Pitch> pitches;
     PitchDomain pitch_mode = PitchDomain::Concert;
     bool replace_graces = false; // Phrase entry supplies the entire grace sequence.
+    loia::Vec<NoteAttrs> attrs;  // Empty, or one per pitch; continuation pieces carry them too.
 };
-
-// Native grace spellings with fixed values carry the written denominator in their name.
-// NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public GraceKind spelling.
-enum struct GraceKind { Appoggiatura, Acciaccatura, Grace4, Grace8After, Grace16, Grace16After, Grace32, Grace32After };
 
 struct GraceEntry {
     GraceKind kind = GraceKind::Appoggiatura;
     Fraction written_duration;
     loia::Vec<Pitch> pitches;
+    loia::Vec<NoteAttrs> attrs; // Empty, or one per pitch.
 };
 
 // Adds a grace chord to a principal chord. Before- and after-graces play in
@@ -78,10 +77,6 @@ struct AddGraceChord {
     PitchDomain pitch_mode = PitchDomain::Concert;
 };
 
-struct DrumKey {
-    loia::i32 key = 0; // MIDI key in the staff's drumset
-};
-
 // An empty key list enters rests. Notes stay in the requested voice and in one
 // measure and tuplet. The first key determines the single stem direction of the chord.
 struct EnterDrums {
@@ -89,6 +84,7 @@ struct EnterDrums {
     Fraction duration;
     loia::Vec<DrumKey> keys;
     bool replace_graces = false;
+    loia::Vec<NoteAttrs> attrs; // Empty, or one per key.
 };
 
 // Sets the pitch and the spelling of a note through the engine's own pitch change,
@@ -342,28 +338,37 @@ struct Add {
     loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
-// Point markings use anchor. Lines and paired tremolos use start and end.
-// A MeasureIndex end extends a segment line through the entire final measure.
-struct AddMarking {
-    loia::String type;
-    loia::Optional<Ref> anchor;
+// Adds a mark. A point mark sits at mark.start; a line and a two-chord tremolo run
+// from mark.start to mark.end. mark.id is not consulted: the created element is the
+// operation's first item. Text fields are plain Unicode unless rich is set.
+struct AddMark {
+    Mark mark;
+    // Batch operands a MarkAnchor cannot name, such as an OpRef or a live selector.
+    // Each replaces the anchor of the same name; a MeasureIndex end extends a segment
+    // line through that measure, and a barline takes its measure or position from start.
     loia::Optional<Ref> start;
     loia::Optional<Ref> end;
-    loia::Optional<loia::String> value;
-    loia::Optional<loia::String> symbol;
-    loia::Optional<bool> ornament;
-    loia::Optional<loia::String> kind;
-    loia::Optional<loia::String> subtype;
-    loia::Optional<loia::String> text;
-    loia::Optional<loia::String> clef;
-    loia::Optional<loia::i32> verse;
-    loia::Optional<loia::String> syllabic;
-    loia::Optional<Fraction> melisma;
+    // Catalogue properties set on the created element, as SetProperty sets them.
     loia::Vec<loia::Pair<loia::String, Value>> props;
-    loia::Optional<loia::String> scope;
-    bool rich = false;
+    bool rich = false; // Text fields hold engine XML markup.
 };
 
-using TextOps = loia::Tuple<AddText, Add, AddMarking, SetTempo>;
+using TextOps = loia::Tuple<AddText, Add, AddMark, SetTempo>;
+
+// ---------------------------------------------------------------------------
+// Phrase operations
+// ---------------------------------------------------------------------------
+
+// Enters the phrase's lanes, their ties and its markings as one operation of the
+// batch. phrase.score must agree with the batch scope when the batch has one. What
+// the phrase creates is listed in entry order; a rejection names the lane, the item
+// and the tuplet member, or the marking. A phrase that opens its batch is checked
+// before anything runs; one that follows other operations is laid out against the
+// score they leave, when its turn comes.
+struct WritePhrase {
+    Phrase phrase;
+};
+
+using PhraseOps = loia::Tuple<WritePhrase>;
 
 } // namespace engrave

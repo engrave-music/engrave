@@ -1,12 +1,11 @@
-module engrave;
+module engrave.api.internal;
 
 import loia;
 import engrave.score.dom;
 import engrave.score.editing;
 import engrave.score.types;
-import engrave.api.internal;
 
-namespace engrave {
+namespace engrave::api {
 namespace {
 
 using Tick = engrave::score::Fraction;
@@ -57,10 +56,19 @@ loia::Optional<Tick> written_duration(Fraction value) {
     return duration;
 }
 
-Result<Pitch> entry_pitch(const EntryPitch &entry, const Staff &staff, Tick tick, PitchDomain domain) {
+Result<Pitch> lane_pitch(const EntryPitch &entry, const Staff &staff, Tick tick, PitchDomain domain) {
     const auto *spelled = loia::get_if<SpelledPitch>(&entry);
     if (!spelled) return invalid("a pitched staff requires a spelled pitch");
-    return api::entry_pitch(Pitch{.spelled = *spelled}, staff, tick, domain);
+    return entry_pitch(Pitch{.spelled = *spelled}, staff, tick, domain);
+}
+
+// One entry per note when any note carries an attribute; none otherwise.
+loia::Vec<NoteAttrs> note_attrs(const loia::Vec<PhraseNote> &notes) {
+    loia::Vec<NoteAttrs> attrs;
+    if (loia::all_of(notes.begin(), notes.end(), [](const PhraseNote &note) { return note.attrs == NoteAttrs{}; })) return attrs;
+    attrs.reserve(notes.size());
+    for (const auto &note : notes) attrs.push_back(note.attrs);
+    return attrs;
 }
 
 Result<DrumKey> entry_drum(const EntryPitch &entry, const engrave::score::Drumset &kit) {
@@ -101,14 +109,14 @@ struct Rhythm {
 };
 
 struct PhraseBatch {
-    Batch batch;
+    loia::Vec<Op> ops;
     loia::Vec<PhraseLocation> locations;
     // AddTie needs both notes on the same physical track.
     loia::Vec<Rhythm> rhythms;
 
     loia::usize append(Op op, const PhraseLocation &location) {
-        const auto index = batch.ops.size();
-        batch.ops.push_back(loia::move(op));
+        const auto index = ops.size();
+        ops.push_back(loia::move(op));
         locations.push_back(location);
         return index;
     }
@@ -169,7 +177,7 @@ struct PhraseBatch {
     }
 
     void label(Error &error) const {
-        if (!error.op_index || *error.op_index >= batch.ops.size()) return;
+        if (!error.op_index || *error.op_index >= ops.size()) return;
         const auto index = *error.op_index;
         // Phrase markings are appended as a contiguous suffix after lane edits and ties.
         const auto prefix = index < locations.size() ? locations[index].prefix() : loia::format("markings[{}]: ", index - locations.size());
@@ -261,11 +269,14 @@ struct LaneBuilder {
                 return invalid("the grace kind does not match its side of the principal chord");
             loia::Vec<Pitch> pitches;
             for (const auto &note : grace.notes) {
-                auto pitch = entry_pitch(note, staff, pitch_tick, domain);
+                auto pitch = lane_pitch(note.pitch, staff, pitch_tick, domain);
                 if (!pitch) return loia::Unexpected(loia::move(pitch.error()));
-                pitches.push_back(Pitch{.spelled = loia::get<SpelledPitch>(note)});
+                pitches.push_back(Pitch{.spelled = loia::get<SpelledPitch>(note.pitch)});
             }
-            batch.append(AddGraceChord{principal, {grace.kind, grace.written_duration, loia::move(pitches)}, event_end, domain}, location);
+            batch.append(
+                AddGraceChord{
+                    principal, {grace.kind, grace.written_duration, loia::move(pitches), note_attrs(grace.notes)}, event_end, domain},
+                location);
         }
         return {};
     }
@@ -285,7 +296,7 @@ struct LaneBuilder {
                 key = drum->key;
                 keys.push_back(*drum);
             } else {
-                auto pitch = entry_pitch(note.pitch, staff, cursor.tick, domain);
+                auto pitch = lane_pitch(note.pitch, staff, cursor.tick, domain);
                 if (!pitch) return loia::Unexpected(loia::move(pitch.error()));
                 key = pitch->pitch;
                 pitches.push_back(Pitch{.spelled = loia::get<SpelledPitch>(note.pitch)});
@@ -295,12 +306,19 @@ struct LaneBuilder {
         }
         const auto at = address();
         const auto length = public_fraction(duration);
+        auto attrs = note_attrs(event.notes);
         result.entry_op =
             drums ?
-                batch.append(EnterDrums{.at = at, .duration = length, .keys = loia::move(keys), .replace_graces = true}, location) :
                 batch.append(
-                    EnterNotes{.at = at, .duration = length, .pitches = loia::move(pitches), .pitch_mode = domain, .replace_graces = true},
-                    location);
+                    EnterDrums{.at = at, .duration = length, .keys = loia::move(keys), .replace_graces = true, .attrs = loia::move(attrs)},
+                    location) :
+                batch.append(EnterNotes{.at = at,
+                                        .duration = length,
+                                        .pitches = loia::move(pitches),
+                                        .pitch_mode = domain,
+                                        .replace_graces = true,
+                                        .attrs = loia::move(attrs)},
+                             location);
         for (loia::usize i = 0; i < event.notes.size(); ++i) {
             if (event.notes[i].tie_from_prev) result.incoming.push_back({result.entry_op, i + 1});
             if (continue_ties || event.notes[i].tie_to_next) result.ties.push_back({result.entry_op, i + 1});
@@ -487,8 +505,10 @@ Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &sco
     auto prefix_error = [](Error error, const PhraseLocation &at) {
         return loia::Unexpected(Error{error.code, at.prefix() + error.message});
     };
-    if (loia::all_of(lane.items.begin(), lane.items.end(),
-                     [](const auto &item) { return loia::holds_alternative<BarCheck>(item) || loia::holds_alternative<OffsetSeek>(item); }))
+    if (loia::none_of(lane.items.begin(), lane.items.end(), [](const auto &item) {
+            return loia::holds_alternative<PhraseEvent>(item) || loia::holds_alternative<TupletGroup>(item) ||
+                   loia::holds_alternative<MeasureRepeat>(item);
+        }))
         return invalid(location.prefix() + "a lane needs at least one musical event or tuplet");
     if (lane.domain != PitchDomain::Concert && lane.domain != PitchDomain::Written)
         return invalid(location.prefix() + "unknown pitch domain");
@@ -539,6 +559,8 @@ Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &sco
                         run_start = cursor.tick = *target;
                     }
                     return {};
+                } else if constexpr (loia::SameAs<loia::decay_t<decltype(entry)>, MeasureRepeat>) {
+                    return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, "a measure repeat cannot be written; enter the repeated notes"});
                 } else {
                     if (!builder.cursor.measure || builder.cursor.tick == builder.cursor.measure->tick()) return {};
                     return invalid("bar check is not at a measure boundary");
@@ -551,17 +573,18 @@ Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &sco
     return {};
 }
 
-} // namespace
+// The phrase as sub-operations of one WritePhrase: lane entries, then ties, then markings.
+struct PhrasePlan {
+    PhraseBatch batch;
+    EditContext::Nested nested;
+};
 
-Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOptions &options) {
-    DocAccess::impl(*this).engine->check_thread();
-    if (auto admitted = api::BatchGuard(*this).admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
-    auto &master = *DocAccess::impl(*this).master;
+Result<PhrasePlan> plan_phrase(EditContext &context, const Phrase &phrase) {
+    auto &master = context.master();
     auto score = select_score(master, phrase.score);
     if (!score) return loia::Unexpected(loia::move(score.error()));
     if (phrase.lanes.empty()) return invalid("a phrase needs at least one lane");
     PhraseBatch batch;
-    batch.batch.scope = phrase.score;
     loia::Vec<LaneInterval> intervals;
     Result<void> lowered;
     for (loia::usize index = 0; index < phrase.lanes.size(); ++index) {
@@ -571,13 +594,37 @@ Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOption
     if (auto overlap = check_overlaps(intervals); !overlap) return loia::Unexpected(loia::move(overlap.error()));
     if (!lowered) return loia::Unexpected(loia::move(lowered.error()));
     if (auto ties = batch.add_ties(**score); !ties) return loia::Unexpected(loia::move(ties.error()));
-    for (const auto &mark : phrase.markings) batch.batch.ops.push_back(mark);
-    auto result = edit(batch.batch, options);
-    if (!result)
-        batch.label(result.error());
-    else if (result->rejection)
-        batch.label(result->rejection->error);
-    return result;
+    for (const auto &mark : phrase.markings) batch.ops.push_back(AddMark{mark});
+    auto nested = context.prepare_nested(phrase.score, batch.ops);
+    if (!nested) {
+        batch.label(nested.error());
+        return loia::Unexpected(loia::move(nested.error()));
+    }
+    return PhrasePlan{loia::move(batch), loia::move(*nested)};
 }
 
-} // namespace engrave
+} // namespace
+
+Result<Step> prepare(EditContext &context, const WritePhrase &op) {
+    // A phrase that opens its batch is planned against the score as it stands, so an
+    // invalid one is refused before anything runs. Later in a batch the score it
+    // meets is the one the earlier operations leave.
+    loia::Optional<PhrasePlan> ready;
+    if (context.op() == 0) {
+        auto planned = plan_phrase(context, op.phrase);
+        if (!planned) return loia::Unexpected(loia::move(planned.error()));
+        ready = loia::move(*planned);
+    }
+    return [phrase = ready ? Phrase{} : op.phrase, ready = loia::move(ready)](EditContext &context) mutable -> Result<void> {
+        if (!ready) {
+            auto planned = plan_phrase(context, phrase);
+            if (!planned) return loia::Unexpected(loia::move(planned.error()));
+            ready = loia::move(*planned);
+        }
+        auto ran = context.run_nested(ready->nested);
+        if (!ran) ready->batch.label(ran.error());
+        return ran;
+    };
+}
+
+} // namespace engrave::api

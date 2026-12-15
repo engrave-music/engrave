@@ -237,4 +237,10 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     return EditResult{.rejection = BatchRejection{*error.op_index, loia::move(error)}, .revision = st.revision};
 }
 
+Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOptions &options) {
+    Batch batch;
+    batch.ops.emplace_back(WritePhrase{phrase});
+    return edit(batch, options);
+}
+
 } // namespace engrave

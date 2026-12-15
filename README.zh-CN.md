@@ -122,15 +122,16 @@ python tools/install_assets.py <destination_dir> --verify
 
 公共 C++23 模块接口位于 `engrave/api/modules/`（由 `//:engrave` 与 `//:engrave_fs` 导出）：
 
-- `engrave.cppm`（`export module engrave;`）：汇总模块接口，重导出所有公开分区（`:engine`、`:document`、`:output`、`:audio`、`:edit`、`:ops`、`:query`、`:music`、`:handle`、`:fn`、`:value`、`:describe`、`:export_warning`、`:error`、`:version`）。
+- `engrave.cppm`（`export module engrave;`）：汇总模块接口，重导出所有公开分区（`:engine`、`:document`、`:output`、`:audio`、`:edit`、`:ops`、`:query`、`:music`、`:music_text`、`:handle`、`:fn`、`:value`、`:describe`、`:export_warning`、`:error`、`:version`）。
 - `engine.cppm`（`engrave:engine`）：`Engine` 运行时生命周期、字体注册、SoundFont 配置，以及文档创建/打开。
 - `document.cppm`（`engrave:document`）：`Document` 操作：排版、编辑（`edit`、`write_phrase`）、原子回滚与命名内存快照（`EditMode::Atomic`、`checkpoint`、`restore_checkpoint`、`drop_checkpoint`）、渲染、音频合成（`render_audio`、`prepare_audio`）、导出、位置数据、音乐读回（`read_music`）与查询（`outline`、`query`、`get`）。
 - `output.cppm`（`engrave:output`）：导出与渲染选项（`ExportOptions`、`RenderOptions`、格式定义）及捕获期间的导出进度探针（`ExportProgress`、`export_progress()`）。
 - `audio.cppm`（`engrave:audio`）：音频渲染选项、混音器参数、音轨选择、格式设置与两阶段渲染句柄（`AudioOptions`、`AudioFormat`、`AudioRenderResult`、`ByteSink`、`PreparedAudio`）。
 - `edit.cppm`（`engrave:edit`）：批量乐谱编辑操作变体与结果类型（`Op`、`Batch`、`OpResult`、`BatchRejection`、`EditResult`），用于原子或前缀批量执行。
-- `ops.cppm`（`engrave:ops`）：强类型批量编辑操作分组（小节、音符、声部、属性、跨度记号、文本）。
+- `ops.cppm`（`engrave:ops`）：强类型批量编辑操作分组（小节、音符、声部、属性、跨度记号、文本、乐句）。
 - `query.cppm`（`engrave:query`）：乐谱结构查询、元素句柄与属性查询。
-- `music.cppm`（`engrave:music`）：结构化音乐窗口（音符、记号、跨度记号）与乐句录入类型（`MusicRange`、`MusicWindow`、`MeasureMusic`、`Phrase`、`PhraseLane`）。
+- `music.cppm`（`engrave:music`）：结构化音乐窗口（音符、强类型记号与线条）与乐句录入类型（`MusicRange`、`MusicWindow`、`MeasureMusic`、`Mark`、`Phrase`、`PhraseLane`）。
+- `music_text.cppm`（`engrave:music_text`）：同一音乐的文本形式：乐句编解码（`parse_phrase`、`print_phrase`、`to_phrase`）、窗口打印（`print_window`）、音高/分数/倚音记号，以及记号词表（`mark_vocabulary`）。
 - `handle.cppm`（`engrave:handle`）：文档作用域 `ElementId`、乐谱/排版地址（`ScoreSel`、`SegmentAddress`、`PageAddress`、`SystemAddress`、`SpannerSegmentAddress`）与编辑引用（`OpRef`、`MeasureIndex`、`StaffIndex`、`RelativePosition`、`Ref`、`EditAddress`、`EntryAddress`）。
 - `fn.cppm`（`engrave:fn`）：非持有可调用对象引用（`FnRef<Sig>`），用于同步回调参数（例如 `ByteSink`、取消回调）。
 - `fs.cppm`（`export module engrave.fs;`）：纯 UTF-8、无异常的文件系统、路径与流式文件门面（`engrave::fs::*`、`File`、`engrave::fs::Error` / `loia::IoError` 及 Windows `WideString` 辅助函数），直接透出 `@loia`。

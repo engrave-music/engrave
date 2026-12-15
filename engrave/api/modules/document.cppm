@@ -139,8 +139,8 @@ struct Document {
     // that exceeds the capture budget returns ResourceLimit.
     Result<MusicWindow> read_music(const MusicRange &range) const;
 
-    // Enter lanes as one edit batch. Rejections identify the lane and item,
-    // and the tuplet member when applicable.
+    // A batch of one WritePhrase. Rejections identify the lane and item, and the
+    // tuplet member when applicable.
     Result<EditResult> write_phrase(const Phrase &phrase, const EditOptions &options = {});
 
     // The elements that match, in a stable order. Only layout_boxes prepares

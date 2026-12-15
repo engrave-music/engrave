@@ -119,8 +119,8 @@ TEST("ExportMidi/StaffDynamicsGivePianoHandsIndependentVelocities") {
       </Score></museScore>)");
     REQUIRE(doc);
     const auto dynamic = [](int staff, const char *value) {
-        return engrave::AddMarking{
-            .type = "dynamic", .anchor = engrave::ElementAt{.at = {{0}, staff}, .staff_explicit = true}, .value = value, .scope = "staff"};
+        return engrave::AddMark{.mark = {.scope = engrave::MarkScope::STAFF, .body = engrave::DynamicMark{value}},
+                                .start = engrave::ElementAt{.at = {{0}, staff}, .staff_explicit = true}};
     };
     const auto edit = (*doc)->edit({loia::Vec<engrave::Op>::of(dynamic(0, "f"), dynamic(1, "p"))});
     REQUIRE((edit && !edit->rejection));
@@ -142,10 +142,9 @@ TEST("ExportMidi/OttavaMatchesConcertReadbackAndPreservesWrittenSpelling") {
           <Chord><durationType>whole</durationType><Note><pitch>78</pitch><tpc>20</tpc></Note></Chord></voice></Measure>)"));
         REQUIRE(doc);
         const auto edited =
-            (*doc)->edit({loia::Vec<engrave::Op>::of(engrave::AddMarking{.type = "ottava",
-                                                                         .start = engrave::ElementAt{.staff_explicit = true},
-                                                                         .end = engrave::MeasureIndex{0},
-                                                                         .subtype = shift > 0 ? "8va" : "8vb"})});
+            (*doc)->edit({loia::Vec<engrave::Op>::of(engrave::AddMark{.mark = {.body = engrave::OttavaMark{shift > 0 ? "8va" : "8vb"}},
+                                                                      .start = engrave::ElementAt{.staff_explicit = true},
+                                                                      .end = engrave::MeasureIndex{0}})});
         REQUIRE((edited && !edited->rejection));
         const auto window = (*doc)->read_music({});
         REQUIRE(window);

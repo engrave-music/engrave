@@ -14,6 +14,7 @@ using engrave::score::EngravingItem;
 using engrave::score::Note;
 using engrave::score::NoteType;
 using engrave::score::NoteVal;
+using engrave::score::Pid;
 using engrave::score::Score;
 using engrave::score::Segment;
 using engrave::score::Staff;
@@ -101,14 +102,44 @@ Result<void> validate_pitches(const loia::Vec<Pitch> &pitches, PitchDomain mode)
     return {};
 }
 
-Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitches, PitchDomain mode, bool percussion,
-                           bool replace_graces) {
+// What the attributes of one entered note change, checked before the entry runs.
+struct NoteSettings {
+    bool ghost = false;
+    bool dead = false;
+    loia::Optional<engrave::score::NoteHeadGroup> head;
+
+    void apply(Note &note) const {
+        if (ghost) note.change_property(Pid::GHOST, true);
+        if (dead) note.change_property(Pid::DEAD, true);
+        if (head) note.change_property(Pid::HEAD_GROUP, *head);
+    }
+};
+
+Result<loia::Vec<NoteSettings>> note_settings(const loia::Vec<NoteAttrs> &attrs, loia::usize notes) {
+    if (!attrs.empty() && attrs.size() != notes) return invalid("attrs must be empty or hold one entry per pitch");
+    loia::Vec<NoteSettings> settings;
+    settings.reserve(attrs.size());
+    for (const auto &entry : attrs) {
+        NoteSettings setting{entry.ghost, entry.dead};
+        if (entry.head) {
+            if (!is_notehead_token(*entry.head)) return invalid(loia::format("'{}' is not a notehead", *entry.head));
+            setting.head = engrave::score::TConv::from_xml(*entry.head, engrave::score::NoteHeadGroup::HEAD_NORMAL);
+        }
+        settings.push_back(setting);
+    }
+    return settings;
+}
+
+Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitches, PitchDomain mode, bool percussion, bool replace_graces,
+                           const loia::Vec<NoteAttrs> &attrs) {
     const auto duration = to_reduced_engine_fraction(length);
     if (!duration || length.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
     if (auto valid = validate_pitches(pitches, mode); !valid) return loia::Unexpected(valid.error());
+    auto note_attrs = note_settings(attrs, pitches.size());
+    if (!note_attrs) return loia::Unexpected(note_attrs.error());
 
-    return [target = loia::move(target), duration = *duration, percussion, replace_graces, pitches = loia::move(pitches),
-            mode](EditContext &context) -> Result<void> {
+    return [target = loia::move(target), duration = *duration, percussion, replace_graces, pitches = loia::move(pitches), mode,
+            note_attrs = loia::move(*note_attrs)](EditContext &context) -> Result<void> {
         const auto location = context.position(target);
         if (!location) return loia::Unexpected(location.error());
         const auto &at = location->address;
@@ -159,7 +190,16 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
         }
         auto applied = engrave::score::apply_rhythm(*plan, *score->master_score()->mutation_session());
         if (!applied) return loia::Unexpected(loia::move(applied.error()));
-        for (auto *item : applied->created) context.created(item);
+        // Each created chord is followed by its notes in input order.
+        loia::usize index = 0;
+        for (auto *item : applied->created) {
+            context.created(item);
+            if (!item->is_note()) {
+                index = 0;
+            } else if (index < note_attrs.size()) {
+                note_attrs[index++].apply(*engrave::score::to_note(item));
+            }
+        }
         for (auto &warning : applied->warnings) context.warn(loia::move(warning.message));
         return {};
     };
@@ -170,7 +210,7 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
 Result<Step> prepare(EditContext &context, const EnterNotes &op) {
     auto at = context.position_target(op.at, true);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false, op.replace_graces);
+    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false, op.replace_graces, op.attrs);
 }
 
 Result<Step> prepare(EditContext &context, const EnterDrums &op) {
@@ -183,7 +223,7 @@ Result<Step> prepare(EditContext &context, const EnterDrums &op) {
     }
     auto at = context.position_target(op.at);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true, op.replace_graces);
+    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true, op.replace_graces, op.attrs);
 }
 
 Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
@@ -197,6 +237,8 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         return invalid("the written duration does not fit the grace kind");
     if (op.grace.pitches.empty()) return invalid("a grace chord needs at least one pitch");
     if (auto valid = validate_pitches(op.grace.pitches, op.pitch_mode); !valid) return loia::Unexpected(valid.error());
+    auto note_attrs = note_settings(op.grace.attrs, op.grace.pitches.size());
+    if (!note_attrs) return loia::Unexpected(note_attrs.error());
     auto target = context.target(op.principal, "principal", Selector::CHORD);
     if (!target) return loia::Unexpected(target.error());
     const bool after = bool(style->type & (NoteType::GRACE8_AFTER | NoteType::GRACE16_AFTER | NoteType::GRACE32_AFTER));
@@ -204,8 +246,8 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
     if (op.event_end && (!after || !event_end || event_end->numerator() <= 0))
         return invalid("an event end requires an after-grace and a positive score tick");
 
-    return [target = *target, type = style->type, after, event_end, written, pitches = op.grace.pitches,
-            mode = op.pitch_mode](EditContext &context) -> Result<void> {
+    return [target = *target, type = style->type, after, event_end, written, pitches = op.grace.pitches, mode = op.pitch_mode,
+            note_attrs = loia::move(*note_attrs)](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
         if (!item) return loia::Unexpected(item.error());
         if (!(*item)->is_chord()) return invalid("a grace chord requires a principal chord");
@@ -240,8 +282,11 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         engrave::score::EditNote::change_pitch(score, note, first.pitch, tpc1, tpc2);
         context.created(chord);
         context.created(note);
+        if (!note_attrs.empty()) note_attrs[0].apply(*note);
         for (loia::usize i = 1; i < values.size(); ++i) {
-            context.created(engrave::score::NoteInput::add_note_to_chord(score, chord, values[i]));
+            auto *added = engrave::score::NoteInput::add_note_to_chord(score, chord, values[i]);
+            context.created(added);
+            if (added && i < note_attrs.size()) note_attrs[i].apply(*added);
         }
         return {};
     };

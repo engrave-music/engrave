@@ -1,9 +1,9 @@
 export module engrave:music;
 
 import :handle;
-import :ops;
 import :query;
 import :value;
+import loia.compare;
 import loia.containers.seq;
 import loia.core;
 import loia.mem;
@@ -27,14 +27,32 @@ struct TieLink {
     loia::Optional<ElementId> other_note;
 };
 
+// What a note carries beside its pitch. head is a notehead group token ("cross",
+// "diamond", ...); unset keeps the head the staff gives the note.
+struct NoteAttrs {
+    bool ghost = false;
+    bool dead = false;
+    loia::Optional<loia::String> head;
+
+    bool operator==(const NoteAttrs &) const = default;
+};
+
 struct NoteMusic {
     ElementId id;
     loia::Variant<PitchedNote, DrumNote> pitch;
     loia::Optional<TieLink> incoming;
     loia::Optional<TieLink> outgoing;
-    bool ghost = false;
-    bool dead = false;
-    loia::Optional<loia::String> head;
+    NoteAttrs attrs;
+};
+
+// Native grace spellings with fixed values carry the written denominator in their name.
+// NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public GraceKind spelling.
+enum struct GraceKind { Appoggiatura, Acciaccatura, Grace4, Grace8After, Grace16, Grace16After, Grace32, Grace32After };
+
+struct DrumKey {
+    loia::i32 key = 0; // MIDI key in the staff's drumset
+
+    bool operator==(const DrumKey &) const = default;
 };
 
 struct GraceMusic {
@@ -88,6 +106,8 @@ struct Position {
     loia::i32 staff = 0;          // Zero-based; -1 when the endpoint has no track.
     loia::i32 voice = 0;          // Zero-based; -1 when the endpoint has no track.
     loia::i32 measure_index = -1; // Zero-based in the selected score; -1 when unknown.
+
+    bool operator==(const Position &) const = default;
 };
 
 enum struct MarkScope { SYSTEM, INSTRUMENT, STAFF, VOICE };
@@ -96,74 +116,176 @@ struct GraceAttachment {
     bool after = false;
     loia::i32 ordinal = 0;
     loia::Optional<ElementId> chord;
+
+    bool operator==(const GraceAttachment &) const = default;
 };
 
-struct MarkAttachment {
+// One end of a mark. A read fills `at` and every id the end has. A write finds the
+// chord or rest by `event` when it is set and at `at` otherwise (`at.measure` names
+// the bar; `at.measure_index` is not consulted).
+struct MarkAnchor {
+    Position at;
+    // The chord or rest the end attaches to, or the note itself for a line that joins notes.
     loia::Optional<ElementId> event;
-    loia::Optional<GraceAttachment> grace;
+    loia::Optional<GraceAttachment> grace; // one of the event's grace chords instead of the event
+    loia::Optional<loia::i32> note;        // zero-based note of the chord, for a line that joins notes
+    bool bar_end = false;                  // a line's end at the trailing edge of at.measure
+
+    bool operator==(const MarkAnchor &) const = default;
 };
 
+// Mark vocabulary is listed by mark_vocabulary(). An empty subtype or symbol takes
+// the kind's default when the mark is written.
 struct DynamicMark {
-    loia::String value;
+    loia::String value; // "pp", "mf", "sfz", ... or the text of a custom dynamic
     loia::Optional<loia::String> custom_text;
+
+    bool operator==(const DynamicMark &) const = default;
 };
 
 struct FermataMark {
     loia::String symbol;
+
+    bool operator==(const FermataMark &) const = default;
 };
 
 struct HarmonyMark {
     loia::String text;
+
+    bool operator==(const HarmonyMark &) const = default;
 };
 
 struct TextMark {
     enum struct Kind { EXPRESSION, STAFF, SYSTEM, REHEARSAL };
     Kind kind = Kind::EXPRESSION;
     loia::String text;
+
+    bool operator==(const TextMark &) const = default;
 };
 
 struct ArticulationMark {
     loia::String symbol;
     bool ornament = false;
+
+    bool operator==(const ArticulationMark &) const = default;
 };
 
 struct LyricMark {
-    loia::i32 verse = 0;
+    loia::Optional<loia::i32> verse; // zero-based; always set by a read, unset writes the lowest free verse
     loia::String text;
-    loia::String syllabic;
+    loia::String syllabic; // "single", "begin", "middle" or "end"
     loia::Optional<Fraction> melisma_ticks;
+
+    bool operator==(const LyricMark &) const = default;
 };
 
 struct ArpeggioMark {
     loia::String subtype;
+
+    bool operator==(const ArpeggioMark &) const = default;
 };
 
+// A two-chord tremolo runs from Mark::start to Mark::end.
 struct TremoloMark {
     loia::String subtype;
     bool two_chord = false;
-    loia::Optional<ElementId> end_event;
-    loia::Optional<Position> end;
+
+    bool operator==(const TremoloMark &) const = default;
 };
 
 struct ClefMark {
     loia::String clef;
+
+    bool operator==(const ClefMark &) const = default;
 };
 
 struct BarlineMark {
     loia::String subtype;
+
+    bool operator==(const BarlineMark &) const = default;
 };
 
-using MarkPayload = loia::Variant<DynamicMark, FermataMark, HarmonyMark, TextMark, ArticulationMark, LyricMark, ArpeggioMark, TremoloMark,
-                                  ClefMark, BarlineMark>;
+struct SlurMark {
+    loia::Optional<loia::String> direction; // "up" or "down"
 
-struct MarkMusic {
+    bool operator==(const SlurMark &) const = default;
+};
+
+struct HairpinMark {
+    loia::String subtype;
+    bool niente = false;
+    loia::Optional<loia::String> begin_text;
+    loia::Optional<loia::String> continue_text;
+
+    bool operator==(const HairpinMark &) const = default;
+};
+
+struct GlissandoMark {
+    loia::String subtype;
+    loia::Optional<loia::String> text;
+
+    bool operator==(const GlissandoMark &) const = default;
+};
+
+struct TrillMark {
+    loia::String subtype;
+
+    bool operator==(const TrillMark &) const = default;
+};
+
+struct OttavaMark {
+    loia::String subtype;
+    loia::Optional<loia::String> begin_text;
+    loia::Optional<loia::String> continue_text;
+    loia::Optional<loia::String> end_text;
+
+    bool operator==(const OttavaMark &) const = default;
+};
+
+struct PedalMark {
+    loia::Optional<loia::String> begin_text;
+    loia::Optional<loia::String> continue_text;
+    loia::Optional<loia::String> end_text;
+    loia::Optional<loia::String> begin_hook;
+    loia::Optional<loia::String> end_hook;
+
+    bool operator==(const PedalMark &) const = default;
+};
+
+struct TextLineMark {
+    loia::Optional<loia::String> begin_text;
+    loia::Optional<loia::String> continue_text;
+    loia::Optional<loia::String> end_text;
+    loia::Optional<loia::String> begin_hook;
+    loia::Optional<loia::String> end_hook;
+
+    bool operator==(const TextLineMark &) const = default;
+};
+
+// A line the engine has no typed alternative for. Read-only.
+struct OtherLineMark {
+    loia::String type; // the element type name, e.g. "LetRing"
+    loia::Optional<loia::String> subtype;
+
+    bool operator==(const OtherLineMark &) const = default;
+};
+
+using MarkBody =
+    loia::Variant<DynamicMark, FermataMark, HarmonyMark, TextMark, ArticulationMark, LyricMark, ArpeggioMark, TremoloMark, ClefMark,
+                  BarlineMark, SlurMark, HairpinMark, GlissandoMark, TrillMark, OttavaMark, PedalMark, TextLineMark, OtherLineMark>;
+
+// A marking of the score: a point mark at `start`, or a line (and a two-chord
+// tremolo) from `start` to `end`. A dynamic, a hairpin and an expression text are
+// written with `scope`, whose default is the one the engine gives them; every
+// other kind derives its scope from what it is.
+struct Mark {
     loia::Optional<ElementId> id;
-    Fraction offset;
-    MarkScope scope = MarkScope::STAFF;
-    loia::i32 staff = -1; // Anchor staff for instrument-wide markings.
-    loia::i32 voice = -1;
-    loia::Optional<MarkAttachment> attachment;
-    MarkPayload payload;
+    MarkScope scope = MarkScope::INSTRUMENT;
+    MarkAnchor start;
+    loia::Optional<MarkAnchor> end;
+    MarkBody body;
+
+    bool operator==(const Mark &) const = default;
 };
 
 struct MeasureMusic {
@@ -173,7 +295,7 @@ struct MeasureMusic {
     loia::i32 repeat_count = 1;
     loia::Vec<SignatureInfo> signature_changes;
     loia::Vec<VoiceEvents> voices;
-    loia::Vec<MarkMusic> markings;
+    loia::Vec<Mark> markings;
     loia::Optional<loia::String> layout_break;
 };
 
@@ -184,30 +306,10 @@ struct TupletMusic {
     Fraction base_duration;
 };
 
-struct SpanDetail {
-    loia::Optional<loia::String> direction;
-    bool niente = false;
-    loia::Optional<loia::String> text;
-    loia::Optional<loia::String> begin_text;
-    loia::Optional<loia::String> continue_text;
-    loia::Optional<loia::String> end_text;
-    loia::Optional<loia::String> begin_hook;
-    loia::Optional<loia::String> end_hook;
-};
-
-struct SpanMusic {
-    ElementId id;
-    loia::String type;
-    loia::Optional<loia::String> subtype;
-    Position start;
-    Position end;
-    loia::Optional<ElementId> start_element;
-    loia::Optional<ElementId> end_element;
-    loia::Optional<SpanDetail> detail;
-};
-
 struct VoltaMusic {
-    SpanMusic span;
+    ElementId id;
+    Position start; // start.measure and end.measure are the first and the last bar under the bracket
+    Position end;
     loia::Vec<loia::i32> endings;
     bool closed = true;
 };
@@ -218,7 +320,7 @@ struct MusicWindow {
     loia::Vec<StaffContext> staves;
     loia::Vec<MeasureMusic> measures;
     loia::Vec<TupletMusic> tuplets;
-    loia::Vec<SpanMusic> spanners;
+    loia::Vec<Mark> spanners; // lines, ordered by start
     loia::Vec<VoltaMusic> voltas;
 };
 
@@ -233,16 +335,21 @@ struct MusicRange {
 
 using EntryPitch = loia::Variant<SpelledPitch, DrumKey>;
 
-struct PhraseGrace {
-    GraceKind kind = GraceKind::Appoggiatura;
-    Fraction written_duration;
-    loia::Vec<EntryPitch> notes;
-};
-
 struct PhraseNote {
     EntryPitch pitch;
     bool tie_to_next = false;
     bool tie_from_prev = false;
+    NoteAttrs attrs;
+
+    bool operator==(const PhraseNote &) const = default;
+};
+
+struct PhraseGrace {
+    GraceKind kind = GraceKind::Appoggiatura;
+    Fraction written_duration;
+    loia::Vec<PhraseNote> notes; // Grace notes take attributes, never ties.
+
+    bool operator==(const PhraseGrace &) const = default;
 };
 
 struct PhraseEvent {
@@ -251,6 +358,8 @@ struct PhraseEvent {
     loia::Vec<PhraseGrace> before;
     loia::Vec<PhraseGrace> after;
     loia::Optional<Fraction> expected_elapsed;
+
+    bool operator==(const PhraseEvent &) const = default;
 };
 
 // Shared immutable subgroups keep phrases copyable. Each group occupies
@@ -262,16 +371,31 @@ struct TupletGroup {
     loia::i32 actual = 3;
     loia::i32 normal = 2;
     loia::Vec<TupletMember> members;
+
+    // Compares nested groups by value.
+    bool operator==(const TupletGroup &other) const noexcept;
 };
 
-struct BarCheck {};
+struct BarCheck {
+    bool operator==(const BarCheck &) const = default;
+};
 
 // Advance to an onset in the current measure without writing over the gap.
 struct OffsetSeek {
     Fraction offset;
+
+    bool operator==(const OffsetSeek &) const = default;
 };
 
-using PhraseItem = loia::Variant<PhraseEvent, TupletGroup, BarCheck, OffsetSeek>;
+// A measure-repeat symbol that stands for `count` preceding measures and fills
+// its own. It is read and printed; writing one returns Unsupported.
+struct MeasureRepeat {
+    loia::i32 count = 1;
+
+    bool operator==(const MeasureRepeat &) const = default;
+};
+
+using PhraseItem = loia::Variant<PhraseEvent, TupletGroup, BarCheck, OffsetSeek, MeasureRepeat>;
 
 struct PhraseLane {
     Position start;
@@ -282,7 +406,7 @@ struct PhraseLane {
 struct Phrase {
     ScoreSel score;
     loia::Vec<PhraseLane> lanes;
-    loia::Vec<AddMarking> markings;
+    loia::Vec<Mark> markings; // Added after the lanes, anchored as AddMark anchors them.
 };
 
 } // namespace engrave

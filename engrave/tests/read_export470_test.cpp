@@ -396,7 +396,7 @@ TEST("Export470/LyricStackingIsAVisualLossOnly") {
     REQUIRE(music);
     const auto &marks = music->measures.front().markings;
     REQUIRE(marks.size() == 1u);
-    CHECK(loia::get<engrave::LyricMark>(marks.front().payload).text == "blue");
+    CHECK(loia::get<engrave::LyricMark>(marks.front().body).text == "blue");
     CHECK(master_of(**reopened).style().style_v(sid).to_int() == 0);
     CHECK(master.style().style_v(sid).to_int() == 1);
     const auto strict =

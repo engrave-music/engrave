@@ -32,80 +32,38 @@ Result<Pitch> entry_pitch(const Pitch &pitch, const engrave::score::Staff &staff
     return Pitch{resolved->stored, resolved->tpc_concert};
 }
 
-loia::StrView barline_token(loia::StrView input) {
-    if (input == "final") return "end";
-    if (input == "reverse_end") return "reverse-end";
-    if (input == "double_heavy") return "double-heavy";
-    return input;
-}
-
-loia::StrView hairpin_token(engrave::score::HairpinType type) {
-    using engrave::score::HairpinType;
-    switch (type) {
-        case HairpinType::CRESC_HAIRPIN: return "crescendo";
-        case HairpinType::DIM_HAIRPIN: return "diminuendo";
-        case HairpinType::CRESC_LINE: return "crescendo_line";
-        case HairpinType::DIM_LINE: return "diminuendo_line";
-        case HairpinType::INVALID: return {};
+namespace {
+loia::Span<const loia::StrView> mark_tokens(loia::StrView kind, loia::StrView field) {
+    for (const auto &spec : mark_vocabulary()) {
+        if (spec.kind != kind) continue;
+        for (const auto &entry : spec.fields)
+            if (entry.name == field) return entry.tokens;
     }
     return {};
 }
 
-loia::StrView mark_symbol(loia::StrView symbol, bool fermata) {
-    struct Alias {
-        loia::StrView token, name;
-    };
+loia::StrView token_at(loia::Span<const loia::StrView> tokens, int index) {
+    return index >= 0 && static_cast<loia::usize>(index) < tokens.size() ? tokens[index] : loia::StrView{};
+}
+} // namespace
 
-    static constexpr Alias articulations[] = {{"staccato", "articStaccatoAbove"},
-                                              {"staccatissimo", "articStaccatissimoAbove"},
-                                              {"accent", "articAccentAbove"},
-                                              {"tenuto", "articTenutoAbove"},
-                                              {"marcato", "articMarcatoAbove"},
-                                              {"portato", "articTenutoStaccatoAbove"},
-                                              {"upbow", "stringsUpBow"},
-                                              {"downbow", "stringsDownBow"},
-                                              {"harmonic", "stringsHarmonic"},
-                                              {"snap_pizzicato", "pluckedSnapPizzicatoAbove"},
-                                              {"trill", "ornamentTrill"},
-                                              {"mordent", "ornamentMordent"},
-                                              {"prall", "ornamentShortTrill"},
-                                              {"turn", "ornamentTurn"},
-                                              {"inverted_turn", "ornamentTurnInverted"},
-                                              {"schleifer", "ornamentSchleifer"}};
-    static constexpr Alias fermatas[] = {{"fermata", "fermataAbove"},
-                                         {"short", "fermataShortAbove"},
-                                         {"long", "fermataLongAbove"},
-                                         {"very_short", "fermataVeryShortAbove"},
-                                         {"very_long", "fermataVeryLongAbove"}};
-    for (const auto &alias : fermata ? loia::Span<const Alias>(fermatas) : loia::Span<const Alias>(articulations))
-        if (symbol == alias.token) return alias.name;
-    return symbol;
+loia::StrView barline_token(loia::StrView input) { return mark_token("barline", "subtype", input).value_or(input); }
+
+loia::StrView hairpin_token(engrave::score::HairpinType type) { return token_at(mark_tokens("hairpin", "subtype"), int(type)); }
+
+loia::StrView mark_symbol(loia::StrView symbol, bool fermata) {
+    if (fermata) return mark_token("fermata", "symbol", symbol).value_or(symbol);
+    if (const auto articulation = mark_token("articulation", "symbol", symbol)) return *articulation;
+    return mark_token("ornament", "symbol", symbol).value_or(symbol);
 }
 
 loia::StrView spanner_name(loia::StrView type) {
-    struct Alias {
-        loia::StrView token, name;
-    };
-
-    static constexpr Alias lines[] = {{"slur", "Slur"},     {"hairpin", "HairPin"}, {"glissando", "Glissando"}, {"trill", "Trill"},
-                                      {"ottava", "Ottava"}, {"pedal", "Pedal"},     {"text_line", "TextLine"}};
-    for (const auto &line : lines)
-        if (type == line.token || type == line.name) return line.name;
+    for (const auto &spec : mark_vocabulary())
+        if (spec.line && !spec.element.empty() && (type == spec.kind || type == spec.element)) return spec.element;
     return {};
 }
 
-loia::StrView arpeggio_token(engrave::score::ArpeggioType type) {
-    using engrave::score::ArpeggioType;
-    switch (type) {
-        case ArpeggioType::NORMAL: return "normal";
-        case ArpeggioType::UP: return "up";
-        case ArpeggioType::DOWN: return "down";
-        case ArpeggioType::BRACKET: return "bracket";
-        case ArpeggioType::UP_STRAIGHT: return "up_straight";
-        case ArpeggioType::DOWN_STRAIGHT: return "down_straight";
-    }
-    return {};
-}
+loia::StrView arpeggio_token(engrave::score::ArpeggioType type) { return token_at(mark_tokens("arpeggio", "subtype"), int(type)); }
 
 using engrave::score::Pid;
 using engrave::score::PropertyFlags;

@@ -202,10 +202,57 @@ inline constexpr loia::StrView drum_fixture = R"(<museScore version="4.70"><Scor
 <Rest><durationType>half</durationType><dots>1</dots><duration>3/4</duration></Rest></voice></Measure></Staff>
 </Score></museScore>)";
 
-inline const engrave::MarkMusic *find_mark(const engrave::MeasureMusic &measure, loia::StrView id) {
+inline const engrave::Mark *find_mark(const engrave::MeasureMusic &measure, loia::StrView id) {
     const auto element = engrave::element_id_from_string(id);
-    const auto found = find_member(measure.markings, element, &engrave::MarkMusic::id);
+    const auto found = find_member(measure.markings, element, &engrave::Mark::id);
     return found == measure.markings.end() ? nullptr : &*found;
+}
+
+// The element type of a line, e.g. "Slur" or "HairPin".
+inline loia::String line_type(const engrave::Mark &line) {
+    if (const auto *other = loia::get_if<engrave::OtherLineMark>(&line.body)) return other->type;
+    return loia::String(engrave::mark_kind(line.body).element);
+}
+
+inline loia::String line_subtype(const engrave::Mark &line) {
+    return loia::visit(
+        [](const auto &body) -> loia::String {
+            if constexpr (requires { loia::String(body.subtype); }) {
+                return body.subtype;
+            } else if constexpr (requires { body.subtype.has_value(); }) {
+                return body.subtype.value_or(loia::String{});
+            } else {
+                return {};
+            }
+        },
+        line.body);
+}
+
+inline auto find_line(const loia::Vec<engrave::Mark> &lines, loia::StrView type) {
+    return find_if_in(lines, [&](const engrave::Mark &line) { return line_type(line) == type; });
+}
+
+// A mark with the body, anchored by the batch operands start and end.
+template <class Body>
+engrave::AddMark add_mark(Body body, engrave::Ref start, loia::Optional<engrave::Ref> end = {}, loia::Vec<Prop> props = {}) {
+    return engrave::AddMark{
+        .mark = {.body = loia::move(body)}, .start = loia::move(start), .end = loia::move(end), .props = loia::move(props)};
+}
+
+// A phrase marking at an onset of the measure the id names.
+template <class Body>
+engrave::Mark mark_at(Body body, engrave::ElementId bar, engrave::Fraction offset = {}, int staff = 0, int voice = 0) {
+    return engrave::Mark{.start = {.at = {bar, offset, staff, voice}}, .body = loia::move(body)};
+}
+
+inline engrave::AddMark rich(engrave::AddMark op) {
+    op.rich = true;
+    return op;
+}
+
+inline engrave::AddMark scoped(engrave::AddMark op, engrave::MarkScope scope) {
+    op.mark.scope = scope;
+    return op;
 }
 
 inline bool refused(const engrave::Result<engrave::EditResult> &edit) { return !edit || edit->rejection.has_value(); }
@@ -224,9 +271,9 @@ inline engrave::EnterNotes single(int quarter, int midi, int bar = 0) {
 
 template <class T, class Predicate>
 bool has_mark(const engrave::MeasureMusic &bar, Predicate predicate) {
-    return any_of_in(bar.markings, [&](const engrave::MarkMusic &row) {
-        const auto *payload = loia::get_if<T>(&row.payload);
-        return payload && predicate(*payload);
+    return any_of_in(bar.markings, [&](const engrave::Mark &row) {
+        const auto *body = loia::get_if<T>(&row.body);
+        return body && predicate(*body);
     });
 }
 

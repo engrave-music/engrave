@@ -22,7 +22,7 @@ struct OpVariant<loia::Tuple<A...>, loia::Tuple<B...>, Rest...> : OpVariant<loia
 export namespace engrave {
 
 // One operation of an edit batch.
-using Op = detail::OpVariant<PropertyOps, NoteOps, MeasureOps, PartOps, SpannerOps, TextOps>::type;
+using Op = detail::OpVariant<PropertyOps, NoteOps, MeasureOps, PartOps, SpannerOps, TextOps, PhraseOps>::type;
 
 // Operations prepared together and applied in order.
 struct Batch {

@@ -51,26 +51,26 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
     CHECK(later->staves[0].clef == "F");
     CHECK(bar.repeat_start);
     CHECK(second.repeat_end);
-    CHECK(count_if_in(bar.markings, [](const auto &mark) { return loia::holds_alternative<BarlineMark>(mark.payload); }) == 1);
+    CHECK(count_if_in(bar.markings, [](const auto &mark) { return loia::holds_alternative<BarlineMark>(mark.body); }) == 1);
     CHECK(second.markings.size() == 2u);
     CHECK(find_mark(second, "B_g") == nullptr);
 
-    auto mark = [&](loia::StrView id) -> const MarkMusic & {
+    auto mark = [&](loia::StrView id) -> const Mark & {
         const auto *row = find_mark(bar, id);
         if (!row) CHECK(false, "Missing marking {}", id);
         if (row) return *row;
-        static const MarkMusic empty;
+        static const Mark empty;
         return empty;
     };
-    CHECK((loia::get<DynamicMark>(mark("B_J").payload).value) == "p");
-    const auto &modified = loia::get<DynamicMark>(mark("B_X").payload);
+    CHECK((loia::get<DynamicMark>(mark("B_J").body).value) == "p");
+    const auto &modified = loia::get<DynamicMark>(mark("B_X").body);
     CHECK(modified.value == "mf");
     CHECK(modified.custom_text == "mezzoforte");
-    CHECK((loia::get<DynamicMark>(mark("B_b").payload).value) == "sfz");
+    CHECK((loia::get<DynamicMark>(mark("B_b").body).value) == "sfz");
     REQUIRE(find_mark(second, "B_c") != nullptr);
-    CHECK((loia::get<DynamicMark>(find_mark(second, "B_c")->payload).value) == "quasi niente");
-    CHECK((loia::get<FermataMark>(mark("B_K").payload).symbol) == "fermataAbove");
-    CHECK((loia::get<HarmonyMark>(mark("B_I").payload).text) == "Cm7");
+    CHECK((loia::get<DynamicMark>(find_mark(second, "B_c")->body).value) == "quasi niente");
+    CHECK((loia::get<FermataMark>(mark("B_K").body).symbol) == "fermataAbove");
+    CHECK((loia::get<HarmonyMark>(mark("B_I").body).text) == "Cm7");
 
     struct TextCase {
         const char *id;
@@ -84,8 +84,8 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
              TextCase{"B_G", TextMark::Kind::STAFF, "leggiero & clear"},
              TextCase{"B_H", TextMark::Kind::EXPRESSION, "dolce"},
          }) {
-        CHECK(!mark(id).attachment);
-        const auto &value = loia::get<TextMark>(mark(id).payload);
+        CHECK(!mark(id).start.event);
+        const auto &value = loia::get<TextMark>(mark(id).body);
         CHECK(value.kind == kind);
         CHECK(value.text == text);
     }
@@ -104,11 +104,11 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
              ArticCase{"B_R", "ornamentMordent", true},
          }) {
         const auto &row = mark(id);
-        expect_fraction(row.offset, 0, 1);
+        expect_fraction(row.start.at.offset, 0, 1);
         CHECK(row.scope == MarkScope::VOICE);
-        REQUIRE(row.attachment);
-        CHECK(row.attachment->event == element_id_from_string("B_P"));
-        const auto &value = loia::get<ArticulationMark>(row.payload);
+        REQUIRE(row.start.event);
+        CHECK(row.start.event == element_id_from_string("B_P"));
+        const auto &value = loia::get<ArticulationMark>(row.body);
         CHECK(value.symbol == symbol);
         CHECK(value.ornament == ornament);
     }
@@ -120,18 +120,18 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
     };
 
     for (const auto &[id, ordinal, chord] : {GraceCase{"B_M", 0, "B_L"}, GraceCase{"B_O", 1, "B_N"}}) {
-        const auto &grace = mark(id).attachment->grace;
+        const auto &grace = mark(id).start.grace;
         REQUIRE(grace);
         CHECK(!grace->after);
         CHECK(grace->ordinal == ordinal);
         CHECK(grace->chord == element_id_from_string(chord));
     }
-    const auto &after_grace = mark("B_j").attachment->grace;
+    const auto &after_grace = mark("B_j").start.grace;
     REQUIRE(after_grace);
     CHECK(after_grace->after);
     CHECK(after_grace->ordinal == 0);
     CHECK(after_grace->chord == element_id_from_string("B_i"));
-    CHECK(!mark("B_Q").attachment->grace);
+    CHECK(!mark("B_Q").start.grace);
 
     struct LyricCase {
         const char *id;
@@ -146,7 +146,7 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
              LyricCase{"B_Y", 0, "middle", "ri"},
              LyricCase{"B_Z", 0, "end", "a"},
          }) {
-        const auto &value = loia::get<LyricMark>(mark(id).payload);
+        const auto &value = loia::get<LyricMark>(mark(id).body);
         CHECK(value.verse == verse);
         CHECK(value.syllabic == syllabic);
         CHECK(value.text == text);
@@ -157,26 +157,26 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
             CHECK(!value.melisma_ticks);
         }
     }
-    CHECK((loia::get<ArpeggioMark>(mark("B_U").payload).subtype) == "up");
-    CHECK((loia::get<TremoloMark>(mark("B_V").payload).subtype) == "r16");
-    CHECK(!(loia::get<TremoloMark>(mark("B_V").payload).two_chord));
+    CHECK((loia::get<ArpeggioMark>(mark("B_U").body).subtype) == "up");
+    CHECK((loia::get<TremoloMark>(mark("B_V").body).subtype) == "r16");
+    CHECK(!(loia::get<TremoloMark>(mark("B_V").body).two_chord));
     const auto *pair = find_mark(second, "B_e");
     REQUIRE(pair != nullptr);
-    const auto &tremolo = loia::get<TremoloMark>(pair->payload);
+    const auto &tremolo = loia::get<TremoloMark>(pair->body);
     CHECK(tremolo.two_chord);
     CHECK(tremolo.subtype == "c16");
-    CHECK(pair->attachment->event == element_id_from_string("B_d"));
-    CHECK(tremolo.end_event == element_id_from_string("B_f"));
-    REQUIRE(tremolo.end);
-    CHECK(tremolo.end->measure == second.measure.id);
-    CHECK(tremolo.end->measure_index == 1);
-    expect_fraction(tremolo.end->offset, 1, 2);
+    CHECK(pair->start.event == element_id_from_string("B_d"));
+    REQUIRE(pair->end);
+    CHECK(pair->end->event == element_id_from_string("B_f"));
+    CHECK(pair->end->at.measure == second.measure.id);
+    CHECK(pair->end->at.measure_index == 1);
+    expect_fraction(pair->end->at.offset, 1, 2);
 
     CHECK(find_mark(bar, "B_A") == nullptr);
-    CHECK((loia::get<ClefMark>(mark("B_W").payload).clef) == "F");
-    expect_fraction(mark("B_W").offset, 1, 4);
-    CHECK((loia::get<BarlineMark>(mark("B_a").payload).subtype) == "double");
-    expect_fraction(mark("B_a").offset, 1, 1);
+    CHECK((loia::get<ClefMark>(mark("B_W").body).clef) == "F");
+    expect_fraction(mark("B_W").start.at.offset, 1, 4);
+    CHECK((loia::get<BarlineMark>(mark("B_a").body).subtype) == "double");
+    expect_fraction(mark("B_a").start.at.offset, 1, 1);
     REQUIRE(bar.markings.size() >= 3u);
     CHECK(bar.markings[0].id == element_id_from_string("B_E"));
     CHECK(bar.markings[1].id == element_id_from_string("B_F"));
@@ -206,12 +206,13 @@ TEST("MusicRead/ExpressiveMarksCarryTheirAuthoredValuesAndAnchors") {
     REQUIRE(with_spanners);
     REQUIRE(with_spanners->spanners.size() == hp_types.size() + 1);
     for (const auto subtype : hp_types) {
-        CHECK(count_if_in(with_spanners->spanners, [&](const SpanMusic &s) { return s.type == "HairPin" && s.subtype == subtype; }) == 1,
+        CHECK(count_if_in(with_spanners->spanners, [&](const Mark &s) { return s.body == MarkBody{HairpinMark{loia::String(subtype)}}; }) ==
+                  1,
               "{}", subtype);
     }
-    const auto slur = find_member(with_spanners->spanners, loia::String("Slur"), &SpanMusic::type);
+    const auto slur = find_line(with_spanners->spanners, "Slur");
     REQUIRE(slur != with_spanners->spanners.end());
-    CHECK(!slur->subtype);
+    CHECK(slur->body == MarkBody{SlurMark{}});
 
     // Opening header clef remains removable through its source id even though read_music omits it as a mark.
     const auto header_clef = *element_id_from_string("B_A");
@@ -277,7 +278,7 @@ TEST("MusicRead/MarksRespectStaffVoiceAndExcerptSelections") {
     const auto *sfz = find_mark(bar, "B_b");
     REQUIRE(sfz != nullptr);
     CHECK(sfz->scope == MarkScope::VOICE);
-    CHECK(sfz->voice == 1);
+    CHECK(sfz->start.at.voice == 1);
     const auto principal = (*document)->read_music({.voices = loia::Vec<int>::of(0)});
     REQUIRE(principal);
     CHECK(find_mark(principal->measures.front(), "B_b") == nullptr);
@@ -288,8 +289,8 @@ TEST("MusicRead/MarksRespectStaffVoiceAndExcerptSelections") {
     CHECK(find_mark(lower->measures.front(), "B_J") == nullptr);
     for (const auto &mark : lower->measures.front().markings) {
         if (mark.scope == MarkScope::SYSTEM) {
-            CHECK(mark.staff == -1);
-            CHECK(mark.voice == -1);
+            CHECK(mark.start.at.staff == -1);
+            CHECK(mark.start.at.voice == -1);
         }
     }
     const auto outline = (*document)->outline();
@@ -301,10 +302,10 @@ TEST("MusicRead/MarksRespectStaffVoiceAndExcerptSelections") {
     const auto &excerpt_bar = excerpt->measures.front();
     CHECK(system_count(excerpt_bar) == 2);
     CHECK(any_of_in(excerpt_bar.markings, [](const auto &mark) {
-        const auto *text = loia::get_if<TextMark>(&mark.payload);
-        return text && text->text == "bass only" && mark.staff == 0 && mark.id;
+        const auto *text = loia::get_if<TextMark>(&mark.body);
+        return text && text->text == "bass only" && mark.start.at.staff == 0 && mark.id;
     }));
-    CHECK(!any_of_in(excerpt_bar.markings, [](const auto &mark) { return loia::holds_alternative<DynamicMark>(mark.payload); }));
+    CHECK(!any_of_in(excerpt_bar.markings, [](const auto &mark) { return loia::holds_alternative<DynamicMark>(mark.body); }));
 }
 
 TEST("MusicRead/ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave") {
@@ -316,7 +317,7 @@ TEST("MusicRead/ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave") {
     const auto mark_id = [&](loia::StrView id) { return *find_mark(bar, id)->id; };
     for (auto id : {"B_G", "B_T", "B_K", "B_Q", "B_F", "B_H", "B_I", "B_J", "C_B"}) REQUIRE(find_mark(bar, id) != nullptr, "{}", id);
     CHECK(find_mark(bar, "C_A") == nullptr);
-    CHECK((loia::get<HarmonyMark>(find_mark(bar, "C_B")->payload).text) == "G7");
+    CHECK((loia::get<HarmonyMark>(find_mark(bar, "C_B")->body).text) == "G7");
     const auto signature = [](const MeasureMusic &measure, loia::StrView kind) -> const SignatureInfo * {
         const auto found = find_member(measure.signature_changes, loia::String(loia::StrView(kind)), &SignatureInfo::type);
         return found == measure.signature_changes.end() ? nullptr : &*found;
@@ -347,15 +348,15 @@ TEST("MusicRead/ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave") {
         CHECK_NEAR(signature(restored, "Tempo")->bpm, 150, 1e-9);
         for (auto id : {"B_G", "B_T", "B_F", "B_H", "B_R", "B_I", "B_J", "B_S", "C_B"})
             REQUIRE(find_mark(restored, id) != nullptr, "{}", id);
-        CHECK((loia::get<TextMark>(find_mark(restored, "B_G")->payload).text) == "sostenuto");
-        CHECK((loia::get<LyricMark>(find_mark(restored, "B_T")->payload).text) == "shine");
-        CHECK((loia::get<TextMark>(find_mark(restored, "B_F")->payload).text) == "B");
-        CHECK((loia::get<TextMark>(find_mark(restored, "B_H")->payload).text) == "cantabile");
-        CHECK((loia::get<ArticulationMark>(find_mark(restored, "B_R")->payload).symbol) == "ornamentMordent");
-        CHECK((loia::get<DynamicMark>(find_mark(restored, "B_J")->payload).value) == "f");
-        CHECK((loia::get<LyricMark>(find_mark(restored, "B_S")->payload).text) == "glo");
-        CHECK((loia::get<HarmonyMark>(find_mark(restored, "B_I")->payload).text) == "Dm7");
-        CHECK((loia::get<HarmonyMark>(find_mark(restored, "C_B")->payload).text) == "A7");
+        CHECK((loia::get<TextMark>(find_mark(restored, "B_G")->body).text) == "sostenuto");
+        CHECK((loia::get<LyricMark>(find_mark(restored, "B_T")->body).text) == "shine");
+        CHECK((loia::get<TextMark>(find_mark(restored, "B_F")->body).text) == "B");
+        CHECK((loia::get<TextMark>(find_mark(restored, "B_H")->body).text) == "cantabile");
+        CHECK((loia::get<ArticulationMark>(find_mark(restored, "B_R")->body).symbol) == "ornamentMordent");
+        CHECK((loia::get<DynamicMark>(find_mark(restored, "B_J")->body).value) == "f");
+        CHECK((loia::get<LyricMark>(find_mark(restored, "B_S")->body).text) == "glo");
+        CHECK((loia::get<HarmonyMark>(find_mark(restored, "B_I")->body).text) == "Dm7");
+        CHECK((loia::get<HarmonyMark>(find_mark(restored, "C_B")->body).text) == "A7");
         CHECK(find_mark(restored, "B_K") == nullptr);
         CHECK(find_mark(restored, "B_Q") == nullptr);
 
@@ -398,13 +399,13 @@ TEST("MusicRead/LinkedAndGeneratedCopiesDoNotCreateEditableMarkings") {
     REQUIRE(find_mark(bar, "B_E") != nullptr);
     CHECK(none_of_in(bar.markings, [&](const auto &mark) { return mark.id == copy_id; }));
     const auto staff_mark = find_if_in(bar.markings, [](const auto &mark) {
-        const auto *text = loia::get_if<TextMark>(&mark.payload);
+        const auto *text = loia::get_if<TextMark>(&mark.body);
         return text && text->text == "leggiero & clear";
     });
     REQUIRE(staff_mark != bar.markings.end());
     CHECK(!staff_mark->id);
     CHECK(none_of_in(bar.markings, [](const auto &mark) {
-        const auto *text = loia::get_if<TextMark>(&mark.payload);
+        const auto *text = loia::get_if<TextMark>(&mark.body);
         return text && text->text == "layout copy";
     }));
 }
@@ -448,8 +449,8 @@ TEST("MusicRead/VoiceAssignmentsCoverSelectedTracksAcrossThePart") {
             CHECK((mark != nullptr) == present, "{}", id);
             if (!mark) continue;
             CHECK(mark->scope == scope);
-            CHECK(mark->staff == 0);
-            CHECK(mark->voice == (scope == MarkScope::VOICE ? 1 : -1));
+            CHECK(mark->start.at.staff == 0);
+            CHECK(mark->start.at.voice == (scope == MarkScope::VOICE ? 1 : -1));
         }
     }
 }
@@ -481,7 +482,7 @@ TEST("MusicRead/LinkedStaffMarkingsRetainTheirOwnIdsAndAttachments") {
         const auto single = (*document)->read_music({.staves = loia::Vec<int>::of(staff)});
         REQUIRE(single);
         CHECK(find_mark(single->measures.front(), "A_A") != nullptr);
-        CHECK(find_member(single->measures.front().markings, loia::Optional<ElementId>(copy_id), &MarkMusic::id) ==
+        CHECK(find_member(single->measures.front().markings, loia::Optional<ElementId>(copy_id), &Mark::id) ==
               single->measures.front().markings.end());
         const auto event = element_id_from_string(staff == 0 ? "B_A" : "C_A");
         const auto ids = staff == 0 ? loia::Array{"B_B", "B_C", "A_I"} : loia::Array{"C_B", "C_C", "A_J"};
@@ -489,15 +490,15 @@ TEST("MusicRead/LinkedStaffMarkingsRetainTheirOwnIdsAndAttachments") {
             for (const auto *id : ids) {
                 const auto *mark = find_mark(*measure, id);
                 REQUIRE(mark != nullptr, "{}", id);
-                CHECK(mark->staff == staff);
-                if (loia::holds_alternative<TextMark>(mark->payload)) {
+                CHECK(mark->start.at.staff == staff);
+                if (loia::holds_alternative<TextMark>(mark->body)) {
                     CHECK(mark->scope == MarkScope::STAFF);
-                    CHECK(!mark->attachment);
+                    CHECK(!mark->start.event);
                 } else {
                     CHECK(mark->scope == MarkScope::VOICE);
-                    CHECK(mark->voice == 0);
-                    REQUIRE(mark->attachment);
-                    CHECK(mark->attachment->event == event);
+                    CHECK(mark->start.at.voice == 0);
+                    REQUIRE(mark->start.event);
+                    CHECK(mark->start.event == event);
                 }
             }
         }
@@ -525,7 +526,7 @@ TEST("MusicRead/LinkedSystemTextCopiesConsumeTheScanBudget") {
             const auto small = (*document)->read_music({});
             REQUIRE(small);
             CHECK(count_if_in(small->measures.front().markings, [&](const auto &m) {
-                      const auto *v = loia::get_if<TextMark>(&m.payload);
+                      const auto *v = loia::get_if<TextMark>(&m.body);
                       return v && v->text == text;
                   }) == 1);
         }

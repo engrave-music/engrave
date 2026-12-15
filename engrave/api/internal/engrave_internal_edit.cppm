@@ -69,6 +69,7 @@ void change_settings(engrave::score::EngravingItem &item, const loia::Vec<Settin
 Result<void> validate_pitch(const Pitch &pitch, PitchDomain domain);
 Result<Pitch> entry_pitch(const Pitch &pitch, const engrave::score::Staff &staff, engrave::score::Fraction tick, PitchDomain domain,
                           int linked_ottava = 0, bool use_staff_links = true);
+// Mark tokens resolve through mark_vocabulary(), the one table of kinds, tokens and aliases.
 loia::StrView barline_token(loia::StrView input);
 loia::StrView hairpin_token(engrave::score::HairpinType type);
 loia::StrView mark_symbol(loia::StrView symbol, bool fermata);
@@ -76,19 +77,38 @@ loia::StrView spanner_name(loia::StrView type);
 loia::StrView arpeggio_token(engrave::score::ArpeggioType type);
 enum struct Selector { NONE, MEASURE, STAFF, POSITION, PART, NOTE, CHORD, CHORD_REST, ELEMENT };
 
+// An onset in the measure an id names, resolved against the live measure.
+struct MeasurePosition {
+    ElementId measure;
+    loia::i32 staff = 0;
+    loia::i32 voice = 0;
+    Fraction offset;
+};
+
 // Only EIDs can supply a preflight object. The other references depend on
 // what preceding operations leave in the score.
 struct Target {
-    loia::Variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt> ref;
+    loia::Variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt, MeasurePosition> ref;
     loia::StrView field;
     engrave::score::EngravingObject *object = nullptr;
     loia::usize epoch = 0;
     engrave::score::SourceHandle handle;
     Selector selector = Selector::NONE;
     PitchDomain pitch_mode = PitchDomain::Concert;
+    // A mark anchor's narrowing: one of the chord's grace chords, and one of the chord's notes.
+    loia::Optional<GraceAttachment> grace;
+    loia::Optional<loia::i32> note;
 
     inline bool is_position() const {
-        return loia::holds_alternative<SegmentAddress>(ref) || loia::holds_alternative<RelativePosition>(ref);
+        return loia::holds_alternative<SegmentAddress>(ref) || loia::holds_alternative<RelativePosition>(ref) ||
+               loia::holds_alternative<MeasurePosition>(ref);
+    }
+
+    // The offset of a position that counts from its measure's start, where a missing segment may be created.
+    inline loia::Optional<Fraction> offset() const {
+        if (const auto *relative = loia::get_if<RelativePosition>(&ref)) return relative->offset;
+        if (const auto *at = loia::get_if<MeasurePosition>(&ref)) return at->offset;
+        return loia::nullopt;
     }
 };
 
@@ -107,6 +127,7 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
 Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const ElementAt &at, PitchDomain mode = PitchDomain::Concert);
 
 struct BatchGuard;
+struct Step;
 
 bool can_defer_note_entry(const engrave::score::MasterScore &master, const Batch &batch);
 
@@ -120,6 +141,8 @@ struct EditContext {
 
     Result<Target> property_target(const Ref &ref) const;
     Result<Target> target(const Ref &ref, loia::StrView field, Selector selector = Selector::NONE) const;
+    // A mark's anchor: its event or grace chord by id, or the chord or rest at its position.
+    Result<Target> target(const MarkAnchor &anchor, loia::StrView field, Selector selector = Selector::POSITION) const;
     Result<Target> position_target(const EditAddress &at, bool chord_rest_only) const;
     Result<Target> position_target(const EntryAddress &at) const;
     Result<Position> position(const Target &target) const;
@@ -143,11 +166,21 @@ struct EditContext {
     // Explicit semantic dependency barrier. Invalidates cached targets.
     void prepare_semantics();
 
+    // Sub-operations of the running operation, scoped to one score. An OpRef inside
+    // them counts from the first sub-operation, and what they create is reported, in
+    // order, as created by the enclosing operation. A failure carries the
+    // sub-operation's index in Error::op_index.
+    struct Nested;
+    Result<Nested> prepare_nested(const ScoreSel &score, loia::Span<const Op> ops);
+    Result<void> run_nested(Nested &nested);
+
 private:
     friend struct BatchGuard;
 
+    Result<Step> prepare_op(const Op &op);
     Result<engrave::score::Measure *> measure_at(MeasureIndex index) const;
     Result<void> check_scope(const engrave::score::EngravingObject &object) const;
+    Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
 
     engrave::score::MasterScore &master_;
     loia::Optional<ScoreSel> scope_;
@@ -201,11 +234,21 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op);
 Result<Step> prepare(EditContext &context, const AddText &op);
 Result<Step> prepare(EditContext &context, const SetTempo &op);
 Result<Step> prepare(EditContext &context, const Add &op);
-Result<Step> prepare(EditContext &context, const AddMarking &op);
-Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::ArticulationTextType text_type);
+Result<Step> prepare(EditContext &context, const AddMark &op);
+Result<Step> prepare(EditContext &context, const WritePhrase &op);
+Result<Step> prepare_add(EditContext &context, Target anchor, loia::StrView type, const Props &props,
+                         engrave::score::ArticulationTextType text_type);
 Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props,
                            bool rich = false);
 Result<Step> prepare_clef(EditContext &context, Target target, loia::String clef, const Props &props);
+// A slur, a glissando or a segment line from start to end; with to_bar_end the end names a measure.
+Result<Step> prepare_spanner(EditContext &context, loia::StrView type, Target start, Target end, const Props &props, bool to_bar_end);
+
+struct EditContext::Nested {
+    ScoreSel score;
+    loia::Vec<Step> steps;
+    loia::Vec<bool> classified;
+};
 
 // Owns references to the current score throughout a single edit transaction.
 struct BatchGuard {

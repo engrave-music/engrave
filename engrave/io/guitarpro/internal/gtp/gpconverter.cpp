@@ -1532,7 +1532,7 @@ bool GPConverter::add_simile_mark(const GPBar *bar, int cur_track) {
 
     switch (bar->simile_mark()) {
         case GPBar::SimileMark::SIMPLE: {
-            MeasureRepeat *mr = Factory::create_measure_repeat(segment);
+            auto *mr = Factory::create_measure_repeat(segment);
             mr->set_track(cur_track);
             mr->set_ticks(measure->ticks());
             mr->set_num_measures(1);
@@ -1541,7 +1541,7 @@ bool GPConverter::add_simile_mark(const GPBar *bar, int cur_track) {
             break;
         }
         case GPBar::SimileMark::FIRST_OF_DOUBLE: {
-            MeasureRepeat *mr = Factory::create_measure_repeat(segment);
+            auto *mr = Factory::create_measure_repeat(segment);
             mr->set_track(staff2track(staff_idx));
             mr->set_ticks(measure->ticks());
             mr->set_num_measures(2);

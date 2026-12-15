@@ -21,38 +21,9 @@ namespace sem = engrave::score::semantic;
 
 namespace {
 
-loia::StrView mark_selector_type(const MarkPayload &payload) noexcept {
-    return loia::visit(
-        [](const auto &mark) -> loia::StrView {
-            using M = loia::remove_cvref_t<decltype(mark)>;
-            if constexpr (loia::SameAs<M, DynamicMark>)
-                return "dynamic";
-            else if constexpr (loia::SameAs<M, FermataMark>)
-                return "fermata";
-            else if constexpr (loia::SameAs<M, HarmonyMark>)
-                return "harmony";
-            else if constexpr (loia::SameAs<M, TextMark>) {
-                switch (mark.kind) {
-                    case TextMark::Kind::EXPRESSION: return "expression";
-                    case TextMark::Kind::STAFF: return "staff_text";
-                    case TextMark::Kind::SYSTEM: return "system_text";
-                    case TextMark::Kind::REHEARSAL: return "rehearsal_mark";
-                }
-                return "text";
-            } else if constexpr (loia::SameAs<M, ArticulationMark>)
-                return mark.ornament ? "ornament" : "articulation";
-            else if constexpr (loia::SameAs<M, LyricMark>)
-                return "lyric";
-            else if constexpr (loia::SameAs<M, ArpeggioMark>)
-                return "arpeggio";
-            else if constexpr (loia::SameAs<M, TremoloMark>)
-                return "tremolo";
-            else if constexpr (loia::SameAs<M, ClefMark>)
-                return "clef";
-            else if constexpr (loia::SameAs<M, BarlineMark>)
-                return "barline";
-        },
-        payload);
+loia::StrView mark_selector_type(const MarkBody &body) noexcept {
+    if (const auto *text = loia::get_if<TextMark>(&body)) return text_kind_token(text->kind);
+    return mark_kind(body).kind;
 }
 
 struct MarkBucketKey {
@@ -96,14 +67,15 @@ void verify_all_read_marks_resolve_via_element_at(Document &doc, loia::StrView l
         REQUIRE(measure != nullptr, "{} measure {}", label, bar.measure.index);
         for (const auto &mark : bar.markings) {
             if (!mark.id) continue;
-            const loia::StrView type = mark_selector_type(mark.payload);
-            const loia::i32 staff = mark.staff >= 0 ? mark.staff : 0;
-            const loia::i32 voice = mark.attachment && mark.voice >= 0 ? mark.voice : 0;
-            const MarkBucketKey bucket{bar.measure.index, mark.offset.num, mark.offset.den, staff, voice, loia::String(type)};
+            const loia::StrView type = mark_selector_type(mark.body);
+            const loia::i32 staff = mark.start.at.staff >= 0 ? mark.start.at.staff : 0;
+            const loia::i32 voice = mark.start.event && mark.start.at.voice >= 0 ? mark.start.at.voice : 0;
+            const MarkBucketKey bucket{bar.measure.index, mark.start.at.offset.num, mark.start.at.offset.den, staff, voice,
+                                       loia::String(type)};
             const loia::i32 index = type_counts[bucket]++;
 
             ElementAt selector{
-                .at = {bar.measure.index, staff, voice, mark.offset},
+                .at = {bar.measure.index, staff, voice, mark.start.at.offset},
                 .offset_explicit = true,
                 .type = loia::String(type),
                 .index = index,
@@ -114,11 +86,12 @@ void verify_all_read_marks_resolve_via_element_at(Document &doc, loia::StrView l
             ++checked;
 
             // Also verify generic "text" selector ordering matches read_music order for text marks.
-            if (loia::holds_alternative<TextMark>(mark.payload) && !(mark.scope == MarkScope::SYSTEM && staff > 0)) {
-                const MarkBucketKey text_bucket{bar.measure.index, mark.offset.num, mark.offset.den, staff, 0, loia::String("text")};
+            if (loia::holds_alternative<TextMark>(mark.body) && !(mark.scope == MarkScope::SYSTEM && staff > 0)) {
+                const MarkBucketKey text_bucket{bar.measure.index,   mark.start.at.offset.num, mark.start.at.offset.den, staff, 0,
+                                                loia::String("text")};
                 const loia::i32 text_index = generic_text_counts[text_bucket]++;
                 ElementAt text_selector{
-                    .at = {bar.measure.index, staff, 0, mark.offset},
+                    .at = {bar.measure.index, staff, 0, mark.start.at.offset},
                     .offset_explicit = true,
                     .type = loia::String("text"),
                     .index = text_index,
@@ -352,7 +325,7 @@ TEST("Projection/RevisionCacheHitsInvalidatesOnEditAndBypassesInSession") {
 
     // 2. Editing the score advances source_revision and invalidates the cache.
     const auto before_count = snap1->marks.size();
-    const auto edited = (*doc)->edit(make_batch(AddMarking{.type = "staff_text", .anchor = onset(0), .text = "added"}));
+    const auto edited = (*doc)->edit(make_batch(add_mark(TextMark{TextMark::Kind::STAFF, "added"}, onset(0))));
     REQUIRE((edited && !edited->rejection));
     const auto snap3 = sem::measure_marks(*master.first_measure());
     stats = sem::projection_cache_stats();

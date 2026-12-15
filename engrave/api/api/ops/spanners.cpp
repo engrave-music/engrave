@@ -35,16 +35,17 @@ Result<engrave::score::Measure *> measure_endpoint(const EditContext &context, c
 }
 
 Result<Note *> gliss_endpoint(const EditContext &context, const Target &target) {
+    const ElementAt note{.note_index = target.note};
     if (target.is_position()) {
         auto cr = context.chord_rest_at(target);
         if (!cr) return loia::Unexpected(cr.error());
         if (!(*cr)->is_chord()) return rejected("a glissando requires two notes");
-        return selected_note(*engrave::score::to_chord(*cr), {});
+        return selected_note(*engrave::score::to_chord(*cr), note);
     }
     auto found = context.object(target);
     if (!found) return loia::Unexpected(found.error());
     if ((*found)->is_note()) return engrave::score::to_note(*found);
-    if ((*found)->is_chord()) return selected_note(*engrave::score::to_chord(*found), {});
+    if ((*found)->is_chord()) return selected_note(*engrave::score::to_chord(*found), note);
     return rejected("a glissando requires two notes");
 }
 
@@ -101,21 +102,58 @@ void add_at_ticks(Spanner *spanner, engrave::score::track_idx_t track, const eng
 } // namespace
 
 Result<Step> prepare(EditContext &context, const AddSpanner &op) {
-    const ElementType type = engrave::score::TConv::from_xml(op.type, ElementType::INVALID);
+    const bool glissando = engrave::score::TConv::from_xml(op.type, ElementType::INVALID) == ElementType::GLISSANDO;
     const auto selector = [&](const Ref &ref) {
-        return type == ElementType::GLISSANDO && loia::holds_alternative<ElementAt>(ref) ? Selector::NOTE : Selector::POSITION;
+        return glissando && loia::holds_alternative<ElementAt>(ref) ? Selector::NOTE : Selector::POSITION;
     };
     auto start = context.target(op.start, "start", selector(op.start));
     if (!start) return loia::Unexpected(start.error());
     auto end = context.target(op.end, "end", selector(op.end));
     if (!end) return loia::Unexpected(end.error());
-    if (type != ElementType::SLUR && type != ElementType::GLISSANDO && !segment_line(type))
-        return invalid(loia::format("'{}' is not an addable spanner type", op.type));
-    auto props = settings(op.props, engrave::score::TConv::to_xml(type));
+    return prepare_spanner(context, op.type, loia::move(*start), loia::move(*end), op.props, false);
+}
+
+Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
+    auto start = context.target(op.start, "start", Selector::POSITION);
+    if (!start) return loia::Unexpected(start.error());
+    auto end = context.target(op.end.measure, "end", Selector::MEASURE);
+    if (!end) return loia::Unexpected(end.error());
+    return prepare_spanner(context, op.type, loia::move(*start), loia::move(*end), op.props, true);
+}
+
+Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target start, Target end, const Props &op_props, bool to_bar_end) {
+    const ElementType type = engrave::score::TConv::from_xml(type_name, ElementType::INVALID);
+    if (to_bar_end) {
+        if (end.object && !end.object->is_measure()) return invalid("end: a measure is required");
+        if (!segment_line(type)) return invalid(loia::format("'{}' is not an addable segment spanner type", type_name));
+    } else if (type != ElementType::SLUR && type != ElementType::GLISSANDO && !segment_line(type)) {
+        return invalid(loia::format("'{}' is not an addable spanner type", type_name));
+    }
+    auto props = settings(op_props, engrave::score::TConv::to_xml(type));
     if (!props) return loia::Unexpected(props.error());
-    return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
+    return [start = loia::move(start), end = loia::move(end), type, to_bar_end,
+            props = loia::move(*props)](EditContext &context) -> Result<void> {
         Spanner *spanner = nullptr;
-        if (type == ElementType::GLISSANDO) {
+        if (to_bar_end) {
+            auto first = line_endpoint(context, start);
+            if (!first) return loia::Unexpected(first.error());
+            auto measure = measure_endpoint(context, end);
+            if (!measure) return loia::Unexpected(measure.error());
+            Score *score = first->segment->score();
+            if ((*measure)->score() != score) return invalid("a spanner starts and ends in one score");
+            const auto from = first->segment->tick();
+            const auto to = (*measure)->end_tick();
+            if (to <= from) return invalid("end: the barline must follow the start of the spanner");
+
+            EngravingItem *item = engrave::score::Factory::create_item(type, score->dummy());
+            auto guard = loia::make_defer([item] { delete item; });
+            if (!item || !item->is_spanner() || engrave::score::to_spanner(item)->anchor() != Spanner::Anchor::SEGMENT) {
+                return invalid("a bar-end spanner must be anchored to segments");
+            }
+            guard.dismiss();
+            spanner = engrave::score::to_spanner(item);
+            add_at_ticks(spanner, first->track, from, to);
+        } else if (type == ElementType::GLISSANDO) {
             auto first = gliss_endpoint(context, start);
             if (!first) return loia::Unexpected(first.error());
             auto last = gliss_endpoint(context, end);
@@ -159,41 +197,6 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
             // The end operand supplies only a tick. Linked copies use the track delta in their own score.
             add_at_ticks(spanner, first->track, from, to);
         }
-        set_line_properties(*spanner, props);
-        context.created(spanner);
-        return {};
-    };
-}
-
-Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
-    auto start = context.target(op.start, "start", Selector::POSITION);
-    if (!start) return loia::Unexpected(start.error());
-    auto end = context.target(op.end.measure, "end", Selector::MEASURE);
-    if (!end) return loia::Unexpected(end.error());
-    if (end->object && !end->object->is_measure()) return invalid("end: a measure is required");
-    const ElementType type = engrave::score::TConv::from_xml(op.type, ElementType::INVALID);
-    if (!segment_line(type)) return invalid(loia::format("'{}' is not an addable segment spanner type", op.type));
-    auto props = settings(op.props, engrave::score::TConv::to_xml(type));
-    if (!props) return loia::Unexpected(props.error());
-    return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
-        auto first = line_endpoint(context, start);
-        if (!first) return loia::Unexpected(first.error());
-        auto measure = measure_endpoint(context, end);
-        if (!measure) return loia::Unexpected(measure.error());
-        Score *score = first->segment->score();
-        if ((*measure)->score() != score) return invalid("a spanner starts and ends in one score");
-        const auto from = first->segment->tick();
-        const auto to = (*measure)->end_tick();
-        if (to <= from) return invalid("end: the barline must follow the start of the spanner");
-
-        EngravingItem *item = engrave::score::Factory::create_item(type, score->dummy());
-        auto guard = loia::make_defer([item] { delete item; });
-        if (!item || !item->is_spanner() || engrave::score::to_spanner(item)->anchor() != Spanner::Anchor::SEGMENT) {
-            return invalid("a bar-end spanner must be anchored to segments");
-        }
-        guard.dismiss();
-        auto *spanner = engrave::score::to_spanner(item);
-        add_at_ticks(spanner, first->track, from, to);
         set_line_properties(*spanner, props);
         context.created(spanner);
         return {};

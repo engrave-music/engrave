@@ -131,15 +131,16 @@ Pass `<destination_dir>` to `EngineOptions::resources` when initializing the eng
 
 Public C++23 module interfaces live under `engrave/api/modules/` (exported by `//:engrave` and `//:engrave_fs`):
 
-- `engrave.cppm` (`export module engrave;`): Primary public module umbrella re-exporting all `:engine`, `:document`, `:output`, `:audio`, `:edit`, `:ops`, `:query`, `:music`, `:handle`, `:fn`, `:value`, `:describe`, `:export_warning`, `:error`, and `:version` partitions.
+- `engrave.cppm` (`export module engrave;`): Primary public module umbrella re-exporting all `:engine`, `:document`, `:output`, `:audio`, `:edit`, `:ops`, `:query`, `:music`, `:music_text`, `:handle`, `:fn`, `:value`, `:describe`, `:export_warning`, `:error`, and `:version` partitions.
 - `engine.cppm` (`engrave:engine`): `Engine` runtime lifecycle, font registration, SoundFont configuration, and document creation/opening.
 - `document.cppm` (`engrave:document`): `Document` operations: layout, editing (`edit`, `write_phrase`), atomic rollback and named in-memory snapshots (`EditMode::Atomic`, `checkpoint`, `restore_checkpoint`, `drop_checkpoint`), rendering, audio synthesis (`render_audio`, `prepare_audio`), export, positions, music readback (`read_music`), and queries (`outline`, `query`, `get`).
 - `output.cppm` (`engrave:output`): Export and render options (`ExportOptions`, `RenderOptions`, formats) and the in-capture export progress probe (`ExportProgress`, `export_progress()`).
 - `audio.cppm` (`engrave:audio`): Audio rendering options, mixer parameters, track selection, format settings, and two-phase render handles (`AudioOptions`, `AudioFormat`, `AudioRenderResult`, `ByteSink`, `PreparedAudio`).
 - `edit.cppm` (`engrave:edit`): Batch score edit operation variant and result types (`Op`, `Batch`, `OpResult`, `BatchRejection`, `EditResult`) for atomic or prefix execution.
-- `ops.cppm` (`engrave:ops`): Typed batch edit operation groups (measures, notes, parts, property, spanners, text).
+- `ops.cppm` (`engrave:ops`): Typed batch edit operation groups (measures, notes, parts, property, spanners, text, phrase).
 - `query.cppm` (`engrave:query`): Score inspection, element handles, and property queries.
-- `music.cppm` (`engrave:music`): Structured musical window (notes, markings, spanners) and phrase-entry types (`MusicRange`, `MusicWindow`, `MeasureMusic`, `Phrase`, `PhraseLane`).
+- `music.cppm` (`engrave:music`): Structured musical window (notes, typed marks and lines) and phrase-entry types (`MusicRange`, `MusicWindow`, `MeasureMusic`, `Mark`, `Phrase`, `PhraseLane`).
+- `music_text.cppm` (`engrave:music_text`): Text forms of the same music: the phrase codec (`parse_phrase`, `print_phrase`, `to_phrase`), the window printer (`print_window`), pitch, fraction and grace tokens, and the mark vocabulary (`mark_vocabulary`).
 - `handle.cppm` (`engrave:handle`): Document-scoped `ElementId` values, score/layout addresses (`ScoreSel`, `SegmentAddress`, `PageAddress`, `SystemAddress`, `SpannerSegmentAddress`), and edit references (`OpRef`, `MeasureIndex`, `StaffIndex`, `RelativePosition`, `Ref`, `EditAddress`, `EntryAddress`).
 - `fn.cppm` (`engrave:fn`): Non-owning callable reference (`FnRef<Sig>`) used for synchronous callback parameters (e.g., `ByteSink`, cancellation hooks).
 - `fs.cppm` (`export module engrave.fs;`): Pure-UTF-8, zero-exception filesystem, path, and streaming file facade (`engrave::fs::*`, `File`, `engrave::fs::Error` / `loia::IoError`, Windows `WideString` helpers) re-exported directly from `@loia`.

@@ -92,29 +92,6 @@ Position span_position(const Measure &measure, Tick tick, engrave::score::track_
     return {music_id(measure), reduced(tick - measure.tick()), staff, voice, found == indices.end() ? -1 : found->second};
 }
 
-loia::Array<loia::StrView, 2> mark_text(const MarkPayload &payload) {
-    return loia::visit(
-        [](const auto &mark) -> loia::Array<loia::StrView, 2> {
-            using Mark = loia::remove_cvref_t<decltype(mark)>;
-            if constexpr (loia::SameAs<Mark, DynamicMark>) {
-                return {mark.value.view(), mark.custom_text ? mark.custom_text->view() : loia::StrView{}};
-            } else if constexpr (loia::SameAs<Mark, LyricMark>) {
-                return {mark.text.view(), mark.syllabic.view()};
-            } else if constexpr (loia::SameAs<Mark, HarmonyMark> || loia::SameAs<Mark, TextMark>) {
-                return {mark.text.view(), loia::StrView{}};
-            } else if constexpr (loia::SameAs<Mark, FermataMark> || loia::SameAs<Mark, ArticulationMark>) {
-                return {mark.symbol.view(), loia::StrView{}};
-            } else if constexpr (loia::SameAs<Mark, ArpeggioMark> || loia::SameAs<Mark, TremoloMark> || loia::SameAs<Mark, BarlineMark>) {
-                return {mark.subtype.view(), loia::StrView{}};
-            } else if constexpr (loia::SameAs<Mark, ClefMark>) {
-                return {mark.clef.view(), loia::StrView{}};
-            } else {
-                static_assert(false, "handle text for every MarkPayload alternative");
-            }
-        },
-        payload);
-}
-
 struct MarkRead {
     MeasureMusic &bar;
     const loia::Vec<int> &staves;
@@ -125,12 +102,51 @@ struct MarkRead {
     loia::usize &work;
 };
 
-Result<void> append_mark(const EngravingItem &item, MarkMusic mark, MarkRead &read) {
+bool charge_one(ReadBudget &budget, const loia::String &text) { return charge_text(budget, text.view()); }
+
+bool charge_one(ReadBudget &budget, const loia::Optional<loia::String> &text) { return !text || charge_text(budget, text->view()); }
+
+template <class... Texts>
+bool charge_texts(ReadBudget &budget, const Texts &...texts) {
+    return (charge_one(budget, texts) && ...);
+}
+
+bool charge_body(ReadBudget &budget, const MarkBody &body) {
+    return loia::visit(
+        [&](const auto &mark) {
+            using T = loia::remove_cvref_t<decltype(mark)>;
+            if constexpr (loia::SameAs<T, DynamicMark>) {
+                return charge_texts(budget, mark.value, mark.custom_text);
+            } else if constexpr (loia::SameAs<T, LyricMark>) {
+                return charge_texts(budget, mark.text, mark.syllabic);
+            } else if constexpr (loia::SameAs<T, HarmonyMark> || loia::SameAs<T, TextMark>) {
+                return charge_texts(budget, mark.text);
+            } else if constexpr (loia::SameAs<T, FermataMark> || loia::SameAs<T, ArticulationMark>) {
+                return charge_texts(budget, mark.symbol);
+            } else if constexpr (loia::SameAs<T, ClefMark>) {
+                return charge_texts(budget, mark.clef);
+            } else if constexpr (loia::SameAs<T, SlurMark>) {
+                return charge_texts(budget, mark.direction);
+            } else if constexpr (loia::SameAs<T, HairpinMark>) {
+                return charge_texts(budget, mark.subtype, mark.begin_text, mark.continue_text);
+            } else if constexpr (loia::SameAs<T, GlissandoMark>) {
+                return charge_texts(budget, mark.subtype, mark.text);
+            } else if constexpr (loia::SameAs<T, OttavaMark>) {
+                return charge_texts(budget, mark.subtype, mark.begin_text, mark.continue_text, mark.end_text);
+            } else if constexpr (loia::SameAs<T, PedalMark> || loia::SameAs<T, TextLineMark>) {
+                return charge_texts(budget, mark.begin_text, mark.continue_text, mark.end_text, mark.begin_hook, mark.end_hook);
+            } else if constexpr (loia::SameAs<T, OtherLineMark>) {
+                return charge_texts(budget, mark.type, mark.subtype);
+            } else {
+                return charge_texts(budget, mark.subtype);
+            }
+        },
+        body);
+}
+
+Result<void> append_mark(const EngravingItem &item, Mark mark, MarkRead &read) {
     mark.id = persisted_id(item);
-    if (!charge(read.budget.rows, 1)) return music_limit();
-    for (auto text : mark_text(mark.payload)) {
-        if (!charge_text(read.budget, text)) return music_limit();
-    }
+    if (!charge(read.budget.rows, 1) || !charge_body(read.budget, mark.body)) return music_limit();
     read.bar.markings.push_back(loia::move(mark));
     return {};
 }
@@ -143,22 +159,25 @@ Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, Ma
     if (!charge(read.work, 1)) return music_limit();
     const auto &item = *view.item;
     const auto type = item.type();
+    const auto at = [&](MarkScope scope, int staff, int voice) {
+        return Mark{.scope = scope, .start = {.at = {read.bar.measure.id, written(view.rtick), staff, voice, read.bar.measure.index}}};
+    };
     if (view.owner == MarkOwner::SEGMENT_ELEMENT) {
         if (!view.segment || !engrave::score::semantic::mark_applies_to_selection(view, read.staves.as_span(), read.voices.as_span()))
             return {};
-        MarkMusic mark{.offset = written(view.rtick), .scope = view.scope, .staff = static_cast<int>(view.staff)};
+        auto mark = at(view.scope, static_cast<int>(view.staff), -1);
         if (type == ElementType::CLEF) {
             const auto *clef = engrave::score::to_clef(&item);
             if (clef->is_courtesy() || (!view.segment->is_clef_type() && !view.segment->is_header_clef_type())) return {};
             if (clef->is_header() && view.segment->tick().is_zero()) return {};
-            mark.payload = ClefMark{token(TConv::to_xml(clef->clef_type()))};
+            mark.body = ClefMark{token(TConv::to_xml(clef->clef_type()))};
         } else if (type == ElementType::BAR_LINE) {
             using engrave::score::BarLineType;
             const auto subtype = engrave::score::to_bar_line(&item)->bar_line_type();
             if (subtype == BarLineType::NORMAL || subtype == BarLineType::START_REPEAT || subtype == BarLineType::END_REPEAT ||
                 subtype == BarLineType::END_START_REPEAT)
                 return {};
-            mark.payload = BarlineMark{token(TConv::to_xml(subtype))};
+            mark.body = BarlineMark{token(TConv::to_xml(subtype))};
         } else {
             return {};
         }
@@ -176,34 +195,30 @@ Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, Ma
             if (!charge(read.work, engrave::score::to_text_base(&item)->xml_text().size())) return music_limit();
         }
         if (!engrave::score::semantic::mark_link_accept(view, read.seen_links)) return {};
-        MarkMusic mark{
-            .offset = written(view.rtick),
-            .scope = view.scope,
-            .staff = view.staff == engrave::base::nidx ? -1 : static_cast<int>(view.staff),
-            .voice = view.voice == engrave::base::nidx ? -1 : static_cast<int>(view.voice),
-        };
+        auto mark = at(view.scope, view.staff == engrave::base::nidx ? -1 : static_cast<int>(view.staff),
+                       view.voice == engrave::base::nidx ? -1 : static_cast<int>(view.voice));
         switch (type) {
             case ElementType::DYNAMIC: {
                 const auto &dynamic = static_cast<const engrave::score::Dynamic &>(item);
                 if (dynamic.dynamic_type() == engrave::score::DynamicType::OTHER) {
-                    mark.payload = DynamicMark{dynamic.plain_text()};
+                    mark.body = DynamicMark{dynamic.plain_text()};
                 } else {
                     DynamicMark value{token(TConv::to_xml(dynamic.dynamic_type()))};
                     if (dynamic.has_custom_text()) {
                         loia::String text = dynamic.plain_text();
                         if (text != value.value) value.custom_text = loia::move(text);
                     }
-                    mark.payload = loia::move(value);
+                    mark.body = loia::move(value);
                 }
                 break;
             }
-            case ElementType::FERMATA: mark.payload = FermataMark{symbol_token(engrave::score::to_fermata(&item)->sym_id())}; break;
-            case ElementType::HARMONY: mark.payload = HarmonyMark{engrave::score::to_harmony(&item)->harmony_name()}; break;
+            case ElementType::FERMATA: mark.body = FermataMark{symbol_token(engrave::score::to_fermata(&item)->sym_id())}; break;
+            case ElementType::HARMONY: mark.body = HarmonyMark{engrave::score::to_harmony(&item)->harmony_name()}; break;
             case ElementType::EXPRESSION:
             case ElementType::STAFF_TEXT:
             case ElementType::SYSTEM_TEXT:
             case ElementType::REHEARSAL_MARK:
-                mark.payload = TextMark{engrave::score::semantic::mark_text_kind(type), static_cast<const TextBase &>(item).plain_text()};
+                mark.body = TextMark{engrave::score::semantic::mark_text_kind(type), static_cast<const TextBase &>(item).plain_text()};
                 break;
             default: return {};
         }
@@ -212,27 +227,20 @@ Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, Ma
 
     if (view.owner == MarkOwner::CHORD_REST || view.owner == MarkOwner::GRACE_CHORD) {
         if (!engrave::score::semantic::mark_applies_to_selection(view, read.staves.as_span(), read.voices.as_span())) return {};
-        MarkAttachment attachment;
+        auto mark = at(view.scope, static_cast<int>(view.staff), static_cast<int>(view.voice));
         if (view.attachment && view.attachment->event) {
-            attachment.event = persisted_id(*view.attachment->event);
+            mark.start.event = persisted_id(*view.attachment->event);
             if (view.attachment->grace) {
-                attachment.grace =
+                mark.start.grace =
                     GraceAttachment{view.attachment->grace_after, view.attachment->grace_ordinal, persisted_id(*view.attachment->grace)};
             }
         }
-        MarkMusic mark{
-            .offset = written(view.rtick),
-            .scope = view.scope,
-            .staff = static_cast<int>(view.staff),
-            .voice = static_cast<int>(view.voice),
-            .attachment = loia::move(attachment),
-        };
         switch (type) {
             case ElementType::LYRICS: {
                 const auto *lyric = engrave::score::to_lyrics(&item);
                 LyricMark value{lyric->verse(), lyric->plain_text(), token(TConv::to_xml(lyric->syllabic()))};
                 if (lyric->ticks() > Tick(0, 1)) value.melisma_ticks = reduced(lyric->ticks());
-                mark.payload = loia::move(value);
+                mark.body = loia::move(value);
                 break;
             }
             case ElementType::ARTICULATION:
@@ -241,26 +249,23 @@ Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, Ma
                 auto symbol = articulation->text_type() == engrave::score::ArticulationTextType::NO_TEXT ?
                                   symbol_token(articulation->sym_id()) :
                                   token(TConv::to_xml(articulation->text_type()));
-                mark.payload = ArticulationMark{loia::move(symbol), articulation->is_ornament()};
+                mark.body = ArticulationMark{loia::move(symbol), articulation->is_ornament()};
                 break;
             }
             case ElementType::ARPEGGIO:
             case ElementType::CHORD_BRACKET:
-                mark.payload = ArpeggioMark{loia::String(api::arpeggio_token(engrave::score::to_arpeggio(&item)->arpeggio_type()))};
+                mark.body = ArpeggioMark{loia::String(api::arpeggio_token(engrave::score::to_arpeggio(&item)->arpeggio_type()))};
                 break;
             case ElementType::TREMOLO_SINGLECHORD:
-                mark.payload =
-                    TremoloMark{token(TConv::to_xml(static_cast<const engrave::score::TremoloSingleChord &>(item).tremolo_type()))};
+                mark.body = TremoloMark{token(TConv::to_xml(static_cast<const engrave::score::TremoloSingleChord &>(item).tremolo_type()))};
                 break;
             case ElementType::TREMOLO_TWOCHORD: {
                 const auto &tremolo = static_cast<const engrave::score::TremoloTwoChord &>(item);
-                TremoloMark value{token(TConv::to_xml(tremolo.tremolo_type())), true};
-                if (const auto *end = tremolo.chord2()) {
-                    value.end_event = persisted_id(*end);
-                    if (const auto *measure = end->measure())
-                        value.end = span_position(*measure, end->tick(), end->track(), read.measure_indices);
+                if (const auto *end = tremolo.chord2(); end && end->measure()) {
+                    mark.end = MarkAnchor{.at = span_position(*end->measure(), end->tick(), end->track(), read.measure_indices),
+                                          .event = persisted_id(*end)};
                 }
-                mark.payload = loia::move(value);
+                mark.body = TremoloMark{token(TConv::to_xml(tremolo.tremolo_type())), true};
                 break;
             }
             default: return {};
@@ -284,16 +289,16 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
     notes.reserve(chord.notes().size());
     for (const auto *note : chord.notes()) {
         NoteMusic row{.id = music_id(*note), .incoming = tie_link(note->tie_back(), true), .outgoing = tie_link(note->tie_for(), false)};
-        row.ghost = note->ghost();
-        row.dead = note->dead_note();
+        row.attrs.ghost = note->ghost();
+        row.attrs.dead = note->dead_note();
         const auto pv = engrave::score::semantic::pitch_view(*note);
         if (const auto authored_head = note->authored_head_group()) {
             const bool report = drums ? (!kit || !engrave::score::pitch_is_valid(pv.stored) || !kit->is_valid(pv.stored) ||
                                          *authored_head != kit->note_head(pv.stored)) :
                                         (*authored_head != engrave::score::NoteHeadGroup::HEAD_NORMAL);
             if (report) {
-                row.head = token(TConv::to_xml(*authored_head));
-                if (!charge_text(budget, *row.head)) return music_limit();
+                row.attrs.head = token(TConv::to_xml(*authored_head));
+                if (!charge_text(budget, *row.attrs.head)) return music_limit();
             }
         }
         if (drums) {
@@ -449,23 +454,65 @@ const Measure *source_measure(const Score &score, Tick tick) {
     return nullptr;
 }
 
-loia::Optional<ElementId> source_anchor(const Spanner &span, const Measure &measure, Tick tick, bool end) {
-    const auto *attached = end ? span.end_element() : span.start_element();
-    if (span.anchor() == Spanner::Anchor::NOTE) return optional_id(attached);
-    if (span.anchor() == Spanner::Anchor::MEASURE) return music_id(measure);
-    if (span.system_flag()) return loia::nullopt;
-    // The track and tick cannot distinguish a grace anchor from its principal.
-    if (span.anchor() == Spanner::Anchor::CHORDREST && attached && attached->is_chord() && engrave::score::to_chord(attached)->is_grace() &&
-        attached->score() == measure.score() && attached->tick() == tick)
-        return optional_id(attached);
-    const auto track = end ? span.effective_track2() : span.track();
-    if (track == engrave::base::nidx) return loia::nullopt;
-    const auto *segment = measure.find_segment(engrave::score::SegmentType::CHORD_REST, tick);
-    if (!segment) return loia::nullopt;
-    if (const auto id = optional_id(segment->element(track))) return id;
-    if (span.anchor() == Spanner::Anchor::SEGMENT && !span.is_voice_specific())
-        return optional_id(segment->first_element(engrave::score::track2staff(track)));
+// Where a grace chord sits among its principal's graces.
+loia::Optional<GraceAttachment> grace_attachment(const Chord &grace, const Chord *&principal) {
+    const auto *owner = grace.ownership_parent();
+    principal = owner && owner->is_chord() ? engrave::score::to_chord(owner) : nullptr;
+    if (!principal) return loia::nullopt;
+    for (bool after : loia::Array{false, true}) {
+        int ordinal = 0;
+        for (const auto *candidate : after ? principal->grace_notes_after() : principal->grace_notes_before()) {
+            if (candidate == &grace) return GraceAttachment{after, ordinal, optional_id(&grace)};
+            ++ordinal;
+        }
+    }
     return loia::nullopt;
+}
+
+MarkAnchor span_anchor(const Spanner &span, const Measure &measure, Tick tick, bool end, const MeasureIndices &indices) {
+    MarkAnchor anchor{.at = span_position(measure, tick, end ? span.effective_track2() : span.track(), indices)};
+    const auto *attached = end ? span.end_element() : span.start_element();
+    // The track and tick cannot distinguish a grace anchor from its principal.
+    const auto narrow_to_grace = [&](const Chord &chord) {
+        const Chord *principal = nullptr;
+        if (!chord.is_grace()) return false;
+        if (auto grace = grace_attachment(chord, principal)) {
+            anchor.event = optional_id(principal);
+            anchor.grace = loia::move(grace);
+        } else {
+            anchor.event = optional_id(&chord);
+        }
+        return true;
+    };
+    if (span.anchor() == Spanner::Anchor::NOTE) {
+        anchor.event = optional_id(attached);
+        if (attached && attached->is_note()) {
+            const auto &note = *engrave::score::to_note(attached);
+            if (const auto *chord = note.chord()) {
+                const auto &notes = chord->notes();
+                anchor.note = static_cast<loia::i32>(loia::find(notes.begin(), notes.end(), &note) - notes.begin());
+                const Chord *principal = nullptr;
+                if (chord->is_grace()) anchor.grace = grace_attachment(*chord, principal);
+            }
+        }
+        return anchor;
+    }
+    if (span.anchor() == Spanner::Anchor::MEASURE) {
+        anchor.event = music_id(measure);
+        return anchor;
+    }
+    if (span.system_flag()) return anchor;
+    if (span.anchor() == Spanner::Anchor::CHORDREST && attached && attached->is_chord() && attached->score() == measure.score() &&
+        attached->tick() == tick && narrow_to_grace(*engrave::score::to_chord(attached)))
+        return anchor;
+    const auto track = end ? span.effective_track2() : span.track();
+    if (track == engrave::base::nidx) return anchor;
+    const auto *segment = measure.find_segment(engrave::score::SegmentType::CHORD_REST, tick);
+    if (!segment) return anchor;
+    anchor.event = optional_id(segment->element(track));
+    if (!anchor.event && span.anchor() == Spanner::Anchor::SEGMENT && !span.is_voice_specific())
+        anchor.event = optional_id(segment->first_element(engrave::score::track2staff(track)));
+    return anchor;
 }
 
 bool span_selected(const Spanner &source, const loia::Vec<int> &staves, const loia::Vec<int> &voices) {
@@ -493,81 +540,120 @@ loia::Optional<loia::String> line_text(const Spanner &source, loia::String text)
     return plain;
 }
 
-loia::Optional<SpanDetail> read_span_detail(const Spanner &source, loia::Optional<loia::String> &subtype) {
+// What a line shows beside its ends. Each kind keeps the fields its mark has.
+struct LineRead {
+    loia::Optional<loia::String> subtype;
+    loia::Optional<loia::String> direction;
+    bool niente = false;
+    loia::Optional<loia::String> text;
+    loia::Optional<loia::String> begin_text;
+    loia::Optional<loia::String> continue_text;
+    loia::Optional<loia::String> end_text;
+    loia::Optional<loia::String> begin_hook;
+    loia::Optional<loia::String> end_hook;
+
+    bool has_detail() const { return direction || niente || text || begin_text || continue_text || end_text || begin_hook || end_hook; }
+};
+
+LineRead read_line(const Spanner &source) {
     using engrave::score::DirectionV;
     using engrave::score::Pid;
     using engrave::score::PropertyFlags;
     using engrave::score::TextLineBase;
-    SpanDetail detail;
+    LineRead line;
     if (source.is_slur()) {
         const auto direction = engrave::score::to_slur(&source)->slur_direction();
-        if (direction == DirectionV::UP) detail.direction = loia::String("up");
-        if (direction == DirectionV::DOWN) detail.direction = loia::String("down");
+        if (direction == DirectionV::UP) line.direction = loia::String("up");
+        if (direction == DirectionV::DOWN) line.direction = loia::String("down");
     } else if (source.is_hairpin()) {
         const auto &hairpin = *engrave::score::to_hairpin(&source);
         const auto name = api::hairpin_token(hairpin.hairpin_type());
-        if (!name.empty()) subtype = loia::String(name);
-        detail.niente = hairpin.hairpin_circled_tip();
-        if (hairpin.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) detail.begin_text = line_text(source, hairpin.begin_text());
+        if (!name.empty()) line.subtype = loia::String(name);
+        line.niente = hairpin.hairpin_circled_tip();
+        if (hairpin.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) line.begin_text = line_text(source, hairpin.begin_text());
         if (hairpin.property_flags(Pid::CONTINUE_TEXT) != PropertyFlags::STYLED)
-            detail.continue_text = line_text(source, hairpin.continue_text());
+            line.continue_text = line_text(source, hairpin.continue_text());
     } else if (source.is_glissando()) {
         const auto &gliss = *engrave::score::to_glissando(&source);
-        subtype = loia::String(gliss.glissando_type() == engrave::score::GlissandoType::WAVY ? "wavy" : "straight");
-        if (gliss.property_flags(Pid::GLISS_TEXT) != PropertyFlags::STYLED) detail.text = line_text(source, gliss.text());
+        line.subtype = loia::String(gliss.glissando_type() == engrave::score::GlissandoType::WAVY ? "wavy" : "straight");
+        if (gliss.property_flags(Pid::GLISS_TEXT) != PropertyFlags::STYLED) line.text = line_text(source, gliss.text());
     } else if (source.is_trill()) {
-        subtype = token(TConv::to_xml(engrave::score::to_trill(&source)->trill_type()));
+        line.subtype = token(TConv::to_xml(engrave::score::to_trill(&source)->trill_type()));
     } else if (source.is_ottava()) {
         const auto &ottava = *engrave::score::to_ottava(&source);
-        subtype = loia::String(engrave::score::Ottava::ottava_type_name(ottava.ottava_type()));
-        if (ottava.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) detail.begin_text = line_text(source, ottava.begin_text());
+        line.subtype = loia::String(engrave::score::Ottava::ottava_type_name(ottava.ottava_type()));
+        if (ottava.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) line.begin_text = line_text(source, ottava.begin_text());
         if (ottava.property_flags(Pid::CONTINUE_TEXT) != PropertyFlags::STYLED)
-            detail.continue_text = line_text(source, ottava.continue_text());
-        if (ottava.property_flags(Pid::END_TEXT) != PropertyFlags::STYLED) detail.end_text = line_text(source, ottava.end_text());
+            line.continue_text = line_text(source, ottava.continue_text());
+        if (ottava.property_flags(Pid::END_TEXT) != PropertyFlags::STYLED) line.end_text = line_text(source, ottava.end_text());
     } else if (source.is_pedal() || source.is_text_line()) {
-        const auto &line = static_cast<const TextLineBase &>(source);
-        detail.begin_text = line_text(source, line.begin_text());
-        detail.continue_text = line_text(source, line.continue_text());
-        detail.end_text = line_text(source, line.end_text());
-        detail.begin_hook = hook_token(line.begin_hook_type());
-        detail.end_hook = hook_token(line.end_hook_type());
+        const auto &text_line = static_cast<const TextLineBase &>(source);
+        line.begin_text = line_text(source, text_line.begin_text());
+        line.continue_text = line_text(source, text_line.continue_text());
+        line.end_text = line_text(source, text_line.end_text());
+        line.begin_hook = hook_token(text_line.begin_hook_type());
+        line.end_hook = hook_token(text_line.end_hook_type());
     }
-    if (detail.direction || detail.niente || detail.text || detail.begin_text || detail.continue_text || detail.end_text ||
-        detail.begin_hook || detail.end_hook)
-        return detail;
-    return loia::nullopt;
+    return line;
 }
 
-engrave::score::semantic::SpanView make_span_view(const Spanner &source, const Measure &start, const Measure &finish,
-                                                  const SpanMusic &span) {
-    engrave::score::semantic::SpanView view{
+// A hairpin carries the voice assignment a dynamic does; every other line has the scope of its kind.
+MarkScope line_scope(const Spanner &source) {
+    using engrave::score::VoiceAssignment;
+    if (!source.is_hairpin()) return engrave::score::semantic::mark_scope(source);
+    switch (engrave::score::to_hairpin(&source)->voice_assignment()) {
+        case VoiceAssignment::ALL_VOICE_IN_INSTRUMENT: return MarkScope::INSTRUMENT;
+        case VoiceAssignment::CURRENT_VOICE_ONLY: return MarkScope::VOICE;
+        case VoiceAssignment::ALL_VOICE_IN_STAFF: break;
+    }
+    return MarkScope::STAFF;
+}
+
+MarkBody line_body(const Spanner &source, LineRead line) {
+    auto subtype = [&] { return line.subtype.value_or(loia::String{}); };
+    if (source.is_slur()) return SlurMark{loia::move(line.direction)};
+    if (source.is_hairpin()) return HairpinMark{subtype(), line.niente, loia::move(line.begin_text), loia::move(line.continue_text)};
+    if (source.is_glissando()) return GlissandoMark{subtype(), loia::move(line.text)};
+    if (source.is_trill()) return TrillMark{subtype()};
+    if (source.is_ottava())
+        return OttavaMark{subtype(), loia::move(line.begin_text), loia::move(line.continue_text), loia::move(line.end_text)};
+    if (source.is_pedal())
+        return PedalMark{loia::move(line.begin_text), loia::move(line.continue_text), loia::move(line.end_text),
+                         loia::move(line.begin_hook), loia::move(line.end_hook)};
+    if (source.is_text_line())
+        return TextLineMark{loia::move(line.begin_text), loia::move(line.continue_text), loia::move(line.end_text),
+                            loia::move(line.begin_hook), loia::move(line.end_hook)};
+    return OtherLineMark{source.type_name(), loia::move(line.subtype)};
+}
+
+engrave::score::semantic::SpanView make_span_view(const Spanner &source, const Measure &start, const Measure &finish, const Position &from,
+                                                  const Position &to, const LineRead &line) {
+    const auto text = [](const loia::Optional<loia::String> &value) { return value.value_or(loia::String{}); };
+    return {
         .spanner = &source,
         .start_measure = &start,
         .end_measure = &finish,
-        .start_measure_index = span.start.measure_index,
-        .end_measure_index = span.end.measure_index,
-        .start_offset = Tick(span.start.offset.num, span.start.offset.den),
-        .end_offset = Tick(span.end.offset.num, span.end.offset.den),
-        .start_staff = span.start.staff < 0 ? engrave::base::nidx : static_cast<engrave::score::staff_idx_t>(span.start.staff),
-        .start_voice = span.start.voice < 0 ? engrave::base::nidx : static_cast<engrave::score::voice_idx_t>(span.start.voice),
-        .end_staff = span.end.staff < 0 ? engrave::base::nidx : static_cast<engrave::score::staff_idx_t>(span.end.staff),
-        .end_voice = span.end.voice < 0 ? engrave::base::nidx : static_cast<engrave::score::voice_idx_t>(span.end.voice),
+        .start_measure_index = from.measure_index,
+        .end_measure_index = to.measure_index,
+        .start_offset = Tick(from.offset.num, from.offset.den),
+        .end_offset = Tick(to.offset.num, to.offset.den),
+        .start_staff = from.staff < 0 ? engrave::base::nidx : static_cast<engrave::score::staff_idx_t>(from.staff),
+        .start_voice = from.voice < 0 ? engrave::base::nidx : static_cast<engrave::score::voice_idx_t>(from.voice),
+        .end_staff = to.staff < 0 ? engrave::base::nidx : static_cast<engrave::score::staff_idx_t>(to.staff),
+        .end_voice = to.voice < 0 ? engrave::base::nidx : static_cast<engrave::score::voice_idx_t>(to.voice),
         .scope = engrave::score::semantic::mark_scope(source),
         .type_name = source.type_name(),
+        .subtype = text(line.subtype),
+        .has_detail = line.has_detail(),
+        .niente = line.niente,
+        .direction = text(line.direction),
+        .text = text(line.text),
+        .begin_text = text(line.begin_text),
+        .continue_text = text(line.continue_text),
+        .end_text = text(line.end_text),
+        .begin_hook = text(line.begin_hook),
+        .end_hook = text(line.end_hook),
     };
-    if (span.subtype) view.subtype = *span.subtype;
-    if (span.detail) {
-        view.has_detail = true;
-        view.niente = span.detail->niente;
-        if (span.detail->direction) view.direction = *span.detail->direction;
-        if (span.detail->text) view.text = *span.detail->text;
-        if (span.detail->begin_text) view.begin_text = *span.detail->begin_text;
-        if (span.detail->continue_text) view.continue_text = *span.detail->continue_text;
-        if (span.detail->end_text) view.end_text = *span.detail->end_text;
-        if (span.detail->begin_hook) view.begin_hook = *span.detail->begin_hook;
-        if (span.detail->end_hook) view.end_hook = *span.detail->end_hook;
-    }
-    return view;
 }
 
 Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Vec<int> &staves, const loia::Vec<int> &voices,
@@ -576,7 +662,7 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
 
     struct ProjectedSpan {
         engrave::score::semantic::SpanView view;
-        SpanMusic music;
+        Mark music;
     };
 
     loia::Vec<ProjectedSpan> projected_spanners;
@@ -597,37 +683,29 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
             finish = finish->prev_measure();
         if (!finish && end_tick == score.last_measure()->end_tick()) finish = score.last_measure();
         if (!start || !finish) return {};
-        if (!charge(budget.rows, 1)) return music_limit();
-        loia::String type_name = source.type_name();
-        if (!charge_text(budget, type_name)) return music_limit();
-        loia::Optional<loia::String> subtype;
-        auto detail = read_span_detail(source, subtype);
-        if (subtype && !charge_text(budget, *subtype)) return music_limit();
-        if (detail) {
-            for (const auto *text : loia::Array{&detail->direction, &detail->text, &detail->begin_text, &detail->continue_text,
-                                                &detail->end_text, &detail->begin_hook, &detail->end_hook}) {
-                if (*text && !charge_text(budget, **text)) return music_limit();
-            }
-        }
+        if (!charge(budget.rows, 1) || !charge_text(budget, source.type_name())) return music_limit();
         seen.insert(*id);
-        SpanMusic span{*id,
-                       loia::move(type_name),
-                       loia::move(subtype),
-                       span_position(*start, start_tick, source.track(), indices),
-                       span_position(*finish, end_tick, source.effective_track2(), indices),
-                       source_anchor(source, *start, start_tick, false),
-                       source_anchor(source, *finish, end_tick, true),
-                       loia::move(detail)};
+        const auto from = span_position(*start, start_tick, source.track(), indices);
+        const auto to = span_position(*finish, end_tick, source.effective_track2(), indices);
         if (source.is_volta()) {
             const auto &volta = static_cast<const engrave::score::Volta &>(source);
             const auto &src_endings = volta.endings();
             if (!charge(budget.rows, src_endings.size())) return music_limit();
             loia::Vec<int> endings(src_endings.data(), src_endings.data() + src_endings.size());
-            window.voltas.push_back({loia::move(span), loia::move(endings), volta.volta_type() == engrave::score::Volta::Type::CLOSED});
-        } else {
-            auto view = make_span_view(source, *start, *finish, span);
-            projected_spanners.push_back({loia::move(view), loia::move(span)});
+            window.voltas.push_back({*id, from, to, loia::move(endings), volta.volta_type() == engrave::score::Volta::Type::CLOSED});
+            return {};
         }
+        auto line = read_line(source);
+        auto view = make_span_view(source, *start, *finish, from, to, line);
+        Mark mark{.id = *id,
+                  .scope = line_scope(source),
+                  .start = span_anchor(source, *start, start_tick, false, indices),
+                  .end = span_anchor(source, *finish, end_tick, true, indices),
+                  .body = line_body(source, loia::move(line))};
+        // A segment line that reaches the end of its last bar cannot name that onset as a position.
+        mark.end->bar_end = anchor == Spanner::Anchor::SEGMENT && end_tick == finish->end_tick() && end_tick > finish->tick();
+        if (!charge_body(budget, mark.body)) return music_limit();
+        projected_spanners.push_back({loia::move(view), loia::move(mark)});
         return {};
     };
     for (const auto &[tick, spanner] : score.spanner()) {

@@ -12,6 +12,7 @@ export import :error;
 export import :output;
 export import :edit;
 export import :music;
+export import :music_text;
 export import :audio;
 export import :document;
 export import :engine;

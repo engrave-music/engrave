@@ -294,6 +294,36 @@ Result<Target> EditContext::position_target(const EntryAddress &at) const {
     return loia::visit([this](const auto &value) { return position_target(EditAddress{value}, true); }, at);
 }
 
+Result<Target> EditContext::target(const MarkAnchor &anchor, loia::StrView field, Selector selector) const {
+    Result<Target> made = Target{};
+    if (anchor.grace && anchor.grace->chord) {
+        made = target(Ref{*anchor.grace->chord}, field, selector);
+    } else if (anchor.event) {
+        made = target(Ref{*anchor.event}, field, selector);
+        if (made) made->grace = anchor.grace;
+    } else {
+        // A read leaves the staff or voice at -1 where the mark has none; such a mark sits on the first.
+        const auto &at = anchor.at;
+        if (at.offset.num < 0 || !to_reduced_engine_fraction(at.offset))
+            return in_field(Result<Target>(fail(ErrorCode::INVALID_ARGUMENT, "invalid offset")), field);
+        made = Target{.ref = MeasurePosition{at.measure, loia::max(at.staff, 0), loia::max(at.voice, 0), at.offset},
+                      .field = field,
+                      .grace = anchor.grace};
+    }
+    if (made) made->note = anchor.note;
+    return made;
+}
+
+Result<EngravingObject *> EditContext::narrowed(const Target &target, EngravingObject *object) const {
+    if (!target.grace || !object) return object;
+    if (!object->is_chord()) return fail(ErrorCode::EDIT_REJECTED, "a grace attachment requires a principal chord");
+    const auto *chord = engrave::score::to_chord(object);
+    int ordinal = 0;
+    for (auto *grace : target.grace->after ? chord->grace_notes_after() : chord->grace_notes_before())
+        if (ordinal++ == target.grace->ordinal) return grace;
+    return fail(ErrorCode::EDIT_REJECTED, loia::format("the chord has no grace chord {} on that side", target.grace->ordinal));
+}
+
 Result<void> EditContext::check_scope(const EngravingObject &object) const {
     if (scoped_score_ && object.score() != scoped_score_)
         return fail(ErrorCode::INVALID_ARGUMENT, "the operand belongs to a different score than the batch scope");
@@ -321,8 +351,20 @@ Result<Position> EditContext::position(const Target &target) const {
             return Position{*address, *measure};
         }
 
-        const auto &relative = loia::get<RelativePosition>(target.ref);
-        const auto measure = measure_at(relative.measure);
+        RelativePosition relative;
+        Result<engrave::score::Measure *> measure = nullptr;
+        if (const auto *named = loia::get_if<MeasurePosition>(&target.ref)) {
+            relative = {{}, named->staff, named->voice, named->offset};
+            const auto found = resolve(master_, named->measure);
+            if (!found) return loia::Unexpected(found.error());
+            if (!found->object->is_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "the position must name a measure");
+            if (auto allowed = check_scope(*found->object); !allowed) return loia::Unexpected(allowed.error());
+            if (found->object->score()->read_only()) return fail(ErrorCode::INVALID_ARGUMENT, "the measure cannot be edited");
+            measure = engrave::score::to_measure(found->object);
+        } else {
+            relative = loia::get<RelativePosition>(target.ref);
+            measure = measure_at(relative.measure);
+        }
         if (!measure) return loia::Unexpected(measure.error());
         if (const auto staves = (*measure)->score()->nstaves(); static_cast<loia::usize>(relative.staff) >= staves)
             return past_end(PositionError::Kind::STAFF, relative.staff, staves, ErrorCode::EDIT_REJECTED);
@@ -347,7 +389,7 @@ Result<Position> EditContext::position(const Target &target) const {
 
 Result<engrave::score::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
     const auto locate = [&]() -> Result<engrave::score::Segment *> {
-        const bool relative = loia::holds_alternative<RelativePosition>(target.ref);
+        const bool relative = !loia::holds_alternative<SegmentAddress>(target.ref);
         bool ambiguous = false;
         auto *segment = find_segment(*position.measure, position.address, &ambiguous);
         if (ambiguous)
@@ -385,7 +427,11 @@ Result<engrave::score::ChordRest *> EditContext::chord_rest_at(const Target &tar
         item = *found;
         if (item->is_note()) item = engrave::score::to_note(item)->chord();
     }
-    if (item && item->is_chord_rest()) return engrave::score::to_chord_rest(item);
+    if (item && item->is_chord_rest()) {
+        const auto found = in_field(narrowed(target, item), target.field);
+        if (!found) return loia::Unexpected(found.error());
+        return engrave::score::to_chord_rest(*found);
+    }
     const auto code = target.is_position() ? ErrorCode::EDIT_REJECTED : ErrorCode::INVALID_ARGUMENT;
     return fail(code, loia::format("{}: a chord or rest is required at the requested position", target.field));
 }
@@ -441,6 +487,7 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
         return again->object;
     };
     auto found = locate();
+    if (found) found = narrowed(target, *found);
     if (found) {
         if (auto allowed = check_scope(**found); !allowed) found = loia::Unexpected(allowed.error());
     }
@@ -484,6 +531,94 @@ void EditContext::prepare_semantics() {
     assign_missing_ids(master_);
 }
 
+Result<Step> EditContext::prepare_op(const Op &op) {
+    return loia::visit(
+        [this](const auto &value) -> Result<Step> {
+            if (scope_ && scope_->excerpt && requires_master_score(value))
+                return fail(ErrorCode::INVALID_ARGUMENT, "scope: this operation requires the master score");
+            return prepare(*this, value);
+        },
+        op);
+}
+
+namespace {
+// Swaps in the scope and the OpRef numbering of a composite operation's sub-operations.
+struct NestedScope {
+    loia::Optional<ScoreSel> &scope;
+    engrave::score::Score *&scoped_score;
+    loia::Vec<loia::Vec<engrave::score::SourceHandle>> &created;
+    loia::usize &op;
+    loia::Optional<ScoreSel> outer_scope = scope;
+    engrave::score::Score *outer_score = scoped_score;
+    loia::Vec<loia::Vec<engrave::score::SourceHandle>> outer_created = loia::move(created);
+    loia::usize outer_op = op;
+    bool keep = false;
+
+    // Restores the enclosing operation and, once every sub-operation ran, hands it what they created.
+    ~NestedScope() {
+        auto nested = loia::move(created);
+        scope = loia::move(outer_scope);
+        scoped_score = outer_score;
+        created = loia::move(outer_created);
+        op = outer_op;
+        if (!keep) return;
+        for (auto &list : nested) created[op].append_range(list.as_span());
+    }
+};
+} // namespace
+
+Result<EditContext::Nested> EditContext::prepare_nested(const ScoreSel &selection, loia::Span<const Op> ops) {
+    if (scope_ && scope_->excerpt != selection.excerpt)
+        return fail(ErrorCode::INVALID_ARGUMENT, "score: the selection conflicts with the batch scope");
+    auto selected = in_field(score(selection), "scope");
+    if (!selected) return loia::Unexpected(selected.error());
+    NestedScope nesting{scope_, scoped_score_, created_, op_};
+    scope_ = selection;
+    scoped_score_ = *selected;
+    created_.clear();
+    created_.resize(ops.size());
+    Nested nested{.score = selection};
+    nested.steps.reserve(ops.size());
+    for (loia::usize i = 0; i < ops.size(); ++i) {
+        op_ = i;
+        auto step = prepare_op(ops[i]);
+        if (!step) {
+            step.error().op_index = i;
+            return loia::Unexpected(loia::move(step.error()));
+        }
+        nested.steps.push_back(loia::move(*step));
+        nested.classified.push_back(
+            loia::visit([](const auto &value) { return classified_operation<loia::remove_cvref_t<decltype(value)>>; }, ops[i]));
+    }
+    return nested;
+}
+
+Result<void> EditContext::run_nested(Nested &nested) {
+    NestedScope nesting{scope_, scoped_score_, created_, op_};
+    scope_ = nested.score;
+    created_.clear();
+    created_.resize(nested.steps.size());
+    for (loia::usize i = 0; i < nested.steps.size(); ++i) {
+        op_ = i;
+        if (i) prepare_semantics();
+        auto selected = in_field(score(nested.score), "scope");
+        Result<void> applied = selected ? Result<void>{} : Result<void>(loia::Unexpected(selected.error()));
+        if (selected) {
+            scoped_score_ = *selected;
+            if (nested.classified[i]) engrave::score::begin_classified_edit(master_);
+            applied = nested.steps[i](*this);
+            if (nested.classified[i]) engrave::score::end_classified_edit(master_);
+        }
+        if (!applied) {
+            applied.error().op_index = i;
+            return applied;
+        }
+        ++epoch_;
+    }
+    nesting.keep = true;
+    return {};
+}
+
 BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).master) {}
 
 Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) const {
@@ -517,13 +652,7 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     steps.reserve(batch.ops.size());
     for (loia::usize i = 0; i < batch.ops.size(); ++i) {
         context_.op_ = i;
-        auto step = loia::visit(
-            [this](const auto &op) -> Result<Step> {
-                if (context_.scope_ && context_.scope_->excerpt && requires_master_score(op))
-                    return fail(ErrorCode::INVALID_ARGUMENT, "scope: this operation requires the master score");
-                return prepare(context_, op);
-            },
-            batch.ops[i]);
+        auto step = context_.prepare_op(batch.ops[i]);
         if (!step) {
             auto error = loia::move(step.error());
             error.op_index = i;
