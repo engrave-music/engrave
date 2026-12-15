@@ -2138,17 +2138,16 @@ bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
     } else if (tag == "boxAutoSize") {
         b->set_auto_size_enabled(e.read_bool());
     } else if (tag == "Text") {
-        Text *t;
         if (b->is_t_box()) {
-            t = to_t_box(b)->text();
+            Text *t = to_t_box(b)->text();
             TRead::read(t, e, ctx);
         } else {
-            t = Factory::create_text(b);
-            TRead::read(t, e, ctx);
+            OwnedPtr<Text> t(Factory::create_text(b));
+            TRead::read(t.get(), e, ctx);
             if (t->empty()) {
                 LOGD("read empty text");
             } else {
-                b->add(t);
+                b->add(t.release());
             }
         }
     } else if (tag == "Symbol") {

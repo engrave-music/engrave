@@ -415,4 +415,136 @@ TEST("TextOps/DeadAndGhostProvenance") {
     CHECK(!note_music.attrs.dead);
 }
 
+TEST("TextOps/SetScoreInfoEmptyStringHandling") {
+    using namespace engrave::score;
+
+    // Clearing title on a score without a VBox creates no VBox and matches save/reopen.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        auto &score = master_of(**doc);
+        REQUIRE(!score.first()->is_v_box());
+        REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = ""}))));
+        CHECK(!score.first()->is_v_box());
+        CHECK(score.get_text(TextStyleType::TITLE) == nullptr);
+        CHECK(score.meta_tag("workTitle").empty());
+
+        auto reopened = handles_test::reopen(**doc);
+        REQUIRE(reopened);
+        auto &reopened_score = master_of(**reopened);
+        CHECK(!reopened_score.first()->is_v_box());
+        CHECK(reopened_score.get_text(TextStyleType::TITLE) == nullptr);
+        CHECK(reopened_score.meta_tag("workTitle").empty());
+    }
+
+    // Clearing metadata-only workTitle without a VBox advances revision and clears metadata without creating a VBox.
+    {
+        auto doc = handles_test::open_text(R"(<museScore version="5.00"><Score><Division>480</Division>
+<metaTag name="workTitle">MetaOnly</metaTag>
+<Part><Staff id="1"/><Instrument id="piano"/></Part><Staff id="1"><Measure><voice>
+<Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff></Score></museScore>)");
+        REQUIRE(doc);
+        auto &score = master_of(**doc);
+        REQUIRE(!score.first()->is_v_box());
+        REQUIRE(score.meta_tag("workTitle") == "MetaOnly");
+        const auto rev = (*doc)->revision();
+        REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = ""}))));
+        CHECK((*doc)->revision() == rev + 1);
+        CHECK(!score.first()->is_v_box());
+        CHECK(score.get_text(TextStyleType::TITLE) == nullptr);
+        CHECK(score.meta_tag("workTitle").empty());
+
+        auto reopened = handles_test::reopen(**doc);
+        REQUIRE(reopened);
+        auto &reopened_score = master_of(**reopened);
+        CHECK(!reopened_score.first()->is_v_box());
+        CHECK(reopened_score.get_text(TextStyleType::TITLE) == nullptr);
+        CHECK(reopened_score.meta_tag("workTitle").empty());
+    }
+
+    // Setting a title then clearing it removes the Text live and matches save/reopen.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        auto &score = master_of(**doc);
+        REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = "Old"}))));
+        REQUIRE(score.first()->is_v_box());
+        REQUIRE(score.get_text(TextStyleType::TITLE) != nullptr);
+        CHECK(score.get_text(TextStyleType::TITLE)->plain_text() == "Old");
+        CHECK(score.meta_tag("workTitle") == "Old");
+
+        const auto rev = (*doc)->revision();
+        REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = ""}))));
+        CHECK((*doc)->revision() == rev + 1);
+        CHECK(score.get_text(TextStyleType::TITLE) == nullptr);
+        CHECK(score.meta_tag("workTitle").empty());
+
+        auto reopened = handles_test::reopen(**doc);
+        REQUIRE(reopened);
+        auto &reopened_score = master_of(**reopened);
+        CHECK(reopened_score.first()->is_v_box());
+        CHECK(reopened_score.get_text(TextStyleType::TITLE) == nullptr);
+        CHECK(reopened_score.meta_tag("workTitle").empty());
+    }
+
+    // Reading an MSCX with an empty Text inside VBox discards and destroys it cleanly.
+    {
+        auto doc = handles_test::open_text(R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument id="piano"/></Part><Staff id="1">
+<VBox><Text><style>title</style><text></text></Text></VBox>
+<Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff></Score></museScore>)");
+        REQUIRE(doc);
+        auto &score = master_of(**doc);
+        REQUIRE(score.first()->is_v_box());
+        CHECK(score.get_text(TextStyleType::TITLE) == nullptr);
+    }
+}
+
+TEST("TextOps/SetScoreInfoPropagatesToLinkedExcerpts") {
+    using namespace engrave::score;
+
+    auto doc = doc_with_part("violin");
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = "Old"}, GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+
+    auto &master = master_of(**doc);
+    REQUIRE(!master.excerpts().empty());
+    Score *excerpt = master.excerpts().front()->excerpt_score();
+    REQUIRE(excerpt != nullptr);
+    REQUIRE(master.get_text(TextStyleType::TITLE) != nullptr);
+    REQUIRE(excerpt->get_text(TextStyleType::TITLE) != nullptr);
+    CHECK(master.get_text(TextStyleType::TITLE)->plain_text() == "Old");
+    CHECK(excerpt->get_text(TextStyleType::TITLE)->plain_text() == "Old");
+
+    // Updating the title propagates to both master and linked excerpt header Text and survives save/reopen.
+    REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = "New"}))));
+    CHECK(master.get_text(TextStyleType::TITLE)->plain_text() == "New");
+    CHECK(excerpt->get_text(TextStyleType::TITLE)->plain_text() == "New");
+
+    auto reopened = handles_test::reopen(**doc);
+    REQUIRE(reopened);
+    auto &reopened_master = master_of(**reopened);
+    REQUIRE(!reopened_master.excerpts().empty());
+    Score *reopened_excerpt = reopened_master.excerpts().front()->excerpt_score();
+    REQUIRE(reopened_excerpt != nullptr);
+    REQUIRE(reopened_master.get_text(TextStyleType::TITLE) != nullptr);
+    REQUIRE(reopened_excerpt->get_text(TextStyleType::TITLE) != nullptr);
+    CHECK(reopened_master.get_text(TextStyleType::TITLE)->plain_text() == "New");
+    CHECK(reopened_excerpt->get_text(TextStyleType::TITLE)->plain_text() == "New");
+
+    // Clearing the title removes both master and linked excerpt header Text and survives save/reopen.
+    REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = ""}))));
+    CHECK(master.get_text(TextStyleType::TITLE) == nullptr);
+    CHECK(excerpt->get_text(TextStyleType::TITLE) == nullptr);
+
+    auto reopened_cleared = handles_test::reopen(**doc);
+    REQUIRE(reopened_cleared);
+    auto &cleared_master = master_of(**reopened_cleared);
+    REQUIRE(!cleared_master.excerpts().empty());
+    Score *cleared_excerpt = cleared_master.excerpts().front()->excerpt_score();
+    REQUIRE(cleared_excerpt != nullptr);
+    CHECK(cleared_master.get_text(TextStyleType::TITLE) == nullptr);
+    CHECK(cleared_excerpt->get_text(TextStyleType::TITLE) == nullptr);
+}
+
 } // namespace

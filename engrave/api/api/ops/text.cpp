@@ -286,32 +286,41 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
         if (!selected) return loia::Unexpected(selected.error());
         auto &score = **selected;
         auto *frame = score.first();
-        if (!frame || !frame->is_v_box()) {
-            auto made = score.insert_box(ElementType::VBOX, frame);
-            if (!made) return loia::Unexpected(loia::move(made.error()));
-            frame = *made;
-            context.created(frame);
-        }
-        const auto set = [&](TextStyleType style, const char *tag, const loia::Optional<loia::String> &value) {
-            if (!value) return;
+        const auto set = [&](TextStyleType style, const char *tag, const loia::Optional<loia::String> &value) -> Result<void> {
+            if (!value) return {};
+            const auto before = score.master_score()->cmd_state().mutation_count;
             auto *item = score.get_text(style);
-            const bool created = !item;
-            if (created)
+            if (value->empty()) {
+                if (item) score.remove_element_linked(item);
+            } else if (!item) {
+                if (!frame || !frame->is_v_box()) {
+                    auto made = score.insert_box(ElementType::VBOX, frame);
+                    if (!made) return loia::Unexpected(loia::move(made.error()));
+                    frame = *made;
+                    context.created(frame);
+                }
                 item = engrave::score::Factory::create_text(frame, style);
-            else
-                engrave::score::note_change(item);
-            item->set_plain_text(engrave::score::PlainText{value->view()});
-            if (created) {
+                item->set_plain_text(engrave::score::PlainText{value->view()});
                 score.add_element_linked(item);
                 context.created(item);
+            } else {
+                item->change_property(Pid::TEXT, PropertyValue(TextBase::plain_to_xml_text(value->view())));
             }
-            score.set_meta_tag(tag, *value);
+            const loia::String key(tag);
+            const auto &tags = static_cast<const Score &>(score).meta_tags();
+            const auto existing = tags.find(key);
+            const bool meta_changed = existing == tags.end() || existing->second != *value;
+            if (meta_changed) {
+                score.set_meta_tag(key, *value);
+                if (score.master_score()->cmd_state().mutation_count == before) engrave::score::note_change(&score);
+            }
+            return {};
         };
-        set(TextStyleType::TITLE, "workTitle", op.title);
-        set(TextStyleType::SUBTITLE, "subtitle", op.subtitle);
-        set(TextStyleType::COMPOSER, "composer", op.composer);
-        set(TextStyleType::LYRICIST, "lyricist", op.lyricist);
-        set(TextStyleType::COPYRIGHT, "copyright", op.copyright);
+        if (auto ok = set(TextStyleType::TITLE, "workTitle", op.title); !ok) return ok;
+        if (auto ok = set(TextStyleType::SUBTITLE, "subtitle", op.subtitle); !ok) return ok;
+        if (auto ok = set(TextStyleType::COMPOSER, "composer", op.composer); !ok) return ok;
+        if (auto ok = set(TextStyleType::LYRICIST, "lyricist", op.lyricist); !ok) return ok;
+        if (auto ok = set(TextStyleType::COPYRIGHT, "copyright", op.copyright); !ok) return ok;
         return {};
     };
 }
