@@ -26,8 +26,12 @@ ENGINE_ROOT = Path(__file__).resolve().parents[1]
 
 OWNED_DIRS = ("engrave",)
 EXCLUDED_DIR_NAMES = frozenset({"thirdparty", "tests", "test"})
-CPP_SOURCE_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".cppm", ".ixx", ".ccm"})
+CPP_SOURCE_EXTENSIONS = frozenset(
+    {".h", ".hh", ".hpp", ".hxx", ".inl", ".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".cppm", ".ixx", ".ccm"}
+)
+CPP_HEADER_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".inl"})
 CPP_MODULE_INTERFACE_EXTENSIONS = frozenset({".cppm", ".ixx", ".ccm"})
+CPP_INTERFACE_EXTENSIONS = CPP_HEADER_EXTENSIONS | CPP_MODULE_INTERFACE_EXTENSIONS
 
 PUBLIC_MODULES_DIR = "engrave/api/modules"
 PUBLIC_LOIA_IMPORTS = frozenset({"loia.core", "loia.text", "loia.mem", "loia.containers.seq", "loia.compare"})
@@ -115,6 +119,173 @@ _PANIC_RE = re.compile(r"\bloia\s*::\s*panic\s*\(")
 # a slash is usually a module name, a URL fragment, or a glob.
 DOC_SOURCE_PATH_SUFFIXES = (".h", ".hpp", ".cpp", ".cppm", ".py", ".json", ".bzl", ".toml")
 
+# C++ STL headers, <c*> C-wrapper headers, and banned C integer/limit headers
+# (replaced by @loia headers in engine production code).
+FORBIDDEN_STD_HEADERS = frozenset(
+    {
+        "algorithm",
+        "any",
+        "array",
+        "assert.h",
+        "atomic",
+        "barrier",
+        "bit",
+        "bitset",
+        "cassert",
+        "ccomplex",
+        "cctype",
+        "cerrno",
+        "cfenv",
+        "cfloat",
+        "charconv",
+        "chrono",
+        "cinttypes",
+        "ciso646",
+        "climits",
+        "clocale",
+        "cmath",
+        "codecvt",
+        "compare",
+        "complex",
+        "concepts",
+        "condition_variable",
+        "coroutine",
+        "csetjmp",
+        "csignal",
+        "cstdalign",
+        "cstdarg",
+        "cstdbool",
+        "cstddef",
+        "cstdint",
+        "cstdio",
+        "cstdlib",
+        "cstring",
+        "ctgmath",
+        "ctime",
+        "cuchar",
+        "cwchar",
+        "cwctype",
+        "deque",
+        "errno.h",
+        "exception",
+        "execution",
+        "expected",
+        "filesystem",
+        "flat_map",
+        "flat_set",
+        "float.h",
+        "format",
+        "forward_list",
+        "fstream",
+        "functional",
+        "future",
+        "generator",
+        "hazard_pointer",
+        "initializer_list",
+        "inplace_vector",
+        "inttypes.h",
+        "iomanip",
+        "ios",
+        "iosfwd",
+        "iostream",
+        "istream",
+        "iterator",
+        "latch",
+        "limits",
+        "limits.h",
+        "linalg",
+        "list",
+        "locale",
+        "map",
+        "math.h",
+        "mdspan",
+        "memory",
+        "memory_resource",
+        "mutex",
+        "new",
+        "numbers",
+        "numeric",
+        "optional",
+        "ostream",
+        "print",
+        "queue",
+        "random",
+        "ranges",
+        "ratio",
+        "rcu",
+        "regex",
+        "scoped_allocator",
+        "semaphore",
+        "set",
+        "shared_mutex",
+        "source_location",
+        "span",
+        "spanstream",
+        "sstream",
+        "stack",
+        "stacktrace",
+        "stddef.h",
+        "stdexcept",
+        "stdfloat",
+        "stdint.h",
+        "stop_token",
+        "streambuf",
+        "string",
+        "string.h",
+        "string_view",
+        "strstream",
+        "syncstream",
+        "system_error",
+        "text_encoding",
+        "thread",
+        "tuple",
+        "type_traits",
+        "typeindex",
+        "typeinfo",
+        "unordered_map",
+        "unordered_set",
+        "utility",
+        "valarray",
+        "variant",
+        "vector",
+        "version",
+    }
+)
+
+# OS/platform headers forbidden in production headers and module interfaces;
+# compared case-insensitively so <Windows.h> and <windows.h> are both caught.
+FORBIDDEN_HEADER_OS_HEADERS = frozenset(
+    {
+        "aclapi.h",
+        "combaseapi.h",
+        "direct.h",
+        "dirent.h",
+        "dlfcn.h",
+        "fcntl.h",
+        "io.h",
+        "netdb.h",
+        "objbase.h",
+        "poll.h",
+        "process.h",
+        "pthread.h",
+        "sddl.h",
+        "shellapi.h",
+        "shlobj.h",
+        "spawn.h",
+        "termios.h",
+        "unistd.h",
+        "winbase.h",
+        "windows.h",
+        "winnt.h",
+        "winsock2.h",
+        "ws2tcpip.h",
+    }
+)
+FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
+
+_PUBLIC_FORBIDDEN_TOKENS_RE = re.compile(
+    r"\bengrave::(?:base|score|render|io|runtime)\b|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
+)
 _VIRTUAL_RE = re.compile(r"\bvirtual\b")
 _RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
 _CLASS_DECL_RE = re.compile(r"(?<!\benum\s)\bclass\s+[A-Za-z_]\w*\b")
@@ -127,6 +298,7 @@ _BANNED_MODULE_IMPORT_RE = re.compile(
 _IMPORT_RE = re.compile(r"^\s*(?:export\s+)?import\s+([^;\s][^;]*?)\s*;", re.MULTILINE)
 _EXPORT_MODULE_RE = re.compile(r"^\s*export\s+module\s+([A-Za-z_][\w.]*)\s*;", re.MULTILINE)
 _INCLUDE_RE = re.compile(r"^[ \t]*#\s*include\b.*$", re.MULTILINE)
+_INCLUDE_TARGET_RE = re.compile(r'^[ \t]*#\s*include\s*(?:<([^>]+)>|"([^"]+)")', re.MULTILINE)
 _BOOST_INCLUDE_RE = re.compile(r'^[ \t]*#\s*include\s*[<"]boost/', re.MULTILINE)
 _BOOST_BAZEL_RE = re.compile(r'bazel_dep\s*\(\s*name\s*=\s*"boost|"@boost[./"]')
 _ANON_NAMESPACE_RE = re.compile(r"\bnamespace\s*\{")
@@ -221,7 +393,7 @@ def is_owned_source(rel_path: str) -> bool:
         return False
     if any(part in EXCLUDED_DIR_NAMES for part in parts[:-1]):
         return False
-    return Path(rel_path).suffix in CPP_SOURCE_EXTENSIONS
+    return Path(rel_path).suffix.lower() in CPP_SOURCE_EXTENSIONS
 
 
 # Untracked trees skipped by the filesystem fallback (build outputs, envs, scratch).
@@ -229,14 +401,18 @@ _UNTRACKED_SKIP_DIRS = frozenset({".git", ".pixi", ".worktrees", "build", "notes
 
 
 def repo_files(repo_root: Path) -> list[str]:
-    """Repo-relative POSIX paths: git-tracked files in a checkout, otherwise every file not under a build tree."""
+    """Repo-relative POSIX paths: tracked and untracked non-ignored files in a git checkout, else filesystem walk."""
     if (repo_root / ".git").exists():
         try:
-            result = subprocess.run(["git", "-C", str(repo_root), "ls-files", "-z"], capture_output=True, check=True)
+            result = subprocess.run(
+                ["git", "-C", str(repo_root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                capture_output=True,
+                check=True,
+            )
         except (OSError, subprocess.CalledProcessError):
             pass
         else:
-            files = [f for f in result.stdout.decode("utf-8").split("\0") if f]
+            files = {f for f in result.stdout.decode("utf-8").split("\0") if f}
             return sorted(f for f in files if (repo_root / f).is_file())
     found: list[str] = []
     for directory, dirnames, filenames in os.walk(repo_root):
@@ -267,7 +443,9 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         text = source.read_text(encoding="utf-8")
         stripped = strip_cpp_comments_and_strings(text)
 
-        if source.suffix in CPP_MODULE_INTERFACE_EXTENSIONS:
+        suffix = source.suffix.lower()
+        is_interface = suffix in CPP_INTERFACE_EXTENSIONS
+        if suffix in CPP_MODULE_INTERFACE_EXTENSIONS:
             for match in _matches(_PRAGMA_ONCE_RE, stripped, "once"):
                 errors.append(_at(rel, stripped, match, "module interface must not use #pragma once"))
             for match in _matches(_ANON_NAMESPACE_RE, stripped, "namespace"):
@@ -327,6 +505,19 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         # Quoted header names survive only in the directive-preserving strip; skip it when no
         # directive in the file could name one.
         directives = strip_cpp_comments_for_directives(text) if _QUOTED_DIRECTIVE_HINT_RE.search(text) else stripped
+        for match in _matches(_INCLUDE_TARGET_RE, directives, "include"):
+            target = match.group(1) or match.group(2)
+            if target in FORBIDDEN_STD_HEADERS:
+                errors.append(_at(rel, directives, match, f"forbidden std/C header {target!r}"))
+                continue
+            lower_target = target.casefold()
+            if is_interface and (
+                lower_target in FORBIDDEN_HEADER_OS_HEADERS or lower_target.startswith(FORBIDDEN_HEADER_OS_PREFIXES)
+            ):
+                kind = "module interface" if suffix in CPP_MODULE_INTERFACE_EXTENSIONS else "header"
+                errors.append(
+                    _at(rel, directives, match, f"OS/platform header {target!r} must not be included from a {kind}")
+                )
         for match in _matches(_BANNED_MODULE_IMPORT_RE, directives, "import"):
             errors.append(
                 _at(rel, directives, match, f"forbidden '{match.group(0).strip()}' (no std or header-unit imports)")
@@ -350,16 +541,26 @@ def audit_public_modules(modules_dir: Path, repo_root: Path) -> list[str]:
     errors: list[str] = []
     if not modules_dir.is_dir():
         return [f"{_rel(modules_dir, repo_root)}: public module directory is missing"]
-    units = sorted(modules_dir.glob("*.cppm"))
+    units = sorted(modules_dir.rglob("*.cppm"))
+    if not units:
+        return [f"{_rel(modules_dir, repo_root)}: no public module interfaces found"]
     public_names = set()
+    stripped_by_unit: dict[Path, tuple[str, str]] = {}
     for unit in units:
-        public_names.update(
-            m.group(1) for m in _EXPORT_MODULE_RE.finditer(strip_cpp_comments_and_strings(unit.read_text("utf-8")))
-        )
+        raw = unit.read_text(encoding="utf-8")
+        stripped = strip_cpp_comments_and_strings(raw)
+        stripped_by_unit[unit] = (raw, stripped)
+        public_names.update(m.group(1) for m in _EXPORT_MODULE_RE.finditer(stripped))
 
     for unit in units:
         rel = _rel(unit, repo_root)
-        directives = strip_cpp_comments_for_directives(unit.read_text(encoding="utf-8"))
+        raw, stripped = stripped_by_unit[unit]
+        for match in _PUBLIC_FORBIDDEN_TOKENS_RE.finditer(stripped):
+            errors.append(
+                f"{rel}:{_line_number(stripped, match.start())}: public module interface contains forbidden token "
+                f"{match.group(0)!r}"
+            )
+        directives = strip_cpp_comments_for_directives(raw) if _QUOTED_DIRECTIVE_HINT_RE.search(raw) else stripped
         for match in _INCLUDE_RE.finditer(directives):
             errors.append(
                 f"{rel}:{_line_number(directives, match.start())}: public module interface must not "
@@ -523,9 +724,22 @@ def primary_doc_files(repo_root: Path, md_files: Iterable[Path]) -> list[Path]:
     return selected
 
 
+def audit_retired_paths(repo_root: Path) -> list[str]:
+    """Legacy PCH and header-tree directories must remain retired."""
+    errors: list[str] = []
+    if (repo_root / "bazel/pch").exists():
+        errors.append("bazel/pch/: legacy PCH directory must remain retired in the pure-module build")
+    legacy_include_root = repo_root / "engrave/include"
+    if legacy_include_root.is_dir():
+        for header in sorted(legacy_include_root.rglob("*.h")):
+            errors.append(f"{_rel(header, repo_root)}: legacy public header must not exist under engrave/include/")
+    return errors
+
+
 def audit_repo(repo_root: Path, *, doc_paths: bool = False) -> list[str]:
     """Run every engine rule; top-level/docs source paths are checked by default, --doc-paths checks all markdown."""
     errors: list[str] = []
+    errors.extend(audit_retired_paths(repo_root))
     errors.extend(audit_public_modules(repo_root / PUBLIC_MODULES_DIR, repo_root))
     files = repo_files(repo_root)
     errors.extend(audit_cpp_sources(repo_root, owned_sources(repo_root, files)))

@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +16,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
@@ -180,382 +179,201 @@ def _stage_bep_outputs(bep_path: Path, out_dir: Path, expected: Iterable[str] = 
     return list(staged.values())
 
 
-_PRODUCTION_SOURCE_EXTENSIONS = frozenset(
-    {
-        ".h",
-        ".hh",
-        ".hpp",
-        ".hxx",
-        ".inl",
-        ".c",
-        ".cc",
-        ".cpp",
-        ".cxx",
-        ".m",
-        ".mm",
-        ".ixx",
-        ".cppm",
-        ".ccm",
-    }
-)
-_PRODUCTION_HEADER_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".inl"})
-_PRODUCTION_MODULE_INTERFACE_EXTENSIONS = frozenset({".cppm", ".ixx", ".ccm"})
-_PRODUCTION_INTERFACE_EXTENSIONS = _PRODUCTION_HEADER_EXTENSIONS | _PRODUCTION_MODULE_INTERFACE_EXTENSIONS
-_PRODUCTION_INCLUDE_DIRECTIVE = re.compile(r'^\s*#\s*include\s*(?:<([^>]+)>|"([^"]+)")')
-_FORBIDDEN_PRODUCTION_IMPORT_RE = re.compile(
-    r'^\s*(?:export\s+)?import\s+(?:std(?:\.compat)?\s*;|<[^>]+>\s*;|"[^"]+"\s*;)',
-    re.MULTILINE,
-)
-_DIRECTIVE_QUOTED_PREFIX_RE = re.compile(r"^\s*(?:#\s*include|(?:export\s+)?import)\s+$")
-
-# C++ STL headers, <c*> C-wrapper headers, and banned C integer/limit headers
-# (replaced by @loia headers in engine production code).
-_FORBIDDEN_PRODUCTION_STD_HEADERS = frozenset(
-    {
-        "algorithm",
-        "any",
-        "array",
-        "assert.h",
-        "atomic",
-        "barrier",
-        "bit",
-        "bitset",
-        "cassert",
-        "ccomplex",
-        "cctype",
-        "cerrno",
-        "cfenv",
-        "cfloat",
-        "charconv",
-        "chrono",
-        "cinttypes",
-        "ciso646",
-        "climits",
-        "clocale",
-        "cmath",
-        "codecvt",
-        "compare",
-        "complex",
-        "concepts",
-        "condition_variable",
-        "coroutine",
-        "csetjmp",
-        "csignal",
-        "cstdalign",
-        "cstdarg",
-        "cstdbool",
-        "cstddef",
-        "cstdint",
-        "cstdio",
-        "cstdlib",
-        "cstring",
-        "ctgmath",
-        "ctime",
-        "cuchar",
-        "cwchar",
-        "cwctype",
-        "deque",
-        "errno.h",
-        "exception",
-        "execution",
-        "expected",
-        "filesystem",
-        "flat_map",
-        "flat_set",
-        "float.h",
-        "format",
-        "forward_list",
-        "fstream",
-        "functional",
-        "future",
-        "generator",
-        "hazard_pointer",
-        "initializer_list",
-        "inplace_vector",
-        "inttypes.h",
-        "iomanip",
-        "ios",
-        "iosfwd",
-        "iostream",
-        "istream",
-        "iterator",
-        "latch",
-        "limits",
-        "limits.h",
-        "linalg",
-        "list",
-        "locale",
-        "map",
-        "math.h",
-        "mdspan",
-        "memory",
-        "memory_resource",
-        "mutex",
-        "new",
-        "numbers",
-        "numeric",
-        "optional",
-        "ostream",
-        "print",
-        "queue",
-        "random",
-        "ranges",
-        "ratio",
-        "rcu",
-        "regex",
-        "scoped_allocator",
-        "semaphore",
-        "set",
-        "shared_mutex",
-        "source_location",
-        "span",
-        "spanstream",
-        "sstream",
-        "stack",
-        "stacktrace",
-        "stddef.h",
-        "stdexcept",
-        "stdfloat",
-        "stdint.h",
-        "stop_token",
-        "streambuf",
-        "string",
-        "string.h",
-        "string_view",
-        "strstream",
-        "syncstream",
-        "system_error",
-        "text_encoding",
-        "thread",
-        "tuple",
-        "type_traits",
-        "typeindex",
-        "typeinfo",
-        "unordered_map",
-        "unordered_set",
-        "utility",
-        "valarray",
-        "variant",
-        "vector",
-        "version",
-    }
-)
-
-# OS/platform headers forbidden in production headers (.h/.hh/.hpp/.hxx/.inl);
-# compared case-insensitively so <Windows.h> and <windows.h> are both caught.
-_FORBIDDEN_HEADER_OS_HEADERS = frozenset(
-    {
-        "aclapi.h",
-        "combaseapi.h",
-        "direct.h",
-        "dirent.h",
-        "dlfcn.h",
-        "fcntl.h",
-        "io.h",
-        "netdb.h",
-        "objbase.h",
-        "poll.h",
-        "process.h",
-        "pthread.h",
-        "sddl.h",
-        "shellapi.h",
-        "shlobj.h",
-        "spawn.h",
-        "termios.h",
-        "unistd.h",
-        "winbase.h",
-        "windows.h",
-        "winnt.h",
-        "winsock2.h",
-        "ws2tcpip.h",
-    }
-)
-_FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
-_FORBIDDEN_PRODUCTION_RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
+class _CancelledError(Exception):
+    """Raised when a queued or running task is cancelled after a fail-fast abort."""
 
 
-def _strip_cpp_comments_and_strings(text: str, *, preserve_directive_quotes: bool = False) -> str:
-    """Replace C/C++ comments and string/char literals with spaces while preserving line numbers.
+class _ProcessRunner:
+    """Subprocess runner with thread-safe timing logs and fail-fast child termination."""
 
-    When preserve_directive_quotes is True, single-line header-name quotes immediately following
-    ``#include`` or ``[export] import`` on a line are retained verbatim so directive scanners can
-    still catch quoted includes and quoted header-unit imports while ignoring comments and raw
-    or ordinary string literals.
-    """
-    out: list[str] = []
-    line_start_idx = 0
-    i = 0
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        nxt = text[i + 1] if i + 1 < n else ""
+    def __init__(self, output: Path, default_cwd: Path) -> None:
+        self.output = output
+        self.default_cwd = default_cwd
+        self.abort_event = threading.Event()
+        self._lock = threading.Lock()
+        self._proc_lock = threading.Lock()
+        self._active_procs: set[subprocess.Popen] = set()
+        self.records: list[dict] = []
 
-        if ch == "/" and nxt == "/":
-            i += 2
-            while i < n and text[i] != "\n":
-                i += 1
-            continue
+    def log_record(self, record: dict, quiet: bool = False) -> None:
+        with self._lock:
+            self.records.append(record)
+            (self.output / "timings.json").write_text(json.dumps(self.records, indent=2) + "\n", encoding="utf-8")
+            if not quiet:
+                print(f"{record['name']}: {record['exit']} ({record['seconds']}s)", flush=True)
 
-        if ch == "/" and nxt == "*":
-            out.append("  ")
-            i += 2
-            while i < n:
-                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
-                    out.append("  ")
-                    i += 2
-                    break
-                if text[i] == "\n":
-                    out.append("\n")
-                    line_start_idx = len(out)
-                else:
-                    out.append(" ")
-                i += 1
-            continue
+    def abort(self) -> None:
+        self.abort_event.set()
+        with self._proc_lock:
+            procs = list(self._active_procs)
+        for proc in procs:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        deadline = time.monotonic() + 1.0
+        for proc in procs:
+            remaining = max(0.0, deadline - time.monotonic())
+            try:
+                proc.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+            except OSError:
+                pass
 
-        raw_start = None
-        if ch == "R" and nxt == '"':
-            raw_start = i + 2
-        elif ch in ("u", "U", "L"):
-            if text[i : i + 3] in ('uR"', 'UR"', 'LR"'):
-                raw_start = i + 3
-            elif text[i : i + 4] == 'u8R"':
-                raw_start = i + 4
-        if raw_start is not None:
-            paren = text.find("(", raw_start)
-            if paren != -1 and "\n" not in text[raw_start:paren] and paren - raw_start <= 16:
-                delim = text[raw_start:paren]
-                end_seq = f'){delim}"'
-                end_idx = text.find(end_seq, paren + 1)
-                if end_idx != -1:
-                    end_pos = end_idx + len(end_seq)
-                    for c in text[i:end_pos]:
-                        if c == "\n":
-                            out.append("\n")
-                            line_start_idx = len(out)
-                        else:
-                            out.append(" ")
-                    i = end_pos
-                    continue
-
-        if ch == '"':
-            keep_quotes = preserve_directive_quotes and bool(
-                _DIRECTIVE_QUOTED_PREFIX_RE.match("".join(out[line_start_idx:]))
-            )
-            out.append('"' if keep_quotes else " ")
-            i += 1
-            while i < n:
-                c = text[i]
-                if not keep_quotes and c == "\\" and i + 1 < n:
-                    if text[i + 1] == "\n":
-                        out.append("\n")
-                        line_start_idx = len(out)
-                    else:
-                        out.append(" ")
-                    i += 2
-                    continue
-                if c == "\n":
-                    out.append("\n")
-                    line_start_idx = len(out)
-                    i += 1
-                    if keep_quotes:
-                        break
-                    continue
-                out.append(c if keep_quotes else " ")
-                i += 1
-                if c == '"':
-                    break
-            continue
-
-        if ch == "'":
-            prev = text[i - 1] if i > 0 else ""
-            if prev.isalnum() or prev == "_":
-                out.append(ch)
-                i += 1
-                continue
-            out.append(" ")
-            i += 1
-            while i < n:
-                c = text[i]
-                if c == "\\" and i + 1 < n:
-                    out.append(" ")
-                    i += 2
-                    continue
-                if c == "\n":
-                    out.append("\n")
-                    line_start_idx = len(out)
-                else:
-                    out.append(" ")
-                i += 1
-                if c == "'":
-                    break
-            continue
-
-        out.append(ch)
-        if ch == "\n":
-            line_start_idx = len(out)
-        i += 1
-    return "".join(out)
-
-
-def _strip_cpp_comments_for_directives(text: str) -> str:
-    return _strip_cpp_comments_and_strings(text, preserve_directive_quotes=True)
-
-
-def audit_production_includes(engine_source: Path) -> list[str]:
-    """Audit production C/C++ files under engrave/."""
-    root = engine_source.resolve()
-    files: list[Path] = []
-    for top in ("engrave",):
-        base = root / top
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*")):
-            if not path.is_file() or path.suffix.lower() not in _PRODUCTION_SOURCE_EXTENSIONS:
-                continue
-            rel_parts = path.relative_to(root).parts
-            if "tests" in rel_parts or "thirdparty" in rel_parts:
-                continue
-            files.append(path)
-
-    errors: list[str] = []
-    if (root / "bazel/pch").exists():
-        errors.append("bazel/pch/: legacy PCH directory must remain retired in the pure-module build")
-    for source in files:
-        rel_path = source.relative_to(root).as_posix()
-        suffix = source.suffix.lower()
-        is_interface = suffix in _PRODUCTION_INTERFACE_EXTENSIONS
-        text = source.read_text(encoding="utf-8", errors="replace")
-        directive_text = _strip_cpp_comments_for_directives(text) if ("include" in text or "import" in text) else text
-        for lineno, line in enumerate(directive_text.splitlines(), 1):
-            match = _PRODUCTION_INCLUDE_DIRECTIVE.match(line)
-            if not match:
-                continue
-            target = match.group(1) or match.group(2)
-            if target in _FORBIDDEN_PRODUCTION_STD_HEADERS:
-                errors.append(f"{rel_path}:{lineno}: forbidden std/C header {target!r}")
-                continue
-            lower_target = target.casefold()
-            if is_interface and (
-                lower_target in _FORBIDDEN_HEADER_OS_HEADERS or lower_target.startswith(_FORBIDDEN_HEADER_OS_PREFIXES)
-            ):
-                kind = "module interface" if suffix in _PRODUCTION_MODULE_INTERFACE_EXTENSIONS else "header"
-                errors.append(f"{rel_path}:{lineno}: OS/platform header {target!r} must not be included from a {kind}")
-        if "dynamic_cast" in text or "typeid" in text:
-            stripped = _strip_cpp_comments_and_strings(text)
-            for rtti_match in _FORBIDDEN_PRODUCTION_RTTI_RE.finditer(stripped):
-                lineno = stripped.count("\n", 0, rtti_match.start()) + 1
-                errors.append(f"{rel_path}:{lineno}: forbidden RTTI construct {rtti_match.group(0)!r} (-fno-rtti)")
-        if "import" in text:
-            for imp_match in _FORBIDDEN_PRODUCTION_IMPORT_RE.finditer(directive_text):
-                lineno = directive_text.count("\n", 0, imp_match.start()) + 1
-                errors.append(
-                    f"{rel_path}:{lineno}: forbidden module import {imp_match.group(0).strip()!r} (no std/header-unit imports)"
+    def run(
+        self,
+        name: str,
+        command: Iterable[object],
+        cwd: Path | None = None,
+        env: dict[str, str] | None = None,
+        quiet: bool = False,
+        print_failure_tail: bool = False,
+    ) -> dict:
+        if self.abort_event.is_set():
+            raise _CancelledError(name)
+        cmd = list(map(str, command))
+        t = time.monotonic()
+        log_path = self.output / (name + ".log")
+        with log_path.open("wb") as log:
+            with self._proc_lock:
+                if self.abort_event.is_set():
+                    raise _CancelledError(name)
+                proc = subprocess.Popen(
+                    cmd,
+                    cwd=cwd or self.default_cwd,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    env={**os.environ, **env} if env else None,
                 )
-    return errors
+                self._active_procs.add(proc)
+            try:
+                returncode = proc.wait(timeout=1800)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                raise
+            finally:
+                with self._proc_lock:
+                    self._active_procs.discard(proc)
+        if self.abort_event.is_set() and returncode != 0:
+            raise _CancelledError(name)
+        record = dict(
+            name=name,
+            command=cmd,
+            seconds=round(time.monotonic() - t, 3),
+            exit=returncode,
+        )
+        self.log_record(record, quiet)
+        if returncode:
+            if print_failure_tail:
+                with self._lock:
+                    print(log_path.read_text(encoding="utf-8", errors="replace")[-12000:], file=sys.stderr, flush=True)
+            raise RuntimeError(f"{name}: see {log_path}")
+        return record
+
+    def check_output(self, command: Iterable[object], *, timeout: int = 120) -> bytes:
+        if self.abort_event.is_set():
+            raise _CancelledError("check_output")
+        cmd = list(map(str, command))
+        with self._proc_lock:
+            if self.abort_event.is_set():
+                raise _CancelledError("check_output")
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self._active_procs.add(proc)
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise
+        finally:
+            with self._proc_lock:
+                self._active_procs.discard(proc)
+        if self.abort_event.is_set() and proc.returncode != 0:
+            raise _CancelledError("check_output")
+        if proc.returncode != 0:
+            raise subprocess.CalledProcessError(proc.returncode, cmd, output=stdout, stderr=stderr)
+        return stdout
 
 
-def main():
-    validate_dependencies()
+def _run_task_batch(
+    tasks: list[dict],
+    run_task: Callable[[dict], tuple[str, dict | None, Exception | None]],
+    max_workers: int,
+    *,
+    fail_fast: bool = False,
+    on_abort: Callable[[], None] | None = None,
+) -> dict[str, tuple[dict | None, Exception | None]]:
+    """Run independent tasks in parallel, optionally cancelling/aborting on first failure."""
+    if not tasks:
+        return {}
+    task_order = [task["name"] for task in tasks]
+    outcomes: dict[str, tuple[dict | None, Exception | None]] = {}
+    first_failure: Exception | None = None
+    workers = max(1, min(max_workers, len(tasks)))
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        pending = {pool.submit(run_task, task) for task in tasks}
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for fut in done:
+                name, record, error = fut.result()
+                outcomes[name] = (record, error)
+                if error is not None and not isinstance(error, _CancelledError) and first_failure is None:
+                    first_failure = error
+            if fail_fast and first_failure is not None:
+                for fut in pending:
+                    fut.cancel()
+                if on_abort is not None:
+                    on_abort()
+                break
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+    for name in task_order:
+        if name in outcomes:
+            record, _error = outcomes[name]
+            if record is not None:
+                print(f"{name}: {record['exit']} ({record['seconds']}s)", flush=True)
+    if fail_fast and first_failure is not None:
+        raise first_failure
+    for name in task_order:
+        if name in outcomes:
+            _record, error = outcomes[name]
+            if error is not None and not isinstance(error, _CancelledError):
+                raise error
+    return outcomes
+
+
+def _tools_or_gate_dirty(engine_source: Path) -> bool:
+    """Return True when tools/ or tests/gate.py has modified, staged, or untracked files."""
+    try:
+        res = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(engine_source),
+                "status",
+                "--porcelain",
+                "--",
+                "tools/",
+                "tests/gate.py",
+                "tests/test_gate.py",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return True
+    return bool(res.stdout.strip())
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--engine-source", type=Path, default=REPO_ROOT)
     for name in ("assets", "output"):
@@ -599,6 +417,11 @@ def main():
         action="store_true",
         help="use the engine_tests binaries already built in --build-dir, such as an embedding project's build",
     )
+    p.add_argument(
+        "--skip-module-deps",
+        action="store_true",
+        help="Skip the module-deps preflight check (when a host wrapper already checked it)",
+    )
     p.add_argument("--soundfont", type=Path, help="SoundFont for audio-enabled modes")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument(
@@ -609,16 +432,47 @@ def main():
     mode.add_argument(
         "--quick",
         action="store_true",
-        help="Skip the engine-audio corpus check for faster per-step verification; use full gate at milestones",
+        help="Skip the engine-audio corpus check and untouched tool self-tests; use full gate at milestones",
+    )
+    p.add_argument(
+        "--unit",
+        action="store_true",
+        help="Fast inner-loop mode: build and run only engrave_core_tests, skipping goldens, audio, and tool self-tests",
+    )
+    p.add_argument(
+        "--filter",
+        type=str,
+        default=None,
+        help="GoogleTest filter forwarded to engrave_core_tests (runs in 1 shard)",
+    )
+    p.add_argument(
+        "--fail-fast",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Stop parallel tasks/shards on first failure (default: enabled in --unit and --quick, disabled otherwise)",
     )
     p.add_argument(
         "--goldens-only",
         action="store_true",
         help="Run only the asset manifest check and golden comparison",
     )
-    a = p.parse_args()
-    if not a.no_audio and a.soundfont is None:
-        p.error("--soundfont is required unless --no-audio is set")
+    a = p.parse_args(argv)
+    if a.unit and a.goldens_only:
+        p.error("--unit cannot be combined with --goldens-only")
+    if a.unit and a.quick:
+        p.error("--unit cannot be combined with --quick")
+    if a.filter is not None and a.goldens_only:
+        p.error("--filter cannot be combined with --goldens-only")
+    if not (a.no_audio or a.unit) and a.soundfont is None:
+        p.error("--soundfont is required unless --no-audio or --unit is set")
+    if a.fail_fast is None:
+        a.fail_fast = bool(a.unit or a.quick)
+    return a
+
+
+def main():
+    validate_dependencies()
+    a = _parse_args()
     for key, value in vars(a).items():
         if isinstance(value, Path):
             setattr(a, key, value.resolve())
@@ -640,7 +494,7 @@ def main():
     os.environ["PIXI_PROJECT_MANIFEST"] = str(manifest)
     for name in ("CONDA_PREFIX", "PIXI_ENVIRONMENT_NAME"):
         os.environ.pop(name, None)
-    if a.no_audio:
+    if a.no_audio or a.unit:
         os.environ.pop("MUSIC_MCP_SOUNDFONT", None)
     # Allow locating bazelisk installed in the Pixi environment when not on PATH.
     if (native / "bin").is_dir():
@@ -650,87 +504,83 @@ def main():
     )
     # Engine test binaries resolve their fixtures at run time (no checkout path is compiled in).
     os.environ["ENGRAVE_TEST_SOURCE_ROOT"] = str(a.engine_source)
-    lock = threading.Lock()
-    records = []
     start = time.monotonic()
-
-    def log_record(record, quiet=False):
-        with lock:
-            records.append(record)
-            (a.output / "timings.json").write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
-            if not quiet:
-                print(f"{record['name']}: {record['exit']} ({record['seconds']}s)", flush=True)
+    runner = _ProcessRunner(a.output, REPO_ROOT)
 
     def run(name, command, cwd=None, env=None, quiet=False):
-        command = list(map(str, command))
-        t = time.monotonic()
-        log_path = a.output / (name + ".log")
-        with log_path.open("wb") as log:
-            r = subprocess.run(
-                command,
-                cwd=cwd or REPO_ROOT,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                timeout=1800,
-                env={**os.environ, **env} if env else None,
-            )
-        record = dict(
-            name=name,
-            command=command,
-            seconds=round(time.monotonic() - t, 3),
-            exit=r.returncode,
+        return runner.run(
+            name,
+            command,
+            cwd=cwd,
+            env=env,
+            quiet=quiet,
+            print_failure_tail=(a.goldens_only or a.unit or a.fail_fast),
         )
-        log_record(record, quiet)
-        if r.returncode:
-            if a.goldens_only:
-                with lock:
-                    print(log_path.read_text(encoding="utf-8", errors="replace")[-12000:], file=sys.stderr, flush=True)
-            raise RuntimeError(f"{name}: see {log_path}")
-        return record
 
-    def run_check(name, check):
-        t = time.monotonic()
+    def run_task(task):
         try:
-            check()
+            record = run(task["name"], task["command"], task.get("cwd"), task.get("env"), quiet=True)
+            return task["name"], record, None
         except Exception as exc:
-            (a.output / (name + ".log")).write_text(str(exc) + "\n", encoding="utf-8")
-            log_record(dict(name=name, command=[], seconds=round(time.monotonic() - t, 3), exit=1))
-            raise
-        log_record(dict(name=name, command=[], seconds=round(time.monotonic() - t, 3), exit=0))
+            return task["name"], None, exc
 
-    # Runtime assets gate every capture; a broken manifest must fail before the
-    # engine compiles, not after the full build.
-    run(
-        "asset-manifest",
-        [
-            sys.executable,
-            "-B",
-            a.engine_source / "tools/install_assets.py",
-            "--verify",
-            a.assets,
-        ],
-    )
     rev = subprocess.check_output(["git", "-C", str(a.engine_source), "rev-parse", "HEAD"], text=True).strip()[:7]
-    if not a.goldens_only:
-        run("repo-rules", [sys.executable, "-B", a.engine_source / "tools/check_repo_rules.py"])
-        # BUILD module deps are generated from import declarations; a stale file fails here, before the build.
-        run(
-            "module-deps",
-            [
+
+    # Run independent preflight checks concurrently so a broken manifest, repo rule,
+    # or stale module_deps fails before compilation starts.
+    preflight_tasks = [
+        dict(
+            name="asset-manifest",
+            command=[
                 sys.executable,
                 "-B",
-                a.engine_source / "tools/gen_module_deps.py",
-                "--check",
-                "--package-root",
-                a.engine_source,
-                "--bazel",
-                _find_bazel(env_prefix),
-                f"--query-arg=--repository_cache={a.repo_cache}",
-                "--query-arg=--repo_contents_cache=",
-                f"--query-arg=--repo_env=ENGRAVE_GIT_REVISION={rev}",
+                a.engine_source / "tools/install_assets.py",
+                "--verify",
+                a.assets,
             ],
-            cwd=a.engine_source,
         )
+    ]
+    if not a.goldens_only:
+        preflight_tasks.append(
+            dict(
+                name="repo-rules",
+                command=[
+                    sys.executable,
+                    "-B",
+                    a.engine_source / "tools/check_repo_rules.py",
+                    "--engine-root",
+                    a.engine_source,
+                ],
+            )
+        )
+        if not a.skip_module_deps:
+            preflight_tasks.append(
+                dict(
+                    name="module-deps",
+                    command=[
+                        sys.executable,
+                        "-B",
+                        a.engine_source / "tools/gen_module_deps.py",
+                        "--check",
+                        "--package-root",
+                        a.engine_source,
+                        "--bazel",
+                        _find_bazel(env_prefix),
+                        f"--query-arg=--repository_cache={a.repo_cache}",
+                        "--query-arg=--repo_contents_cache=",
+                        f"--query-arg=--repo_env=ENGRAVE_GIT_REVISION={rev}",
+                    ],
+                    cwd=a.engine_source,
+                )
+            )
+    _run_task_batch(
+        preflight_tasks,
+        run_task,
+        max_workers=len(preflight_tasks),
+        fail_fast=a.fail_fast,
+        on_abort=runner.abort,
+    )
+
     if not a.skip_build:
         if not a.goldens_only and manifest.is_file() and not (env_prefix / "fonts/Ubuntu-M.ttf").is_file():
             run("pixi-install", ["pixi", "install", "--locked", "--manifest-path", manifest])
@@ -738,6 +588,15 @@ def main():
         a.repo_cache.mkdir(parents=True, exist_ok=True)
         a.disk_cache.mkdir(parents=True, exist_ok=True)
         a.build_dir.mkdir(parents=True, exist_ok=True)
+        if a.goldens_only:
+            build_targets = [f"//:{name}" for name in GOLDEN_BINARIES]
+            expected_binaries = GOLDEN_BINARIES
+        elif a.unit:
+            build_targets = ["//engrave/tests:engrave_core_tests"]
+            expected_binaries = ("engrave_core_tests",)
+        else:
+            build_targets = ["//:engine_tests"]
+            expected_binaries = ENGINE_TEST_BINARIES
         with tempfile.NamedTemporaryFile(dir=a.build_dir, prefix=".bep-", suffix=".json", delete=False) as tf:
             bep_path = Path(tf.name)
         try:
@@ -756,13 +615,87 @@ def main():
                     "--//bazel:playback_harness=false",
                     "--output_groups=+runtime_dynamic_libraries",
                     f"--build_event_json_file={bep_path}",
-                    *([f"//:{name}" for name in GOLDEN_BINARIES] if a.goldens_only else ["//:engine_tests"]),
+                    *build_targets,
                 ],
                 cwd=a.engine_source,
             )
-            _stage_bep_outputs(bep_path, a.build_dir, GOLDEN_BINARIES if a.goldens_only else ENGINE_TEST_BINARIES)
+            _stage_bep_outputs(bep_path, a.build_dir, expected_binaries)
         finally:
             bep_path.unlink(missing_ok=True)
+
+    asset = "--assets=" + str(a.assets)
+    golden_corpus = "--golden-corpus=" + str(REPO_ROOT / "tests/data/inputs/golden")
+    inputs_corpus = "--inputs-corpus=" + str(REPO_ROOT / "tests/data/inputs")
+    core_args = [
+        asset,
+        golden_corpus,
+        inputs_corpus,
+        "--mnx-out=" + str(a.output / "mnx-export"),
+    ]
+    if a.filter is not None:
+        core_args.append(f"--gtest_filter={a.filter}")
+
+    def build_core_tasks() -> tuple[list[dict], set[str]]:
+        if a.filter is not None:
+            name = "engrave_core_tests"
+            cwd = a.output / name
+            scratch = cwd / "tmp"
+            scratch.mkdir(parents=True, exist_ok=True)
+            return (
+                [
+                    dict(
+                        name=name,
+                        command=[a.build_dir / ("engrave_core_tests" + suffix), *core_args],
+                        cwd=cwd,
+                        env={"TMPDIR": str(scratch), "TMP": str(scratch), "TEMP": str(scratch)},
+                    )
+                ],
+                {name},
+            )
+        shards = min(8, a.test_jobs)
+        shard_tasks = []
+        shard_names: set[str] = set()
+        for shard in range(shards):
+            name = f"engrave_core_tests-shard{shard}"
+            shard_names.add(name)
+            cwd = a.output / name
+            scratch = cwd / "tmp"
+            scratch.mkdir(parents=True, exist_ok=True)
+            shard_tasks.append(
+                dict(
+                    name=name,
+                    command=[a.build_dir / ("engrave_core_tests" + suffix), *core_args],
+                    cwd=cwd,
+                    env={
+                        "TEST_TOTAL_SHARDS": str(shards),
+                        "TEST_SHARD_INDEX": str(shard),
+                        "TMPDIR": str(scratch),
+                        "TMP": str(scratch),
+                        "TEMP": str(scratch),
+                    },
+                )
+            )
+        return shard_tasks, shard_names
+
+    if a.unit:
+        core_tasks, _ = build_core_tasks()
+        _run_task_batch(
+            core_tasks,
+            run_task,
+            max_workers=a.test_jobs,
+            fail_fast=a.fail_fast,
+            on_abort=runner.abort,
+        )
+        report = dict(
+            unit=True,
+            filter=a.filter,
+            fail_fast=a.fail_fast,
+            seconds=round(time.monotonic() - start, 3),
+            engine=subprocess.check_output(["git", "-C", str(a.engine_source), "rev-parse", "HEAD"], text=True).strip(),
+        )
+        (a.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        return 0
+
     sources = sorted((REPO_ROOT / "tests/data/inputs/golden").glob("*")) + [
         REPO_ROOT / "tests/data/inputs/evening.musicxml"
     ]
@@ -780,65 +713,8 @@ def main():
         raise RuntimeError("incomplete supported corpus")
 
     if a.goldens_only:
-        return _compare_goldens(a, sources, platform, suffix, run, start)
+        return _compare_goldens(a, sources, platform, suffix, run, runner, start)
 
-    forbidden_tokens = re.compile(
-        r"\bengrave::(?:base|score|render|io|runtime)\b|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
-    )
-    include_directive = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
-    import_directive = re.compile(r'^\s*(?:export\s+)?import\s+("[^"]+"|<[^>]+>|[^;\s]+)\s*;', re.MULTILINE)
-    allowed_engrave_imports = frozenset(
-        {
-            "loia.compare",
-            "loia.containers.seq",
-            "loia.core",
-            "loia.mem",
-            "loia.text",
-        }
-    )
-    allowed_fs_imports = frozenset({"loia.core", "loia.sys", "loia.text"})
-
-    def check_headers():
-        legacy_include_root = a.engine_source / "engrave/include"
-        if legacy_include_root.is_dir():
-            stale_headers = sorted(legacy_include_root.rglob("*.h"))
-            if stale_headers:
-                raise RuntimeError(
-                    f"legacy public headers still present under {legacy_include_root}: {stale_headers[0]}"
-                )
-
-        public_root = a.engine_source / "engrave/api/modules"
-        modules = sorted(public_root.rglob("*.cppm")) if public_root.is_dir() else []
-        if not modules:
-            raise RuntimeError(f"no public module interfaces found under {public_root}")
-        for mod_file in modules:
-            text = mod_file.read_text(encoding="utf-8")
-            stripped = _strip_cpp_comments_and_strings(text)
-            directive_text = _strip_cpp_comments_for_directives(text)
-            token_match = forbidden_tokens.search(stripped)
-            if token_match:
-                raise RuntimeError(f"public module leak in {mod_file}: forbidden token {token_match.group(0)!r}")
-            for inc_match in include_directive.finditer(directive_text):
-                raise RuntimeError(f"public module leak in {mod_file}: forbidden #include {inc_match.group(0).strip()}")
-            rel_name = mod_file.relative_to(public_root).as_posix()
-            if rel_name == "fs.cppm":
-                allowed = allowed_fs_imports
-            else:
-                allowed = allowed_engrave_imports
-            for imp_match in import_directive.finditer(directive_text):
-                target = imp_match.group(1)
-                if target.startswith(":") and rel_name != "fs.cppm":
-                    continue
-                if target not in allowed:
-                    raise RuntimeError(f"public module leak in {mod_file}: forbidden import {target!r}")
-        production_errors = audit_production_includes(a.engine_source)
-        if production_errors:
-            raise RuntimeError("production include hygiene violations:\n" + "\n".join(production_errors))
-
-    run_check("header_scan", check_headers)
-    asset = "--assets=" + str(a.assets)
-    golden_corpus = "--golden-corpus=" + str(REPO_ROOT / "tests/data/inputs/golden")
-    inputs_corpus = "--inputs-corpus=" + str(REPO_ROOT / "tests/data/inputs")
     output_args = [
         asset,
         "--corpus=" + str(REPO_ROOT / "tests/data/inputs/golden"),
@@ -866,12 +742,6 @@ def main():
             "--soundfont=" + str(a.output / "sine.sf2"),
         ]
     output_args.append("--native-fonts=" + str(env_prefix / "fonts"))
-    core_args = [
-        asset,
-        golden_corpus,
-        inputs_corpus,
-        "--mnx-out=" + str(a.output / "mnx-export"),
-    ]
     if platform == "windows":
         font = Path("C:/Windows/Fonts/arial.ttf")
     else:
@@ -904,34 +774,29 @@ def main():
                 ],
             )
         )
-    core_shard_names: set[str] = set()
-    for binary, arguments, max_shards in (
-        ("engrave_core_tests", core_args, 8),
-        ("engrave_output_test", output_args, 8),
-    ):
-        shards = min(max_shards, a.test_jobs)
-        for shard in range(shards):
-            name = f"{binary}-shard{shard}"
-            if binary == "engrave_core_tests":
-                core_shard_names.add(name)
-            cwd = a.output / name
-            # Some tests use predictable filenames in the OS temp directory.
-            scratch = cwd / "tmp"
-            scratch.mkdir(parents=True, exist_ok=True)
-            tasks.append(
-                dict(
-                    name=name,
-                    command=[a.build_dir / (binary + suffix), *arguments],
-                    cwd=cwd,
-                    env={
-                        "TEST_TOTAL_SHARDS": str(shards),
-                        "TEST_SHARD_INDEX": str(shard),
-                        "TMPDIR": str(scratch),
-                        "TMP": str(scratch),
-                        "TEMP": str(scratch),
-                    },
-                )
+    core_tasks, core_shard_names = build_core_tasks()
+    tasks.extend(core_tasks)
+    output_shards = min(8, a.test_jobs)
+    for shard in range(output_shards):
+        name = f"engrave_output_test-shard{shard}"
+        cwd = a.output / name
+        # Some tests use predictable filenames in the OS temp directory.
+        scratch = cwd / "tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        tasks.append(
+            dict(
+                name=name,
+                command=[a.build_dir / ("engrave_output_test" + suffix), *output_args],
+                cwd=cwd,
+                env={
+                    "TEST_TOTAL_SHARDS": str(output_shards),
+                    "TEST_SHARD_INDEX": str(shard),
+                    "TMPDIR": str(scratch),
+                    "TMP": str(scratch),
+                    "TEMP": str(scratch),
+                },
             )
+        )
     tasks.append(
         dict(
             name="playback",
@@ -1013,34 +878,43 @@ def main():
             ],
         )
     )
-    tasks.append(
-        dict(
-            name="asset-installer",
-            command=[sys.executable, "-B", a.engine_source / "tools/test_install_assets.py"],
-            cwd=a.engine_source / "tools",
+    run_tool_tests = (not a.quick) or _tools_or_gate_dirty(a.engine_source)
+    if run_tool_tests:
+        tasks.append(
+            dict(
+                name="asset-installer",
+                command=[sys.executable, "-B", a.engine_source / "tools/test_install_assets.py"],
+                cwd=a.engine_source / "tools",
+            )
         )
-    )
-    tasks.append(
-        dict(
-            name="pid-support-generator",
-            command=[sys.executable, "-B", a.engine_source / "tools/test_gen_pid_support.py"],
-            cwd=a.engine_source / "tools",
+        tasks.append(
+            dict(
+                name="pid-support-generator",
+                command=[sys.executable, "-B", a.engine_source / "tools/test_gen_pid_support.py"],
+                cwd=a.engine_source / "tools",
+            )
         )
-    )
-    tasks.append(
-        dict(
-            name="module-deps-generator",
-            command=[sys.executable, "-B", a.engine_source / "tools/test_gen_module_deps.py"],
-            cwd=a.engine_source / "tools",
+        tasks.append(
+            dict(
+                name="module-deps-generator",
+                command=[sys.executable, "-B", a.engine_source / "tools/test_gen_module_deps.py"],
+                cwd=a.engine_source / "tools",
+            )
         )
-    )
-    tasks.append(
-        dict(
-            name="repo-rules-checker",
-            command=[sys.executable, "-B", a.engine_source / "tools/test_check_repo_rules.py"],
-            cwd=a.engine_source / "tools",
+        tasks.append(
+            dict(
+                name="repo-rules-checker",
+                command=[sys.executable, "-B", a.engine_source / "tools/test_check_repo_rules.py"],
+                cwd=a.engine_source / "tools",
+            )
         )
-    )
+        tasks.append(
+            dict(
+                name="style-files",
+                command=[sys.executable, "-B", a.engine_source / "tools/test_style_files.py"],
+                cwd=a.engine_source / "tools",
+            )
+        )
     tasks.append(
         dict(
             name="embedder",
@@ -1055,23 +929,28 @@ def main():
             command=[a.build_dir / ("cxxabi_partial_override_test" + suffix)],
         )
     )
-    tasks.append(
-        dict(
-            name="gate-staging",
-            command=[sys.executable, "-B", REPO_ROOT / "tests/test_gate.py"],
-            cwd=REPO_ROOT / "tests",
+    if run_tool_tests:
+        tasks.append(
+            dict(
+                name="gate-staging",
+                command=[sys.executable, "-B", REPO_ROOT / "tests/test_gate.py"],
+                cwd=REPO_ROOT / "tests",
+            )
         )
-    )
     # Schema validation reads the import suite's export; it starts only after
     # all engrave_core_tests shards have completed.
-    mnx_schema_task = dict(
-        name="mnx_schema",
-        command=[
-            sys.executable,
-            REPO_ROOT / "tests/engrave_testing/check_mnx_schema.py",
-            a.output / "mnx-export",
-            a.engine_source / "engrave/io/mnx/model/mnx-schema.json",
-        ],
+    mnx_schema_task = (
+        None
+        if a.filter is not None
+        else dict(
+            name="mnx_schema",
+            command=[
+                sys.executable,
+                REPO_ROOT / "tests/engrave_testing/check_mnx_schema.py",
+                a.output / "mnx-export",
+                a.engine_source / "engrave/io/mnx/model/mnx-schema.json",
+            ],
+        )
     )
     return _compare_goldens(
         a,
@@ -1079,10 +958,12 @@ def main():
         platform,
         suffix,
         run,
+        runner,
         start,
         tasks=tasks,
         core_shard_names=core_shard_names,
         mnx_schema_task=mnx_schema_task,
+        skipped_tool_tests=not run_tool_tests,
     )
 
 
@@ -1092,11 +973,13 @@ def _compare_goldens(
     platform,
     suffix,
     run,
+    runner: _ProcessRunner,
     start,
     *,
     tasks=(),
     core_shard_names=frozenset(),
     mnx_schema_task=None,
+    skipped_tool_tests: bool = False,
 ):
     golden_root = REPO_ROOT / "tests/data/golden" / platform
     inventory = golden_inventory(golden_root, no_audio=a.no_audio)
@@ -1117,6 +1000,8 @@ def _compare_goldens(
             return task["name"], None, exc
 
     def capture_worker(source: Path):
+        if runner.abort_event.is_set():
+            raise _CancelledError(source.name)
         raw = a.output / "raw" / source.name
         out = a.output / "actual" / source.name
         raw.mkdir(parents=True, exist_ok=True)
@@ -1131,10 +1016,12 @@ def _compare_goldens(
                 quiet=True,
             )
         ]
+        if runner.abort_event.is_set():
+            raise _CancelledError(source.name)
         with zipfile.ZipFile(raw / "score.mscz") as archive:
             master = next(n for n in archive.namelist() if n.endswith(".mscx") and "/" not in n)
             (raw / "score.mscx").write_bytes(archive.read(master))
-        dump = subprocess.check_output(
+        dump = runner.check_output(
             [
                 str(semantic_dump),
                 str(a.assets),
@@ -1142,6 +1029,8 @@ def _compare_goldens(
             ],
             timeout=120,
         )
+        if runner.abort_event.is_set():
+            raise _CancelledError(source.name)
         g.write_json(out / "semantic.json", json.loads(dump))
         # PyMuPDF initializes as single-threaded; PDF normalization runs on the
         # main thread as captures complete.
@@ -1201,8 +1090,11 @@ def _compare_goldens(
     remaining_core_shards = set(core_shard_names)
     core_shards_ok = True
     mnx_submitted = False
+    first_failure: Exception | None = None
+    aborted = False
 
-    with ThreadPoolExecutor(max_workers=a.test_jobs) as pool:
+    pool = ThreadPoolExecutor(max_workers=a.test_jobs)
+    try:
         future_kind: dict = {}
         pending = set()
         for task in tasks:
@@ -1232,6 +1124,8 @@ def _compare_goldens(
             for fut, _name in done_tasks:
                 name, record, error = fut.result()
                 task_outcomes[name] = (record, error)
+                if error is not None and not isinstance(error, _CancelledError) and first_failure is None:
+                    first_failure = error
                 if name in remaining_core_shards:
                     remaining_core_shards.remove(name)
                     if error is not None:
@@ -1241,6 +1135,7 @@ def _compare_goldens(
                         and core_shards_ok
                         and mnx_schema_task is not None
                         and not mnx_submitted
+                        and not (a.fail_fast and first_failure is not None)
                     ):
                         mnx_fut = pool.submit(run_task, mnx_schema_task)
                         future_kind[mnx_fut] = ("task", mnx_schema_task["name"])
@@ -1249,14 +1144,30 @@ def _compare_goldens(
             for fut, source in done_captures:
                 try:
                     item = fut.result()
+                except _CancelledError:
+                    continue
                 except Exception as exc:
                     capture_errors[source] = exc
+                    if first_failure is None:
+                        first_failure = exc
                 else:
                     captured[source] = item
+                    if a.fail_fast and first_failure is not None:
+                        continue
                     try:
                         pdf_names[source] = describe_render_pdf(item[1], item[2])
                     except Exception as exc:
                         pdf_errors[source] = exc
+                        if first_failure is None:
+                            first_failure = exc
+            if a.fail_fast and first_failure is not None:
+                aborted = True
+                for fut in pending:
+                    fut.cancel()
+                runner.abort()
+                break
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
     # Report buffered task results in submission order, never completion order.
     for name in task_order:
@@ -1264,10 +1175,12 @@ def _compare_goldens(
             record, _error = task_outcomes[name]
             if record is not None:
                 print(f"{name}: {record['exit']} ({record['seconds']}s)", flush=True)
+    if aborted and first_failure is not None:
+        raise first_failure
     for name in task_order:
         if name in task_outcomes:
             _record, error = task_outcomes[name]
-            if error is not None:
+            if error is not None and not isinstance(error, _CancelledError):
                 raise error
 
     for source in sources:
@@ -1285,7 +1198,13 @@ def _compare_goldens(
     # Entries are only expected to match on the platforms they pin.
     validate_allow_usage(allow, matched_allow, platform)
     if a.quick:
-        print("quick mode: skipped engine-audio corpus check (required at milestones)", flush=True)
+        if skipped_tool_tests:
+            print(
+                "quick mode: skipped engine-audio corpus check and untouched tool self-tests (required at milestones)",
+                flush=True,
+            )
+        else:
+            print("quick mode: skipped engine-audio corpus check (required at milestones)", flush=True)
     inputs = [
         REPO_ROOT / "tests/data/golden/inputs.json",
         *soundfonts,

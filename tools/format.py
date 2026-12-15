@@ -16,7 +16,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from style_files import ENGINE_ROOT, engine_files
+from style_files import ENGINE_ROOT, changed_engine_files, engine_files
 
 CLANG_FORMAT_MODE_ARGUMENTS = {False: ["-i"], True: ["--dry-run", "--Werror"]}
 
@@ -35,13 +35,18 @@ COMMAND_LIMIT = 24_000 if sys.platform == "win32" else 100_000
 CLICE_BATCH_FILES = 64
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Format tracked owned engine C++ files.")
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Format owned engine C++ files (tracked and untracked non-ignored).")
     parser.add_argument(
         "paths",
-        nargs="+",
+        nargs="*",
         type=Path,
-        help="files or directories to format",
+        help="files or directories to format (optional when --changed is set)",
+    )
+    parser.add_argument(
+        "--changed",
+        action="store_true",
+        help="format only git-modified, staged, or untracked owned engine C++ files",
     )
     parser.add_argument(
         "--check",
@@ -66,7 +71,10 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--engine-root", type=Path, default=ENGINE_ROOT, help="engine checkout")
     parser.add_argument("--engine", action="store_true", help="accepted for compatibility; always the engine")
-    return parser.parse_args()
+    args = parser.parse_args(argv)
+    if not args.changed and not args.paths:
+        parser.error("paths are required unless --changed is specified")
+    return args
 
 
 def is_within(path: Path, root: Path) -> bool:
@@ -278,15 +286,21 @@ def format_files(args: argparse.Namespace, files: list[Path]) -> int:
     return run_clang_format(shutil.which("clang-format"), files, args.check, args.jobs)
 
 
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     try:
-        paths = engine_files(args.paths, args.engine_root)
+        if args.changed:
+            paths = changed_engine_files(args.paths or None, args.engine_root)
+        else:
+            paths = engine_files(args.paths, args.engine_root)
     except (ValueError, FileNotFoundError, subprocess.CalledProcessError) as error:
         print(f"format: {error}", file=sys.stderr)
         return 1
 
     if not paths:
+        if args.changed:
+            print("format: no changed owned engine C++ files")
+            return 0
         print("format: no owned engine C++ files selected", file=sys.stderr)
         return 1
 

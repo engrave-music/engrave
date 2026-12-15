@@ -107,9 +107,7 @@ class CppRulesTest(unittest.TestCase):
                 "// class Foo virtual dynamic_cast typeid (void)x std::vector import std;\n"
                 'inline const char *note = "namespace { class X; std::string s; }";\n',
             )
-            write(
-                tree.root, "engrave/score/dom/good.cpp", "module engrave.score.good;\nnamespace { int helper; }\n"
-            )
+            write(tree.root, "engrave/score/dom/good.cpp", "module engrave.score.good;\nnamespace { int helper; }\n")
             self.assertEqual(tree.audit(), [])
 
     def test_violations(self) -> None:
@@ -140,6 +138,11 @@ class CppRulesTest(unittest.TestCase):
             "virtual.cpp": "struct Base { virtual ~Base(); };\n",
             "boost.cpp": "#include <boost/container/flat_map.hpp>\n",
             "boost_quoted.cpp": '#include "boost/optional.hpp"\n',
+            "std_header_angle.cpp": "#include <vector>\n",
+            "std_header_quoted.cpp": '#include "stdint.h"\n',
+            "std_c_header.cppm": "module;\n#include <cstdint>\nexport module x;\n",
+            "os_header_h.h": "#include <Windows.h>\n",
+            "os_header_cppm.cppm": "module;\n#include <sys/stat.h>\nexport module x;\n",
         }
         for filename, content in cases.items():
             with self.subTest(filename=filename), EngineTree() as tree:
@@ -160,6 +163,29 @@ class CppRulesTest(unittest.TestCase):
         with EngineTree() as tree:
             write(tree.root, "engrave/base/global/impl.cpp", "namespace {\nint local;\n}\n")
             self.assertEqual(tree.audit(), [])
+
+    def test_os_headers_allowed_in_cpp_implementation_units_and_ignored_in_comments(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "engrave/base/global/platform.cpp",
+                "module;\n#include <windows.h>\n#include <sys/stat.h>\nmodule engrave.base;\n",
+            )
+            write(
+                tree.root,
+                "engrave/base/global/safe.h",
+                '// #include <vector>\n/* #include <windows.h> */\ninline const char *s = "#include <stdint.h>";\n',
+            )
+            self.assertEqual(tree.audit(), [])
+
+    def test_retired_paths_rejected(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "bazel/pch/legacy.h", "")
+            write(tree.root, "engrave/include/engrave.h", "")
+            errors = tree.audit()
+            self.assertEqual(len(errors), 2, errors)
+            self.assertTrue(any("bazel/pch/" in e for e in errors), errors)
+            self.assertTrue(any("engrave/include/engrave.h" in e for e in errors), errors)
 
     def test_virtual_ratchet(self) -> None:
         with EngineTree() as tree:
@@ -302,6 +328,43 @@ class PublicModuleTest(unittest.TestCase):
                 errors = self.audit("error.cppm", f"module;\n{directive}\nexport module engrave:error;\n")
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn("#include", errors[0])
+
+    def test_forbidden_tokens_in_public_modules(self) -> None:
+        for token in (
+            "engrave::base",
+            "engrave::score",
+            "engrave::render",
+            "engrave::io",
+            "engrave::runtime",
+            "kors",
+            "nlohmann",
+            "glz::",
+            "loia::JsonValue",
+            "Qt",
+            "QString",
+            "std::",
+        ):
+            with self.subTest(token=token):
+                errors = self.audit(
+                    "leak.cppm",
+                    f"export module engrave:leak;\n// {token} in comment is ok\n"
+                    f'export const char *kDoc = "{token}";\n'
+                    f"export struct Leak {{ {token}x field; }};\n"
+                    if token.endswith("::")
+                    else f"export module engrave:leak;\n// {token} in comment is ok\n"
+                    f'export const char *kDoc = "{token}";\n'
+                    f"export void f({token} *p);\n",
+                )
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("forbidden token", errors[0])
+
+    def test_empty_public_modules_dir_rejected(self) -> None:
+        with EngineTree() as tree:
+            for unit in (tree.root / "engrave/api/modules").glob("*.cppm"):
+                unit.unlink()
+            errors = rules.audit_public_modules(tree.root / "engrave/api/modules", tree.root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("no public module interfaces found", errors[0])
 
 
 class BazelBoostTest(unittest.TestCase):
