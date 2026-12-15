@@ -38,48 +38,33 @@ export extern "C++" {
 
     struct ParenPaddingTable {
     public:
-        virtual ~ParenPaddingTable() = default;
-
-        virtual void update(const MStyle &style) = 0;
+        void populate_note(const MStyle &style);
+        void populate_key_sig(const MStyle &style);
+        void populate_time_sig(const MStyle &style);
+        void populate_clef(const MStyle &style);
         double padding(ElementType type1, ElementType type2) const;
 
-    protected:
+    private:
         void init(double min_pad_unit);
         PaddingVector<double> paren_before_;
         PaddingVector<double> paren_after_;
     };
 
-    struct NoteParenPaddingTable : public ParenPaddingTable {
-        void update(const MStyle &style) override;
-    };
-
-    struct KeySigParenPaddingTable : public ParenPaddingTable {
-        void update(const MStyle &style) override;
-    };
-
-    struct TimeSigParenPaddingTable : public ParenPaddingTable {
-        void update(const MStyle &style) override;
-    };
-
-    struct ClefParenPaddingTable : public ParenPaddingTable {
-        void update(const MStyle &style) override;
-    };
-
     struct ParenPaddingTables {
         inline void update(const MStyle &style) {
-            note_paren_padding_table.update(style);
-            key_sig_paren_padding_table.update(style);
-            time_sig_paren_padding_table.update(style);
-            clef_paren_padding_table.update(style);
+            note_paren_padding_table.populate_note(style);
+            key_sig_paren_padding_table.populate_key_sig(style);
+            time_sig_paren_padding_table.populate_time_sig(style);
+            clef_paren_padding_table.populate_clef(style);
         }
 
         const ParenPaddingTable &get_table_for(const EngravingItem *item) const;
 
     private:
-        NoteParenPaddingTable note_paren_padding_table;
-        KeySigParenPaddingTable key_sig_paren_padding_table;
-        TimeSigParenPaddingTable time_sig_paren_padding_table;
-        ClefParenPaddingTable clef_paren_padding_table;
+        ParenPaddingTable note_paren_padding_table;
+        ParenPaddingTable key_sig_paren_padding_table;
+        ParenPaddingTable time_sig_paren_padding_table;
+        ParenPaddingTable clef_paren_padding_table;
     };
 
     struct PaddingTables {

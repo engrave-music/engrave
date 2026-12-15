@@ -9,16 +9,6 @@ import engrave.score.dom;
 import :api;
 
 namespace engrave::score::rendering::score {
-struct PassBase {
-    virtual ~PassBase() = default;
-
-    void run(const Score *score, LayoutContext &ctx);
-
-private:
-
-    virtual void do_run(const Score *score, LayoutContext &ctx) = 0;
-};
-
 struct ScoreLayout {
 
     static void layout_range(const Score &source, LayoutDataStore &store, const Fraction &st, const Fraction &et);
@@ -467,10 +457,5 @@ private:
     static void check_full_measure_rest_collisions(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
 };
 
-struct PassResetLayoutData : PassBase {
-    PassResetLayoutData() = default;
-
-private:
-    void do_run(const Score *score, LayoutContext &ctx) override;
-};
+void reset_score_layout_data(LayoutContext &ctx);
 } // namespace engrave::score::rendering::score

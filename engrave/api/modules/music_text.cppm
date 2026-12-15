@@ -201,8 +201,12 @@ struct MarkAlias {
     loia::StrView token;
 };
 
+enum struct MarkFieldKind : loia::u8 { TEXT, TOKEN, SYMBOL, DYNAMIC, CLEF, HOOK, BOOL, VERSE, FRACTION };
+enum struct MarkAnchorMode : loia::u8 { POINT, LINE, TREMOLO };
+
 struct MarkFieldSpec {
-    loia::StrView name;                     // "value", "symbol", "subtype", "kind", "text", ...
+    loia::StrView name; // "value", "symbol", "subtype", "kind", "text", ...
+    MarkFieldKind kind;
     loia::Span<const loia::StrView> tokens; // closed vocabulary; empty for text and open sets
     loia::Span<const MarkAlias> aliases;    // accepted spellings of a token
     loia::StrView fallback;                 // what an empty field writes; empty when the field is required or free
@@ -212,10 +216,11 @@ struct MarkFieldSpec {
 struct MarkKindSpec {
     loia::StrView kind;    // "dynamic", "hairpin", ...
     loia::StrView element; // the element type the kind creates; empty when a field chooses it
-    bool line = false;     // runs from start to end
-    bool writable = true;  // AddMark creates it
-    bool scoped = false;   // written with Mark::scope (a text only as an expression)
+    MarkAnchorMode anchor_mode;
+    bool writable = true; // AddMark creates it
+    bool scoped = false;  // written with Mark::scope (a text only as an expression)
     loia::Span<const MarkFieldSpec> fields;
+    bool line = anchor_mode == MarkAnchorMode::LINE;
 };
 
 } // namespace engrave
@@ -264,47 +269,61 @@ inline constexpr MarkAlias fermata_aliases[] = {{"fermata", "fermataAbove"},
                                                 {"very_long", "fermataVeryLongAbove"}};
 inline constexpr MarkAlias barline_aliases[] = {{"final", "end"}, {"reverse_end", "reverse-end"}, {"double_heavy", "double-heavy"}};
 
-inline constexpr MarkFieldSpec text_field[] = {{"text"}};
-inline constexpr MarkFieldSpec dynamic_fields[] = {{"value", dynamic_values, {}, {}, true}, {"custom_text"}};
-inline constexpr MarkFieldSpec hairpin_fields[] = {
-    {"subtype", hairpin_subtypes, {}, "crescendo", true}, {"niente"}, {"begin_text"}, {"continue_text"}};
-inline constexpr MarkFieldSpec text_fields[] = {{"kind", text_kinds, {}, "staff_text", true}, {"text"}};
-inline constexpr MarkFieldSpec articulation_fields[] = {{"symbol", {}, articulation_aliases, {}, true}};
-inline constexpr MarkFieldSpec ornament_fields[] = {{"symbol", {}, ornament_aliases, {}, true}};
-inline constexpr MarkFieldSpec fermata_fields[] = {{"symbol", {}, fermata_aliases, "fermataAbove"}};
-inline constexpr MarkFieldSpec lyric_fields[] = {{"text"}, {"verse"}, {"syllabic", syllabics, {}, "single"}, {"melisma_ticks"}};
-inline constexpr MarkFieldSpec arpeggio_fields[] = {{"subtype", arpeggio_subtypes, {}, "normal"}};
-inline constexpr MarkFieldSpec tremolo_fields[] = {{"subtype", tremolo_subtypes}};
-inline constexpr MarkFieldSpec clef_fields[] = {{"clef", clefs}};
-inline constexpr MarkFieldSpec barline_fields[] = {{"subtype", barline_subtypes, barline_aliases, "normal"}};
-inline constexpr MarkFieldSpec slur_fields[] = {{"direction", slur_directions}};
-inline constexpr MarkFieldSpec glissando_fields[] = {{"subtype", glissando_subtypes, {}, "straight"}, {"text"}};
-inline constexpr MarkFieldSpec trill_fields[] = {{"subtype", trill_subtypes, {}, "trill"}};
-inline constexpr MarkFieldSpec ottava_fields[] = {{"subtype", ottava_subtypes, {}, "8va"}, {"begin_text"}, {"continue_text"}, {"end_text"}};
-inline constexpr MarkFieldSpec line_text_fields[] = {
-    {"begin_text"}, {"continue_text"}, {"end_text"}, {"begin_hook", hooks}, {"end_hook", hooks}};
-inline constexpr MarkFieldSpec other_line_fields[] = {{"type"}, {"subtype"}};
+inline constexpr MarkFieldSpec text_field[] = {{"text", MarkFieldKind::TEXT}};
+inline constexpr MarkFieldSpec dynamic_fields[] = {{"value", MarkFieldKind::DYNAMIC, dynamic_values, {}, {}, true},
+                                                   {"custom_text", MarkFieldKind::TEXT}};
+inline constexpr MarkFieldSpec hairpin_fields[] = {{"subtype", MarkFieldKind::TOKEN, hairpin_subtypes, {}, "crescendo", true},
+                                                   {"niente", MarkFieldKind::BOOL},
+                                                   {"begin_text", MarkFieldKind::TEXT},
+                                                   {"continue_text", MarkFieldKind::TEXT}};
+inline constexpr MarkFieldSpec text_fields[] = {{"kind", MarkFieldKind::TOKEN, text_kinds, {}, "staff_text", true},
+                                                {"text", MarkFieldKind::TEXT}};
+inline constexpr MarkFieldSpec articulation_fields[] = {{"symbol", MarkFieldKind::SYMBOL, {}, articulation_aliases, {}, true}};
+inline constexpr MarkFieldSpec ornament_fields[] = {{"symbol", MarkFieldKind::SYMBOL, {}, ornament_aliases, {}, true}};
+inline constexpr MarkFieldSpec fermata_fields[] = {{"symbol", MarkFieldKind::SYMBOL, {}, fermata_aliases, "fermataAbove"}};
+inline constexpr MarkFieldSpec lyric_fields[] = {{"text", MarkFieldKind::TEXT},
+                                                 {"verse", MarkFieldKind::VERSE},
+                                                 {"syllabic", MarkFieldKind::TOKEN, syllabics, {}, "single"},
+                                                 {"melisma_ticks", MarkFieldKind::FRACTION}};
+inline constexpr MarkFieldSpec arpeggio_fields[] = {{"subtype", MarkFieldKind::TOKEN, arpeggio_subtypes, {}, "normal"}};
+inline constexpr MarkFieldSpec tremolo_fields[] = {{"subtype", MarkFieldKind::TOKEN, tremolo_subtypes}};
+inline constexpr MarkFieldSpec clef_fields[] = {{"clef", MarkFieldKind::CLEF, clefs}};
+inline constexpr MarkFieldSpec barline_fields[] = {{"subtype", MarkFieldKind::TOKEN, barline_subtypes, barline_aliases, "normal"}};
+inline constexpr MarkFieldSpec slur_fields[] = {{"direction", MarkFieldKind::TOKEN, slur_directions}};
+inline constexpr MarkFieldSpec glissando_fields[] = {{"subtype", MarkFieldKind::TOKEN, glissando_subtypes, {}, "straight"},
+                                                     {"text", MarkFieldKind::TEXT}};
+inline constexpr MarkFieldSpec trill_fields[] = {{"subtype", MarkFieldKind::TOKEN, trill_subtypes, {}, "trill"}};
+inline constexpr MarkFieldSpec ottava_fields[] = {{"subtype", MarkFieldKind::TOKEN, ottava_subtypes, {}, "8va"},
+                                                  {"begin_text", MarkFieldKind::TEXT},
+                                                  {"continue_text", MarkFieldKind::TEXT},
+                                                  {"end_text", MarkFieldKind::TEXT}};
+inline constexpr MarkFieldSpec line_text_fields[] = {{"begin_text", MarkFieldKind::TEXT},
+                                                     {"continue_text", MarkFieldKind::TEXT},
+                                                     {"end_text", MarkFieldKind::TEXT},
+                                                     {"begin_hook", MarkFieldKind::HOOK, hooks},
+                                                     {"end_hook", MarkFieldKind::HOOK, hooks}};
+inline constexpr MarkFieldSpec other_line_fields[] = {{"type", MarkFieldKind::TEXT}, {"subtype", MarkFieldKind::TOKEN}};
 
 inline constexpr MarkKindSpec mark_kinds[] = {
-    {"dynamic", "Dynamic", false, true, true, dynamic_fields},
-    {"hairpin", "HairPin", true, true, true, hairpin_fields},
-    {"text", {}, false, true, true, text_fields},
-    {"articulation", "Articulation", false, true, false, articulation_fields},
-    {"ornament", "Ornament", false, true, false, ornament_fields},
-    {"fermata", "Fermata", false, true, false, fermata_fields},
-    {"harmony", "Harmony", false, true, false, text_field},
-    {"lyric", "Lyrics", false, true, false, lyric_fields},
-    {"arpeggio", "Arpeggio", false, true, false, arpeggio_fields},
-    {"tremolo", {}, false, true, false, tremolo_fields},
-    {"clef", "Clef", false, true, false, clef_fields},
-    {"barline", "BarLine", false, true, false, barline_fields},
-    {"slur", "Slur", true, true, false, slur_fields},
-    {"glissando", "Glissando", true, true, false, glissando_fields},
-    {"trill", "Trill", true, true, false, trill_fields},
-    {"ottava", "Ottava", true, true, false, ottava_fields},
-    {"pedal", "Pedal", true, true, false, line_text_fields},
-    {"text_line", "TextLine", true, true, false, line_text_fields},
-    {"line", {}, true, false, false, other_line_fields},
+    {"dynamic", "Dynamic", MarkAnchorMode::POINT, true, true, dynamic_fields},
+    {"hairpin", "HairPin", MarkAnchorMode::LINE, true, true, hairpin_fields},
+    {"text", {}, MarkAnchorMode::POINT, true, true, text_fields},
+    {"articulation", "Articulation", MarkAnchorMode::POINT, true, false, articulation_fields},
+    {"ornament", "Ornament", MarkAnchorMode::POINT, true, false, ornament_fields},
+    {"fermata", "Fermata", MarkAnchorMode::POINT, true, false, fermata_fields},
+    {"harmony", "Harmony", MarkAnchorMode::POINT, true, false, text_field},
+    {"lyric", "Lyrics", MarkAnchorMode::POINT, true, false, lyric_fields},
+    {"arpeggio", "Arpeggio", MarkAnchorMode::POINT, true, false, arpeggio_fields},
+    {"tremolo", {}, MarkAnchorMode::TREMOLO, true, false, tremolo_fields},
+    {"clef", "Clef", MarkAnchorMode::POINT, true, false, clef_fields},
+    {"barline", "BarLine", MarkAnchorMode::POINT, true, false, barline_fields},
+    {"slur", "Slur", MarkAnchorMode::LINE, true, false, slur_fields},
+    {"glissando", "Glissando", MarkAnchorMode::LINE, true, false, glissando_fields},
+    {"trill", "Trill", MarkAnchorMode::LINE, true, false, trill_fields},
+    {"ottava", "Ottava", MarkAnchorMode::LINE, true, false, ottava_fields},
+    {"pedal", "Pedal", MarkAnchorMode::LINE, true, false, line_text_fields},
+    {"text_line", "TextLine", MarkAnchorMode::LINE, true, false, line_text_fields},
+    {"line", {}, MarkAnchorMode::LINE, false, false, other_line_fields},
 };
 
 // mark_kinds rows by MarkBody alternative; an ornament takes the row after an articulation's.

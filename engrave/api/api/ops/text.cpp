@@ -385,8 +385,8 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
     auto props = settings(op.props, "Tempo");
     if (!props) return loia::Unexpected(props.error());
     for (const auto &setting : *props)
-        if (setting.pid != Pid::PLACEMENT && setting.pid != Pid::OFFSET && setting.pid != Pid::COLOR)
-            return invalid("tempo props support placement, offset and color");
+        if (setting.pid != Pid::PLACEMENT && setting.pid != Pid::OFFSET && setting.pid != Pid::COLOR && setting.pid != Pid::VISIBLE)
+            return invalid("tempo props support placement, offset, color and visible");
     return [target = *target, beat_dur, bpm = op.bpm, text = op.text, rich = op.rich, props = loia::move(*props),
             follow_text = op.follow_text](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);

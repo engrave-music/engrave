@@ -1244,17 +1244,17 @@ public:
     void clear_beam_segments();
     void clear_beam_segments_impl();
 
-    inline const PointF &start_anchor() const { return start_anchor_; }
+    inline const PointF &start_anchor() const { return ldata()->start_anchor; }
 
-    inline PointF &start_anchor() { return start_anchor_; }
+    inline PointF &start_anchor() { return mutldata()->start_anchor; }
 
-    inline void set_start_anchor(const PointF &p) { start_anchor_ = p; }
+    inline void set_start_anchor(const PointF &p) { mutldata()->start_anchor = p; }
 
-    inline const PointF &end_anchor() const { return end_anchor_; }
+    inline const PointF &end_anchor() const { return ldata()->end_anchor; }
 
-    inline PointF &end_anchor() { return end_anchor_; }
+    inline PointF &end_anchor() { return mutldata()->end_anchor; }
 
-    inline void set_end_anchor(const PointF &p) { end_anchor_ = p; }
+    inline void set_end_anchor(const PointF &p) { mutldata()->end_anchor = p; }
 
     void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps = PropertyFlags::NOSTYLE);
 
@@ -1313,8 +1313,6 @@ public:
 protected:
     BeamBase(const ElementType &type, EngravingObject *parent, ElementFlags flags = ElementFlag::ON_STAFF);
     BeamBase(const BeamBase &);
-    PointF start_anchor_;
-    PointF end_anchor_;
 
 private:
     bool manual_beam_position_[2]{false}; // 0: auto/down  1: up

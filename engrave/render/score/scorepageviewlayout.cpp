@@ -144,9 +144,7 @@ void ScorePageViewLayout::layout_page_view(const Score *score, LayoutContext &ct
 
     prepare_score(score, ctx);
 
-    //! NOTE Reset pass need anyway
-    PassResetLayoutData reset_pass;
-    reset_pass.run(score, ctx);
+    reset_score_layout_data(ctx);
 
     do_layout(ctx);
 

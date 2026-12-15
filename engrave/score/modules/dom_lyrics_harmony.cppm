@@ -1162,13 +1162,7 @@ private:
 //---------------------------------------------------------
 
 struct HarmonyInfo {
-    inline HarmonyInfo(int id, int root_tpc, int bass_tpc, loia::String text_name, ParsedChord *pc, Score *score)
-        : id_(id), root_tpc_(root_tpc), bass_tpc_(bass_tpc), text_name_(text_name), parsed_chord_(pc), score_(score) {}
-
     inline HarmonyInfo(Score *score) : score_(score) {}
-
-    HarmonyInfo(const HarmonyInfo &h);
-    ~HarmonyInfo();
 
     inline int id() const { return id_; }
 
@@ -1194,9 +1188,9 @@ struct HarmonyInfo {
     const ChordDescription *get_description(const loia::String &, const ParsedChord *pc = 0);
     const ChordDescription *generate_description();
 
-    inline void set_parsed_chord(ParsedChord *v) { parsed_chord_ = v; }
+    inline ParsedChord *reset_parsed_chord() { return &parsed_chord_.emplace(); }
 
-    inline ParsedChord *parsed_chord() const { return parsed_chord_; }
+    inline const ParsedChord *parsed_chord() const { return parsed_chord_ ? &*parsed_chord_ : nullptr; }
 
     ParsedChord *get_parsed_chord();
 
@@ -1210,9 +1204,9 @@ private:
     int bass_tpc_ = Tpc::TPC_INVALID; // bass note or chord bass; used for "slash" chords
                                       // or notation of bass note in chord
 
-    loia::String text_name_;              // name recognized from chord list, read from score file, or constructed from imported source
-                                          // Also stores the whole RNA string to be rendered
-    ParsedChord *parsed_chord_ = nullptr; // parsed form of chord
+    loia::String text_name_;                   // name recognized from chord list, read from score file, or constructed from imported source
+                                               // Also stores the whole RNA string to be rendered
+    loia::Optional<ParsedChord> parsed_chord_; // parsed form of chord
     Score *score_ = nullptr;
 };
 
@@ -1229,7 +1223,6 @@ private:
 public:
     Harmony(EngravingObject *parent = 0); // Segment or FretDiagram
     Harmony(const Harmony &);
-    ~Harmony();
 
     inline void clear_dom_links_for_rollback() noexcept {
         realized_harmony_.set_harmony(nullptr);
@@ -1273,7 +1266,7 @@ public:
 
     void set_harmony_type(HarmonyType val);
 
-    const ParsedChord *parsed_form() const; // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
+    const ParsedChord *parsed_form(); // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
 
     void after_read();
     void render();
@@ -1281,9 +1274,14 @@ public:
 
     inline bool is_polychord() const { return chords_.size() > 1; }
 
-    inline const loia::Vec<HarmonyInfo *> chords() const { return chords_; }
+    inline const auto &chords() const { return chords_; }
 
-    inline void add_chord(HarmonyInfo *info) { chords_.push_back(info); }
+    inline auto &chords() { return chords_; }
+
+    inline HarmonyInfo *add_chord() {
+        chords_.push_back(loia::make_box<HarmonyInfo>(score()));
+        return chords_.back().get();
+    }
 
     bool has_modifiers() const;
 
@@ -1322,7 +1320,7 @@ public:
 
     inline bool do_not_stack_modifiers() const { return do_not_stack_modifiers_; }
 
-    NoteCaseType root_render_case(HarmonyInfo *info) const;
+    NoteCaseType root_render_case(const HarmonyInfo *info) const;
     NoteCaseType bass_render_case() const;
 
     inline FontStyle font_style_impl() const { return font_style_; }
@@ -1350,7 +1348,7 @@ public:
 private:
     friend struct PropertyDispatch;
 
-    loia::Vec<HarmonyInfo *> chords_;
+    loia::Vec<loia::Box<HarmonyInfo>> chords_;
 
     const loia::Vec<const ChordDescription *> parse_harmony(const loia::String &s, bool syntax_only = false);
     const ChordDescription *parse_single_harmony(const loia::String &s, HarmonyInfo *info, bool syntax_only = false);

@@ -170,8 +170,6 @@ static void set_pitch_by_ottava_type(engrave::score::Note *note, engrave::score:
     note->set_pitch(clamp_pitch_octaved(note->pitch() - ::engrave::score::ottava_default[int(type)].shift));
 }
 
-static loia::HashMap<loia::u64, engrave::score::StringData> string_datas;
-
 EngravingConfiguration *GPConverter::engraving_configuration() const { return score_value->configuration(); }
 
 GPConverter::GPConverter(Score *score, loia::Box<GPDomModel> &&gp_dom)
@@ -1014,7 +1012,7 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
 }
 
 void GPConverter::set_up_tracks(const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks) {
-    string_datas.clear();
+    string_datas_.clear();
     for (const auto &track : tracks) {
         set_up_track(track.second);
     }
@@ -1108,7 +1106,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
         }
 
         StringData string_data = StringData(fret_count, static_cast<int>(tuning.size()), tuning.data(), use_flats);
-        string_datas.insert_or_assign(part->id().to_uint64(), string_data);
+        string_datas_.insert_or_assign(part->id().to_uint64(), string_data);
         // We're using Tuning String for non-standard string data
         // Instrument string data should be set to the standard
         tuning = utils::standard_tuning_for(programm, (int) tuning.size());
@@ -2002,11 +2000,11 @@ void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
         //       instead.
         pitch = note->part()->instrument()->channel(0)->program();
     } else {
-        if (string_datas.empty()) {
+        if (string_datas_.empty()) {
             pitch = note->part()->instrument()->string_data()->get_pitch(score_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
                     note->part()->instrument()->transpose().chromatic;
         } else {
-            if (const auto sd = string_datas.find(note->part()->id().to_uint64()); sd != string_datas.end()) {
+            if (const auto sd = string_datas_.find(note->part()->id().to_uint64()); sd != string_datas_.end()) {
                 pitch = sd->second.get_pitch(score_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
                         note->part()->instrument()->transpose().chromatic;
             } else {
@@ -2871,11 +2869,11 @@ void GPConverter::add_tuning() {
                 return;
             }
 
-            if (string_datas.find(p->id().to_uint64()) == string_datas.end()) {
+            if (string_datas_.find(p->id().to_uint64()) == string_datas_.end()) {
                 continue;
             }
 
-            const StringData sd = string_datas.at(p->id().to_uint64());
+            const StringData sd = string_datas_.at(p->id().to_uint64());
             loia::Vec<int> tuning(sd.strings());
             for (loia::usize i = 0; i < tuning.size(); ++i) {
                 tuning[i] = sd.string_list()[i].pitch + p->instrument()->transpose().chromatic;

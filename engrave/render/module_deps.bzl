@@ -359,15 +359,6 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
-        "score/passbase.cpp": [
-            "engrave.base",
-            "engrave.draw",
-            "engrave.render",
-            "engrave.render:system",
-            "engrave.score.dom",
-            "engrave.score.types",
-            "loia",
-        ],
         "score/passresetlayoutdata.cpp": [
             "engrave.base",
             "engrave.draw",

@@ -49,10 +49,6 @@ BeamBase::BeamBase(const BeamBase &b) : EngravingItem(b) {
     direction_ = b.direction_;
     manual_beam_position_[0] = b.manual_beam_position_[0];
     manual_beam_position_[1] = b.manual_beam_position_[1];
-    if (is_checkpoint_copy_active()) {
-        start_anchor_ = b.start_anchor_;
-        end_anchor_ = b.end_anchor_;
-    }
 }
 
 void BeamBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {

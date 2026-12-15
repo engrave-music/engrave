@@ -65,6 +65,7 @@ class LiveRepositoryTest(unittest.TestCase):
         self.assertEqual(rules.audit_repo(ENGINE_ROOT), [])
 
     def test_virtual_allowlist_names_existing_owned_files(self) -> None:
+        self.assertLessEqual(len(rules.VIRTUAL_ALLOWLIST), 4)
         for rel in sorted(rules.VIRTUAL_ALLOWLIST):
             with self.subTest(rel=rel):
                 self.assertTrue((ENGINE_ROOT / rel).is_file())

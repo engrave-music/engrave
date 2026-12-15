@@ -103,7 +103,7 @@ struct DisplayBuilder {
         for (const auto &command : commands) action(command);
     }
 
-    void single(HarmonyInfo *info, int root, int bass) {
+    void single(const HarmonyInfo *info, int root, int bass) {
         const ChordList *list = info->chord_list();
         if (!list) return;
         const auto &style = harmony.style();
@@ -133,7 +133,7 @@ struct DisplayBuilder {
         }
     }
 
-    void chord(HarmonyInfo *info) {
+    void chord(const HarmonyInfo *info) {
         const auto &style = harmony.style();
         const int root = info->root_tpc(), bass = info->bass_tpc();
         const auto display = static_cast<DisplayCapoChordType>(style.style_v(Sid::DISPLAY_CAPO_CHORDS).to_int());
@@ -170,7 +170,7 @@ loia::String Harmony::display_name(loia::Vec<loia::Vec<DisplayAction>> *output) 
 loia::String engrave::score::harmony_display_name(const Harmony &harmony, Key source_key,
                                                   loia::Vec<loia::Vec<Harmony::DisplayAction>> *output) {
     using DisplayAction = Harmony::DisplayAction;
-    const auto chords = harmony.chords();
+    const auto &chords = harmony.chords();
     loia::Vec<loia::Vec<DisplayAction>> groups;
     if (harmony.harmony_type() == HarmonyType::ROMAN) {
         if (!chords.empty())
@@ -179,7 +179,7 @@ loia::String engrave::score::harmony_display_name(const Harmony &harmony, Key so
     } else {
         for (loia::usize i = chords.size(); i-- > 0;) {
             DisplayBuilder builder{harmony, source_key};
-            builder.chord(chords[i]);
+            builder.chord(chords[i].get());
             groups.push_back(loia::move(builder.actions));
         }
     }

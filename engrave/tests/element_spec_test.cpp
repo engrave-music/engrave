@@ -136,8 +136,7 @@ EngravingObject *make_probe_object(MasterScore &score, ElementType type, loia::V
         case ElementType::STAFFTYPE_CHANGE: {
             auto *item = Factory::create_staff_type_change(measure);
             item->set_track(0);
-            item->set_staff_type(new engrave::score::StaffType(*engrave::score::StaffType::preset(engrave::score::StaffTypes::STANDARD)),
-                                 true);
+            item->set_detached_staff_type(*engrave::score::StaffType::preset(engrave::score::StaffTypes::STANDARD));
             owned_items.push_back(item);
             return item;
         }

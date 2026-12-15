@@ -668,7 +668,7 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
         return false;
     }
     ldata->is_grace = start_chord->is_grace();
-    ldata->note_positions = note_positions;
+    if (&ldata->note_positions != &note_positions) ldata->note_positions = note_positions;
 
     // Set cross staff beam position, above, below or between staves
     ldata->cross_staff_beam_pos = BeamBase::CrossStaffBeamPosition::INVALID;

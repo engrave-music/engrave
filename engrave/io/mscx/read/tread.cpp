@@ -2944,9 +2944,7 @@ void TRead::read(Harmony *h, XmlReader &e, ReadContext &ctx) {
             h->set_root_case(ctx.is_legacy_format() ? static_cast<NoteCaseType>(e.read_int()) :
                                                       TConv::from_xml(e.read_ascii_text(), NoteCaseType::AUTO));
         } else if (tag == "harmonyInfo") {
-            HarmonyInfo *info = new HarmonyInfo(ctx.score());
-            read_harmony_info(info, e);
-            h->add_chord(info);
+            read_harmony_info(h->add_chord(), e);
         } else if (tag == "degree") {
             int degree_value = 0;
             int degree_alter = 0;
@@ -4009,10 +4007,9 @@ void TRead::read(StaffTypeChange *c, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "StaffType") {
-            StaffType *st = new StaffType();
-            TRead::read(st, e, ctx);
-            // Measure::add() will replace this with a pointer to a copy in the staff
-            c->set_staff_type(st, true);
+            StaffType st;
+            TRead::read(&st, e, ctx);
+            c->set_detached_staff_type(st);
         } else if (!read_item_properties(c, e, ctx)) {
             e.unknown();
         }

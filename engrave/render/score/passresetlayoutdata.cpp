@@ -62,7 +62,7 @@ static void reset_layout_data(const EngravingItem *item, LayoutContext &ctx) {
     });
 }
 
-void PassResetLayoutData::do_run(const Score *score, LayoutContext &ctx) {
+void engrave::score::rendering::score::reset_score_layout_data(LayoutContext &ctx) {
     if (ctx.state().is_layout_all()) {
         ctx.mut_layout_data().for_each_output([&](const EngravingItem &item, ItemLayoutData &) { reset_item_layout_data(item, ctx); });
     } else {

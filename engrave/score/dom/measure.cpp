@@ -998,7 +998,7 @@ void Measure::add_impl(EngravingItem *e) {
             }
 
             staff->staff_type_list_changed(tick());
-            staff_type_change->set_staff_type(new_staff_type, false);
+            staff_type_change->attach_staff_type(*new_staff_type);
 
             MeasureBase::add_impl(e);
         }
@@ -1093,11 +1093,10 @@ void Measure::remove_impl(EngravingItem *e) {
             if (staff) {
                 // st currently points to an list element that is about to be removed
                 // make a copy now to use on undo/redo
-                StaffType *st = new StaffType(*stc->staff_type());
+                stc->set_detached_staff_type(*stc->staff_type());
                 if (!tick().is_zero()) {
                     staff->remove_staff_type(tick());
                 }
-                stc->set_staff_type(st, true);
             }
             MeasureBase::remove_impl(e);
         }

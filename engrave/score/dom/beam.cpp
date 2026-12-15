@@ -90,40 +90,14 @@ double Beam::visual_spatium() const {
 //---------------------------------------------------------
 
 Beam::Beam(const Beam &b) : BeamBase(b) {
-    if (is_checkpoint_copy_active()) {
+    if (is_checkpoint_copy_active())
         authored_overrides = b.authored_overrides;
-        elements_ = b.elements_;
-        is_grace_ = b.is_grace_;
-        cross_ = b.cross_;
-        full_cross_ = b.full_cross_;
-        grow_left_ = b.grow_left_;
-        grow_right_ = b.grow_right_;
-        beam_dist_ = b.beam_dist_;
-        beam_spacing_ = b.beam_spacing_;
-        beam_width_ = b.beam_width_;
-        is_beside_tab_staff_ = b.is_beside_tab_staff_;
-        tab_ = nullptr;
-        min_cr_move_ = b.min_cr_move_;
-        max_cr_move_ = b.max_cr_move_;
-        cross_beam_pos_ = b.cross_beam_pos_;
-        no_slope_ = b.no_slope_;
-        slope_ = b.slope_;
-        note_positions_ = b.note_positions_;
-        trem_anchors_ = b.trem_anchors_;
-        return;
-    }
-
-    clone_authored_overrides(authored_overrides, b.authored_overrides, *master_score()->eid_register());
+    else
+        clone_authored_overrides(authored_overrides, b.authored_overrides, *master_score()->eid_register());
     elements_ = b.elements_;
     grow_left_ = b.grow_left_;
     grow_right_ = b.grow_right_;
-    beam_dist_ = b.beam_dist_;
-    min_cr_move_ = b.min_cr_move_;
-    max_cr_move_ = b.max_cr_move_;
-    is_grace_ = b.is_grace_;
-    cross_ = b.cross_;
-    full_cross_ = b.full_cross_;
-    slope_ = b.slope_;
+    no_slope_ = b.no_slope_;
 }
 
 //---------------------------------------------------------
@@ -608,14 +582,14 @@ void Beam::set_no_slope(bool b) {
 }
 
 void Beam::compute_and_set_slope() {
-    double x_diff = end_anchor_.x() - start_anchor_.x();
-    double y_diff = end_anchor_.y() - start_anchor_.y();
+    double x_diff = end_anchor().x() - start_anchor().x();
+    double y_diff = end_anchor().y() - start_anchor().y();
     if (loia::abs(x_diff) < 0.5 * visual_spatium()) {
         // Temporary safeguard: a beam this short is invalid, and exists only as a temporary state,
         // so don't try to compute the slope as it will be wrong. Needs a better solution in future.
-        set_slope(0.0);
+        mutldata()->slope = 0.0;
     } else {
-        set_slope(y_diff / x_diff);
+        mutldata()->slope = y_diff / x_diff;
     }
 }
 
@@ -768,7 +742,7 @@ Shape BeamSegment::shape() const {
     Shape shape;
     PointF start_point = line.p1();
     PointF end_point = line.p2();
-    double beam_width = parent_element->is_beam() ? item_cast<const Beam *>(parent_element)->beam_width_ :
+    double beam_width = parent_element->is_beam() ? item_cast<const Beam *>(parent_element)->beam_width() :
                                                     item_cast<const TremoloTwoChord *>(parent_element)->ldata()->beam_width;
     // This is the case of right-beamlets
     if (start_point.x() > end_point.x()) {

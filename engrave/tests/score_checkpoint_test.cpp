@@ -15,6 +15,49 @@ using namespace read_test;
 
 namespace {
 
+TEST("InstrumentTemplate/CopyAndAssignmentOwnDrumsetAndArticulations") {
+    InstrumentTemplate source;
+    source.drumset = loia::make_box<Drumset>();
+    (*source.drumset)->set_percussion_panel_columns(7);
+    source.midi_articulations.emplace_back("accent", "Accent", 12, 90);
+
+    InstrumentTemplate copied(source);
+    InstrumentTemplate assigned;
+    assigned.drumset = loia::make_box<Drumset>();
+    assigned.midi_articulations.emplace_back("other", "", 0, 0);
+    assigned = source;
+    (*source.drumset)->set_percussion_panel_columns(2);
+    source.midi_articulations.front().velocity = 0;
+    for (const auto *dest : loia::Array{&copied, &assigned}) {
+        REQUIRE(dest->drumset);
+        CHECK(dest->drumset->get() != source.drumset->get());
+        CHECK((*dest->drumset)->percussion_panel_columns() == 7u);
+        REQUIRE(dest->midi_articulations.size() == 1u);
+        CHECK(dest->midi_articulations.front().name == "accent");
+        CHECK(dest->midi_articulations.front().velocity == 12);
+    }
+    source.drumset.reset();
+    assigned = source;
+    CHECK(!assigned.drumset);
+}
+
+TEST("InstrumentList/MissingWritableLookupCannotChangeFallback") {
+    InstrumentList first, second;
+    const InstrumentList &read_first = first;
+    const InstrumentList &read_second = second;
+    REQUIRE(read_first.instrument(0));
+    const auto initial = read_first.instrument(0)->track_name();
+    CHECK(first.instrument(0) == nullptr);
+    Instrument instrument;
+    first.set_instrument(&instrument, 10);
+    CHECK(first.instrument(9) == nullptr);
+    REQUIRE(first.instrument(10) == &instrument);
+    first.instrument(10)->set_track_name("Solo");
+    CHECK(read_first.instrument(9)->track_name() == initial);
+    CHECK(read_second.instrument(10)->track_name() == initial);
+    CHECK(second.instrument(10) == nullptr);
+}
+
 struct SnapshotPoolPayload {
     int *rollback_clear_count = nullptr;
     int *child_delete_count = nullptr;
@@ -323,7 +366,7 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
         StaffType custom_st = *staff->staff_type(m1->tick());
         custom_st.set_lines(6);
         StaffType *stored_st = staff->set_staff_type(m1->tick(), custom_st);
-        stc->set_staff_type(stored_st, false);
+        stc->attach_staff_type(*stored_st);
         m1->add(stc);
 
         harm = Factory::create_harmony(seg1);

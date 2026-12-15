@@ -76,7 +76,7 @@ engrave::Result<HarmonyAdded> EditHarmony::create(Measure &measure, Fraction rti
 
     loia::Vec<engrave::Diagnostic> warnings;
     if (harmony->harmony_type() != HarmonyType::ROMAN) {
-        for (const auto *chord : harmony->chords()) {
+        for (const auto &chord : harmony->chords()) {
             if (tpc_is_valid(chord->root_tpc()) || tpc_is_valid(chord->bass_tpc())) continue;
             warnings.push_back(
                 {engrave::Severity::WARNING, loia::format("Unrecognized harmony '{}', retained as custom text", harmony->plain_text())});

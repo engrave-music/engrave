@@ -97,10 +97,7 @@ VIRTUAL_ALLOWLIST = frozenset(
         "engrave/base/global/modules/io.cppm",
         "engrave/score/modules/dom_infra_id.cppm",
         "engrave/score/modules/dom_parts.cppm",
-        "engrave/render/modules/rendering_api.cppm",
-        "engrave/render/modules/rendering_system.cppm",
         "engrave/io/guitarpro/modules/guitarpro_importgtp.cppm",
-        "engrave/io/guitarpro/modules/guitarpro_importptb.cppm",
     }
 )
 

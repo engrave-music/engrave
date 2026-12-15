@@ -306,7 +306,6 @@ private:
     loia::Vec<InstrString> string_table_; // no strings by default
     int frets_ = 0;
 
-    static bool b_fretting;
     bool use_flats_ = false;
 };
 } // namespace engrave::score

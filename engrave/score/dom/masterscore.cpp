@@ -41,13 +41,12 @@ using namespace engrave::score;
 //   MasterScore
 //---------------------------------------------------------
 
-MasterScore::MasterScore(const EngravingServices &services) : Score(services, /* is_master */ true), eid_register_(dom_pool()) {
+MasterScore::MasterScore(const EngravingServices &services)
+    : Score(services, /* is_master */ true), eid_register_(dom_pool()), sigmap_(loia::make_box<TimeSigMap>()),
+      expanded_repeat_list_(loia::make_box<RepeatList>(this)), non_expanded_repeat_list_(loia::make_box<RepeatList>(this)),
+      automation_controller_(loia::make_box<ScoreAutomationController>()) {
     set_master_score(this);
     mutation_session_ = loia::make_box<MutationSession>(this);
-    sigmap_ = new TimeSigMap();
-    automation_controller_ = new ScoreAutomationController();
-    expanded_repeat_list_ = new RepeatList(this);
-    non_expanded_repeat_list_ = new RepeatList(this);
 
 #if defined(_WIN32)
     meta_tags().insert({"platform", "Microsoft Windows"});
@@ -77,10 +76,6 @@ MasterScore::~MasterScore() {
     (*mutation_session_)->cleanup_detached();
     engrave::base::delete_all(excerpts_);
     excerpts_.clear();
-    delete expanded_repeat_list_;
-    delete non_expanded_repeat_list_;
-    delete sigmap_;
-    delete automation_controller_;
 }
 
 void MasterScore::finish_load() {
@@ -379,7 +374,6 @@ void MasterScore::set_layout(const Fraction &tick1, const Fraction &tick2, staff
 }
 
 void MasterScore::init_automation() {
-    IF_ASSERT_FAILED(automation_controller_) { return; }
     invalidate_repeat_list();
     update_repeat_list(false);
     automation_controller_->init(this);

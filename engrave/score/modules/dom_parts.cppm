@@ -461,10 +461,6 @@ public:
     Instrument *instrument(int tick);
     void set_instrument(Instrument *, int tick);
     bool contains(const loia::String &instrument_id) const;
-
-private:
-
-    static Instrument default_instrument;
 };
 } // namespace engrave::score
 
@@ -478,15 +474,12 @@ public:
     InstrumentChange(EngravingObject *parent);
     InstrumentChange(const Instrument &, EngravingObject *parent);
     InstrumentChange(const InstrumentChange &);
-    ~InstrumentChange();
 
-    inline Instrument *instrument() const { return instrument_; }
+    inline Instrument *instrument() { return instrument_->get(); }
 
-    inline void set_instrument(Instrument *i) { instrument_ = i; }
+    inline const Instrument *instrument() const { return instrument_->get(); }
 
-    inline void set_instrument(Instrument &&i) { *instrument_ = i; }
-
-    void set_instrument(const Instrument &i);
+    inline void set_instrument(const Instrument &i) { **instrument_ = i; }
 
     loia::Vec<KeySig *> key_sigs(bool all = false) const;
     loia::Vec<Clef *> clefs() const;
@@ -503,8 +496,8 @@ public:
 
 private:
 
-    Instrument *instrument_ = nullptr; // Staff holds ownership if part of score
-    bool init_ = false;                // Set if the instrument has been set by the user, as there is no other way to tell.
+    loia::Optional<loia::Box<Instrument>> instrument_; // The part indexes this stable address.
+    bool init_ = false;                                // Set if the instrument has been set by the user, as there is no other way to tell.
 };
 
 inline InstrumentChange *to_instrument_change(EngravingObject *e) {
@@ -555,7 +548,6 @@ struct InstrumentFamily {
 struct InstrumentTemplate {
     InstrumentTemplate();
     InstrumentTemplate(const InstrumentTemplate &);
-    ~InstrumentTemplate();
     InstrumentTemplate &operator=(const InstrumentTemplate &);
 
     loia::String id;
@@ -580,7 +572,7 @@ struct InstrumentTemplate {
     StaffGroup staff_group;
     const StaffType *staff_type_preset = nullptr;
     bool use_drumset = false;
-    Drumset *drumset = nullptr;
+    loia::Optional<loia::Box<Drumset>> drumset;
 
     StringData string_data;
 
@@ -613,7 +605,7 @@ struct InstrumentTemplate {
     bool contains_genre(const loia::String &genre_id) const;
 
 private:
-    void init(const InstrumentTemplate &);
+    void inherit_from(const InstrumentTemplate &);
     void set_pitch_range(const loia::String &s, int &a, int &b) const;
     void link_genre(const loia::String &);
 };

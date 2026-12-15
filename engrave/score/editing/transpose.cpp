@@ -183,7 +183,8 @@ void Transpose::transpose_harmony(Harmony *harmony, Interval interval, bool doub
 void Transpose::do_transpose_harmony(Harmony *harmony, Interval interval, bool use_double_sharps_flats) {
     harmony->realized_harmony().set_dirty(true); // harmony should be re-realized after transposition
 
-    for (HarmonyInfo *info : harmony->chords()) {
+    for (auto &entry : harmony->chords()) {
+        HarmonyInfo *info = entry.get();
         info->set_root_tpc(Transpose::transpose_tpc(info->root_tpc(), interval, use_double_sharps_flats));
         info->set_bass_tpc(Transpose::transpose_tpc(info->bass_tpc(), interval, use_double_sharps_flats));
     }

@@ -5030,12 +5030,11 @@ void MusicXmlParserDirection::handle_nmi_cmi(Measure *measure, const Fraction &t
         return;
     }
     Harmony *ha = Factory::create_harmony(score_->dummy());
-    HarmonyInfo *info = new HarmonyInfo(score_);
+    HarmonyInfo *info = ha->add_chord();
     info->set_root_tpc(Tpc::TPC_INVALID);
     info->set_id(-1);
     info->set_text_name("N.C.");
     ha->set_track(track_);
-    ha->add_chord(info);
     MusicXmlDelayedDirectionElement *delayed_direction = new MusicXmlDelayedDirectionElement(total_y(), ha, track_, "above", measure, tick);
     delayed_directions.push_back(delayed_direction);
     engrave::base::text_ops::replace_in_place(words_text_, "NmiCmi", "N.C.");
@@ -5088,7 +5087,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
     ha->set_property_flags(Pid::PLACEMENT, PropertyFlags::UNSTYLED);
     ha->reset_property(Pid::OFFSET);
     ha->set_visible(visible_);
-    const HarmonyInfo *info = ha->chords().empty() ? nullptr : ha->chords().front();
+    const HarmonyInfo *info = ha->chords().empty() ? nullptr : ha->chords().front().get();
     const ChordDescription *desc = info ? info->descr() : nullptr;
     HarmonyDesc new_harmony_desc(track_, ha, nullptr);
 
@@ -5327,7 +5326,7 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
 
     // Ignore marching percussion, as these won't map correctly to the standard drumkit
     if (it && it->family_id() != "batterie") {
-        int pitch = it->use_drumset && it->drumset ? it->drumset->next_pitch(0) : 0;
+        int pitch = it->use_drumset && it->drumset ? (*it->drumset)->next_pitch(0) : 0;
 
         // Text under the staff will be for voice 2 and 4 even if it's in voice 1
         track_idx_t track = placement() == "below" && !(track_ & 1) ? track_ + 1 : track_;
@@ -8044,7 +8043,7 @@ void MusicXmlParserPass2::harmony(const loia::String &part_id, [[maybe_unused]] 
 
     FretDiagram *fd = nullptr;
     Harmony *ha = Factory::create_harmony(score_->dummy());
-    HarmonyInfo *info = new HarmonyInfo(score_);
+    HarmonyInfo *info = ha->add_chord();
     Fraction offset;
     if (!placement.empty()) {
         ha->set_placement(placement == "below" ? PlacementV::BELOW : PlacementV::ABOVE);
@@ -8057,9 +8056,8 @@ void MusicXmlParserPass2::harmony(const loia::String &part_id, [[maybe_unused]] 
                 const ChordDescription *d = harmony_from_xml(info, score_, kind, kind_text, symbols, parens, degree_list);
                 info->set_id(d->id);
                 info->set_text_name(d->names.front());
-                ha->add_chord(info);
                 degree_list.clear();
-                info = new HarmonyInfo(score_);
+                info = ha->add_chord();
             }
             loia::String step;
             int alter = 0;
@@ -8213,7 +8211,6 @@ void MusicXmlParserPass2::harmony(const loia::String &part_id, [[maybe_unused]] 
         loia::String text_name = function_text + kind_text + inversion_text;
         info->set_text_name(text_name);
     }
-    ha->add_chord(info);
 
     ha->set_visible(print_object);
     if (placement == "below") {

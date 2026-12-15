@@ -144,7 +144,7 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
                 for (EngravingItem *el : measure->el()) {
                     if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::engrave::score::voices) {
                         StaffTypeChange *stc = to_staff_type_change(el);
-                        stc->set_staff_type(staff->staff_type(tick_new), false);
+                        stc->attach_staff_type(*staff->staff_type(tick_new));
                         st_icon = true;
                         break;
                     }
@@ -254,7 +254,7 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
                 for (EngravingItem *el : measure->el()) {
                     if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::engrave::score::voices) {
                         StaffTypeChange *stc = to_staff_type_change(el);
-                        stc->set_staff_type(staff->staff_type(new_tick), false);
+                        stc->attach_staff_type(*staff->staff_type(new_tick));
                         st_icon = true;
                         break;
                     }

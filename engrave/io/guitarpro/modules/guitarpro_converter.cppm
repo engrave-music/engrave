@@ -20,6 +20,7 @@ struct GPConverter {
     const loia::Box<GPDomModel> &gp_dom() const;
 
 private:
+    loia::HashMap<loia::u64, engrave::score::StringData> string_datas_;
 
     static constexpr int perc_channel = 9;
     using track_idx_t = engrave::score::track_idx_t;

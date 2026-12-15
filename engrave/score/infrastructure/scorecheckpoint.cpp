@@ -515,12 +515,10 @@ struct CheckpointAccess::Impl {
         // Capture MasterScore scalars, sigmap, midi_mapping_, automation, and scores/excerpts.
         data.source_revision = master.source_revision_;
         data.saved_revision = master.saved_revision_;
-        if (master.sigmap_) {
-            data.sigmap = *master.sigmap_;
-        }
+        data.sigmap = *master.sigmap_;
         data.repeat_ties_dirty = master.repeat_ties_dirty_;
         data.expand_repeats = master.expand_repeats_;
-        if (master.automation_controller_) {
+        {
             const ScoreAutomationController &ctrl = *master.automation_controller_;
             data.automation.initialized = (ctrl.score_ != nullptr);
             data.automation.automation_data = ctrl.automation_data_;
@@ -617,8 +615,8 @@ struct CheckpointAccess::Impl {
         }
 
         // Step 2: Detach playback channel listeners, MIDI mappings, repeat caches, and live ImageStoreItem references.
-        if (master.expanded_repeat_list_) master.expanded_repeat_list_->reset_for_rollback();
-        if (master.non_expanded_repeat_list_) master.non_expanded_repeat_list_->reset_for_rollback();
+        master.expanded_repeat_list_->reset_for_rollback();
+        master.non_expanded_repeat_list_->reset_for_rollback();
         master.playback_settings_links_.clear();
         master.playback_score_ = nullptr;
         master.midi_mapping_.clear();
@@ -730,12 +728,10 @@ struct CheckpointAccess::Impl {
         master.source_revision_ = data.source_revision;
         master.saved_revision_ = data.saved_revision;
         ++master.projection_epoch_;
-        if (master.sigmap_) {
-            *master.sigmap_ = loia::move(data.sigmap);
-        }
+        *master.sigmap_ = loia::move(data.sigmap);
         master.repeat_ties_dirty_ = data.repeat_ties_dirty;
         master.expand_repeats_ = data.expand_repeats;
-        if (master.automation_controller_) {
+        {
             ScoreAutomationController &ctrl = *master.automation_controller_;
             ctrl.score_ = data.automation.initialized ? &master : nullptr;
             ctrl.automation_data_ = loia::move(data.automation.automation_data);
@@ -783,7 +779,7 @@ struct CheckpointAccess::Impl {
             auto *staff = dom_pool.get(rebind.staff_id);
             if (!stc || !staff || stc->owns_staff_type()) continue;
             auto *st = staff->staff_type(Fraction::from_ticks(rebind.tick));
-            stc->set_staff_type(st, false);
+            stc->attach_staff_type(*st);
         }
 
         master.midi_mapping_.reserve(data.midi_mapping.size());

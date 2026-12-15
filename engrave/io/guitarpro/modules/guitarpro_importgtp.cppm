@@ -383,6 +383,7 @@ public:
 
 struct GuitarPro5 : GuitarPro {
 private:
+    loia::HashMap<loia::u64, engrave::score::StringData> string_datas_;
     loia::HashMap<loia::Pair<int, int>, bool> dead_end;
     int beat_counter_value{0};
     loia::HashMap<engrave::score::Chord *, engrave::score::TremoloType> tremolos_in_chords_; // for adding tremolo for tied notes

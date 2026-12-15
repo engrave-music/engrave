@@ -346,7 +346,7 @@ static const InstrumentTemplate *find_closest_instrument(const GM1Program progra
             if (is_drum_track) {
                 int missing_pitches = loia::max_value<int>();
                 if (templ->drumset) {
-                    const loia::BTreeSet<int> drum_pitches = find_not_empty_drum_pitches(templ->drumset);
+                    const loia::BTreeSet<int> drum_pitches = find_not_empty_drum_pitches(templ->drumset->get());
                     missing_pitches = count_missing_pitches(pitches, drum_pitches);
                 }
 
@@ -405,7 +405,7 @@ static loia::Vec<const InstrumentTemplate *> find_instruments_for_program(const 
             if (is_drum_track) {
                 loia::BTreeSet<int> drum_pitches;
                 if (templ->drumset) {
-                    drum_pitches = find_not_empty_drum_pitches(templ->drumset);
+                    drum_pitches = find_not_empty_drum_pitches(templ->drumset->get());
                 }
 
                 for (const auto &channel : templ->channel) {

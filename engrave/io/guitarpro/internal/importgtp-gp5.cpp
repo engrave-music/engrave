@@ -57,7 +57,6 @@ static TremoloType tremolo_type(int division) {
     return TremoloType::INVALID_TREMOLO;
 }
 
-static loia::HashMap<loia::u64, engrave::score::StringData> string_datas;
 //---------------------------------------------------------
 //   readInfo
 //---------------------------------------------------------
@@ -521,7 +520,7 @@ bool GuitarPro5::read_mix_change(Measure *measure) {
 //---------------------------------------------------------
 
 bool GuitarPro5::read_tracks() {
-    string_datas.clear();
+    string_datas_.clear();
     for (loia::usize i = 0; i < staves; ++i) {
         int tuning[::engrave::io::guitarpro::gp_max_string_number];
         Staff *staff = score->staff(i);
@@ -576,7 +575,7 @@ bool GuitarPro5::read_tracks() {
         instr->set_string_data(string_data);
         instr->set_single_note_dynamics(false);
         part->set_plain_long_name(name);
-        string_datas.insert_or_assign(part->id().to_uint64(), string_data);
+        string_datas_.insert_or_assign(part->id().to_uint64(), string_data);
 
         //
         // determine clef
@@ -982,10 +981,10 @@ bool GuitarPro5::read(IODevice *io) {
                 return false;
             }
 
-            if (string_datas.find(p->id().to_uint64()) == string_datas.end()) {
+            if (string_datas_.find(p->id().to_uint64()) == string_datas_.end()) {
                 continue;
             }
-            StringData sd = string_datas.at(p->id().to_uint64());
+            StringData sd = string_datas_.at(p->id().to_uint64());
 
             loia::Vec<int> tuning_pitches(sd.strings());
             for (loia::usize i = 0; i < tuning_pitches.size(); ++i) {

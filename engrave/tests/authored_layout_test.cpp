@@ -382,6 +382,30 @@ TEST("AuthoredLayout/BoundsAndBeamPromotion") {
     expect_no_layout(loaded);
 }
 
+TEST("AuthoredLayout/BeamGeometryIsDiscardedWithLayout") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *first = to_chord(score.first_measure()->first(SegmentType::CHORD_REST)->element(0));
+    const PairF pos(-1.25, -2.5);
+    REQUIRE(set_authored(score, ChildOverride{first->source_handle(), {AuthoredChildRole::BEAM_FRAGMENT}}, Pid::BEAM_POS, pos));
+    const Beam *beam = first->authored_beam();
+    REQUIRE(beam);
+    const auto revision = score.source_revision();
+    check_exports(**doc, [&] {
+        CHECK(beam->beam_width() > 0.0);
+        CHECK(beam->slope() != 0.0);
+        CHECK(!beam->note_positions().empty());
+        CHECK(beam->beam_pos() == pos);
+        CHECK(score.source_revision() == revision);
+    });
+    CHECK(!beam->has_layout_data());
+    CHECK(beam->beam_width() == 0.0);
+    CHECK(beam->slope() == 0.0);
+    CHECK(beam->note_positions().empty());
+    CHECK(beam->beam_pos() == pos);
+}
+
 TEST("AuthoredLayout/BeamAnchorSurvivesAdjacentDeletionAndReplacement") {
     auto doc = open_text(notes);
     REQUIRE(doc);

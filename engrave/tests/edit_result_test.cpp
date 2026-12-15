@@ -137,7 +137,10 @@ TEST("EditResultTest/ConvertedResultProducersReturnEditRejected") {
         Measure *m1 = m0->next_measure();
         REQUIRE(m1 != nullptr);
         ScoreRange range;
+        range.read(m0->first(), m1->first());
+        const auto single_measure = range.ticks();
         range.read(m0->first(), m1->next_measure() ? m1->next_measure()->first() : nullptr);
+        CHECK(range.ticks() > single_measure);
         {
             ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
             master.mutation_session()->begin();

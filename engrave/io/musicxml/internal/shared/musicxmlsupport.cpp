@@ -630,9 +630,8 @@ const ChordDescription *harmony_from_xml(engrave::score::HarmonyInfo *info, engr
     if (!info) {
         return nullptr;
     }
-    ParsedChord *pc = new ParsedChord;
+    ParsedChord *pc = info->reset_parsed_chord();
     info->set_text_name(pc->from_xml(kind, kind_text, symbols, parens, dl, score->chord_list()));
-    info->set_parsed_chord(pc);
     const ChordDescription *cd = info->get_description(info->text_name(), pc);
     return cd;
 }

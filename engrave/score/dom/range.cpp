@@ -754,8 +754,16 @@ engrave::Result<void> TrackList::write(Score *score, const Fraction &tick, Writt
 //   ScoreRange
 //---------------------------------------------------------
 
-ScoreRange::~ScoreRange() {
-    engrave::base::delete_all(tracks_);
+ScoreRange::~ScoreRange() { clear(); }
+
+void ScoreRange::clear() {
+    tracks_.clear();
+    for (Spanner *spanner : spanner_) delete spanner;
+    spanner_.clear();
+    breaks_.clear();
+    start_end_repeats_.clear();
+    read_chords_.clear();
+    continuation_boundaries_.clear();
     for (Annotation &a : annotations_) {
         delete a.e;
     }
@@ -1125,6 +1133,7 @@ void ScoreRange::delete_note_spanners() {
 //---------------------------------------------------------
 
 void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
+    clear();
     first_ = first;
     last_ = last;
     Score *score = first->score();
@@ -1132,19 +1141,6 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
 
     track_idx_t start_track = 0;
     track_idx_t end_track = score->nstaves() * ::engrave::score::voices;
-
-    spanner_.clear();
-    for (Annotation &a : annotations_) {
-        delete a.e;
-    }
-    annotations_.clear();
-    for (Tie *tie : start_ties_) {
-        delete tie;
-    }
-    start_ties_.clear();
-    read_chords_.clear();
-    continuation_boundaries_.clear();
-    delete_note_spanners();
 
     const Fraction stick = first->tick();
     const Fraction etick = last ? last->tick() : score->last_measure()->end_tick();
@@ -1172,10 +1168,10 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
         track_idx_t s_track = staff_idx * ::engrave::score::voices;
         track_idx_t e_track = s_track + ::engrave::score::voices;
         for (track_idx_t track = s_track; track < e_track; ++track) {
-            TrackList *dl = new TrackList(this);
+            auto dl = loia::make_box<TrackList>(this);
             dl->set_track(track);
             dl->read(first, last);
-            tracks_.push_back(dl);
+            tracks_.push_back(loia::move(dl));
         }
     }
     if (read_spanner) {
@@ -1260,6 +1256,8 @@ void ScoreRange::restore_volta(Score *score, const Fraction &tick, Volta *v) con
             }
         }
         score->add_element_linked(v);
+    } else {
+        delete v;
     }
 }
 
@@ -1269,7 +1267,7 @@ void ScoreRange::restore_volta(Score *score, const Fraction &tick, Volta *v) con
 
 engrave::Result<void> ScoreRange::write(Score *score, const Fraction &tick) {
     TrackList::WrittenChordMap written_chords;
-    for (TrackList *dl : tracks_) {
+    for (auto &dl : tracks_) {
         track_idx_t track = dl->track();
         if (auto written = dl->write(score, tick, &written_chords); !written) {
             return written;
@@ -1328,6 +1326,7 @@ engrave::Result<void> ScoreRange::write(Score *score, const Fraction &tick) {
         }
         score->add_element_linked(s);
     }
+    spanner_.clear(); // Remaining clones were transferred to the score.
     for (Annotation &a : annotations_) {
         if (!a.e) {
             continue;
@@ -1373,7 +1372,7 @@ engrave::Result<void> ScoreRange::write(Score *score, const Fraction &tick) {
 void ScoreRange::fill(const Fraction &f) {
     const Fraction old_duration = ticks();
     Fraction old_end_tick = first_->tick() + old_duration;
-    for (auto t : tracks_) {
+    for (auto &t : tracks_) {
         t->append_gap(f, first_->score());
     }
 
@@ -1391,7 +1390,7 @@ void ScoreRange::fill(const Fraction &f) {
 //---------------------------------------------------------
 
 bool ScoreRange::truncate(const Fraction &f) {
-    for (TrackList *dl : tracks_) {
+    for (auto &dl : tracks_) {
         if (dl->empty()) {
             continue;
         }
@@ -1404,7 +1403,7 @@ bool ScoreRange::truncate(const Fraction &f) {
             return false;
         }
     }
-    for (TrackList *dl : tracks_) {
+    for (auto &dl : tracks_) {
         dl->truncate(f);
     }
     return true;

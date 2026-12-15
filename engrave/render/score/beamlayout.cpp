@@ -143,18 +143,19 @@ void BeamLayout::layout_if_need(Beam *item, const LayoutContext &ctx) {
 void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     Beam::LayoutData *ldata = ctx.mut_ldata(item);
     ldata->effective_cross_staff_move.reset();
+    ldata->is_grace = !item->rendered_elements().empty() && item->rendered_elements().front()->is_grace();
+    ldata->cross = ldata->full_cross = false;
+    ldata->min_cr_move = ldata->max_cr_move = 0;
+    ldata->slope = 0.0;
+    ldata->note_positions.clear();
 
     const StaffType *staff_type = item->visual_staff() ? item->visual_staff()->staff_type_for_element(item) : nullptr;
-    item->set_tab((staff_type && staff_type->is_tab_staff()) ? staff_type : nullptr);
-    item->set_is_beside_tab_staff(item->tab() && !item->tab()->stemless() && !item->tab()->stem_through());
+    ldata->tab = (staff_type && staff_type->is_tab_staff()) ? staff_type : nullptr;
+    ldata->is_beside_tab_staff = item->tab() && !item->tab()->stemless() && !item->tab()->stem_through();
 
     // TAB's with stem beside staves have special layout
     if (item->is_beside_tab_staff()) {
         item->set_up(!item->tab()->stems_down());
-        item->set_slope(0.0);
-        item->set_cross(false);
-        item->set_min_move(0);
-        item->set_max_move(0);
         for (ChordRest *cr : item->rendered_elements()) {
             if (cr->is_chord()) {
                 item->set_up(cr->up());
@@ -204,11 +205,10 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
         return;
     }
 
-    item->set_min_move(loia::max_value<int>());
-    item->set_max_move(loia::min_value<int>());
+    ldata->min_cr_move = loia::max_value<int>();
+    ldata->max_cr_move = loia::min_value<int>();
     double mag = 0.0;
 
-    item->note_positions().clear();
     staff_idx_t staff_idx = engrave::base::nidx;
     for (ChordRest *cr : item->rendered_elements()) {
         double m = cr->is_small() ? ctx.conf().style_d(Sid::SMALL_NOTE_MAG) : 1.0;
@@ -217,19 +217,19 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
             Chord *chord = to_chord(cr);
             staff_idx = chord->v_staff_idx();
             int i = chord->staff_move();
-            item->set_min_move(loia::min(item->min_cr_move(), i));
-            item->set_max_move(loia::max(item->max_cr_move(), i));
+            ldata->min_cr_move = loia::min(item->min_cr_move(), i);
+            ldata->max_cr_move = loia::max(item->max_cr_move(), i);
 
             for (int distance : chord->note_distances()) {
-                item->note_positions().push_back(BeamBase::NotePosition(distance, cr->v_staff_idx()));
+                ldata->note_positions.push_back(BeamBase::NotePosition(distance, cr->v_staff_idx()));
             }
         }
     }
 
-    loia::sort(item->note_positions().begin(), item->note_positions().end());
+    loia::sort(ldata->note_positions.begin(), ldata->note_positions.end());
     ldata->set_mag(mag);
 
-    item->set_cross(item->min_cr_move() != item->max_cr_move());
+    ldata->cross = item->min_cr_move() != item->max_cr_move();
 
     //
     // determine beam stem direction
@@ -253,14 +253,14 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
         } else {
             item->set_up(true);
         }
-    } else if (item->note_positions().size()) {
+    } else if (ldata->note_positions.size()) {
         if (has_multiple_voices) {
             item->set_up(first_note->track() % 2 == 0);
         } else {
             if (const Chord *chord = item->find_chord_with_custom_stem_direction()) {
                 item->set_up(chord->stem_direction() == DirectionV::UP);
             } else {
-                loia::BTreeSet<BeamBase::NotePosition> note_pos_set(item->note_positions().begin(), item->note_positions().end());
+                loia::BTreeSet<BeamBase::NotePosition> note_pos_set(ldata->note_positions.begin(), ldata->note_positions.end());
                 loia::Vec<int> note_lines;
                 note_lines.reserve(note_pos_set.size());
                 for (BeamBase::NotePosition pos : note_pos_set) {
@@ -274,8 +274,8 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     }
 
     int middle_staff_line = first_note->staff_type()->middle_line();
-    for (loia::usize i = 0; i < item->note_positions().size(); i++) {
-        item->note_positions()[i].line += middle_staff_line;
+    for (loia::usize i = 0; i < ldata->note_positions.size(); i++) {
+        ldata->note_positions[i].line += middle_staff_line;
     }
 
     bool is_entirely_moved = false;
@@ -288,9 +288,9 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     } else if (item->rendered_elements().size()) {
         ldata->visual_staff_idx = item->rendered_elements()[0]->staff_idx();
     }
-    item->set_full_cross(is_entirely_moved);
+    ldata->full_cross = is_entirely_moved;
 
-    item->set_slope(0.0);
+    ldata->slope = 0.0;
 
     // Chord relayout can detach the entire beam if a member suppresses its stem.
     for (loia::usize i = 0; i < item->rendered_elements().size(); ++i) {
@@ -309,7 +309,8 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
 
 void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<ChordRest *> &chord_rests, SpannerSegmentType, int frag) {
 
-    BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
+    auto *ldata = ctx.mut_ldata(item);
+    BeamTremoloLayout::setup_l_data(item, ldata, ctx);
     ChordRest *start_cr = nullptr;
     ChordRest *end_cr = nullptr;
     if (chord_rests.empty()) {
@@ -335,9 +336,9 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         return;
     }
 
-    item->set_beam_spacing(ctx.conf().style_b(Sid::USE_WIDE_BEAMS) ? 4 : 3);
-    item->set_beam_dist((item->beam_spacing() / 4.0) * item->visual_spatium() * item->mag());
-    item->set_beam_width(ctx.conf().style_s(Sid::BEAM_WIDTH).val() * item->visual_spatium() * item->mag());
+    ldata->beam_spacing = ctx.conf().style_b(Sid::USE_WIDE_BEAMS) ? 4 : 3;
+    ldata->rendered_dist = (item->beam_spacing() / 4.0) * item->visual_spatium() * item->mag();
+    ldata->rendered_width = ctx.conf().style_s(Sid::BEAM_WIDTH).val() * item->visual_spatium() * item->mag();
 
     item->set_start_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), start_cr, ChordBeamAnchorType::START));
     item->set_end_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), end_cr, ChordBeamAnchorType::END));
@@ -345,13 +346,13 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
     double grace_scale = 1.0;
     if (item->is_grace()) {
         grace_scale = ctx.conf().style_d(Sid::GRACE_NOTE_MAG);
-        item->set_beam_dist(item->beam_dist() * grace_scale);
-        item->set_beam_width(item->beam_width() * grace_scale);
+        ldata->rendered_dist = item->beam_dist() * grace_scale;
+        ldata->rendered_width = item->beam_width() * grace_scale;
     }
 
     if (is_jianpu_staff) {
-        item->set_beam_width(ctx.conf().style_absolute(Sid::JIANPU_DIMINUTION_BEAM_THICKNESS) * item->mag() * grace_scale);
-        item->set_beam_dist(ctx.conf().style_absolute(Sid::JIANPU_DIMINUTION_BEAM_DISTANCE) * item->mag() * grace_scale);
+        ldata->rendered_width = ctx.conf().style_absolute(Sid::JIANPU_DIMINUTION_BEAM_THICKNESS) * item->mag() * grace_scale;
+        ldata->rendered_dist = ctx.conf().style_absolute(Sid::JIANPU_DIMINUTION_BEAM_DISTANCE) * item->mag() * grace_scale;
     }
 
     int fragment_index = item->direction_idx();
@@ -361,7 +362,7 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         const auto endpoints = manual->value.value<PairF>();
         item->beam_fragments()[frag]->py1[fragment_index] = endpoints.first * item->visual_spatium();
         item->beam_fragments()[frag]->py2[fragment_index] = endpoints.second * item->visual_spatium();
-        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
+        BeamTremoloLayout::setup_l_data(item, ldata, ctx);
         double start_y = item->beam_fragments()[frag]->py1[fragment_index];
         double end_y = item->beam_fragments()[frag]->py2[fragment_index];
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
@@ -377,7 +378,6 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         end_y += item->page_pos().y();
         item->start_anchor().set_y(start_y);
         item->end_anchor().set_y(end_y);
-        ctx.mut_ldata(item)->set_anchors(item->start_anchor(), item->end_anchor());
         item->compute_and_set_slope();
         create_beam_segments(item, ctx, chord_rests);
         BeamLayout::set_trem_anchors(item, ctx);
@@ -388,20 +388,16 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
     // location depends on _isBesideTabStaff
 
     if (is_jianpu_staff) {
-        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
-        BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, item->note_positions());
-        item->set_start_anchor(item->ldata()->start_anchor);
-        item->set_end_anchor(item->ldata()->end_anchor);
-        item->set_slope(0.0);
+        BeamTremoloLayout::setup_l_data(item, ldata, ctx);
+        BeamTremoloLayout::calculate_anchors(item, ldata, ctx, chord_rests, item->note_positions());
+        ldata->slope = 0.0;
     } else if (!item->is_beside_tab_staff()) {
-        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
-        BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, item->note_positions());
-        item->set_start_anchor(item->ldata()->start_anchor);
-        item->set_end_anchor(item->ldata()->end_anchor);
+        BeamTremoloLayout::setup_l_data(item, ldata, ctx);
+        BeamTremoloLayout::calculate_anchors(item, ldata, ctx, chord_rests, item->note_positions());
         item->compute_and_set_slope();
-        item->set_beam_dist(item->ldata()->beam_dist);
+        ldata->rendered_dist = ldata->beam_dist;
     } else {
-        item->set_slope(0.0);
+        ldata->slope = 0.0;
         Chord *start_chord2 = nullptr;
         for (ChordRest *cr : chord_rests) {
             if (cr->is_chord()) {
@@ -409,13 +405,12 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
                 break;
             }
         }
-        BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
+        BeamTremoloLayout::setup_l_data(item, ldata, ctx);
         double x1 = BeamTremoloLayout::chord_beam_anchor_x(item->ldata(), chord_rests.front(), ChordBeamAnchorType::START);
         double x2 = BeamTremoloLayout::chord_beam_anchor_x(item->ldata(), chord_rests.back(), ChordBeamAnchorType::END);
         double y = BeamTremoloLayout::chord_beam_anchor_y(item->ldata(), start_chord2);
         item->start_anchor() = PointF(x1, y);
         item->end_anchor() = PointF(x2, y);
-        ctx.mut_ldata(item)->set_anchors(item->start_anchor(), item->end_anchor());
     }
 
     item->beam_fragments()[frag]->py1[fragment_index] = item->start_anchor().y() - item->page_pos().y();
@@ -577,7 +572,6 @@ void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool aft
         bm = Groups::grace_beam_mode(cr);
         const auto step = beam_group_step(a1, beam != nullptr, cr, bm, true);
         if (step.finish_before) {
-            beam->set_is_grace(true);
             layout1(beam, ctx);
             beam = nullptr;
         }
@@ -594,14 +588,12 @@ void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool aft
         }
         if (step.append) replace_beam_for_layout(ctx.mut_layout_data(), cr, beam);
         if (step.finish_after) {
-            beam->set_is_grace(true);
             layout1(beam, ctx);
             beam = nullptr;
         }
         a1 = step.pending;
     }
     if (beam) {
-        beam->set_is_grace(true);
         layout1(beam, ctx);
     } else if (a1) {
         detach_beam_for_layout(ctx.mut_layout_data(), a1, false);

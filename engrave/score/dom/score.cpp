@@ -2794,7 +2794,7 @@ loia::Vec<RepeatSegmentInfo> Score::repeat_segment_info_list(bool expand_repeats
 
 const RepeatList &Score::expanded_repeat_list() const { return repeat_list(/*expandRepeats*/ true); }
 
-TimeSigMap *Score::sigmap() const { return master_score_->sigmap_; }
+TimeSigMap *Score::sigmap() const { return master_score_->sigmap_.get(); }
 
 void Score::set_update_all() { master_score_->cmd_state_.set_update_mode(UpdateMode::UPDATE_ALL); }
 

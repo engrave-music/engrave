@@ -212,7 +212,6 @@ InstrumentTemplate::InstrumentTemplate() {
     staff_group = StaffGroup::STANDARD;
     staff_type_preset = 0;
     use_drumset = false;
-    drumset = 0;
     extended = false;
     single_note_dynamics = true;
     family = nullptr;
@@ -229,13 +228,10 @@ InstrumentTemplate::InstrumentTemplate() {
     transpose.chromatic = 0;
 }
 
-InstrumentTemplate::InstrumentTemplate(const InstrumentTemplate &t) { init(t); }
+InstrumentTemplate::InstrumentTemplate(const InstrumentTemplate &t) { *this = t; }
 
-//---------------------------------------------------------
-//   init
-//---------------------------------------------------------
-
-void InstrumentTemplate::init(const InstrumentTemplate &t) {
+InstrumentTemplate &InstrumentTemplate::operator=(const InstrumentTemplate &t) {
+    if (this == &t) return *this;
     id = t.id;
     sound_id = t.sound_id;
     track_name = t.track_name;
@@ -252,7 +248,11 @@ void InstrumentTemplate::init(const InstrumentTemplate &t) {
     staff_group = t.staff_group;
     staff_type_preset = t.staff_type_preset;
     use_drumset = t.use_drumset;
-    drumset = t.drumset ? new Drumset(*t.drumset) : nullptr;
+    if (t.drumset)
+        drumset = loia::make_box<Drumset>(**t.drumset);
+    else
+        drumset.reset();
+    midi_articulations = t.midi_articulations;
     string_data = t.string_data;
     midi_actions = t.midi_actions;
     genres = t.genres;
@@ -272,16 +272,17 @@ void InstrumentTemplate::init(const InstrumentTemplate &t) {
         bracket[i] = t.bracket[i];
         bracket_span[i] = t.bracket_span[i];
     }
-}
-
-InstrumentTemplate::~InstrumentTemplate() {
-    delete drumset;
-    drumset = nullptr;
-}
-
-InstrumentTemplate &InstrumentTemplate::operator=(const InstrumentTemplate &templ) {
-    init(templ);
     return *this;
+}
+
+void InstrumentTemplate::inherit_from(const InstrumentTemplate &base) {
+    if (this == &base) return;
+    // XML init preserves the catalog entry's identity and its local articulation overrides.
+    auto local_id = loia::move(id);
+    auto local_articulations = loia::move(midi_articulations);
+    *this = base;
+    id = loia::move(local_id);
+    midi_articulations = loia::move(local_articulations);
 }
 
 bool InstrumentTemplate::is_valid() const { return !id.empty(); }
@@ -380,7 +381,7 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
         xml.tag("drumset", int(use_drumset));
     }
     if (drumset) {
-        drumset->save(xml);
+        (*drumset)->save(xml);
     }
 
     if (!single_note_dynamics) { // default is true
@@ -500,17 +501,17 @@ void InstrumentTemplate::read(XmlReader &e) {
         } else if (tag == "Drum") {
             // if we see one of these tags, a custom drumset will be created
             if (!drumset) {
-                drumset = new Drumset(*sm_drumset);
-                drumset->clear();
+                drumset = loia::make_box<Drumset>(*sm_drumset);
+                (*drumset)->clear();
             }
-            drumset->load_drum(e);
+            (*drumset)->load_drum(e);
         } else if (tag == "percussionPanelColumns") {
             // if we see one of these tags, a custom drumset will be created
             if (!drumset) {
-                drumset = new Drumset(*sm_drumset);
-                drumset->clear();
+                drumset = loia::make_box<Drumset>(*sm_drumset);
+                (*drumset)->clear();
             }
-            drumset->set_percussion_panel_columns(e.read_int());
+            (*drumset)->set_percussion_panel_columns(e.read_int());
         } else if (tag == "MidiAction") {
             NamedEventList a;
             read::TRead::read(&a, e);
@@ -558,9 +559,7 @@ void InstrumentTemplate::read(XmlReader &e) {
             loia::String val(e.read_text());
             const InstrumentTemplate *ttt = search_template(val);
             if (ttt) {
-                loia::String id_value = id;
-                init(*ttt);
-                id = id_value;
+                inherit_from(*ttt);
             } else {
                 LOGD("InstrumentTemplate:: init instrument <%s> not found", val.c_str());
             }

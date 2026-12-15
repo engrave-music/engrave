@@ -150,17 +150,36 @@ TEST("MusicWrite/CreateScoreWithPartsMeterKeyTempoAndHeader") {
 TEST("MusicWrite/TempoVisualProperties") {
     auto doc = blank_pair();
     REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
     SetTempo tempo{.at = onset(0).at,
                    .bpm = 84,
-                   .props =
-                       make_props(Prop{"color", Color{20, 30, 40}}, Prop{"placement", Enum{"below"}}, Prop{"offset", Point{1.0, 2.0}})};
+                   .props = make_props(Prop{"color", Color{20, 30, 40}}, Prop{"placement", Enum{"below"}}, Prop{"offset", Point{1.0, 2.0}},
+                                       Prop{"visible", false})};
     auto edit = (*doc)->edit(make_batch(tempo));
     REQUIRE(!refused(edit));
-    auto props = (*doc)->get(*edit->ops[0].created.front(), loia::Vec<loia::String>::of("color", "placement", "offset"));
-    REQUIRE((props && props->size() == 3u));
+    REQUIRE(edit->ops.size() == 1u);
+    auto props = (*doc)->get(*edit->ops[0].created.front(), loia::Vec<loia::String>::of("color", "placement", "offset", "visible"));
+    REQUIRE((props && props->size() == 4u));
+    CHECK((*props)[3].value == Value{false});
+    auto &master = read_test::master_of(**doc);
+    REQUIRE(master.excerpts().size() == 1u);
+    auto *excerpt = master.excerpts().front()->excerpt_score();
+    auto *rest = excerpt->first_measure()->find_chord_rest({0, 1}, 0);
+    REQUIRE(rest);
+    bool found_tempo = false;
+    for (auto *annotation : rest->segment()->annotations()) {
+        if (!annotation->is_tempo_text()) continue;
+        CHECK(!annotation->visible());
+        found_tempo = true;
+    }
+    CHECK(found_tempo);
     CHECK(((*props)[0].value == Value{Color{20, 30, 40}}));
     CHECK((*props)[1].value == Value{Enum{"below"}});
     CHECK(((*props)[2].value == Value{Point{1.0, 2.0}}));
+    tempo.props = make_props(Prop{"visible", 3.0});
+    expect_refusal(**doc, make_batch(tempo));
+    tempo.props = make_props(Prop{"visible", false}, Prop{"visible", true});
+    expect_refusal(**doc, make_batch(tempo));
     tempo.props = make_props(Prop{"tempo", 3.0});
     expect_refusal(**doc, make_batch(tempo));
 }

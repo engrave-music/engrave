@@ -357,7 +357,7 @@ void engrave::score::detail::repair_measure_anchors(Score &score, Measure *measu
 void engrave::score::detail::repair_fret_boxes(Score &score, NormalizeStats &stats) {
     const auto descriptions = [](Harmony *harmony) {
         if (harmony && harmony->harmony_type() != HarmonyType::ROMAN)
-            for (auto *info : harmony->chords()) info->get_description();
+            for (auto &info : harmony->chords()) info->get_description();
     };
     for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
         ++stats.measure_visits;

@@ -226,7 +226,6 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         end_y += item->page_pos().y();
         item->start_anchor().set_y(start_y);
         item->end_anchor().set_y(end_y);
-        ctx.mut_ldata(item)->set_anchors(item->start_anchor(), item->end_anchor());
 
         ChordLayout::layout_stem(item->chord1(), ctx);
         ChordLayout::layout_stem(item->chord2(), ctx);
@@ -258,8 +257,6 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     loia::sort(notes.begin(), notes.end());
     ldata->set_mag(mag);
     BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, notes);
-    item->set_start_anchor(item->ldata()->start_anchor);
-    item->set_end_anchor(item->ldata()->end_anchor);
 
     int idx = item->direction_idx();
     item->beam_fragment().py1[idx] = item->start_anchor().y() - item->page_pos().y();

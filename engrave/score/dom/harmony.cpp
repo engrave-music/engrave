@@ -141,10 +141,10 @@ const ChordDescription *HarmonyInfo::generate_description() {
 
 ParsedChord *HarmonyInfo::get_parsed_chord() {
     if (!parsed_chord_) {
-        parsed_chord_ = new ParsedChord();
+        parsed_chord_.emplace();
         parsed_chord_->parse(text_name_, chord_list(), false);
     }
-    return parsed_chord_;
+    return &*parsed_chord_;
 }
 
 bool HarmonyInfo::has_modifiers() const { return parsed_chord_ ? parsed_chord_->modifiers().size() > 0 : false; }
@@ -166,7 +166,7 @@ loia::String Harmony::harmony_name() const {
     }
 
     for (loia::usize i = 0; i < chords_.size(); i++) {
-        const HarmonyInfo *info = chords_[i];
+        const HarmonyInfo *info = chords_[i].get();
         HChord hc = info->descr() ? info->descr()->chord : HChord();
         loia::String s, r, e, b;
 
@@ -231,7 +231,7 @@ bool Harmony::is_realizable() const {
     if (chords_.empty()) {
         return false;
     }
-    for (const HarmonyInfo *info : chords_) {
+    for (const auto &info : chords_) {
         if (!tpc_is_valid(info->root_tpc())) {
             return false;
         }
@@ -304,10 +304,7 @@ Harmony::Harmony(const Harmony &h) : TextBase(h) {
     }
     realized_harmony_ = h.realized_harmony_;
     realized_harmony_.set_harmony(is_checkpoint_copy_active() ? nullptr : this);
-    for (const HarmonyInfo *hi : h.chords_) {
-        HarmonyInfo *new_info = new HarmonyInfo(*hi);
-        chords_.push_back(new_info);
-    }
+    for (const auto &hi : h.chords_) chords_.push_back(loia::make_box<HarmonyInfo>(*hi));
 
     font_family_ = h.font_family_;
     font_style_ = h.font_style_;
@@ -315,7 +312,7 @@ Harmony::Harmony(const Harmony &h) : TextBase(h) {
 }
 
 //---------------------------------------------------------
-//   ~Harmony
+//   HarmonyRenderItems
 //---------------------------------------------------------
 
 void HarmonyRenderItems::clear() noexcept { items_.clear(); }
@@ -327,12 +324,6 @@ void HarmonyRenderItems::append(HarmonyRenderItems &&source) {
     items_.reserve(items_.size() + source.items_.size());
     for (auto &item : source.items_) items_.push_back(loia::move(item));
     source.clear();
-}
-
-Harmony::~Harmony() {
-    for (const HarmonyInfo *info : chords_) {
-        delete info;
-    }
 }
 
 int Harmony::id() const {
@@ -377,7 +368,7 @@ void Harmony::after_read() {
     // These will typically only exist for chords imported from MusicXML prior to MuseScore 2.0
     // or constructed in the Chord Symbol Properties dialog.
 
-    for (HarmonyInfo *info : chords_) {
+    for (auto &info : chords_) {
         if (tpc_is_valid(info->root_tpc())) {
             if (info->id() > 0) {
                 // positive id will happen only for scores that were created with explicit chord lists
@@ -411,7 +402,7 @@ void Harmony::after_read() {
 }
 
 bool Harmony::has_modifiers() const {
-    for (const HarmonyInfo *info : chords_) {
+    for (const auto &info : chords_) {
         if (info->has_modifiers()) {
             return true;
         }
@@ -444,7 +435,6 @@ const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const loia::Str
         set_parentheses_mode(left_paren() ? ParenthesesMode::LEFT : ParenthesesMode::NONE, true, false);
     }
 
-    engrave::base::delete_all(chords_);
     chords_.clear();
 
     loia::Vec<const ChordDescription *> descriptions;
@@ -458,10 +448,9 @@ const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const loia::Str
         if (sub_chord.empty()) {
             continue;
         }
-        HarmonyInfo *info = new HarmonyInfo(score());
+        HarmonyInfo *info = add_chord();
         const ChordDescription *cd = parse_single_harmony(sub_chord, info, syntax_only);
         descriptions.push_back(cd);
-        chords_.push_back(info);
     }
 
     return descriptions;
@@ -540,7 +529,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
     if (use_literal) {
         cd = info->descr(s);
     } else {
-        ParsedChord *pc = new ParsedChord();
+        ParsedChord *pc = info->reset_parsed_chord();
         pc->parse(s, cl, syntax_only, prefer_minor);
         // parser prepends "=" to name of implied minor chords
         // use this here as well
@@ -549,7 +538,6 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
         }
         // look up to see if we already have a descriptor (chord has been used before)
         cd = info->descr(s, pc);
-        info->set_parsed_chord(pc);
     }
     if (cd) {
         // descriptor found; use its information
@@ -565,7 +553,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
     return cd;
 }
 
-NoteCaseType Harmony::root_render_case(HarmonyInfo *info) const {
+NoteCaseType Harmony::root_render_case(const HarmonyInfo *info) const {
     // case
     // always use case as typed if automatic capitalization is off
     NoteCaseType note_case = root_case_;
@@ -641,7 +629,7 @@ void Harmony::set_harmony(const loia::String &s) {
 
     loia::Vec<const ChordDescription *> descriptions = parse_harmony(s);
     for (loia::usize i = 0; i < chords_.size(); i++) {
-        HarmonyInfo *info = chords_[i];
+        HarmonyInfo *info = chords_[i].get();
         const ChordDescription *cd = i < descriptions.size() ? descriptions[i] : nullptr;
 
         if (!cd && info->get_parsed_chord()->parseable()) {
@@ -872,7 +860,7 @@ RealizedHarmony Harmony::get_realized_harmony() const {
         offset += interval.chromatic;
     }
 
-    HarmonyInfo *info = chords_.empty() ? nullptr : chords_.front();
+    const HarmonyInfo *info = chords_.empty() ? nullptr : chords_.front().get();
     int root = info ? info->root_tpc() : Tpc::TPC_INVALID;
     int bass = info ? info->bass_tpc() : Tpc::TPC_INVALID;
 
@@ -889,7 +877,7 @@ RealizedHarmony Harmony::get_realized_harmony() const {
 
 RealizedHarmony &Harmony::realized_harmony() { return realized_harmony_; }
 
-const ParsedChord *Harmony::parsed_form() const {
+const ParsedChord *Harmony::parsed_form() {
     if (chords_.empty()) {
         return nullptr;
     }
@@ -1117,18 +1105,4 @@ Sid Harmony::get_property_style_impl(Pid pid) const {
 
 double Harmony::mag_impl() const { return EngravingItem::mag_impl(); }
 
-HarmonyInfo::HarmonyInfo(const HarmonyInfo &h) {
-    id_ = h.id_;
-    bass_tpc_ = h.bass_tpc_;
-    root_tpc_ = h.root_tpc_;
-    text_name_ = h.text_name_;
-    score_ = h.score_;
-    parsed_chord_ = h.parsed_chord_ ? new ParsedChord(*h.parsed_chord_) : 0;
-}
-
-HarmonyInfo::~HarmonyInfo() {
-    if (parsed_chord_) {
-        delete parsed_chord_;
-    }
-}
 } // namespace engrave::score

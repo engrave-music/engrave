@@ -971,7 +971,8 @@ private:
 
     friend struct TrackList;
 
-    loia::Vec<TrackList *> tracks_;
+    void clear();
+    loia::Vec<loia::Box<TrackList>> tracks_;
     loia::Vec<Tie *> start_ties_;
     loia::Vec<SpacerBackup> spacers_;
     loia::Vec<JumpsMarkersBackup> jumps_markers_;

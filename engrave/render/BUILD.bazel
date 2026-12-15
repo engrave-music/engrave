@@ -85,7 +85,6 @@ cc_module_library(
         "score/pagelayout.cpp",
         "score/paint.cpp",
         "score/parenthesislayout.cpp",
-        "score/passbase.cpp",
         "score/passresetlayoutdata.cpp",
         "score/restlayout.cpp",
         "score/scorelayout.cpp",

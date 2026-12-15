@@ -339,7 +339,7 @@ struct SetTempo {
     loia::Optional<loia::String> text; // optional display text (plain unless rich == true)
     bool rich = false;
     bool follow_text = false;
-    loia::Vec<loia::Pair<loia::String, Value>> props;
+    loia::Vec<loia::Pair<loia::String, Value>> props; // placement, offset, color and visible
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and

@@ -57,8 +57,6 @@ const char *InstrChannel::default_name = "normal";
 const char *InstrChannel::harmony_name = "harmony";
 const char *InstrChannel::palm_mute_name = "palmmute";
 
-Instrument InstrumentList::default_instrument;
-
 //---------------------------------------------------------
 //   operator
 //---------------------------------------------------------
@@ -773,6 +771,7 @@ loia::String Instrument::music_xml_id() const { return music_xml_id_; }
 //---------------------------------------------------------
 
 const Instrument *InstrumentList::instrument(int tick) const {
+    static const Instrument default_instrument;
     if (empty()) {
         return &default_instrument;
     }
@@ -790,11 +789,11 @@ const Instrument *InstrumentList::instrument(int tick) const {
 
 Instrument *InstrumentList::instrument(int tick) {
     if (empty()) {
-        return &default_instrument;
+        return nullptr;
     }
     auto i = upper_bound(tick);
     if (i == begin()) {
-        return &default_instrument;
+        return nullptr;
     }
     --i;
     return i->second;
@@ -849,7 +848,7 @@ Instrument Instrument::from_template(const InstrumentTemplate *templ) {
     instrument.use_drumset_ = templ->use_drumset;
 
     if (templ->use_drumset) {
-        instrument.set_drumset(templ->drumset ? templ->drumset : sm_drumset);
+        instrument.set_drumset(templ->drumset ? templ->drumset->get() : sm_drumset);
     }
 
     for (staff_idx_t i = 0; i < templ->staff_count; ++i) {

@@ -1908,7 +1908,8 @@ void TWrite::write(const Harmony *item, XmlWriter &xml, WriteContext &ctx) {
         }
     }
 
-    for (const HarmonyInfo *info : item->chords()) {
+    for (const auto &entry : item->chords()) {
+        const HarmonyInfo *info = entry.get();
         write_harmony_info(info, item, xml, ctx);
     }
 

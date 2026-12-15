@@ -68,7 +68,6 @@ public:
 
     inline void clear_dom_links_for_rollback() noexcept {
         elements_.clear();
-        tab_ = nullptr;
         EngravingItem::clear_dom_links_for_rollback();
     }
 
@@ -130,51 +129,33 @@ public:
     PairF beam_pos() const;
     void set_beam_pos(const PairF &bp);
 
-    inline double beam_dist() const { return beam_dist_; }
+    inline double beam_dist() const { return ldata()->rendered_dist; }
 
-    inline void set_beam_dist(double d) { beam_dist_ = d; }
+    inline double beam_width() const { return ldata()->rendered_width; }
 
-    inline double beam_width() const { return beam_width_; }
-
-    inline void set_beam_width(double w) { beam_width_ = w; }
-
-    inline int beam_spacing() const { return beam_spacing_; }
-
-    inline void set_beam_spacing(int val) { beam_spacing_ = val; }
+    inline int beam_spacing() const { return ldata()->beam_spacing; }
 
     inline bool no_slope() const { return no_slope_; }
 
     void set_no_slope(bool b);
 
-    inline double slope() const { return slope_; }
+    inline double slope() const { return ldata()->slope; }
 
     void compute_and_set_slope();
-
-    inline void set_slope(double val) { slope_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    inline void set_is_grace(bool val) { is_grace_ = val; }
+    inline bool is_grace() const { return ldata()->is_grace; }
 
-    inline bool is_grace() const { return is_grace_; }
+    inline bool cross() const { return ldata()->cross; }
 
-    inline bool cross() const { return cross_; }
+    inline bool full_cross() const { return ldata()->full_cross; }
 
-    inline void set_cross(bool val) { cross_ = val; }
+    inline int min_cr_move_impl() const { return ldata()->min_cr_move; }
 
-    inline bool full_cross() const { return full_cross_; }
-
-    inline void set_full_cross(bool v) { full_cross_ = v; }
-
-    inline int min_cr_move_impl() const { return min_cr_move_; }
-
-    inline void set_min_move(int val) { min_cr_move_ = val; }
-
-    inline int max_cr_move_impl() const { return max_cr_move_; }
-
-    inline void set_max_move(int val) { max_cr_move_ = val; }
+    inline int max_cr_move_impl() const { return ldata()->max_cr_move; }
 
     void add_skyline(Skyline &);
 
@@ -182,9 +163,9 @@ public:
 
     bool has_all_rests();
 
-    inline const loia::Vec<TremAnchor> &trem_anchors() const { return trem_anchors_; }
+    inline const loia::Vec<TremAnchor> &trem_anchors() const { return ldata()->trem_anchors; }
 
-    inline loia::Vec<TremAnchor> &trem_anchors() { return trem_anchors_; }
+    inline loia::Vec<TremAnchor> &trem_anchors() { return mutldata()->trem_anchors; }
 
     inline const loia::Vec<BeamFragment *> &beam_fragments() const { return ldata()->fragments; }
 
@@ -197,22 +178,24 @@ public:
         loia::Vec<BeamFragment *> fragments;
         loia::Optional<loia::Vec<ChordRest *>> members;
         loia::Optional<staff_idx_t> visual_staff_idx;
+        bool cross = false;
+        bool full_cross = false;
+        int min_cr_move = 0;
+        int max_cr_move = 0;
+        // The anchor solver uses unscaled metrics. Grace and Jianpu beams draw with their own spacing and width.
+        double rendered_dist = 0.0;
+        double rendered_width = 0.0;
+        loia::Vec<TremAnchor> trem_anchors;
     };
     DECLARE_LAYOUTDATA_METHODS(Beam)
 
     void clear_beam_segments_impl();
 
-    inline const StaffType *tab() const { return tab_; }
+    inline const StaffType *tab() const { return ldata()->tab; }
 
-    inline void set_tab(const StaffType *t) { tab_ = t; }
+    inline bool is_beside_tab_staff() const { return ldata()->is_beside_tab_staff; }
 
-    inline bool is_beside_tab_staff() const { return is_beside_tab_staff_; }
-
-    inline void set_is_beside_tab_staff(bool val) { is_beside_tab_staff_ = val; }
-
-    inline const loia::Vec<NotePosition> &note_positions() const { return note_positions_; }
-
-    inline loia::Vec<NotePosition> &note_positions() { return note_positions_; }
+    inline const loia::Vec<NotePosition> &note_positions() const { return ldata()->note_positions; }
 
     const Chord *find_chord_with_custom_stem_direction() const;
 
@@ -223,7 +206,6 @@ private:
     friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
-    friend struct BeamSegment;
     Beam(Score *parent);
     Beam(const Beam &);
 
@@ -234,29 +216,9 @@ private:
 
     loia::Vec<ChordRestId> elements_; // must be sorted by tick
 
-    bool is_grace_ = false;
-    bool cross_ = false;
-    bool full_cross_ = false;
-
-    double grow_left_ = 1.0; // define "feather" beams
+    double grow_left_ = 1.0; // feathered beam
     double grow_right_ = 1.0;
-    double beam_dist_ = 0.0;
-    int beam_spacing_ = 3;    // how far apart beams are spaced in quarter spaces
-    double beam_width_ = 0.0; // how wide each beam is
-
-    // for tabs
-    bool is_beside_tab_staff_ = false;
-    const StaffType *tab_ = nullptr;
-
-    int min_cr_move_ = 0; // set in layout1()
-    int max_cr_move_ = 0;
-    int cross_beam_pos_ = 0;
-
     bool no_slope_ = false;
-    real_t slope_ = 0.0;
-
-    loia::Vec<NotePosition> note_positions_;
-    loia::Vec<TremAnchor> trem_anchors_;
 };
 
 inline Beam *to_beam(EngravingObject *e) {

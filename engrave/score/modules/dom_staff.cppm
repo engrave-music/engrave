@@ -1040,20 +1040,26 @@ private:
     DECLARE_CLASSOF(ElementType::STAFFTYPE_CHANGE)
 
 public:
-    ~StaffTypeChange();
-
     inline void clear_dom_links_for_rollback() noexcept {
-        if (!owns_staff_type_) {
-            staff_type_ = nullptr;
-        }
+        attached_ = nullptr;
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    inline bool owns_staff_type() const noexcept { return owns_staff_type_; }
+    inline bool owns_staff_type() const noexcept { return detached_.has_value(); }
 
-    inline const StaffType *staff_type() const { return staff_type_; }
+    inline const StaffType *staff_type() const { return detached_ ? &*detached_ : attached_; }
 
-    void set_staff_type(StaffType *st, bool owned);
+    inline StaffType *staff_type() { return detached_ ? &*detached_ : attached_; }
+
+    inline void attach_staff_type(StaffType &st) {
+        detached_.reset();
+        attached_ = &st;
+    }
+
+    inline void set_detached_staff_type(const StaffType &st) {
+        detached_ = st;
+        attached_ = nullptr;
+    }
 
     inline double lw() const { return lw_; }
 
@@ -1074,8 +1080,8 @@ private:
 
     void spatium_changed_impl(double old_value, double new_value);
 
-    StaffType *staff_type_ = nullptr;
-    bool owns_staff_type_ = false;
+    loia::Optional<StaffType> detached_;
+    StaffType *attached_ = nullptr;
     double lw_ = 0.0;
 };
 

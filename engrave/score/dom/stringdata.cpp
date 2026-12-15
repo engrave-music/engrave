@@ -18,6 +18,7 @@ import :measure;
 import :chord_note;
 import :staff;
 import :parts;
+import :score;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -45,8 +46,6 @@ namespace engrave::score {
 //---------------------------------------------------------
 //   StringData
 //---------------------------------------------------------
-
-bool StringData::b_fretting = false;
 
 StringData::StringData(int num_frets, int num_strings, int strings[], bool use_flats) {
     InstrString strg = {0, false, 0};
@@ -165,11 +164,12 @@ int StringData::fret(int pitch, int string, const Staff *staff, const Fraction &
 //---------------------------------------------------------
 
 void StringData::fret_chords(Chord *chord) const {
-    if (b_fretting) {
+    bool &fretting = chord->score()->fretting_;
+    if (fretting) {
         return;
     }
-    b_fretting = true;
-    const auto clear_fretting = loia::make_defer([&] { b_fretting = false; });
+    fretting = true;
+    const auto clear_fretting = loia::make_defer([&] { fretting = false; });
 
     int strings = static_cast<int>(this->strings());
     const bool skip_dead_notes = chord->configuration()->keep_dead_notes_unchanged_on_transpose();

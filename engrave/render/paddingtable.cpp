@@ -298,7 +298,7 @@ void ParenPaddingTable::init(double min_pad_unit) {
     }
 }
 
-void NoteParenPaddingTable::update(const MStyle &style) {
+void ParenPaddingTable::populate_note(const MStyle &style) {
     const double spatium = style.spatium();
     const double min_pad_unit = 0.1 * spatium;
     init(min_pad_unit);
@@ -329,7 +329,7 @@ void NoteParenPaddingTable::update(const MStyle &style) {
     paren_after_[ElementType::PARENTHESIS] = style.style_absolute(Sid::MIN_NOTE_DISTANCE) * 0.5;
 }
 
-void KeySigParenPaddingTable::update(const MStyle &style) {
+void ParenPaddingTable::populate_key_sig(const MStyle &style) {
     const double spatium = style.spatium();
     const double min_pad_unit = 0.1 * spatium;
     init(min_pad_unit);
@@ -357,7 +357,7 @@ void KeySigParenPaddingTable::update(const MStyle &style) {
     paren_after_[ElementType::PARENTHESIS] = 1.0 * spatium;
 }
 
-void TimeSigParenPaddingTable::update(const MStyle &style) {
+void ParenPaddingTable::populate_time_sig(const MStyle &style) {
     const double spatium = style.spatium();
     const double min_pad_unit = 0.1 * spatium;
     init(min_pad_unit);
@@ -385,7 +385,7 @@ void TimeSigParenPaddingTable::update(const MStyle &style) {
     paren_after_[ElementType::PARENTHESIS] = 1.0 * spatium;
 }
 
-void ClefParenPaddingTable::update(const MStyle &style) {
+void ParenPaddingTable::populate_clef(const MStyle &style) {
     const double spatium = style.spatium();
     const double min_pad_unit = 0.1 * spatium;
     init(min_pad_unit);

@@ -1317,7 +1317,6 @@ struct ConnectorInfo {
 public:
     ConnectorInfo(const EngravingItem *current, int track = -1, Fraction = {-1, 1});
     ConnectorInfo(const Score *score, const Location &current_location);
-    virtual ~ConnectorInfo() = default;
 
     inline ConnectorInfo *prev() const { return prev_; }
 
@@ -1348,6 +1347,7 @@ public:
     inline bool is_end() const { return has_previous() && !has_next(); }
 
 protected:
+    ~ConnectorInfo() = default;
 
     void update_location(const EngravingItem *e, Location &i, bool clipboardmode);
     void update_current_info(bool clipboardmode);

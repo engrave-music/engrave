@@ -68,15 +68,7 @@ private:
         loia::String copyright;
     };
 
-    struct PtComponent {
-        enum Type { EMPTY, GUITAR_IN, TEMPO, SYMBOL, BAR, NOTE, BEAT, T_DIRECTION };
-
-        virtual inline Type type() { return EMPTY; }
-
-        virtual inline ~PtComponent() {}
-    };
-
-    struct StRhytmSlash final : public PtComponent {
+    struct StRhytmSlash {
         int position{0};
         int duration{0};
         bool triplet{false};
@@ -86,30 +78,24 @@ private:
         bool is_rest{false};
     };
 
-    struct PtGuitarIn final : public PtComponent {
+    struct PtGuitarIn {
         int rhythm_slash{true};
         int staff{0};
         int trackinfo{0};
         int section{0};
         int position{0};
-
-        inline Type type() override { return GUITAR_IN; }
     };
 
-    struct PtBar final : public PtComponent {
+    struct PtBar {
         int measure_no{0};
         int repeat_close{0};
         bool repeat_start{false};
 
         int numerator{0};
         int denominator{0};
-
-        inline Type type() override { return BAR; }
     };
 
-    loia::Vec<PtBar *> bars;
-
-    struct PtNote final : public PtComponent {
+    struct PtNote {
         int value{0};
         int str{0};
         int bend{0};
@@ -117,11 +103,9 @@ private:
         bool dead{false};
         bool hammer{false};
         int slide{0};
-
-        inline Type type() override { return NOTE; }
     };
 
-    struct PtChord final : public PtComponent {
+    struct PtChord {
         int key;
         int formula;
         int modification;
@@ -130,7 +114,7 @@ private:
         loia::Vec<int> frets;
     };
 
-    struct PtChordText final : public PtComponent {
+    struct PtChordText {
         int position;
         int key;
         int formula;
@@ -138,7 +122,7 @@ private:
         int extra;
     };
 
-    struct PtBeat final : public PtComponent {
+    struct PtBeat {
         int position{0};
         int staff{0};
         int voice{0};
@@ -162,8 +146,6 @@ private:
         inline PtBeat(int input_staff, int input_voice) : staff(input_staff), voice(input_voice) {}
 
         PtBeat() = default;
-
-        inline Type type() override { return BEAT; }
     };
 
     struct TrackInfo {

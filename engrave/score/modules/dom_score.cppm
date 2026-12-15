@@ -877,6 +877,9 @@ protected:
 
 private:
 
+    friend struct StringData;
+    bool fretting_ = false;
+
     friend struct CheckpointAccess;
     friend struct rw::Reader;
     friend struct write::Writer;
@@ -1209,11 +1212,11 @@ private:
     loia::u64 source_revision_ = 0;
     loia::u64 projection_epoch_ = 0;
     loia::u64 saved_revision_ = 0;
-    TimeSigMap *sigmap_ = nullptr;
-    RepeatList *expanded_repeat_list_ = nullptr;
-    RepeatList *non_expanded_repeat_list_ = nullptr;
+    loia::Box<TimeSigMap> sigmap_;
+    loia::Box<RepeatList> expanded_repeat_list_;
+    loia::Box<RepeatList> non_expanded_repeat_list_;
     bool repeat_ties_dirty_ = false;
-    ScoreAutomationController *automation_controller_ = nullptr;
+    loia::Box<ScoreAutomationController> automation_controller_;
     bool expand_repeats_ = true;
 
     loia::Vec<Excerpt *> excerpts_;

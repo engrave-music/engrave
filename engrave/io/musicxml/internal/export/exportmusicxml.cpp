@@ -8651,7 +8651,8 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
     add_color_attr(h, harmony_attrs);
     xml_.start_element("harmony", harmony_attrs);
     if (h->harmony_type() == HarmonyType::STANDARD && tpc_is_valid(h->root_tpc())) {
-        for (const HarmonyInfo *info : h->chords()) {
+        for (const auto &entry : h->chords()) {
+            const HarmonyInfo *info = entry.get();
             if (!info || !tpc_is_valid(info->root_tpc())) {
                 LOGD("invalid HarmonyInfo");
                 continue; // skip invalid HarmonyInfo
@@ -8770,7 +8771,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
         // which may contain arbitrary text
         //
         // No supprt for polychords at the moment. Export the first chord from the list.
-        const HarmonyInfo *info = h->chords().front();
+        const HarmonyInfo *info = h->chords().front().get();
         const loia::String xml_kind = harmony_xml_kind(info);
         const loia::String text_name = info->text_name();
         switch (h->harmony_type()) {

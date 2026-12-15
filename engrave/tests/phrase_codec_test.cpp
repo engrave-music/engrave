@@ -552,7 +552,15 @@ TEST("PhraseCodec/MarkVocabularyMatchesTheEngineTables") {
     for (const auto &kind : vocabulary) {
         writable += kind.writable;
         CHECK(!kind.kind.empty());
+        CHECK(kind.line == (kind.anchor_mode == MarkAnchorMode::LINE));
+        CHECK((kind.kind == "tremolo") == (kind.anchor_mode == MarkAnchorMode::TREMOLO));
         for (const auto &field : kind.fields) {
+            if (!kind.writable) continue;
+            CHECK((field.kind == MarkFieldKind::BOOL) == (field.name == "niente"));
+            CHECK((field.kind == MarkFieldKind::VERSE) == (field.name == "verse"));
+            CHECK((field.kind == MarkFieldKind::FRACTION) == (field.name == "melisma_ticks"));
+            CHECK((field.kind == MarkFieldKind::HOOK) == field.name.ends_with("_hook"));
+            CHECK((field.kind == MarkFieldKind::TEXT) == field.name.ends_with("text"));
             for (const auto &alias : field.aliases) CHECK(mark_token(kind.kind, field.name, alias.alias) == alias.token);
             for (const auto token : field.tokens) CHECK(mark_token(kind.kind, field.name, token) == token);
             if (!field.fallback.empty() && !field.tokens.empty()) CHECK(mark_token(kind.kind, field.name, field.fallback).has_value());
