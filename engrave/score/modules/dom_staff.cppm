@@ -122,7 +122,10 @@ public:
     void set_concert_clef(ClefType val);
     void set_transposing_clef(ClefType val);
 
-    inline void set_clef_type(const ClefTypeList &ctl) { clef_types_ = ctl; }
+    inline void set_clef_type(const ClefTypeList &ctl) {
+        record_timeline_write(*this);
+        clef_types_ = ctl;
+    }
 
     void spatium_changed_impl(double old_value, double new_value);
 
@@ -236,7 +239,10 @@ public:
     bool operator==(const KeySig &) const;
     void change_key_sig_event(const KeySigEvent &);
 
-    inline void set_key_sig_event(const KeySigEvent &e) { sig_ = e; }
+    inline void set_key_sig_event(const KeySigEvent &e) {
+        record_timeline_write(*this);
+        sig_ = e;
+    }
 
     inline bool show_courtesy() const { return show_courtesy_; }
 

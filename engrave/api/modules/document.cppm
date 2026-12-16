@@ -106,7 +106,7 @@ struct Document {
     Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op) const;
     Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op);
 
-    // Opt-in incremental range layout (default OFF; falls back conservatively to full layout).
+    // Enabled by default. Disable for whole-layout differential comparisons.
     void set_incremental_layout(bool enabled);
     bool incremental_layout() const;
     Result<LayoutStats> layout_stats(const ScoreSel &score = {}) const;

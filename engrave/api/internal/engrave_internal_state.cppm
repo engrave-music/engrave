@@ -49,7 +49,7 @@ struct EngineState {
     void drain_soundfonts();
     loia::i32 audio_sample_rate = 44100;
     loia::i32 audio_threads = 0;
-    bool enable_incremental_layout = false;
+    bool enable_incremental_layout = true;
     loia::u64 font_generation = 0;
     unsigned audio_render_index = 0;
     // Set by prepare_audio and cleared, possibly on another thread, by the
@@ -155,13 +155,7 @@ struct CheckpointLayout {
     LayoutFingerprint fingerprint;
 };
 
-struct EditFootprint {
-    engrave::score::Fraction start{0, 1};
-    engrave::score::Fraction end{-1, 1};
-    bool structural = true;
-    bool active = false;
-};
-
+#ifndef NDEBUG
 struct LayoutRangeSignature {
     loia::usize measure_count = 0;
     loia::usize part_count = 0;
@@ -170,14 +164,20 @@ struct LayoutRangeSignature {
     loia::u64 style_hash = 0;
     loia::u64 structure_hash = 0;
     loia::u64 font_generation = 0;
-    bool valid = false;
-
     inline bool operator==(const LayoutRangeSignature &) const noexcept = default;
 };
 
+#endif
+
 struct ScoreIncrementalState {
-    EditFootprint footprint;
+    engrave::score::LayoutImpact footprint;
+    engrave::score::LayoutVersions versions;
+    loia::u64 style_revision = 0;
+    loia::u64 font_generation = 0;
+    bool valid = false;
+#ifndef NDEBUG
     LayoutRangeSignature baseline_sig;
+#endif
 };
 
 inline constexpr loia::usize k_max_layout_baseline_bytes = 16u * 1024u * 1024u;
@@ -249,9 +249,9 @@ struct DocumentState {
     loia::Vec<Diagnostic> diagnostics;
     // Source mutation failed after writing; reads remain available.
     bool poisoned = false;
-    bool enable_incremental_layout = false;
-    loia::FlatMap<const engrave::score::Score *, ScoreIncrementalState> incremental_states;
-    void record_edit_footprint(engrave::score::Fraction start, engrave::score::Fraction end, bool structural);
+    bool enable_incremental_layout = true;
+    loia::HashMap<engrave::score::DomId, ScoreIncrementalState> incremental_states;
+    void record_edit_footprint(const engrave::score::EditImpact &impact);
     void refresh_incremental_baselines();
     void reset_incremental_states();
     void bind_layout_boundary(engrave::score::MasterScore &master, LayoutOutputs &outputs);
@@ -267,7 +267,11 @@ struct DocumentState {
         const auto *store = score.layout_data_store();
         if (!store) return false;
         const auto &layout = store->layout_state;
-        return !layout.dirty && layout.revision == geometry_generation && layout.font_generation == engine->font_generation;
+        if (layout.dirty || layout.revision != geometry_generation || layout.font_generation != engine->font_generation) return false;
+        if (const auto it = incremental_states.find(score.dom_id()); it != incremental_states.end() && it->second.valid) {
+            if (it->second.versions != score.layout_versions || it->second.style_revision != score.style().revision()) return false;
+        }
+        return true;
     }
 
     inline void ensure_layout(const engrave::score::Score &score) { score.ensure_layout(); }
@@ -300,6 +304,7 @@ private:
 // Internal access for engine integration and tests.
 namespace api {
 loia::UniqueFn<void() const> &on_png_encoders_joined_for_test();
+bool &fixed_pdf_date_for_test();
 } // namespace api
 
 } // namespace engrave

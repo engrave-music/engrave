@@ -135,6 +135,12 @@ static void set_subtree_live(EIDRegister &registry, EngravingObject &item, bool 
 }
 
 static void record_membership(EngravingObject &item) {
+    if ((item.is_part() || item.is_shared_part()) && item.score() && Score::is_alive(item.score()))
+        item.score()->record_layout_effect(layout_effect::structure | layout_effect::mmrest);
+    if (item.is_clef() || item.is_time_sig() || item.is_key_sig() ||
+        (item.is_segment() && (to_segment(&item)->segment_type() &
+                               (SegmentType::TIME_SIG | SegmentType::KEY_SIG | SegmentType::CLEF | SegmentType::HEADER_CLEF))))
+        record_timeline_write(item);
     if (item.is_jump() || item.is_marker() || item.is_volta() || item.is_layout_break()) record_repeat_write(item);
     if (item.is_measure() || item.is_score() || item.is_staff()) record_rhythm_write(item);
     if (item.is_segment() && to_segment(&item)->is_chord_rest_type()) record_rhythm_write(item);

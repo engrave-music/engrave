@@ -45,98 +45,42 @@ bool requires_master_score(const Op &op) {
            loia::SameAs<Op, SetPickup> || loia::SameAs<Op, SetRepeatBarlines>;
 }
 
-// Source-only operations resolve live handles, positions and authored values.
-// They can share a publication boundary. Rhythm, signatures, structural changes,
-// composite operations and geometry consumers still require derived state.
-OperationPolicy operation_policy(const Op &op) {
+// Only reads belong here. Pending effects come from the owners actually
+// written, including linked copies, independently of the operation variant.
+OperationReads operation_reads(const Op &op) {
+    using namespace engrave::score::normalize_dep;
     return loia::visit(
-        [](const auto &value) -> OperationPolicy {
+        [](const auto &value) -> OperationReads {
             using T = loia::remove_cvref_t<decltype(value)>;
             using engrave::score::Pid;
+            constexpr OperationReads source{timeline | signatures | midi_mapping | general | linked};
+            if constexpr (loia::SameAs<T, LockSystems>) return {all, !value.unlock && value.mode == LockSystems::Mode::CURRENT_LAYOUT};
             if constexpr (loia::SameAs<T, SetProperty> || loia::SameAs<T, ResetProperty>) {
                 const auto pid = pid_of(value.property);
-                const bool appearance = pid != Pid::END &&
-                                        engrave::score::property_group(pid) == engrave::score::PropertyGroup::APPEARANCE &&
-                                        !loia::holds_alternative<AuthoredTargetRef>(value.target);
-                return {true, appearance, pid == Pid::TIMESIG_ACTUAL};
+                if (pid != Pid::END && engrave::score::property_group(pid) == engrave::score::PropertyGroup::APPEARANCE &&
+                    !loia::holds_alternative<AuthoredTargetRef>(value.target))
+                    return source;
             }
             if constexpr (loia::SameAs<T, AddMark>) {
                 const auto &body = value.mark.body;
-                return {true, !loia::holds_alternative<ClefMark>(body) && !loia::holds_alternative<BarlineMark>(body) &&
-                                  !loia::holds_alternative<TremoloMark>(body)};
+                if (!loia::holds_alternative<ClefMark>(body) && !loia::holds_alternative<BarlineMark>(body) &&
+                    !loia::holds_alternative<TremoloMark>(body))
+                    return source;
             }
             if constexpr (loia::SameAs<T, AddSpanner> || loia::SameAs<T, AddSpannerToBarEnd> || loia::SameAs<T, AddLyrics> ||
                           loia::SameAs<T, AddText> || loia::SameAs<T, SetTempo> || loia::SameAs<T, SetScoreInfo> ||
                           loia::SameAs<T, AddVolta> || loia::SameAs<T, SetAudioMix>)
-                return {true, true};
-            if constexpr (loia::SameAs<T, Add>) return {true, value.type != "Clef"};
-            if constexpr (loia::SameAs<T, EnterNotes> || loia::SameAs<T, EnterDrums> || loia::SameAs<T, SetPitch> ||
-                          loia::SameAs<T, SetDuration> || loia::SameAs<T, AddGraceChord> || loia::SameAs<T, AddTie> ||
-                          loia::SameAs<T, AddTuplet>)
-                return {true};
-            if constexpr (loia::SameAs<T, Remove>) return {true, false, true};
-            return {false, false,
-                    loia::SameAs<T, InsertMeasures> || loia::SameAs<T, RemoveMeasures> || loia::SameAs<T, SetTimeSig> ||
-                        loia::SameAs<T, SetPickup> || loia::SameAs<T, GenerateExcerpts> || loia::SameAs<T, RemovePart> ||
-                        loia::SameAs<T, WritePhrase>};
+                return source;
+            if constexpr (loia::SameAs<T, Add>) {
+                if (value.type != "Clef") return source;
+            }
+            // Entry reads live rhythm. Derived accidentals in a local dirty
+            // span can wait, but crossing anchors and timeline work cannot.
+            if constexpr (loia::SameAs<T, EnterNotes> || loia::SameAs<T, EnterDrums>)
+                return {timeline | signatures | midi_mapping | anchors | repeats | general | linked};
+            return {};
         },
         op);
-}
-
-// Consecutive source-only edits can share semantic preparation.
-struct SourceRun {
-    bool active = false;
-
-    bool prepare(MasterScore &master, bool source_only) {
-        const bool prepare = !active || !source_only || master.need_update_ticks_and_time_sig_map();
-        active = source_only;
-        return prepare;
-    }
-};
-
-bool is_geometry_operation(const Op &op) noexcept {
-    if (const auto *lock = loia::get_if<LockSystems>(&op)) {
-        return !lock->unlock && lock->mode == LockSystems::Mode::CURRENT_LAYOUT;
-    }
-    return false;
-}
-
-bool is_incremental_allowlisted_op(const Op &op) {
-    if (loia::holds_alternative<SetPitch>(op)) return true;
-    if (const auto *set_prop = loia::get_if<SetProperty>(&op)) {
-        if (loia::holds_alternative<AuthoredTargetRef>(set_prop->target)) return false;
-        const auto pid = pid_of(set_prop->property);
-        if (pid == engrave::score::Pid::END) return false;
-        using engrave::score::Pid;
-        if (engrave::score::property_group(pid) == engrave::score::PropertyGroup::APPEARANCE) {
-            return pid == Pid::COLOR || pid == Pid::Z || pid == Pid::HEAD_GROUP || pid == Pid::HEAD_TYPE || pid == Pid::SMALL ||
-                   pid == Pid::GHOST || pid == Pid::DEAD || pid == Pid::MIRROR_HEAD;
-        }
-        return pid == Pid::HEAD_GROUP || pid == Pid::HEAD_TYPE || pid == Pid::GHOST || pid == Pid::DEAD || pid == Pid::SMALL ||
-               pid == Pid::PLAY || pid == Pid::TUNING || pid == Pid::CENT_OFFSET || pid == Pid::MIRROR_HEAD;
-    }
-    return false;
-}
-
-bool is_structural_changed_object(const EngravingObject &obj) noexcept {
-    using engrave::score::ElementType;
-    switch (obj.type()) {
-        case ElementType::SCORE:
-        case ElementType::PART:
-        case ElementType::STAFF:
-        case ElementType::LAYOUT_BREAK:
-        case ElementType::TIMESIG:
-        case ElementType::KEYSIG:
-        case ElementType::CLEF:
-        case ElementType::BAR_LINE:
-        case ElementType::VBOX:
-        case ElementType::HBOX:
-        case ElementType::TBOX:
-        case ElementType::FBOX:
-        case ElementType::BEAM:
-        case ElementType::TUPLET: return true;
-        default: return obj.is_spanner();
-    }
 }
 
 template <class T>
@@ -163,108 +107,6 @@ loia::Unexpected<Error> past_end(PositionError::Kind kind, loia::i32 index, loia
     return loia::Unexpected(loia::move(error));
 }
 } // namespace
-
-// Entries in disjoint spans of measure rests read the edited rhythm directly.
-// In an unlinked score with no spanning dependencies, accidental repair and
-// ID publication can wait for commit.
-bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
-    if (batch.ops.size() < 2 || !master.excerpts().empty() || !master.spanner_map().map().empty() || (batch.scope && batch.scope->excerpt))
-        return false;
-    const auto &state = master.normalize_state;
-    if (state.dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves || master.need_update_ticks_and_time_sig_map())
-        return false;
-    for (const auto &op : batch.ops) {
-        const auto *entry = loia::get_if<EnterNotes>(&op);
-        if (!entry || !loia::holds_alternative<RelativePosition>(entry->at) || entry->pitches.size() != 1) return false;
-    }
-    for (const auto *staff : master.staves())
-        if (staff->has_links()) return false;
-
-    // Resolve only the prefix needed by the entry addresses. Reject invalid
-    // durations, occupied measures and overlapping spans before checking the
-    // rest of the score for dependencies that prevent deferral.
-    loia::Vec<const engrave::score::Measure *> measures;
-    auto *next = master.first_measure();
-
-    struct EntrySpan {
-        int staff;
-        loia::i32 measure;
-        Fraction begin;
-        Fraction end;
-    };
-
-    loia::Vec<EntrySpan> spans;
-    spans.reserve(batch.ops.size());
-    for (const auto &op : batch.ops) {
-        const auto &entry = loia::get<EnterNotes>(op);
-        const auto &at = loia::get<RelativePosition>(entry.at);
-        while (next && at.measure.index >= 0 && measures.size() <= static_cast<loia::usize>(at.measure.index)) {
-            measures.push_back(next);
-            next = next->next_measure();
-        }
-        if (at.measure.index < 0 || static_cast<loia::usize>(at.measure.index) >= measures.size() || at.staff < 0 ||
-            static_cast<loia::usize>(at.staff) >= master.nstaves() || at.voice != 0 || at.offset.num < 0 || entry.duration.num <= 0)
-            return false;
-        const auto *measure = measures[at.measure.index];
-        const auto offset = to_reduced_engine_fraction(at.offset);
-        const auto length = to_reduced_engine_fraction(entry.duration);
-        const auto onset = to_reduced_engine_fraction({measure->tick().numerator64(), measure->tick().denominator64()});
-        const auto measure_length = to_reduced_engine_fraction({measure->ticks().numerator64(), measure->ticks().denominator64()});
-        if (!offset || !length || !onset || !measure_length) return false;
-        // Two reduced int-sized fractions add without overflowing 64-bit intermediates.
-        const auto raw_rel_end = *offset + *length;
-        const auto rel_end = to_reduced_engine_fraction({raw_rel_end.numerator64(), raw_rel_end.denominator64()});
-        if (!rel_end || Fraction{rel_end->numerator64(), rel_end->denominator64()} >
-                            Fraction{measure_length->numerator64(), measure_length->denominator64()})
-            return false;
-        const auto duration = engrave::score::TDuration(*length, true);
-        if (!duration.is_valid() || duration.is_measure() || duration.fraction() != *length) return false;
-        const auto raw_start = *onset + *offset;
-        const auto start = to_reduced_engine_fraction({raw_start.numerator64(), raw_start.denominator64()});
-        if (!start) return false;
-        const auto raw_abs_end = *start + *length;
-        const auto abs_end = to_reduced_engine_fraction({raw_abs_end.numerator64(), raw_abs_end.denominator64()});
-        if (!abs_end) return false;
-        const auto *staff = master.staff(at.staff);
-        if (staff->time_stretch(*start) != engrave::score::Fraction(1, 1)) return false;
-        const auto track = engrave::score::staff2track(at.staff, 0);
-        const auto *rest = measure->find_chord_rest(measure->tick(), track);
-        if (!rest || !rest->is_rest() || !rest->is_full_measure_rest()) return false;
-        const auto rest_end = rest->end_tick();
-        if (Fraction{rest_end.numerator64(), rest_end.denominator64()} < Fraction{abs_end->numerator64(), abs_end->denominator64()})
-            return false;
-        spans.push_back({at.staff,
-                         at.measure.index,
-                         {offset->numerator64(), offset->denominator64()},
-                         {rel_end->numerator64(), rel_end->denominator64()}});
-    }
-    loia::sort(spans.begin(), spans.end(), [](const EntrySpan &a, const EntrySpan &b) noexcept {
-        if (a.staff != b.staff) return a.staff < b.staff;
-        if (a.measure != b.measure) return a.measure < b.measure;
-        return a.begin < b.begin;
-    });
-    for (loia::usize i = 1; i < spans.size(); ++i)
-        if (spans[i - 1].staff == spans[i].staff && spans[i - 1].measure == spans[i].measure && spans[i - 1].end > spans[i].begin)
-            return false;
-    for (auto *measure : master.measures_view()) {
-        if (measure->repeat_start() || measure->repeat_end()) return false;
-        for (const auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
-            for (const auto *item : segment->elist()) {
-                if (!item) continue;
-                if (!item->is_rest() && !item->is_chord()) return false;
-                const auto *rhythm = engrave::score::to_chord_rest(item);
-                if (rhythm->tuplet() || !rhythm->lyrics().empty() || rhythm->staff_move() || rhythm->stored_staff_move()) return false;
-                if (!item->is_chord()) continue;
-                const auto *chord = engrave::score::to_chord(item);
-                if (chord->tremolo_two_chord() || !chord->grace_notes().empty()) return false;
-                for (const auto *note : chord->notes())
-                    if (note->tie_for() || note->tie_back() || !note->spanner_for().empty() || !note->spanner_back().empty()) return false;
-            }
-        }
-    }
-
-    return true;
-}
 
 Result<Target> TargetContext::property_target(const Ref &ref) const {
     if (loia::holds_alternative<MeasureIndex>(ref)) return target(ref, "target", Selector::MEASURE);
@@ -421,7 +263,12 @@ Result<void> TargetContext::check_scope(const EngravingObject &object) const {
 
 Result<engrave::score::Measure *> TargetContext::measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score) {
     const auto &score = target_score(ordinal_score);
-    auto &measures = measures_[&score];
+    auto &cache = measures_[score.dom_id()];
+    if (cache.version != score.measure_membership_version) {
+        cache.prefix.clear();
+        cache.version = score.measure_membership_version;
+    }
+    auto &measures = cache.prefix;
     const auto ordinal = static_cast<loia::usize>(index.index);
     while (measures.size() <= ordinal) {
         auto *next = measures.empty() ? score.first_measure() : measures.back()->next_measure();
@@ -628,12 +475,25 @@ void EditContext::created(EngravingObject *object) {
 
 void EditContext::repitched(EngravingObject &note) { repitched_.push_back(master_.eid_register()->enroll(note)); }
 
-void EditContext::prepare_semantics() {
+void EditContext::prepare_semantics(engrave::score::NormalizeDeps reads) {
+    using namespace engrave::score;
     bool pending = false;
     for (auto *score : master_.score_list_view()) {
         const auto &state = score->normalize_state;
-        pending |=
-            state.dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves || score->need_update_ticks_and_time_sig_map();
+        NormalizeDeps dirty = state.deps;
+        if (state.dirty()) {
+            dirty |= normalize_dep::local;
+            // A linked write can allocate derived accidentals on both sides.
+            // Publish those IDs before a subsequent entry allocates new owners.
+            if (!score->is_master() && !state.spans.empty()) dirty |= normalize_dep::linked;
+        }
+        if (state.rebuild_midi_mapping) dirty |= normalize_dep::midi_mapping;
+        if (!state.includes_hidden_staves) dirty |= normalize_dep::general;
+        if (score->need_update_ticks_and_time_sig_map()) dirty |= normalize_dep::timeline;
+        if (dirty & reads) {
+            pending = true;
+            break;
+        }
     }
     if (!pending) return;
     // Mid-batch steps only recompute pure derived state; destructive repairs
@@ -701,7 +561,7 @@ Result<EditContext::Nested> EditContext::prepare_nested(const ScoreSel &selectio
             return loia::Unexpected(loia::move(step.error()));
         }
         nested.steps.push_back(loia::move(*step));
-        nested.policies.push_back(operation_policy(ops[i]));
+        nested.reads.push_back(operation_reads(ops[i]));
     }
     return nested;
 }
@@ -711,24 +571,19 @@ Result<void> EditContext::run_nested(Nested &nested) {
     scope_ = nested.score;
     created_.clear();
     created_.resize(nested.steps.size());
-    SourceRun run;
     for (loia::usize i = 0; i < nested.steps.size(); ++i) {
         op_ = i;
-        const auto policy = nested.policies[i];
-        if (run.prepare(master_, policy.source_only) && i) prepare_semantics();
+        prepare_semantics(nested.reads[i].semantics);
         auto selected = in_field(score(nested.score), "scope");
         Result<void> applied = selected ? Result<void>{} : Result<void>(loia::Unexpected(selected.error()));
         if (selected) {
             scoped_score_ = *selected;
-            if (policy.classified) engrave::score::begin_classified_edit(master_);
             applied = nested.steps[i](*this);
-            if (policy.classified) engrave::score::end_classified_edit(master_);
         }
         if (!applied) {
             applied.error().op_index = i;
             return applied;
         }
-        if (policy.changes_measures) measures_.clear();
         ++epoch_;
     }
     nesting.keep = true;
@@ -762,16 +617,9 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     }
     context_.created_.clear();
     context_.created_.resize(batch.ops.size());
-    policies_.clear();
-    policies_.reserve(batch.ops.size());
-    geometry_op_.clear();
-    geometry_op_.reserve(batch.ops.size());
-    incremental_allowlisted_ = !batch.ops.empty();
-    for (const auto &op : batch.ops) {
-        policies_.push_back(operation_policy(op));
-        geometry_op_.push_back(is_geometry_operation(op));
-        incremental_allowlisted_ &= is_incremental_allowlisted_op(op);
-    }
+    reads_.clear();
+    reads_.reserve(batch.ops.size());
+    for (const auto &op : batch.ops) reads_.push_back(operation_reads(op));
     loia::Vec<Step> steps;
     steps.reserve(batch.ops.size());
     for (loia::usize i = 0; i < batch.ops.size(); ++i) {
@@ -784,15 +632,12 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
         }
         steps.push_back(loia::move(*step));
     }
-    defer_note_entry_ = can_defer_note_entry(context_.master(), batch);
     return steps;
 }
 
 Result<EditResult> BatchGuard::run(loia::Vec<Step> steps) {
     if (auto admitted = admit({}); !admitted) return loia::Unexpected(admitted.error());
-    policies_.clear();
-    geometry_op_.clear();
-    incremental_allowlisted_ = false;
+    reads_.clear();
     context_.created_.clear();
     context_.created_.resize(steps.size());
     return execute(steps.as_span(), EditMode::Prefix);
@@ -1001,16 +846,12 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
     };
 
     session->begin();
-    SourceRun run;
     for (loia::usize i = 0; i < steps.size(); ++i) {
         loia::Optional<engrave::score::LayoutReadBarrier> barrier;
-        if (!(i < geometry_op_.size() && geometry_op_[i])) barrier.emplace();
+        const auto reads = i < reads_.size() ? reads_[i] : OperationReads{};
+        if (!reads.geometry) barrier.emplace();
         context_.op_ = i;
-        const auto policy = i < policies_.size() ? policies_[i] : OperationPolicy{};
-        if (run.prepare(master, policy.source_only) && (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map())) {
-            context_.prepare_semantics();
-            defer_note_entry_ = false;
-        }
+        context_.prepare_semantics(reads.semantics);
         const auto marking = master.cmd_state().mutation_count;
         if (!validated && context_.scope_) {
             auto selected = in_field(context_.score(*context_.scope_), "scope");
@@ -1020,13 +861,10 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
                 context_.scoped_score_ = *selected;
         }
         if (!failure) {
-            const bool classified = policy.classified;
-            if (classified) engrave::score::begin_classified_edit(master);
             if (validated)
                 validated->publications[i](context_);
             else if (auto applied = steps[i](context_); !applied)
                 failure = loia::move(applied.error());
-            if (classified) engrave::score::end_classified_edit(master);
         }
         if (failure) {
             failure->op_index = i;
@@ -1036,7 +874,6 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
             }
             break;
         }
-        if (policy.changes_measures) context_.measures_.clear();
         applied_ops.push_back(i);
         ++context_.epoch_;
     }
@@ -1074,25 +911,6 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
             const bool changed = master.cmd_state().mutation_count != 0;
             const auto start = master.cmd_state().start_tick();
             const auto end = master.cmd_state().end_tick();
-            auto fp_start = start;
-            auto fp_end = end;
-            if (fp_start < engrave::score::Fraction(0, 1) || fp_end < engrave::score::Fraction(0, 1)) {
-                const auto &ch = master.cmd_state().changes;
-                if (ch.tick_from >= 0 && ch.tick_to >= ch.tick_from) {
-                    fp_start = engrave::score::Fraction::from_ticks(ch.tick_from);
-                    fp_end = engrave::score::Fraction::from_ticks(ch.tick_to);
-                }
-            }
-            bool structural = !incremental_allowlisted_ || fp_start < engrave::score::Fraction(0, 1) ||
-                              fp_end < engrave::score::Fraction(0, 1) || fp_end < fp_start;
-            if (!structural) {
-                for (const auto *obj : master.cmd_state().changes.changed_objects) {
-                    if (obj && is_structural_changed_object(*obj)) {
-                        structural = true;
-                        break;
-                    }
-                }
-            }
             loia::Expected<void, loia::String> committed;
             if (validated)
                 session->publish_prepared();
@@ -1102,10 +920,6 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
                 failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {
                 if (changed || context_.mixes_) ++document.revision;
-                if (changed) {
-                    ++document.geometry_generation;
-                    document.record_edit_footprint(fp_start, fp_end, structural);
-                }
                 if (context_.mixes_) {
                     ++document.mix_generation;
                     document.mixes = loia::move(*context_.mixes_);

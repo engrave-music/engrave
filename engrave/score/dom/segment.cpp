@@ -327,6 +327,8 @@ void Segment::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingIte
 void Segment::set_rtick(const Fraction &v) {
     LOIA_DEBUG_ASSERT(v >= Fraction(0, 1));
     if (!tick_.identical(v) && is_chord_rest_type()) record_rhythm_write(*this);
+    if (tick_ != v && is_type(SegmentType::TIME_SIG | SegmentType::KEY_SIG | SegmentType::CLEF | SegmentType::HEADER_CLEF))
+        record_timeline_write(*this);
     if (tick_ != v) touch_source_subtree(*this);
     tick_ = v;
     if (seg_index_ != invalid_seg_index) {
@@ -339,6 +341,8 @@ void Segment::set_rtick(const Fraction &v) {
 void Segment::set_segment_type(SegmentType t) {
     LOIA_DEBUG_ASSERT(segment_type_ != SegmentType::CLEF || t != SegmentType::CHORD_REST);
     if (segment_type_ != t) {
+        if ((segment_type_ | t) & (SegmentType::TIME_SIG | SegmentType::KEY_SIG | SegmentType::CLEF | SegmentType::HEADER_CLEF))
+            record_timeline_write(*this);
         record_rhythm_write(*this);
         touch_source_subtree(*this);
     }

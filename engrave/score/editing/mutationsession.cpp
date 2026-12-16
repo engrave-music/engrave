@@ -60,30 +60,32 @@ void CmdState::set_update_mode(UpdateMode m) {
     }
 }
 
-loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
-    loia::Vec<EngravingObject *> objects;
-
+static void visit_compound_objects(EngravingObject *object, auto &&visit) {
     if (object->is_chord()) {
         const Chord *chord = to_chord(object);
         for (Note *note : chord->notes()) {
             for (Note *compound_note : note->compound_notes()) {
-                objects.push_back(compound_note);
+                visit(compound_note);
             }
         }
     } else if (object->is_note()) {
         Note *note = to_note(object);
         for (Note *compound_note : note->compound_notes()) {
-            objects.push_back(compound_note);
+            visit(compound_note);
         }
     } else if (object->is_fret_diagram()) {
         const FretDiagram *fret = to_fret_diagram(object);
         if (Harmony *harmony = fret->harmony()) {
-            objects.push_back(harmony);
+            visit(harmony);
         }
     }
 
-    objects.push_back(object);
+    visit(object);
+}
 
+loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
+    loia::Vec<EngravingObject *> objects;
+    visit_compound_objects(object, [&](auto *changed) { objects.push_back(changed); });
     return objects;
 }
 
@@ -197,12 +199,14 @@ void mutate_style_values(Score &score, loia::Span<const StyleValue> values) {
     for (const auto &entry : values) changed |= score.style().style_v(entry.id) != entry.value;
     if (!changed) return;
     note_change(&score);
+    score.record_layout_effect(layout_effect::style | layout_effect::mmrest);
 
     apply_style_values(score, values);
 }
 
 void mutate_replace_style(Score &score, const MStyle &style, bool overlap) {
     note_change(&score);
+    score.record_layout_effect(layout_effect::style | layout_effect::mmrest);
 
     apply_style_replacement(score, style, overlap);
 }
@@ -361,7 +365,7 @@ void mutate_reparent_element(EngravingItem *item, EngravingItem *parent, staff_i
 
 void mutate_reparent_segment(Segment *item, Measure *parent, Fraction tick) {
     // The destination measure changes too; normalization scoping must see it.
-    if (note_change(item)) record_normalize_change(*parent);
+    if (note_change(item)) item->master_score()->mutation_session()->record_write(*parent);
 
     apply_segment_reparent(*item, *parent, tick);
 }
@@ -398,10 +402,16 @@ void mutate_text_format(TextBase &text, Pid id, const PropertyValue &value, Prop
     apply_text_format(text, id, value, flags);
 }
 
+void record_timeline_write(EngravingObject &object) {
+    if (!object.score() || object.is_layout_owned() || object.dom_id().is_layout_pool() || !Score::is_alive(object.score())) return;
+    object.score()->record_layout_effect(layout_effect::timeline | layout_effect::mmrest);
+}
+
 void record_repeat_write(EngravingObject &object) {
     if (object.is_layout_owned() || !object.score() || !Score::is_alive(object.score())) return;
     auto *master = object.master_score();
     if (!master || !Score::is_alive(master) || !master->mutation_session()) return;
+    record_timeline_write(object);
     master->invalidate_repeat_list();
     if (auto *session = master->mutation_session(); session->is_active()) {
         ++master->document_epoch;
@@ -416,6 +426,7 @@ void record_rhythm_write(EngravingObject &object) {
     auto *master = object.master_score();
     if (!master || !Score::is_alive(master) || !master->mutation_session()) return;
     auto *session = master->mutation_session();
+    if (object.is_score()) object.score()->record_layout_effect(layout_effect::structure | layout_effect::mmrest);
     if (object.is_measure()) {
         auto *bar = to_measure(&object);
         // Destruction of a detached bar can clear its segment list after
@@ -456,7 +467,71 @@ void MutationSession::record_row(EngravingObject &object) {
     }
 }
 
-void MutationSession::record_write(EngravingObject &object, Pid property) {
+static void record_layout_write(EditImpact &impact, EngravingObject &object, Pid property) {
+    auto *score = object.score();
+    if (!score || object.is_layout_owned()) return;
+    auto &dirty = impact.layouts[score->dom_id()];
+    using namespace layout_effect;
+    const bool visual = property != Pid::END && property_group(property) == PropertyGroup::APPEARANCE;
+    dirty.effects |= visual ? appearance : content | spacing;
+    if (object.is_score()) {
+        dirty.effects |= unknown;
+        if (score->is_master()) {
+            for (auto *excerpt : score->master_score()->excerpts()) {
+                if (auto *ex_score = excerpt ? excerpt->excerpt_score() : nullptr) {
+                    impact.layouts[ex_score->dom_id()].effects |= unknown;
+                }
+            }
+        }
+        return;
+    }
+    if (object.is_staff() || object.is_part() || object.is_shared_part()) {
+        dirty.effects |= structure | sharing;
+        return;
+    }
+    if (object.is_layout_break() || object.is_measure_base() || object.is_time_sig() || object.is_clef() || object.is_key_sig() ||
+        object.is_staff_type_change() || object.is_bar_line() || object.is_measure_repeat() || object.is_volta() || object.is_jump() ||
+        object.is_marker()) {
+        dirty.effects |= timeline;
+        return;
+    }
+    if (!object.is_engraving_item()) {
+        dirty.effects |= unknown;
+        return;
+    }
+    // Changes to rests, annotations or line endpoints may split or join a
+    // collapsed run even when the old plan had no run at the edit point.
+    if (!object.is_note() && !object.is_accidental() && score->style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS))
+        score->record_layout_effect(mmrest);
+    const auto *item = to_engraving_item(&object);
+    if (object.is_lyrics()) {
+        const auto *lyric = to_lyrics(item);
+        if (!lyric->ticks().is_zero() || lyric->syllabic() != LyricsSyllabic::SINGLE || property == Pid::LYRIC_TICKS ||
+            property == Pid::SYLLABIC) {
+            dirty.effects |= unknown;
+            return;
+        }
+    }
+    if (object.is_spanner()) {
+        const auto *line = to_spanner(item);
+        dirty.include(line->tick(), line->tick2(), item->staff_idx());
+        if (line->effective_track2() != item->track()) dirty.include(line->tick(), line->tick2(), track2staff(line->effective_track2()));
+        return;
+    }
+    for (auto *at = object.parent(); at; at = at->parent()) {
+        if (!at->is_measure()) continue;
+        const auto *bar = to_measure(at);
+        if (bar->score() != score || bar->is_mm_rest()) break;
+        dirty.include(bar->tick(), bar->end_tick(), item->staff_idx());
+        return;
+    }
+    dirty.effects |= unknown;
+}
+
+void MutationSession::record_write(EngravingObject &object, Pid property, bool adding) {
+    record_layout_write(impact, object, property);
+    impact.automation.record(object.type(), property);
+    record_normalize_change(object, adding);
     using namespace edit_effect;
     ++master_score_->document_epoch;
     if (property != Pid::END && property_group(property) == PropertyGroup::APPEARANCE) {
@@ -482,6 +557,7 @@ void MutationSession::record_write(EngravingObject &object, Pid property) {
         impact.merge(EditScope::TrackLocal, deps | layout | automation);
     } else {
         impact.merge(EditScope::FullScore, all);
+        if (object.score()) impact.layouts[object.score()->dom_id()].effects |= layout_effect::unknown;
     }
 }
 
@@ -490,14 +566,13 @@ bool note_change(EngravingObject *object, Pid property, bool adding) {
     auto *master = object->master_score();
     if (!master || !master->mutation_session()->is_active() || master->is_layout_locked()) return false;
     auto &state = master->cmd_state();
-    master->mutation_session()->record_write(*object, property);
     master->eid_register()->touch(*object);
     ++state.mutation_count;
-    for (auto *changed : compound_objects(object)) {
+    visit_compound_objects(object, [&](EngravingObject *changed) {
         state.changes.changed_types.insert(changed->type());
         state.changes.changed_objects.insert(changed);
-        record_normalize_change(*changed, adding && changed == object);
-    }
+        master->mutation_session()->record_write(*changed, property, adding && changed == object);
+    });
     return true;
 }
 
@@ -685,7 +760,8 @@ void MutationSession::prepare_rhythm_neutral_commit() {
                 }
             }
         }
-        discard_rhythm();
+        patches_.clear();
+        replacement_.reset();
         master_score_->normalize_tracking.stats = saved_stats;
     }
 #endif
@@ -697,7 +773,7 @@ void MutationSession::normalize_pending() {
     flush_layout();
     normalize_document(*master_score_);
     const auto &state = master_score_->cmd_state();
-    if (state.layout_range()) master_score_->invalidate_layouts(state.start_tick(), state.end_tick());
+    if (!active_ && state.layout_range()) master_score_->invalidate_layouts(state.start_tick(), state.end_tick());
     if (master_score_->need_update_ticks_and_time_sig_map()) master_score_->update_ticks_and_time_sig_map(false);
 }
 
@@ -721,6 +797,7 @@ void MutationSession::prepare_changes() {
         if (changes.tick_from == -1 || changes.tick_from > tick) changes.tick_from = tick;
         if (changes.tick_to == -1 || changes.tick_to < tick) changes.tick_to = tick;
     }
+    changes.automation = impact.automation;
     master_score_->update_automation(changes);
 }
 
@@ -741,6 +818,8 @@ void MutationSession::publish_prepared() {
     const bool changed = state.mutation_count != 0;
     if (changed) {
         master_score_->advance_source_revision();
+        const auto &boundary = master_score_->layout_boundaries;
+        if (boundary && (*boundary)->committed) (*boundary)->committed(impact);
     }
     active_ = false;
     publish_rhythm();

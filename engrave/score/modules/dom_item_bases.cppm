@@ -394,6 +394,7 @@ public:
 
     inline void set_ticks(const Fraction &f) {
         record_rhythm_write(*this);
+        if (!len_.identical(f)) record_timeline_write(*this);
         len_ = f;
     }
 
@@ -408,19 +409,31 @@ public:
 
     inline bool line_break() const { return flag(ElementFlag::LINE_BREAK); }
 
-    inline void set_line_break(bool v) { set_flag(ElementFlag::LINE_BREAK, v); }
+    inline void set_line_break(bool v) {
+        if (line_break() != v) record_timeline_write(*this);
+        set_flag(ElementFlag::LINE_BREAK, v);
+    }
 
     inline bool page_break() const { return flag(ElementFlag::PAGE_BREAK); }
 
-    inline void set_page_break(bool v) { set_flag(ElementFlag::PAGE_BREAK, v); }
+    inline void set_page_break(bool v) {
+        if (page_break() != v) record_timeline_write(*this);
+        set_flag(ElementFlag::PAGE_BREAK, v);
+    }
 
     inline bool section_break() const { return flag(ElementFlag::SECTION_BREAK); }
 
-    inline void set_section_break(bool v) { set_flag(ElementFlag::SECTION_BREAK, v); }
+    inline void set_section_break(bool v) {
+        if (section_break() != v) record_timeline_write(*this);
+        set_flag(ElementFlag::SECTION_BREAK, v);
+    }
 
     inline bool no_break() const { return flag(ElementFlag::NO_BREAK); }
 
-    inline void set_no_break(bool v) { set_flag(ElementFlag::NO_BREAK, v); }
+    inline void set_no_break(bool v) {
+        if (no_break() != v) record_timeline_write(*this);
+        set_flag(ElementFlag::NO_BREAK, v);
+    }
 
     void compute_min_width();
 

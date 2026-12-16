@@ -1414,6 +1414,7 @@ private:
 
 export namespace engrave::score {
 struct LayoutBoundaries {
+    loia::UniqueFn<void(const EditImpact &) const> committed;
     loia::UniqueFn<void(const Score &, rendering::score::LayoutDataStore &) const> layout;
     loia::UniqueFn<rendering::score::LayoutDataStore &(Score &)> store;
 };

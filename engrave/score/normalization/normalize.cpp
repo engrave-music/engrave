@@ -157,17 +157,39 @@ static void invalidate_document(MasterScore &master, NormalizeDeps reason) {
     }
 }
 
-void engrave::score::invalidate_normalization_at(MasterScore &master, const Fraction &tick) {
-    auto &tracking = master.normalize_tracking;
-    if (!tracking.force_full) {
-        // Inside a session every write of a normalization run is recorded per
-        // object, linked copies included; its layout requests add nothing.
-        if (tracking.running_depth > 0 && master.mutation_session()->is_active()) return;
-        if (tracking.classified_edit) {
-            tracking.layout_ticks.push_back(tick);
-            return;
-        }
+static bool span_covered(const NormalizeState &state, Fraction start, Fraction end) {
+    if (state.scope == NormalizeState::Scope::FULL) return true;
+    if (state.scope != NormalizeState::Scope::MEASURES) return false;
+    for (const auto &span : state.spans) {
+        if (span.start <= start && end <= span.end) return true;
     }
+    return false;
+}
+
+static bool layout_request_covered(const MasterScore &master, const EngravingItem *item) {
+    // Wide coordinate-only repaints (item == nullptr) do not carry semantic debt during a session.
+    if (!item) return true;
+    const auto &changed = master.cmd_state().changes.changed_objects;
+    if (item->is_layout_owned() || changed.contains(item)) return true;
+    for (const auto *at = item->parent(); at && !at->is_segment() && !at->is_measure_base() && !at->is_score(); at = at->parent()) {
+        if (changed.contains(at)) return true;
+    }
+    // Unattached items configured before add_element_tracked are recorded when attached.
+    if (const auto *registry = master.eid_register(); registry && registry->tracking_ids()) {
+        if (!registry->live_item(registry->handle_of(item))) return true;
+    }
+    if (item->score() && (item->is_measure() || item->is_segment())) {
+        const auto *measure = item->is_measure() ? to_measure(item) : to_segment(item)->measure();
+        if (measure && span_covered(item->score()->normalize_state, measure->tick(), measure->end_tick())) return true;
+    }
+    return false;
+}
+
+void engrave::score::invalidate_normalization_at(MasterScore &master, const EngravingItem *item) {
+    if (master.normalize_tracking.running_depth > 0) return;
+    // Suppress wide repaint invalidation only when the requesting item is
+    // layout-owned, unattached, or already in the active session's write tracker.
+    if (!master.normalize_tracking.force_full && master.mutation_session()->is_active() && layout_request_covered(master, item)) return;
     invalidate_document(master, normalize_dep::general);
 }
 
@@ -285,15 +307,11 @@ void engrave::score::record_normalize_change(EngravingObject &object, bool addin
         invalidate_document(master, normalize_dep::general);
         return;
     }
-    if (!tracking.classified_edit && tracking.running_depth == 0) {
-        record_document_full(master, normalize_dep::general);
-        return;
-    }
     // A newly attached ordinary line has no old search range. If both
     // endpoints are local, only its own anchors need derivation. Further
     // property writes on the same new line join this work item.
     auto &state = score->normalize_state;
-    if (tracking.classified_edit && !state.running && local_line(object)) {
+    if (!state.running && local_line(object)) {
         const auto &line = *to_spanner(&object);
         const auto id = SpannerId{line.dom_id()};
         // linked_clone records the link before changing ownership to the
@@ -302,7 +320,6 @@ void engrave::score::record_normalize_change(EngravingObject &object, bool addin
         if (adding || state.added_spanner_ids.contains(id)) {
             const auto *bar = score->tick2measure(line.tick());
             if (bar && bar->tick() <= line.tick() && line.tick() < line.tick2() && line.tick2() <= bar->end_tick()) {
-                tracking.edit_spans.push_back({bar->tick(), bar->end_tick()});
                 if (state.added_spanner_ids.insert(id).second) state.added_spanners.push_back(id);
                 if (!state.dirty()) state.scope = NormalizeState::Scope::MEASURES;
                 ++state.generation;
@@ -313,41 +330,14 @@ void engrave::score::record_normalize_change(EngravingObject &object, bool addin
     NormalizeDeps reason = 0;
     if (const auto span = measure_local_span(object, reason)) {
         record_span(*score, *span);
-        if (tracking.classified_edit) tracking.edit_spans.push_back(*span);
         return;
     }
     // An edit may reach anything; normalization writes stay in their score
     // (linked copies are recorded by their own mutations).
-    if (tracking.classified_edit)
+    if (!tracking.running_depth)
         record_document_full(master, reason);
     else
         record_full(*score, reason);
-}
-
-void engrave::score::begin_classified_edit(MasterScore &master) {
-    auto &tracking = master.normalize_tracking;
-    if (tracking.force_full) return;
-    tracking.classified_edit = true;
-    tracking.layout_ticks.clear();
-    tracking.edit_spans.clear();
-}
-
-void engrave::score::end_classified_edit(MasterScore &master) {
-    auto &tracking = master.normalize_tracking;
-    if (!tracking.classified_edit) return;
-    tracking.classified_edit = false;
-    // A layout request outside every recorded measure means the operation
-    // changed something its classified mutations do not account for.
-    for (const Fraction &tick : tracking.layout_ticks) {
-        const bool covered = loia::any_of(tracking.edit_spans.begin(), tracking.edit_spans.end(),
-                                          [&](const NormalizeSpan &span) noexcept { return span.start <= tick && tick <= span.end; });
-        if (!covered) {
-            record_document_full(master, normalize_dep::general);
-            break;
-        }
-    }
-    tracking.layout_ticks.clear();
-    tracking.edit_spans.clear();
 }
 
 // ---------------------------------------------------------------------------

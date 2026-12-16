@@ -107,12 +107,14 @@ void DocumentState::bind_layout_boundary(engrave::score::MasterScore &master, La
     for (auto *score : master.score_list_view())
         if (score->layout_data_store()) adopt_layout_output(*score, outputs);
     master.layout_boundaries = loia::make_box<engrave::score::LayoutBoundaries>();
+    (*master.layout_boundaries)->committed = [this](const auto &impact) { record_edit_footprint(impact); };
     (*master.layout_boundaries)->layout = [this](const engrave::score::Score &score, auto &store) { ensure_layout(score, store); };
     (*master.layout_boundaries)->store = [this](engrave::score::Score &score) -> auto & { return adopt_layout_output(score); };
 }
 
 namespace {
 
+#ifndef NDEBUG
 constexpr loia::u64 k_fnv_offset = 14695981039346656037ull;
 constexpr loia::u64 k_fnv_prime = 1099511628211ull;
 
@@ -184,8 +186,20 @@ LayoutRangeSignature compute_layout_range_signature(const engrave::score::Score 
         }
     }
     sig.structure_hash = th;
-    sig.valid = true;
     return sig;
+}
+
+#endif
+
+void capture_baseline(ScoreIncrementalState &inc, const engrave::score::Score &score, const EngineState &engine) {
+    inc.versions = score.layout_versions;
+    inc.style_revision = score.style().revision();
+    inc.font_generation = engine.font_generation;
+    inc.valid = true;
+    inc.footprint = {};
+#ifndef NDEBUG
+    inc.baseline_sig = compute_layout_range_signature(score, engine);
+#endif
 }
 
 bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncrementalState &inc, const EngineState &engine,
@@ -195,19 +209,12 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
     const auto *store = score.layout_data_store();
     if (!store || score.pages().empty()) return false;
     const auto &layout = store->layout_state;
-    // Predicate 1: incremental layout enabled, clean prior full layout, non-structural footprint.
-    if (layout.whole_count == 0) return false;
-    if (!inc.baseline_sig.valid || !inc.footprint.active || inc.footprint.structural) return false;
+    if (layout.whole_count == 0 || !inc.valid || !inc.footprint.effects || (inc.footprint.effects & layout_effect::global)) return false;
     if (inc.footprint.start < Fraction(0, 1) || inc.footprint.end < inc.footprint.start) return false;
-    // If engine internals already invalidated the whole score, fall back conservatively.
-    if (layout.dirty && (layout.end < Fraction(0, 1) || layout.end == Fraction::max())) return false;
-
-    // Predicate 3: measure count, signatures, parts/excerpts, style, breaks, locks, MMRest plan, font gen unchanged.
-    const auto current_sig = compute_layout_range_signature(score, engine);
-    if (current_sig != inc.baseline_sig) return false;
-
-    // Predicate 5 (score-level): no stave sharing.
-    if (score.has_shared_parts()) return false;
+    if (layout.dirty && (layout.start < Fraction(0, 1) || layout.end < layout.start || layout.end == Fraction::max())) return false;
+    if (inc.versions != score.layout_versions || inc.style_revision != score.style().revision() ||
+        inc.font_generation != engine.font_generation || score.has_shared_parts())
+        return false;
 
     Fraction start = inc.footprint.start;
     Fraction end = inc.footprint.end;
@@ -228,7 +235,16 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
     const Fraction range_end = m_end->end_tick();
     if (range_start < Fraction(0, 1) || range_end < range_start) return false;
 
-    // Predicate 4 & 5 (range-level): no MMRest overlap, no cross-staff notation, no spanner crossing range boundary.
+    // Local dependencies: no MMRest overlap, no cross-staff notation, no spanner crossing range boundary.
+    const auto crosses = [&](const Spanner *line) {
+        if (!line) return false;
+        // Note and chord anchors at the following downbeat depend on the
+        // next measure. A segment line can end at the barline itself.
+        return line->tick() < range_start || line->tick2() > range_end ||
+               (line->tick2() == range_end &&
+                (line->is_tie() || line->anchor() == Spanner::Anchor::NOTE || line->anchor() == Spanner::Anchor::CHORDREST)) ||
+               track2staff(line->track()) != track2staff(line->effective_track2());
+    };
     const bool check_mmr = score.style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
     for (const auto *m : score.measures_view().from(m_start->list_index())) {
         if (m->tick() >= range_end) break;
@@ -240,17 +256,20 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
                 if (cr->staff_move() != 0 || cr->stored_staff_move() != 0) return false;
                 if (const Beam *b = cr->beam(); b && b->cross()) return false;
                 if (const Tuplet *t = cr->tuplet(); t && t->cross()) return false;
+                for (const Lyrics *lyric : cr->lyrics()) {
+                    if (lyric && (!lyric->ticks().is_zero() || lyric->syllabic() != LyricsSyllabic::SINGLE)) return false;
+                }
                 if (!cr->is_chord()) continue;
                 const Chord *chord = to_chord(cr);
                 for (const Note *note : chord->notes()) {
                     for (const Tie *tie : loia::Array{note->tie_for(), note->tie_back()}) {
-                        if (tie && (tie->tick() < range_start || tie->tick2() > range_end)) return false;
+                        if (crosses(tie)) return false;
                     }
                     for (const Spanner *sp : note->spanner_for()) {
-                        if (sp && (sp->tick() < range_start || sp->tick2() > range_end)) return false;
+                        if (crosses(sp)) return false;
                     }
                     for (const Spanner *sp : note->spanner_back()) {
-                        if (sp && (sp->tick() < range_start || sp->tick2() > range_end)) return false;
+                        if (crosses(sp)) return false;
                     }
                 }
             }
@@ -260,10 +279,18 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
     const auto overlapping = score.spanner_map().find_overlapping(range_start.ticks(), range_end.ticks());
     for (const auto &interval : overlapping) {
         const Spanner *sp = interval.value;
-        if (!sp) continue;
-        if (sp->tick() < range_start || sp->tick2() > range_end) return false;
+        // The interval index is inclusive. A line beginning at the next
+        // measure does not intersect this half-open dirty span.
+        if (!sp || sp->tick() >= range_end) continue;
+        if (crosses(sp)) return false;
+    }
+    for (const LyricsLine *line : store->score_output().lyrics_lines) {
+        if (line && line->tick() < range_end && line->tick2() >= range_start && crosses(line)) return false;
     }
 
+#ifndef NDEBUG
+    check(compute_layout_range_signature(score, engine) == inc.baseline_sig, "range layout missed a structural write");
+#endif
     out_start = range_start;
     out_end = range_end;
     return true;
@@ -271,17 +298,17 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
 
 } // namespace
 
-void DocumentState::record_edit_footprint(engrave::score::Fraction start, engrave::score::Fraction end, bool structural) {
-    for (const auto *score : master->score_list_view()) {
-        auto &inc = incremental_states[score];
-        if (!inc.footprint.active) {
-            inc.footprint = {start, end, structural, true};
-        } else {
-            inc.footprint.structural |= structural;
-            if (!inc.footprint.structural) {
-                inc.footprint.start = loia::min(inc.footprint.start, start);
-                inc.footprint.end = loia::max(inc.footprint.end, end);
-            }
+void DocumentState::record_edit_footprint(const engrave::score::EditImpact &impact) {
+    ++geometry_generation;
+    for (auto *score : master->score_list_view()) {
+        const auto it = impact.layouts.find(score->dom_id());
+        if (it != impact.layouts.end()) {
+            if (enable_incremental_layout) incremental_states[it->first].footprint.merge(it->second);
+        } else if (!impact.layouts.empty() && score->layout_data_store()) {
+            // Untouched excerpts may advance only from a clean, current
+            // revision. Never discard a previously accumulated dirty range.
+            auto &layout = score->layout_data_store()->layout_state;
+            if (!layout.dirty && layout.revision + 1 == geometry_generation) layout.revision = geometry_generation;
         }
     }
 }
@@ -289,11 +316,8 @@ void DocumentState::record_edit_footprint(engrave::score::Fraction start, engrav
 void DocumentState::refresh_incremental_baselines() {
     if (!enable_incremental_layout) return;
     for (const auto *score : master->score_list_view()) {
-        auto &inc = incremental_states[score];
-        if (has_current_layout(*score) && score->layout_data_store()->layout_state.whole_count > 0 && !score->pages().empty()) {
-            inc.baseline_sig = compute_layout_range_signature(*score, *engine);
-            inc.footprint = {};
-        }
+        if (has_current_layout(*score) && score->layout_data_store()->layout_state.whole_count > 0 && !score->pages().empty())
+            capture_baseline(incremental_states[score->dom_id()], *score, *engine);
     }
 }
 
@@ -303,6 +327,7 @@ void DocumentState::ensure_layout(const engrave::score::Score &score, engrave::s
     using namespace engrave::score;
     using engrave::score::Fraction;
     auto &state = store.layout_state;
+    if (has_current_layout(score)) return;
     if (state.font_generation != engine->font_generation) {
         // Only existing text payloads can retain font-dependent line breaks.
         store.for_each_output([](const EngravingItem &item, ItemLayoutData &data) {
@@ -310,35 +335,24 @@ void DocumentState::ensure_layout(const engrave::score::Score &score, engrave::s
         });
         score.renderer()->layout_score(score, store, Fraction(0, 1), Fraction(-1, 1));
         state.font_generation = engine->font_generation;
-    } else if (state.revision != geometry_generation) {
+    } else {
         Fraction start{0, 1};
         Fraction end{-1, 1};
-        const auto inc_it = incremental_states.find(&score);
-        if (enable_incremental_layout && inc_it != incremental_states.end() &&
+        const auto inc_it = incremental_states.find(score.dom_id());
+        if (enable_incremental_layout && !master->mutation_session()->is_active() && inc_it != incremental_states.end() &&
             can_use_range_layout(score, inc_it->second, *engine, start, end)) {
             state.dirty = false;
             score.renderer()->layout_score(score, store, start, end);
         } else {
             score.renderer()->layout_score(score, store, Fraction(0, 1), Fraction(-1, 1));
         }
-    } else if (state.dirty) {
-        score.renderer()->layout_score(score, store, state.start, state.end);
     }
     state.revision = geometry_generation;
-    if (enable_incremental_layout) {
-        auto &inc = incremental_states[&score];
-        inc.baseline_sig = compute_layout_range_signature(score, *engine);
-        inc.footprint = {};
-    } else if (const auto inc_it = incremental_states.find(&score); inc_it != incremental_states.end()) {
-        inc_it->second.footprint = {};
-    }
+    if (enable_incremental_layout) capture_baseline(incremental_states[score.dom_id()], score, *engine);
 }
 
 void DocumentState::discard_layout_output(engrave::score::Score &score) {
-    if (const auto inc_it = incremental_states.find(&score); inc_it != incremental_states.end()) {
-        inc_it->second.baseline_sig.valid = false;
-        inc_it->second.footprint = {};
-    }
+    incremental_states.erase(score.dom_id());
     if (auto *output = score.layout_data_store())
         output->clear();
     else

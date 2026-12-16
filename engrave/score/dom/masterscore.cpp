@@ -250,6 +250,8 @@ void MasterScore::add_excerpt(loia::Box<Excerpt> owner, loia::usize index) {
         if (auto *score = excerpts()[i]->excerpt_score()) touch_source_subtree(*score);
     excerpts_.insert(excerpts_.begin() + at, loia::move(owner).into_raw());
     source_child_added(*this, ex->excerpt_score());
+    // A baseline on any surviving score includes the linked score set.
+    for (auto *score : score_list_view()) score->record_layout_effect(layout_effect::structure);
     set_excerpts_changed(true);
 }
 
@@ -265,6 +267,8 @@ loia::Box<Excerpt> MasterScore::remove_excerpt(Excerpt *ex) {
         if (auto *score = (*it)->excerpt_score()) touch_source_subtree(*score);
     source_child_removed(*this, ex->excerpt_score());
     list.erase(found);
+    // A baseline on any surviving score includes the linked score set.
+    for (auto *score : score_list_view()) score->record_layout_effect(layout_effect::structure);
     set_excerpts_changed(true);
     return loia::Box<Excerpt>::from_raw(ex);
 }
@@ -338,35 +342,40 @@ void MasterScore::set_layout_all(staff_idx_t staff, const EngravingItem *e) {
 //   setLayout
 //---------------------------------------------------------
 
+static void invalidate_range(MasterScore &master, const EngravingItem *item, const Fraction &start, const Fraction &end) {
+    invalidate_normalization_at(master, item);
+    if (item && item->score() && master.mutation_session()->is_active()) {
+        if (auto *owner = master.resolve_score_slot(item->score()->dom_id())) {
+            owner->invalidate_layout(start, end);
+            return;
+        }
+    }
+    master.invalidate_layouts(start, end);
+}
+
 void MasterScore::set_layout(const Fraction &t, staff_idx_t staff, const EngravingItem *e) {
     if (is_layout_locked()) return;
     if (t >= Fraction(0, 1)) {
-        invalidate_normalization_at(*this, t);
-        invalidate_layouts(t, t);
+        invalidate_range(*this, e, t, t);
         cmd_state_.set_tick(t);
     }
 
-    if (e && e->score() == this) {
-        // TODO: map staff number properly
-        cmd_state_.set_staff(staff);
-    }
+    if (e && e->score() == this) cmd_state_.set_staff(staff);
 }
 
 void MasterScore::set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e) {
     if (is_layout_locked()) return;
-    if (tick1 >= Fraction(0, 1)) {
-        invalidate_normalization_at(*this, tick1);
-        invalidate_layouts(tick1, tick1);
-        cmd_state_.set_tick(tick1);
-    }
-    if (tick2 >= Fraction(0, 1)) {
-        invalidate_normalization_at(*this, tick2);
-        invalidate_layouts(tick2, tick2);
-        cmd_state_.set_tick(tick2);
+    const bool first = tick1 >= Fraction(0, 1);
+    const bool second = tick2 >= Fraction(0, 1);
+    if (first || second) {
+        const auto &a = first ? tick1 : tick2;
+        const auto &b = second ? tick2 : tick1;
+        invalidate_range(*this, e, loia::min(a, b), loia::max(a, b));
+        if (first) cmd_state_.set_tick(tick1);
+        if (second) cmd_state_.set_tick(tick2);
     }
 
     if (e && e->score() == this) {
-        // TODO: map staff number properly
         cmd_state_.set_staff(staff1);
         cmd_state_.set_staff(staff2);
     }

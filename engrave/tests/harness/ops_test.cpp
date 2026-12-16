@@ -892,36 +892,22 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
         CHECK(master.find_cr(third_tick, 0)->is_chord());
     }
 
-    // 3. Unrepresentable/huge denominator overflow guards in can_defer_note_entry.
+    // 3. Validate addressing at the actual read, including large denominators.
     {
         auto made = make_doc();
         REQUIRE(made);
         auto &document = **made;
-        auto &master = master_of(document);
         REQUIRE(document.edit(batch_of(engrave::InsertMeasures{document.outline()->measures.front().id, 4})));
         const engrave::EnterNotes disjoint_ok{engrave::RelativePosition{engrave::MeasureIndex{1}, 0, 0, {0, 1}}, {1, 4}, pitches_of(64)};
-        CHECK(!engrave::api::can_defer_note_entry(
-            master,
-            batch_of(
-                engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {1, 2147483647}}, {1, 4}, pitches_of(60)},
-                disjoint_ok)));
-        const Batch overflow_start = batch_of(
-            engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{4}, 0, 0, {1, 1600000000}}, {1, 4}, pitches_of(60)},
-            disjoint_ok);
-        CHECK(!engrave::api::can_defer_note_entry(master, overflow_start));
-        expect_rejected(document.edit(overflow_start, engrave::EditOptions{.mode = engrave::EditMode::Prefix}), 0u, 0u,
-                        ErrorCode::EDIT_REJECTED);
-        CHECK(!engrave::api::can_defer_note_entry(
-            master, batch_of(engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{2}, 0, 0, {100000001, 1000000000}},
-                                                 {1, 4},
-                                                 pitches_of(60)},
-                             disjoint_ok)));
-        CHECK(engrave::api::can_defer_note_entry(
-            master,
-            batch_of(
-                engrave::EnterNotes{
-                    engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {500000001, 999999996}}, {1, 4}, pitches_of(62)},
-                engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {1, 1000000000}}, {1, 4}, pitches_of(60)})));
+        for (const auto &[bar, offset] :
+             loia::Array{loia::Pair{0, engrave::Fraction{1, 2147483647}}, loia::Pair{4, engrave::Fraction{1, 1600000000}},
+                         loia::Pair{2, engrave::Fraction{100000001, 1000000000}}}) {
+            const Batch overflow =
+                batch_of(engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{bar}, 0, 0, offset}, {1, 4}, pitches_of(60)},
+                         disjoint_ok);
+            expect_rejected(document.edit(overflow, engrave::EditOptions{.mode = engrave::EditMode::Prefix}), 0u, 0u,
+                            bar == 4 ? ErrorCode::EDIT_REJECTED : ErrorCode::INVALID_ARGUMENT);
+        }
     }
 }
 

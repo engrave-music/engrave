@@ -41,6 +41,21 @@ void normalize_grace_tracks(Measure *measure, const Score &dom) {
 }
 
 void remove_and_add_begin_segments(Measure *measure) {
+    // Avoid removing and reinserting an already ordered prefix. Besides
+    // invalidating geometry, these would be real signature membership writes.
+    bool ordered = true;
+    const Segment *previous = nullptr;
+    for (const Segment &seg : measure->segments()) {
+        if (!seg.rtick().is_zero()) break;
+        if (previous &&
+            (seg.goes_before(previous) || (seg.segment_type() == previous->segment_type() && seg.is_type(SegmentType::BAR_LINE_TYPES)))) {
+            ordered = false;
+            break;
+        }
+        previous = &seg;
+    }
+    if (ordered) return;
+
     loia::Vec<Segment *> segs_to_sort;
     for (Segment &seg : measure->segments()) {
         if (seg.rtick() != Fraction(0, 1) || seg.is_chord_rest_type() || seg.is_end_bar_line_type()) {

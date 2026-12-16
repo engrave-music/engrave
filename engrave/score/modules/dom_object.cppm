@@ -534,7 +534,8 @@ private:
     void init_parent(EngravingObject *p);
     void do_set_parent(EngravingObject *p);
     void attach_to_parent_list(EngravingObject *p, bool allow_measure_tuplet);
-    void do_set_score(Score *sc);
+    void rebind_score(Score *sc, bool unpublished_clone);
+    void do_set_score(Score *sc, bool unpublished_clone = false);
 
     ObjectId parent_{};
     DomId dom_id_{};
@@ -1729,7 +1730,15 @@ public:
 } // namespace engrave::score
 
 export namespace engrave::score {
+struct AutomationImpact {
+    bool dynamics = false;
+    bool tempo = false;
+    bool all_staves = false;
+    void record(ElementType type, Pid property);
+};
+
 struct ScoreChanges {
+    AutomationImpact automation;
     int tick_from = -1;
     int tick_to = -1;
     staff_idx_t staff_idx_from = engrave::base::nidx;
@@ -1754,6 +1763,7 @@ struct ScoreChanges {
 };
 
 extern "C++" {
+void record_timeline_write(EngravingObject &object);
 void record_rhythm_write(EngravingObject &object);
 void record_repeat_write(EngravingObject &object);
 bool note_change(EngravingObject *object, Pid property = Pid::END, bool adding = false);

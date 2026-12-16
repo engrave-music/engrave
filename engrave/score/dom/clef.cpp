@@ -102,6 +102,7 @@ bool Clef::is_small() const {
 void Clef::set_small(bool val) { is_small_ = val; }
 
 void Clef::set_clef_type(ClefType i) {
+    record_timeline_write(*this);
     if (concert_pitch()) {
         clef_types_.concert_clef = i;
         if (clef_types_.transposing_clef == ClefType::INVALID) {
@@ -115,9 +116,15 @@ void Clef::set_clef_type(ClefType i) {
     }
 }
 
-void Clef::set_concert_clef(ClefType val) { clef_types_.concert_clef = val; }
+void Clef::set_concert_clef(ClefType val) {
+    record_timeline_write(*this);
+    clef_types_.concert_clef = val;
+}
 
-void Clef::set_transposing_clef(ClefType val) { clef_types_.transposing_clef = val; }
+void Clef::set_transposing_clef(ClefType val) {
+    record_timeline_write(*this);
+    clef_types_.transposing_clef = val;
+}
 
 ClefType Clef::clef_type() const {
     if (concert_pitch()) {

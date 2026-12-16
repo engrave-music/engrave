@@ -12,6 +12,11 @@ import engrave.draw;
 import engrave.score.dom;
 import engrave.render;
 
+bool &engrave::api::fixed_pdf_date_for_test() {
+    thread_local bool fixed = false;
+    return fixed;
+}
+
 namespace engrave::runtime {
 using engrave::RenderFormat;
 
@@ -146,9 +151,11 @@ engrave::Result<loia::Vec<loia::u8>> render_impl(EngineContext &engine, engrave:
     stream.max_bytes = options.max_bytes;
     RenderTiming timing;
     cairo_surface_t *surface = nullptr;
-    if (format == RenderFormat::PDF)
+    if (format == RenderFormat::PDF) {
         surface = cairo_pdf_surface_create_for_stream(append_bytes, &stream, width, height);
-    else if (format == RenderFormat::SVG)
+        if (engrave::api::fixed_pdf_date_for_test())
+            cairo_pdf_surface_set_metadata(surface, CAIRO_PDF_METADATA_CREATE_DATE, "2000-01-01T00:00:00Z");
+    } else if (format == RenderFormat::SVG)
         surface = cairo_svg_surface_create_for_stream(append_bytes, &stream, width, height);
     else if (format == RenderFormat::PNG)
         surface =

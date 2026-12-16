@@ -60,6 +60,7 @@ double TimeSig::mag_impl() const { return time_sig_placement() == TimeSigPlaceme
 //    custom text has to be set after setSig()
 
 void TimeSig::set_sig(const Fraction &f, TimeSigType st) {
+    record_timeline_write(*this);
     sig_ = f;
     time_sig_type_ = st;
     large_parentheses_ = false;
@@ -87,6 +88,7 @@ void TimeSig::set_from(const TimeSig *ts) {
     time_sig_type_ = ts->time_sig_type();
     numerator_string_ = ts->numerator_string_;
     denominator_string_ = ts->denominator_string_;
+    record_timeline_write(*this);
     sig_ = ts->sig_;
     set_stretch(ts->stretch_);
 }
@@ -96,6 +98,7 @@ loia::String TimeSig::ssig() const { return engrave::base::text_ops::arg("%1/%2"
 void TimeSig::set_s_sig(const loia::String &s) {
     loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(s, '/');
     if (sl.size() == 2) {
+        record_timeline_write(*this);
         sig_.set_numerator(engrave::base::text_ops::to_int(sl[0]));
         sig_.set_denominator(engrave::base::text_ops::to_int(sl[1]));
     }

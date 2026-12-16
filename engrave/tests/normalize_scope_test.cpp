@@ -536,30 +536,24 @@ TEST("NormalizeScope/InvalidationBoundaries") {
     normalize_document(master);
     CHECK(!master.normalize_state.dirty());
 
-    // A layout request outside a classified edit dirties every score in full.
+    // A layout request outside a session dirties every score in full.
     master.set_layout(measure_at(master, 3)->tick(), 0);
     CHECK(all_full());
     normalize_document(master);
 
-    // Inside a classified edit, a layout request outside every recorded
-    // measure escalates the edit to a whole-score invalidation.
+    // During a session, wider repaint requests do not add semantic debt.
     master.mutation_session()->begin();
-    begin_classified_edit(master);
     record_normalize_change(*to_chord(chord_rest_at(*doc, 4, 0, 0))->notes().front());
     master.set_layout(measure_at(master, 4)->tick(), 0);
-    end_classified_edit(master);
     CHECK(master.normalize_state.scope == NormalizeState::Scope::MEASURES);
     CHECK(master.normalize_state.spans.size() == 1u);
-    begin_classified_edit(master);
     record_normalize_change(*to_chord(chord_rest_at(*doc, 4, 0, 0))->notes().front());
     master.set_layout(measure_at(master, 9)->tick(), 0);
-    end_classified_edit(master);
-    CHECK(all_full());
-    // Unclassified objects inside a classified edit carry their dependency.
+    CHECK(master.normalize_state.scope == NormalizeState::Scope::MEASURES);
+    CHECK(master.normalize_state.spans.size() == 1u);
+    // Global writes carry their dependency.
     normalize_document(master);
-    begin_classified_edit(master);
     record_normalize_change(*master.staff(0));
-    end_classified_edit(master);
     CHECK(all_full());
     CHECK((master.normalize_state.deps & normalize_dep::midi_mapping) != 0);
     master.mutation_session()->end(true);
@@ -659,4 +653,24 @@ TEST("IncrementalVerify/SignatureAtJumpAndStaleRepeatListsMatchReference") {
             CHECK(!master.repeat_ties_pending());
         },
         "jump signatures");
+}
+
+TEST("IncrementalVerify/UntrackedDirectPropertyWriteInSessionNormalizes") {
+    auto doc = take(engine().create_document({.template_id = "Treble_Clef"}), "create");
+    apply(*doc, make_batch(engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}}, {1, 4}, pitches(60)}),
+          "enter c4");
+    auto &master = master_of(*doc);
+    ChordRest *cr = chord_rest_at(*doc, 0, 0, 0);
+    REQUIRE(cr->is_chord());
+    Note *note = to_chord(cr)->notes().front();
+    REQUIRE(note->accidental() == nullptr);
+
+    master.mutation_session()->run([&] {
+        note->set_property(Pid::PITCH, 61);
+        note->set_property(Pid::TPC1, 21);
+        note->set_property(Pid::TPC2, 21);
+    });
+
+    REQUIRE(note->accidental() != nullptr);
+    CHECK(note->accidental()->accidental_type() == AccidentalType::SHARP);
 }

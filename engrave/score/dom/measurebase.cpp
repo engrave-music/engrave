@@ -412,7 +412,10 @@ Fraction MeasureBase::tick_impl() const {
 }
 
 void MeasureBase::set_tick(const Fraction &f) {
-    if (!tick_.identical(f)) record_rhythm_write(*this);
+    if (!tick_.identical(f)) {
+        record_timeline_write(*this);
+        record_rhythm_write(*this);
+    }
     if (tick_ != f) touch_source_subtree(*this);
     tick_ = f;
     if (list_index_ != invalid_list_index && score()) {
@@ -794,6 +797,7 @@ void MeasureBaseList::reindex_from(loia::usize start_idx) {
 
 void MeasureBaseList::clear() {
     if (owner_) {
+        owner_->record_measure_membership();
         record_repeat_write(*owner_);
         record_rhythm_write(*owner_);
     }
@@ -809,6 +813,7 @@ void MeasureBaseList::clear() {
 
 loia::Vec<MeasureBase *> MeasureBaseList::take_all() {
     if (owner_) {
+        owner_->record_measure_membership();
         record_repeat_write(*owner_);
         record_rhythm_write(*owner_);
     }
@@ -828,6 +833,7 @@ loia::Vec<MeasureBase *> MeasureBaseList::take_all() {
 void MeasureBaseList::push_front(MeasureBase *m) {
     LOIA_DEBUG_ASSERT(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
     if (!owner_) owner_ = m->score();
+    if (owner_) owner_->record_measure_membership();
     items_.insert(items_.begin(), EngravingObject::dom_handle(m));
     ticks_.insert(ticks_.begin(), m->tick().ticks());
     reindex_from(0);
@@ -838,6 +844,7 @@ void MeasureBaseList::append(MeasureBase *m) {
     LOIA_DEBUG_ASSERT(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
     if (!owner_) owner_ = m->score();
     const loia::u32 idx = static_cast<loia::u32>(items_.size());
+    if (owner_) owner_->record_measure_membership();
     items_.push_back(EngravingObject::dom_handle(m));
     ticks_.push_back(m->tick().ticks());
     m->list_index_ = idx;
@@ -857,6 +864,7 @@ void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
         return;
     }
     const loia::usize idx = before->list_index_;
+    if (owner_) owner_->record_measure_membership();
     items_.insert(items_.begin() + idx, EngravingObject::dom_handle(m));
     ticks_.insert(ticks_.begin() + idx, m->tick().ticks());
     reindex_from(idx);
@@ -878,6 +886,7 @@ void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase 
     }
     const loia::usize count = chain.size();
     const loia::usize old_size = items_.size();
+    if (owner_) owner_->record_measure_membership();
     items_.resize(old_size + count);
     ticks_.resize(old_size + count);
     for (loia::usize i = old_size; i > idx; --i) {
@@ -907,6 +916,7 @@ void MeasureBaseList::remove(MeasureBase *m) {
     clear_measure_layout_copies(m);
     const loia::usize idx = m->list_index_;
     m->list_index_ = MeasureBase::invalid_list_index;
+    if (owner_) owner_->record_measure_membership();
     items_.erase(items_.begin() + idx);
     ticks_.erase(ticks_.begin() + idx);
     reindex_from(idx);
@@ -928,6 +938,7 @@ void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
         clear_measure_layout_copies(measure);
         measure->list_index_ = MeasureBase::invalid_list_index;
     }
+    if (owner_) owner_->record_measure_membership();
     items_.erase(items_.begin() + first_idx, items_.begin() + last_idx + 1);
     ticks_.erase(ticks_.begin() + first_idx, ticks_.begin() + last_idx + 1);
     reindex_from(first_idx);

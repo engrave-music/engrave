@@ -85,7 +85,51 @@ inline constexpr loia::u32 timeline = signatures | stretch | numbering | ticks |
 inline constexpr loia::u32 all = rhythm | anchors | note_derivation | timeline | midi | layout | topology;
 } // namespace edit_effect
 
+namespace layout_effect {
+inline constexpr loia::u32 appearance = 1u << 0, content = 1u << 1, spacing = 1u << 2, structure = 1u << 3, timeline = 1u << 4,
+                           locks = 1u << 5, mmrest = 1u << 6, sharing = 1u << 7, style = 1u << 8, font = 1u << 9, unknown = 1u << 10;
+inline constexpr loia::u32 global = structure | timeline | locks | mmrest | sharing | style | font | unknown;
+} // namespace layout_effect
+
+struct LayoutVersions {
+    loia::u64 structure_version = 0;
+    loia::u64 timeline_version = 0;
+    loia::u64 lock_version = 0;
+    loia::u64 mmrest_version = 0;
+    inline bool operator==(const LayoutVersions &) const noexcept = default;
+};
+
+// Bounds are source measure intervals, captured while the old owner is
+// still available. Reparenting and replacement include both owners.
+struct LayoutImpact {
+    loia::u32 effects = 0;
+    Fraction start{-1, 1};
+    Fraction end{-1, 1};
+    staff_idx_t first_staff = engrave::base::nidx;
+    staff_idx_t last_staff = engrave::base::nidx;
+
+    inline void include(Fraction from, Fraction to, staff_idx_t staff = engrave::base::nidx) noexcept {
+        if (from < Fraction(0, 1) || to < from) {
+            effects |= layout_effect::unknown;
+            return;
+        }
+        if (start < Fraction(0, 1) || from < start) start = from;
+        if (end < to) end = to;
+        if (staff == engrave::base::nidx) return;
+        if (first_staff == engrave::base::nidx || staff < first_staff) first_staff = staff;
+        if (last_staff == engrave::base::nidx || staff > last_staff) last_staff = staff;
+    }
+
+    inline void merge(const LayoutImpact &other) noexcept {
+        effects |= other.effects;
+        include(other.start, other.end, other.first_staff);
+        if (other.last_staff != other.first_staff) include(other.start, other.end, other.last_staff);
+    }
+};
+
 struct EditImpact {
+    loia::HashMap<DomId, LayoutImpact> layouts;
+    AutomationImpact automation;
     EditScope scope = EditScope::PitchOnly;
     loia::u32 effects = 0;
     loia::HashSet<RhythmRowId, RhythmRowHash> rows;
@@ -116,6 +160,9 @@ inline constexpr NormalizeDeps signatures = 1u << 3;   // time and key signature
 inline constexpr NormalizeDeps fret_boxes = 1u << 4;   // harmonies, fret diagrams, frames
 inline constexpr NormalizeDeps midi_mapping = 1u << 5; // parts, staves, instruments, channels
 inline constexpr NormalizeDeps general = 1u << 6;      // whole-score request or unclassified mutation
+inline constexpr NormalizeDeps local = 1u << 7;        // derived note data in dirty measures
+inline constexpr NormalizeDeps linked = 1u << 8;       // derived identities in a linked score
+inline constexpr NormalizeDeps all = timeline | repeats | anchors | signatures | fret_boxes | midi_mapping | general | local | linked;
 } // namespace normalize_dep
 
 // What the next normalization of one score must repair. Value-owned and
@@ -184,13 +231,7 @@ struct NormalizeTracking {
     // Test-only reference mode: every invalidation dirties every source score
     // and every dirty score is normalized in full.
     bool force_full = false;
-    // Open while a batch operation of a kind whose mutations are classified
-    // per object runs. Layout requests inside it are checked against the
-    // spans its mutations recorded.
-    bool classified_edit = false;
     loia::u32 running_depth = 0;
-    loia::Vec<Fraction> layout_ticks;
-    loia::Vec<NormalizeSpan> edit_spans;
     NormalizeStats stats;
 };
 
@@ -204,14 +245,9 @@ struct NormalizeOptions {
 
 // Whole-score invalidation: load, restore, set_layout_all and direct setters.
 void invalidate_normalization(Score &score, NormalizeDeps reason = normalize_dep::general);
-// A layout request at a source tick. Outside a classified edit it dirties
-// every source score in full; inside one it is checked when the edit closes.
-void invalidate_normalization_at(MasterScore &master, const Fraction &tick);
-// Called for every source mutation of an active mutation session.
+// Direct setters outside a mutation session have no write record.
+void invalidate_normalization_at(MasterScore &master, const EngravingItem *item = nullptr);
 void record_normalize_change(EngravingObject &object, bool adding = false);
-// Brackets one batch operation whose mutations are classified per object.
-void begin_classified_edit(MasterScore &master);
-void end_classified_edit(MasterScore &master);
 // Pure derived-state recomputation (timeline, anchor ticks, measure numbers,
 // cross-measure values, accidentals, tab fretting, non-destructive repeat list,
 // MIDI mapping). Never destroys or rewrites authored lyrics/melismas mid-batch.
@@ -738,6 +774,10 @@ public:
     inline LinkGroupPool *link_pool() const noexcept { return link_pool_; }
 
     NormalizeState normalize_state;
+    LayoutVersions layout_versions;
+    loia::u64 measure_membership_version = 0;
+    void record_layout_effect(loia::u32 effects);
+    void record_measure_membership();
     // Installed on the master by Document; excerpts resolve through their master.
     loia::Optional<loia::Box<LayoutBoundaries>> layout_boundaries;
     void invalidate_layout(const Fraction &start, const Fraction &end);
@@ -765,12 +805,14 @@ public:
 
     inline void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) {
         meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(t);
+        notify_meta_tags_changed();
     }
 
     inline loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags_arc() const noexcept { return meta_tags_; }
 
     inline void restore_meta_tags_arc(loia::Arc<loia::BTreeMap<loia::String, loia::String>> arc) noexcept { meta_tags_ = loia::move(arc); }
 
+    void notify_meta_tags_changed();
     loia::String meta_tag(const loia::String &tag) const;
     void set_meta_tag(const loia::String &tag, const loia::String &val);
 

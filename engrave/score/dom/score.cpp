@@ -871,7 +871,21 @@ loia::String Score::meta_tag(const loia::String &s) const {
     return engrave::base::value(*master_score_->meta_tags_, s);
 }
 
-void Score::set_meta_tag(const loia::String &tag, const loia::String &val) { meta_tags().insert_or_assign(tag, val); }
+void Score::notify_meta_tags_changed() {
+    record_layout_effect(layout_effect::unknown);
+    if (is_master() && master_score_ && Score::is_alive(master_score_)) {
+        for (Excerpt *excerpt : master_score_->excerpts()) {
+            if (auto *ex_score = excerpt ? excerpt->excerpt_score() : nullptr) {
+                ex_score->record_layout_effect(layout_effect::unknown);
+            }
+        }
+    }
+}
+
+void Score::set_meta_tag(const loia::String &tag, const loia::String &val) {
+    meta_tags().insert_or_assign(tag, val);
+    notify_meta_tags_changed();
+}
 
 void Score::cmd_remove_part(Part *part) {
     if (!part) {
@@ -2472,7 +2486,51 @@ void Score::connect_ties(bool silent) {
 
 bool Score::auto_layout_enabled() const { return is_open(); }
 
-//    do a complete (re-) layout
+void AutomationImpact::record(ElementType type, Pid property) {
+    switch (property) {
+        case Pid::TIMESIG_ACTUAL:
+        case Pid::REPEAT_START:
+        case Pid::REPEAT_END:
+        case Pid::REPEAT_JUMP:
+        case Pid::REPEAT_COUNT: dynamics = tempo = true; break;
+        case Pid::VOICE_ASSIGNMENT: dynamics = all_staves = true; break;
+        default: break;
+    }
+    switch (type) {
+        case ElementType::DYNAMIC:
+        case ElementType::HAIRPIN:
+        case ElementType::HAIRPIN_SEGMENT:
+        case ElementType::MEASURE_REPEAT: dynamics = true; break;
+        case ElementType::BREATH:
+        case ElementType::LAYOUT_BREAK:
+        case ElementType::FERMATA:
+        case ElementType::GRADUAL_TEMPO_CHANGE:
+        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
+        case ElementType::TEMPO_TEXT: tempo = true; break;
+        case ElementType::VOLTA:
+        case ElementType::VOLTA_SEGMENT:
+        case ElementType::MARKER:
+        case ElementType::JUMP: dynamics = tempo = true; break;
+        default: break;
+    }
+}
+
+void Score::record_layout_effect(loia::u32 effects) {
+    if (effects & layout_effect::structure) ++layout_versions.structure_version;
+    if (effects & layout_effect::timeline) ++layout_versions.timeline_version;
+    if (effects & layout_effect::locks) ++layout_versions.lock_version;
+    if (effects & layout_effect::mmrest) ++layout_versions.mmrest_version;
+    auto *master = master_score();
+    if (!master || !Score::is_alive(master)) return;
+    if (auto *session = master->mutation_session(); session && session->is_active()) {
+        session->impact.layouts[dom_id()].effects |= effects;
+    }
+}
+
+void Score::record_measure_membership() {
+    ++measure_membership_version;
+    record_layout_effect(layout_effect::structure | layout_effect::mmrest);
+}
 
 void Score::invalidate_layout(const Fraction &start, const Fraction &end) {
     if (!layout_data_store_ || is_layout_locked()) return;

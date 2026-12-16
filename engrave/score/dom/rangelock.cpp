@@ -83,11 +83,16 @@ bool RangeLocks::Ordering::operator()(MeasureBaseId a_id, MeasureBaseId b_id) co
     return a->is_before(b);
 }
 
+void RangeLocks::clear() {
+    if (score_ && !range_locks_.empty()) score_->record_layout_effect(layout_effect::locks);
+    range_locks_.clear();
+}
+
 void RangeLocks::add(const RangeLock &lock) {
     if (lock.start_mb_id().is_null()) {
         return;
     }
-    range_locks_.emplace(lock.start_mb_id(), lock);
+    if (range_locks_.emplace(lock.start_mb_id(), lock).second && score_) score_->record_layout_effect(layout_effect::locks);
 
 #ifndef NDEBUG
     sanity_check();
@@ -98,7 +103,7 @@ void RangeLocks::remove(const RangeLock &lock) {
     if (lock.start_mb_id().is_null()) {
         return;
     }
-    range_locks_.erase(lock.start_mb_id());
+    if (range_locks_.erase(lock.start_mb_id()) && score_) score_->record_layout_effect(layout_effect::locks);
 
 #ifndef NDEBUG
     sanity_check();
@@ -107,7 +112,7 @@ void RangeLocks::remove(const RangeLock &lock) {
 
 void RangeLocks::remove_lock_starting_at(const MeasureBase *mb) {
     if (mb) {
-        range_locks_.erase(EngravingObject::dom_handle(mb));
+        if (range_locks_.erase(EngravingObject::dom_handle(mb)) && score_) score_->record_layout_effect(layout_effect::locks);
     }
 }
 

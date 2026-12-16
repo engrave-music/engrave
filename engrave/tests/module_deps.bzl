@@ -648,6 +648,7 @@ SRC_IMPORTS = {
         ],
         "layout_differential_test.cpp": [
             "engrave",
+            "engrave.api.internal",
             "engrave.fs",
             "engrave.score.dom",
             "engrave.score.types",

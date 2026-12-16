@@ -1240,7 +1240,10 @@ public:
 
     inline Fraction timesig() const { return timesig_; }
 
-    inline void set_timesig(const Fraction &f) { timesig_ = f; }
+    inline void set_timesig(const Fraction &f) {
+        if (!timesig_.identical(f)) record_timeline_write(*this);
+        timesig_ = f;
+    }
 
     Fraction stretched_len(const Staff *) const;
 

@@ -347,7 +347,7 @@ void EngravingObject::do_set_parent(EngravingObject *p) {
     attach_to_parent_list(p, /*allow_measure_tuplet=*/true);
 }
 
-void EngravingObject::do_set_score(Score *sc) {
+void EngravingObject::do_set_score(Score *sc, bool unpublished_clone) {
     if (score_ == sc) {
         return;
     }
@@ -359,7 +359,7 @@ void EngravingObject::do_set_score(Score *sc) {
     // Initial parent/score binding also runs in this base constructor, before
     // derived fields exist. Only a subsequent score change can transfer or recurse.
     const bool post_ctor_transfer = (score_ != nullptr);
-    if (post_ctor_transfer && is_engraving_item()) to_engraving_item(this)->transfer_layout_data(sc);
+    if (post_ctor_transfer && is_engraving_item() && !unpublished_clone) to_engraving_item(this)->transfer_layout_data(sc);
 
     if (score_ && Score::is_alive(score_)) {
         MasterScore *old_master = score_->master_score();
@@ -409,13 +409,15 @@ void EngravingObject::scan_elements(loia::FnRef<void(EngravingItem *)> func) { T
 
 void EngravingObject::set_score(Score *s) { TreeDispatch::set_score(*this, s); }
 
-void EngravingObject::set_score_impl(Score *s) {
+void EngravingObject::set_score_impl(Score *s) { rebind_score(s, false); }
+
+void EngravingObject::rebind_score(Score *s, bool unpublished_clone) {
     EngravingObject *p = parent();
     if (p && p->score() != s && (p->is_type(ElementType::DUMMY) || p->is_type(ElementType::SCORE))) {
         detach_from_parent_list();
         parent_ = {};
     }
-    do_set_score(s);
+    do_set_score(s, unpublished_clone);
 
     if (!p || p->score() == s) {
         return;

@@ -136,7 +136,7 @@ export extern "C++" {
 
     struct MutationSession {
         EditImpact impact;
-        void record_write(EngravingObject &object, Pid property = Pid::END);
+        void record_write(EngravingObject &object, Pid property = Pid::END, bool adding = false);
         void record_row(EngravingObject &object);
         loia::Vec<DroppedOverride> dropped_overrides;
         bool mutate_authored(Score &, const AuthoredTarget &, Pid, const PropertyValue &, PropertyFlags, bool reset);

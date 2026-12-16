@@ -47,9 +47,8 @@ struct EngineOptions {
     // calling run()), and a render with one active track never fans out its
     // synthesis.
     loia::i32 audio_threads = 0;
-    // Opt-in flag for conditional incremental do_layout_range() after allow-listed edits.
-    // Default OFF so full layout runs on every geometry pass unless explicitly enabled.
-    bool enable_incremental_layout = false;
+    // Use a guarded range pass for local edits. Disable to force whole layout.
+    bool enable_incremental_layout = true;
 };
 
 struct SoundFontInfo {

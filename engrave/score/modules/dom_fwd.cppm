@@ -238,6 +238,7 @@ struct KeySig;
 struct KeySigEvent;
 struct KeySym;
 struct LaissezVib;
+struct EditImpact;
 struct LayoutBoundaries;
 struct LayoutBreak;
 struct LetRing;

@@ -173,71 +173,6 @@ static real_t current_tempo_at(const AutomationCurve &tempo_curve, utick_t tick)
     return it != tempo_curve.cend() ? it->second.value.out_value : ::engrave::score::default_normalized_tempo;
 }
 
-struct ChangeRelevance {
-    bool dynamics = false;
-    bool tempo = false;
-};
-
-static ChangeRelevance classify_changes(const ScoreChanges &changes) {
-    ChangeRelevance result;
-
-    // Changing the actual measure length moves every following playback marking.
-    if (engrave::base::contains(changes.changed_property_id_set, Pid::TIMESIG_ACTUAL)) {
-        return {true, true};
-    }
-
-    for (const ElementType type : changes.changed_types) {
-        switch (type) {
-            case ElementType::DYNAMIC:
-            case ElementType::HAIRPIN:
-            case ElementType::HAIRPIN_SEGMENT:
-            case ElementType::MEASURE_REPEAT: result.dynamics = true; break;
-            case ElementType::BREATH:
-            case ElementType::LAYOUT_BREAK:
-            case ElementType::FERMATA:
-            case ElementType::GRADUAL_TEMPO_CHANGE:
-            case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
-            case ElementType::TEMPO_TEXT: result.tempo = true; break;
-            case ElementType::VOLTA:
-            case ElementType::VOLTA_SEGMENT:
-            case ElementType::MARKER:
-            case ElementType::JUMP: return {true, true};
-            default: break;
-        }
-
-        if (result.dynamics && result.tempo) {
-            break;
-        }
-    }
-
-    // VoiceAssignment change shifts which staves a dynamic/hairpin covers,
-    // so the old points on staves outside the new assignment must also be cleared
-    result.dynamics |= engrave::base::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
-
-    static constexpr Pid repeat_property_vals[] = {
-        Pid::REPEAT_START,
-        Pid::REPEAT_END,
-        Pid::REPEAT_JUMP,
-        Pid::REPEAT_COUNT,
-    };
-    static const loia::HashSet<Pid> repeat_properties = loia::HashSet<Pid>::from_span(repeat_property_vals);
-
-    bool repeat_property_changed = false;
-    for (const Pid pid : repeat_properties) {
-        if (engrave::base::contains(changes.changed_property_id_set, pid)) {
-            repeat_property_changed = true;
-            break;
-        }
-    }
-
-    if (repeat_property_changed) {
-        result.dynamics = true;
-        result.tempo = true;
-    }
-
-    return result;
-}
-
 const TempoTimeline &ScoreAutomationController::tempo_timeline(bool expand_repeats) const {
     if (tempo_timeline_override_) {
         return *tempo_timeline_override_;
@@ -339,7 +274,7 @@ void ScoreAutomationController::update(const ScoreChanges &changes) {
         return;
     }
 
-    const ChangeRelevance relevance = classify_changes(changes);
+    const auto &relevance = changes.automation;
     if (!relevance.dynamics && !relevance.tempo) {
         return;
     }
@@ -355,8 +290,7 @@ void ScoreAutomationController::update(const ScoreChanges &changes) {
 
         // VoiceAssignment change shifts which staves a dynamic/hairpin covers,
         // so the old points on staves outside the new assignment must also be cleared
-        const bool voice_assignment_changed = engrave::base::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
-        if (!voice_assignment_changed) {
+        if (!relevance.all_staves) {
             request.staff_idx_from = changes.staff_idx_from;
             request.staff_idx_to = changes.staff_idx_to;
         }

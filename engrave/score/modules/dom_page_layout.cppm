@@ -1170,14 +1170,14 @@ struct RangeLocks {
         bool operator()(MeasureBaseId a, MeasureBaseId b) const noexcept;
     };
 
-    inline explicit RangeLocks(const Score *score = nullptr) noexcept : range_locks_(Ordering{score}) {}
+    inline explicit RangeLocks(Score *score = nullptr) noexcept : score_(score), range_locks_(Ordering{score}) {}
 
     void add(const RangeLock &lock);
     void remove(const RangeLock &lock);
 
     void remove_lock_starting_at(const MeasureBase *mb);
 
-    inline void clear() { range_locks_.clear(); }
+    void clear();
 
     const RangeLock *lock_starting_at(const MeasureBase *mb) const;
     const RangeLock *lock_containing(const MeasureBase *mb) const;
@@ -1194,6 +1194,7 @@ private:
     void dump() const;
 #endif
 
+    Score *score_;
     loia::BTreeMap<MeasureBaseId, RangeLock, Ordering> range_locks_;
 };
 } // namespace engrave::score

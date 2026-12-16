@@ -319,6 +319,17 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
     track_idx_t strack = element->track();
 
     ElementType et = element->type();
+    const auto clone_into = [&](Score *destination) {
+        auto *copy = element->linked_clone();
+        // This identity has never been published to any chord or system.
+        // Rebinding an ordinary new line must not sweep the source score's
+        // borrowers. Trills have a separate score setter for their ornament.
+        if (copy->is_spanner() && !copy->is_trill() && !copy->has_layout_data())
+            copy->rebind_score(destination, true);
+        else
+            copy->set_score(destination);
+        return copy;
+    };
 
     //
     // some elements are replicated for all parts regardless of
@@ -369,8 +380,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
                 original_added = true;
             } else {
                 // add linked clones to the other staves
-                ne = element->linked_clone();
-                ne->set_score(score);
+                ne = clone_into(score);
             }
 
             if (is_system_line) {
@@ -601,8 +611,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
                     default: break;
                 }
             }
-            ne = element->linked_clone();
-            ne->set_score(score);
+            ne = clone_into(score);
             ne->set_track(linked_track);
 
             if (ne->is_fret_diagram()) {

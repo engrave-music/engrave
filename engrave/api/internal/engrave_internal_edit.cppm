@@ -147,8 +147,6 @@ Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const
 struct BatchGuard;
 struct Step;
 
-bool can_defer_note_entry(const engrave::score::MasterScore &master, const Batch &batch);
-
 // Source selectors are shared by property reads, lock previews and edits.
 struct TargetContext {
     inline explicit TargetContext(const engrave::score::MasterScore &master) : source_(master) {}
@@ -186,8 +184,14 @@ private:
 
 protected:
     friend struct BatchGuard;
+
     // Lazily extend each score prefix through the largest requested ordinal.
-    loia::HashMap<const engrave::score::Score *, loia::Vec<engrave::score::Measure *>> measures_;
+    struct MeasureCache {
+        loia::u64 version = 0;
+        loia::Vec<engrave::score::Measure *> prefix;
+    };
+
+    loia::HashMap<engrave::score::DomId, MeasureCache> measures_;
     loia::Optional<ScoreSel> scope_;
     engrave::score::Score *scoped_score_ = nullptr;
     loia::usize op_ = 0;
@@ -277,7 +281,7 @@ struct EditContext : TargetContext {
     // checked when the batch commits.
     void repitched(engrave::score::EngravingObject &note);
     // Explicit semantic dependency barrier. Invalidates cached targets.
-    void prepare_semantics();
+    void prepare_semantics(engrave::score::NormalizeDeps reads);
 
     // Sub-operations of the running operation, scoped to one score. An OpRef inside
     // them counts from the first sub-operation, and what they create is reported, in
@@ -360,16 +364,15 @@ Result<Step> prepare_clef(EditContext &context, Target target, loia::String clef
 // A slur, a glissando or a segment line from start to end; with to_bar_end the end names a measure.
 Result<Step> prepare_spanner(EditContext &context, loia::StrView type, Target start, Target end, const Props &props, bool to_bar_end);
 
-struct OperationPolicy {
-    bool classified = false;
-    bool source_only = false;
-    bool changes_measures = false;
+struct OperationReads {
+    engrave::score::NormalizeDeps semantics = engrave::score::normalize_dep::all;
+    bool geometry = false;
 };
 
 struct EditContext::Nested {
     ScoreSel score;
     loia::Vec<Step> steps;
-    loia::Vec<OperationPolicy> policies;
+    loia::Vec<OperationReads> reads;
 };
 
 bool can_use_edit_journal(engrave::score::MasterScore &master, const Batch &batch);
@@ -391,11 +394,7 @@ private:
 
     Document &document_;
     EditContext context_;
-    loia::Vec<OperationPolicy> policies_;
-    // Per operation: whether the operation is an explicit geometry op (may run layout).
-    loia::Vec<bool> geometry_op_;
-    bool incremental_allowlisted_ = false;
-    bool defer_note_entry_ = false;
+    loia::Vec<OperationReads> reads_;
 };
 
 } // namespace engrave::api
