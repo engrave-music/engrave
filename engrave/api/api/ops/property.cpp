@@ -115,6 +115,56 @@ Result<ResolvedAuthored> resolve_authored_target(const MasterScore &master, cons
     return invalid(loia::format("unknown authored target role '{}'", ref.role));
 }
 
+// A colour override has no value validation that depends on live state.
+// Resolve its handle only after the creating publication has enrolled it.
+Result<void> staged_colour(EditContext &ctx, const Target &target, const PropertyValue *value) {
+    const auto ref = loia::get<OpRef>(target.ref);
+    const auto type = ctx.journal()->created_types[ref.op];
+    using engrave::score::ElementType;
+    if (ref.op + 1 != ctx.op() || (type != ElementType::DYNAMIC && type != ElementType::HAIRPIN && type != ElementType::SLUR))
+        return ctx.require_checkpoint();
+    const auto mutation = engrave::score::element_property_mutation(type, Pid::COLOR);
+    if (!mutation || !engrave::score::is_settable(*mutation)) return ctx.require_checkpoint();
+    return ctx.publish([&target, value](EditContext &context) {
+        auto object = context.object(target);
+        if (!object) loia::panic("newly published element not live");
+        if (!value)
+            (*object)->reset_property_linked(Pid::COLOR);
+        else {
+            const auto flags = (*object)->property_flags(Pid::COLOR);
+            (*object)->change_property(Pid::COLOR, *value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        }
+    });
+}
+
+bool stable_property_target(const EngravingObject &owner) {
+    return owner.is_note() || owner.is_chord() || owner.is_rest() || owner.is_measure() || owner.is_spanner();
+}
+
+// Beam promotion, routed setters and decoration removal depend on live
+// ownership. Only stable child keys and per-staff measure slots can be staged.
+bool stable_override(const ResolvedAuthored &r, Pid pid, bool reset) {
+    if (!stable_property_target(*r.owner)) return false;
+    const bool common = pid == Pid::COLOR || pid == Pid::VISIBLE || pid == Pid::OFFSET || pid == Pid::Z || pid == Pid::AUTOPLACE;
+    if (const auto *child = loia::get_if<ChildOverride>(&r.target)) {
+        const auto &owner = *engrave::score::to_engraving_item(r.owner);
+        const auto role = child->key.role;
+        if (role != AuthoredChildRole::STEM && role != AuthoredChildRole::HOOK && role != AuthoredChildRole::DOT &&
+            role != AuthoredChildRole::SPANNER_SEGMENT)
+            return false;
+        if (owner.is_layout_owned() || !engrave::score::valid_child_key(owner, child->key)) return false;
+        return common || (role == AuthoredChildRole::STEM && pid == Pid::USER_LEN) ||
+               (role == AuthoredChildRole::SPANNER_SEGMENT && pid == Pid::SLUR_UOFF4 && owner.is_slur());
+    }
+    if (const auto *label = loia::get_if<MeasureDecoration>(&r.target)) {
+        if (!r.owner->is_measure() || label->staff >= engrave::score::to_measure(r.owner)->mstaves().size()) return false;
+        const bool spacer = label->slot == MeasureDecorationSlot::SpacerUp || label->slot == MeasureDecorationSlot::SpacerDown;
+        if (spacer ? pid != Pid::SPACE : !common) return false;
+        return !reset || engrave::score::get_authored(*r.score, r.target, pid).has_value();
+    }
+    return false;
+}
+
 // The element of a step, provided its type lets an edit set (or reset) the property.
 Result<EngravingObject *> settable_object(EditContext &context, const Target &target, Pid pid, bool allow_encoded = false) {
     auto object = context.object(target);
@@ -189,6 +239,12 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
             const auto resolved = resolve_authored_target(ctx.master(), ref);
             if (!resolved) return loia::Unexpected(resolved.error());
             if (auto allowed = ctx.check_scope(*resolved->owner); !allowed) return loia::Unexpected(allowed.error());
+            if (ctx.journal()) {
+                if (!stable_override(*resolved, pid, false)) return ctx.require_checkpoint();
+                return ctx.publish([r = *resolved, pid, value](EditContext &) {
+                    if (!engrave::score::set_authored(*r.score, r.target, pid, value)) loia::panic("validated authored override rejected");
+                });
+            }
             if (!engrave::score::set_authored(*resolved->score, resolved->target, pid, value)) {
                 return invalid(loia::format("authored target '{}' does not accept property '{}'", ref.role, name_of(pid)));
             }
@@ -204,9 +260,19 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
     auto value = property_value(*pid, op.value);
     if (!value) return loia::Unexpected(value.error());
     return [target = *target, pid = *pid, value = *value](EditContext &context) -> Result<void> {
+        if (context.journal() && pid == Pid::COLOR) {
+            if (const auto *made = loia::get_if<OpRef>(&target.ref); made && !made->item) return staged_colour(context, target, &value);
+        }
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
         if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
+        if (context.journal()) {
+            if (!stable_property_target(**object)) return context.require_checkpoint();
+            return context.publish([item = *object, pid, value](EditContext &) {
+                const auto flags = item->property_flags(pid);
+                item->change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+            });
+        }
         if (pid == Pid::BARLINE_TYPE && (*object)->is_bar_line()) {
             auto *bl = engrave::score::to_bar_line(*object);
             if (bl->segment() && bl->segment()->segment_type() != engrave::score::SegmentType::BAR_LINE) {
@@ -247,6 +313,12 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
             const auto resolved = resolve_authored_target(ctx.master(), ref);
             if (!resolved) return loia::Unexpected(resolved.error());
             if (auto allowed = ctx.check_scope(*resolved->owner); !allowed) return loia::Unexpected(allowed.error());
+            if (ctx.journal()) {
+                if (!stable_override(*resolved, pid, true)) return ctx.require_checkpoint();
+                return ctx.publish([r = *resolved, pid](EditContext &) {
+                    if (!engrave::score::reset_authored(*r.score, r.target, pid)) loia::panic("validated authored override rejected");
+                });
+            }
             if (!engrave::score::reset_authored(*resolved->score, resolved->target, pid)) {
                 return invalid(loia::format("authored target '{}' does not accept property '{}'", ref.role, name_of(pid)));
             }
@@ -260,10 +332,13 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
         if (!object) return loia::Unexpected(object.error());
     }
     return [target = *target, pid = *pid](EditContext &context) -> Result<void> {
+        if (context.journal() && pid == Pid::COLOR) {
+            if (const auto *made = loia::get_if<OpRef>(&target.ref); made && !made->item) return staged_colour(context, target, nullptr);
+        }
         const auto object = settable_object(context, target, pid, true);
         if (!object) return loia::Unexpected(object.error());
-        (*object)->reset_property_linked(pid);
-        return {};
+        if (context.journal() && !stable_property_target(**object)) return context.require_checkpoint();
+        return context.publish([item = *object, pid](EditContext &) { item->reset_property_linked(pid); });
     };
 }
 
@@ -280,8 +355,12 @@ Result<Step> prepare(EditContext &context, const SetStyle &op) {
     return [selection = *selection, sid, value = *value](EditContext &context) -> Result<void> {
         auto score = context.score(selection);
         if (!score) return loia::Unexpected(score.error());
-        (*score)->change_style_val(sid, value);
-        return {};
+        using engrave::score::Sid;
+        if (context.journal() &&
+            (sid == Sid::CREATE_MULTI_MEASURE_RESTS || sid == Sid::SPATIUM || sid == Sid::CONCERT_PITCH ||
+             sid == Sid::CROSS_MEASURE_VALUES || sid == Sid::ENABLE_STAVE_SHARING || engrave::score::style_value_refreshes_chords(sid)))
+            return context.require_checkpoint();
+        return context.publish([owner = *score, sid, value](EditContext &) { owner->change_style_val(sid, value); });
     };
 }
 

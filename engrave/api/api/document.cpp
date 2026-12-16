@@ -222,10 +222,11 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
                 return loia::Unexpected(
                     Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
             saved_revision = st.revision;
+            if (auto result = guard.try_journal(batch, *steps)) return loia::move(*result);
             checkpoint.emplace(engrave::score::ScoreCheckpoint::capture(master));
             defer_cleanup.emplace(master.mutation_session());
         }
-        return guard.execute(loia::move(*steps), options.mode);
+        return guard.execute(steps->as_span(), options.mode);
     };
     if (options.mode == EditMode::Prefix) return attempt();
 

@@ -10,6 +10,12 @@ import engrave.score.dom;
 namespace engrave::score {
 
 engrave::Result<Lyrics *> EditLyrics::insert(ChordRest &cr, const LyricSpec &spec) {
+    auto verse = select_verse(cr, spec);
+    if (!verse) return loia::Unexpected(loia::move(verse.error()));
+    return insert_at(cr, spec, *verse);
+}
+
+engrave::Result<int> EditLyrics::select_verse(ChordRest &cr, const LyricSpec &spec) {
     if (spec.xml_text.empty()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "a lyric needs text"});
     if (spec.verse && (*spec.verse < 0 || *spec.verse >= max_verses))
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "lyric verse must be in 1..64 (0..63 internally)"});
@@ -34,6 +40,10 @@ engrave::Result<Lyrics *> EditLyrics::insert(ChordRest &cr, const LyricSpec &spe
     if (number == max_verses)
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::EDIT_REJECTED, "all 64 lyric verses are occupied"});
 
+    return number;
+}
+
+Lyrics *EditLyrics::insert_at(ChordRest &cr, const LyricSpec &spec, int number) {
     auto *lyric = Factory::create_lyrics(&cr);
     lyric->set_track(cr.track());
     lyric->set_property(Pid::VERSE, number);

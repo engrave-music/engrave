@@ -984,6 +984,128 @@ engrave::ElementId find_tiable_note_id(engrave::Document &doc) {
 
 } // namespace
 
+TEST("EditJournal/EveryPrefixMatchesCheckpointAcrossFourExcerpts") {
+    auto made = engrave::test::core_env().engine->create_document(
+        {.title = "Before", .parts = loia::Vec<loia::String>::of("violin", "violin", "viola", "violoncello"), .measures = 3});
+    REQUIRE(made, "{}", made.error().message.c_str());
+    auto &doc = **made;
+    auto &master = master_of(doc);
+    const engrave::RelativePosition start{{0}, 0, 0, {0, 1}};
+    const engrave::RelativePosition end{{0}, 0, 0, {1, 4}};
+    engrave::Batch setup;
+    loia::Vec<engrave::Ref> parts;
+    for (int i = 0; i < 4; ++i) {
+        auto position = start;
+        position.staff = i;
+        setup.ops.push_back(engrave::EnterNotes{position, {1, 4}, make_pitches(60)});
+        position.offset = {1, 4};
+        setup.ops.push_back(engrave::EnterNotes{position, {1, 4}, make_pitches(62)});
+        parts.push_back(engrave::PartIndex{i});
+    }
+    setup.ops.push_back(engrave::GenerateExcerpts{loia::move(parts)});
+    auto result = doc.edit(setup);
+    REQUIRE((result && !result->rejection));
+    REQUIRE(master.excerpts().size() == 4u);
+    engrave::Batch batch;
+    for (int i = 0; i < 4; ++i) {
+        auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(staff2track(i)));
+        REQUIRE(chord);
+        auto *note = chord->notes().front();
+        REQUIRE(note->has_links());
+        const auto id = engrave::from_engine(note->eid());
+        batch.ops.push_back(engrave::SetPitch{id, 61, 21});
+        batch.ops.push_back(engrave::SetPitch{id, 64, 18});
+    }
+    const auto note_id = engrave::harness::find_id(doc, "Note");
+    batch.ops.push_back(engrave::AddMark{.mark = {.body = engrave::DynamicMark{"mf"}}, .start = engrave::Ref{start}});
+    batch.ops.push_back(engrave::SetProperty{engrave::OpRef{batch.ops.size() - 1, 0}, "color", engrave::Color{32, 20, 55}});
+    batch.ops.push_back(engrave::AddSpanner{"Slur", start, end});
+    batch.ops.push_back(engrave::AddSpannerToBarEnd{"HairPin", start, {engrave::MeasureIndex{0}}});
+    batch.ops.push_back(engrave::SetStyle{loia::nullopt, "pageWidth", 9.5});
+    batch.ops.push_back(engrave::SetProperty{note_id, "color", engrave::Color{80, 0, 0}});
+    batch.ops.push_back(engrave::ResetProperty{note_id, "color"});
+    batch.ops.push_back(engrave::SetScoreInfo{.title = "After"});
+    const auto chord_id = engrave::harness::find_id(doc, "Chord");
+    batch.ops.push_back(engrave::SetProperty{engrave::AuthoredTargetRef{chord_id, "stem"}, "color", engrave::Color{20, 0, 20}});
+    batch.ops.push_back(engrave::AddMark{.mark = {.body = engrave::ArticulationMark{"staccato"}}, .start = engrave::Ref{start}});
+    batch.ops.push_back(engrave::AddMark{.mark = {.body = engrave::ArticulationMark{"mordent", true}}, .start = engrave::Ref{end}});
+    batch.ops.push_back(engrave::AddMark{.mark = {.body = engrave::LyricMark{.text = "ah"}}, .start = engrave::Ref{start}});
+    const auto warm = doc.edit(make_batch(engrave::SetPitch{note_id, 60, 14}));
+    REQUIRE((warm && !warm->rejection));
+    for (auto *score : master.score_list()) score->ensure_layout();
+    const auto before = capture_oracle(doc);
+    const auto dump = [&] { return engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1); };
+    const auto semantic = dump();
+    const auto render = doc.render({.format = engrave::RenderFormat::SVG});
+    REQUIRE(render);
+    const auto epoch = master.document_epoch;
+    const auto style_revision = master.style().revision();
+    const auto registry_revision = master.eid_register()->revision();
+    const auto rows = master.rhythm_baseline.nonempty.size();
+    REQUIRE(master.rhythm_baseline.document_epoch == epoch);
+    engrave::Batch prefix;
+    for (const auto &op : batch.ops) {
+        prefix.ops.push_back(op);
+        auto rejected = prefix;
+        rejected.ops.push_back(runtime_fail_op());
+        REQUIRE(engrave::api::can_use_edit_journal(master, rejected));
+        auto failed = doc.edit(rejected);
+        REQUIRE((failed && failed->rejection));
+        CHECK(failed->rejection->op_index == prefix.ops.size());
+        CHECK(failed->applied == 0u);
+        CHECK(master.document_epoch == epoch);
+        CHECK(master.rhythm_baseline.document_epoch == epoch);
+        CHECK(master.rhythm_baseline.nonempty.size() == rows);
+        CHECK(master.style().revision() == style_revision);
+        CHECK(master.eid_register()->revision() == registry_revision);
+        CHECK(!master.mutation_session()->detached().has_sources());
+        for (auto *score : master.score_list()) CHECK(score->spanner_map().find_overlapping(0, 1920).empty());
+        CHECK(dump() == semantic);
+        expect_oracle_equal(before, capture_oracle(doc), "journal");
+        auto again = doc.render({.format = engrave::RenderFormat::SVG});
+        REQUIRE(again);
+        CHECK(again->pages == render->pages);
+    }
+
+    // The same prefixes actually publish their writes on the checkpoint path.
+    master.normalize_tracking.force_full = true;
+    prefix.ops.clear();
+    for (const auto &op : batch.ops) {
+        prefix.ops.push_back(op);
+        auto rejected = prefix;
+        rejected.ops.push_back(runtime_fail_op());
+        REQUIRE(!engrave::api::can_use_edit_journal(master, rejected));
+        auto failed = doc.edit(rejected);
+        REQUIRE((failed && failed->rejection));
+        CHECK(failed->rejection->op_index == prefix.ops.size());
+        expect_oracle_equal(before, capture_oracle(doc), "checkpoint");
+        CHECK(dump() == semantic);
+    }
+    master.normalize_tracking.force_full = false;
+    const auto subsequent = doc.edit(make_batch(engrave::SetPitch{note_id, 61, 21}));
+    REQUIRE((subsequent && !subsequent->rejection));
+    CHECK(master.rhythm_baseline.document_epoch == master.document_epoch);
+    REQUIRE(doc.render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(master.sanity_check().has_value());
+    REQUIRE(engrave::api::can_use_edit_journal(master, batch));
+    const auto accepted = doc.edit(batch);
+    REQUIRE((accepted && !accepted->rejection));
+    CHECK(accepted->applied == batch.ops.size());
+    CHECK(master.rhythm_baseline.document_epoch == master.document_epoch);
+    for (auto *score : master.score_list()) {
+        auto *chord = to_chord(score->first_measure()->first(SegmentType::CHORD_REST)->element(0));
+        REQUIRE(chord);
+        CHECK(chord->notes().front()->pitch() == 64);
+        score->ensure_layout();
+    }
+    CHECK(master.spanner_map().find_overlapping(0, 1920).size() == 2u);
+    REQUIRE(doc.render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(master.sanity_check().has_value());
+    const auto mixed = make_batch(engrave::InsertMeasures{loia::nullopt, 1}, engrave::SetPitch{note_id, 63, 11});
+    CHECK(!engrave::api::can_use_edit_journal(master, mixed));
+    verify_atomic_rollback(doc, mixed, "structural fallback");
+}
+
 TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;

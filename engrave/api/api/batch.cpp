@@ -796,7 +796,7 @@ Result<EditResult> BatchGuard::run(loia::Vec<Step> steps) {
     incremental_allowlisted_ = false;
     context_.created_.clear();
     context_.created_.resize(steps.size());
-    return execute(loia::move(steps), EditMode::Prefix);
+    return execute(steps.as_span(), EditMode::Prefix);
 }
 
 // Mix steps only stage values in EditContext. Discarding the guard rolls back
@@ -828,7 +828,117 @@ Result<EditResult> BatchGuard::execute_mix(loia::Vec<Step> steps, EditMode mode)
     return result;
 }
 
-Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
+// The journal publishes only operations that preserve every input of
+// rhythmverify::emit_row. A pending derive/repair pass can invalidate that
+// argument or change target resolution before the first operation.
+bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
+    auto *session = master.mutation_session();
+    if (master.normalize_tracking.force_full || session->is_cleanup_deferred() || session->detached().has_sources() ||
+        session->detached().has_layout() || !session->detached().mstaves().empty())
+        return false;
+    for (const auto *score : master.score_list_view()) {
+        const auto &state = score->normalize_state;
+        if (state.running || state.dirty() || state.repair_dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves ||
+            score->need_update_ticks_and_time_sig_map())
+            return false;
+    }
+
+    // A staged mark publishes one item. An out-of-range reference can be
+    // rejected during admission. Only staged_colour supports a live OpRef.
+    const auto independent = [](const Ref &ref) {
+        const auto *made = loia::get_if<OpRef>(&ref);
+        return !made || made->item > 0;
+    };
+    bool pitches_only = true;
+    bool lyric_seen = false;
+    for (const auto &op : batch.ops) {
+        if (const auto *pitch = loia::get_if<SetPitch>(&op)) {
+            // A previous ottava/style or a derived reordering of a chord can
+            // change pitch conversion and ordinal selection.
+            if (!pitches_only || !independent(pitch->note)) return false;
+            if (&op != &batch.ops.front()) {
+                const auto *id = loia::get_if<ElementId>(&pitch->note);
+                if (!id) return false;
+                const auto found = resolve(master, *id);
+                if (!found || !found->object || !found->object->is_note()) return false;
+            }
+            continue;
+        }
+        pitches_only = false;
+        if (const auto *mark = loia::get_if<AddMark>(&op)) {
+            if (!mark->props.empty()) return false;
+            if ((mark->start && !independent(*mark->start)) || (mark->end && !independent(*mark->end))) return false;
+            const auto &body = mark->mark.body;
+            if (loia::holds_alternative<LyricMark>(body)) {
+                if (lyric_seen) return false;
+                lyric_seen = true;
+            } else if (!loia::holds_alternative<DynamicMark>(body) && !loia::holds_alternative<ArticulationMark>(body) &&
+                       !loia::holds_alternative<FermataMark>(body) && !loia::holds_alternative<TextMark>(body) &&
+                       !loia::holds_alternative<SlurMark>(body) && !loia::holds_alternative<HairpinMark>(body) &&
+                       !loia::holds_alternative<OttavaMark>(body) && !loia::holds_alternative<PedalMark>(body) &&
+                       !loia::holds_alternative<TextLineMark>(body))
+                return false;
+            continue;
+        }
+        if (const auto *line = loia::get_if<AddSpanner>(&op)) {
+            if (!line->props.empty() || !independent(line->start) || !independent(line->end)) return false;
+            continue;
+        }
+        if (const auto *line = loia::get_if<AddSpannerToBarEnd>(&op)) {
+            if (!line->props.empty() || !independent(line->start) || !independent(line->end.measure)) return false;
+            continue;
+        }
+        if (loia::holds_alternative<SetStyle>(op) || loia::holds_alternative<SetScoreInfo>(op)) continue;
+        const auto property = [&](const auto &change) {
+            using engrave::score::Pid;
+            if (!independent(change.target) && (batch.scope || pid_of(change.property) != Pid::COLOR)) return false;
+            if (const auto *at = loia::get_if<ElementAt>(&change.target); at && (&op != &batch.ops.front() || at->type)) return false;
+            const auto pid = pid_of(change.property);
+            return pid == Pid::COLOR || pid == Pid::VISIBLE || pid == Pid::Z || pid == Pid::OFFSET || pid == Pid::AUTOPLACE ||
+                   pid == Pid::MIN_DISTANCE || pid == Pid::PLACEMENT || pid == Pid::USER_LEN || pid == Pid::SPACE || pid == Pid::SLUR_UOFF4;
+        };
+        if (const auto *set = loia::get_if<SetProperty>(&op)) {
+            if (!property(*set)) return false;
+        } else if (const auto *reset = loia::get_if<ResetProperty>(&op)) {
+            if (!property(*reset)) return false;
+        } else
+            return false;
+    }
+    return true;
+}
+
+loia::Optional<Result<EditResult>> BatchGuard::try_journal(const Batch &batch, loia::Vec<Step> &steps) {
+    auto &master = context_.master();
+    if (!can_use_edit_journal(master, batch)) return loia::nullopt;
+    EditJournal journal(master);
+    journal.publications.reserve(steps.size());
+    journal.created_types.resize(steps.size(), engrave::score::ElementType::INVALID);
+    bool staged_mark = false;
+    {
+        engrave::score::LayoutReadBarrier barrier;
+        for (loia::usize i = 0; i < steps.size(); ++i) {
+            context_.op_ = i;
+            context_.journal_ = &journal;
+            auto staged = steps[i](context_);
+            context_.journal_ = nullptr;
+            if (journal.fallback) return loia::nullopt;
+            if (!staged) {
+                if (staged_mark && staged.error().reason == Reason::STALE_SEGMENT) return loia::nullopt;
+                auto error = loia::move(staged.error());
+                error.op_index = i;
+                return Result<EditResult>(EditResult{.rejection = BatchRejection{i, loia::move(error)}, .revision = document_.revision()});
+            }
+            if (journal.publications.size() != i + 1) loia::panic("missing edit publication");
+            if (loia::holds_alternative<AddMark>(batch.ops[i])) staged_mark = true;
+        }
+    }
+    // Replay resolved writes in order through the normal session. In particular,
+    // note_change must see the old pitch, even after repeated writes to a lane.
+    journal.notes.rollback();
+    return execute(steps.as_span(), EditMode::Atomic, &journal);
+}
+
+Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, EditJournal *validated) {
     auto &document = DocAccess::impl(document_);
     EditResult result{.revision = document.revision};
     if (steps.empty()) return result;
@@ -880,7 +990,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             defer_note_entry_ = false;
         }
         const auto marking = master.cmd_state().mutation_count;
-        if (context_.scope_) {
+        if (!validated && context_.scope_) {
             auto selected = in_field(context_.score(*context_.scope_), "scope");
             if (!selected)
                 failure = loia::move(selected.error());
@@ -890,7 +1000,10 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         if (!failure) {
             const bool classified = policy.classified;
             if (classified) engrave::score::begin_classified_edit(master);
-            if (auto applied = steps[i](context_); !applied) failure = loia::move(applied.error());
+            if (validated)
+                validated->publications[i](context_);
+            else if (auto applied = steps[i](context_); !applied)
+                failure = loia::move(applied.error());
             if (classified) engrave::score::end_classified_edit(master);
         }
         if (failure) {
@@ -907,7 +1020,12 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     }
     if (!failure) {
         context_.op_ = steps.size();
-        if (auto prepared = session->prepare_commit(); !prepared) {
+        loia::Expected<void, loia::String> prepared;
+        if (validated)
+            session->prepare_rhythm_neutral_commit();
+        else
+            prepared = session->prepare_commit();
+        if (!prepared) {
             failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", prepared.error())};
         } else {
             assign_missing_ids(master);
@@ -953,7 +1071,12 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                     }
                 }
             }
-            if (auto committed = session->commit_prepared(); !committed) {
+            loia::Expected<void, loia::String> committed;
+            if (validated)
+                session->publish_prepared();
+            else
+                committed = session->commit_prepared();
+            if (!committed) {
                 failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {
                 if (changed || context_.mixes_) ++document.revision;

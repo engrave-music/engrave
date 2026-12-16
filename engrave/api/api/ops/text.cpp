@@ -172,10 +172,12 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
         auto found = context.chord_rest_at(anchor);
         if (!found) return loia::Unexpected(found.error());
         engrave::score::LyricSpec spec{xml_text, verse, syllabic, melisma, score_props};
-        auto added = engrave::score::EditLyrics::insert(**found, spec);
-        if (!added) return loia::Unexpected(loia::move(added.error()));
-        context.created(*added);
-        return {};
+        if (auto *journal = context.journal()) journal->created_types[context.op()] = ElementType::LYRICS;
+        auto number = engrave::score::EditLyrics::select_verse(**found, spec);
+        if (!number) return loia::Unexpected(loia::move(number.error()));
+        return context.publish([cr = *found, spec = loia::move(spec), verse_number = *number](EditContext &ctx) {
+            ctx.created(engrave::score::EditLyrics::insert_at(*cr, spec, verse_number));
+        });
     };
 }
 
@@ -285,43 +287,60 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
         auto selected = context.score(selection);
         if (!selected) return loia::Unexpected(selected.error());
         auto &score = **selected;
-        auto *frame = score.first();
-        const auto set = [&](TextStyleType style, const char *tag, const loia::Optional<loia::String> &value) -> Result<void> {
-            if (!value) return {};
-            const auto before = score.master_score()->cmd_state().mutation_count;
-            auto *item = score.get_text(style);
-            if (value->empty()) {
-                if (item) score.remove_element_linked(item);
-            } else if (!item) {
-                if (!frame || !frame->is_v_box()) {
-                    auto made = score.insert_box(ElementType::VBOX, frame);
-                    if (!made) return loia::Unexpected(loia::move(made.error()));
-                    frame = *made;
-                    context.created(frame);
+        if (context.journal()) {
+            // Inserting a missing title frame changes measure ownership. Removing
+            // a text may retire linked roots. Both require a checkpoint.
+            const auto existing = [&](TextStyleType style, const auto &value) {
+                return !value || (!value->empty() && score.get_text(style));
+            };
+            if (!existing(TextStyleType::TITLE, op.title) || !existing(TextStyleType::SUBTITLE, op.subtitle) ||
+                !existing(TextStyleType::COMPOSER, op.composer) || !existing(TextStyleType::LYRICIST, op.lyricist) ||
+                !existing(TextStyleType::COPYRIGHT, op.copyright))
+                return context.require_checkpoint();
+        }
+        auto update = [&score, &op](EditContext &context) -> Result<void> {
+            auto *frame = score.first();
+            const auto set = [&](TextStyleType style, const char *tag, const loia::Optional<loia::String> &value) -> Result<void> {
+                if (!value) return {};
+                const auto before = score.master_score()->cmd_state().mutation_count;
+                auto *item = score.get_text(style);
+                if (value->empty()) {
+                    if (item) score.remove_element_linked(item);
+                } else if (!item) {
+                    if (!frame || !frame->is_v_box()) {
+                        auto made = score.insert_box(ElementType::VBOX, frame);
+                        if (!made) return loia::Unexpected(loia::move(made.error()));
+                        frame = *made;
+                        context.created(frame);
+                    }
+                    item = engrave::score::Factory::create_text(frame, style);
+                    item->set_plain_text(engrave::score::PlainText{value->view()});
+                    score.add_element_linked(item);
+                    context.created(item);
+                } else {
+                    item->change_property(Pid::TEXT, PropertyValue(TextBase::plain_to_xml_text(value->view())));
                 }
-                item = engrave::score::Factory::create_text(frame, style);
-                item->set_plain_text(engrave::score::PlainText{value->view()});
-                score.add_element_linked(item);
-                context.created(item);
-            } else {
-                item->change_property(Pid::TEXT, PropertyValue(TextBase::plain_to_xml_text(value->view())));
-            }
-            const loia::String key(tag);
-            const auto &tags = static_cast<const Score &>(score).meta_tags();
-            const auto existing = tags.find(key);
-            const bool meta_changed = existing == tags.end() || existing->second != *value;
-            if (meta_changed) {
-                score.set_meta_tag(key, *value);
-                if (score.master_score()->cmd_state().mutation_count == before) engrave::score::note_change(&score);
-            }
+                const loia::String key(tag);
+                const auto &tags = static_cast<const Score &>(score).meta_tags();
+                const auto existing = tags.find(key);
+                const bool meta_changed = existing == tags.end() || existing->second != *value;
+                if (meta_changed) {
+                    score.set_meta_tag(key, *value);
+                    if (score.master_score()->cmd_state().mutation_count == before) engrave::score::note_change(&score);
+                }
+                return {};
+            };
+            if (auto ok = set(TextStyleType::TITLE, "workTitle", op.title); !ok) return ok;
+            if (auto ok = set(TextStyleType::SUBTITLE, "subtitle", op.subtitle); !ok) return ok;
+            if (auto ok = set(TextStyleType::COMPOSER, "composer", op.composer); !ok) return ok;
+            if (auto ok = set(TextStyleType::LYRICIST, "lyricist", op.lyricist); !ok) return ok;
+            if (auto ok = set(TextStyleType::COPYRIGHT, "copyright", op.copyright); !ok) return ok;
             return {};
         };
-        if (auto ok = set(TextStyleType::TITLE, "workTitle", op.title); !ok) return ok;
-        if (auto ok = set(TextStyleType::SUBTITLE, "subtitle", op.subtitle); !ok) return ok;
-        if (auto ok = set(TextStyleType::COMPOSER, "composer", op.composer); !ok) return ok;
-        if (auto ok = set(TextStyleType::LYRICIST, "lyricist", op.lyricist); !ok) return ok;
-        if (auto ok = set(TextStyleType::COPYRIGHT, "copyright", op.copyright); !ok) return ok;
-        return {};
+        if (!context.journal()) return update(context);
+        return context.publish([update](EditContext &ctx) {
+            if (!update(ctx)) loia::panic("existing score header unexpectedly required a frame");
+        });
     };
 }
 
@@ -526,10 +545,38 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
         }
         using engrave::score::Factory;
         engrave::score::OwnedPtr<EngravingItem> created;
-        if (object->is_chord()) {
+        if (context.journal() && type != ElementType::DYNAMIC && type != ElementType::ARTICULATION && type != ElementType::ORNAMENT &&
+            type != ElementType::FERMATA && type != ElementType::EXPRESSION && type != ElementType::STAFF_TEXT &&
+            type != ElementType::SYSTEM_TEXT && type != ElementType::REHEARSAL_MARK)
+            return context.require_checkpoint();
+        auto finish = [track, type, text_type, &props](EditContext &ctx, engrave::score::OwnedPtr<EngravingItem> item) {
+            item->set_track(track);
+            if (text_type != engrave::score::ArticulationTextType::NO_TEXT)
+                engrave::score::to_articulation(item.get())->set_text_type(text_type);
+            for (const Setting &setting : props) set_setting(*item, setting);
+            if (type == ElementType::DYNAMIC) {
+                auto *dynamic = engrave::score::to_dynamic(item.get());
+                if (dynamic->xml_text().empty()) dynamic->set_xml_text(engrave::score::Dynamic::dynamic_text(dynamic->dynamic_type()));
+            }
+            Score *score = item->score();
+            EngravingItem *raw = item.release();
+            score->add_element_linked(raw);
+            ctx.created(raw);
+        };
+        auto make_item = [type, object]() -> EngravingItem * {
+            if (!object->is_chord()) return Factory::create_item(type, engrave::score::to_engraving_item(object));
             auto *chord = engrave::score::to_chord(object);
-            if ((type == ElementType::ARPEGGIO || type == ElementType::TREMOLO_SINGLECHORD) && chord->is_grace())
-                return rejected("arpeggios/tremolos must be anchored to a principal chord, not a grace chord");
+            if (type == ElementType::ORNAMENT) return Factory::create_ornament(chord);
+            return Factory::create_articulation(chord);
+        };
+        if (auto *journal = context.journal()) {
+            journal->created_types[context.op()] = type;
+            return context.publish(
+                [finish, make_item](EditContext &ctx) { finish(ctx, engrave::score::OwnedPtr<EngravingItem>(make_item())); });
+        }
+        if (object->is_chord() && (type == ElementType::ARPEGGIO || type == ElementType::TREMOLO_SINGLECHORD)) {
+            auto *chord = engrave::score::to_chord(object);
+            if (chord->is_grace()) return rejected("arpeggios/tremolos must be anchored to a principal chord, not a grace chord");
             if (type == ElementType::ARPEGGIO) {
                 for (const auto &setting : props) {
                     if (setting.pid != Pid::ARPEGGIO_SPAN) continue;
@@ -542,27 +589,11 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
                 auto *tremolo = Factory::create_tremolo_single_chord(chord);
                 tremolo->set_tremolo_type(engrave::score::TremoloType::R8);
                 created.reset(tremolo);
-            } else if (type == ElementType::ORNAMENT) {
-                created.reset(Factory::create_ornament(chord));
-            } else {
-                created.reset(Factory::create_articulation(chord));
             }
-        } else {
-            created.reset(Factory::create_item(type, engrave::score::to_engraving_item(object)));
         }
+        if (!created) created.reset(make_item());
         if (!created) return invalid(loia::format("the engine does not create a {}", name));
-        created->set_track(track);
-        if (text_type != engrave::score::ArticulationTextType::NO_TEXT)
-            engrave::score::to_articulation(created.get())->set_text_type(text_type);
-        for (const Setting &setting : props) set_setting(*created, setting);
-        if (type == ElementType::DYNAMIC) {
-            auto *dynamic = engrave::score::to_dynamic(created.get());
-            if (dynamic->xml_text().empty()) dynamic->set_xml_text(engrave::score::Dynamic::dynamic_text(dynamic->dynamic_type()));
-        }
-        Score *score = created->score();
-        EngravingItem *raw = created.release();
-        score->add_element_linked(raw);
-        context.created(raw);
+        finish(context, loia::move(created));
         return {};
     };
 }

@@ -605,15 +605,71 @@ void MutationSession::begin() {
 
 loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     if (!active_) return loia::Unexpected(loia::String("no active mutation batch"));
-    auto &state = master_score_->cmd_state();
     if (master_score_->read_only()) return loia::Unexpected(loia::String("the engine rejected the mutation batch"));
     if (master_score_->source_revision() == loia::max_value<loia::u64>())
         return loia::Unexpected(loia::String("source revision exhausted"));
+    normalize_commit();
+    if (auto verified = stage_rhythm(); !verified) return verified;
+    prepare_changes();
+    return {};
+}
+
+void MutationSession::prepare_rhythm_neutral_commit() {
+    LOIA_DEBUG_ASSERT(active_ && !master_score_->read_only() && !prepared_epoch_);
+    normalize_commit();
+    // No chord/rest onset, duration, tuplet, time stretch, measure or score
+    // membership can change in this write set. begin() certified the input.
+    // The generic impact classifier also treats appearance on a measure and
+    // style notifications as potential rhythm edits. Check that conservative
+    // classification against the regular verifier in debug builds without
+    // mutating stats or applying debug-only baseline patches.
+#ifndef NDEBUG
+    {
+        const auto same_defects = [](const loia::Vec<RhythmDefect> &a, const loia::Vec<RhythmDefect> &b) noexcept {
+            if (a.size() != b.size()) return false;
+            for (loia::usize i = 0; i < a.size(); ++i) {
+                if (a[i].key != b[i].key || a[i].count != b[i].count) return false;
+            }
+            return true;
+        };
+        const auto saved_stats = master_score_->normalize_tracking.stats;
+        const auto verified = stage_rhythm();
+        LOIA_DEBUG_ASSERT(verified.has_value());
+        const auto &baseline = master_score_->rhythm_baseline;
+        if (replacement_) {
+            LOIA_DEBUG_ASSERT(replacement_->multiplicity == baseline.multiplicity);
+            LOIA_DEBUG_ASSERT(replacement_->nonempty.size() == baseline.nonempty.size());
+            for (const auto &[row, defs] : replacement_->nonempty) {
+                const auto it = baseline.nonempty.find(row);
+                LOIA_DEBUG_ASSERT(it != baseline.nonempty.end() && same_defects(it->second, defs));
+            }
+        } else {
+            for (const auto &patch : patches_) {
+                const auto it = baseline.nonempty.find(patch.row);
+                if (patch.defects.empty()) {
+                    LOIA_DEBUG_ASSERT(it == baseline.nonempty.end());
+                } else {
+                    LOIA_DEBUG_ASSERT(it != baseline.nonempty.end() && same_defects(it->second, patch.defects));
+                }
+            }
+        }
+        discard_rhythm();
+        master_score_->normalize_tracking.stats = saved_stats;
+    }
+#endif
+    prepared_epoch_ = master_score_->document_epoch;
+    prepare_changes();
+}
+
+void MutationSession::normalize_commit() {
     master_score_->update(false, NormalizeMode::TRANSACTION);
     if (master_score_->normalize_tracking.force_full || (impact.effects & edit_effect::repeats)) master_score_->invalidate_repeat_list();
     // Both lists cheaply check their stale bit. Pending tie cleanup is independent.
     master_score_->update_repeat_list(true);
-    if (auto verified = stage_rhythm(); !verified) return verified;
+}
+
+void MutationSession::prepare_changes() {
+    auto &state = master_score_->cmd_state();
     auto &changes = state.changes;
     changes.tick_from = state.start_tick().ticks();
     changes.tick_to = state.end_tick().ticks();
@@ -626,7 +682,6 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
         if (changes.tick_to == -1 || changes.tick_to < tick) changes.tick_to = tick;
     }
     master_score_->update_automation(changes);
-    return {};
 }
 
 loia::Expected<void, loia::String> MutationSession::commit_prepared() {
@@ -636,6 +691,12 @@ loia::Expected<void, loia::String> MutationSession::commit_prepared() {
         if (prepared_epoch_ != master_score_->document_epoch)
             return loia::Unexpected(loia::String("score changed during commit preparation"));
     }
+    publish_prepared();
+    return {};
+}
+
+void MutationSession::publish_prepared() {
+    LOIA_DEBUG_ASSERT(active_ && prepared_epoch_ == master_score_->document_epoch);
     const auto &state = master_score_->cmd_state();
     const bool changed = state.mutation_count != 0;
     if (changed) {
@@ -645,7 +706,6 @@ loia::Expected<void, loia::String> MutationSession::commit_prepared() {
     publish_rhythm();
     cleanup_detached();
     master_score_->cmd_state().reset();
-    return {};
 }
 
 void MutationSession::end(bool failed) {

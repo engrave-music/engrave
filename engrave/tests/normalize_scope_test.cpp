@@ -510,12 +510,19 @@ TEST("NormalizeScope/InvalidationBoundaries") {
     };
     CHECK(!master.normalize_state.dirty());
 
-    // A failed Atomic batch restores the source and marks every score in full.
+    // Admission abort restores the pitch fields without publishing any
+    // normalization debt. Structural rollback still rebuilds the entire score.
     auto atomic = make_batch(engrave::SetPitch{note_id(*doc, 2, 0, 1), 71, loia::nullopt});
     atomic.ops.push_back(failing_op());
     const auto failed = doc->edit(atomic, engrave::EditOptions{});
     REQUIRE(failed);
     REQUIRE(failed->rejection.has_value());
+    for (Score *score : master.score_list()) CHECK(!score->normalize_state.dirty());
+    auto structural = make_batch(engrave::InsertMeasures{loia::nullopt, 1});
+    structural.ops.push_back(failing_op());
+    const auto restored = doc->edit(structural, engrave::EditOptions{});
+    REQUIRE(restored);
+    REQUIRE(restored->rejection.has_value());
     CHECK(all_full());
     const auto before = master.normalize_tracking.stats;
     apply(*doc, make_batch(engrave::SetPitch{note_id(*doc, 2, 0, 1), 71, loia::nullopt}), "after rollback");

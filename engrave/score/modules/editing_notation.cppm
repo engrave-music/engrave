@@ -216,6 +216,8 @@ struct LyricSpec {
 
 struct EditLyrics {
     static constexpr int max_verses = 64;
+    static engrave::Result<int> select_verse(ChordRest &cr, const LyricSpec &spec);
+    static Lyrics *insert_at(ChordRest &cr, const LyricSpec &spec, int number);
     static engrave::Result<Lyrics *> insert(ChordRest &cr, const LyricSpec &spec);
 };
 

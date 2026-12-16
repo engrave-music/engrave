@@ -1049,6 +1049,11 @@ struct DomPoolStore::Pools : DomPoolSet<PooledDomTypes> {
     }
 };
 
+template <typename T>
+auto &DomPoolStore::journal_pool() noexcept {
+    return pools_->typed<T>();
+}
+
 template <typename T, typename ConstructFn>
 T *DomPoolStore::alloc_with(ConstructFn &&construct_fn) {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");

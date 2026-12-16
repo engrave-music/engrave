@@ -159,6 +159,10 @@ export extern "C++" {
         void end(bool failed = false);
         void end_for_rollback();
         loia::Expected<void, loia::String> prepare_commit();
+        // For admitted, rhythm-preserving publications only. No fallible work
+        // may remain once the first resolved operation is published.
+        void prepare_rhythm_neutral_commit();
+        void publish_prepared();
         loia::Expected<void, loia::String> commit_prepared();
         void retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object);
         void retire_layout(EngravingItem *item);
@@ -178,6 +182,8 @@ export extern "C++" {
 
         MasterScore *master_score_;
         DetachedStore detached_;
+        void normalize_commit();
+        void prepare_changes();
         void ensure_baseline();
         loia::Expected<void, loia::String> stage_rhythm();
         void publish_rhythm();

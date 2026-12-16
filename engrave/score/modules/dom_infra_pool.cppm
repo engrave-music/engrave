@@ -309,6 +309,9 @@ struct DomPoolStore {
     loia::u64 total_live() const noexcept;
     void release_all_empty_chunks() noexcept;
 
+    template <typename T>
+    auto &journal_pool() noexcept;
+
     DomPoolSnapshot capture_snapshot() const;
     void restore_snapshot(DomPoolSnapshot &&snap);
 
@@ -544,6 +547,7 @@ struct TypedDomPool {
 
     void destroy(T *ptr, loia::u32 slot_index) noexcept {
         LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
+        if (journal_) journal_->before(slot_index);
         auto &chunk = *chunks_[slot_index / ChunkSize];
         const loia::usize local = slot_index % ChunkSize;
         LOIA_DEBUG_ASSERT((chunk.live_mask & bit(local)) != 0);
@@ -619,7 +623,7 @@ struct TypedDomPool {
     }
 
     bool release_all_chunks() noexcept {
-        if (!empty() || in_flight_count_ != 0) return false;
+        if (journal_ || !empty() || in_flight_count_ != 0) return false;
         if (!chunks_.empty()) {
             for (Chunk *chunk : chunks_) {
                 free_chunk(chunk);
@@ -930,6 +934,7 @@ private:
         loia::u32 gen[ChunkSize];
         loia::u32 next_free[ChunkSize];
         SlotStorage storage[ChunkSize];
+        loia::u64 touched = 0;
     };
 
     static constexpr loia::u32 invalid_slot = ~loia::u32{0};
@@ -975,6 +980,7 @@ private:
     loia::u32 take_slot() {
         if (free_head_ != invalid_slot) {
             const loia::u32 slot = free_head_;
+            if (journal_) journal_->before(slot);
             free_head_ = chunks_[slot / ChunkSize]->next_free[slot % ChunkSize];
             return slot;
         }
@@ -989,6 +995,7 @@ private:
             }
             chunks_.push_back(raw_chunk);
         }
+        if (journal_) journal_->before(next_fresh_);
         const loia::u32 slot = next_fresh_++;
         sync_lookup_view();
         return slot;
@@ -1033,6 +1040,151 @@ private:
         }
     }
 
+    // One writer per typed pool. A lane remains stamped across generation changes.
+    struct Writer {
+        void (*capture)(Writer &, loia::u32);
+
+        inline void before(loia::u32 slot) { capture(*this, slot); }
+    };
+
+    Writer *journal_ = nullptr;
+
+public:
+    // Only inert, no-throw movable payloads may use the whole-object image.
+    // A field-only writer can instead supply a projection with restore(T&).
+    struct PayloadImage {
+        SlotStorage storage;
+
+        explicit PayloadImage(const T &value) { DomPoolSnapshotTraits<T>::copy_construct(storage.bytes, value); }
+
+        PayloadImage(const PayloadImage &) = delete;
+        PayloadImage &operator=(const PayloadImage &) = delete;
+
+        inline T *get() noexcept { return __builtin_launder(reinterpret_cast<T *>(storage.bytes)); }
+
+        ~PayloadImage() noexcept {
+            DomPoolSnapshotTraits<T>::before_destroy(*get());
+            loia::destroy_at(get());
+        }
+
+        void restore(void *mem) noexcept {
+            static_assert(loia::is_nothrow_move_constructible_v<T>);
+            loia::construct_at(static_cast<T *>(mem), loia::move(*get()));
+        }
+    };
+
+    template <typename Image = PayloadImage>
+    struct PoolJournal : private Writer {
+        explicit PoolJournal(TypedDomPool &pool) noexcept
+            : Writer{record}, pool_(pool), head_(pool.free_head_), fresh_(pool.next_fresh_), count_(pool.live_count_),
+              chunks_(pool.chunks_.size()) {
+            LOIA_DEBUG_ASSERT(!pool.journal_ && !pool.in_flight_count_);
+            pool.journal_ = this;
+        }
+
+        PoolJournal(const PoolJournal &) = delete;
+        PoolJournal &operator=(const PoolJournal &) = delete;
+
+        ~PoolJournal() noexcept {
+            if (pool_.journal_ == this) rollback();
+        }
+
+        T &edit(DomId id) {
+            T *value = pool_.get(id);
+            LOIA_DEBUG_ASSERT(value && pool_.journal_ == this);
+            save(id.index());
+            return *value;
+        }
+
+        inline loia::usize size() const noexcept { return entries_.size(); }
+
+        void commit() noexcept {
+            LOIA_DEBUG_ASSERT(pool_.journal_ == this && !pool_.in_flight_count_);
+            pool_.journal_ = nullptr;
+            for (auto &entry : entries_) pool_.chunks_[entry.index / ChunkSize]->touched = 0;
+            entries_.clear();
+        }
+
+        void rollback() noexcept {
+            LOIA_DEBUG_ASSERT(pool_.journal_ == this && !pool_.in_flight_count_);
+            pool_.journal_ = nullptr;
+            while (!entries_.empty()) {
+                auto &entry = entries_.back();
+                auto &chunk = *pool_.chunks_[entry.index / ChunkSize];
+                const auto i = entry.index % ChunkSize;
+                if constexpr (loia::is_same_v<Image, PayloadImage>) {
+                    if (chunk.live_mask & bit(i)) {
+                        auto *current = payload(chunk, i);
+                        DomPoolSnapshotTraits<T>::before_destroy(*current);
+                        loia::destroy_at(current);
+                        chunk.live_mask &= ~bit(i);
+                        poison(&chunk.storage[i], sizeof(SlotStorage));
+                    }
+                    if (entry.image) {
+                        unpoison(&chunk.storage[i], sizeof(SlotStorage));
+                        (*entry.image)->restore(chunk.storage[i].bytes);
+                        chunk.live_mask |= bit(i);
+                    }
+                    chunk.gen[i] = entry.generation;
+                    chunk.next_free[i] = entry.next;
+                } else {
+                    static_assert(noexcept((*entry.image)->restore(*payload(chunk, i))));
+                    (*entry.image)->restore(*payload(chunk, i));
+                }
+                chunk.touched &= ~bit(i);
+                entries_.pop_back();
+            }
+            // The generation floor and exhausted-lane set are deliberately outside
+            // the undo domain. This also covers provisional IDs in truncated chunks.
+            if (allocated_) {
+                if (pool_.max_gen_ < DomId::max_generation) ++pool_.max_gen_;
+                pool_.min_gen_ = pool_.max_gen_;
+            }
+            pool_.next_fresh_ = fresh_;
+            pool_.free_head_ = head_;
+            pool_.live_count_ = count_;
+            while (pool_.chunks_.size() > chunks_) {
+                free_chunk(pool_.chunks_.back());
+                pool_.chunks_.pop_back();
+            }
+            pool_.sync_lookup_view();
+        }
+
+    private:
+        struct Entry {
+            loia::u32 index, generation, next;
+            loia::Optional<loia::Box<Image>> image;
+        };
+
+        static void record(Writer &writer, loia::u32 index) {
+            if constexpr (loia::is_same_v<Image, PayloadImage>) {
+                auto &journal = static_cast<PoolJournal &>(writer);
+                auto &chunk = *journal.pool_.chunks_[index / ChunkSize];
+                journal.allocated_ |= !(chunk.live_mask & bit(index % ChunkSize));
+                journal.save(index);
+            } else {
+                loia::panic("pool membership change during field-only write");
+            }
+        }
+
+        void save(loia::u32 index) {
+            auto &chunk = *pool_.chunks_[index / ChunkSize];
+            const auto i = index % ChunkSize;
+            if (chunk.touched & bit(i)) return;
+            Entry entry{index, chunk.gen[i], chunk.next_free[i], {}};
+            if (chunk.live_mask & bit(i)) entry.image.emplace(loia::make_box<Image>(*payload(chunk, i)));
+            entries_.push_back(loia::move(entry));
+            chunk.touched |= bit(i);
+        }
+
+        TypedDomPool &pool_;
+        loia::u32 head_, fresh_, count_;
+        loia::usize chunks_;
+        bool allocated_ = false;
+        loia::Vec<Entry> entries_;
+    };
+
+private:
     loia::Vec<Chunk *> chunks_;
     PoolLookupView *lookup_view_ = nullptr;
     loia::u32 live_count_ = 0;

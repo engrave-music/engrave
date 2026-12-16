@@ -1051,6 +1051,97 @@ TEST("DomPool/ScoreHandlesMStaffMoveLayoutDualModeAndCompositeTeardown") {
     CHECK(authored->total_live() == live_before_chord);
 }
 
+TEST("DomPool/FirstWriteJournalReuseGrowthAbortAndCommit") {
+    using Pool = TypedDomPool<PoolItem, 8>;
+    Pool pool(ElementType::NOTE);
+    PoolLookupView view;
+    pool.bind_lookup_view(&view);
+    const auto [a, original] = pool.emplace(11u);
+    const auto [b, second] = pool.emplace(12u);
+    const auto [c, third] = pool.emplace(13u);
+    pool.destroy(second, b.index());
+    pool.destroy(third, c.index());
+    DomId aborted, fresh, replacement;
+    {
+        Pool::PoolJournal<> tx(pool);
+        tx.edit(a).value = 22;
+        tx.edit(a).value = 33;
+        CHECK(tx.size() == 1u);
+        aborted = pool.emplace(42u).first;
+        CHECK(aborted.index() == c.index());
+        tx.edit(aborted).value = 43;
+        pool.destroy(pool.get(aborted), aborted.index());
+        pool.destroy(original, a.index());
+        replacement = pool.emplace(99u).first;
+        CHECK(replacement.index() == a.index());
+        CHECK(tx.size() == 2u);
+        for (unsigned i = 0; i != 30; ++i) fresh = pool.emplace(i).first;
+        CHECK(pool.chunk_count() > 1);
+        tx.rollback();
+    }
+    REQUIRE(pool.get(a) == original);
+    CHECK(original->value == 11);
+    CHECK(view.lookup_raw(a) == original);
+    CHECK(!view.lookup_raw(aborted));
+    CHECK(!pool.get(replacement));
+    CHECK(!pool.get(fresh));
+    CHECK(pool.live_count() == 1u);
+    CHECK(pool.chunk_count() == 1u);
+    const auto next = pool.emplace(1u).first;
+    const auto after = pool.emplace(2u).first;
+    CHECK(next.index() == c.index());
+    CHECK(after.index() == b.index());
+    CHECK(next.generation() > aborted.generation());
+    {
+        Pool::PoolJournal<> tx(pool);
+        tx.edit(a).value = 71;
+        tx.commit();
+    }
+    {
+        Pool::PoolJournal<> tx(pool);
+        tx.edit(a).value = 72;
+    }
+    CHECK(original->value == 71);
+    pool.destroy(original, a.index());
+    auto [reuse, ptr] = pool.emplace(3u);
+    CHECK(reuse.index() == replacement.index());
+    CHECK(reuse.generation() > replacement.generation());
+    pool.destroy(ptr, reuse.index());
+    pool.destroy(pool.get(next), next.index());
+    pool.destroy(pool.get(after), after.index());
+    pool.bind_lookup_view(nullptr);
+}
+
+TEST("DomPool/JournalInertOwnedImageAndGenerationExhaustion") {
+    struct Owned {
+        loia::String text;
+
+        explicit Owned(loia::StrView s) : text(s) {}
+    };
+
+    using Pool = TypedDomPool<Owned, 8>;
+    Pool pool(ElementType::NOTE);
+    auto [id, item] = pool.emplace("a string long enough to own separately allocated storage");
+    pool.set_generation_for_test(id.index(), DomId::max_generation - 1);
+    id = DomId::make(1u, DomId::max_generation - 1, ElementType::NOTE);
+    DomId provisional;
+    {
+        Pool::PoolJournal<> tx(pool);
+        tx.edit(id).text = "changed";
+        pool.destroy(item, id.index());
+        CHECK(!pool.release_all_chunks());
+        provisional = pool.emplace("replacement").first;
+        CHECK(provisional.generation() == DomId::max_generation);
+    }
+    REQUIRE(pool.get(id));
+    CHECK(pool.get(id)->text == "a string long enough to own separately allocated storage");
+    pool.destroy(item, id.index());
+    const auto [new_id, next] = pool.emplace("next");
+    CHECK(!pool.get(provisional));
+    CHECK(new_id.index() != provisional.index());
+    pool.destroy(next, new_id.index());
+}
+
 TEST("DomPool/RollbackDoesNotReissueProvisionalOrSaturatedHandles") {
     TypedDomPool<PoolItem, 8> pool(ElementType::NOTE);
     auto [original, ptr] = pool.emplace(1u, 1u);

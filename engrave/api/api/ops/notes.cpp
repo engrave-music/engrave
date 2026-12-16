@@ -322,9 +322,21 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
             if (!linked || !linked->is_note() || linked == note) continue;
             record_if_changed(engrave::score::to_note(linked));
         }
-        engrave::score::EditNote::change_pitch(note->score(), note, pitch, tpc1, tpc2);
-        for (Note *changed : changed_notes) context.repitched(*changed);
-        return {};
+        if (auto *journal = context.journal()) {
+            for (Note *changed : changed_notes) {
+                // Imported unresolved spellings cannot be passed back through
+                // Note::set_pitch, even if the requested spelling is valid.
+                if (context.master().dom_pool()->get_concrete<Note>(changed->dom_id()) != changed ||
+                    !engrave::score::pitch_is_valid(changed->pitch()) || !engrave::score::tpc_is_valid(changed->tpc1()) ||
+                    !engrave::score::tpc_is_valid(changed->tpc2()))
+                    return context.require_checkpoint();
+                journal->notes.edit(changed->dom_id()).set_pitch(pitch, tpc1, tpc2);
+            }
+        }
+        return context.publish([note, pitch, tpc1, tpc2, changed_notes = loia::move(changed_notes)](EditContext &ctx) {
+            engrave::score::EditNote::change_pitch(note->score(), note, pitch, tpc1, tpc2);
+            for (Note *changed : changed_notes) ctx.repitched(*changed);
+        });
     };
 }
 
