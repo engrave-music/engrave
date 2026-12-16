@@ -255,7 +255,7 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     min_distance_ = e.min_distance_;
     exclude_vertical_align_ = e.exclude_vertical_align_;
 
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         is_position_linked_to_master_value = e.is_position_linked_to_master_value;
         is_appearance_linked_to_master_value = e.is_appearance_linked_to_master_value;
         exclude_from_other_parts_value = e.exclude_from_other_parts_value;
@@ -303,10 +303,10 @@ const Staff *EngravingItem::staff() const noexcept {
     return score_->staff(staff_idx());
 }
 
-void EngravingItem::clear_dom_links_for_rollback() noexcept {
+void EngravingItem::clear_dom_links_for_tx() noexcept {
     left_parenthesis_ = {};
     right_parenthesis_ = {};
-    EngravingObject::clear_dom_links_for_rollback();
+    EngravingObject::clear_dom_links_for_tx();
 }
 
 void EngravingItem::release_layout_data() {
@@ -316,7 +316,7 @@ void EngravingItem::release_layout_data() {
 }
 
 EngravingItem::~EngravingItem() {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         return;
     }
     Parenthesis *lp = resolve(left_parenthesis_);
@@ -2108,7 +2108,7 @@ const EngravingItem::LayoutData *EngravingItem::ldata() const {
 }
 
 rendering::score::LayoutDataStore &EngravingItem::ensure_layout_store() const {
-    LOIA_DEBUG_ASSERT(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
+    LOIA_DEBUG_ASSERT(!is_tx_snapshot_active() && "tx snapshot copy must never allocate LayoutData");
     auto *store = score_->layout_data_store();
     if (!store) store = &score_->renderer()->layout_data_store(*score_);
     return *store;

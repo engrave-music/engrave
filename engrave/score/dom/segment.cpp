@@ -308,7 +308,7 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     ntracks_ = s.ntracks_;
     elist_mask_ = s.elist_mask_;
 
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         seg_index_ = s.seg_index_;
         ticks_ = s.ticks_;
         annotations_ = s.annotations_;

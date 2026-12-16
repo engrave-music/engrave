@@ -44,7 +44,7 @@ Ornament::Ornament(const Ornament &o) : Articulation(ElementType::ORNAMENT, o) {
     start_on_upper_note_value = o.start_on_upper_note_value;
     show_cue_note_ = o.show_cue_note_;
 
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         notes_above_and_below_ = o.notes_above_and_below_;
         accidentals_above_and_below_ = o.accidentals_above_and_below_;
         cue_note_chord_ = o.cue_note_chord_;

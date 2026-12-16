@@ -78,7 +78,7 @@ Dynamic::Dynamic(const Dynamic &d) : TextBase(d) {
     vel_change_speed_ = d.vel_change_speed_;
     avoid_bar_lines_value = d.avoid_bar_lines_value;
     center_on_notehead_value = d.center_on_notehead_value;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         play_dynamic_ = d.play_dynamic_;
         left_drag_offset_ = d.left_drag_offset_;
         right_drag_offset_ = d.right_drag_offset_;

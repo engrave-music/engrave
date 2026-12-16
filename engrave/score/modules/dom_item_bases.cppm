@@ -54,9 +54,9 @@ public:
 public:
     ~BSymbol();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         leafs_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     inline Segment *segment() const { return (Segment *) ownership_parent(); }
@@ -252,9 +252,9 @@ public:
 public:
     ~DurationElement();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         tuplet_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     Measure *measure() const;
@@ -504,9 +504,9 @@ public:
     bool is_start_of_page_lock() const;
     bool is_end_of_page_lock() const;
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         el_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     struct LayoutData : EngravingItem::LayoutData {
@@ -673,7 +673,7 @@ public:
     MeasureBase *first_measure_base_at_tick(int tick) const;
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     void before_splice(loia::usize pos, loia::usize remove, loia::usize insert);
     void reindex_from(loia::usize start_idx);
 
@@ -737,10 +737,10 @@ public:
 
     ~Spanner();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         start_element_ = {};
         end_element_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     double mag_impl() const;

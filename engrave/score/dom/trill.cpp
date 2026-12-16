@@ -74,7 +74,7 @@ Trill::Trill(DummyParentOr<EngravingItem> parent) : SLine(ElementType::TRILL, pa
 Trill::Trill(const Trill &t) : SLine(t) {
     trill_type_ = t.trill_type_;
     ornament_style_ = t.ornament_style_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         accidental_ = t.accidental_;
         cue_note_chord_ = t.cue_note_chord_;
         ornament_ = t.ornament_;

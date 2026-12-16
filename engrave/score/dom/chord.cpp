@@ -247,7 +247,7 @@ Chord::Chord(DummyParentOr<Segment> parent) : ChordRest(ElementType::CHORD, pare
 
 Chord::Chord(const Chord &c, Chord *link_source) : ChordRest(c, link_source != nullptr) {
     const bool link = link_source != nullptr;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         authored_overrides = c.authored_overrides;
         notes_ = c.notes_;
         note_parens_ = c.note_parens_;

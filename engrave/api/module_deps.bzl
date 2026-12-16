@@ -414,6 +414,7 @@ SRC_IMPORTS = {
         ],
         "music/window_print.cpp": [
             "engrave",
+            "engrave.api.internal",
             "loia",
         ],
         "render/score_render.cpp": [

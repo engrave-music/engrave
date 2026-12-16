@@ -125,7 +125,7 @@ int GuitarPro5::read_beat_effects(int track, Segment *segment) {
         int strokeup = read_u_int8();   // up stroke length
         int strokedown = read_u_int8(); // down stroke length
 
-        Arpeggio *a = Factory::create_arpeggio(score->dummy());
+        OwnedPtr<Arpeggio> a(Factory::create_arpeggio(score->dummy()));
         // representation is different in guitar pro 5 - the up/down order below is correct
         if (strokeup > 0) {
             a->set_arpeggio_type(ArpeggioType::DOWN_STRAIGHT);
@@ -138,13 +138,12 @@ int GuitarPro5::read_beat_effects(int track, Segment *segment) {
                 a->set_stretch(1.0 / loia::pow(2, 6 - strokedown));
             }
         } else {
-            delete a;
-            a = 0;
+            a.reset();
         }
         if (a) {
             ChordRest *cr = Factory::create_chord(segment);
             cr->set_track(track);
-            cr->add(a);
+            cr->add(a.release());
             segment->add(cr);
         }
     }
@@ -257,7 +256,7 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
         if (strings == 0) {
             if (cr) {
                 segment->remove(cr);
-                delete cr;
+                OwnedPtr<ChordRest>{cr};
                 cr = 0;
             }
             cr = Factory::create_rest(segment);
@@ -340,14 +339,14 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
             Chord *chord = to_chord(cr);
             for (auto n : delnote) {
                 chord->remove(n);
-                delete n;
+                OwnedPtr<Note>{n};
             }
             if (chord->notes().empty()) {
                 if (chord->tuplet()) {
                     chord->tuplet()->remove(chord);
                 }
                 chord->segment()->remove(chord);
-                delete chord;
+                OwnedPtr<Chord>{chord};
                 cr = nullptr;
             }
             delnote.clear();
@@ -409,7 +408,7 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
     if (cr && cr->is_chord()) {
         if (to_chord(cr)->notes().size() == 0) {
             segment->remove(cr);
-            delete cr;
+            OwnedPtr<ChordRest>{cr};
             cr = 0;
         } else if (slide > 0) {
             create_slide(slide, cr, staff_idx);
@@ -1413,19 +1412,19 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
 
     // check if a note is supposed to be accented, and give it the marcato type
     if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_marcato) {
-        Articulation *art = Factory::create_articulation(note->score()->dummy());
+        OwnedPtr<Articulation> art(Factory::create_articulation(note->score()->dummy()));
         art->set_sym_id(SymId::ARTIC_MARCATO_ABOVE);
-        if (!EditChord::toggle_articulation(note->score(), note, art)) {
-            delete art;
+        if (EditChord::toggle_articulation(note->score(), note, art.get())) {
+            static_cast<void>(art.release());
         }
     }
     // check if a note is supposed to be accented, and give it the sforzato type
     else if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_sforzato) {
-        Articulation *art = Factory::create_articulation(note->score()->dummy());
+        OwnedPtr<Articulation> art(Factory::create_articulation(note->score()->dummy()));
         art->set_sym_id(SymId::ARTIC_ACCENT_ABOVE);
-        note->add(art);
-        if (!EditChord::toggle_articulation(note->score(), note, art)) {
-            delete art;
+        note->add(art.get());
+        if (EditChord::toggle_articulation(note->score(), note, art.get())) {
+            static_cast<void>(art.release());
         }
     }
 
@@ -1457,7 +1456,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
         }
         if (slurs[staff_idx]) {
             score->remove_spanner(slurs[staff_idx]);
-            delete slurs[staff_idx];
+            OwnedPtr<Slur>{slurs[staff_idx]};
             slurs[staff_idx] = 0;
         }
         bool found = false;
@@ -1539,7 +1538,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
                     if (tuplet) {
                         tuplet->remove(rest);
                     }
-                    delete rest;
+                    OwnedPtr<Rest>{rest};
                     chord1 = Factory::create_chord(seg);
                     chord1->set_track(note->track());
                     chord1->set_ticks(dur);

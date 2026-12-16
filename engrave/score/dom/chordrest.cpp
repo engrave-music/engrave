@@ -73,7 +73,7 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
     is_small_ = cr.is_small_;
     cross_measure_ = cr.cross_measure_;
 
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         beam_ = cr.beam_;
         lyrics_ = cr.lyrics_;
         el_ = cr.el_;

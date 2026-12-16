@@ -574,10 +574,10 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
         const auto &notes = event.notes;
         const auto &kit_notes = event.kit_notes;
         if ((notes && !notes->empty()) || (kit_notes && !kit_notes->empty())) {
-            engrave::score::Chord *chord = Factory::create_chord(segment);
+            OwnedPtr<engrave::score::Chord> chord(Factory::create_chord(segment));
             if (notes) {
                 for (const auto &mnx_note : *notes) {
-                    create_note(mnx_note, entry, chord, base_staff, segment->tick(), cur_track_idx);
+                    create_note(mnx_note, entry, chord.get(), base_staff, segment->tick(), cur_track_idx);
                 }
             }
             if (kit_notes && !kit_notes->empty()) {
@@ -597,7 +597,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
                     }
                     NoteVal nval;
                     nval.pitch = midi_pitch;
-                    engrave::score::Note *note = Factory::create_note(chord);
+                    engrave::score::Note *note = Factory::create_note(chord.get());
                     note->set_track(cur_track_idx);
                     note->set_nval(nval);
                     chord->add(note);
@@ -606,7 +606,6 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
             }
             if (chord->notes().empty()) {
                 LOGW() << "Event " << entry.pointer << " has no valid notes.";
-                delete chord;
                 return nullptr;
             }
             if (const auto stem_dir = event.stem_direction) {
@@ -615,7 +614,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
             if (use_beams_ && d.hooks() > 0 && !(event.id && document_.find_beam(*event.id))) {
                 chord->set_beam_mode(BeamMode::NONE);
             }
-            cr = to_chord_rest(chord);
+            cr = to_chord_rest(chord.release());
         } else {
             LOGW() << "Event " << entry.pointer << " is neither rest nor chord.";
             return nullptr;
@@ -655,21 +654,21 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
     const auto on_full_measure = [&](const model::FullMeasureRest &mnx_full_measure_rest, const model::Rational &start_tick,
                                      const model::Rational &, model::WalkContext &) {
         Segment *segment = measure->get_segment_r(SegmentType::CHORD_REST, to_score_fraction(start_tick));
-        Rest *rest = Factory::create_rest(segment, TDuration(DurationType::V_MEASURE));
+        OwnedPtr<Rest> rest(Factory::create_rest(segment, TDuration(DurationType::V_MEASURE)));
         rest->set_duration_type(TDuration(DurationType::V_MEASURE));
         rest->set_track(cur_track_idx);
         Staff *staff = score_->staff(track2staff(cur_track_idx));
         IF_ASSERT_FAILED(staff) {
             LOGE() << "Unable to resolve staff for full-measure rest in measure " << measure->measure_index();
-            delete rest;
             return true;
         }
         rest->set_ticks(measure->stretched_len(staff));
-        segment->add(rest);
+        Rest *added_rest = rest.release();
+        segment->add(added_rest);
         if (mnx_full_measure_rest.fermata) {
-            import_fermata(*mnx_full_measure_rest.fermata, rest);
+            import_fermata(*mnx_full_measure_rest.fermata, added_rest);
         }
-        last_cr = rest;
+        last_cr = added_rest;
         inserted_cr = true;
         return true;
     };
@@ -742,7 +741,7 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
                 if (Tuplet *parent = tuplet->tuplet()) {
                     parent->remove(tuplet);
                 }
-                delete tuplet;
+                OwnedPtr<Tuplet>{tuplet};
             }
         } else if (const auto *mnx_tremolo = item.get_if<model::MultiNoteTremolo>(); mnx_tremolo && mnx_tremolo->content.size() == 2) {
             const model::Rational start_time = ctx.elapsed - model::duration_of(mnx_tremolo->outer) * ctx.ratio;

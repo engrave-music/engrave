@@ -55,7 +55,7 @@ Tuplet::Tuplet(DummyParentOr<Measure> parent) : DurationElement(ElementType::TUP
 }
 
 Tuplet::Tuplet(const Tuplet &t) : DurationElement(t) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         authored_overrides = t.authored_overrides;
         all_elements_ = t.all_elements_;
         current_elements_ = t.current_elements_;

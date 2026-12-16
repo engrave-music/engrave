@@ -119,7 +119,7 @@ HarpPedalDiagram::HarpPedalDiagram(DummyParentOr<Segment> parent)
 HarpPedalDiagram::HarpPedalDiagram(const HarpPedalDiagram &h) : TextBase(h) {
     pedal_state_ = h.pedal_state_;
     is_diagram_ = h.is_diagram_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         playable_tpcs_ = h.playable_tpcs_;
     } else {
         set_playable_tpcs();

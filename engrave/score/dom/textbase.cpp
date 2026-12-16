@@ -508,7 +508,7 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
     direction_ = st.direction_;
     center_between_staves_ = st.center_between_staves_;
     anchor_to_end_of_previous_ = st.anchor_to_end_of_previous_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         is_text_linked_to_master_value = st.is_text_linked_to_master_value;
         text_angle_ = st.text_angle_;
     }

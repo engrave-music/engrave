@@ -250,11 +250,6 @@ struct CurrentTrackSetter {
 private:
     Data &opers_value;
     int old_value;
-    // disallow heap allocation - for stack-only usage
-    void *operator new(loia::usize);
-    void *operator new(loia::usize, void *);
-    void *operator new[](loia::usize);
-    void *operator new[](loia::usize, void *);
 };
 
 // scoped setter of current MIDI file
@@ -269,11 +264,6 @@ struct CurrentMidiFileSetter {
 private:
     Data &opers_value;
     loia::String old_value;
-    // disallow heap allocation - for stack-only usage
-    void *operator new(loia::usize);
-    void *operator new(loia::usize, void *);
-    void *operator new[](loia::usize);
-    void *operator new[](loia::usize, void *);
 };
 } // namespace MidiOperations
 

@@ -47,6 +47,20 @@ struct ReadBudget {
     loia::usize text_bytes = max_text_bytes;
 };
 
+struct ScanWork {
+    loia::usize remaining = max_scan_work;
+    bool exhausted = false;
+
+    bool charge(loia::usize cost) noexcept {
+        if (cost > remaining) {
+            exhausted = true;
+            return false;
+        }
+        remaining -= cost;
+        return true;
+    }
+};
+
 loia::Unexpected<Error> music_limit() {
     return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "too much music in one window; narrow the measure, staff or voice range"});
 }
@@ -99,7 +113,7 @@ struct MarkRead {
     const MeasureIndices &measure_indices;
     engrave::score::semantic::LinkedMarkSet &seen_links;
     ReadBudget &budget;
-    loia::usize &work;
+    ScanWork &work;
 };
 
 bool charge_one(ReadBudget &budget, const loia::String &text) { return charge_text(budget, text.view()); }
@@ -156,7 +170,7 @@ loia::String symbol_token(engrave::score::SymId symbol) { return token(engrave::
 Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, MarkRead &read) {
     using engrave::score::ElementType;
     using engrave::score::semantic::MarkOwner;
-    if (!charge(read.work, 1)) return music_limit();
+    if (!read.work.charge(1)) return music_limit();
     const auto &item = *view.item;
     const auto type = item.type();
     const auto at = [&](MarkScope scope, int staff, int voice) {
@@ -187,12 +201,12 @@ Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, Ma
     if (view.owner == MarkOwner::SEGMENT_ANNOTATION || view.owner == MarkOwner::FRET_DIAGRAM) {
         if (type == ElementType::TEMPO_TEXT) return {};
         if (type == ElementType::DYNAMIC || type == ElementType::EXPRESSION) {
-            if (!charge(read.work, read.staves.size() * read.voices.size())) return music_limit();
+            if (!read.work.charge(read.staves.size() * read.voices.size())) return music_limit();
         }
         if (!engrave::score::semantic::mark_applies_to_selection(view, read.staves.as_span(), read.voices.as_span())) return {};
         if ((view.scope == MarkScope::SYSTEM || view.scope == MarkScope::INSTRUMENT) && view.link_group != 0 && item.is_text_base()) {
             // Count source text once per examined copy, even when only one copy can emit text.
-            if (!charge(read.work, engrave::score::to_text_base(&item)->styled_text().size_hint())) return music_limit();
+            if (!read.work.charge(engrave::score::to_text_base(&item)->styled_text().size_hint())) return music_limit();
         }
         if (!engrave::score::semantic::mark_link_accept(view, read.seen_links)) return {};
         auto mark = at(view.scope, view.staff == engrave::base::nidx ? -1 : static_cast<int>(view.staff),
@@ -384,7 +398,7 @@ Result<void> read_segment_signatures(const Segment &segment, MarkRead &read) {
     const auto tick = reduced(segment.tick());
     if (segment.is_time_sig_type() || segment.is_key_sig_type()) {
         for (int staff : read.staves) {
-            if (!charge(read.work, 1)) return music_limit();
+            if (!read.work.charge(1)) return music_limit();
             const auto *item = segment.element(engrave::score::staff2track(staff));
             if (!item || item->generated()) continue;
             SignatureInfo signature{.tick = tick, .staff = staff};
@@ -407,7 +421,7 @@ Result<void> read_segment_signatures(const Segment &segment, MarkRead &read) {
         }
     }
     for (const auto *item : segment.annotations()) {
-        if (!charge(read.work, 1)) return music_limit();
+        if (!read.work.charge(1)) return music_limit();
         if (!item || item->generated() || !item->is_tempo_text()) continue;
         if (!charge(read.budget.rows, 1)) return music_limit();
         const auto *tempo = engrave::score::to_tempo_text(item);
@@ -662,73 +676,85 @@ engrave::score::semantic::SpanView make_span_view(const Spanner &source, const M
     };
 }
 
-Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Vec<int> &staves, const loia::Vec<int> &voices,
-                        const MeasureIndices &indices, MusicWindow &window, ReadBudget &budget, loia::usize &work) {
-    ElementIdSet seen;
+struct ProjectedSpan {
+    engrave::score::semantic::SpanView view;
+    Mark music;
+    loia::usize seq = 0;
+};
 
-    struct ProjectedSpan {
-        engrave::score::semantic::SpanView view;
-        Mark music;
-    };
+struct OrderedVolta {
+    VoltaMusic volta;
+    loia::usize seq = 0;
+};
 
-    loia::Vec<ProjectedSpan> projected_spanners;
-    auto append = [&](const Spanner &source) -> Result<void> {
-        if (!charge(work, 1)) return music_limit();
-        const auto start_tick = source.tick();
-        const auto end_tick = source.tick2();
-        const auto anchor = source.anchor();
-        const bool includes_end = anchor == Spanner::Anchor::CHORDREST || anchor == Spanner::Anchor::NOTE;
-        if (start_tick >= end || end_tick < begin || (end_tick == begin && start_tick < begin && !includes_end)) return {};
-        const auto id = optional_id(&source);
-        if (!id || seen.contains(*id)) return {};
-        if (source.has_voice_assignment_properties() && !charge(work, staves.size() * voices.size())) return music_limit();
-        if (!span_selected(source, staves, voices)) return {};
-        const auto *start = source_measure(score, start_tick);
-        const auto *finish = source_measure(score, end_tick);
-        if (finish && anchor == Spanner::Anchor::MEASURE && end_tick == finish->tick() && end_tick > start_tick)
-            finish = finish->prev_measure();
-        if (!finish && end_tick == score.last_measure()->end_tick()) finish = score.last_measure();
-        if (!start || !finish) return {};
-        if (!charge(budget.rows, 1) || !charge_text(budget, source.type_name())) return music_limit();
-        seen.insert(*id);
-        const auto from = span_position(*start, start_tick, source.track(), indices);
-        const auto to = span_position(*finish, end_tick, source.effective_track2(), indices);
-        if (source.is_volta()) {
-            const auto &volta = static_cast<const engrave::score::Volta &>(source);
-            const auto &src_endings = volta.endings();
-            if (!charge(budget.rows, src_endings.size())) return music_limit();
-            loia::Vec<int> endings(src_endings.data(), src_endings.data() + src_endings.size());
-            window.voltas.push_back({*id, from, to, loia::move(endings), volta.volta_type() == engrave::score::Volta::Type::CLOSED});
-            return {};
-        }
-        auto line = read_line(source);
-        auto view = make_span_view(source, *start, *finish, from, to, line);
-        Mark mark{.id = *id,
-                  .scope = line_scope(source),
-                  .start = span_anchor(source, *start, start_tick, false, indices),
-                  .end = span_anchor(source, *finish, end_tick, true, indices),
-                  .body = line_body(source, loia::move(line))};
-        // A segment line that reaches the end of its last bar cannot name that onset as a position.
-        mark.end->bar_end = anchor == Spanner::Anchor::SEGMENT && end_tick == finish->end_tick() && end_tick > finish->tick();
-        if (!charge_body(budget, mark.body)) return music_limit();
-        projected_spanners.push_back({loia::move(view), loia::move(mark)});
+struct SpanSink {
+    loia::Vec<ProjectedSpan> &spanners;
+    loia::Vec<OrderedVolta> &voltas;
+};
+
+struct PendingSpanner {
+    loia::i32 bar_offset = 0;
+    loia::usize seq = 0;
+    const Spanner *spanner = nullptr;
+};
+
+Result<void> project_span(const Score &score, const Spanner &source, Tick begin, Tick end, const loia::Vec<int> &staves,
+                          const loia::Vec<int> &voices, const MeasureIndices &indices, ElementIdSet &seen, SpanSink sink, loia::usize seq,
+                          ReadBudget &budget, ScanWork &work, bool charge_entry_work = true) {
+    if (charge_entry_work && !work.charge(1)) return music_limit();
+    const auto start_tick = source.tick();
+    const auto end_tick = source.tick2();
+    const auto anchor = source.anchor();
+    const bool includes_end = anchor == Spanner::Anchor::CHORDREST || anchor == Spanner::Anchor::NOTE;
+    if (start_tick >= end || end_tick < begin || (end_tick == begin && start_tick < begin && !includes_end)) return {};
+    const auto id = optional_id(&source);
+    if (!id || seen.contains(*id)) return {};
+    if (source.has_voice_assignment_properties() && !work.charge(staves.size() * voices.size())) return music_limit();
+    if (!span_selected(source, staves, voices)) return {};
+    const auto *start = source_measure(score, start_tick);
+    const auto *finish = source_measure(score, end_tick);
+    if (finish && anchor == Spanner::Anchor::MEASURE && end_tick == finish->tick() && end_tick > start_tick)
+        finish = finish->prev_measure();
+    if (!finish && end_tick == score.last_measure()->end_tick()) finish = score.last_measure();
+    if (!start || !finish) return {};
+    if (!charge(budget.rows, 1) || !charge_text(budget, source.type_name())) return music_limit();
+    seen.insert(*id);
+    const auto from = span_position(*start, start_tick, source.track(), indices);
+    const auto to = span_position(*finish, end_tick, source.effective_track2(), indices);
+    if (source.is_volta()) {
+        const auto &volta = static_cast<const engrave::score::Volta &>(source);
+        const auto &src_endings = volta.endings();
+        if (!charge(budget.rows, src_endings.size())) return music_limit();
+        loia::Vec<int> endings(src_endings.data(), src_endings.data() + src_endings.size());
+        sink.voltas.push_back({{*id, from, to, loia::move(endings), volta.volta_type() == engrave::score::Volta::Type::CLOSED}, seq});
         return {};
-    };
-    for (const auto &[tick, spanner] : score.spanner()) {
-        if (auto result = append(*spanner); !result) return result;
     }
-    for (const auto *spanner : score.unmanaged_spanners()) {
-        if (auto result = append(*spanner); !result) return result;
-    }
-    // Note-owned lines can start before the window and end after it.
+    auto line = read_line(source);
+    auto view = make_span_view(source, *start, *finish, from, to, line);
+    Mark mark{.id = *id,
+              .scope = line_scope(source),
+              .start = span_anchor(source, *start, start_tick, false, indices),
+              .end = span_anchor(source, *finish, end_tick, true, indices),
+              .body = line_body(source, loia::move(line))};
+    // A segment line that reaches the end of its last bar cannot name that onset as a position.
+    mark.end->bar_end = anchor == Spanner::Anchor::SEGMENT && end_tick == finish->end_tick() && end_tick > finish->tick();
+    if (!charge_body(budget, mark.body)) return music_limit();
+    sink.spanners.push_back({loia::move(view), loia::move(mark), seq});
+    return {};
+}
+
+Result<void> scan_measure_note_spans(const Score &score, const Measure &measure, Tick begin, Tick end, const loia::Vec<int> &staves,
+                                     const loia::Vec<int> &voices, const MeasureIndices &indices, ElementIdSet &seen, SpanSink sink,
+                                     ReadBudget &budget, ScanWork &work) {
+    if (!work.charge(1)) return music_limit();
     auto note_spans = [&](const Chord &chord, bool in_window) -> Result<void> {
-        if (!charge(work, 1 + chord.notes().size())) return music_limit();
+        if (!work.charge(1 + chord.notes().size())) return music_limit();
         Result<void> status;
         for (const auto *note : chord.notes()) {
             engrave::score::for_each_note_owned_spanner(*note, [&](const Spanner &span) {
                 const auto *start = span.start_element();
                 if (!in_window && (!start || start->score() != note->score())) return true;
-                status = append(span);
+                status = project_span(score, span, begin, end, staves, voices, indices, seen, sink, 0, budget, work);
                 return status.has_value();
             });
             if (!status) return status;
@@ -736,59 +762,119 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
         return {};
     };
     const auto staff_selected = [&](int staff) { return contains_sorted(staves, staff); };
-    for (auto *measure : score.measures_view()) {
-        if (measure->tick() >= end) break;
-        if (!charge(work, 1)) return music_limit();
-        for (auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
-            if (segment->tick() >= end) break;
-            if (!charge(work, 1)) return music_limit();
-            // Scan every track so cross-staff note lines starting on an excluded staff
-            // and ending on a selected staff are still discovered via spanner_for().
-            const loia::usize ntracks = score.ntracks();
-            for (loia::usize track = 0; track < ntracks; ++track) {
-                const auto *item = segment->element(track);
-                if (!item || !item->is_chord()) continue;
-                const auto &chord = *engrave::score::to_chord(item);
-                const bool in_window = chord.tick() >= begin && staff_selected(static_cast<int>(engrave::score::track2staff(track)));
-                if (auto result = note_spans(chord, in_window); !result) return result;
-                for (const auto *grace : chord.grace_notes()) {
-                    if (auto result = note_spans(*grace, in_window); !result) return result;
-                }
+    for (auto *segment : measure.segments_view(engrave::score::SegmentType::CHORD_REST)) {
+        if (segment->tick() >= end) break;
+        if (!work.charge(1)) return music_limit();
+        // Scan every track so cross-staff note lines starting on an excluded staff
+        // and ending on a selected staff are still discovered via spanner_for().
+        const loia::usize ntracks = score.ntracks();
+        for (loia::usize track = 0; track < ntracks; ++track) {
+            const auto *item = segment->element(track);
+            if (!item || !item->is_chord()) continue;
+            const auto &chord = *engrave::score::to_chord(item);
+            const bool in_window = chord.tick() >= begin && staff_selected(static_cast<int>(engrave::score::track2staff(track)));
+            if (auto result = note_spans(chord, in_window); !result) return result;
+            for (const auto *grace : chord.grace_notes()) {
+                if (auto result = note_spans(*grace, in_window); !result) return result;
             }
         }
+    }
+    return {};
+}
+
+Result<void> collect_pending(const Score &score, const Spanner &spanner, Tick begin, Tick max_end, loia::i32 first_measure, loia::i32 count,
+                             const MeasureIndices &indices, loia::usize seq, loia::Vec<PendingSpanner> &out, ScanWork &work) {
+    if (!work.charge(1)) return music_limit();
+    const auto start_tick = spanner.tick();
+    const auto end_tick = spanner.tick2();
+    const auto anchor = spanner.anchor();
+    const bool includes_end = anchor == Spanner::Anchor::CHORDREST || anchor == Spanner::Anchor::NOTE;
+    if (start_tick >= max_end || end_tick < begin || (end_tick == begin && start_tick < begin && !includes_end)) return {};
+    loia::i32 bar_offset = 0;
+    if (start_tick >= begin) {
+        const auto *start = source_measure(score, start_tick);
+        if (!start) return {};
+        const auto found = indices.find(start);
+        if (found == indices.end()) return {};
+        if (found->second >= first_measure + count) return {};
+        if (found->second > first_measure) bar_offset = found->second - first_measure;
+    }
+    out.push_back({bar_offset, seq, &spanner});
+    return {};
+}
+
+Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Vec<int> &staves, const loia::Vec<int> &voices,
+                        const MeasureIndices &indices, MusicWindow &window, ReadBudget &budget, ScanWork &work) {
+    ElementIdSet seen;
+    loia::Vec<ProjectedSpan> projected_spanners;
+    loia::Vec<OrderedVolta> ordered_voltas;
+    SpanSink sink{projected_spanners, ordered_voltas};
+    for (const auto &[tick, spanner] : score.spanner()) {
+        if (auto result = project_span(score, *spanner, begin, end, staves, voices, indices, seen, sink, 0, budget, work); !result)
+            return result;
+    }
+    for (const auto *spanner : score.unmanaged_spanners()) {
+        if (auto result = project_span(score, *spanner, begin, end, staves, voices, indices, seen, sink, 0, budget, work); !result)
+            return result;
+    }
+    // Note-owned lines can start before the window and end after it.
+    for (auto *measure : score.measures_view()) {
+        if (measure->tick() >= end) break;
+        if (auto result = scan_measure_note_spans(score, *measure, begin, end, staves, voices, indices, seen, sink, budget, work); !result)
+            return result;
     }
     loia::stable_sort(projected_spanners.begin(), projected_spanners.end(), [](const ProjectedSpan &a, const ProjectedSpan &b) noexcept {
         return engrave::score::semantic::span_order(a.view, b.view);
     });
     window.spanners.reserve(projected_spanners.size());
     for (auto &entry : projected_spanners) window.spanners.push_back(loia::move(entry.music));
+    window.voltas.reserve(ordered_voltas.size());
+    for (auto &entry : ordered_voltas) window.voltas.push_back(loia::move(entry.volta));
     return {};
 }
 
-} // namespace
+struct ReadContext {
+    const Score *score = nullptr;
+    loia::Vec<int> staves;
+    loia::Vec<int> voices;
+    MeasureIndices indices;
+    const Measure *first_measure = nullptr;
+    Tick begin;
+    Tick max_end;
+    loia::i32 count = 0;
+    MusicWindow window;
+    ReadBudget budget;
+    ScanWork work;
+};
 
-Result<MusicWindow> Document::read_music(const MusicRange &range) const {
-    DocAccess::impl(*this).engine->check_thread();
-    auto selected = select_score(*DocAccess::impl(*this).master, range.score);
+Result<ReadContext> prepare_read(const Document &doc, const MusicRange &range, bool enforce_max_measures) {
+    DocAccess::impl(doc).engine->check_thread();
+    auto selected = select_score(*DocAccess::impl(doc).master, range.score);
     if (!selected) return loia::Unexpected(loia::move(selected.error()));
     const auto &score = **selected;
     if (range.first_measure < 0 || range.measure_count <= 0)
         return loia::Unexpected(
             Error{ErrorCode::INVALID_ARGUMENT, "the music window needs a nonnegative measure index and a positive count"});
-    if (range.measure_count > max_measures) return music_limit();
+    if (enforce_max_measures && range.measure_count > max_measures) return music_limit();
     auto staves = selection(range.staves, static_cast<int>(score.nstaves()), "staff");
     if (!staves) return loia::Unexpected(loia::move(staves.error()));
     auto voices = selection(range.voices, engrave::score::voices, "voice");
     if (!voices) return loia::Unexpected(loia::move(voices.error()));
 
-    auto work = max_scan_work;
-    MeasureIndices indices;
+    ReadContext ctx;
+    ctx.score = &score;
+    ctx.staves = loia::move(*staves);
+    ctx.voices = loia::move(*voices);
+
     const Measure *measure = nullptr;
+    const Measure *last_candidate = nullptr;
+    const auto target_last = static_cast<loia::i64>(range.first_measure) + range.measure_count - 1;
     loia::i32 measure_count = 0;
     for (const auto *bar : score.measures_view()) {
-        if (!charge(work, 1)) return music_limit();
+        if (!ctx.work.charge(1)) return music_limit();
         if (measure_count == range.first_measure) measure = bar;
-        indices.emplace(bar, measure_count++);
+        if (static_cast<loia::i64>(measure_count) <= target_last) last_candidate = bar;
+        ctx.indices.emplace(bar, measure_count++);
     }
     if (!measure)
         return loia::Unexpected(
@@ -801,81 +887,277 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     if (range.measure_count > remaining && !range.clamp_to_score_end)
         return loia::Unexpected(
             Error{ErrorCode::INVALID_ARGUMENT, "count: window extends past score; expected a count within the remaining bars"});
-    const auto count = loia::min(range.measure_count, remaining);
+    ctx.count = loia::min(range.measure_count, remaining);
+    ctx.first_measure = measure;
+    ctx.begin = measure->tick();
+    ctx.max_end = last_candidate ? last_candidate->end_tick() : measure->end_tick();
 
-    MusicWindow window{.score = range.score, .revision = DocAccess::impl(*this).revision};
-    const auto begin = measure->tick();
-    auto end = begin;
-    ReadBudget budget;
-    if (!charge(budget.rows, staves->size())) return music_limit();
-    for (int staff_index : *staves) {
+    ctx.window.score = range.score;
+    ctx.window.revision = DocAccess::impl(doc).revision;
+    if (!charge(ctx.budget.rows, ctx.staves.size())) return music_limit();
+    for (int staff_index : ctx.staves) {
         const auto &staff = *score.staff(staff_index);
-        const auto *meter = staff.time_sig(begin);
-        const auto transpose = staff.transpose(begin);
-        const auto key = staff.concert_key(begin);
+        const auto *meter = staff.time_sig(ctx.begin);
+        const auto transpose = staff.transpose(ctx.begin);
+        const auto key = staff.concert_key(ctx.begin);
         loia::String part_name = staff.part()->part_name();
-        loia::String instrument_id = staff.origin_part(begin)->instrument_id(begin);
-        loia::String clef = token(TConv::to_xml(staff.clef(begin)));
-        if (!charge_text(budget, part_name) || !charge_text(budget, instrument_id) || !charge_text(budget, clef)) return music_limit();
-        window.staves.push_back({staff_index,
-                                 loia::move(part_name),
-                                 loia::move(instrument_id),
-                                 written(meter ? meter->sig() : measure->timesig()),
-                                 key == engrave::score::Key::INVALID ? 0 : static_cast<int>(key),
-                                 {transpose.diatonic, transpose.chromatic},
-                                 staff.is_drum_staff(begin),
-                                 loia::move(clef)});
+        loia::String instrument_id = staff.origin_part(ctx.begin)->instrument_id(ctx.begin);
+        loia::String clef = token(TConv::to_xml(staff.clef(ctx.begin)));
+        if (!charge_text(ctx.budget, part_name) || !charge_text(ctx.budget, instrument_id) || !charge_text(ctx.budget, clef))
+            return music_limit();
+        ctx.window.staves.push_back({staff_index,
+                                     loia::move(part_name),
+                                     loia::move(instrument_id),
+                                     written(meter ? meter->sig() : measure->timesig()),
+                                     key == engrave::score::Key::INVALID ? 0 : static_cast<int>(key),
+                                     {transpose.diatonic, transpose.chromatic},
+                                     staff.is_drum_staff(ctx.begin),
+                                     loia::move(clef)});
     }
+    return ctx;
+}
 
+Result<MeasureMusic> read_measure_body(const Score &score, const Measure &current, loia::i32 measure_index, const loia::Vec<int> &staves,
+                                       const loia::Vec<int> &voices, const MeasureIndices &indices,
+                                       engrave::score::semantic::LinkedMarkSet &seen_links, MusicWindow &window, ElementIdSet &seen_tuplets,
+                                       ReadBudget &budget, ScanWork &work) {
+    MeasureMusic bar{{music_id(current), measure_index, reduced(current.tick()), reduced(current.ticks())},
+                     current.repeat_start(),
+                     current.repeat_end(),
+                     current.repeat_end() ? current.repeat_count() : 1};
+    if (current.section_break())
+        bar.layout_break = "section";
+    else if (current.page_break())
+        bar.layout_break = "page";
+    else if (current.line_break())
+        bar.layout_break = "line";
+    else if (current.no_break())
+        bar.layout_break = "nobreak";
+    MarkRead marks{bar, staves, voices, indices, seen_links, budget, work};
+    for (const auto *segment : current.segments_view()) {
+        if (!work.charge(1)) return music_limit();
+        if (auto result = read_segment_signatures(*segment, marks); !result) return loia::Unexpected(loia::move(result.error()));
+    }
+    const auto projected = engrave::score::semantic::measure_marks(current);
+    for (const auto &view : projected->marks) {
+        if (auto result = encode_mark_view(view, marks); !result) return loia::Unexpected(loia::move(result.error()));
+    }
+    for (int staff : staves) {
+        for (int voice : voices) {
+            VoiceEvents lane{staff, voice};
+            const auto track = engrave::score::staff2track(staff, voice);
+            for (const auto *segment : current.segments_view(engrave::score::SegmentType::CHORD_REST)) {
+                if (!work.charge(1)) return music_limit();
+                const auto *item = segment->element(track);
+                if (!item || (!item->is_chord() && !item->is_rest() && !item->is_measure_repeat())) continue;
+                if (item->is_rest() && engrave::score::to_rest(item)->is_gap()) continue;
+                auto event = read_event(*engrave::score::to_chord_rest(item), *score.staff(staff), current, window, seen_tuplets, budget);
+                if (!event) return loia::Unexpected(loia::move(event.error()));
+                lane.events.push_back(loia::move(*event));
+            }
+            if (!lane.events.empty()) bar.voices.push_back(loia::move(lane));
+        }
+    }
+    return bar;
+}
+
+} // namespace
+
+Result<MusicWindow> Document::read_music(const MusicRange &range) const {
+    auto prepared = prepare_read(*this, range, true);
+    if (!prepared) return loia::Unexpected(loia::move(prepared.error()));
+    auto &ctx = *prepared;
+    const auto &score = *ctx.score;
+
+    auto end = ctx.begin;
     ElementIdSet seen_tuplets;
     engrave::score::semantic::LinkedMarkSet seen_links;
-    int index = 0;
-    for (const auto *current : score.measures_view().from(measure->list_index())) {
-        if (index >= count) break;
-        MeasureMusic bar{{music_id(*current), range.first_measure + index++, reduced(current->tick()), reduced(current->ticks())},
-                         current->repeat_start(),
-                         current->repeat_end(),
-                         current->repeat_end() ? current->repeat_count() : 1};
-        if (current->section_break())
-            bar.layout_break = "section";
-        else if (current->page_break())
-            bar.layout_break = "page";
-        else if (current->line_break())
-            bar.layout_break = "line";
-        else if (current->no_break())
-            bar.layout_break = "nobreak";
-        MarkRead marks{bar, *staves, *voices, indices, seen_links, budget, work};
-        for (const auto *segment : current->segments_view()) {
-            if (!charge(work, 1)) return music_limit();
-            if (auto result = read_segment_signatures(*segment, marks); !result) return loia::Unexpected(loia::move(result.error()));
-        }
-        const auto projected = engrave::score::semantic::measure_marks(*current);
-        for (const auto &view : projected->marks) {
-            if (auto result = encode_mark_view(view, marks); !result) return loia::Unexpected(loia::move(result.error()));
-        }
-        for (int staff : *staves) {
-            for (int voice : *voices) {
-                VoiceEvents lane{staff, voice};
-                const auto track = engrave::score::staff2track(staff, voice);
-                for (const auto *segment : current->segments_view(engrave::score::SegmentType::CHORD_REST)) {
-                    if (!charge(work, 1)) return music_limit();
-                    const auto *item = segment->element(track);
-                    if (!item || (!item->is_chord() && !item->is_rest() && !item->is_measure_repeat())) continue;
-                    if (item->is_rest() && engrave::score::to_rest(item)->is_gap()) continue;
-                    auto event =
-                        read_event(*engrave::score::to_chord_rest(item), *score.staff(staff), *current, window, seen_tuplets, budget);
-                    if (!event) return loia::Unexpected(loia::move(event.error()));
-                    lane.events.push_back(loia::move(*event));
-                }
-                if (!lane.events.empty()) bar.voices.push_back(loia::move(lane));
-            }
-        }
-        window.measures.push_back(loia::move(bar));
+    loia::i32 index = 0;
+    for (const auto *current : score.measures_view().from(ctx.first_measure->list_index())) {
+        if (index >= ctx.count) break;
+        auto bar = read_measure_body(score, *current, range.first_measure + index++, ctx.staves, ctx.voices, ctx.indices, seen_links,
+                                     ctx.window, seen_tuplets, ctx.budget, ctx.work);
+        if (!bar) return loia::Unexpected(loia::move(bar.error()));
+        ctx.window.measures.push_back(loia::move(*bar));
         end = current->end_tick();
     }
-    if (auto result = read_spans(score, begin, end, *staves, *voices, indices, window, budget, work); !result)
+    if (auto result = read_spans(score, ctx.begin, end, ctx.staves, ctx.voices, ctx.indices, ctx.window, ctx.budget, ctx.work); !result)
         return loia::Unexpected(loia::move(result.error()));
-    return window;
+    return loia::move(ctx.window);
+}
+
+Result<MusicReadPage> Document::read_music(const MusicRange &range, const WindowPrintOptions &print) const {
+    if (print.max_bytes == 0) {
+        auto window = read_music(range);
+        if (!window) return loia::Unexpected(loia::move(window.error()));
+        auto text = print_window(*window, print);
+        return MusicReadPage{loia::move(*window), loia::move(text)};
+    }
+
+    auto prepared = prepare_read(*this, range, false);
+    if (!prepared) return loia::Unexpected(loia::move(prepared.error()));
+    auto &ctx = *prepared;
+    const auto &score = *ctx.score;
+
+    loia::Vec<PendingSpanner> pending_managed;
+    loia::usize managed_seq = 0;
+    for (const auto &[tick, spanner] : score.spanner()) {
+        if (auto result = collect_pending(score, *spanner, ctx.begin, ctx.max_end, range.first_measure, ctx.count, ctx.indices,
+                                          managed_seq++, pending_managed, ctx.work);
+            !result) {
+            return loia::Unexpected(loia::move(result.error()));
+        }
+    }
+    loia::Vec<PendingSpanner> pending_unmanaged;
+    loia::usize unmanaged_seq = 0;
+    for (const auto *spanner : score.unmanaged_spanners()) {
+        if (auto result = collect_pending(score, *spanner, ctx.begin, ctx.max_end, range.first_measure, ctx.count, ctx.indices,
+                                          unmanaged_seq++, pending_unmanaged, ctx.work);
+            !result) {
+            return loia::Unexpected(loia::move(result.error()));
+        }
+    }
+    const auto pending_order = [](const PendingSpanner &a, const PendingSpanner &b) noexcept {
+        return a.bar_offset != b.bar_offset ? a.bar_offset < b.bar_offset : a.seq < b.seq;
+    };
+    loia::sort(pending_managed.begin(), pending_managed.end(), pending_order);
+    loia::sort(pending_unmanaged.begin(), pending_unmanaged.end(), pending_order);
+
+    api::WindowTextBuilder builder{print, range.first_measure};
+    builder.write_header(ctx.window.score, ctx.window.staves.as_span());
+
+    ElementIdSet seen_tuplets;
+    ElementIdSet seen_spans;
+    engrave::score::semantic::LinkedMarkSet seen_links;
+    loia::Vec<ProjectedSpan> managed_spanners, unmanaged_spanners, note_spanners;
+    loia::Vec<OrderedVolta> managed_voltas, unmanaged_voltas, note_voltas;
+    loia::usize managed_cursor = 0, unmanaged_cursor = 0;
+    loia::Optional<loia::i32> next_measure;
+
+    loia::i32 k = 0;
+    for (const auto *current : score.measures_view().from(ctx.first_measure->list_index())) {
+        if (k >= ctx.count) break;
+        if (k > 0 && builder.budget_exhausted()) {
+            next_measure = range.first_measure + k;
+            break;
+        }
+
+        const auto prev_tuplets = ctx.window.tuplets.size();
+        const auto rollback_bar = [&] {
+            for (loia::usize i = prev_tuplets; i < ctx.window.tuplets.size(); ++i) {
+                seen_tuplets.erase(ctx.window.tuplets[i].id);
+                builder.erase_tuplet(ctx.window.tuplets[i].id);
+            }
+            ctx.window.tuplets.resize(prev_tuplets);
+            next_measure = range.first_measure + k;
+        };
+
+        auto bar = read_measure_body(score, *current, range.first_measure + k, ctx.staves, ctx.voices, ctx.indices, seen_links, ctx.window,
+                                     seen_tuplets, ctx.budget, ctx.work);
+        if (!bar) {
+            if (k > 0 && !ctx.work.exhausted && bar.error().code == ErrorCode::RESOURCE_LIMIT) {
+                rollback_bar();
+                break;
+            }
+            return loia::Unexpected(loia::move(bar.error()));
+        }
+
+        loia::Vec<ProjectedSpan> bar_managed_spanners, bar_unmanaged_spanners, bar_note_spanners;
+        loia::Vec<OrderedVolta> bar_managed_voltas, bar_unmanaged_voltas, bar_note_voltas;
+        const auto bar_end = current->end_tick();
+        auto collect_bar_spans = [&]() -> Result<void> {
+            while (managed_cursor < pending_managed.size() && pending_managed[managed_cursor].bar_offset <= k) {
+                const auto &entry = pending_managed[managed_cursor++];
+                if (auto result = project_span(score, *entry.spanner, ctx.begin, bar_end, ctx.staves, ctx.voices, ctx.indices, seen_spans,
+                                               {bar_managed_spanners, bar_managed_voltas}, entry.seq, ctx.budget, ctx.work, false);
+                    !result) {
+                    return result;
+                }
+            }
+            while (unmanaged_cursor < pending_unmanaged.size() && pending_unmanaged[unmanaged_cursor].bar_offset <= k) {
+                const auto &entry = pending_unmanaged[unmanaged_cursor++];
+                if (auto result = project_span(score, *entry.spanner, ctx.begin, bar_end, ctx.staves, ctx.voices, ctx.indices, seen_spans,
+                                               {bar_unmanaged_spanners, bar_unmanaged_voltas}, entry.seq, ctx.budget, ctx.work, false);
+                    !result) {
+                    return result;
+                }
+            }
+            if (k == 0) {
+                for (const auto *prior : score.measures_view()) {
+                    if (prior->tick() >= ctx.begin) break;
+                    if (auto result = scan_measure_note_spans(score, *prior, ctx.begin, bar_end, ctx.staves, ctx.voices, ctx.indices,
+                                                              seen_spans, {bar_note_spanners, bar_note_voltas}, ctx.budget, ctx.work);
+                        !result) {
+                        return result;
+                    }
+                }
+            }
+            return scan_measure_note_spans(score, *current, ctx.begin, bar_end, ctx.staves, ctx.voices, ctx.indices, seen_spans,
+                                           {bar_note_spanners, bar_note_voltas}, ctx.budget, ctx.work);
+        };
+        if (auto result = collect_bar_spans(); !result) {
+            if (k > 0 && !ctx.work.exhausted && result.error().code == ErrorCode::RESOURCE_LIMIT) {
+                rollback_bar();
+                break;
+            }
+            return loia::Unexpected(loia::move(result.error()));
+        }
+
+        for (loia::usize i = prev_tuplets; i < ctx.window.tuplets.size(); ++i) {
+            builder.add_tuplet(ctx.window.tuplets[i]);
+        }
+
+        loia::usize owned = 0;
+        for (const auto &entry : bar_managed_spanners) owned += builder.line_tail_bytes(entry.music);
+        for (const auto &entry : bar_unmanaged_spanners) owned += builder.line_tail_bytes(entry.music);
+        for (const auto &entry : bar_note_spanners) owned += builder.line_tail_bytes(entry.music);
+        for (const auto &entry : bar_managed_voltas) owned += builder.volta_tail_bytes(entry.volta);
+        for (const auto &entry : bar_unmanaged_voltas) owned += builder.volta_tail_bytes(entry.volta);
+        for (const auto &entry : bar_note_voltas) owned += builder.volta_tail_bytes(entry.volta);
+
+        if (!builder.try_append_bar(*bar, owned)) {
+            rollback_bar();
+            break;
+        }
+
+        ctx.window.measures.push_back(loia::move(*bar));
+        const auto append_vec = [](auto &dst, auto &src) {
+            dst.reserve(dst.size() + src.size());
+            for (auto &item : src) dst.push_back(loia::move(item));
+        };
+        append_vec(managed_spanners, bar_managed_spanners);
+        append_vec(unmanaged_spanners, bar_unmanaged_spanners);
+        append_vec(note_spanners, bar_note_spanners);
+        append_vec(managed_voltas, bar_managed_voltas);
+        append_vec(unmanaged_voltas, bar_unmanaged_voltas);
+        append_vec(note_voltas, bar_note_voltas);
+        ++k;
+    }
+
+    const auto seq_order = [](const auto &a, const auto &b) noexcept { return a.seq < b.seq; };
+    loia::sort(managed_spanners.begin(), managed_spanners.end(), seq_order);
+    loia::sort(unmanaged_spanners.begin(), unmanaged_spanners.end(), seq_order);
+    loia::sort(managed_voltas.begin(), managed_voltas.end(), seq_order);
+    loia::sort(unmanaged_voltas.begin(), unmanaged_voltas.end(), seq_order);
+
+    loia::Vec<ProjectedSpan> projected_spanners;
+    projected_spanners.reserve(managed_spanners.size() + unmanaged_spanners.size() + note_spanners.size());
+    for (auto &entry : managed_spanners) projected_spanners.push_back(loia::move(entry));
+    for (auto &entry : unmanaged_spanners) projected_spanners.push_back(loia::move(entry));
+    for (auto &entry : note_spanners) projected_spanners.push_back(loia::move(entry));
+    loia::stable_sort(projected_spanners.begin(), projected_spanners.end(), [](const ProjectedSpan &a, const ProjectedSpan &b) noexcept {
+        return engrave::score::semantic::span_order(a.view, b.view);
+    });
+    ctx.window.spanners.reserve(projected_spanners.size());
+    for (auto &entry : projected_spanners) ctx.window.spanners.push_back(loia::move(entry.music));
+
+    ctx.window.voltas.reserve(managed_voltas.size() + unmanaged_voltas.size() + note_voltas.size());
+    for (auto &entry : managed_voltas) ctx.window.voltas.push_back(loia::move(entry.volta));
+    for (auto &entry : unmanaged_voltas) ctx.window.voltas.push_back(loia::move(entry.volta));
+    for (auto &entry : note_voltas) ctx.window.voltas.push_back(loia::move(entry.volta));
+
+    auto text = builder.finish(ctx.window.spanners.as_span(), ctx.window.voltas.as_span(), next_measure);
+    return MusicReadPage{loia::move(ctx.window), loia::move(text)};
 }
 
 } // namespace engrave

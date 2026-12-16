@@ -818,7 +818,7 @@ struct TieJumpPointList {
 
     inline void set_note(Note *note) noexcept { note_ = note; }
 
-    inline void copy_from_for_checkpoint(const TieJumpPointList &other, Note *owner) {
+    inline void copy_from_for_tx(const TieJumpPointList &other, Note *owner) {
         note_ = owner;
         jump_points_.reserve(other.jump_points_.size());
         for (const auto &jp : other.jump_points_) {

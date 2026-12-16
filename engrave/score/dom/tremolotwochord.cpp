@@ -50,7 +50,7 @@ TremoloTwoChord::TremoloTwoChord(DummyParentOr<Chord> parent) : BeamBase(Element
 }
 
 TremoloTwoChord::TremoloTwoChord(const TremoloTwoChord &t) : BeamBase(t) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         authored_overrides = t.authored_overrides;
         tremolo_type_ = t.tremolo_type_;
         chord1_ = t.chord1_;

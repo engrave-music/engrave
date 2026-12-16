@@ -714,12 +714,12 @@ extern "C" void __asan_unpoison_memory_region(void const volatile *addr, loia::u
 export namespace engrave::score {
 
 template <typename T, typename Enable = void>
-struct DomPoolSnapshotTraits {
+struct TxSlotTraits {
     static T *copy_construct(void *mem, const T &src) { return loia::construct_at(reinterpret_cast<T *>(mem), src); }
 
     static void before_destroy(T &obj) noexcept {
-        if constexpr (requires { obj.clear_dom_links_for_rollback(); }) {
-            obj.clear_dom_links_for_rollback();
+        if constexpr (requires { obj.clear_dom_links_for_tx(); }) {
+            obj.clear_dom_links_for_tx();
         }
     }
 };
@@ -729,7 +729,7 @@ struct TxTraits {
     struct Image {
         alignas(T) loia::u8 storage[sizeof(T)];
 
-        explicit Image(const T &source) { DomPoolSnapshotTraits<T>::copy_construct(storage, source); }
+        explicit Image(const T &source) { TxSlotTraits<T>::copy_construct(storage, source); }
 
         Image(const Image &) = delete;
         Image &operator=(const Image &) = delete;
@@ -743,7 +743,7 @@ struct TxTraits {
 
     static inline void retire_inert(T &object) noexcept {
         static_assert(__is_nothrow_destructible(T));
-        DomPoolSnapshotTraits<T>::before_destroy(object);
+        TxSlotTraits<T>::before_destroy(object);
         loia::destroy_at(&object);
     }
 
@@ -1338,7 +1338,7 @@ struct EIDRegister {
     loia::usize size() const;
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     EIDRegister(const EIDRegister &) = delete;
     EIDRegister &operator=(const EIDRegister &) = delete;
 

@@ -436,7 +436,7 @@ struct Excerpt {
     static void clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, track_idx_t dst_track2);
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct MasterScore;
 
     static void promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_t staff_idx);

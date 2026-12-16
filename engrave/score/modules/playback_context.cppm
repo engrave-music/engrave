@@ -42,7 +42,7 @@ export extern "C++" {
         }
 
     private:
-        friend struct CheckpointAccess;
+        friend struct TxAccess;
         void ensure_unique_automation_data();
 
         struct UpdateRequest {

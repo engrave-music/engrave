@@ -1298,7 +1298,7 @@ struct LinkGroupPool {
     inline loia::u32 live_group_count() const noexcept { return live_group_count_; }
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     void before_group(loia::u32 id);
     void before_members(loia::u32 id, loia::usize pos, loia::usize removed, loia::usize inserted);
     loia::u32 allocate_group();

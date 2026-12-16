@@ -80,7 +80,7 @@ Spanner::Spanner(const ElementType &type, EngravingObject *parent, ElementFlags 
 Spanner::Spanner(const Spanner &s) : Spanner(s.type(), s) {}
 
 Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         authored_overrides = s.authored_overrides;
     } else {
         clone_authored_overrides(authored_overrides, s.authored_overrides, *master_score()->eid_register());
@@ -94,7 +94,7 @@ Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
 }
 
 Spanner::~Spanner() {
-    if (!is_checkpoint_copy_active() && dom_id() && score() && Score::is_alive(score())) {
+    if (!is_tx_snapshot_active() && dom_id() && score() && Score::is_alive(score())) {
         score()->spanner_map().retire(SpannerId{dom_id()});
     }
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;

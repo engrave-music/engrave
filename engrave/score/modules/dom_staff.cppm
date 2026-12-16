@@ -328,7 +328,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(KeySig)
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 
@@ -547,9 +547,9 @@ private:
 public:
     ~BarLine();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         el_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     BarLine &operator=(const BarLine &) = delete;
@@ -638,7 +638,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     BarLine(DummyParentOr<Segment> parent);
@@ -677,10 +677,10 @@ private:
 public:
     ~Ambitus();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         top_accidental_ = {};
         bottom_accidental_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     static constexpr NoteHeadGroup noteheadgroup_default = NoteHeadGroup::HEAD_NORMAL;
@@ -784,7 +784,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     Ambitus(DummyParentOr<Segment> parent);
@@ -837,10 +837,10 @@ public:
 public:
     ~Staff();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         part_ = {};
         timesigs_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     void init(const InstrumentTemplate *, const StaffType *staff_type, staff_idx_t template_staff_idx);
@@ -1124,7 +1124,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     Staff(Part *parent);
@@ -1199,9 +1199,9 @@ private:
     DECLARE_CLASSOF(ElementType::STAFFTYPE_CHANGE)
 
 public:
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         attached_.reset();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     inline bool owns_staff_type() const noexcept { return detached_.has_value(); }
@@ -1226,7 +1226,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct MutationDispatch;
     friend struct Factory;

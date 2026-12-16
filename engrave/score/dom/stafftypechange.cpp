@@ -52,7 +52,7 @@ StaffTypeChange::StaffTypeChange(DummyParentOr<MeasureBase> parent) : EngravingI
 }
 
 StaffTypeChange::StaffTypeChange(const StaffTypeChange &other) : EngravingItem(other), lw_(other.lw_) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         detached_ = other.detached_;
         attached_ = other.attached_;
     } else if (auto *type = other.staff_type()) {

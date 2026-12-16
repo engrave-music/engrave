@@ -90,7 +90,7 @@ double Beam::visual_spatium() const {
 //---------------------------------------------------------
 
 Beam::Beam(const Beam &b) : BeamBase(b) {
-    if (is_checkpoint_copy_active())
+    if (is_tx_snapshot_active())
         authored_overrides = b.authored_overrides;
     else
         clone_authored_overrides(authored_overrides, b.authored_overrides, *master_score()->eid_register());

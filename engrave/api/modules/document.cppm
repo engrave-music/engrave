@@ -7,6 +7,7 @@ import :fn;
 import :handle;
 import :layout;
 import :music;
+import :music_text;
 import :ops;
 import :lint;
 import :output;
@@ -161,6 +162,11 @@ struct Document {
     // Read source notation in measure order without preparing layout. A window
     // that exceeds the capture budget returns ResourceLimit.
     Result<MusicWindow> read_music(const MusicRange &range) const;
+
+    // Single-pass read + formatted window text. When print.max_bytes > 0, the
+    // 128-measure cap is lifted and output stops on a bar boundary with
+    // text.next_measure set to the first omitted zero-based measure index.
+    Result<MusicReadPage> read_music(const MusicRange &range, const WindowPrintOptions &print) const;
 
     // A batch of one WritePhrase. Rejections identify the lane and item, and the
     // tuplet member when applicable.

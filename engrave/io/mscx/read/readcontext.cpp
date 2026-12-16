@@ -47,17 +47,17 @@ ReadContext::~ReadContext() {
         for (auto &c : connectors) {
             EngravingItem *conn = c->release_connector();
             if (conn && !conn->is_tuplet()) { // tuplets are added to score even when not finished
-                delete conn;
+                OwnedPtr<EngravingItem>{conn};
             }
         }
         for (auto &c : pending_connectors) {
-            delete c->release_connector();
+            OwnedPtr<EngravingItem>{c->release_connector()};
         }
     }
 
     IF_ASSERT_FAILED(incomplete_note_anchored_spanners_.empty()) {
         for (auto &[spanner, start_end_ei_ds] : incomplete_note_anchored_spanners_) {
-            delete spanner;
+            OwnedPtr<Spanner>{spanner};
         }
 
         incomplete_note_anchored_spanners_.clear();
@@ -251,7 +251,7 @@ void ReadContext::clear_orphaned_connectors() {
                 conn->master_score()->eid_register()->remove_item(conn);
             }
 
-            delete conn;
+            OwnedPtr<EngravingItem>{conn};
         }
     };
 
@@ -337,19 +337,18 @@ void ReadContext::add_note_anchored_spanner_end_el(Spanner *spanner, EID end_ele
 
 void ReadContext::connect_note_anchored_spanners() {
     EIDRegister *eid_register = score()->master_score()->eid_register();
-    for (auto &[spanner, start_end_ei_ds] : incomplete_note_anchored_spanners_) {
+    for (auto &[raw_spanner, start_end_ei_ds] : incomplete_note_anchored_spanners_) {
+        OwnedPtr<Spanner> spanner(raw_spanner);
         EID start_element_eid = start_end_ei_ds.first;
         EID end_element_eid = start_end_ei_ds.second;
         EngravingItem *start_element = to_engraving_item(eid_register->item_from_eid(start_element_eid));
         EngravingItem *end_element = to_engraving_item(eid_register->item_from_eid(end_element_eid));
         IF_ASSERT_FAILED(start_element && start_element->is_note()) {
             LOGD() << "Could not find note element for " << spanner->type_name();
-            delete spanner;
             continue;
         }
         IF_ASSERT_FAILED(end_element && end_element->is_note()) {
             LOGD() << "Could not find end note for " << spanner->type_name();
-            delete spanner;
             continue;
         }
 
@@ -358,11 +357,11 @@ void ReadContext::connect_note_anchored_spanners() {
         spanner->set_note_span(start_note, end_note);
 
         if (spanner->is_tie()) {
-            Tie *tie = to_tie(spanner);
+            Tie *tie = to_tie(spanner.release());
             start_note->set_tie_for(tie);
             end_note->set_tie_back(tie);
         } else {
-            score()->add_element(spanner);
+            score()->add_element(spanner.release());
         }
     }
     incomplete_note_anchored_spanners_.clear();

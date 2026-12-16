@@ -719,4 +719,332 @@ TEST("MusicRead/DrumTemplatePreservesPercussionStaffGroup") {
     }
 }
 
+TEST("MusicRead/PagedReadOneBarOverflowCommitsFirstBar") {
+    auto document = open_fixture(clarinet_fixture);
+    REQUIRE(document);
+
+    const auto first_bar = (*document)->read_music({.first_measure = 0, .measure_count = 1});
+    REQUIRE(first_bar);
+    const auto overflow = (*document)->read_music({.first_measure = 0, .measure_count = 3}, {.max_bytes = 1});
+    REQUIRE(overflow, "{}", overflow.error().message.c_str());
+    REQUIRE(overflow->window.measures.size() == 1u);
+    CHECK(overflow->window.measures[0].measure.index == 0);
+    CHECK(overflow->text.next_measure == 1);
+    CHECK(overflow->text.text == print_window(*first_bar).text);
+
+    // On the last bar, committing bar 0 leaves no remaining bars, so next_measure is unset.
+    const auto last_bar = (*document)->read_music({.first_measure = 2, .measure_count = 1});
+    REQUIRE(last_bar);
+    for (bool clamp : {false, true}) {
+        const auto last_page =
+            (*document)->read_music({.first_measure = 2, .measure_count = clamp ? 10 : 1, .clamp_to_score_end = clamp}, {.max_bytes = 1});
+        REQUIRE(last_page, "{}", last_page.error().message.c_str());
+        REQUIRE(last_page->window.measures.size() == 1u);
+        CHECK(last_page->window.measures[0].measure.index == 2);
+        CHECK(!last_page->text.next_measure.has_value());
+        CHECK(last_page->text.text == print_window(*last_bar).text);
+    }
+}
+
+TEST("MusicRead/PagedReadExactByteBoundaryAndTailHeadingOverhead") {
+    constexpr loia::StrView bar_quarters = "<Measure><voice>"
+                                           "<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                                           "<Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+                                           "<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+                                           "<Chord><durationType>quarter</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>"
+                                           "</voice></Measure>";
+    loia::String bars = "<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                        "<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                        "<Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+                        "<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+                        "<Chord><durationType>quarter</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>"
+                        "</voice></Measure>";
+    bars += bar_quarters;
+    bars += bar_quarters;
+    auto document = open_fixture(piano_score_xml(bars));
+    REQUIRE(document);
+    REQUIRE(!refused((*document)->edit(make_batch(add_mark(HairpinMark{"crescendo"}, onset(0, 1), onset(2, 1)),
+                                                  AddVolta{MeasureIndex{2}, MeasureIndex{2}, loia::Vec<int>::of(1)}))));
+
+    const auto full = (*document)->read_music({.measure_count = 3});
+    const auto first_two = (*document)->read_music({.measure_count = 2});
+    REQUIRE((full && first_two));
+    const auto printed_01 = print_window(*first_two);
+    const auto printed_012 = print_window(*full);
+
+    constexpr loia::usize tail_heading_overhead = 17;
+    constexpr loia::usize sep_bytes = 4; // " \xc2\xb7 "
+
+    // Bar 1 introduces the first spanner, charging tail_heading_overhead (17) + separator (4) + label.
+    const auto sp_pos_01 = printed_01.text.find("\nSpanners: ");
+    REQUIRE(sp_pos_01.has_value());
+    const loia::usize body_01 = *sp_pos_01 + 1;
+    const loia::usize sp_label_len = printed_01.text.size() - (*sp_pos_01 + 1 + loia::StrView("Spanners: ").size());
+    const loia::usize owned_1 = sep_bytes + sp_label_len;
+    const loia::usize exact_1 = body_01 + tail_heading_overhead + owned_1;
+
+    const auto fit_1 = (*document)->read_music({.measure_count = 3}, {.max_bytes = exact_1});
+    const auto drop_1 = (*document)->read_music({.measure_count = 3}, {.max_bytes = exact_1 - 1});
+    REQUIRE((fit_1 && drop_1));
+    CHECK(fit_1->window.measures.size() == 2u);
+    CHECK(fit_1->window.spanners.size() == 1u);
+    CHECK(fit_1->window.voltas.empty());
+    CHECK(fit_1->text.next_measure == 2);
+    CHECK(fit_1->text.text == print_window(*full, {.max_bytes = exact_1}).text);
+    CHECK(drop_1->window.measures.size() == 1u);
+    CHECK(drop_1->window.spanners.empty());
+    CHECK(drop_1->window.voltas.empty());
+    CHECK(drop_1->text.next_measure == 1);
+    CHECK(drop_1->text.text == print_window(*full, {.max_bytes = exact_1 - 1}).text);
+
+    // Bar 2 introduces a volta after tail_ is already non-zero, so tail_heading_overhead is not charged again.
+    const auto sp_pos_012 = printed_012.text.find("\nSpanners: ");
+    const auto vo_pos_012 = printed_012.text.find("\nVoltas: ");
+    REQUIRE((sp_pos_012.has_value() && vo_pos_012.has_value()));
+    const loia::usize body_012 = *sp_pos_012 + 1;
+    const loia::usize vo_label_len = printed_012.text.size() - (*vo_pos_012 + 1 + loia::StrView("Voltas: ").size());
+    const loia::usize owned_2 = sep_bytes + vo_label_len;
+    const loia::usize exact_2 = body_012 + tail_heading_overhead + owned_1 + owned_2;
+
+    const auto fit_2 = (*document)->read_music({.measure_count = 3}, {.max_bytes = exact_2});
+    const auto drop_2 = (*document)->read_music({.measure_count = 3}, {.max_bytes = exact_2 - 1});
+    REQUIRE((fit_2 && drop_2));
+    CHECK(fit_2->window.measures.size() == 3u);
+    CHECK(fit_2->window.spanners.size() == 1u);
+    CHECK(fit_2->window.voltas.size() == 1u);
+    CHECK(!fit_2->text.next_measure.has_value());
+    CHECK(fit_2->text.text == print_window(*full, {.max_bytes = exact_2}).text);
+    CHECK(drop_2->window.measures.size() == 2u);
+    CHECK(drop_2->window.spanners.size() == 1u);
+    CHECK(drop_2->window.voltas.empty());
+    CHECK(drop_2->text.next_measure == 2);
+    CHECK(drop_2->text.text == print_window(*full, {.max_bytes = exact_2 - 1}).text);
+}
+
+TEST("MusicRead/PagedReadMultiPartLargeSparseAndDenseTruncation") {
+    // Part A: 200-bar 2-part score with tuplets, crossing/mid-window/note-owned spanners, and voltas.
+    {
+        loia::String xml = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff/><trackName>Violin</trackName><Instrument id="violin"/></Part>
+<Part id="2"><Staff/><trackName>Cello</trackName><Instrument id="violoncello"/></Part>)";
+        constexpr loia::StrView quarter_bar =
+            "<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+            "<Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+            "<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+            "<Chord><durationType>quarter</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>";
+        constexpr loia::StrView tuplet_bar =
+            "<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+            "<Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+            "<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+            "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>eighth</baseNote></Tuplet>"
+            "<Chord><durationType>eighth</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>"
+            "<Chord><durationType>eighth</durationType><Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>"
+            "<Chord><durationType>eighth</durationType><Note><pitch>69</pitch><tpc>17</tpc></Note></Chord><endTuplet/>";
+        xml += "<Staff id=\"1\">";
+        for (int bar = 0; bar < 200; ++bar) {
+            xml += "<Measure><voice>";
+            if (bar == 0) xml += "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
+            if (bar == 2 || bar == 135 || bar == 190) {
+                xml += tuplet_bar;
+            } else if (bar == 1 || bar == 3 || bar == 127 || bar == 130 || bar == 185 || bar == 188) {
+                xml += quarter_bar;
+            } else {
+                xml += "<Rest><durationType>measure</durationType><duration>1/1</duration></Rest>";
+            }
+            xml += "</voice></Measure>";
+        }
+        xml += "</Staff><Staff id=\"2\">";
+        for (int bar = 0; bar < 200; ++bar) {
+            xml += "<Measure><voice>";
+            if (bar == 0) xml += "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
+            xml += "<Rest><durationType>measure</durationType><duration>1/1</duration></Rest>";
+            xml += "</voice></Measure>";
+        }
+        xml += "</Staff></Score></museScore>";
+
+        auto document = open_fixture(xml);
+        REQUIRE(document, "{}", document.error().message.c_str());
+        REQUIRE(!refused((*document)->edit(make_batch(
+            add_mark(HairpinMark{"crescendo"}, onset(0, 1), onset(0, 3)), add_mark(SlurMark{}, onset(0, 1), onset(0, 3)),
+            add_mark(GlissandoMark{"wavy", "slide"}, onset(3, 1), onset(0, 2)),
+            add_mark(HairpinMark{"diminuendo"}, onset(0, 127), onset(0, 130)), add_mark(GlissandoMark{}, onset(0, 135), onset(1, 135)),
+            add_mark(HairpinMark{"crescendo"}, onset(0, 185), onset(0, 188)), add_mark(GlissandoMark{}, onset(0, 190), onset(1, 190)),
+            AddVolta{MeasureIndex{5}, MeasureIndex{6}, loia::Vec<int>::of(1)},
+            AddVolta{MeasureIndex{186}, MeasureIndex{187}, loia::Vec<int>::of(2)}))));
+
+        // Build reference full 200-bar window from two unbudgeted chunks.
+        auto c1 = (*document)->read_music({.first_measure = 0, .measure_count = 128});
+        auto c2 = (*document)->read_music({.first_measure = 128, .measure_count = 72});
+        REQUIRE((c1 && c2));
+        MusicWindow merged = loia::move(*c1);
+        for (auto &bar : c2->measures) merged.measures.push_back(loia::move(bar));
+        for (auto &t : c2->tuplets) merged.tuplets.push_back(loia::move(t));
+        for (auto &s : c2->spanners) {
+            if (s.start.at.measure_index >= 128) merged.spanners.push_back(loia::move(s));
+        }
+        for (auto &v : c2->voltas) {
+            if (v.start.measure_index >= 128) merged.voltas.push_back(loia::move(v));
+        }
+
+        for (bool ids : {false, true}) {
+            // 1. Sparse >128 bars fits within large budget in one single pass.
+            const auto all =
+                (*document)->read_music({.first_measure = 0, .measure_count = loia::max_value<loia::i32>(), .clamp_to_score_end = true},
+                                        {.ids = ids, .max_bytes = 256 * 1024});
+            REQUIRE(all, "{}", all.error().message.c_str());
+            CHECK(!all->text.next_measure.has_value());
+            CHECK(all->window.measures.size() == 200u);
+            CHECK(all->window.tuplets.size() == 3u);
+            CHECK(all->window.spanners.size() == 7u);
+            CHECK(all->window.voltas.size() == 2u);
+            const auto ref_all = print_window(merged, {.ids = ids, .max_bytes = 256 * 1024});
+            CHECK(all->text.text == ref_all.text);
+
+            // 2. Truncation right on bar 135 (after bar 134 fits) forces bar 135 to be read and rolled back
+            //    cleanly with its newly introduced tuplet and note-owned glissando discarded.
+            const auto pre135 = (*document)->read_music({.first_measure = 0, .measure_count = 135}, {.ids = ids, .max_bytes = 256 * 1024});
+            REQUIRE(pre135);
+            const auto cut_135_budget = pre135->text.text.size() + 10;
+            const auto cut =
+                (*document)->read_music({.first_measure = 0, .measure_count = loia::max_value<loia::i32>(), .clamp_to_score_end = true},
+                                        {.ids = ids, .max_bytes = cut_135_budget});
+            REQUIRE(cut, "{}", cut.error().message.c_str());
+            const auto ref_cut = print_window(merged, {.ids = ids, .max_bytes = cut_135_budget});
+            REQUIRE(cut->text.next_measure.has_value());
+            CHECK(*cut->text.next_measure == 135);
+            CHECK(cut->text.next_measure == ref_cut.next_measure);
+            CHECK(cut->text.text == ref_cut.text);
+            CHECK(cut->window.measures.size() == 135u);
+            CHECK(cut->window.tuplets.size() == 1u);
+            CHECK(cut->window.tuplets[0].id == merged.tuplets[0].id);
+            CHECK(cut->window.spanners.size() == 4u);
+            CHECK(cut->window.voltas.size() == 1u);
+            CHECK(cut->window.voltas[0].id == merged.voltas[0].id);
+
+            // 3. Truncation between bar 136 and bar 185 keeps 2 tuplets and drops bar 185+ spanners/voltas/tuplets.
+            const auto bar_160_pos = ref_all.text.find("\nBar 160");
+            REQUIRE(bar_160_pos.has_value());
+            const auto mid =
+                (*document)->read_music({.first_measure = 0, .measure_count = loia::max_value<loia::i32>(), .clamp_to_score_end = true},
+                                        {.ids = ids, .max_bytes = *bar_160_pos});
+            REQUIRE(mid);
+            const auto ref_mid = print_window(merged, {.ids = ids, .max_bytes = *bar_160_pos});
+            REQUIRE(mid->text.next_measure.has_value());
+            CHECK(mid->text.next_measure == ref_mid.next_measure);
+            CHECK(mid->text.text == ref_mid.text);
+            CHECK(*mid->text.next_measure > 135);
+            CHECK(*mid->text.next_measure < 185);
+            CHECK(mid->window.tuplets.size() == 2u);
+            CHECK(mid->window.spanners.size() == 5u);
+            CHECK(mid->window.voltas.size() == 1u);
+
+            // 4. Mid-window start at bar 2 captures incoming crossing HairPin, Slur, and note-owned Glissando with "←".
+            const auto unbudgeted_mid = (*document)->read_music({.first_measure = 2, .measure_count = 10});
+            REQUIRE(unbudgeted_mid);
+            const auto crossing = (*document)->read_music({.first_measure = 2, .measure_count = 10}, {.ids = ids, .max_bytes = 512});
+            REQUIRE(crossing);
+            const auto ref_crossing = print_window(*unbudgeted_mid, {.ids = ids, .max_bytes = 512});
+            CHECK(crossing->text.next_measure == ref_crossing.next_measure);
+            CHECK(crossing->text.text == ref_crossing.text);
+            CHECK(crossing->text.text.contains("\xe2\x86\x90"
+                                               "HairPin(crescendo)"));
+            CHECK(crossing->text.text.contains("\xe2\x86\x90"
+                                               "Slur"));
+            CHECK(crossing->text.text.contains("\xe2\x86\x90"
+                                               "Glissando(wavy)"));
+        }
+    }
+
+    // Part B: Dense ReadBudget truncation on bar k > 0 stops cleanly and allows resuming; bar 0 still returns RESOURCE_LIMIT.
+    {
+        loia::String bars;
+        for (int bar = 0; bar < 16; ++bar) {
+            if (bar == 10) {
+                bars += "<Measure><voice>"
+                        "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>eighth</baseNote></Tuplet>"
+                        "<Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                        "<Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+                        "<Chord><durationType>eighth</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord><endTuplet/>"
+                        "<Rest><durationType>half</durationType><dots>1</dots></Rest></voice></Measure>";
+            } else {
+                bars += "<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>";
+            }
+        }
+        auto document = open_fixture(piano_score_xml(bars));
+        REQUIRE(document);
+        for (auto *measure = read_test::master_of(**document).first_measure(); measure; measure = measure->next_measure()) {
+            auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST);
+            REQUIRE(segment != nullptr);
+            for (int row = 0; row < 3000; ++row) {
+                auto *mark = engrave::score::Factory::create_staff_text(segment);
+                mark->set_track(0);
+                mark->set_plain_text(loia::String("m"));
+                segment->add(mark);
+            }
+        }
+        read_test::expect_code((*document)->read_music({.measure_count = 16}), ErrorCode::RESOURCE_LIMIT, "dense unbudgeted read");
+        const auto page1 = (*document)->read_music({.measure_count = 16}, {.max_bytes = 64 * 1024 * 1024});
+        REQUIRE(page1, "{}", page1.error().message.c_str());
+        REQUIRE(page1->text.next_measure.has_value());
+        CHECK(*page1->text.next_measure > 0);
+        CHECK(*page1->text.next_measure <= 10);
+        CHECK(page1->window.measures.size() == static_cast<loia::usize>(*page1->text.next_measure));
+        CHECK(page1->window.tuplets.empty());
+
+        const auto page2 = (*document)->read_music(
+            {.first_measure = *page1->text.next_measure, .measure_count = 16 - *page1->text.next_measure}, {.max_bytes = 64 * 1024 * 1024});
+        REQUIRE(page2, "{}", page2.error().message.c_str());
+        CHECK(!page2->text.next_measure.has_value());
+        CHECK(page2->window.measures.size() == static_cast<loia::usize>(16 - *page1->text.next_measure));
+        CHECK(page2->window.tuplets.size() == 1u);
+
+        // Bar 0 itself exceeding ReadBudget must still return RESOURCE_LIMIT.
+        auto *bar0_seg = read_test::master_of(**document).first_measure()->first(engrave::score::SegmentType::CHORD_REST);
+        REQUIRE(bar0_seg != nullptr);
+        for (int row = 0; row < 31000; ++row) {
+            auto *mark = engrave::score::Factory::create_staff_text(bar0_seg);
+            mark->set_track(0);
+            mark->set_plain_text(loia::String("x"));
+            bar0_seg->add(mark);
+        }
+        read_test::expect_code((*document)->read_music({.measure_count = 16}, {.max_bytes = 64 * 1024 * 1024}), ErrorCode::RESOURCE_LIMIT,
+                               "bar 0 dense read limit");
+    }
+}
+
+TEST("MusicRead/PagedReadExplicitCountAndBoundsValidation") {
+    auto document = open_fixture(clarinet_fixture);
+    REQUIRE(document);
+
+    // Explicit count that fits within budget leaves next_measure unset.
+    const auto fits = (*document)->read_music({.first_measure = 0, .measure_count = 2}, {.max_bytes = 65536});
+    const auto unbudgeted = (*document)->read_music({.first_measure = 0, .measure_count = 2});
+    REQUIRE((fits && unbudgeted));
+    CHECK(fits->window.measures.size() == 2u);
+    CHECK(!fits->text.next_measure.has_value());
+    CHECK(fits->text.text == print_window(*unbudgeted).text);
+
+    // Explicit count that exceeds budget sets next_measure.
+    const auto truncated = (*document)->read_music({.first_measure = 0, .measure_count = 3}, {.max_bytes = 1});
+    REQUIRE(truncated);
+    CHECK(truncated->window.measures.size() == 1u);
+    CHECK(truncated->text.next_measure == 1);
+
+    // Explicit count past EOF with clamp_to_score_end = false returns INVALID_ARGUMENT.
+    read_test::expect_code(
+        (*document)->read_music({.first_measure = 1, .measure_count = 5, .clamp_to_score_end = false}, {.max_bytes = 65536}),
+        ErrorCode::INVALID_ARGUMENT, "paged count past score end");
+    read_test::expect_code((*document)->read_music({.first_measure = 0, .measure_count = 0}, {.max_bytes = 65536}),
+                           ErrorCode::INVALID_ARGUMENT, "paged zero count");
+
+    // max_bytes == 0 still enforces the 128-measure cap and formats the full window otherwise.
+    read_test::expect_code((*document)->read_music({.measure_count = 129}, {.max_bytes = 0}), ErrorCode::RESOURCE_LIMIT,
+                           "unbudgeted paged measure limit");
+    const auto full_zero = (*document)->read_music({.measure_count = 3}, {.max_bytes = 0});
+    const auto full_raw = (*document)->read_music({.measure_count = 3});
+    REQUIRE((full_zero && full_raw));
+    CHECK(!full_zero->text.next_measure.has_value());
+    CHECK(full_zero->text.text == print_window(*full_raw).text);
+}
+
 } // namespace

@@ -623,19 +623,17 @@ static Spanner *try_create_spanner(loia::StrView tag, ReadContext &ctx, bool req
         return nullptr;
     }
 
-    EngravingItem *item = Factory::create_item(type, ctx.dummy());
+    OwnedPtr<EngravingItem> item(Factory::create_item(type, ctx.dummy()));
     if (!item || !item->is_spanner()) {
-        delete item;
         return nullptr;
     }
 
-    Spanner *spanner = to_spanner(item);
+    Spanner *spanner = to_spanner(item.get());
     if ((spanner->anchor() == Spanner::Anchor::NOTE) != require_note_anchor) {
-        delete item;
         return nullptr;
     }
 
-    return spanner;
+    return to_spanner(item.release());
 }
 
 void TRead::read_score_spanners(Score *score, XmlReader &e, ReadContext &ctx) {
@@ -966,13 +964,10 @@ void TRead::read(FretDiagram *d, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "mag") {
             TRead::read_property(d, e, ctx, Pid::MAG);
         } else if (tag == "Harmony") {
-            Harmony *h = Factory::create_harmony(d->score()->dummy());
-            read(h, e, ctx);
-            if (h->chords().empty()) {
-                // Invalid harmony
-                delete h;
-            } else {
-                d->add(h);
+            OwnedPtr<Harmony> h(Factory::create_harmony(d->score()->dummy()));
+            read(h.get(), e, ctx);
+            if (!h->chords().empty()) {
+                d->add(h.release());
             }
         } else if (read_property(d, tag, e, ctx, Pid::FRET_SHOW_FINGERINGS)) {
         } else if (read_property(d, tag, e, ctx, Pid::FRET_FINGERING)) {

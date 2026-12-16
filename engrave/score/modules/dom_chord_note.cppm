@@ -748,7 +748,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 
@@ -1050,7 +1050,7 @@ public:
     ~Chord();
     Chord &operator=(const Chord &) = delete;
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         articulations_.clear();
         tremolo_single_chord_ = {};
         tremolo_two_chord_ = {};
@@ -1060,7 +1060,7 @@ public:
         notes_.clear();
         starting_spanners_.clear();
         ending_spanners_.clear();
-        ChordRest::clear_dom_links_for_rollback();
+        ChordRest::clear_dom_links_for_tx();
     }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const;
@@ -1430,7 +1430,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     friend struct TremoloTwoChord;
@@ -1587,14 +1587,14 @@ public:
 
     ~Note();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         accidental_ = {};
         el_.clear();
         tie_for_ = {};
         tie_back_ = {};
         spanner_for_.clear();
         spanner_back_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     inline void rebind_jump_points_after_restore() noexcept { jump_points_.rebind_owner(this); }
@@ -2146,7 +2146,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     Note(DummyParentOr<Chord> ch);

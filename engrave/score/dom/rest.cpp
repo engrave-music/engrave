@@ -54,7 +54,7 @@ Rest::Rest(const Rest &r, Rest *link_source) : Rest(ElementType::REST, r, link_s
 
 Rest::Rest(ElementType type, const Rest &r, Rest *link_source) : ChordRest(type, r, link_source != nullptr) {
     const bool link = link_source != nullptr;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         authored_overrides = r.authored_overrides;
         gap_ = r.gap_;
         dead_slapped_ = r.dead_slapped_;

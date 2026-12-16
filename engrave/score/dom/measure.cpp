@@ -67,8 +67,8 @@ MStaff::~MStaff() noexcept {
     delete down;
 }
 
-MStaff::MStaff(const MStaff &m) : score_(EngravingObject::is_checkpoint_copy_active() ? nullptr : m.score_) {
-    if (EngravingObject::is_checkpoint_copy_active()) {
+MStaff::MStaff(const MStaff &m) : score_(EngravingObject::is_tx_snapshot_active() ? nullptr : m.score_) {
+    if (EngravingObject::is_tx_snapshot_active()) {
         measure_number_ = m.measure_number_;
         decorations = m.decorations;
         mm_range_text_ = m.mm_range_text_;
@@ -203,7 +203,7 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
 }
 
 Measure::Measure(const Measure &m) : MeasureBase(m) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         segments_ = m.segments_;
         tuplets_ = m.tuplets_;
         mstaves_.reserve(m.mstaves_.size());

@@ -64,7 +64,7 @@ MeasureBase::MeasureBase(const MeasureBase &m) : MeasureBase(m.type(), m) {}
 MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem(type, m) {
     tick_ = m.tick_;
 
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         len_ = m.len_;
         list_index_ = m.list_index_;
         el_ = m.el_;

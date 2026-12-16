@@ -983,7 +983,7 @@ static void add_lyric(MusicXmlLogger *logger, const XmlStreamReader *const xmlre
                       MusicXmlLyricsExtend &extended_lyrics) {
     if (lyric_no > ::engrave::io::musicxml::max_lyrics) {
         logger->log_error(engrave::base::text_ops::arg("too much lyrics (>%1)", ::engrave::io::musicxml::max_lyrics), xmlreader);
-        delete l;
+        OwnedPtr<Lyrics>{l};
     } else {
         l->set_verse(lyric_no);
         l->init_text_style_type(l->is_even() ? TextStyleType::LYRICS_EVEN : TextStyleType::LYRICS_ODD, /*preserveDifferent*/ true);
@@ -1081,7 +1081,7 @@ void MusicXmlParserPass2::add_elem_offset(engrave::score::EngravingItem *el, eng
 
         if (!st->is_system_object_staff() && st->idx() != 0) {
             if (finale) {
-                delete el;
+                OwnedPtr<EngravingItem>{el};
                 return;
             }
             score->add_system_object_staff(st);
@@ -1920,7 +1920,7 @@ static void cleanup_unterminated_tie(Tie *tie, const Score *score, bool fix_for_
 
     // Delete unterminated ties pending fully featured l.v. ties & ties over repeats
     unterminated_tie_note->remove(tie);
-    delete tie;
+    OwnedPtr<Tie>{tie};
 
     // Add Laissez Vibrer instead
     LaissezVib *lv_tie = Factory::create_laissez_vib(unterminated_tie_note);
@@ -2088,7 +2088,7 @@ static OwnedPtr<BarLine> create_barline(const Score *score, const track_idx_t tr
 static void replace_track_element(Segment *segment, EngravingItem *item) {
     if (auto *previous = segment->element(item->track())) {
         segment->remove(previous);
-        delete previous;
+        OwnedPtr<EngravingItem>{previous};
     }
     segment->add(item);
 }
@@ -2363,7 +2363,7 @@ void MusicXmlParserPass2::part() {
             sp->score()->add_element(sp);
         } else {
             // incomplete spanner -> cleanup
-            delete sp;
+            OwnedPtr<SLine>{sp};
         }
         ++i;
     }
@@ -2491,7 +2491,7 @@ static void remove_beam(Beam *&beam) {
     for (ChordRest *cr : beam->elements()) {
         cr->set_beam_mode(BeamMode::NONE);
     }
-    delete beam;
+    OwnedPtr<Beam>{beam};
     beam = nullptr;
 }
 
@@ -3688,20 +3688,19 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
 
     // do dynamics
     for (auto it = dynamics_list_.begin(); it != dynamics_list_.end(); ++it) {
-        Dynamic *dynamic = create_imported_dynamic(score_, *it);
+        OwnedPtr<Dynamic> dynamic(create_imported_dynamic(score_, *it));
         // Preserve the existing direction visibility policy.
         dynamic->set_visible(visible_);
 
         if (is_dynamic_range) {
             if (it == dynamics_list_.begin()) {
-                first_dyn = dynamic;
+                first_dyn = dynamic.get();
             } else if (it == dynamics_list_.end() - 1 && first_dyn) {
                 // append hyphen and this dynamic to first
                 auto combined = first_dyn->styled_text();
                 combined.append_symbol(SymId::DYNAMIC_COMBINED_SEPARATOR_HYPHEN);
                 combined.append(dynamic->styled_text());
                 first_dyn->set_styled_text(loia::move(combined));
-                delete dynamic;
                 continue;
             }
         }
@@ -3721,7 +3720,8 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
 
         // Add element to score later, after collecting all the others and sorting by default-y
         // This allows default-y to be at least respected by the order of elements
-        delayed_directions.emplace_back(it->has_total_y ? it->total_y : 100, dynamic, track_, dynamics_placement, measure, tick + offset_);
+        delayed_directions.emplace_back(it->has_total_y ? it->total_y : 100, dynamic.release(), track_, dynamics_placement, measure,
+                                        tick + offset_);
     }
 
     add_inferred_hairpin(tick + offset_, is_vocal_staff);
@@ -3741,7 +3741,7 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
         MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({desc.tp, desc.nr});
         if (spdesc.is_stopped) {
             logger_->log_error("spanner already stopped", &e_);
-            delete desc.sp;
+            OwnedPtr<SLine>{desc.sp};
         } else {
             if (spdesc.is_started) {
                 // Adjustments to ottavas by the offset value are unwanted
@@ -3773,7 +3773,7 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
         MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({desc.tp, desc.nr});
         if (spdesc.is_started) {
             logger_->log_error("spanner already started", &e_);
-            delete desc.sp;
+            OwnedPtr<SLine>{desc.sp};
         } else {
             loia::String spanner_placement = placement();
             // Case-based defaults
@@ -4664,7 +4664,7 @@ static loia::String find_detached_repeat_number(const Measure *measure, const tr
             const loia::String text = to_text_base(el)->plain_text();
             if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                 directions.erase(it);
-                delete el;
+                OwnedPtr<EngravingItem>{el};
                 return " " + text;
             }
         }
@@ -4677,7 +4677,7 @@ static loia::String find_detached_repeat_number(const Measure *measure, const tr
                 const loia::String text = to_text_base(el)->plain_text();
                 if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                     s->remove_annotation(el);
-                    delete el;
+                    OwnedPtr<EngravingItem>{el};
                     return " " + text;
                 }
             }
@@ -5670,7 +5670,7 @@ void MusicXmlParserPass2::clear_spanner(const MusicXmlSpannerDesc &d) {
 
 void MusicXmlParserPass2::delete_handled_spanner(SLine *const &spanner) {
     engrave::base::remove(spanners_, spanner);
-    delete spanner;
+    OwnedPtr<SLine>{spanner};
 }
 
 InferredPercInstr MusicXmlParserPass2::inferred_perc_instr(const Fraction &tick, const track_idx_t track_idx) {
@@ -6075,7 +6075,7 @@ void MusicXmlParserPass2::do_ending(const loia::String &part_id, Measure *measur
                 // Delete any hidden redundant voltas before
                 while (redundant_volta && !redundant_volta->visible()) {
                     score_->remove_element(redundant_volta);
-                    delete redundant_volta;
+                    OwnedPtr<Volta>{redundant_volta};
                     redundant_volta = find_redundant_volta(pass1_.track_for_part(part_id), measure);
                 }
             }
@@ -7709,13 +7709,13 @@ FiguredBassItem *MusicXmlParserPass2::figure(const int idx, const bool paren, Fi
  */
 
 FiguredBass *MusicXmlParserPass2::figured_bass() {
-    FiguredBass *fb = Factory::create_figured_bass(score_->dummy());
+    OwnedPtr<FiguredBass> fb(Factory::create_figured_bass(score_->dummy()));
 
     const bool parentheses = e_.ascii_attribute("parentheses") == "yes";
     const bool print_object = e_.ascii_attribute("print-object") != "no";
     const loia::String placement = e_.attribute("placement");
 
-    color_item(fb, Color::from_string(e_.attribute("color")));
+    color_item(fb.get(), Color::from_string(e_.attribute("color")));
     fb->set_visible(print_object);
 
     loia::String normalized_text;
@@ -7728,9 +7728,9 @@ FiguredBass *MusicXmlParserPass2::figured_bass() {
                 fb->set_ticks(dura);
             }
         } else if (e_.name() == "figure") {
-            FiguredBassItem *p_item = figure(idx++, parentheses, fb);
+            FiguredBassItem *p_item = figure(idx++, parentheses, fb.get());
             p_item->set_track(0 /* TODO fb->track() */);
-            p_item->set_ownership_parent(fb);
+            p_item->set_ownership_parent(fb.get());
             fb->append_item(p_item);
             // add item normalized text
             if (!normalized_text.empty()) {
@@ -7739,7 +7739,6 @@ FiguredBass *MusicXmlParserPass2::figured_bass() {
             normalized_text.append(p_item->normalized_text());
         } else {
             skip_log_curr_elem();
-            delete fb;
             return 0;
         }
     }
@@ -7751,11 +7750,10 @@ FiguredBass *MusicXmlParserPass2::figured_bass() {
     fb->reset_property(Pid::OFFSET);
 
     if (normalized_text.empty()) {
-        delete fb;
         return 0;
     }
 
-    return fb;
+    return fb.release();
 }
 
 //---------------------------------------------------------
@@ -8371,12 +8369,10 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             logger->log_error(loia::String("ignoring duplicate slur start"), xmlreader);
         } else if (slurs[slur_no].is_stop()) {
             // slur start when slur already stopped: wrap up
-            Slur *new_slur = slurs[slur_no].slur();
+            OwnedPtr<Slur> new_slur(slurs[slur_no].slur());
             slurs[slur_no] = SlurDesc();
 
             if (new_slur->end_element() == cr && note) {
-                delete new_slur;
-
                 // Slur starts & ends on same chord - add lv instead
                 LaissezVib *lv_tie = Factory::create_laissez_vib(note);
                 note->score()->add_element_linked(lv_tie);
@@ -8385,14 +8381,13 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             const Fraction tick2 = new_slur->end_element()->tick();
             if (tick2 < tick) {
                 logger->log_error(loia::String("slur end is before slur start"), xmlreader);
-                delete new_slur;
                 return;
             }
             new_slur->set_track(track);
             new_slur->set_tick(tick);
             new_slur->set_start_element(cr);
             new_slur->set_tick2(tick2);
-            score->add_element(new_slur);
+            score->add_element(new_slur.release());
         } else {
             // slur start for new slur: init
             Slur *new_slur = notation.name() == "slur" ? Factory::create_slur(score->dummy()) :
@@ -8428,12 +8423,10 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
     } else if (slur_type == "stop") {
         if (slurs[slur_no].is_start()) {
             // slur stop when slur already started: wrap up
-            Slur *new_slur = slurs[slur_no].slur();
+            OwnedPtr<Slur> new_slur(slurs[slur_no].slur());
             slurs[slur_no] = SlurDesc();
 
             if (new_slur->start_element() == cr && note) {
-                delete new_slur;
-
                 // Slur starts & ends on same chord - add lv instead
                 LaissezVib *lv_tie = Factory::create_laissez_vib(note);
                 note->score()->add_element_linked(lv_tie);
@@ -8445,7 +8438,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
                 new_slur->set_track2(track);
             }
             new_slur->set_end_element(cr);
-            score->add_element(new_slur);
+            score->add_element(new_slur.release());
         } else if (slurs[slur_no].is_stop()) {
             // slur stop when slur already stopped: report error
             logger->log_error(loia::String("ignoring duplicate slur stop"), xmlreader);
@@ -8999,7 +8992,7 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
             cl->set_ownership_parent(note);
             note->chord()->add(cl);
             spanners.erase(gliss);
-            delete gliss;
+            OwnedPtr<Glissando>{gliss};
             gliss = nullptr;
         } else {
             // Remove glissandos longer than 16 beats

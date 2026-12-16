@@ -45,7 +45,7 @@ Parenthesis::Parenthesis(DummyParentOr<EngravingItem> parent) : EngravingItem(El
 
 Parenthesis::Parenthesis(const Parenthesis &p) : EngravingItem(p) {
     direction_value = p.direction_value;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         follow_parent_color_ = p.follow_parent_color_;
     }
 }

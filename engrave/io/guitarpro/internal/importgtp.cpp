@@ -1355,7 +1355,7 @@ void GuitarPro::rests_for_empty_beats(Segment *seg, Measure *measure, ChordRest 
                 last_segment = nullptr;
             }
             measure->remove(seg);
-            delete seg;
+            OwnedPtr<Segment>{seg};
         }
     }
 }
@@ -2503,7 +2503,7 @@ bool GuitarPro3::read(IODevice *io) {
                 } else {
                     if (segment->cr(track)) {
                         segment->remove(segment->cr(track));
-                        delete cr;
+                        OwnedPtr<ChordRest>{cr};
                         cr = 0;
                     }
                     cr = Factory::create_rest(segment);
@@ -2572,7 +2572,7 @@ bool GuitarPro3::read(IODevice *io) {
                     if (segment->cr(track)) {
                         segment->remove(cr);
                     }
-                    delete cr;
+                    OwnedPtr<ChordRest>{cr};
                     cr = Factory::create_rest(segment);
                     cr->set_ticks(l);
                     cr->set_track(track);
@@ -2584,12 +2584,12 @@ bool GuitarPro3::read(IODevice *io) {
                 if (cr && (cr->is_chord())) {
                     if (beat_effects >= 200) {
                         beat_effects -= 200;
-                        Articulation *art = Factory::create_articulation(cr);
+                        OwnedPtr<Articulation> art(Factory::create_articulation(cr));
                         art->set_sym_id(SymId::GUITAR_FADE_OUT);
                         art->set_anchor(ArticulationAnchor::TOP);
                         art->set_property_flags(Pid::ARTICULATION_ANCHOR, PropertyFlags::UNSTYLED);
-                        if (!EditChord::toggle_articulation(score, cr, art)) {
-                            delete art;
+                        if (EditChord::toggle_articulation(score, cr, art.get())) {
+                            static_cast<void>(art.release());
                         }
                     }
 
@@ -2647,7 +2647,7 @@ bool GuitarPro3::read(IODevice *io) {
                         auto cr = seg->cr(track);
                         if (cr) {
                             seg->remove(cr);
-                            delete cr;
+                            OwnedPtr<ChordRest>{cr};
                         }
                     }
                     seg = seg->next();
@@ -2728,20 +2728,19 @@ int GuitarPro3::read_beat_effects(int track, Segment *segment) {
         int strokeup = read_u_int8();   // up stroke length
         int strokedown = read_u_int8(); // down stroke length
 
-        Arpeggio *a = Factory::create_arpeggio(score->dummy());
+        OwnedPtr<Arpeggio> a(Factory::create_arpeggio(score->dummy()));
         if (strokeup > 0) {
             a->set_arpeggio_type(ArpeggioType::UP_STRAIGHT);
         } else if (strokedown > 0) {
             a->set_arpeggio_type(ArpeggioType::DOWN_STRAIGHT);
         } else {
-            delete a;
-            a = 0;
+            a.reset();
         }
 
         if (a) {
             ChordRest *cr = Factory::create_chord(segment);
             cr->set_track(track);
-            cr->add(a);
+            cr->add(a.release());
             segment->add(cr);
         }
     }

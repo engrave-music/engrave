@@ -192,7 +192,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
 void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, int staff_idx, bool irregular) {
     Segment *segment = nullptr;
     loia::Vec<Chord *> grace_notes;
-    Beam *starting_beam = nullptr;
+    OwnedPtr<Beam> starting_beam;
     Tuplet *tuplet = nullptr;
     Fermata *fermata = nullptr;
 
@@ -213,9 +213,9 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             LOGD() << "read midi tick";
             ctx.set_tick(Fraction::from_ticks(ctx.file_division(e.read_int())));
         } else if (tag == "BarLine") {
-            BarLine *bar_line = Factory::create_bar_line(ctx.dummy());
+            OwnedPtr<BarLine> bar_line(Factory::create_bar_line(ctx.dummy()));
             bar_line->set_track(ctx.track());
-            TRead::read(bar_line, e, ctx);
+            TRead::read(bar_line.get(), e, ctx);
             //
             //  StartRepeatBarLine: at rtick == 0, always BarLineType::START_REPEAT
             //  BarLine:            in the middle of a measure, has no semantic
@@ -230,8 +230,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                 st = SegmentType::START_REPEAT_BAR_LINE;
             } else if (bar_line->bar_line_type() == BarLineType::START_REPEAT && t == measure->ticks()) {
                 // old version, ignore
-                delete bar_line;
-                bar_line = 0;
+                bar_line.reset();
             } else if (t.is_zero() && segment == 0) {
                 st = SegmentType::BEGIN_BAR_LINE;
             } else {
@@ -239,11 +238,11 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             }
             if (bar_line) {
                 segment = measure->get_segment_r(st, t);
-                if (EngravingItem *existing = segment->element(bar_line->track()); existing && existing != bar_line) {
+                if (EngravingItem *existing = segment->element(bar_line->track()); existing && existing != bar_line.get()) {
                     segment->remove(existing);
-                    delete existing;
+                    OwnedPtr<EngravingItem>{existing};
                 }
-                segment->add(bar_line);
+                segment->add(bar_line.release());
             }
             if (fermata) {
                 segment->add(fermata);
@@ -254,8 +253,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             chord->set_track(ctx.track());
             TRead::read(chord, e, ctx);
             if (starting_beam) {
-                starting_beam->add(chord); // also calls chord->setBeam(startingBeam)
-                starting_beam = nullptr;
+                starting_beam.release()->add(chord); // also calls chord->setBeam(startingBeam)
             }
             //                  if (tuplet && !chord->isGrace())
             //                        chord->readAddTuplet(tuplet);
@@ -265,7 +263,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             } else {
                 if (EngravingItem *existing = segment->element(chord->track()); existing && existing != chord) {
                     segment->remove(existing);
-                    delete existing;
+                    OwnedPtr<EngravingItem>{existing};
                 }
                 segment->add(chord);
                 for (loia::usize i = 0; i < grace_notes.size(); ++i) {
@@ -291,7 +289,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                 TRead::read(mmr, e, ctx);
                 if (EngravingItem *existing = segment->element(mmr->track()); existing && existing != mmr) {
                     segment->remove(existing);
-                    delete existing;
+                    OwnedPtr<EngravingItem>{existing};
                 }
                 segment->add(mmr);
                 ctx.inc_tick(mmr->actual_ticks());
@@ -303,13 +301,12 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                 rest->set_track(ctx.track());
                 TRead::read(rest, e, ctx);
                 if (starting_beam) {
-                    starting_beam->add(rest); // also calls rest->setBeam(startingBeam)
-                    starting_beam = nullptr;
+                    starting_beam.release()->add(rest); // also calls rest->setBeam(startingBeam)
                 }
 
                 if (EngravingItem *existing = segment->element(rest->track()); existing && existing != rest) {
                     segment->remove(existing);
-                    delete existing;
+                    OwnedPtr<EngravingItem>{existing};
                 }
                 segment->add(rest);
                 if (fermata) {
@@ -407,14 +404,13 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             }
         } else if (tag == "Text") {
             segment = measure->get_segment(SegmentType::CHORD_REST, ctx.tick());
-            StaffText *t = Factory::create_staff_text(segment);
+            OwnedPtr<StaffText> t(Factory::create_staff_text(segment));
             t->set_track(ctx.track());
-            TRead::read(t, e, ctx);
+            TRead::read(t.get(), e, ctx);
             if (t->empty()) {
                 LOGD("==reading empty text: deleted");
-                delete t;
             } else {
-                segment->add(t);
+                segment->add(t.release());
             }
         }
         //----------------------------------------------------
@@ -433,18 +429,15 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             segment->add(expr);
         } else if (tag == "Harmony") {
             segment = measure->get_segment(SegmentType::CHORD_REST, ctx.tick());
-            Harmony *el = Factory::create_harmony(segment);
+            OwnedPtr<Harmony> el(Factory::create_harmony(segment));
 
             el->set_track(ctx.track());
-            TRead::read(el, e, ctx);
+            TRead::read(el.get(), e, ctx);
             if (el->system_flag() && el->is_top_system_object()) {
                 el->set_track(0); // original system object always goes on top
             }
-            if (el->chords().empty()) {
-                // Invalid harmony
-                delete el;
-            } else {
-                segment->add(el);
+            if (!el->chords().empty()) {
+                segment->add(el.release());
             }
         } else if (tag == "FretDiagram") {
             segment = measure->get_segment(SegmentType::CHORD_REST, ctx.tick());
@@ -582,18 +575,17 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                 if (tuplet) {
                     tuplet->remove(old_tuplet);
                 }
-                delete old_tuplet;
+                OwnedPtr<Tuplet>{old_tuplet};
             }
             e.read_next();
         } else if (tag == "Beam") {
-            Beam *beam = Factory::create_beam(ctx.score());
+            OwnedPtr<Beam> beam(Factory::create_beam(ctx.score()));
             beam->set_track(ctx.track());
-            TRead::read(beam, e, ctx);
+            TRead::read(beam.get(), e, ctx);
             if (starting_beam) {
                 LOGD("The read beam was not used");
-                delete starting_beam;
             }
-            starting_beam = beam;
+            starting_beam = loia::move(beam);
         } else if (tag == "Segment" && segment) {
             TRead::read(segment, e, ctx);
         } else if (tag == "Ambitus") {
@@ -608,7 +600,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
     }
     if (starting_beam) {
         LOGD("The read beam was not used");
-        delete starting_beam;
+        starting_beam.reset();
     }
     if (tuplet) {
         LOGD("Measure:readVoice: measure index=%d, <endTuplet/> not found", ctx.current_measure_index());
@@ -616,7 +608,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             if (tuplet->tuplet()) {
                 tuplet->tuplet()->remove(tuplet);
             }
-            delete tuplet;
+            OwnedPtr<Tuplet>{tuplet};
         }
     }
     if (fermata) {

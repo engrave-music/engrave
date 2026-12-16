@@ -152,12 +152,12 @@ void SwingDetector::apply_swing() {
         // remove central rest
         ChordRest *cr = elements[1];
         cr->score()->remove_element(cr);
-        delete cr;
+        OwnedPtr<ChordRest>{cr};
     }
 
     if (tuplet) {
         // delete tuplet
-        delete tuplet;
+        OwnedPtr<Tuplet>{tuplet};
         tuplet = nullptr;
     }
     if (!swing_applied) {

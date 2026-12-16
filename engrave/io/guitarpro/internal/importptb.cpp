@@ -717,7 +717,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
                 // reach the score.  Keep the beat's position and duration as a rest.
                 LOGE() << "beat has no importable notes, using a rest";
                 segment->remove(chord);
-                delete chord;
+                OwnedPtr<Chord>{chord};
                 auto rest = Factory::create_rest(segment);
                 cr = rest;
                 rest->set_track(staff * ::engrave::score::voices);

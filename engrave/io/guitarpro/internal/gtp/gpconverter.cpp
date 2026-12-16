@@ -367,7 +367,7 @@ void GPConverter::fix_empty_measures() {
                 }
 
                 seg_item_pairs[i].first->remove(rest);
-                delete rest;
+                OwnedPtr<Rest>{rest};
             }
 
             Rest *rest = to_rest(seg_item_pairs[0].second);
@@ -380,7 +380,7 @@ void GPConverter::fix_empty_measures() {
                         tuplet->tuplet()->remove(tuplet);
                     }
 
-                    delete tuplet;
+                    OwnedPtr<Tuplet>{tuplet};
                 }
             }
         }
@@ -451,7 +451,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i3
                 if (!restate_time_sig) continue;
                 if (EngravingItem *existing = s->element(track)) {
                     s->remove(existing);
-                    delete existing;
+                    OwnedPtr<EngravingItem>{existing};
                 }
                 TimeSig *ts = Factory::create_time_sig(s);
                 ts->set_sig(score_time_sig);
@@ -512,16 +512,16 @@ Fraction GPConverter::convert_beat(const GPBeat *beat, ChordRestContainer &grace
 
     auto cur_segment = last_measure->get_segment(SegmentType::CHORD_REST, ctx.cur_tick);
 
-    ChordRest *cr = add_chord_rest(beat, ctx);
-    if (cr) {
-        cur_segment->set_ticks(cr->ticks());
+    OwnedPtr<ChordRest> owned_cr(add_chord_rest(beat, ctx));
+    if (owned_cr) {
+        cur_segment->set_ticks(owned_cr->ticks());
     }
     if (beat->grace_notes() != GPBeat::GraceNotes::NONE) {
-        if (cr->is_rest()) {
-            delete cr;
+        if (owned_cr->is_rest()) {
             return ctx.cur_tick;
         }
 
+        ChordRest *cr = owned_cr.release();
         cur_segment->add(cr);
 
         grace_chords.push_back({cr, beat});
@@ -529,6 +529,7 @@ Fraction GPConverter::convert_beat(const GPBeat *beat, ChordRestContainer &grace
         return ctx.cur_tick;
     }
 
+    ChordRest *cr = owned_cr.release();
     cur_segment->add(cr);
 
     if (cr->is_chord()) {
@@ -1725,10 +1726,10 @@ void GPConverter::add_ornament(const GPNote *gpnote, Note *note) {
         return SymId::ORNAMENT_UP_PRALL;
     };
 
-    Articulation *art = engrave::score::Factory::create_articulation(score_value->dummy());
+    OwnedPtr<Articulation> art(engrave::score::Factory::create_articulation(score_value->dummy()));
     art->set_sym_id(score_ornament(gpnote->ornament()));
-    if (!EditChord::toggle_articulation(score_value, note, art)) {
-        delete art;
+    if (EditChord::toggle_articulation(score_value, note, art.get())) {
+        static_cast<void>(art.release());
     }
 }
 
@@ -2543,10 +2544,10 @@ void GPConverter::add_fadding(const GPBeat *beat, ChordRest *cr) {
         }
     };
 
-    Articulation *art = engrave::score::Factory::create_articulation(score_value->dummy());
+    OwnedPtr<Articulation> art(engrave::score::Factory::create_articulation(score_value->dummy()));
     art->set_sym_id(score_fadding(beat->fadding()));
-    if (!EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art)) {
-        delete art;
+    if (EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art.get())) {
+        static_cast<void>(art.release());
     }
 }
 
@@ -2571,10 +2572,10 @@ void GPConverter::add_pick_stroke(const GPBeat *beat, ChordRest *cr) {
         }
     };
 
-    Articulation *art = engrave::score::Factory::create_articulation(score_value->dummy());
+    OwnedPtr<Articulation> art(engrave::score::Factory::create_articulation(score_value->dummy()));
     art->set_sym_id(score_pick_stroke(beat->pick_stroke()));
-    if (!EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art)) {
-        delete art;
+    if (EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art.get())) {
+        static_cast<void>(art.release());
     }
 }
 
@@ -2616,10 +2617,10 @@ void GPConverter::add_wah(const GPBeat *beat, ChordRest *cr) {
         return SymId::BRASS_MUTE_CLOSED;
     };
 
-    Articulation *art = Factory::create_articulation(score_value->dummy());
+    OwnedPtr<Articulation> art(Factory::create_articulation(score_value->dummy()));
     art->set_sym_id(score_wah(beat->wah()));
-    if (!EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art)) {
-        delete art;
+    if (EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art.get())) {
+        static_cast<void>(art.release());
     }
 }
 
@@ -2631,15 +2632,15 @@ void GPConverter::add_golpe(const GPBeat *beat, ChordRest *cr) {
         return;
     }
 
-    Articulation *art = Factory::create_articulation(score_value->dummy());
+    OwnedPtr<Articulation> art(Factory::create_articulation(score_value->dummy()));
     art->set_sym_id(SymId::GUITAR_GOLPE);
 
     if (beat->golpe() == GPBeat::Golpe::THUMB) {
         art->set_anchor(ArticulationAnchor::BOTTOM);
     }
 
-    if (!EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art)) {
-        delete art;
+    if (EditChord::toggle_articulation(score_value, to_chord(cr)->up_note(), art.get())) {
+        static_cast<void>(art.release());
     }
 }
 
@@ -2734,7 +2735,7 @@ void GPConverter::clear_defected_grace_chord(ChordRestContainer &grace_ghords) {
         if (Segment *seg = p_cr->segment(); seg && seg->element(p_cr->track()) == p_cr) {
             seg->remove(p_cr);
         }
-        delete p_cr;
+        OwnedPtr<ChordRest>{p_cr};
     }
     grace_ghords.clear();
 }
@@ -2765,7 +2766,7 @@ void GPConverter::clear_defected_spanner() {
                 tie->end_note()->set_tie_back(nullptr);
             }
 
-            delete tie;
+            OwnedPtr<Tie>{tie};
         }
     }
 }

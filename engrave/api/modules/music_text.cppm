@@ -186,6 +186,11 @@ struct WindowText {
     loia::Optional<loia::i32> next_measure; // zero-based index of the first bar left out
 };
 
+struct MusicReadPage {
+    MusicWindow window;
+    WindowText text;
+};
+
 // The window as text: a line per staff, then per bar its header, its marks and a
 // phrase line per voice, then the lines and voltas that start in a printed bar.
 // Under a byte budget the text stops on a bar boundary; the first bar is always

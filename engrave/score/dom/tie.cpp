@@ -223,7 +223,7 @@ Tie::Tie(const Tie &t) : Tie(ElementType::TIE, t) {}
 Tie::Tie(ElementType type, const Tie &t) : SlurTie(type, t) {
     is_inside_ = t.is_inside_;
     tie_placement_ = t.tie_placement_;
-    if (is_checkpoint_copy_active()) jump_point_ = t.jump_point_;
+    if (is_tx_snapshot_active()) jump_point_ = t.jump_point_;
 }
 
 PropertyValue Tie::get_property_impl(Pid property_id) const {

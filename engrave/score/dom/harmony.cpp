@@ -298,12 +298,12 @@ Harmony::Harmony(const Harmony &h) : TextBase(h) {
     degree_list_ = h.degree_list_;
     harmony_type_ = h.harmony_type_;
     play_ = h.play_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         is_misspelled_ = h.is_misspelled_;
         do_not_stack_modifiers_ = h.do_not_stack_modifiers_;
     }
     realized_harmony_ = h.realized_harmony_;
-    realized_harmony_.set_harmony(is_checkpoint_copy_active() ? nullptr : this);
+    realized_harmony_.set_harmony(is_tx_snapshot_active() ? nullptr : this);
     for (const auto &hi : h.chords_) chords_.push_back(loia::make_box<HarmonyInfo>(*hi));
 
     font_family_ = h.font_family_;

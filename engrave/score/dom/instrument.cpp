@@ -90,7 +90,7 @@ void Instrument::operator=(const Instrument &i) {
         return;
     }
 
-    const bool restoring = EngravingObject::is_checkpoint_copy_active();
+    const bool restoring = EngravingObject::is_tx_snapshot_active();
     loia::Vec<ChannelEntry> channels;
     channels.reserve(i.channel_.size());
     for (const auto &entry : i.channel_) {
@@ -129,7 +129,7 @@ void Instrument::operator=(const Instrument &i) {
 }
 
 Instrument::~Instrument() {
-    if (master_ && Score::is_alive(master_) && !master_->is_tearing_down() && !EngravingObject::is_checkpoint_copy_active()) {
+    if (master_ && Score::is_alive(master_) && !master_->is_tearing_down() && !EngravingObject::is_tx_snapshot_active()) {
         for (const auto &entry : channel_) {
             master_->suspend_channel({owner_, entry.serial}, nullptr);
         }

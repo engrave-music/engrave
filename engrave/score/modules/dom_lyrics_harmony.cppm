@@ -70,9 +70,9 @@ public:
 
     ~Lyrics();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         separator_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     inline Segment *segment() const { return to_segment(ownership_parent()->ownership_parent()); }
@@ -157,7 +157,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     Lyrics(DummyParentOr<ChordRest> parent);
@@ -529,7 +529,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     friend struct FiguredBass;
@@ -599,9 +599,9 @@ public:
 
     ~FiguredBass();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         items_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     // a convenience static function to create/retrieve a new FiguredBass into/from its intended parent
@@ -675,7 +675,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     friend struct PropertyDispatch;
@@ -797,9 +797,9 @@ public:
 
     ~FretDiagram();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         harmony_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     EngravingItem *linked_clone_impl();
@@ -953,7 +953,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(FretDiagram)
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
 
@@ -1323,9 +1323,9 @@ public:
     Harmony(EngravingObject *parent = 0); // Segment or FretDiagram
     Harmony(const Harmony &);
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         realized_harmony_.set_harmony(nullptr);
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     inline void rebind_realized_harmony_after_restore() noexcept { realized_harmony_.set_harmony(this); }

@@ -3525,11 +3525,10 @@ static bool is_emitted_duration_item(const EngravingItem *e) {
 
 static void write_time_sig(Score *score, const Fraction &tick, XmlWriter &xml, WriteContext &ctx) {
     Fraction tsf = score->sigmap()->timesig(tick).nominal();
-    TimeSig *ts = Factory::create_time_sig(score->dummy());
+    OwnedPtr<TimeSig> ts(Factory::create_time_sig(score->dummy()));
     ts->set_sig(tsf);
-    TWrite::write(ts, xml, ctx);
-    ts->master_score()->eid_register()->remove_item(ts);
-    delete ts;
+    TWrite::write(ts.get(), xml, ctx);
+    ts->master_score()->eid_register()->remove_item(ts.get());
 }
 
 //---------------------------------------------------------
@@ -3688,11 +3687,10 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 if (!key_sig_written) {
                     Key ck = score->staff(track2staff(track))->concert_key(segment->tick());
                     Key tk = score->staff(track2staff(track))->key(segment->tick());
-                    KeySig *ks = Factory::create_key_sig(score->dummy());
+                    OwnedPtr<KeySig> ks(Factory::create_key_sig(score->dummy()));
                     ks->set_key(ck, tk);
-                    TWrite::write(ks, xml, ctx);
-                    ks->master_score()->eid_register()->remove_item(ks);
-                    delete ks;
+                    TWrite::write(ks.get(), xml, ctx);
+                    ks->master_score()->eid_register()->remove_item(ks.get());
                     key_sig_written = true;
                 }
                 // we will miss a time sig!

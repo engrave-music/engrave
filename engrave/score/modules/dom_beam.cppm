@@ -69,9 +69,9 @@ public:
 
     ~Beam();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         elements_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     Fraction tick_impl() const;
@@ -212,7 +212,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     Beam(Score *parent);
@@ -365,7 +365,7 @@ public:
     void compute_shape();
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 
@@ -397,10 +397,10 @@ public:
 
     ~TremoloTwoChord();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         chord1_ = {};
         chord2_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     inline Chord *chord() const { return to_chord(ownership_parent()); }
@@ -497,7 +497,7 @@ public:
     //! -----------------
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 
@@ -556,10 +556,10 @@ public:
     Tuplet(const Tuplet &);
     ~Tuplet();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         all_elements_.clear();
         current_elements_.clear();
-        DurationElement::clear_dom_links_for_rollback();
+        DurationElement::clear_dom_links_for_tx();
     }
 
     void set_ownership_parent(DummyParentOr<Measure> parent);

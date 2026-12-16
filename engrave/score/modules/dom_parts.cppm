@@ -169,7 +169,7 @@ private:
         Subscriptions() = default;
 
         inline Subscriptions(const Subscriptions &other) noexcept {
-            if (EngravingObject::is_checkpoint_copy_active()) entries.reserve(other.entries.size());
+            if (EngravingObject::is_tx_snapshot_active()) entries.reserve(other.entries.size());
         }
 
         inline Subscriptions &operator=(const Subscriptions &) noexcept { return *this; }
@@ -587,9 +587,9 @@ public:
         if (instrument_) instrument()->resume_channels();
     }
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         if (instrument_) (*instrument_)->detach_from_master();
-        TextBase::clear_dom_links_for_rollback();
+        TextBase::clear_dom_links_for_tx();
     }
 
     loia::Vec<KeySig *> key_sigs(bool all = false) const;
@@ -819,7 +819,7 @@ public:
     static const Fraction main_instrument_tick;
 
     Part(Score *score = nullptr, ElementType type = ElementType::PART);
-    Part(CheckpointCopyTag, const Part &other);
+    Part(TxCopyTag, const Part &other);
     Part(const Part &) = delete;
     Part &operator=(const Part &) = delete;
     ~Part();
@@ -828,14 +828,14 @@ public:
         if (auto *i = primary_instrument()) i->resume_channels();
     }
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         if (primary_instrument_) (*primary_instrument_)->detach_from_master();
         staves_.clear();
         instruments_.at_tick.clear();
         harp_diagrams_.clear();
         string_tunings_.clear();
         shared_part_ = {};
-        EngravingObject::clear_dom_links_for_rollback();
+        EngravingObject::clear_dom_links_for_tx();
     }
 
     inline Instrument *primary_instrument() noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
@@ -1004,7 +1004,7 @@ public:
     void set_shared_part(SharedPart *p);
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct SharedPart;
 
     static loia::String plain_part_name(const Instrument *instrument);
@@ -1060,13 +1060,13 @@ private:
 public:
     SharedPart(Score *score);
 
-    inline SharedPart(CheckpointCopyTag, const SharedPart &other)
-        : Part(CheckpointCopyTag{}, other), is_same_instruments_(other.is_same_instruments_), authored_states_(other.authored_states_),
+    inline SharedPart(TxCopyTag, const SharedPart &other)
+        : Part(TxCopyTag{}, other), is_same_instruments_(other.is_same_instruments_), authored_states_(other.authored_states_),
           enabled_(other.enabled_), origin_parts_(other.origin_parts_) {}
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         origin_parts_.clear();
-        Part::clear_dom_links_for_rollback();
+        Part::clear_dom_links_for_tx();
     }
 
     void add_origin_part(Part *p, loia::usize position = engrave::base::nidx);
@@ -1145,9 +1145,9 @@ public:
 
     inline void rebind_after_restore() noexcept { instrument()->resume_channels(); }
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         if (instrument_) instrument()->detach_from_master();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     void set_staff_state_type(const loia::String &);
@@ -1185,7 +1185,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     StaffState(DummyParentOr<EngravingItem> parent);

@@ -48,7 +48,7 @@ Part::Part(Score *s, ElementType type) : EngravingObject(type, s) {
     prefer_sharp_flat_ = PreferSharpFlat::AUTO;
 }
 
-Part::Part(CheckpointCopyTag, const Part &other)
+Part::Part(TxCopyTag, const Part &other)
     : EngravingObject(other.type(), other),
       primary_instrument_(other.primary_instrument_ ?
                               loia::Optional<loia::Box<Instrument>>(loia::make_box<Instrument>(**other.primary_instrument_)) :

@@ -122,7 +122,7 @@ int GuitarPro4::read_beat_effects(int track, Segment *segment) {
         int strokeup = read_u_int8();   // up stroke length
         int strokedown = read_u_int8(); // down stroke length
 
-        Arpeggio *a = Factory::create_arpeggio(score->dummy());
+        OwnedPtr<Arpeggio> a(Factory::create_arpeggio(score->dummy()));
         if (strokeup > 0) {
             a->set_arpeggio_type(ArpeggioType::UP_STRAIGHT);
             if (strokeup < 7) {
@@ -134,14 +134,13 @@ int GuitarPro4::read_beat_effects(int track, Segment *segment) {
                 a->set_stretch(1.0 / loia::pow(2, 6 - strokedown));
             }
         } else {
-            delete a;
-            a = 0;
+            a.reset();
         }
 
         if (a) {
             ChordRest *cr = Factory::create_chord(segment);
             cr->set_track(track);
-            cr->add(a);
+            cr->add(a.release());
             segment->add(cr);
         }
     }
@@ -228,10 +227,10 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
 
     // check if a note is supposed to be accented, and give it the sforzato type
     if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_sforzato) { // 0x40
-        Articulation *art = Factory::create_articulation(note->score()->dummy());
+        OwnedPtr<Articulation> art(Factory::create_articulation(note->score()->dummy()));
         art->set_sym_id(SymId::ARTIC_ACCENT_ABOVE);
-        if (!EditChord::toggle_articulation(note->score(), note, art)) {
-            delete art;
+        if (EditChord::toggle_articulation(note->score(), note, art.get())) {
+            static_cast<void>(art.release());
         }
     }
 
@@ -455,7 +454,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
         staff_idx_t si = note->staff_idx();
         if (slurs[si]) {
             score->remove_spanner(slurs[si]);
-            delete slurs[si];
+            OwnedPtr<Slur>{slurs[si]};
             slurs[si] = 0;
         }
         bool found = false;
@@ -509,7 +508,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
                     if (tuplet) {
                         tuplet->remove(rest);
                     }
-                    delete rest;
+                    OwnedPtr<Rest>{rest};
                     chord1 = Factory::create_chord(seg);
                     chord1->set_track(note->track());
                     chord1->set_ticks(dur);
@@ -923,7 +922,7 @@ bool GuitarPro4::read(IODevice *io) {
                 if (strings == 0) {
                     if (segment->cr(track)) {
                         segment->remove(segment->cr(track));
-                        delete cr;
+                        OwnedPtr<ChordRest>{cr};
                         cr = 0;
                     }
                     cr = Factory::create_rest(segment);

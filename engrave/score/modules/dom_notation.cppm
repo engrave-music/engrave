@@ -289,12 +289,12 @@ public:
     Ornament(const Ornament &o);
     ~Ornament();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         cue_note_chord_ = {};
         notes_above_and_below_ = {};
         accidentals_above_and_below_ = {};
         trill_old_compat_accidental_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     static SymId from_trill_type(TrillType trill_type);

@@ -36,7 +36,7 @@ TremoloSingleChord::TremoloSingleChord(DummyParentOr<Chord> parent)
     : EngravingItem(ElementType::TREMOLO_SINGLECHORD, parent, ElementFlag::ON_STAFF) {}
 
 TremoloSingleChord::TremoloSingleChord(const TremoloSingleChord &t) : EngravingItem(t) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         tremolo_type_ = t.tremolo_type_;
         duration_type_ = t.duration_type_;
         path_ = t.path_;

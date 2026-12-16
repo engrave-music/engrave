@@ -982,28 +982,28 @@ void for_each_owned_item_child(const EngravingItem &item, Fn &&visit) {
 
 export namespace engrave::score {
 
-struct CheckpointAccess {
+struct TxAccess {
     struct Impl;
 
     template <typename T>
     static T *copy_construct(void *mem, const T &src) {
-        ScopedCheckpointCopy guard;
-        if constexpr (requires { ::new (mem) T(CheckpointCopyTag{}, src); }) {
-            return ::new (mem) T(CheckpointCopyTag{}, src);
+        ScopedTxSnapshot guard;
+        if constexpr (requires { ::new (mem) T(TxCopyTag{}, src); }) {
+            return ::new (mem) T(TxCopyTag{}, src);
         } else if constexpr (requires { ::new (mem) T(src); }) {
             return ::new (mem) T(src);
         } else {
-            LOIA_DEBUG_ASSERT(false && "TypedDomPool type is not checkpoint-copyable");
+            LOIA_DEBUG_ASSERT(false && "TypedDomPool type is not tx-snapshot-copyable");
             __builtin_trap();
         }
     }
 };
 
 template <typename T>
-struct DomPoolSnapshotTraits<T, loia::enable_if_t<loia::is_base_of_v<EngravingObject, T>>> {
-    static T *copy_construct(void *mem, const T &src) { return CheckpointAccess::copy_construct<T>(mem, src); }
+struct TxSlotTraits<T, loia::enable_if_t<loia::is_base_of_v<EngravingObject, T>>> {
+    static T *copy_construct(void *mem, const T &src) { return TxAccess::copy_construct<T>(mem, src); }
 
-    static void before_destroy(T &obj) noexcept { obj.clear_dom_links_for_rollback(); }
+    static void before_destroy(T &obj) noexcept { obj.clear_dom_links_for_tx(); }
 };
 
 template <typename Entry>

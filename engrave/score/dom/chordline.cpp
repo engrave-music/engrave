@@ -63,7 +63,7 @@ ChordLine::ChordLine(const ChordLine &cl) : EngravingItem(cl) {
     note_ = cl.note_;
 
     legacy_path_ = cl.legacy_path_;
-    if (legacy_path_ && !is_checkpoint_copy_active()) {
+    if (legacy_path_ && !is_tx_snapshot_active()) {
         mutldata()->path = legacy_path_->path;
     }
 }

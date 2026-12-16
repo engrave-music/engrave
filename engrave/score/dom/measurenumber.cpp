@@ -63,7 +63,7 @@ MeasureNumber::MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid)
 //---------------------------------------------------------
 
 MeasureNumber::MeasureNumber(const MeasureNumber &other) : MeasureNumberBase(other) {
-    if (!is_checkpoint_copy_active()) {
+    if (!is_tx_snapshot_active()) {
         init_element_style(&::engrave::score::measure_number_style);
     }
 }

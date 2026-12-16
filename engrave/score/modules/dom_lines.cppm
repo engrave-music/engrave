@@ -637,11 +637,11 @@ public:
     Trill(const Trill &t);
     ~Trill();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         ornament_ = {};
         accidental_ = {};
         cue_note_chord_ = {};
-        Spanner::clear_dom_links_for_rollback();
+        Spanner::clear_dom_links_for_tx();
     }
 
     EngravingItem *linked_clone_impl();

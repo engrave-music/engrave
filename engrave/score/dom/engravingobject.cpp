@@ -175,14 +175,14 @@ struct PendingPoolSlot {
 };
 
 thread_local PendingPoolSlot tls_pending_pool_identity{};
-thread_local bool tls_checkpoint_copy_active = false;
+thread_local bool tls_tx_snapshot_active = false;
 } // namespace
 
-ScopedCheckpointCopy::ScopedCheckpointCopy() noexcept : previous_(tls_checkpoint_copy_active) { tls_checkpoint_copy_active = true; }
+ScopedTxSnapshot::ScopedTxSnapshot() noexcept : previous_(tls_tx_snapshot_active) { tls_tx_snapshot_active = true; }
 
-ScopedCheckpointCopy::~ScopedCheckpointCopy() noexcept { tls_checkpoint_copy_active = previous_; }
+ScopedTxSnapshot::~ScopedTxSnapshot() noexcept { tls_tx_snapshot_active = previous_; }
 
-bool EngravingObject::is_checkpoint_copy_active() noexcept { return tls_checkpoint_copy_active; }
+bool EngravingObject::is_tx_snapshot_active() noexcept { return tls_tx_snapshot_active; }
 
 void EngravingObject::before_write_slow() noexcept {
     if (pool_kind_ != PoolKind::AuthoredPool || !score_) {
@@ -195,7 +195,7 @@ void EngravingObject::before_write_slow() noexcept {
     store->before_write(dom_id_);
 }
 
-void EngravingObject::clear_dom_links_for_rollback() noexcept {
+void EngravingObject::clear_dom_links_for_tx() noexcept {
     score_ = nullptr;
     parent_ = {};
     link_group_id_ = 0;
@@ -247,11 +247,11 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
 EngravingObject::EngravingObject(const EngravingObject &se) : EngravingObject(se.type_, se) {}
 
 EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
-    : element_style_(is_checkpoint_copy_active() ? se.element_style_ : se.styled_properties()), property_flags_(se.property_flags_),
+    : element_style_(is_tx_snapshot_active() ? se.element_style_ : se.styled_properties()), property_flags_(se.property_flags_),
       score_(se.score_), type_(type),
-      layout_owned_(is_checkpoint_copy_active() ? se.layout_owned_ :
-                                                  (se.layout_owned_ || is_layout_owned_at_birth(type, se.parent(), se.score_))) {
-    if (is_checkpoint_copy_active()) {
+      layout_owned_(is_tx_snapshot_active() ? se.layout_owned_ :
+                                              (se.layout_owned_ || is_layout_owned_at_birth(type, se.parent(), se.score_))) {
+    if (is_tx_snapshot_active()) {
         parent_ = se.parent_;
         dom_id_ = se.dom_id_;
         link_group_id_ = se.link_group_id_;
@@ -264,7 +264,7 @@ EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
 }
 
 EngravingObject::~EngravingObject() {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         return;
     }
     if (score_ && Score::is_alive(score_)) {

@@ -558,7 +558,7 @@ TBox::TBox(Score *parent) : VBox(ElementType::TBOX, parent) {
 }
 
 TBox::TBox(const TBox &tbox) : VBox(ElementType::TBOX, tbox) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         text_ = tbox.text_;
         return;
     }

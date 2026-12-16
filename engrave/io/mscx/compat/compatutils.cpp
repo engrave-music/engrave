@@ -277,7 +277,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
             for (EngravingItem *el : measure_els) {
                 el->unlink();
                 score->remove_element(el);
-                delete el;
+                OwnedPtr<EngravingItem>{el};
             }
 
             // Remove annotations
@@ -289,7 +289,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
                         (annotation->is_staff_state() && to_staff_state(annotation)->staff_state_type() == StaffStateType::INSTRUMENT);
                     annotation->unlink();
                     score->remove_element(annotation);
-                    delete annotation;
+                    OwnedPtr<EngravingItem>{annotation};
                 }
                 if (seg.is_chord_rest_type()) {
                     continue;
@@ -302,7 +302,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
                     }
                     el->unlink();
                     score->remove_element(el);
-                    delete el;
+                    OwnedPtr<EngravingItem>{el};
                 }
             }
         }

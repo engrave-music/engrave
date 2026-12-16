@@ -56,7 +56,7 @@ Lyrics::Lyrics(const Lyrics &l) : TextBase(l) {
     verse_ = l.verse_;
     ticks_ = l.ticks_;
     syllabic_ = l.syllabic_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         separator_ = l.separator_;
         need_remove_invalid_segments_ = l.need_remove_invalid_segments_;
         avoid_barlines_ = l.avoid_barlines_;

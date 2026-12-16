@@ -1,6 +1,7 @@
 module engrave;
 
 import loia;
+import engrave.api.internal;
 
 namespace engrave {
 namespace {
@@ -73,15 +74,14 @@ void detail(loia::String &label, StrView key, const loia::Optional<loia::String>
 }
 
 constexpr StrView separator = " \xc2\xb7 ";
+constexpr StrView line_heading = "Spanners:";
+constexpr StrView volta_heading = "Voltas:";
+constexpr loia::usize tail_heading_overhead = line_heading.size() + volta_heading.size() + 1;
 
-struct Printer {
-    const MusicWindow &window;
-    bool ids;
-    loia::BTreeMap<ElementId, const TupletMusic *> tuplets;
-
-    Printer(const MusicWindow &input, bool show_ids) : window(input), ids(show_ids) {
-        for (const auto &row : window.tuplets) tuplets.emplace(row.id, &row);
-    }
+struct Formatter {
+    bool ids = false;
+    loia::i32 first_measure = 0;
+    const loia::BTreeMap<ElementId, TupletMusic> *tuplets = nullptr;
 
     loia::String tag(ElementId id) const { return ids ? "#" + to_string(id) : loia::String{}; }
 
@@ -95,8 +95,9 @@ struct Printer {
     }
 
     const TupletMusic *tuplet(ElementId id) const {
-        const auto it = tuplets.find(id);
-        return it == tuplets.end() ? nullptr : it->second;
+        if (!tuplets) return nullptr;
+        const auto it = tuplets->find(id);
+        return it == tuplets->end() ? nullptr : &it->second;
     }
 
     loia::String chord(const loia::Vec<NoteMusic> &notes) const {
@@ -188,8 +189,7 @@ struct Printer {
 
     loia::String span(StrView type, StrView subtype, const loia::Optional<ElementId> &id, const Position &start,
                       const Position &end) const {
-        const auto first = window.measures.empty() ? 0 : window.measures.front().measure.index;
-        const bool continued = start.measure_index >= 0 && start.measure_index < first;
+        const bool continued = start.measure_index >= 0 && start.measure_index < first_measure;
         const auto name = subtype.empty() ? loia::String(type) : loia::format("{}({})", type, subtype);
         return loia::format("{}{}{} {}-{}", continued ? "\xe2\x86\x90" : "", name, tag(id), place(start), place(end));
     }
@@ -325,68 +325,135 @@ struct Row {
 
 } // namespace
 
-WindowText print_window(const MusicWindow &window, const WindowPrintOptions &options) {
-    const Printer printer{window, options.ids};
-    WindowText result;
-    auto &text = result.text;
-    if (window.score.excerpt) text += "Excerpt " + to_string(*window.score.excerpt) + "\n";
-    for (const auto &s : window.staves) {
+extern "C++" {
+namespace api {
+
+WindowTextBuilder::WindowTextBuilder(const WindowPrintOptions &options, loia::i32 first_measure)
+    : ids_(options.ids), max_bytes_(options.max_bytes), first_measure_(first_measure) {}
+
+void WindowTextBuilder::write_header(const ScoreSel &score, loia::Span<const StaffContext> staves) {
+    if (score.excerpt) text_ += "Excerpt " + to_string(*score.excerpt) + "\n";
+    for (const auto &s : staves) {
         const auto clef = s.clef.empty() ? loia::String{} : " clef=" + s.clef;
         loia::String transpose;
         if (s.transpose.chromatic != 0)
             transpose = loia::format(" transpose={}", s.transpose.chromatic);
         else if (s.transpose.diatonic != 0)
             transpose = loia::format(" transpose={}/{}", s.transpose.diatonic, s.transpose.chromatic);
-        loia::format_to(text, "Staff {} {}{} time={} key={}{}\n", s.staff + 1, escape_text(s.part_name), clef,
+        loia::format_to(text_, "Staff {} {}{} time={} key={}{}\n", s.staff + 1, escape_text(s.part_name), clef,
                         format_fraction(s.time_sig, false), s.key, transpose);
     }
+}
 
-    const auto bars = window.measures.size();
-    const auto owner = [&](const Position &start) -> loia::usize {
-        if (!bars) return 0;
-        const auto offset = static_cast<loia::i64>(start.measure_index) - window.measures.front().measure.index;
-        return offset < 0 ? 0 : loia::min(static_cast<loia::usize>(offset), bars - 1);
-    };
-    loia::Vec<Row> lines, voltas;
-    lines.reserve(window.spanners.size());
-    for (const auto &span : window.spanners) lines.push_back({owner(span.start.at), printer.line(span)});
-    voltas.reserve(window.voltas.size());
-    for (const auto &volta : window.voltas) voltas.push_back({owner(volta.start), printer.volta(volta)});
+void WindowTextBuilder::add_tuplet(const TupletMusic &tuplet) { tuplets_.emplace(tuplet.id, tuplet); }
 
-    auto bytes_by_bar = loia::Vec<loia::usize>::filled(bars, 0);
-    if (bars) {
-        for (const auto &row : lines) bytes_by_bar[row.bar] += separator.size() + row.label.size();
-        for (const auto &row : voltas) bytes_by_bar[row.bar] += separator.size() + row.label.size();
+void WindowTextBuilder::erase_tuplet(ElementId id) { tuplets_.erase(id); }
+
+loia::String WindowTextBuilder::format_line(const Mark &mark) const { return Formatter{ids_, first_measure_, nullptr}.line(mark); }
+
+loia::String WindowTextBuilder::format_volta(const VoltaMusic &volta) const {
+    return Formatter{ids_, first_measure_, nullptr}.volta(volta);
+}
+
+loia::usize WindowTextBuilder::tail_item_bytes(loia::usize label_bytes) noexcept { return separator.size() + label_bytes; }
+
+loia::usize WindowTextBuilder::line_tail_bytes(const Mark &mark) const { return tail_item_bytes(format_line(mark).size()); }
+
+loia::usize WindowTextBuilder::volta_tail_bytes(const VoltaMusic &volta) const { return tail_item_bytes(format_volta(volta).size()); }
+
+bool WindowTextBuilder::budget_exhausted() const noexcept { return max_bytes_ > 0 && printed_ > 0 && text_.size() + tail_ >= max_bytes_; }
+
+loia::String WindowTextBuilder::format_bar(const MeasureMusic &measure) const {
+    return Formatter{ids_, first_measure_, &tuplets_}.bar(measure);
+}
+
+bool WindowTextBuilder::try_append_bar(const MeasureMusic &measure, loia::usize owned_tail_bytes) {
+    const auto bar = format_bar(measure);
+    const auto next_tail = (owned_tail_bytes && !tail_) ? tail_heading_overhead : tail_;
+    if (max_bytes_ && printed_ && text_.size() + bar.size() + next_tail + owned_tail_bytes > max_bytes_) {
+        return false;
     }
-    constexpr StrView line_heading = "Spanners:", volta_heading = "Voltas:";
-    loia::usize tail = 0, printed = 0;
-    for (; printed < bars; ++printed) {
-        const auto bar = printer.bar(window.measures[printed]);
-        const auto owned = bytes_by_bar[printed];
-        if (owned && !tail) tail = line_heading.size() + volta_heading.size() + 1;
-        if (options.max_bytes && printed && text.size() + bar.size() + tail + owned > options.max_bytes) {
-            result.next_measure = window.measures[printed].measure.index;
-            break;
-        }
-        tail += owned;
-        text += bar;
-    }
+    tail_ = next_tail + owned_tail_bytes;
+    text_ += bar;
+    ++printed_;
+    return true;
+}
 
-    const auto section = [&](StrView heading, const loia::Vec<Row> &rows) {
+WindowText WindowTextBuilder::finish(loia::Span<const Mark> spanners, loia::Span<const VoltaMusic> voltas,
+                                     loia::Optional<loia::i32> next_measure) {
+    loia::Vec<loia::String> lines;
+    lines.reserve(spanners.size());
+    for (const auto &span : spanners) lines.push_back(format_line(span));
+    loia::Vec<loia::String> volta_labels;
+    volta_labels.reserve(voltas.size());
+    for (const auto &v : voltas) volta_labels.push_back(format_volta(v));
+    return finish_labels(lines.as_span(), volta_labels.as_span(), next_measure);
+}
+
+WindowText WindowTextBuilder::finish_labels(loia::Span<const loia::String> lines, loia::Span<const loia::String> voltas,
+                                            loia::Optional<loia::i32> next_measure) {
+    const auto section = [&](StrView heading, loia::Span<const loia::String> rows) {
         StrView between = " ";
-        for (const auto &row : rows) {
-            if (printed < bars && row.bar >= printed) continue;
-            if (between.size() == 1) text += heading;
-            text += between;
-            text += row.label;
+        for (const auto &label : rows) {
+            if (between.size() == 1) text_ += heading;
+            text_ += between;
+            text_ += label;
             between = separator;
         }
         return between.size() != 1;
     };
-    if (section(line_heading, lines)) text += "\n";
+    if (section(line_heading, lines)) text_ += "\n";
     section(volta_heading, voltas);
-    if (text.ends_with('\n')) text.pop_back();
-    return result;
+    if (text_.ends_with('\n')) text_.pop_back();
+    return WindowText{loia::move(text_), next_measure};
+}
+
+} // namespace api
+} // extern "C++"
+
+WindowText print_window(const MusicWindow &window, const WindowPrintOptions &options) {
+    const auto first = window.measures.empty() ? 0 : window.measures.front().measure.index;
+    api::WindowTextBuilder builder{options, first};
+    builder.write_header(window.score, window.staves.as_span());
+    for (const auto &row : window.tuplets) builder.add_tuplet(row);
+
+    const auto bars = window.measures.size();
+    const auto owner = [&](const Position &start) -> loia::usize {
+        if (!bars) return 0;
+        const auto offset = static_cast<loia::i64>(start.measure_index) - first;
+        return offset < 0 ? 0 : loia::min(static_cast<loia::usize>(offset), bars - 1);
+    };
+    loia::Vec<Row> lines, voltas;
+    lines.reserve(window.spanners.size());
+    for (const auto &span : window.spanners) lines.push_back({owner(span.start.at), builder.format_line(span)});
+    voltas.reserve(window.voltas.size());
+    for (const auto &volta : window.voltas) voltas.push_back({owner(volta.start), builder.format_volta(volta)});
+
+    auto bytes_by_bar = loia::Vec<loia::usize>::filled(bars, 0);
+    if (bars) {
+        for (const auto &row : lines) bytes_by_bar[row.bar] += api::WindowTextBuilder::tail_item_bytes(row.label.size());
+        for (const auto &row : voltas) bytes_by_bar[row.bar] += api::WindowTextBuilder::tail_item_bytes(row.label.size());
+    }
+
+    loia::Optional<loia::i32> next_measure;
+    loia::usize printed = 0;
+    for (; printed < bars; ++printed) {
+        if (!builder.try_append_bar(window.measures[printed], bytes_by_bar[printed])) {
+            next_measure = window.measures[printed].measure.index;
+            break;
+        }
+    }
+
+    loia::Vec<loia::String> kept_lines, kept_voltas;
+    kept_lines.reserve(lines.size());
+    for (auto &row : lines) {
+        if (printed == bars || row.bar < printed) kept_lines.push_back(loia::move(row.label));
+    }
+    kept_voltas.reserve(voltas.size());
+    for (auto &row : voltas) {
+        if (printed == bars || row.bar < printed) kept_voltas.push_back(loia::move(row.label));
+    }
+    return builder.finish_labels(kept_lines.as_span(), kept_voltas.as_span(), next_measure);
 }
 
 } // namespace engrave

@@ -156,7 +156,7 @@ void DomPoolStore::inspect_slots(loia::Vec<loia::u64> &out) const {
 
 #endif
 
-struct CheckpointAccess::Impl {
+struct TxAccess::Impl {
 #ifndef NDEBUG
     // Stable, field-wise endpoint encoding. No traversal through public getters
     // that lazily repair the registry, repeat cache or layout is allowed here.
@@ -392,14 +392,14 @@ struct CheckpointAccess::Impl {
 };
 
 #ifndef NDEBUG
-loia::Vec<loia::u64> MasterScore::transaction_state_for_test() { return CheckpointAccess::Impl::inspect(*this); }
+loia::Vec<loia::u64> MasterScore::transaction_state_for_test() { return TxAccess::Impl::inspect(*this); }
 #endif
 
 void Score::capture_header() {
     auto *tx = dom_pool_ ? dom_pool_->recorder : nullptr;
     if (!tx || tx->new_shells.contains(this)) return;
     const CellKey key{TxTable::HEADER, &style_};
-    tx->save<CheckpointAccess::Impl::ScoreColdBefore>(key, *this);
+    tx->save<TxAccess::Impl::ScoreColdBefore>(key, *this);
     tx->observe_write(key);
 }
 
@@ -407,7 +407,7 @@ void Score::capture_hot_header() {
     auto *tx = dom_pool_ ? dom_pool_->recorder : nullptr;
     if (!tx || tx->new_shells.contains(this)) return;
     const CellKey key{TxTable::HEADER, &normalize_state};
-    tx->save<CheckpointAccess::Impl::ScoreHotBefore>(key, *this);
+    tx->save<TxAccess::Impl::ScoreHotBefore>(key, *this);
     tx->observe_write(key);
 }
 
@@ -419,7 +419,7 @@ void MasterScore::begin_transaction() {
     session.journal.begin();
     dom_pool()->recorder = &session.journal;
     const CellKey key{TxTable::HEADER, this};
-    session.journal.save<CheckpointAccess::Impl::MasterBefore>(key, *this);
+    session.journal.save<TxAccess::Impl::MasterBefore>(key, *this);
     session.journal.observe_write(key);
 }
 
@@ -456,10 +456,10 @@ void MasterScore::finish_transaction(bool commit) noexcept {
     }
     for (auto *ex : session.provisional_excerpts) {
         if (auto *s = ex->excerpt_score()) {
-            CheckpointAccess::Impl::clear_score_dom_handles_for_shell_teardown(*s);
+            TxAccess::Impl::clear_score_dom_handles_for_shell_teardown(*s);
             s->score_slots_ = nullptr;
             s->master_score_ = nullptr;
-            s->clear_dom_links_for_rollback();
+            s->clear_dom_links_for_tx();
         }
         loia::ignore = loia::Box<Excerpt>::from_raw(ex);
     }

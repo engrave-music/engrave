@@ -332,3 +332,44 @@ private:
 };
 
 } // namespace engrave::api
+
+export extern "C++" {
+    namespace engrave::api {
+
+    // Single-pass window text formatter shared by print_window() and Document::read_music(range, print).
+    // Defined in music/window_print.cpp (module engrave).
+    struct WindowTextBuilder {
+        WindowTextBuilder(const WindowPrintOptions &options, loia::i32 first_measure);
+
+        void write_header(const ScoreSel &score, loia::Span<const StaffContext> staves);
+        void add_tuplet(const TupletMusic &tuplet);
+        void erase_tuplet(ElementId id);
+
+        loia::String format_line(const Mark &mark) const;
+        loia::String format_volta(const VoltaMusic &volta) const;
+        static loia::usize tail_item_bytes(loia::usize label_bytes) noexcept;
+        loia::usize line_tail_bytes(const Mark &mark) const;
+        loia::usize volta_tail_bytes(const VoltaMusic &volta) const;
+
+        bool budget_exhausted() const noexcept;
+        bool try_append_bar(const MeasureMusic &measure, loia::usize owned_tail_bytes);
+
+        WindowText finish(loia::Span<const Mark> spanners, loia::Span<const VoltaMusic> voltas,
+                          loia::Optional<loia::i32> next_measure = loia::nullopt);
+        WindowText finish_labels(loia::Span<const loia::String> lines, loia::Span<const loia::String> voltas,
+                                 loia::Optional<loia::i32> next_measure = loia::nullopt);
+
+    private:
+        loia::String format_bar(const MeasureMusic &measure) const;
+
+        bool ids_ = false;
+        loia::usize max_bytes_ = 0;
+        loia::i32 first_measure_ = 0;
+        loia::usize tail_ = 0;
+        loia::usize printed_ = 0;
+        loia::BTreeMap<ElementId, TupletMusic> tuplets_;
+        loia::String text_;
+    };
+
+    } // namespace engrave::api
+} // extern "C++"

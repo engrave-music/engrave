@@ -189,19 +189,25 @@ class CppRulesTest(unittest.TestCase):
                 self.assertTrue(errors[0].startswith(f"engrave/score/dom/{filename}:"), errors)
 
     def test_retired_rollback_mechanisms(self) -> None:
+        retired = (
+            "can_use_edit_journal",
+            "PitchJournal",
+            "EditJournal",
+            "prepare_rhythm_neutral_commit",
+            "is_rhythm_neutral_style",
+            "ScoreCheckpoint",
+            "DomPoolSnapshotTraits",
+            "CheckpointCopyTag",
+            "CheckpointAccess",
+            "ScopedCheckpointCopy",
+            "is_checkpoint_copy_active",
+            "clear_dom_links_for_rollback",
+        )
         with EngineTree() as tree:
-            for name in (
-                "can_use_edit_journal",
-                "PitchJournal",
-                "EditJournal",
-                "prepare_rhythm_neutral_commit",
-                "is_rhythm_neutral_style",
-                "ScoreCheckpoint",
-            ):
+            for name in retired:
                 write(tree.root, f"engrave/score/{name}.cpp", f"{name}();\n")
-            write(tree.root, "engrave/score/traits.cpp", "DomPoolSnapshotTraits<T> t;\n")
             errors = tree.audit()
-            self.assertEqual(len(errors), 6, errors)
+            self.assertEqual(len(errors), len(retired), errors)
             self.assertTrue(all("retired rollback mechanism" in error for error in errors))
 
     def test_declaration_rules_include_tests_but_skip_thirdparty(self) -> None:
@@ -216,15 +222,28 @@ class CppRulesTest(unittest.TestCase):
                 self.assertTrue(any(e.startswith(path) and "class Widget" in e for e in errors))
                 self.assertTrue(any(e.startswith(path) and "mutable" in e for e in errors))
 
-    def test_dom_and_render_forbid_heap_new_but_allow_pool_placement(self) -> None:
+    def test_engine_forbids_heap_new_but_allows_pool_placement_tests_and_cxxabi_shim(self) -> None:
         with EngineTree() as tree:
             write(tree.root, "engrave/score/dom/item.cpp", "return mem ? ::new (mem) T(x) : new T(x);\n")
             write(tree.root, "engrave/render/layout.cpp", "auto p = ::new /* split */\n T[3];\n")
+            write(tree.root, "engrave/io/import.cpp", "auto p = new Node;\n")
+            write(tree.root, "engrave/api/api/ops.cpp", "auto p = new State;\n")
+            write(tree.root, "engrave/base/util.cpp", "auto p = new int(1);\n")
             write(tree.root, "engrave/score/modules/factory.cppm", '::new (mem) T(src); // new T\n"new T";\n')
+            write(
+                tree.root, "engrave/base/runtime/cxxabi_shim.cpp", "void *operator new(usize n) { return alloc(n); }\n"
+            )
             write(tree.root, "engrave/tests/fixture.cpp", "auto p = new T;\n")
             errors = tree.audit()
-            self.assertEqual(len(errors), 2, errors)
-            for path in ("score/dom/item.cpp", "render/layout.cpp"):
+            expected = (
+                "score/dom/item.cpp",
+                "render/layout.cpp",
+                "io/import.cpp",
+                "api/api/ops.cpp",
+                "base/util.cpp",
+            )
+            self.assertEqual(len(errors), len(expected), errors)
+            for path in expected:
                 self.assertTrue(any(f"engrave/{path}:1: forbidden raw new" in error for error in errors), errors)
 
     def test_engine_forbids_const_cast_except_c_boundaries(self) -> None:

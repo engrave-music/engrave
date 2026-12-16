@@ -467,7 +467,7 @@ FiguredBass::FiguredBass(DummyParentOr<Segment> parent) : TextBase(ElementType::
 FiguredBass::FiguredBass(const FiguredBass &fb) : TextBase(fb) {
     set_on_note(fb.on_note());
     set_ticks(fb.ticks());
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         items_ = fb.items_;
         return;
     }

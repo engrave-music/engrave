@@ -115,11 +115,11 @@ Image::Image(const Image &img) : BSymbol(img) {
     auto_scale_ = img.auto_scale_;
     dirty_ = img.dirty_;
     size_is_spatium_ = img.size_is_spatium_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         store_item_ = img.store_item_;
         if (store_item_) {
-            store_item_->retain_checkpoint();
-            checkpoint_reference_ = true;
+            store_item_->retain_tx_snapshot();
+            tx_snapshot_reference_ = true;
         }
         store_path_ = img.store_path_;
         if (img.raster_doc_) {

@@ -1057,7 +1057,7 @@ private:
     friend struct StringData;
     bool fretting_ = false;
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct rw::Reader;
     friend struct write::Writer;
 
@@ -1199,7 +1199,7 @@ struct MidiMapping {
 private:
 
     MidiMapping() = default; // should be created only within MasterScore
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct MasterScore;
 
     const MasterScore *master_score_ = nullptr;
@@ -1387,7 +1387,7 @@ private:
     void do_update_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, Part *part,
                                 ChannelRef ref, bool use_drumset);
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Score;
     friend struct MutationSession;
 

@@ -61,11 +61,11 @@ private:
 public:
     ~Page();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         header_texts_.fill(nullptr);
         footer_texts_.fill(nullptr);
         systems_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     //! A page is owned by its score. This overload hides EngravingItem::setOwnershipParent,
@@ -189,7 +189,7 @@ public:
     SystemDivider(const SystemDivider &);
     ~SystemDivider();
 
-    inline void clear_dom_links_for_rollback() noexcept { BSymbol::clear_dom_links_for_rollback(); }
+    inline void clear_dom_links_for_tx() noexcept { BSymbol::clear_dom_links_for_tx(); }
 
     inline SystemDividerType divider_type() const { return divider_type_; }
 
@@ -302,11 +302,11 @@ private:
 public:
     ~System();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         page_ = nullptr;
         segment_refs_.clear();
         ml_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     void add_impl(EngravingItem *);
@@ -897,9 +897,9 @@ public:
     TBox(const TBox &);
     ~TBox();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         text_ = {};
-        MeasureBase::clear_dom_links_for_rollback();
+        MeasureBase::clear_dom_links_for_tx();
     }
 
     Text *text() const;
@@ -946,25 +946,25 @@ public:
     Image(const Image &);
     ~Image();
 
-    inline void clear_dom_links_for_rollback() noexcept {
-        if (checkpoint_reference_) {
-            store_item_->release_checkpoint();
+    inline void clear_dom_links_for_tx() noexcept {
+        if (tx_snapshot_reference_) {
+            store_item_->release_tx_snapshot();
             store_item_ = nullptr;
-            checkpoint_reference_ = false;
+            tx_snapshot_reference_ = false;
         }
-        BSymbol::clear_dom_links_for_rollback();
+        BSymbol::clear_dom_links_for_tx();
     }
 
     inline void release_moved_image() noexcept {
         store_item_ = nullptr;
-        checkpoint_reference_ = false;
+        tx_snapshot_reference_ = false;
     }
 
     inline void rebind_store_item_after_restore() {
-        if (!checkpoint_reference_) return;
+        if (!tx_snapshot_reference_) return;
         store_item_->reference(this);
-        store_item_->release_checkpoint();
-        checkpoint_reference_ = false;
+        store_item_->release_tx_snapshot();
+        tx_snapshot_reference_ = false;
     }
 
     bool load_from_store(loia::StrView store_path);
@@ -1055,7 +1055,7 @@ private:
     void set_store_item(ImageStoreItem *item);
 
     ImageStoreItem *store_item_ = nullptr;
-    bool checkpoint_reference_ = false;
+    bool tx_snapshot_reference_ = false;
     loia::String store_path_;            // the path of the img in the ImageStore
     engrave::base::draw::Pixmap buffer_; // cached rendering
     SizeF size_;                         // in absolute or spatium units
@@ -1156,7 +1156,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     LayoutBreak(DummyParentOr<MeasureBase> parent);
@@ -1230,7 +1230,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     Spacer(DummyParentOr<Measure> parent);
@@ -1307,7 +1307,7 @@ struct RangeLocks {
     inline const loia::BTreeMap<MeasureBaseId, RangeLock, Ordering> &entries() const { return range_locks_; }
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
 #ifndef NDEBUG
     void sanity_check();
     void dump() const;

@@ -69,11 +69,11 @@ public:
     ChordRest &operator=(const ChordRest &) = delete;
     ~ChordRest();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         beam_ = {};
         lyrics_.clear();
         el_.clear();
-        DurationElement::clear_dom_links_for_rollback();
+        DurationElement::clear_dom_links_for_tx();
     }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const;
@@ -408,11 +408,11 @@ public:
 
     ~Segment();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         elist_mask_.clear();
         elist_.clear();
         annotations_.clear();
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     void set_ownership_parent(DummyParentOr<Measure> parent);
@@ -840,7 +840,7 @@ private:
 
     void add_articulations_to_shape(const Chord *chord, Shape &shape);
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     friend struct SegmentList;
@@ -1222,13 +1222,13 @@ public:
 
     ~Measure();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         segments_.clear_for_rollback();
         tuplets_.clear();
         for (MStaff &ms : mstaves_) {
             ms.clear_handles_for_rollback();
         }
-        MeasureBase::clear_dom_links_for_rollback();
+        MeasureBase::clear_dom_links_for_tx();
     }
 
     inline void rebind_after_restore() noexcept {
@@ -1622,7 +1622,7 @@ public:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct EngravingObject;
     friend struct Factory;
     friend struct CloneDispatch;
@@ -1867,9 +1867,9 @@ public:
 
     ~Rest();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         dead_slapped_ = {};
-        ChordRest::clear_dom_links_for_rollback();
+        ChordRest::clear_dom_links_for_tx();
     }
 
     Rest &operator=(const Rest &) = delete;
@@ -1948,7 +1948,7 @@ public:
     void set_offset_impl(const PointF &o);
 
 protected:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct CloneDispatch;
     friend struct PropertyDispatch;
 

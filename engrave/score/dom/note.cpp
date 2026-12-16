@@ -645,7 +645,7 @@ loia::Vec<Note *> Note::compound_notes() {
 
 Note::Note(const Note &n, Note *link_source) : EngravingItem(n, link_source != nullptr) {
     const bool link = link_source != nullptr;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         authored_overrides = n.authored_overrides;
         attack_ = n.attack_;
         is_trill_cue_note_ = n.is_trill_cue_note_;
@@ -690,7 +690,7 @@ Note::Note(const Note &n, Note *link_source) : EngravingItem(n, link_source != n
         implicit_event_ = n.implicit_event_;
         spanner_for_ = n.spanner_for_;
         spanner_back_ = n.spanner_back_;
-        jump_points_.copy_from_for_checkpoint(n.jump_points_, this);
+        jump_points_.copy_from_for_tx(n.jump_points_, this);
         return;
     }
 

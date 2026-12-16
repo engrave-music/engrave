@@ -43,7 +43,7 @@ StaffText::StaffText(DummyParentOr<Segment> parent, TextStyleType tid)
 }
 
 StaffText::StaffText(const StaffText &t) : StaffTextBase(t) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         sound_flag_ = t.sound_flag_;
         return;
     }

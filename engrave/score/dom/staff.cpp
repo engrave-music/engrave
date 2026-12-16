@@ -52,7 +52,7 @@ Staff::Staff(Part *parent) : EngravingItem(ElementType::STAFF, parent) {
 //   copy ctor
 
 Staff::Staff(const Staff &staff) : EngravingItem(staff) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         id_ = staff.id_;
         part_ = staff.part_;
         clefs_ = staff.clefs_;

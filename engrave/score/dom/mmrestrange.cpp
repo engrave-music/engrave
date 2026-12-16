@@ -62,7 +62,7 @@ MMRestRange::MMRestRange(DummyParentOr<Measure> parent)
 //---------------------------------------------------------
 
 MMRestRange::MMRestRange(const MMRestRange &other) : MeasureNumberBase(other) {
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         bracket_type_value = other.bracket_type_value;
     } else {
         init_element_style(&::engrave::score::mm_rest_range_style);

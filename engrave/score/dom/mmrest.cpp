@@ -40,7 +40,7 @@ MMRest::MMRest(DummyParentOr<Segment> s) : Rest(ElementType::MMREST, s) {
 
 MMRest::MMRest(const MMRest &r, MMRest *link_source) : Rest(ElementType::MMREST, r, link_source) {
     number_visible_ = r.number_visible_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         number_offset_ = r.number_offset_;
     }
 }

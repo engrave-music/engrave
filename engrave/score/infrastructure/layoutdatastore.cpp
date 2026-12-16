@@ -441,7 +441,7 @@ const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
 }
 
 ItemLayoutData *LayoutDataStore::mut_data(const EngravingItem &item) {
-    LOIA_DEBUG_ASSERT(!EngravingObject::is_checkpoint_copy_active());
+    LOIA_DEBUG_ASSERT(!EngravingObject::is_tx_snapshot_active());
     if (auto *entry = lookup(item)) {
         if (score_) {
             if (auto *tx = score_->dom_pool()->recorder) tx->changed_output.insert(score_);

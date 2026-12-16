@@ -43,9 +43,9 @@ struct ImageStoreItem {
     ImageStoreItem(loia::StrView p);
     void dereference(Image *);
 
-    inline void retain_checkpoint() noexcept { ++retained_; }
+    inline void retain_tx_snapshot() noexcept { ++retained_; }
 
-    inline void release_checkpoint() noexcept { --retained_; }
+    inline void release_tx_snapshot() noexcept { --retained_; }
 
     inline bool retained() const noexcept { return retained_ != 0; }
 

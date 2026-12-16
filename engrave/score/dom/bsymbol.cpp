@@ -62,7 +62,7 @@ BSymbol::BSymbol(const BSymbol &s) : BSymbol(s.type(), s) {}
 
 BSymbol::BSymbol(ElementType type, const BSymbol &s) : EngravingItem(type, s) {
     align_ = s.align_;
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         leafs_ = s.leafs_;
         return;
     }

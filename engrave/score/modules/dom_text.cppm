@@ -98,9 +98,9 @@ public:
     StaffText(const StaffText &);
     ~StaffText();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         sound_flag_ = {};
-        EngravingItem::clear_dom_links_for_rollback();
+        EngravingItem::clear_dom_links_for_tx();
     }
 
     EngravingItem *linked_clone_impl();

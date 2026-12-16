@@ -314,6 +314,7 @@ _PROPERTY_BOUNDARIES = {
 _PROPERTY_WRITE_RE = re.compile(r"\b((?:change|set|reset|mutate)_property)\s*\(")
 # Pool constructors receive their placement address as mem.
 _RAW_NEW_RE = re.compile(r"\bnew\b(?!\s*\(\s*mem\s*\)\s*\w)")
+_RAW_NEW_ALLOWLIST = frozenset({"engrave/base/runtime/cxxabi_shim.cpp"})
 _CONST_CAST_RE = re.compile(r"\bconst_cast\b")
 # Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
 _MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
@@ -332,7 +333,9 @@ _DEAD_LAYOUT_MACRO_RE = re.compile(r"\b(?:LAYOUT_CALL\w*|LD_INDEPENDENT|LD_CONDI
 _VOID_CAST_RE = re.compile(r"\(\s*void\s*\)\s*(?:[A-Za-z_(&*!~+-]|::)")
 _RETIRED_UNDO_RE = re.compile(
     r"\b(?:can_use_edit_journal|PitchJournal|EditJournal|prepare_rhythm_neutral_commit|is_rhythm_neutral_style|"
-    r"ScoreCheckpoint|UndoBackend|DomPoolSnapshot|PoolSnapshot|try_journal|require_checkpoint)\b"
+    r"ScoreCheckpoint|UndoBackend|DomPoolSnapshot|PoolSnapshot|try_journal|require_checkpoint|"
+    r"DomPoolSnapshotTraits|CheckpointCopyTag|CheckpointAccess|ScopedCheckpointCopy|"
+    r"is_checkpoint_copy_active|clear_dom_links_for_rollback)\b"
 )
 _BANNED_STD_RE = re.compile(r"\bstd::(" + "|".join(BANNED_STD_IDENTIFIERS) + r")\b")
 _BANNED_MODULE_IMPORT_RE = re.compile(
@@ -525,10 +528,6 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
             for match in _matches(_PROPERTY_WRITE_RE, stripped, "_property"):
                 errors.append(_at(rel, stripped, match, f"forbidden {match[1]}() in domain code, use a typed mutator"))
 
-        if rel.startswith(("engrave/score/", "engrave/render/")):
-            for match in _matches(_RAW_NEW_RE, stripped, "new"):
-                errors.append(_at(rel, stripped, match, "forbidden raw new, use a DOM pool or loia::Box"))
-
         if rel.startswith("engrave/render/"):
             for match in _matches(_MUT_DOM_SCORE_RE, stripped, "mut_dom"):
                 errors.append(_at(rel, stripped, match, "forbidden mut_dom().score() in render code"))
@@ -546,6 +545,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         # Tests share the declaration rules but can use test-only facilities.
         if TEST_DIR_NAMES.intersection(rel.split("/")[:-1]):
             continue
+
+        if rel not in _RAW_NEW_ALLOWLIST:
+            for match in _matches(_RAW_NEW_RE, stripped, "new"):
+                errors.append(_at(rel, stripped, match, "forbidden raw new, use a DOM pool or loia::Box"))
 
         suffix = source.suffix.lower()
         if suffix != ".c" and rel not in C_TYPEDEF_ALLOWLIST:

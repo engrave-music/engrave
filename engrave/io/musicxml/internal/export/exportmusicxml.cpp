@@ -6537,13 +6537,12 @@ void ExportMusicXml::keysig_timesig(const Measure *m, const Part *p) {
         if (m->tick().is_zero()) {
             //KeySigEvent kse;
             //kse.setKey(Key::C);
-            KeySig *ks = Factory::create_key_sig(score_->dummy());
+            OwnedPtr<KeySig> ks(Factory::create_key_sig(score_->dummy()));
             if (p->staff(0)->is_tab_staff(Fraction(0, 1))) {
                 ks->set_visible(false);
             }
             ks->set_key(Key::C);
-            keysig(ks, p->staff(0)->clef(m->tick()));
-            delete ks;
+            keysig(ks.get(), p->staff(0)->clef(m->tick()));
         }
     }
 
@@ -7197,9 +7196,8 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
         if (!bracket_found && part->nstaves() > 1) {
             int number = find_part_group_number(part_group_end);
             if (number < ::engrave::io::musicxml::max_part_groups) {
-                const BracketItem *bi = Factory::create_bracket_item(score->dummy());
-                part_group_start(xml, number + 1, bi, false, group_time);
-                delete bi;
+                OwnedPtr<BracketItem> bi(Factory::create_bracket_item(score->dummy()));
+                part_group_start(xml, number + 1, bi.get(), false, group_time);
                 part_group_end[number] = static_cast<int>(idx + part->nstaves());
             }
         }

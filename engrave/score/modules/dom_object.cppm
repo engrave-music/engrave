@@ -47,13 +47,13 @@ struct LayoutReadBarrier {
     LayoutReadBarrier &operator=(const LayoutReadBarrier &) = delete;
 };
 
-struct CheckpointCopyTag {};
+struct TxCopyTag {};
 
-struct ScopedCheckpointCopy {
-    ScopedCheckpointCopy() noexcept;
-    ~ScopedCheckpointCopy() noexcept;
-    ScopedCheckpointCopy(const ScopedCheckpointCopy &) = delete;
-    ScopedCheckpointCopy &operator=(const ScopedCheckpointCopy &) = delete;
+struct ScopedTxSnapshot {
+    ScopedTxSnapshot() noexcept;
+    ~ScopedTxSnapshot() noexcept;
+    ScopedTxSnapshot(const ScopedTxSnapshot &) = delete;
+    ScopedTxSnapshot &operator=(const ScopedTxSnapshot &) = delete;
 
 private:
     bool previous_ = false;
@@ -243,8 +243,8 @@ public:
 
     ~EngravingObject();
 
-    static bool is_checkpoint_copy_active() noexcept;
-    void clear_dom_links_for_rollback() noexcept;
+    static bool is_tx_snapshot_active() noexcept;
+    void clear_dom_links_for_tx() noexcept;
 
     static void operator delete(EngravingObject *ptr, loia::DestroyingDeleteT) noexcept;
 
@@ -511,7 +511,7 @@ protected:
     Score *score_ = nullptr;
 
 private:
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct DomPoolStore;
     friend struct EIDRegister;
     friend struct Factory;
@@ -845,9 +845,9 @@ public:
     DummyParent(Score *score);
     ~DummyParent();
 
-    inline void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_tx() noexcept {
         owned_.clear();
-        EngravingObject::clear_dom_links_for_rollback();
+        EngravingObject::clear_dom_links_for_tx();
     }
 
     inline DomHandleRange<EngravingObject> owned() const noexcept { return DomHandleRange<EngravingObject>(score(), owned_.as_span()); }
@@ -1212,7 +1212,7 @@ public:
 
     ~EngravingItem();
 
-    void clear_dom_links_for_rollback() noexcept;
+    void clear_dom_links_for_tx() noexcept;
 
     EngravingItem &operator=(const EngravingItem &) = delete;
 
@@ -1726,7 +1726,7 @@ protected:
 
 private:
 
-    friend struct CheckpointAccess;
+    friend struct TxAccess;
     friend struct Factory;
     friend struct SnapNode;
     friend struct ItemLayoutData;

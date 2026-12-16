@@ -54,7 +54,7 @@ Ambitus::Ambitus(const Ambitus &a) : EngravingItem(a) {
     has_line_ = a.has_line_;
     line_width_ = a.line_width_;
 
-    if (is_checkpoint_copy_active()) {
+    if (is_tx_snapshot_active()) {
         top_accidental_ = a.top_accidental_;
         bottom_accidental_ = a.bottom_accidental_;
     } else {
