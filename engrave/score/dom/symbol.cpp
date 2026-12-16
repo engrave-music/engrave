@@ -62,6 +62,7 @@ Symbol::Symbol(ElementType type, const Symbol &s) : BSymbol(type, s) {
 }
 
 void Symbol::set_sym(SymId s, EngravingFont *sf) {
+    before_write();
     sym_ = s;
 
     if (sf) {
@@ -99,6 +100,7 @@ PropertyValue Symbol::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Symbol::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SYMBOL: sym_ = v.value<SymId>(); break;
         case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<loia::String>()); break;
@@ -131,6 +133,7 @@ PropertyValue Symbol::property_default_impl(Pid property_id) const {
 }
 
 void Symbol::reset_impl() {
+    before_write();
     reset_property_linked(Pid::SYMBOLS_SIZE);
     reset_property_linked(Pid::SYMBOL_ANGLE);
     reset_property_linked(Pid::SCORE_FONT);
@@ -156,5 +159,8 @@ loia::String FSymbol::to_string() const { return engrave::base::text_ops::from_u
 //   setFont
 //---------------------------------------------------------
 
-void FSymbol::set_font(const Font &f) { font_ = f; }
+void FSymbol::set_font(const Font &f) {
+    before_write();
+    font_ = f;
+}
 } // namespace engrave::score

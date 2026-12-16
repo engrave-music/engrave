@@ -98,7 +98,7 @@ loia::Optional<double> lyric_syllable_centre(loia::StrView lyric, const loia::St
     if (!opened) return loia::nullopt;
     auto &document = **opened;
     auto &master = master_of(document);
-    master.style().set(Sid::LYRICS_CENTER_DASHED_SYLLABLES, true);
+    master.mut_style().set(Sid::LYRICS_CENTER_DASHED_SYLLABLES, true);
     master.set_layout_all();
     CHECK(document.render({.format = engrave::RenderFormat::SVG}));
     const auto lyrics = lyrics_of(master);
@@ -316,7 +316,7 @@ TEST("Utf8Score/HeaderEscapesAndMacrosNextToMultibyteScalars") {
     auto &master = master_of(document);
     master.set_meta_tag("workTitle", loia::String("交响曲 № 5"));
     // '<' before NO-BREAK SPACE or a digit is text, "$$" a dollar sign, "$日" no macro.
-    master.style().set(Sid::ODD_HEADER_C, loia::String("日<\u00A05 & $$♭$:workTitle:\U0001D11E <1 $P页 $日$"));
+    master.mut_style().set(Sid::ODD_HEADER_C, loia::String("日<\u00A05 & $$♭$:workTitle:\U0001D11E <1 $P页 $日$"));
     master.set_layout_all();
     REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
     auto *header = master.pages().front()->header_text(1);

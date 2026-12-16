@@ -84,6 +84,7 @@ void StaffText::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 }
 
 void StaffText::add_impl(EngravingItem *e) {
+    before_write();
     e->set_ownership_parent(this);
     e->set_track(track());
 
@@ -100,6 +101,7 @@ void StaffText::add_impl(EngravingItem *e) {
 }
 
 void StaffText::remove_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
         case ElementType::SOUND_FLAG: {
             if (sound_flag() == e) {
@@ -119,6 +121,7 @@ void StaffText::remove_impl(EngravingItem *e) {
 }
 
 void StaffText::set_track_impl(track_idx_t idx) {
+    before_write();
     StaffTextBase::set_track_impl(idx);
 
     if (SoundFlag *sf = sound_flag()) {
@@ -131,6 +134,7 @@ bool StaffText::has_sound_flag() const { return sound_flag() != nullptr; }
 SoundFlag *StaffText::sound_flag() const { return resolve(sound_flag_); }
 
 void StaffText::set_sound_flag(SoundFlag *flag) {
+    before_write();
     if (sound_flag() == flag) {
         return;
     }

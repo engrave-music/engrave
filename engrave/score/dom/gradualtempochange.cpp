@@ -122,7 +122,10 @@ GradualTempoChangeType GradualTempoChange::tempo_change_type() const { return te
 
 ChangeMethod GradualTempoChange::easing_method() const { return tempo_easing_method_; }
 
-void GradualTempoChange::set_tempo_change_type(const GradualTempoChangeType type) { tempo_change_type_ = type; }
+void GradualTempoChange::set_tempo_change_type(const GradualTempoChangeType type) {
+    before_write();
+    tempo_change_type_ = type;
+}
 
 double GradualTempoChange::tempo_change_factor() const {
     if (tempo_change_factor_.has_value()) {
@@ -144,6 +147,7 @@ PropertyValue GradualTempoChange::get_property_impl(Pid id) const {
 }
 
 bool GradualTempoChange::set_property_impl(Pid id, const PropertyValue &val) {
+    before_write();
     switch (id) {
         case Pid::TEMPO_CHANGE_TYPE: tempo_change_type_ = val.value<GradualTempoChangeType>(); break;
         case Pid::TEMPO_EASING_METHOD: tempo_easing_method_ = val.value<ChangeMethod>(); break;

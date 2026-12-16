@@ -59,6 +59,7 @@ MeasureRepeat::MeasureRepeat(const MeasureRepeat &r)
     : Rest(ElementType::MEASURE_REPEAT, r), num_measures_(r.num_measures_), number_offset_(r.number_offset_) {}
 
 void MeasureRepeat::set_num_measures(int n) {
+    before_write();
     IF_ASSERT_FAILED(n <= ::engrave::score::MeasureRepeat::max_num_measures) {
         num_measures_ = ::engrave::score::MeasureRepeat::max_num_measures;
         return;
@@ -147,6 +148,7 @@ PropertyValue MeasureRepeat::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool MeasureRepeat::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SUBTYPE: set_num_measures(v.to_int()); break;
         case Pid::MEASURE_REPEAT_NUMBER_OFFSET:

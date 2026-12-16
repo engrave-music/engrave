@@ -92,6 +92,7 @@ int Dynamic::change_in_velocity() const {
 }
 
 void Dynamic::set_change_in_velocity(int val) {
+    before_write();
     if (::engrave::score::Dynamic::dyn_list[int(dynamic_type())].change_in_velocity == val) {
         change_in_velocity_ = 128;
     } else {
@@ -163,14 +164,21 @@ StyledText Dynamic::dynamic_text(DynamicType type) {
     return result;
 }
 
-void Dynamic::set_dynamic_type(const loia::String &tag) { set_dynamic_text(parse_rich_text_xml(tag.view())); }
+void Dynamic::set_dynamic_type(const loia::String &tag) {
+    before_write();
+    set_dynamic_text(parse_rich_text_xml(tag.view()));
+}
 
 void Dynamic::set_dynamic_text(StyledText text) {
+    before_write();
     set_dynamic_type(classify(text));
     set_styled_text(loia::move(text));
 }
 
-void Dynamic::set_plain_text_impl(PlainText text) { TextBase::set_plain_text_impl(text); }
+void Dynamic::set_plain_text_impl(PlainText text) {
+    before_write();
+    TextBase::set_plain_text_impl(text);
+}
 
 // Literal angle-bracket spans in MusicXML prose, including paired elements
 // spanning across newline breaks, must never be interpreted as dynamic letters.
@@ -318,6 +326,7 @@ SnapNode Dynamic::find_snap_before_hairpin_across_system_break() const {
 int Dynamic::dynamic_velocity(DynamicType t) { return ::engrave::score::Dynamic::dyn_list[int(t)].velocity; }
 
 void Dynamic::reset_impl() {
+    before_write();
     reset_property_linked(Pid::DIRECTION);
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextBase::reset_impl();
@@ -347,6 +356,7 @@ PropertyValue Dynamic::get_property_impl(Pid property_id) const {
 }
 
 bool Dynamic::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::DYNAMIC_TYPE:
             if (v.type() == PType::DYNAMIC_TYPE) {

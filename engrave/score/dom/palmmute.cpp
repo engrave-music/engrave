@@ -117,6 +117,7 @@ PropertyValue PalmMute::property_default_impl(Pid property_id) const {
 }
 
 void PalmMute::set_channel() {
+    before_write();
     EngravingItem *start_el = start_element();
     EngravingItem *end_el = end_element();
 

@@ -93,6 +93,7 @@ Accidental *Ambitus::bottom_accidental() const { return resolve(bottom_accidenta
 double Ambitus::mag_impl() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
 
 void Ambitus::init_from(Ambitus *a) {
+    before_write();
     note_head_group_ = a->note_head_group_;
     note_head_type_ = a->note_head_type_;
     direction_ = a->direction_;
@@ -109,6 +110,7 @@ void Ambitus::init_from(Ambitus *a) {
 //    initialize top and bottom 'notes' to top and bottom staff lines
 
 void Ambitus::set_track_impl(track_idx_t t) {
+    before_write();
     EngravingItem::set_track_impl(t);
 
     // if not initialized and there is a segment and a staff,
@@ -133,6 +135,7 @@ void Ambitus::set_track_impl(track_idx_t t) {
 //    setting either pitch requires to adjust the corresponding tpc
 
 void Ambitus::set_top_pitch(int val, bool apply_logic) {
+    before_write();
     if (!apply_logic) {
         top_pitch_ = val;
         return;
@@ -149,6 +152,7 @@ void Ambitus::set_top_pitch(int val, bool apply_logic) {
 }
 
 void Ambitus::set_bottom_pitch(int val, bool apply_logic) {
+    before_write();
     if (!apply_logic) {
         bottom_pitch_ = val;
         return;
@@ -170,6 +174,7 @@ void Ambitus::set_bottom_pitch(int val, bool apply_logic) {
 //    (but remaining in the same octave)
 
 void Ambitus::set_top_tpc(int val, bool apply_logic) {
+    before_write();
     top_tpc_ = val;
 
     if (!apply_logic) {
@@ -183,6 +188,7 @@ void Ambitus::set_top_tpc(int val, bool apply_logic) {
 }
 
 void Ambitus::set_bottom_tpc(int val, bool apply_logic) {
+    before_write();
     bottom_tpc_ = val;
 
     if (!apply_logic) {
@@ -272,6 +278,7 @@ Ambitus::Ranges Ambitus::estimate_ranges() const {
 }
 
 void Ambitus::remove_impl(EngravingItem *e) {
+    before_write();
     if (e->is_accidental()) {
         //! NOTE Do nothing (removing _topAccid or _bottomAccid)
         return;
@@ -303,6 +310,7 @@ PropertyValue Ambitus::get_property_impl(Pid property_id) const {
 }
 
 bool Ambitus::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::HEAD_GROUP: set_note_head_group(v.value<NoteHeadGroup>()); break;
         case Pid::HEAD_TYPE: set_note_head_type(v.value<NoteHeadType>()); break;

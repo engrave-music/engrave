@@ -80,7 +80,10 @@ BarLine::~BarLine() {
     }
 }
 
-void BarLine::set_ownership_parent(DummyParentOr<Segment> parent) { EngravingItem::set_ownership_parent(parent); }
+void BarLine::set_ownership_parent(DummyParentOr<Segment> parent) {
+    before_write();
+    EngravingItem::set_ownership_parent(parent);
+}
 
 PointF BarLine::canvas_pos_impl() const {
     PointF pos = EngravingItem::canvas_pos_impl();
@@ -299,6 +302,7 @@ bool BarLine::is_bottom() const {
 }
 
 void BarLine::set_show_tips(bool val) {
+    before_write();
     if (!score()) {
         return;
     }
@@ -329,6 +333,7 @@ void BarLine::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 }
 
 void BarLine::set_track_impl(track_idx_t t) {
+    before_write();
     EngravingItem::set_track_impl(t);
     for (EngravingItem *e : el()) {
         if (e) e->set_track(t);
@@ -336,6 +341,7 @@ void BarLine::set_track_impl(track_idx_t t) {
 }
 
 void BarLine::add_impl(EngravingItem *e) {
+    before_write();
     e->set_ownership_parent(this);
     switch (e->type()) {
         case ElementType::ARTICULATION:
@@ -352,6 +358,7 @@ void BarLine::add_impl(EngravingItem *e) {
 }
 
 void BarLine::remove_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
         case ElementType::ARTICULATION:
         case ElementType::SYMBOL:
@@ -384,6 +391,7 @@ PropertyValue BarLine::get_property_impl(Pid id) const {
 }
 
 bool BarLine::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     if (EngravingObject *e = property_delegate(id)) {
         return e->set_property(id, v);
     }
@@ -402,6 +410,7 @@ bool BarLine::set_property_impl(Pid id, const PropertyValue &v) {
 }
 
 void BarLine::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (EngravingObject *e = property_delegate(id)) {
         e->change_property(id, v, ps);
         return;

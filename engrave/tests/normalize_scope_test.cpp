@@ -511,7 +511,7 @@ TEST("NormalizeScope/InvalidationBoundaries") {
     CHECK(!master.normalize_state.dirty());
 
     // Admission abort restores the pitch fields without publishing any
-    // normalization debt. Structural rollback still rebuilds the entire score.
+    // normalization debt. The universal journal restores structural edits too.
     auto atomic = make_batch(engrave::SetPitch{note_id(*doc, 2, 0, 1), 71, loia::nullopt});
     atomic.ops.push_back(failing_op());
     const auto failed = doc->edit(atomic, engrave::EditOptions{});
@@ -523,10 +523,10 @@ TEST("NormalizeScope/InvalidationBoundaries") {
     const auto restored = doc->edit(structural, engrave::EditOptions{});
     REQUIRE(restored);
     REQUIRE(restored->rejection.has_value());
-    CHECK(all_full());
+    for (Score *score : master.score_list()) CHECK(!score->normalize_state.dirty());
     const auto before = master.normalize_tracking.stats;
     apply(*doc, make_batch(engrave::SetPitch{note_id(*doc, 2, 0, 1), 71, loia::nullopt}), "after rollback");
-    CHECK(master.normalize_tracking.stats.full_runs > before.full_runs);
+    CHECK(master.normalize_tracking.stats.full_runs == before.full_runs);
     CHECK(!master.normalize_state.dirty());
 
     // set_layout_all and direct whole-score invalidation.

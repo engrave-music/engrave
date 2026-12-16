@@ -74,13 +74,17 @@ Lyrics::~Lyrics() {
 
 LyricsLine *Lyrics::separator() const { return resolve(separator_); }
 
-void Lyrics::set_separator(LyricsLine *s) { separator_ = EngravingObject::dom_handle(s); }
+void Lyrics::set_separator(LyricsLine *s) {
+    before_write();
+    separator_ = EngravingObject::dom_handle(s);
+}
 
 //---------------------------------------------------------
 //   add
 //---------------------------------------------------------
 
 void Lyrics::add_impl(EngravingItem *el) {
+    before_write();
     if (el->is_lyrics_line()) {
         LyricsLine *separator = to_lyrics_line(el);
         separator_ = EngravingObject::dom_handle(separator);
@@ -95,6 +99,7 @@ void Lyrics::add_impl(EngravingItem *el) {
 //---------------------------------------------------------
 
 void Lyrics::remove_impl(EngravingItem *el) {
+    before_write();
     if (el->is_lyrics_line()) {
         // only if separator still exists and is the right one
         if (LyricsLine *separ = resolve(separator_); separ && el == separ) {
@@ -185,13 +190,17 @@ void Lyrics::adjust_previous() {
     }
 }
 
-void Lyrics::set_need_remove_invalid_segments() { need_remove_invalid_segments_ = true; }
+void Lyrics::set_need_remove_invalid_segments() {
+    before_write();
+    need_remove_invalid_segments_ = true;
+}
 
 //---------------------------------------------------------
 //   removeFromScore
 //---------------------------------------------------------
 
 void Lyrics::remove_from_score() {
+    before_write();
     release_layout_data();
     if (ticks_.is_not_zero()) {
         // clear melismaEnd flag from end cr
@@ -255,6 +264,7 @@ void Lyrics::apply_melisma_ticks(Fraction length) {
 }
 
 bool Lyrics::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::PLACEMENT: {
             PlacementV new_val = v.value<PlacementV>();
@@ -320,6 +330,7 @@ double Lyrics::y_relative_to_staff() const {
 }
 
 void Lyrics::set_y_relative_to_staff(double y) {
+    before_write();
     const double y_off = staff_offset_y();
     mutldata()->set_pos_y(y - chord_rest()->pos().y() - y_off);
 }
@@ -329,6 +340,7 @@ void Lyrics::set_y_relative_to_staff(double y) {
 //---------------------------------------------------------
 
 void Lyrics::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::VERSE && verse() != v.to_int()) {
         PartialLyricsLine *prev_partial = find_prev_partial_lyrics_line_dash(this);
 
@@ -360,6 +372,7 @@ void Lyrics::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags 
 //---------------------------------------------------------
 
 void Lyrics::reset_impl() {
+    before_write();
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextBase::reset_impl();
 }
@@ -371,6 +384,7 @@ void Lyrics::reset_impl() {
 //---------------------------------------------------------
 
 void Lyrics::remove_invalid_segments() {
+    before_write();
     need_remove_invalid_segments_ = false;
     const Measure *meas = measure();
     const ChordRest *end_chord = score()->find_cr(end_tick(), track());

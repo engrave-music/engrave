@@ -44,6 +44,7 @@ PropertyValue ChordBracket::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool ChordBracket::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::BRACKET_HOOK_LEN: hook_length_ = val.value<Spatium>(); break;
         case Pid::BRACKET_HOOK_POS: hook_pos_ = val.value<DirectionV>(); break;
@@ -73,6 +74,7 @@ PropertyValue ChordBracket::property_default_impl(Pid property_id) const {
 }
 
 void ChordBracket::reset_impl() {
+    before_write();
     reset_property(Pid::BRACKET_HOOK_LEN);
     reset_property(Pid::BRACKET_HOOK_POS);
     reset_property(Pid::BRACKET_RIGHT_SIDE);

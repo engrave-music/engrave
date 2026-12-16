@@ -35,6 +35,315 @@ import :infra_geom;
 
 export namespace engrave::score {
 
+// The issuer belongs to the physical store, never to a restorable image. Pages
+// survive removal of chunks, including a lane created and destroyed in one edit.
+struct IssuanceFloors {
+    static constexpr loia::u32 page_size = 256;
+    using Page = loia::Array<loia::u32, page_size>;
+    loia::Vec<loia::Box<Page>> pages;
+
+    inline loia::u32 &lane(loia::u32 index) {
+        while (pages.size() <= index / page_size) pages.push_back(loia::make_box<Page>(Page{}));
+        return (*pages[index / page_size])[index % page_size];
+    }
+
+    inline loia::u32 issue(loia::u32 index, loia::u32 next_hint) {
+        auto &floor = lane(index);
+        if (floor >= DomId::max_generation) return 0;
+        floor = loia::max(floor + 1u, next_hint);
+        return floor;
+    }
+};
+
+enum struct UndoBackend : loia::u8 { JOURNAL, CHECKPOINT };
+enum struct TxTable : loia::u8 {
+    POOL_HEADER,
+    POOL_SLOT,
+    SCORE_SLOT,
+    SCORE_SLOTS_HEADER,
+    EID_POOL,
+    EID_SIDE,
+    EID_REVERSE,
+    EID_BY_OWNER,
+    EID_HEADER,
+    LINK_HEADER,
+    LINK_GROUP,
+    SPANNER_HEADER,
+    OCCURRENCE,
+    FORK,
+    LEAF,
+    RADIX_ROOT,
+    HEADER,
+    STYLE,
+    SHELL,
+    TIMELINE,
+    AUTOMATION,
+    MIDI,
+    COUNT
+};
+
+// Owners are stationary stores or shells pinned until the end of reclamation.
+// A vector element address is never an owner. Generation belongs in the image.
+struct CellKey {
+    TxTable table;
+    const void *owner;
+    loia::u32 kind = 0;
+    loia::u64 hi = 0;
+    loia::u64 lo = 0;
+    bool operator==(const CellKey &) const = default;
+};
+} // namespace engrave::score
+
+export namespace loia {
+template <>
+struct Hash<engrave::score::CellKey> {
+    using is_avalanching = void;
+
+    inline u64 operator()(const engrave::score::CellKey &key) const noexcept {
+        const auto tag = (static_cast<u64>(key.table) << 32) | key.kind;
+        return hash_combine(hash_combine(hash_u64(tag), hash_u64(reinterpret_cast<usize>(key.owner))),
+                            hash_combine(hash_u64(key.hi), hash_u64(key.lo)));
+    }
+};
+} // namespace loia
+
+export namespace engrave::score {
+struct TransactionJournal {
+    enum struct Phase : loia::u8 { IDLE, RECORDING, PREPARING, ABORTING, PUBLISHING, RECLAIMING };
+
+    struct Stats {
+        loia::usize cells = 0, ranges = 0, visits = 0, bytes = 0;
+    };
+
+    // Edits are synchronous. The store still decides which document is recording.
+    static inline thread_local constinit loia::usize active_count = 0;
+    Phase phase = Phase::IDLE;
+    loia::Vec<loia::Pair<Score *, DomId>> added_layout;
+    Stats stats;
+    void (*abort_probe)(bool) noexcept = nullptr;
+    loia::HashSet<Score *> changed_output;
+    // Shells created during recording have no entry state to restore.
+    loia::HashSet<const void *> new_shells;
+#ifndef NDEBUG
+    struct WriteStamp {
+        loia::usize writes = 0;
+        bool late = false;
+    };
+
+    loia::HashMap<CellKey, WriteStamp> stamps;
+    loia::Array<loia::usize, static_cast<loia::usize>(TxTable::COUNT)> writes_by_table{};
+    loia::usize splice_writes = 0;
+
+    inline bool covered() const noexcept {
+        if (splice_writes != stats.ranges) return false;
+        auto remaining = writes_by_table;
+        for (const auto &[key, stamp] : stamps) {
+            auto &count = remaining[static_cast<loia::usize>(key.table)];
+            if (count < stamp.writes || stamp.late || !contains(key)) return false;
+            count -= stamp.writes;
+        }
+        for (auto count : remaining)
+            if (count) return false;
+        return true;
+    }
+#else
+    inline bool covered() const noexcept { return true; }
+#endif
+    inline void observe_write([[maybe_unused]] CellKey key) {
+#ifndef NDEBUG
+        ++writes_by_table[static_cast<loia::usize>(key.table)];
+        auto &stamp = stamps[key];
+        ++stamp.writes;
+        if (!contains(key)) stamp.late = true;
+#endif
+    }
+
+    TransactionJournal() noexcept = default;
+    TransactionJournal(const TransactionJournal &) = delete;
+    TransactionJournal &operator=(const TransactionJournal &) = delete;
+    ~TransactionJournal() noexcept;
+    void begin();
+    void abort() noexcept;
+    void publish() noexcept;
+
+    inline bool contains(CellKey key) const noexcept { return first_.contains(key); }
+
+    template <typename I, typename... Args>
+    inline void save(CellKey key, Args &&...args) {
+        if (!first_.insert(key).second) return;
+        make<I>(images_, loia::forward<Args>(args)...);
+        ++stats.cells;
+    }
+
+    template <typename T>
+    inline void field(T &value, TxTable table = TxTable::HEADER) {
+        struct Before {
+            T &target;
+            T old;
+
+            void restore() noexcept { target = loia::move(old); }
+        };
+
+        const CellKey key{table, &value};
+        save<Before>(key, value, value);
+        observe_write(key);
+    }
+
+    template <typename T>
+    inline void length(loia::Vec<T> &values, TxTable table) {
+        struct Length {
+            loia::Vec<T> &target;
+            loia::usize size;
+
+            void restore() noexcept {
+                LOIA_DEBUG_ASSERT(target.size() >= size);
+                while (target.size() > size) target.pop_back();
+            }
+        };
+
+        const CellKey key{table, &values, 1};
+        save<Length>(key, values, values.size());
+        observe_write(key);
+    }
+
+    template <typename T>
+    inline void entry(loia::Vec<T> &values, loia::usize index, TxTable table) {
+        struct Before {
+            loia::Vec<T> &target;
+            loia::usize index;
+            T old;
+
+            void restore() noexcept { target[index] = loia::move(old); }
+        };
+
+        LOIA_DEBUG_ASSERT(index < values.size());
+        const CellKey key{table, &values, 2, index};
+        save<Before>(key, values, index, values[index]);
+        observe_write(key);
+    }
+
+    // loia's dense maps retain both buckets and value storage on erase.
+    // Remove all provisional keys during retire, before reinstating old entries,
+    // so neither array can exceed its pre-transaction high water during restore.
+    template <typename K, typename V>
+    inline void mapping(loia::HashMap<K, V> &map, CellKey key, K index) {
+        struct Before {
+            loia::HashMap<K, V> &target;
+            K index;
+            loia::Optional<V> old;
+
+            Before(loia::HashMap<K, V> &m, K k) : target(m), index(k) {
+                if (auto it = m.find(k); it != m.end()) old.emplace(it->second);
+            }
+
+            void retire() noexcept { target.erase(index); }
+
+            void restore() noexcept {
+                if (!old) return;
+                LOIA_DEBUG_ASSERT(target.size() < target.capacity() && target.size() < target.values().capacity());
+                target.emplace(index, loia::move(*old));
+            }
+        };
+
+        save<Before>(key, map, index);
+        observe_write(key);
+    }
+
+    // Locate is a stable owner + index, so growing the outer vector is safe.
+    template <typename Locate>
+    inline void before_splice(Locate locate, loia::usize pos, loia::usize count, loia::usize inserted) {
+        auto &v = locate();
+        using T = loia::remove_reference_t<decltype(v[0])>;
+
+        struct SpliceBefore {
+            Locate locate;
+            loia::usize pos, inserted;
+            loia::Vec<T> removed;
+
+            void restore() noexcept {
+                auto &target = locate();
+                LOIA_DEBUG_ASSERT(pos + inserted <= target.size());
+                if (inserted) target.erase(target.begin() + pos, target.begin() + pos + inserted);
+                if (!removed.empty()) {
+                    const auto tail = target.size();
+                    LOIA_DEBUG_ASSERT(target.capacity() >= tail + removed.size());
+                    for (auto &item : removed) target.push_back(loia::move(item));
+                    loia::rotate(target.begin() + pos, target.begin() + tail, target.end());
+                }
+            }
+        };
+
+        LOIA_DEBUG_ASSERT(pos <= v.size() && count <= v.size() - pos);
+        loia::Vec<T> removed;
+        removed.reserve(count);
+        for (loia::usize i = 0; i < count; ++i) removed.push_back(v[pos + i]);
+        v.reserve(v.size() - count + inserted);
+        make<SpliceBefore>(ranges_, locate, pos, inserted, loia::move(removed));
+        ++stats.ranges;
+#ifndef NDEBUG
+        ++splice_writes;
+#endif
+    }
+
+private:
+    struct Block {
+        Block *older;
+        loia::usize size, used, alignment;
+    };
+
+    struct UndoNode;
+
+    struct UndoOps {
+        void (*retire)(UndoNode &) noexcept;
+        void (*restore)(UndoNode &) noexcept;
+        void (*finish)(UndoNode &) noexcept;
+        void (*dispose)(UndoNode &) noexcept;
+    };
+
+    struct UndoNode {
+        UndoNode *older;
+        const UndoOps *ops;
+    };
+
+    static_assert(sizeof(UndoNode) == 2 * sizeof(void *));
+
+    template <typename I>
+    struct Saved : UndoNode {
+        I image;
+
+        static inline constexpr UndoOps operations = [] {
+            UndoOps ops{};
+            if constexpr (requires(I &i) { i.retire(); })
+                ops.retire = [](UndoNode &node) noexcept { static_cast<Saved &>(node).image.retire(); };
+            ops.restore = [](UndoNode &node) noexcept { static_cast<Saved &>(node).image.restore(); };
+            if constexpr (requires(I &i) { i.finish(); })
+                ops.finish = [](UndoNode &node) noexcept { static_cast<Saved &>(node).image.finish(); };
+            if constexpr (!__is_trivially_destructible(I))
+                ops.dispose = [](UndoNode &node) noexcept { loia::destroy_at(static_cast<Saved *>(&node)); };
+            return ops;
+        }();
+
+        template <typename... Args>
+        explicit Saved(UndoNode *prev, Args &&...args) : UndoNode{prev, &operations}, image{loia::forward<Args>(args)...} {
+            static_assert(noexcept(image.restore()) && __is_nothrow_destructible(I));
+        }
+    };
+
+    template <typename I, typename... Args>
+    inline void make(UndoNode *&head, Args &&...args) {
+        using Node = Saved<I>;
+        auto *storage = static_cast<Node *>(allocate(sizeof(Node), alignof(Node)));
+        head = loia::construct_at(storage, head, loia::forward<Args>(args)...);
+    }
+
+    void *allocate(loia::usize bytes, loia::usize alignment);
+    void reclaim(bool retain = true) noexcept;
+    loia::HashSet<CellKey> first_;
+    UndoNode *images_ = nullptr;
+    UndoNode *ranges_ = nullptr;
+    Block *blocks_ = nullptr;
+};
+
 // Compact 16-byte type-erased lookup descriptor into a TypedDomPool<T, ChunkSize>.
 // Kept synchronized in DomPoolStore::views_[] so hot DOM handle resolution inlines
 // without pulling in all 105 concrete DOM headers or doing indirect function calls.
@@ -274,6 +583,11 @@ private:
 
 struct DomPoolStore {
     struct Pools;
+    TransactionJournal *recorder = nullptr;
+#ifndef NDEBUG
+    void inspect_slots(loia::Vec<loia::u64> &state) const;
+#endif
+    void before_write(DomId id) noexcept;
 
     explicit DomPoolStore(DomPoolKind kind = DomPoolKind::AuthoredPool);
     ~DomPoolStore() noexcept;
@@ -432,6 +746,43 @@ struct DomPoolSnapshotTraits {
     }
 };
 
+template <typename T>
+struct TxTraits {
+    struct Image {
+        alignas(T) loia::u8 storage[sizeof(T)];
+
+        explicit Image(const T &source) { DomPoolSnapshotTraits<T>::copy_construct(storage, source); }
+
+        Image(const Image &) = delete;
+        Image &operator=(const Image &) = delete;
+
+        ~Image() noexcept { TxTraits::retire_inert(*get()); }
+
+        inline T *get() noexcept { return __builtin_launder(reinterpret_cast<T *>(storage)); }
+    };
+
+    static inline Image capture(const T &source) { return Image(source); }
+
+    static inline void retire_inert(T &object) noexcept {
+        static_assert(__is_nothrow_destructible(T));
+        DomPoolSnapshotTraits<T>::before_destroy(object);
+        loia::destroy_at(&object);
+    }
+
+    static inline void restore_at(void *mem, Image &&image) noexcept {
+        static_assert(noexcept(::new (mem) T(loia::move(*image.get()))));
+        ::new (mem) T(loia::move(*image.get()));
+        if constexpr (requires { image.get()->release_moved_image(); }) image.get()->release_moved_image();
+    }
+
+    static inline void finish_local(T &obj) noexcept {
+        if constexpr (requires { obj.rebind_after_restore(); }) obj.rebind_after_restore();
+        if constexpr (requires { obj.rebind_jump_points_after_restore(); }) obj.rebind_jump_points_after_restore();
+        if constexpr (requires { obj.rebind_realized_harmony_after_restore(); }) obj.rebind_realized_harmony_after_restore();
+        if constexpr (requires { obj.rebind_store_item_after_restore(); }) obj.rebind_store_item_after_restore();
+    }
+};
+
 template <typename T, loia::usize ChunkSize>
 struct TypedDomPool {
     static_assert(ChunkSize >= 8 && ChunkSize <= 64 && (ChunkSize & (ChunkSize - 1)) == 0,
@@ -454,6 +805,12 @@ struct TypedDomPool {
             LOIA_DEBUG_ASSERT(chunk->live_mask == 0 && chunk->destroying_mask == 0);
             free_chunk(chunk);
         }
+    }
+
+    // Bind once at store construction. All concrete pools share one recorder.
+    inline void bind_recorder(TransactionJournal **active) noexcept {
+        active_ = active;
+        record_ = [](TypedDomPool &pool, TransactionJournal &tx, loia::u32 index) noexcept { pool.before_slot(tx, index); };
     }
 
     void bind_lookup_view(PoolLookupView *view) noexcept {
@@ -546,6 +903,8 @@ struct TypedDomPool {
 
     void destroy(T *ptr, loia::u32 slot_index) noexcept {
         LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
+        before_pool();
+        record_slot(slot_index);
         auto &chunk = *chunks_[slot_index / ChunkSize];
         const loia::usize local = slot_index % ChunkSize;
         LOIA_DEBUG_ASSERT((chunk.live_mask & bit(local)) != 0);
@@ -621,7 +980,7 @@ struct TypedDomPool {
     }
 
     bool release_all_chunks() noexcept {
-        if (!empty() || in_flight_count_ != 0) return false;
+        if (!empty() || in_flight_count_ != 0 || (active_ && *active_)) return false;
         if (!chunks_.empty()) {
             for (Chunk *chunk : chunks_) {
                 free_chunk(chunk);
@@ -917,13 +1276,104 @@ struct TypedDomPool {
         LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
         LOIA_DEBUG_ASSERT(gen >= 1u && gen <= DomId::max_generation);
         chunks_[slot_index / ChunkSize]->gen[slot_index % ChunkSize] = gen;
-        if (gen == DomId::max_generation) burned_.ensure().insert(slot_index);
+        floors_.lane(slot_index) = loia::max(floors_.lane(slot_index), gen);
         if (gen > max_gen_) {
             max_gen_ = gen;
         }
     }
 
 private:
+    friend struct DomPoolStore;
+    TransactionJournal **active_ = nullptr;
+    void (*record_)(TypedDomPool &, TransactionJournal &, loia::u32) noexcept = nullptr;
+
+    inline void record_slot(loia::u32 index) noexcept {
+        if (active_ && *active_) [[unlikely]] {
+            record_(*this, **active_, index);
+#ifndef NDEBUG
+            const auto kind = static_cast<loia::u32>(type_tag_);
+            (*active_)->observe_write({TxTable::POOL_SLOT, this, kind, index});
+#endif
+        }
+    }
+
+    struct PoolBefore {
+        TypedDomPool &pool;
+        loia::u32 free_head, next_fresh, live_count;
+        loia::usize chunks;
+
+        void restore() noexcept {
+            LOIA_DEBUG_ASSERT(!pool.in_flight_count_);
+            while (pool.chunks_.size() > chunks) {
+                free_chunk(pool.chunks_.back());
+                pool.chunks_.pop_back();
+            }
+            pool.free_head_ = free_head;
+            pool.next_fresh_ = next_fresh;
+            pool.live_count_ = live_count;
+            pool.sync_lookup_view();
+        }
+    };
+
+    struct SlotBefore {
+        TypedDomPool &pool;
+        loia::u32 index, generation = 0, next_free = invalid_slot;
+        bool present = false;
+        using Traits = TxTraits<T>;
+        loia::Optional<typename Traits::Image> image;
+
+        SlotBefore(TypedDomPool &p, loia::u32 i) : pool(p), index(i) {
+            if (i / ChunkSize >= pool.chunks_.size()) return;
+            auto &chunk = *pool.chunks_[i / ChunkSize];
+            const auto local = i % ChunkSize;
+            present = true;
+            generation = chunk.gen[local];
+            next_free = chunk.next_free[local];
+            if (chunk.live_mask & bit(local)) image.emplace(*payload(chunk, local));
+        }
+
+        void retire() noexcept {
+            LOIA_DEBUG_ASSERT(!pool.in_flight_count_);
+            auto &chunk = *pool.chunks_[index / ChunkSize];
+            const auto local = index % ChunkSize;
+            if (chunk.live_mask & bit(local)) {
+                Traits::retire_inert(*payload(chunk, local));
+                chunk.live_mask &= ~bit(local);
+                poison(&chunk.storage[local], sizeof(SlotStorage));
+            }
+        }
+
+        void restore() noexcept {
+            if (!present) return;
+            auto &chunk = *pool.chunks_[index / ChunkSize];
+            const auto local = index % ChunkSize;
+            chunk.gen[local] = generation;
+            chunk.next_free[local] = next_free;
+            if (image) {
+                unpoison(&chunk.storage[local], sizeof(SlotStorage));
+                Traits::restore_at(chunk.storage[local].bytes, loia::move(*image));
+                chunk.live_mask |= bit(local);
+            }
+        }
+
+        void finish() noexcept {
+            if (image) Traits::finish_local(*payload(*pool.chunks_[index / ChunkSize], index % ChunkSize));
+        }
+    };
+
+    inline void before_pool() {
+        if (active_ && *active_) [[unlikely]] {
+            const CellKey key{TxTable::POOL_HEADER, this, static_cast<loia::u32>(type_tag_)};
+            (*active_)->save<PoolBefore>(key, *this, free_head_, next_fresh_, live_count_, chunks_.size());
+            (*active_)->observe_write(key);
+        }
+    }
+
+    void before_slot(TransactionJournal &tx, loia::u32 index) {
+        const auto kind = static_cast<loia::u32>(type_tag_);
+        tx.save<SlotBefore>({TxTable::POOL_SLOT, this, kind, index}, *this, index);
+    }
+
     struct InFlightGuard {
         loia::u32 &count;
 
@@ -985,13 +1435,17 @@ private:
         for (;;) {
             const auto slot = take_slot();
             auto &gen = chunks_[slot / ChunkSize]->gen[slot % ChunkSize];
-            if (gen < min_gen_) gen = min_gen_;
-            if (gen == DomId::max_generation && !burned_.ensure().insert(slot).second) continue;
+            const auto issued = floors_.issue(slot, loia::max(gen, min_gen_));
+            if (!issued) continue;
+            gen = issued;
+            max_gen_ = loia::max(max_gen_, gen);
             return slot;
         }
     }
 
     loia::u32 take_slot() {
+        before_pool();
+        record_slot(free_head_ == invalid_slot ? next_fresh_ : free_head_);
         if (free_head_ != invalid_slot) {
             const loia::u32 slot = free_head_;
             free_head_ = chunks_[slot / ChunkSize]->next_free[slot % ChunkSize];
@@ -1060,8 +1514,8 @@ private:
     loia::u32 free_head_ = invalid_slot;
     loia::u32 min_gen_ = 1u;
     loia::u32 max_gen_ = 1u;
-    // Only populated once a lane exhausts all 24 generation bits. Never restored.
-    ColdField<loia::HashSet<loia::u32>> burned_;
+    // Never included in a snapshot or a transaction.
+    IssuanceFloors floors_;
     ElementType type_tag_ = ElementType::INVALID;
     bool layout_pool_ = false;
 };
@@ -1104,6 +1558,8 @@ struct EIDRegister {
 
     inline loia::u64 max_sequential_val() const noexcept { return max_sequential_val_; }
 
+    // The differential tests replay the same stream for legacy carrier IDs.
+    static inline thread_local loia::Xoshiro256 *test_id_stream = nullptr;
     EID new_eid(bool sequential = true);
     EID new_eid_for_item(EngravingObject *item);
     // False, and neither identity touched, when the EID already belongs to another
@@ -1116,6 +1572,7 @@ struct EIDRegister {
     void reset_slot(DomId id);
 
     inline void note_malformed_eid() {
+        before_header();
         ++repairs_.malformed;
         bump_revision();
     }
@@ -1140,12 +1597,14 @@ struct EIDRegister {
 
     inline void begin_id_diff() {
         touched_.clear();
+        touched_ids_.clear();
         tracking_ = true;
     }
 
     inline void end_id_diff() {
         tracking_ = false;
         touched_.clear();
+        touched_ids_.clear();
     }
 
     inline loia::Span<const TouchedSlot> touched_slots() const { return touched_; }
@@ -1155,6 +1614,7 @@ struct EIDRegister {
     inline bool membership_ready() const { return membership_ready_; }
 
     inline void begin_membership() {
+        before_header();
         membership_ready_ = true;
         bump_revision();
     }
@@ -1193,6 +1653,12 @@ private:
         return t == ElementType::SCORE || t == ElementType::INVALID;
     }
 
+    inline TransactionJournal *recorder() const noexcept { return dom_pool_ ? dom_pool_->recorder : nullptr; }
+
+    void before_header();
+    void before_slot(DomId id);
+    void before_reverse(EID eid);
+    void before_owner(const EngravingObject *owner);
     bool uses_dom_pool(const EngravingObject *item) const noexcept;
     const PoolSlotMeta *find_pool_meta(DomId id) const noexcept;
     PoolSlotMeta *find_pool_meta_mut(DomId id) noexcept;
@@ -1216,7 +1682,6 @@ private:
         loia::HashMap<EID, DomId> eid_to_id;
         bool membership_ready = false;
         EIDRepairCount repairs;
-        loia::u64 max_sequential_val = 0;
         loia::u64 revision = 0;
     };
 
@@ -1225,15 +1690,19 @@ private:
     loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots_;
     loia::Vec<SideSlot> side_slots_;
     loia::u32 free_side_slot_ = 0;
+    IssuanceFloors side_floors_;
     loia::HashMap<const EngravingObject *, DomId> side_by_ptr_;
     loia::u32 non_score_side_count_ = 0;
     loia::HashMap<EID, DomId> eid_to_id_;
     bool membership_ready_ = false;
     bool tracking_ = false;
     loia::Vec<TouchedSlot> touched_;
+    loia::HashSet<DomId> touched_ids_;
 
     EIDRepairCount repairs_;
 
+    // History belongs to the document incarnation and outlives either undo backend.
+    loia::HashSet<EID> random_history_;
     loia::u64 max_sequential_val_ = 0;
     loia::u64 revision_ = next_content_revision();
     loia::Optional<loia::Arc<const Image>> checkpoint_image_;
@@ -1393,6 +1862,7 @@ struct LayoutDataStore {
     }
 
     void erase(const EngravingItem &item);
+    void discard_provisional(DomId id);
     // Invalidate geometry before retiring payloads and their generated children.
     // Call only after active layout borrowers have unwound.
     void clear();
@@ -1410,7 +1880,7 @@ private:
     loia::HashMap<const EngravingItem *, LayoutDirectory::Entry> unpooled_;
     const LayoutDirectory::Entry *lookup(const EngravingItem &item) const noexcept;
     bool layout_in_progress_ = false;
-    enum struct Sweep { Borrowers, Auxiliary, Payload };
+    enum struct Sweep { BORROWERS, AUXILIARY, PAYLOAD };
     void sweep_borrowers(const loia::HashSet<const Spanner *> &spanners, loia::HashSet<const Measure *> &measures, Sweep mode);
     void erase_payload(const EngravingItem &item, bool spanner_retired);
     friend struct ::engrave::score::EngravingItem;

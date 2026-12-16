@@ -155,11 +155,34 @@ int RepeatList::ticks() const {
 //   update
 //---------------------------------------------------------
 
+void RepeatList::before_rebuild() {
+    if (!score_ || !score_->dom_pool()->recorder) return;
+
+    struct Before {
+        RepeatList &target;
+        RepeatList saved;
+
+        explicit Before(RepeatList &list) : target(list), saved(list.score_) {
+            saved.expanded_ = list.expanded_;
+            for (auto *segment : list) saved.push_back(loia::make_box<RepeatSegment>(*segment).into_raw());
+        }
+
+        void restore() noexcept {
+            target.reset_for_rollback();
+            target.swap(saved);
+            target.expanded_ = saved.expanded_;
+        }
+    };
+
+    score_->dom_pool()->recorder->save<Before>({TxTable::TIMELINE, this}, *this);
+}
+
 bool RepeatList::update(bool expand) {
     if (!score_changed_ && expand == expanded_) {
         return false;
     }
 
+    before_rebuild();
     loia::Vec<RepeatSegment> old_segments;
     old_segments.reserve(size());
     for (RepeatSegment *rs : *this) {
@@ -188,6 +211,7 @@ bool RepeatList::update(bool expand) {
 }
 
 void RepeatList::update_uticks() {
+    before_rebuild();
     int utick = 0;
 
     for (RepeatSegment *s : *this) {

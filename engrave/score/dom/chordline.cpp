@@ -72,7 +72,10 @@ ChordLine::ChordLine(const ChordLine &cl) : EngravingItem(cl) {
 //   setChordLineType
 //---------------------------------------------------------
 
-void ChordLine::set_chord_line_type(ChordLineType st) { chord_line_type_ = st; }
+void ChordLine::set_chord_line_type(ChordLineType st) {
+    before_write();
+    chord_line_type_ = st;
+}
 
 //---------------------------------------------------------
 //   slideType
@@ -101,6 +104,7 @@ static Note::SlideType slide_type(ChordLineType type) {
 //---------------------------------------------------------
 
 void ChordLine::set_note(Note *note) {
+    before_write();
     note_ = EngravingObject::dom_handle(note);
 
     if (note) {
@@ -159,6 +163,7 @@ const PainterPath &ChordLine::legacy_absolute_path() const {
 }
 
 void ChordLine::read_legacy_absolute_path(const PainterPath &path) {
+    before_write();
     legacy_path_ = LegacyAbsolutePath{path};
     has_source_offsets_ = false;
     source_offsets_ = {};
@@ -318,6 +323,7 @@ void ChordLine::restore_appearance(const AppearanceState &state) {
 }
 
 bool ChordLine::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::APPEARANCE_LINKED_TO_MASTER:
             if (val.to_bool() && !is_appearance_linked_to_master()) {
@@ -347,6 +353,7 @@ bool ChordLine::set_property_impl(Pid property_id, const PropertyValue &val) {
 //---------------------------------------------------------
 
 void ChordLine::reset_property_impl(Pid pid) {
+    before_write();
     if (pid != Pid::PATH) {
         EngravingItem::reset_property_impl(pid);
         return;

@@ -87,6 +87,7 @@ BSymbol::~BSymbol() {
 //---------------------------------------------------------
 
 void BSymbol::add_impl(EngravingItem *e) {
+    before_write();
     if (e->is_symbol() || e->is_image()) {
         e->set_ownership_parent(this);
         e->set_track(track());
@@ -116,6 +117,7 @@ void BSymbol::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 //---------------------------------------------------------
 
 void BSymbol::remove_impl(EngravingItem *e) {
+    before_write();
     if (e->is_symbol() || e->is_image()) {
         if (!e->dom_id().is_null() && engrave::base::remove(leafs_, EngravingObject::dom_handle(e))) {
             source_child_removed(*this, e);

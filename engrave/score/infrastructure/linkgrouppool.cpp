@@ -40,8 +40,31 @@ EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept {
     return dom_pool_ ? dom_pool_->get_object(id) : nullptr;
 }
 
+void LinkGroupPool::before_group(loia::u32 id) {
+    if (!dom_pool_ || !dom_pool_->recorder) return;
+    auto &tx = *dom_pool_->recorder;
+    tx.field(free_head_, TxTable::LINK_HEADER);
+    tx.field(live_group_count_, TxTable::LINK_HEADER);
+    tx.length(groups_, TxTable::LINK_HEADER);
+
+    struct LinkBefore {
+        LinkGroupPool &pool;
+        loia::u32 index, next;
+
+        void restore() noexcept { pool.groups_[index].next_free = next; }
+    };
+
+    if (id) tx.save<LinkBefore>({TxTable::LINK_GROUP, this, 0, id}, *this, id, groups_[id].next_free);
+}
+
+void LinkGroupPool::before_members(loia::u32 id, loia::usize pos, loia::usize removed, loia::usize inserted) {
+    if (dom_pool_ && dom_pool_->recorder)
+        dom_pool_->recorder->before_splice([this, id]() -> auto & { return groups_[id].members; }, pos, removed, inserted);
+}
+
 loia::u32 LinkGroupPool::allocate_group() {
     loia::u32 gid = free_head_;
+    before_group(gid);
     if (gid != 0) {
         free_head_ = groups_[gid].next_free;
         groups_[gid].next_free = 0;
@@ -60,6 +83,8 @@ loia::u32 LinkGroupPool::allocate_group() {
 void LinkGroupPool::free_group(loia::u32 group_id) noexcept {
     LOIA_DEBUG_ASSERT(group_id != 0 && group_id < groups_.size());
     LOIA_DEBUG_ASSERT(live_group_count_ > 0);
+    before_group(group_id);
+    before_members(group_id, 0, groups_[group_id].members.size(), 0);
     groups_[group_id].members.clear();
     groups_[group_id].next_free = free_head_;
     free_head_ = group_id;
@@ -71,6 +96,7 @@ loia::u32 LinkGroupPool::create_group(DomId first, DomId second) {
     LOIA_DEBUG_ASSERT(!first.is_layout_pool() && !second.is_layout_pool());
     const loia::u32 gid = allocate_group();
     auto &m = groups_[gid].members;
+    before_members(gid, 0, 0, 2);
     m.push_back(first);
     m.push_back(second);
     return gid;
@@ -80,6 +106,7 @@ void LinkGroupPool::add_member(loia::u32 group_id, DomId member) {
     LOIA_DEBUG_ASSERT(group_id != 0 && group_id < groups_.size());
     LOIA_DEBUG_ASSERT(!member.is_null() && !member.is_layout_pool());
     LOIA_DEBUG_ASSERT(!contains(group_id, member));
+    before_members(group_id, groups_[group_id].members.size(), 0, 1);
     groups_[group_id].members.push_back(member);
 }
 
@@ -91,6 +118,7 @@ void LinkGroupPool::remove_member(loia::u32 group_id, DomId member) noexcept {
     bool erased = false;
     for (loia::usize i = 0; i < group.members.size(); ++i) {
         if (group.members[i] == member) {
+            before_members(group_id, i, 1, 0);
             group.members.erase(group.members.begin() + i);
             erased = true;
             break;
@@ -105,6 +133,7 @@ void LinkGroupPool::remove_member(loia::u32 group_id, DomId member) noexcept {
     }
     if (group.members.size() == 1) {
         if (EngravingObject *survivor = resolve(group.members[0])) {
+            survivor->before_write();
             survivor->link_group_id_ = 0;
             free_group(group_id);
         }
@@ -121,9 +150,11 @@ loia::u32 LinkGroupPool::merge_groups(loia::u32 dst_group_id, loia::u32 src_grou
     LinkGroup &src = groups_[src_group_id];
     for (DomId id : src.members) {
         if (!contains(dst_group_id, id)) {
+            before_members(dst_group_id, dst.members.size(), 0, 1);
             dst.members.push_back(id);
         }
         if (EngravingObject *obj = resolve(id)) {
+            obj->before_write();
             obj->link_group_id_ = dst_group_id;
         }
     }

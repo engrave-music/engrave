@@ -50,6 +50,7 @@ PropertyValue BracketItem::get_property_impl(Pid id) const {
 }
 
 bool BracketItem::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     auto *source_score = score();
     switch (id) {
         case Pid::SYSTEM_BRACKET:

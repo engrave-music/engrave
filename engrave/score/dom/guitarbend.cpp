@@ -188,6 +188,7 @@ void GuitarBend::erase_hold_segments() {
 }
 
 void GuitarBend::detach_hold_segments() {
+    before_write();
     if (!has_layout_data()) return;
     auto &segs = mutldata()->hold_segments;
     for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
@@ -233,6 +234,7 @@ Note *GuitarBend::end_note() const {
 }
 
 void GuitarBend::change_bend_amount(int end_bend_amount, int start_bend_amount) {
+    before_write();
     if (end_bend_amount == ::engrave::score::GuitarBend::slack_bend_amount) {
         change_property(Pid::GUITAR_DIVE_IS_SLACK, true);
         if (end_note()) {
@@ -276,6 +278,7 @@ void GuitarBend::change_bend_amount(int end_bend_amount, int start_bend_amount) 
 }
 
 void GuitarBend::set_end_note_pitch(int pitch, int quarter_tone_offset) {
+    before_write();
     Note *note = end_note();
     IF_ASSERT_FAILED(note) { return; }
 
@@ -469,6 +472,7 @@ PropertyValue GuitarBend::get_property_impl(Pid id) const {
 }
 
 bool GuitarBend::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::DIRECTION: set_direction(v.value<DirectionV>()); break;
         case Pid::BEND_SHOW_HOLD_LINE: set_show_hold_line(static_cast<GuitarBendShowHoldLine>(v.to_int())); break;
@@ -657,6 +661,7 @@ void GuitarBend::compute_bend_text() {
 }
 
 void GuitarBend::compute_is_invalid_or_needs_warning() {
+    before_write();
     int tot_bend_amount = tot_bend_amount_including_preceding_bends();
     static constexpr int unplayable_threshold = 14;
     static constexpr int warning_threshold = 8;
@@ -942,6 +947,7 @@ void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {
 }
 
 void GuitarBend::set_bend_type(GuitarBendType t) {
+    before_write();
     bend_type_ = t;
 
     reset_property(Pid::GUITAR_BEND_AMOUNT);
@@ -951,6 +957,7 @@ void GuitarBend::set_bend_type(GuitarBendType t) {
 }
 
 void GuitarBend::set_target_time_factor(float f) {
+    before_write();
     IF_ASSERT_FAILED(engrave::base::real_is_equal_or_less(f, end_time_factor())) { return; }
 
     target_time_factor_ = f;

@@ -122,11 +122,20 @@ bool Tuplet::contains(const DurationElement *el) const {
     return loia::find(current_elements_.begin(), current_elements_.end(), id) != current_elements_.end();
 }
 
-void Tuplet::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
+void Tuplet::set_ownership_parent(DummyParentOr<Measure> parent) {
+    before_write();
+    EngravingItem::set_ownership_parent(parent);
+}
 
-void Tuplet::set_visible_impl(bool f) { EngravingItem::set_visible_impl(f); }
+void Tuplet::set_visible_impl(bool f) {
+    before_write();
+    EngravingItem::set_visible_impl(f);
+}
 
-void Tuplet::set_color_impl(const Color &col) { EngravingItem::set_color_impl(col); }
+void Tuplet::set_color_impl(const Color &col) {
+    before_write();
+    EngravingItem::set_color_impl(col);
+}
 
 Fraction Tuplet::rtick_impl() const { return measure() ? tick() - measure()->tick() : Fraction(0, 1); }
 
@@ -208,6 +217,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
 void Tuplet::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) { func(this); }
 
 void Tuplet::add_impl(EngravingItem *e) {
+    before_write();
     record_rhythm_write(*this);
     switch (e->type()) {
         case ElementType::CHORD:
@@ -244,6 +254,7 @@ void Tuplet::add_impl(EngravingItem *e) {
 }
 
 void Tuplet::remove_impl(EngravingItem *e) {
+    before_write();
     record_rhythm_write(*this);
     switch (e->type()) {
             //            case ElementType::TEXT:
@@ -271,12 +282,14 @@ void Tuplet::remove_impl(EngravingItem *e) {
 }
 
 void Tuplet::add_duration_element(DurationElement *de) {
+    before_write();
     LOIA_DEBUG_ASSERT(!being_destructed_);
     LOIA_DEBUG_ASSERT(de && !de->dom_id().is_null());
     all_elements_.insert(DurationElementId{de->dom_id()});
 }
 
 void Tuplet::remove_duration_element(DurationElement *de) {
+    before_write();
     if (being_destructed_ || !de || de->dom_id().is_null()) {
         return;
     }
@@ -285,6 +298,7 @@ void Tuplet::remove_duration_element(DurationElement *de) {
 }
 
 void Tuplet::reset_impl() {
+    before_write();
     change_property(Pid::P1, PointF());
     change_property(Pid::P2, PointF());
     EngravingItem::reset_impl();
@@ -296,6 +310,7 @@ void Tuplet::dump_impl() const {
 }
 
 void Tuplet::set_track_impl(track_idx_t val) {
+    before_write();
     if (tuplet()) {
         tuplet()->set_track(val);
     }
@@ -303,6 +318,7 @@ void Tuplet::set_track_impl(track_idx_t val) {
 }
 
 void Tuplet::sort_elements() {
+    before_write();
     loia::sort(current_elements_.begin(), current_elements_.end(), [this](DurationElementId a_id, DurationElementId b_id) noexcept {
         const DurationElement *a = resolve(a_id);
         const DurationElement *b = resolve(b_id);
@@ -382,6 +398,7 @@ PropertyValue Tuplet::get_property_impl(Pid property_id) const {
 }
 
 bool Tuplet::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::FONT_FACE: number_style_.font_face = v.value<loia::String>(); break;
         case Pid::FONT_SIZE: number_style_.font_size = v.to_double(); break;
@@ -508,6 +525,7 @@ void Tuplet::sanitize_tuplet() {
 //     Needed for importing files that saved incomplete tuplets.
 
 Fraction Tuplet::add_missing_element(const Fraction &start_tick, const Fraction &end_tick) {
+    before_write();
     Fraction f = (end_tick - start_tick) * ratio();
     TDuration d = TDuration(f, true);
     if (!d.is_valid()) {
@@ -532,6 +550,7 @@ Fraction Tuplet::add_missing_element(const Fraction &start_tick, const Fraction 
 //     that saved incomplete tuplets.
 
 void Tuplet::add_missing_elements() {
+    before_write();
     if (tuplet()) {
         return; // do not correct nested tuplets
     }

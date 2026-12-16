@@ -50,7 +50,12 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct Page final : EngravingItem {
+    Page(const Page &) = default;
+
+    friend struct TxTraits<Page>;
 private:
+    Page(Page &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::PAGE)
 
 public:
@@ -173,7 +178,10 @@ export namespace engrave::score {
 enum struct SystemDividerType : unsigned char { LEFT, RIGHT };
 
 struct SystemDivider final : Symbol {
+    friend struct TxTraits<SystemDivider>;
 private:
+    SystemDivider(SystemDivider &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::SYSTEM_DIVIDER)
 
 public:
@@ -192,6 +200,7 @@ public:
     inline loia::Optional<SymId> authored_sym() const { return authored_sym_; }
 
     inline void set_authored_sym(SymId sym) {
+        before_write();
         authored_sym_ = sym;
         set_sym(sym);
     }
@@ -282,7 +291,12 @@ private:
 ///    a complete piece of the timeline.
 
 struct System final : EngravingItem {
+    System(const System &) = delete;
+
+    friend struct TxTraits<System>;
 private:
+    System(System &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::SYSTEM)
 
 public:
@@ -596,6 +610,11 @@ export namespace engrave::score {
 //   virtual base class for frames "boxes"
 
 struct Box : MeasureBase {
+    friend struct TxTraits<Box>;
+protected:
+    Box(Box &&) noexcept = default;
+public:
+
 
 public:
     Box(const ElementType &type, Score *parent);
@@ -608,11 +627,17 @@ public:
 
     inline Spatium box_width() const { return box_width_; }
 
-    inline void set_box_width(Spatium val) { box_width_ = val; }
+    inline void set_box_width(Spatium val) {
+        before_write();
+        box_width_ = val;
+    }
 
     inline Spatium box_height() const { return box_height_; }
 
-    inline void set_box_height(Spatium val) { box_height_ = val; }
+    inline void set_box_height(Spatium val) {
+        before_write();
+        box_height_ = val;
+    }
 
     inline double left_margin() const { return left_margin_; }
 
@@ -622,25 +647,46 @@ public:
 
     inline double bottom_margin() const { return bottom_margin_; }
 
-    inline void set_left_margin(double val) { left_margin_ = val; }
+    inline void set_left_margin(double val) {
+        before_write();
+        left_margin_ = val;
+    }
 
-    inline void set_right_margin(double val) { right_margin_ = val; }
+    inline void set_right_margin(double val) {
+        before_write();
+        right_margin_ = val;
+    }
 
-    inline void set_top_margin(double val) { top_margin_ = val; }
+    inline void set_top_margin(double val) {
+        before_write();
+        top_margin_ = val;
+    }
 
-    inline void set_bottom_margin(double val) { bottom_margin_ = val; }
+    inline void set_bottom_margin(double val) {
+        before_write();
+        bottom_margin_ = val;
+    }
 
     inline Spatium top_gap() const { return top_gap_; }
 
-    inline void set_top_gap(Spatium val) { top_gap_ = val; }
+    inline void set_top_gap(Spatium val) {
+        before_write();
+        top_gap_ = val;
+    }
 
     inline Spatium bottom_gap() const { return bottom_gap_; }
 
-    inline void set_bottom_gap(Spatium val) { bottom_gap_ = val; }
+    inline void set_bottom_gap(Spatium val) {
+        before_write();
+        bottom_gap_ = val;
+    }
 
     inline bool is_auto_size_enabled() const { return is_auto_size_enabled_; }
 
-    inline void set_auto_size_enabled(const bool val) { is_auto_size_enabled_ = val; }
+    inline void set_auto_size_enabled(const bool val) {
+        before_write();
+        is_auto_size_enabled_ = val;
+    }
 
     void copy_values(Box *origin);
     bool is_title_frame() const;
@@ -694,7 +740,10 @@ public:
 
     inline bool create_system_header() const { return create_system_header_; }
 
-    inline void set_create_system_header(bool val) { create_system_header_ = val; }
+    inline void set_create_system_header(bool val) {
+        before_write();
+        create_system_header_ = val;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -717,6 +766,10 @@ inline const HBox *to_h_box(const EngravingObject *e) {
 //   vertical frame
 
 struct VBox : Box {
+    friend struct TxTraits<VBox>;
+protected:
+    VBox(VBox &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::VBOX)
 
@@ -759,6 +812,10 @@ inline const VBox *to_v_box(const EngravingObject *e) {
 //   frame containing fret diagrams
 
 struct FBox : VBox {
+    friend struct TxTraits<FBox>;
+protected:
+    FBox(FBox &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::FBOX)
 
@@ -792,7 +849,10 @@ public:
 
     inline bool needs_rebuild() const { return needs_rebuild_; }
 
-    inline void set_needs_rebuild(bool v) { needs_rebuild_ = v; }
+    inline void set_needs_rebuild(bool v) {
+        before_write();
+        needs_rebuild_ = v;
+    }
 
 private:
 
@@ -825,6 +885,10 @@ inline const FBox *to_f_box(const EngravingObject *e) {
 //   Text frame.
 
 struct TBox : VBox {
+    friend struct TxTraits<TBox>;
+protected:
+    TBox(TBox &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::TBOX)
 
@@ -871,7 +935,10 @@ enum struct ImageType : char { NONE, RASTER, SVG };
 //---------------------------------------------------------
 
 struct Image final : BSymbol {
+    friend struct TxTraits<Image>;
 private:
+    Image(Image &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::IMAGE)
 
 public:
@@ -886,6 +953,11 @@ public:
             checkpoint_reference_ = false;
         }
         BSymbol::clear_dom_links_for_rollback();
+    }
+
+    inline void release_moved_image() noexcept {
+        store_item_ = nullptr;
+        checkpoint_reference_ = false;
     }
 
     inline void rebind_store_item_after_restore() {
@@ -904,7 +976,10 @@ public:
     bool is_image_framed() const;
     double image_aspect_ratio() const;
 
-    inline void set_size(const SizeF &s) { size_ = s; }
+    inline void set_size(const SizeF &s) {
+        before_write();
+        size_ = s;
+    }
 
     inline SizeF size() const { return size_.is_null() ? pixel2size(image_size()) : size_; }
 
@@ -917,21 +992,33 @@ public:
 
     inline bool lock_aspect_ratio() const { return lock_aspect_ratio_; }
 
-    inline void set_lock_aspect_ratio(bool v) { lock_aspect_ratio_ = v; }
+    inline void set_lock_aspect_ratio(bool v) {
+        before_write();
+        lock_aspect_ratio_ = v;
+    }
 
     inline bool auto_scale() const { return auto_scale_; }
 
-    inline void set_auto_scale(bool v) { auto_scale_ = v; }
+    inline void set_auto_scale(bool v) {
+        before_write();
+        auto_scale_ = v;
+    }
 
     inline ImageStoreItem *store_item() const { return store_item_; }
 
     inline bool size_is_spatium() const { return size_is_spatium_; }
 
-    inline void set_size_is_spatium(bool val) { size_is_spatium_ = val; }
+    inline void set_size_is_spatium(bool val) {
+        before_write();
+        size_is_spatium_ = val;
+    }
 
     inline const loia::String &store_path() const { return store_path_; }
 
-    inline void set_store_path(loia::StrView p) { store_path_ = p; }
+    inline void set_store_path(loia::StrView p) {
+        before_write();
+        store_path_ = p;
+    }
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -952,11 +1039,17 @@ public:
 
     inline const engrave::base::draw::Pixmap &buffer() const { return buffer_; }
 
-    inline void set_buffer(const engrave::base::draw::Pixmap &p) { buffer_ = p; }
+    inline void set_buffer(const engrave::base::draw::Pixmap &p) {
+        before_write();
+        buffer_ = p;
+    }
 
     inline bool dirty() const { return dirty_; }
 
-    inline void set_dirty(bool val) { dirty_ = val; }
+    inline void set_dirty(bool val) {
+        before_write();
+        dirty_ = val;
+    }
 
 private:
     void set_store_item(ImageStoreItem *item);
@@ -998,7 +1091,10 @@ constexpr bool breaks_coexist(LayoutBreakType a, LayoutBreakType b) {
 ///    symbols for line break, page break etc.
 //---------------------------------------------------------
 struct LayoutBreak final : EngravingItem {
+    friend struct TxTraits<LayoutBreak>;
 private:
+    LayoutBreak(LayoutBreak &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::LAYOUT_BREAK)
 
 public:
@@ -1013,23 +1109,38 @@ public:
 
     inline double pause() const { return pause_; }
 
-    inline void set_pause(double v) { pause_ = v; }
+    inline void set_pause(double v) {
+        before_write();
+        pause_ = v;
+    }
 
     inline bool start_with_long_names() const { return start_with_long_names_; }
 
-    inline void set_start_with_long_names(bool v) { start_with_long_names_ = v; }
+    inline void set_start_with_long_names(bool v) {
+        before_write();
+        start_with_long_names_ = v;
+    }
 
     inline bool start_with_measure_one() const { return start_with_measure_one_; }
 
-    inline void set_start_with_measure_one(bool v) { start_with_measure_one_ = v; }
+    inline void set_start_with_measure_one(bool v) {
+        before_write();
+        start_with_measure_one_ = v;
+    }
 
     inline bool first_system_indentation() const { return first_system_indentation_; }
 
-    inline void set_first_system_indentation(bool v) { first_system_indentation_ = v; }
+    inline void set_first_system_indentation(bool v) {
+        before_write();
+        first_system_indentation_ = v;
+    }
 
     inline bool show_courtesy() const { return show_courtesy_; }
 
-    inline void set_show_courtesy(bool v) { show_courtesy_ = v; }
+    inline void set_show_courtesy(bool v) {
+        before_write();
+        show_courtesy_ = v;
+    }
 
     inline bool is_page_break() const { return layout_break_type_ == LayoutBreakType::PAGE; }
 
@@ -1084,7 +1195,10 @@ enum struct SpacerType : char { UP, DOWN, FIXED };
 //-------------------------------------------------------------------
 
 struct Spacer final : EngravingItem {
+    friend struct TxTraits<Spacer>;
 private:
+    Spacer(Spacer &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::SPACER)
 
 public:
@@ -1093,7 +1207,10 @@ public:
 
     inline SpacerType spacer_type() const { return spacer_type_; }
 
-    inline void set_spacer_type(SpacerType t) { spacer_type_ = t; }
+    inline void set_spacer_type(SpacerType t) {
+        before_write();
+        spacer_type_ = t;
+    }
 
     void set_gap(Spatium sp);
 

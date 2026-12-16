@@ -59,6 +59,7 @@ loia::Vec<Part *> SharedPart::origin_parts() const {
 }
 
 void SharedPart::add_origin_part(Part *p, loia::usize position) {
+    before_write();
     const PartId p_id = EngravingObject::dom_handle(p);
     DO_ASSERT(p && p->type() == ElementType::PART && !engrave::base::contains(origin_parts_, p_id));
 
@@ -91,6 +92,7 @@ void SharedPart::add_origin_part(Part *p, loia::usize position) {
 }
 
 void SharedPart::remove_origin_part(Part *p) {
+    before_write();
     DO_ASSERT(engrave::base::remove(origin_parts_, EngravingObject::dom_handle(p)));
 
     p->set_shared_part(nullptr);
@@ -152,6 +154,7 @@ const AuthoredStaveSharingState *SharedPart::exact_authored_state(const Fraction
 }
 
 void SharedPart::set_authored_state(const Fraction &tick, AuthoredStaveSharingState state) {
+    before_write();
     const auto it = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
                                       [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     if (it != authored_states_.end() && it->first == tick) {
@@ -162,12 +165,14 @@ void SharedPart::set_authored_state(const Fraction &tick, AuthoredStaveSharingSt
 }
 
 void SharedPart::remove_authored_state(const Fraction &tick) {
+    before_write();
     const auto it = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
                                       [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     if (it != authored_states_.end() && it->first == tick) authored_states_.erase(it);
 }
 
 void SharedPart::insert_time_shared(const Fraction &tick, const Fraction &len) {
+    before_write();
     const auto first = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
                                          [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     auto shift_from = first;
@@ -195,7 +200,10 @@ bool SharedPart::is_same_instruments_at_tick(const Fraction &tick) {
     return true;
 }
 
-void SharedPart::compute_is_same_instruments() { is_same_instruments_ = is_same_instruments_at_tick(Fraction(0, 1)); }
+void SharedPart::compute_is_same_instruments() {
+    before_write();
+    is_same_instruments_ = is_same_instruments_at_tick(Fraction(0, 1));
+}
 
 loia::String SharedPart::part_name_impl() const {
     const Instrument *i = instrument();
@@ -240,6 +248,7 @@ PropertyValue SharedPart::property_default_impl(Pid pid) const {
 }
 
 bool SharedPart::set_property_impl(Pid pid, const PropertyValue &v) {
+    before_write();
     switch (pid) {
         case Pid::SHARED_PART_ENABLED: enabled_ = v.to_bool(); break;
         default: return Part::set_property_impl(pid, v);

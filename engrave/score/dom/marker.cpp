@@ -63,6 +63,7 @@ Marker::Marker(DummyParentOr<EngravingItem> parent, TextStyleType tid)
 }
 
 void Marker::set_marker_type(MarkerType t) {
+    before_write();
     bool change_label = get_property(Pid::LABEL) == property_default(Pid::LABEL);
     record_repeat_write(*this);
     marker_type_ = t;
@@ -105,6 +106,7 @@ PropertyValue Marker::get_property_impl(Pid property_id) const {
 }
 
 bool Marker::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::LABEL: set_label(v.value<loia::String>()); break;
         case Pid::MARKER_TYPE: set_marker_type(v.value<MarkerType>()); break;

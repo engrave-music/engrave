@@ -69,7 +69,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
             loia::Vec<loia::u8> style_data = reader->read_style_file();
             if (!style_data.empty()) {
                 auto buf = Buffer::opened(IODevice::READ_ONLY, &style_data);
-                master_score->style().read(&buf);
+                master_score->mut_style().read(&buf);
                 if (in_out) {
                     in_out->original_spatium = master_score->style().spatium();
                 }
@@ -91,7 +91,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
 
             if (!chord_list_ok) {
                 // See also ReadChordListHook::validate()
-                MStyle &style = master_score->style();
+                MStyle &style = master_score->mut_style();
                 ChordList *chord_list = master_score->chord_list();
 
                 bool custom = style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::CUSTOM;
@@ -150,14 +150,14 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
 
             const int defaults_version = master_score->style().default_style_version();
             part_score->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
-            part_score->style().set_default_style_version(defaults_version);
+            part_score->mut_style().set_default_style_version(defaults_version);
 
             auto ex = loia::make_box<Excerpt>(master_score);
             ex->set_excerpt_score(loia::move(part_owner));
             ex->set_file_name(excerpt_file_name);
 
             auto excerpt_style_buf = Buffer::opened(IODevice::READ_ONLY, &excerpt_style_data);
-            part_score->style().read(&excerpt_style_buf);
+            part_score->mut_style().read(&excerpt_style_buf);
 
             XmlReader xml(excerpt_data);
             xml.set_doc_name(excerpt_file_name);

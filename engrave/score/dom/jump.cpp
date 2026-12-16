@@ -68,6 +68,7 @@ Jump::Jump(DummyParentOr<Measure> parent)
 }
 
 void Jump::set_jump_type(JumpType t) {
+    before_write();
     for (const JumpTypeTableItem &p : ::engrave::score::jump_type_table) {
         if (p.type == t) {
             set_plain_text(PlainText{p.text});
@@ -101,6 +102,7 @@ PropertyValue Jump::get_property_impl(Pid property_id) const {
 }
 
 bool Jump::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::JUMP_TO: set_jump_to(v.value<loia::String>()); break;
         case Pid::PLAY_UNTIL: set_play_until(v.value<loia::String>()); break;

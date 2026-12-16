@@ -71,7 +71,10 @@ TempoText::TempoText(DummyParentOr<Segment> parent)
     reset_property(Pid::MUSIC_SYMBOL_SIZE);
 }
 
-void TempoText::set_tempo_text_type(TempoTextType ttt) { tempo_text_type_ = ttt; }
+void TempoText::set_tempo_text_type(TempoTextType ttt) {
+    before_write();
+    tempo_text_type_ = ttt;
+}
 
 static loia::StrView tempo_number(loia::StrView text) {
     loia::usize size = engrave::base::text_ops::digit_count(text);
@@ -236,6 +239,7 @@ BeatsPerSecond TempoText::tempo() const {
 //---------------------------------------------------------
 
 void TempoText::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     EngravingObject::change_property_impl(id, v, ps);
     if (follow_text_ && (id == Pid::TEXT || id == Pid::TEMPO_FOLLOW_TEXT)) update_tempo();
 }
@@ -299,12 +303,14 @@ static loia::String format_tempo_bpm(double bpm) {
 }
 
 void TempoText::set_plain_text_impl(PlainText text) {
+    before_write();
     beat_duration_.reset();
     set_styled_text(tempo_content(text.value));
     if (follow_text_) update_tempo();
 }
 
 engrave::Result<void> TempoText::set_tempo_mark(const TempoMark &mark) {
+    before_write();
     auto invalid = [](loia::String message) {
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, loia::move(message)});
     };
@@ -425,6 +431,7 @@ loia::Optional<engrave::Diagnostic> TempoText::update_tempo_with_diagnostic() {
 //---------------------------------------------------------
 
 void TempoText::set_tempo(BeatsPerSecond v) {
+    before_write();
     if (v.val < Constants::min_tempo.val) {
         v = Constants::min_tempo;
     } else if (v.val > Constants::max_tempo.val) {
@@ -454,6 +461,7 @@ PropertyValue TempoText::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool TempoText::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::TEXT:
             beat_duration_.reset();

@@ -1230,7 +1230,7 @@ TEST("LayoutOwnership/BirthInvariantsAndLayoutDataOwnedTexts") {
 
     // Layout creates Articulation::text and Tapping::text inside LayoutData as layout-owned children;
     // clearing LayoutDataStore tears them down cleanly.
-    master.style().set(Sid::RH_TAPPING_SYMBOL_NORMAL_STAVE, RHTappingSymbol::T);
+    master.mut_style().set(Sid::RH_TAPPING_SYMBOL_NORMAL_STAVE, RHTappingSymbol::T);
     REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
     REQUIRE(slap->text() != nullptr);
     CHECK(slap->text()->is_layout_owned());

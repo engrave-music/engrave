@@ -50,6 +50,70 @@ import :score;
  */
 
 namespace engrave::score {
+void MasterScore::before_midi_write() {
+    auto *tx = dom_pool()->recorder;
+    if (!tx) return;
+
+    // Build disconnected reverse links against the saved articulation channels.
+    // Endpoint identities are resolved only after all pool slots have returned.
+    struct Before {
+        MasterScore &master;
+        decltype(midi_mapping_) mappings;
+        decltype(channel_bindings_) bindings;
+        decltype(mapping_positions_) positions;
+        decltype(playback_settings_links_) playback;
+        Score *selection;
+
+        explicit Before(MasterScore &m)
+            : master(m), positions(m.mapping_positions_), playback(m.playback_settings_links_), selection(m.playback_score_) {
+            loia::HashMap<const InstrChannel *, InstrChannel *> copies;
+            mappings.reserve(m.midi_mapping_.size());
+            for (auto &current : m.midi_mapping_) {
+                MidiMapping saved;
+                saved.master_score_ = &m;
+                saved.part_ = current.part_;
+                saved.port_ = current.port_;
+                saved.channel_ = current.channel_;
+                saved.bound_ = current.bound_;
+                saved.binding_id_ = current.binding_id_;
+                if (auto *channel = current.articulation()) {
+                    saved.articulation_ = loia::make_box<InstrChannel>(*channel);
+                    copies.emplace(channel, saved.articulation());
+                }
+                mappings.push_back(loia::move(saved));
+            }
+            for (auto &[ref, links] : m.channel_bindings_) {
+                for (const auto &binding : links) {
+                    auto *link = binding.link.get();
+                    auto it = copies.find(link->main_channel());
+                    if (it == copies.end()) continue;
+                    bindings[ref].push_back(
+                        {binding.id, loia::make_box<PartChannelSettingsLink>(it->second, nullptr, link->for_excerpt())});
+                }
+            }
+        }
+
+        void retire() noexcept { master.channel_bindings_.clear(); }
+
+        void restore() noexcept {
+            master.midi_mapping_ = loia::move(mappings);
+            master.channel_bindings_ = loia::move(bindings);
+            master.mapping_positions_ = loia::move(positions);
+            master.playback_settings_links_ = loia::move(playback);
+            master.playback_score_ = selection;
+        }
+
+        void finish() noexcept {
+            for (auto &[ref, links] : master.channel_bindings_) {
+                auto *channel = ref.resolve(*master.dom_pool());
+                for (auto &entry : links) entry.link->reconnect(channel);
+            }
+        }
+    };
+
+    tx->save<Before>({TxTable::MIDI, this}, *this);
+}
+
 InstrChannel *MidiMapping::bound_channel() const noexcept {
     return bound_ && master_score_ ? bound_->resolve(*master_score_->dom_pool()) : nullptr;
 }
@@ -74,6 +138,7 @@ void MasterScore::unbind_channel(ChannelRef ref, loia::u64 id) {
 void MasterScore::suspend_channel(ChannelRef ref, InstrChannel *next) {
     auto it = channel_bindings_.find(ref);
     if (it == channel_bindings_.end()) return;
+    before_midi_write();
     if (!next) {
         for (const auto &entry : it->second) {
             auto position = mapping_positions_.find(entry.id);
@@ -108,7 +173,18 @@ const Part *MidiMapping::part() const noexcept { return master_score_ ? master_s
 //   rebuildMidiMapping
 //---------------------------------------------------------
 
+void MasterScore::before_midi_remap() {
+    auto *pool = dom_pool();
+    if (!pool->recorder) return;
+    before_midi_write();
+    // Changing an articulation also notifies its bound channels. Record every
+    // endpoint before disconnecting playback links or shifting any indices.
+    for (Part *part : parts()) part->before_write();
+    for (const auto &[ref, links] : channel_bindings_) pool->before_write(ref.owner.owner_id);
+}
+
 void MasterScore::rebuild_midi_mapping() {
+    before_midi_remap();
     Score *playback_score = playback_score_ ? playback_score_ : this;
     set_playback_score(nullptr);
 
@@ -127,6 +203,7 @@ void MasterScore::rebuild_midi_mapping() {
 //---------------------------------------------------------
 
 void MasterScore::check_midi_mapping() {
+    before_midi_write();
     is_simple_midi_mapping_ = true;
     rebuild_midi_mapping();
 
@@ -221,6 +298,7 @@ int MasterScore::get_next_free_drum_midi_mapping(loia::HashSet<int> &occupied_mi
 void MasterScore::rebuild_excerpts_midi_mapping() {
     for (Excerpt *ex : excerpts()) {
         for (Part *p : ex->excerpt_score()->parts()) {
+            p->before_write();
             const Part *master_part = p->master_part();
             if (!master_part->score()->is_master()) {
                 LOGW() << "rebuildExcerptsMidiMapping: no part in master score is linked with " << p->part_name();
@@ -229,6 +307,7 @@ void MasterScore::rebuild_excerpts_midi_mapping() {
             LOIA_DEBUG_ASSERT(p->instruments().size() == master_part->instruments().size());
             for (const auto &[tick, i_master] : master_part->instruments()) {
                 Instrument *i_local = p->instrument(Fraction::from_ticks(tick));
+                if (dom_pool()->recorder && !i_local->channel().empty()) dom_pool()->before_write(i_local->channel_ref(0).owner.owner_id);
                 const loia::usize nchannels = i_master->channel().size();
                 if (i_local->channel().size() != nchannels) {
                     // may happen, e.g., if user changes an instrument
@@ -396,7 +475,7 @@ void MasterScore::do_update_midi_mapping(loia::HashSet<int> &occupied_midi_chann
             midi_channel = nm % 16;
         }
 
-        add_midi_mapping(ref, part, midi_port, midi_channel);
+        append_midi_mapping(ref, part, midi_port, midi_channel);
         return;
     }
 
@@ -426,10 +505,15 @@ void MasterScore::do_update_midi_mapping(loia::HashSet<int> &occupied_midi_chann
 //---------------------------------------------------------
 
 void MasterScore::add_midi_mapping(ChannelRef ref, Part *part, int midi_port, int midi_channel) {
-    if (!part->score()->is_master()) {
-        return;
-    }
+    if (!part->score()->is_master()) return;
+    before_midi_remap();
+    append_midi_mapping(ref, part, midi_port, midi_channel);
+}
 
+// A rebuild already recorded the existing endpoints. A new binding may
+// introduce an InstrumentChange or StaffState that was not in that index.
+void MasterScore::append_midi_mapping(ChannelRef ref, Part *part, int midi_port, int midi_channel) {
+    if (dom_pool()->recorder) dom_pool()->before_write(ref.owner.owner_id);
     auto *channel = ref.resolve(*dom_pool());
     if (!channel) loia::panic("missing MIDI channel owner");
     MidiMapping mm;
@@ -462,6 +546,7 @@ void MasterScore::update_midi_mapping(InstrChannel *channel, Part *part, int mid
         LOGD("Can't set midi channel: midiMapping is empty!");
         return;
     }
+    before_midi_write();
     MidiMapping &mm = midi_mapping_[c];
 
     if (midi_channel != -1) {

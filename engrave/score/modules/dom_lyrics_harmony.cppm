@@ -51,7 +51,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct Lyrics final : TextBase {
+    friend struct TxTraits<Lyrics>;
 private:
+    Lyrics(Lyrics &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::LYRICS)
 
 public:
@@ -81,13 +84,19 @@ public:
     void apply_verse(int verse);
     void apply_melisma_ticks(Fraction ticks);
 
-    inline void set_verse(int n) { verse_ = n; }
+    inline void set_verse(int n) {
+        before_write();
+        verse_ = n;
+    }
 
     inline int verse() const { return verse_; }
 
     inline bool is_even() const { return verse_ % 2; }
 
-    inline void set_syllabic(LyricsSyllabic s) { syllabic_ = s; }
+    inline void set_syllabic(LyricsSyllabic s) {
+        before_write();
+        syllabic_ = s;
+    }
 
     inline LyricsSyllabic syllabic() const { return syllabic_; }
 
@@ -96,7 +105,10 @@ public:
 
     inline const Fraction &ticks() const { return ticks_; }
 
-    inline void set_ticks(const Fraction &tick) { ticks_ = tick; }
+    inline void set_ticks(const Fraction &tick) {
+        before_write();
+        ticks_ = tick;
+    }
 
     Fraction end_tick() const;
     void remove_from_score();
@@ -138,7 +150,10 @@ public:
 
     inline bool avoid_barlines() const { return avoid_barlines_; }
 
-    inline void set_avoid_barlines(bool v) { avoid_barlines_ = v; }
+    inline void set_avoid_barlines(bool v) {
+        before_write();
+        avoid_barlines_ = v;
+    }
 
 private:
 
@@ -176,6 +191,10 @@ struct LyricsLineSegmentData : LineSegmentDataBase {
 };
 
 struct LyricsLine : SLine {
+    friend struct TxTraits<LyricsLine>;
+protected:
+    LyricsLine(LyricsLine &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::LYRICSLINE)
 
@@ -237,7 +256,10 @@ inline const LyricsLine *to_lyrics_line(const EngravingObject *e) {
 }
 
 struct PartialLyricsLine final : LyricsLine {
+    friend struct TxTraits<PartialLyricsLine>;
 private:
+    PartialLyricsLine(PartialLyricsLine &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::PARTIAL_LYRICSLINE)
 
 public:
@@ -248,15 +270,24 @@ public:
 
     inline Lyrics *lyrics_impl() const { return nullptr; }
 
-    inline void set_is_end_melisma(bool val) { is_end_melisma_ = val; }
+    inline void set_is_end_melisma(bool val) {
+        before_write();
+        is_end_melisma_ = val;
+    }
 
     inline bool is_end_melisma_impl() const { return is_end_melisma_; }
 
-    inline void set_verse(int val) { verse_ = val; }
+    inline void set_verse(int val) {
+        before_write();
+        verse_ = val;
+    }
 
     inline int verse() const { return verse_; }
 
-    inline void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
+    inline void set_center_between_staves(AutoOnOff v) {
+        before_write();
+        center_between_staves_ = v;
+    }
 
     inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
@@ -389,7 +420,10 @@ inline constexpr int fbi_digit_none = -1;
 //   @P suffix             enum (FiguredBassItem.NONE, .DOUBLEFLAT, .FLAT, .NATURAL, .SHARP, .DOUBLESHARP, .PLUS, .BACKSLASH, .SLASH)  accidental/diacritic after the digit
 
 struct FiguredBassItem final : EngravingItem {
+    friend struct TxTraits<FiguredBassItem>;
 private:
+    FiguredBassItem(FiguredBassItem &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::FIGURED_BASS_ITEM)
 
 public:
@@ -420,19 +454,31 @@ public:
 
     inline Modifier prefix() const { return prefix_; }
 
-    inline void set_prefix(const Modifier &v) { prefix_ = v; }
+    inline void set_prefix(const Modifier &v) {
+        before_write();
+        prefix_ = v;
+    }
 
     inline int digit() const { return digit_; }
 
-    inline void set_digit(int val) { digit_ = val; }
+    inline void set_digit(int val) {
+        before_write();
+        digit_ = val;
+    }
 
     inline Modifier suffix() const { return suffix_; }
 
-    inline void set_suffix(const Modifier &v) { suffix_ = v; }
+    inline void set_suffix(const Modifier &v) {
+        before_write();
+        suffix_ = v;
+    }
 
     inline ContLine cont_line() const { return cont_line_; }
 
-    inline void set_cont_line(const ContLine &v) { cont_line_ = v; }
+    inline void set_cont_line(const ContLine &v) {
+        before_write();
+        cont_line_ = v;
+    }
 
     inline Parenthesis parenth1() const { return parenth_[0]; }
 
@@ -444,15 +490,30 @@ public:
 
     inline Parenthesis parenth5() const { return parenth_[4]; }
 
-    inline void set_parenth1(Parenthesis v) { parenth_[0] = v; }
+    inline void set_parenth1(Parenthesis v) {
+        before_write();
+        parenth_[0] = v;
+    }
 
-    inline void set_parenth2(Parenthesis v) { parenth_[1] = v; }
+    inline void set_parenth2(Parenthesis v) {
+        before_write();
+        parenth_[1] = v;
+    }
 
-    inline void set_parenth3(Parenthesis v) { parenth_[2] = v; }
+    inline void set_parenth3(Parenthesis v) {
+        before_write();
+        parenth_[2] = v;
+    }
 
-    inline void set_parenth4(Parenthesis v) { parenth_[3] = v; }
+    inline void set_parenth4(Parenthesis v) {
+        before_write();
+        parenth_[3] = v;
+    }
 
-    inline void set_parenth5(Parenthesis v) { parenth_[4] = v; }
+    inline void set_parenth5(Parenthesis v) {
+        before_write();
+        parenth_[4] = v;
+    }
 
     loia::String normalized_text() const;
 
@@ -522,7 +583,10 @@ struct FiguredBassFont {
 //   @P ticks   int   duration in ticks
 
 struct FiguredBass final : TextBase {
+    friend struct TxTraits<FiguredBass>;
 private:
+    FiguredBass(FiguredBass &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::FIGURED_BASS)
 
 public:
@@ -555,13 +619,19 @@ public:
 
     inline bool on_note() const { return on_note_; }
 
-    inline void set_on_note(bool val) { on_note_ = val; }
+    inline void set_on_note(bool val) {
+        before_write();
+        on_note_ = val;
+    }
 
     inline Segment *segment() const { return (Segment *) (ownership_parent()); }
 
     inline const Fraction &ticks() const { return ticks_; }
 
-    inline void set_ticks(const Fraction &v) { ticks_ = v; }
+    inline void set_ticks(const Fraction &v) {
+        before_write();
+        ticks_ = v;
+    }
 
     double additional_cont_line_x(double page_pos_y) const; // returns the X coord (in page coord) of cont. line at pagePosY, if any
     FiguredBass *next_figured_bass() const;                 // returns next *adjacent* f.b. item, if any
@@ -573,6 +643,7 @@ public:
     inline loia::usize items_count() const { return items_.size(); }
 
     inline void append_item(FiguredBassItem *item) {
+        before_write();
         LOIA_DEBUG_ASSERT(item && !item->dom_id().is_null());
         items_.push_back(EngravingObject::dom_handle(item));
     }
@@ -716,7 +787,10 @@ struct DiagramInfo {
 //   Note that, while strings are zero-indexed, frets are one-indexed
 
 struct FretDiagram final : EngravingItem {
+    friend struct TxTraits<FretDiagram>;
 private:
+    FretDiagram(FretDiagram &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::FRET_DIAGRAM)
 
 public:
@@ -746,7 +820,10 @@ public:
 
     void set_strings(int n);
 
-    inline void set_frets(int n) { frets_ = n; }
+    inline void set_frets(int n) {
+        before_write();
+        frets_ = n;
+    }
 
     void set_dot(int string, int fret, bool add = false, FretDotType dtype = FretDotType::NORMAL);
 
@@ -760,19 +837,31 @@ public:
 
     inline int fret_offset() const { return fret_offset_; }
 
-    inline void set_fret_offset(int val) { fret_offset_ = val; }
+    inline void set_fret_offset(int val) {
+        before_write();
+        fret_offset_ = val;
+    }
 
     inline int max_frets() const { return max_frets_; }
 
-    inline void set_max_frets(int val) { max_frets_ = val; }
+    inline void set_max_frets(int val) {
+        before_write();
+        max_frets_ = val;
+    }
 
     inline bool show_nut() const { return show_nut_; }
 
-    inline void set_show_nut(bool val) { show_nut_ = val; }
+    inline void set_show_nut(bool val) {
+        before_write();
+        show_nut_ = val;
+    }
 
     inline double user_mag() const { return user_mag_; }
 
-    inline void set_user_mag(double m) { user_mag_ = m; }
+    inline void set_user_mag(double m) {
+        before_write();
+        user_mag_ = m;
+    }
 
     inline double display_mag() const {
         const auto *ld = ldata();
@@ -820,7 +909,10 @@ public:
 
     inline bool show_fingering() const { return show_fingering_; }
 
-    inline void set_show_fingering(bool v) { show_fingering_ = v; }
+    inline void set_show_fingering(bool v) {
+        before_write();
+        show_fingering_ = v;
+    }
 
     inline const loia::Vec<int> &fingering() const { return fingering_; }
 
@@ -1221,7 +1313,10 @@ private:
 //---------------------------------------------------------
 
 struct Harmony final : TextBase {
+    friend struct TxTraits<Harmony>;
 private:
+    Harmony(Harmony &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::HARMONY)
 
 public:
@@ -1239,11 +1334,17 @@ public:
 
     inline bool play() const { return play_; }
 
-    inline void set_bass_case(NoteCaseType c) { bass_case_ = c; }
+    inline void set_bass_case(NoteCaseType c) {
+        before_write();
+        bass_case_ = c;
+    }
 
     inline NoteCaseType bass_case() const { return bass_case_; }
 
-    inline void set_root_case(NoteCaseType c) { root_case_ = c; }
+    inline void set_root_case(NoteCaseType c) {
+        before_write();
+        root_case_ = c;
+    }
 
     inline NoteCaseType root_case() const { return root_case_; }
 
@@ -1318,7 +1419,10 @@ public:
 
     inline double bass_scale() const { return bass_scale_; }
 
-    inline void set_bass_scale(double v) { bass_scale_ = v; }
+    inline void set_bass_scale(double v) {
+        before_write();
+        bass_scale_ = v;
+    }
 
     void set_color_impl(const Color &color);
 
@@ -1333,11 +1437,20 @@ public:
 
     inline double size_impl() const { return font_size_; }
 
-    inline void set_font_style_impl(const FontStyle &val) { font_style_ = val; }
+    inline void set_font_style_impl(const FontStyle &val) {
+        before_write();
+        font_style_ = val;
+    }
 
-    inline void set_family_impl(const loia::String &val) { font_family_ = val; }
+    inline void set_family_impl(const loia::String &val) {
+        before_write();
+        font_family_ = val;
+    }
 
-    inline void set_size_impl(const double &val) { font_size_ = val; }
+    inline void set_size_impl(const double &val) {
+        before_write();
+        font_size_ = val;
+    }
 
     struct LayoutData : public TextBase::LayoutData {
         ld_field<double> harmony_height = {"[Harmony] harmonyHeight", 0.0}; // used for calculating the height is frame while editing.

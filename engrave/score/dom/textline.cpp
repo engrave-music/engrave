@@ -158,6 +158,7 @@ PropertyValue TextLine::property_default_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool TextLine::set_property_impl(Pid id, const engrave::score::PropertyValue &v) {
+    before_write();
     switch (id) {
         case Pid::PLAY: break;
         case Pid::PLACEMENT: set_placement(v.value<PlacementV>()); break;
@@ -184,6 +185,7 @@ PropertyValue TextLine::get_property_impl(Pid id) const {
 //---------------------------------------------------------
 
 void TextLine::change_property_impl(Pid id, const engrave::score::PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::SYSTEM_FLAG) {
         mutate_text_line_property(*this, v);
         return;

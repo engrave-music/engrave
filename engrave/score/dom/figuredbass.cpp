@@ -239,6 +239,7 @@ int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
 // (no digit at all IS legal)
 
 int FiguredBassItem::parse_digit(loia::String &str) {
+    before_write();
     loia::usize size = str.size();
     str = loia::String(engrave::base::text_ops::trim_unicode(str));
 
@@ -377,6 +378,7 @@ PropertyValue FiguredBassItem::get_property_impl(Pid property_id) const {
 }
 
 bool FiguredBassItem::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::FBPREFIX: {
             const int val = v.to_int();
@@ -479,6 +481,7 @@ FiguredBass::FiguredBass(const FiguredBass &fb) : TextBase(fb) {
 }
 
 void FiguredBass::delete_owned_items() {
+    before_write();
     loia::Vec<FiguredBassItemId> owned = loia::move(items_);
     items_.clear();
     for (FiguredBassItemId id : owned) {
@@ -545,6 +548,7 @@ void FiguredBass::regenerate_text() {
 }
 
 void FiguredBass::set_visible_impl(bool flag) {
+    before_write();
     EngravingItem::set_visible_impl(flag);
     for (FiguredBassItem *item : items()) {
         if (item) item->set_visible(flag);
@@ -608,6 +612,7 @@ double FiguredBass::additional_cont_line_x(double page_pos_y) const {
 PropertyValue FiguredBass::get_property_impl(Pid property_id) const { return TextBase::get_property_impl(property_id); }
 
 bool FiguredBass::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     if (property_id == Pid::TEXT_LINKED_TO_MASTER) {
         if (TextBase::set_property_impl(property_id, v)) {
             regenerate_text();
@@ -621,6 +626,7 @@ bool FiguredBass::set_property_impl(Pid property_id, const PropertyValue &v) {
 PropertyValue FiguredBass::property_default_impl(Pid id) const { return TextBase::property_default_impl(id); }
 
 void FiguredBass::clear_items() {
+    before_write();
     const auto links = link_list();
     for (EngravingObject *linked_object : links) {
         if (!linked_object || !linked_object->is_figured_bass()) {
@@ -641,6 +647,7 @@ void FiguredBass::clear_items() {
 }
 
 void FiguredBass::add_item_to_linked(FiguredBassItem *item) {
+    before_write();
     const auto links = link_list();
     for (EngravingObject *linked_object : links) {
         if (!linked_object || !linked_object->is_figured_bass()) {

@@ -90,6 +90,7 @@ PropertyValue TremoloBar::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool TremoloBar::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::LINE_WIDTH: set_line_width(v.value<Spatium>()); break;
         case Pid::MAG: set_user_mag(v.to_double()); break;
@@ -144,6 +145,7 @@ TremoloBarType TremoloBar::parse_tremolo_bar_type_from_curve(const PitchValues &
 }
 
 void TremoloBar::update_points_by_tremolo_bar_type(const TremoloBarType type) {
+    before_write();
     switch (type) {
         case TremoloBarType::DIP: points_ = ::engrave::score::dip_curve; break;
         case TremoloBarType::DIVE: points_ = ::engrave::score::dive_curve; break;

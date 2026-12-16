@@ -127,7 +127,10 @@ loia::SmallVec<ChordRest *, 8> Beam::elements() const {
     return result;
 }
 
-void Beam::remove_element_id(ChordRestId id) { engrave::base::remove(elements_, id); }
+void Beam::remove_element_id(ChordRestId id) {
+    before_write();
+    engrave::base::remove(elements_, id);
+}
 
 bool Beam::empty() const {
     for (ChordRestId id : elements_) {
@@ -175,6 +178,7 @@ loia::Vec<ChordRest *> &Beam::rendered_elements() {
 }
 
 void Beam::add_rendered(ChordRest *cr) {
+    before_write();
     auto &members = rendered_elements();
     if (!engrave::base::contains(members, cr)) {
         const auto at = loia::upper_bound(members.begin(), members.end(), cr,
@@ -185,6 +189,7 @@ void Beam::add_rendered(ChordRest *cr) {
 }
 
 void Beam::remove_rendered(ChordRest *cr) {
+    before_write();
     engrave::base::remove(rendered_elements(), cr);
     cr->mutldata()->rendered_beam = nullptr;
     cr->clear_beamlet();
@@ -195,6 +200,7 @@ void Beam::remove_rendered(ChordRest *cr) {
 //---------------------------------------------------------
 
 void Beam::add_impl(EngravingItem *e) {
+    before_write();
     if (e->is_chord_rest()) {
         add_chord_rest(to_chord_rest(e));
         e->added();
@@ -206,6 +212,7 @@ void Beam::add_impl(EngravingItem *e) {
 //---------------------------------------------------------
 
 void Beam::remove_impl(EngravingItem *e) {
+    before_write();
     if (e->is_chord_rest()) {
         remove_chord_rest(to_chord_rest(e));
         e->removed();
@@ -217,6 +224,7 @@ void Beam::remove_impl(EngravingItem *e) {
 //---------------------------------------------------------
 
 void Beam::add_chord_rest(ChordRest *a) {
+    before_write();
     LOIA_DEBUG_ASSERT(a && !a->dom_id().is_null());
     source_child_added(*score(), this);
     a->set_beam(this);
@@ -246,6 +254,7 @@ void Beam::add_chord_rest(ChordRest *a) {
 //---------------------------------------------------------
 
 void Beam::remove_chord_rest(ChordRest *a) {
+    before_write();
     if (has_layout_data()) remove_rendered(a);
     const ChordRestId a_id = EngravingObject::dom_handle(a);
     if (!engrave::base::remove(elements_, a_id)) {
@@ -486,6 +495,7 @@ loia::Pair<int, int> Beam::source_staff_move_bounds() const {
 }
 
 void Beam::set_direction_impl(DirectionV d) {
+    before_write();
     const auto [min_move, max_move] = source_staff_move_bounds();
     if (direction() == d || min_move != max_move) {
         return;
@@ -502,6 +512,7 @@ void Beam::set_direction_impl(DirectionV d) {
 }
 
 void Beam::set_as_feathered(const bool slower) {
+    before_write();
     if (slower) {
         change_property(Pid::GROW_LEFT, 1.0);
         change_property(Pid::GROW_RIGHT, 0.0);
@@ -516,6 +527,7 @@ void Beam::set_as_feathered(const bool slower) {
 //---------------------------------------------------------
 
 void Beam::reset_impl() {
+    before_write();
     if (!real_is_equal(grow_left(), 1.0)) {
         change_property(Pid::GROW_LEFT, 1.0);
     }
@@ -561,6 +573,7 @@ PairF Beam::beam_pos() const {
 //---------------------------------------------------------
 
 void Beam::set_beam_pos(const PairF &bp) {
+    before_write();
     loia::u32 ordinal = 0;
     bool found = false;
     for (const auto &entry : authored_overrides.entries()) {
@@ -578,6 +591,7 @@ void Beam::set_beam_pos(const PairF &bp) {
 }
 
 void Beam::set_no_slope(bool b) {
+    before_write();
     no_slope_ = b;
     if (b && has_manual_beam_position()) set_beam_pos(beam_pos());
 }
@@ -622,6 +636,7 @@ PropertyValue Beam::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Beam::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     if (property_id == Pid::GENERATED) return EngravingItem::set_property_impl(property_id, v);
     switch (property_id) {
         case Pid::GROW_LEFT: set_grow_left(v.to_double()); break;
@@ -670,6 +685,7 @@ PropertyValue Beam::property_default_impl(Pid id) const {
 //---------------------------------------------------------
 
 void Beam::add_skyline(Skyline &sk) {
+    before_write();
     if (beam_segments().empty() || !add_to_skyline()) {
         return;
     }
@@ -724,6 +740,7 @@ bool Beam::has_all_rests() {
 }
 
 void Beam::clear_beam_segments_impl() {
+    before_write();
     for (ChordRest *chord_rest : rendered_elements()) {
         chord_rest->clear_beamlet();
     }

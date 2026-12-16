@@ -2288,7 +2288,7 @@ void MusicXmlParserPass2::part() {
     }
 
     if (pass1_.nparts() == 1 && mxml_part.get_print_name() && mxml_part.get_print_abbr()) {
-        score_->style().set(Sid::HIDE_INSTRUMENT_NAME_IF_ONE_INSTRUMENT, false);
+        score_->mut_style().set(Sid::HIDE_INSTRUMENT_NAME_IF_ONE_INSTRUMENT, false);
     }
 
 #ifdef DEBUG_VOICE_MAPPER
@@ -3171,8 +3171,8 @@ void MusicXmlParserPass2::staff_details(const loia::String &part_id, Measure *me
             // measures with print-object="no" are generally exported by exporters such as dolet when empty staves are hidden.
             // for this reason, if we see print-object="no" (and no print-spacing), we can assume that this indicates we should set
             // the hide empty staves style.
-            score_->style().set(Sid::HIDE_EMPTY_STAVES, true);
-            score_->style().set(Sid::DONT_HIDE_STAVES_IN_FIRST_SYSTEM, false);
+            score_->mut_style().set(Sid::HIDE_EMPTY_STAVES, true);
+            score_->mut_style().set(Sid::DONT_HIDE_STAVES_IN_FIRST_SYSTEM, false);
         } else {
             // this doesn't apply to a measure, so we'll assume the entire staff has to be hidden.
             score_->staff(staff_idx)->set_visible(false);
@@ -3320,7 +3320,7 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
             int multiple_rest = e_.read_int();
             if (multiple_rest > 1) {
                 multi_measure_rest_count_ = multiple_rest;
-                score_->style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
+                score_->mut_style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
                 measure->set_break_multi_measure_rest(true);
             } else {
                 logger_->log_error(engrave::base::text_ops::arg("multiple-rest %1 not supported", multiple_rest), &e_);

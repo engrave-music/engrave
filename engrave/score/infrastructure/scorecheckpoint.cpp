@@ -15,6 +15,164 @@ import engrave.score.playback;
 namespace engrave::score {
 
 struct CheckpointAccess::Impl {
+#ifndef NDEBUG
+    // Stable, field-wise endpoint encoding. No traversal through public getters
+    // that lazily repair the registry, repeat cache or layout is allowed here.
+    static loia::Vec<loia::u64> inspect(MasterScore &m) {
+        loia::Vec<loia::u64> out;
+        const auto add = [&](auto... values) { (out.push_back(static_cast<loia::u64>(values)), ...); };
+        const auto addr = [&](const void *p) { add(reinterpret_cast<loia::usize>(p)); };
+        const auto id = [&](DomId value) { add(value.slot, value.gen_type); };
+        const auto order = [&](const auto &handles) {
+            add(handles.size());
+            for (auto handle : handles) id(handle.id);
+        };
+        m.dom_pool()->inspect_slots(out);
+        add(m.source_revision_, m.saved_revision_, m.repeat_ties_dirty_, m.expand_repeats_, m.read_only_,
+            m.expanded_repeat_list_->score_changed_, m.non_expanded_repeat_list_->score_changed_);
+        add(m.score_slots_->slots.size(), m.score_slots_->free.size());
+        for (const auto &slot : m.score_slots_->slots) {
+            addr(slot.score);
+            add(slot.generation);
+        }
+        for (auto slot : m.score_slots_->free) add(slot);
+        const auto &r = m.eid_register_;
+        add(r.document_, r.revision_, r.free_side_slot_, r.non_score_side_count_, r.membership_ready_, r.repairs_.malformed,
+            r.repairs_.duplicate, r.eid_to_id_.size(), r.side_by_ptr_.size());
+        const auto meta = [&](const auto &slot) {
+            add(slot.generation, slot.flags, slot.eid.first(), slot.eid.second());
+            if (slot.eid.is_valid()) {
+                auto it = r.eid_to_id_.find(slot.eid);
+                id(it == r.eid_to_id_.end() ? DomId{} : it->second);
+            }
+        };
+        for (const auto &slots : r.pool_slots_) {
+            add(slots.size());
+            for (const auto &slot : slots) meta(slot);
+        }
+        add(r.side_slots_.size());
+        for (const auto &slot : r.side_slots_) {
+            meta(slot);
+            add(slot.next_free);
+            addr(slot.item);
+            auto it = r.side_by_ptr_.find(slot.item);
+            id(it == r.side_by_ptr_.end() ? DomId{} : it->second);
+        }
+        const auto &groups = *m.link_pool_;
+        add(groups.free_head_, groups.live_group_count_, groups.groups_.size());
+        for (const auto &group : groups.groups_) {
+            add(group.next_free, group.members.size());
+            for (auto member : group.members) id(member);
+        }
+        add(m.excerpts_.size());
+        for (auto *ex : m.excerpts_) {
+            addr(ex);
+            if (!ex) continue;
+            addr(ex->excerpt_score());
+            order(ex->parts_);
+            add(ex->inited_, ex->tracks_mapping_.size());
+            for (auto [from, to] : ex->tracks_mapping_) add(from, to);
+            add(ex->name_.size());
+            for (auto ch : ex->name_) add(ch);
+        }
+        for (auto *s : m.score_list_view()) {
+            addr(s);
+            id(s->dom_id());
+            add(s->style_.revision(), s->chord_list_revision_, s->link_group_id_, s->file_division_, s->page_number_offset_,
+                s->show_invisible_, s->show_unprintable_, s->show_frames_, s->show_pageborders_, s->show_sound_flags_,
+                s->mark_irregular_measures_, s->need_update_ticks_and_time_sig_map_, s->is_open_, s->normalize_state.scope,
+                s->normalize_state.deps);
+            order(s->measures_.items_);
+            for (auto tick : s->measures_.ticks_) add(tick);
+            order(s->parts_);
+            for (const Part *part : s->parts()) {
+                add(part->instruments().size());
+                for (const auto &[tick, instrument] : part->instruments()) {
+                    add(tick, instrument != nullptr);
+                    if (!instrument) continue;
+                    add(instrument->is_primary(), instrument->channel().size());
+                    for (const auto *channel : instrument->channel()) add(channel->channel());
+                }
+            }
+            order(s->staves_);
+            order(s->owned_children_);
+            order(s->system_object_staves_);
+            order(s->unmanaged_spanner_);
+            add(s->brackets_.size());
+            for (const auto &column : s->brackets_) order(column);
+            s->spanner_.inspect_trees(out);
+        }
+        addr(m.playback_score_);
+        add(m.midi_mapping_.size(), m.mapping_positions_.size(), m.channel_bindings_.size());
+        for (const auto &mm : m.midi_mapping_) {
+            id(mm.part_.id);
+            add(mm.port_, mm.channel_, mm.binding_id_, mm.bound_channel() != nullptr);
+            if (mm.bound_) {
+                id(mm.bound_->owner.owner_id);
+                add(mm.bound_->owner.kind, mm.bound_->serial);
+            }
+            auto pos = m.mapping_positions_.find(mm.binding_id_);
+            add(pos == m.mapping_positions_.end() ? 0 : pos->second + 1);
+        }
+        for (const auto &[ref, bindings] : m.channel_bindings_) {
+            id(ref.owner.owner_id);
+            add(ref.owner.kind, ref.serial, bindings.size());
+            for (const auto &b : bindings) add(b.id, b.link->for_excerpt(), b.link->bound_channel() == ref.resolve(*m.dom_pool()));
+        }
+        return out;
+    }
+#endif
+
+    struct MasterBefore {
+        MasterScore &master;
+        loia::u64 eid_revision = master.eid_register_.revision_;
+        loia::u64 source_revision = master.source_revision_;
+        loia::u64 saved_revision = master.saved_revision_;
+        bool repeat_ties_dirty = master.repeat_ties_dirty_;
+        bool expand_repeats = master.expand_repeats_;
+        bool read_only = master.read_only_;
+        bool simple_mapping = master.is_simple_midi_mapping_;
+        bool expanded_changed = master.expanded_repeat_list_->score_changed_;
+        bool non_expanded_changed = master.non_expanded_repeat_list_->score_changed_;
+        loia::Array<Fraction, 2> loop_boundaries = master.loop_boundaries_;
+        loia::String file_path = master.file_path_;
+        Score *automation_score = master.automation_controller_->score_;
+        AutomationDataPtr automation_data = master.automation_controller_->automation_data_;
+
+        void restore() noexcept {
+            master.eid_register_.revision_ = eid_revision;
+            master.source_revision_ = source_revision;
+            master.saved_revision_ = saved_revision;
+            master.repeat_ties_dirty_ = repeat_ties_dirty;
+            master.expand_repeats_ = expand_repeats;
+            master.read_only_ = read_only;
+            master.is_simple_midi_mapping_ = simple_mapping;
+            master.expanded_repeat_list_->score_changed_ = expanded_changed;
+            master.non_expanded_repeat_list_->score_changed_ = non_expanded_changed;
+            master.loop_boundaries_ = loop_boundaries;
+            master.file_path_ = loia::move(file_path);
+            master.automation_controller_->score_ = automation_score;
+            master.automation_controller_->automation_data_ = loia::move(automation_data);
+        }
+    };
+
+    struct ScoreHotBefore {
+        Score &score;
+        NormalizeState normalize = score.normalize_state;
+        LayoutVersions versions = score.layout_versions;
+        bool update_ticks = score.need_update_ticks_and_time_sig_map_;
+        using Store = rendering::score::LayoutDataStore;
+        Store *output = score.layout_data_store();
+        Store::LayoutState layout = output ? output->layout_state : Store::LayoutState{};
+
+        void restore() noexcept {
+            score.normalize_state = loia::move(normalize);
+            score.layout_versions = versions;
+            score.need_update_ticks_and_time_sig_map_ = update_ticks;
+            if (output) output->layout_state = layout;
+        }
+    };
+
     struct MidiMappingSnapshot {
         PartId part_id{};
         loia::Optional<loia::Box<InstrChannel>> articulation;
@@ -38,20 +196,68 @@ struct CheckpointAccess::Impl {
         loia::Optional<TempoTimeline> tempo_timeline_override;
     };
 
-    struct ScoreSnapshot {
-        const ElementStyle *element_style = nullptr;
-        PropertyFlagsStorage property_flags;
-        ObjectId parent{};
-        loia::u32 link_group_id = 0;
-        EngravingObject::ParentListKind parent_list_kind = EngravingObject::ParentListKind::NONE;
+    // The checkpoint and the journal share the same cold score fields.
+    struct ScoreColdBefore {
+        Score &score;
+        const ElementStyle *element_style = score.element_style_;
+        PropertyFlagsStorage property_flags = score.property_flags_;
+        ObjectId parent = score.parent_;
+        loia::u32 link_group_id = score.link_group_id_;
+        EngravingObject::ParentListKind parent_list_kind = score.parent_list_kind_;
+        int file_division = score.file_division_;
+        SynthesizerState synthesizer_state = score.synthesizer_state_;
+        Excerpt *excerpt = score.excerpt_;
+        loia::String mscore_version = score.mscore_version_;
+        int mscore_revision = score.mscore_revision_;
+        EngravingFont *engraving_font = score.engraving_font_;
+        int page_number_offset = score.page_number_offset_;
+        MStyle style = score.style_;
+        bool show_invisible = score.show_invisible_;
+        bool show_unprintable = score.show_unprintable_;
+        bool show_frames = score.show_frames_;
+        bool show_pageborders = score.show_pageborders_;
+        bool show_sound_flags = score.show_sound_flags_;
+        bool mark_irregular_measures = score.mark_irregular_measures_;
+        int msc_version = score.msc_version_;
+        bool is_open = score.is_open_;
+        loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags = score.meta_tags_;
+        DummyParentId dummy = score.dummy_;
+        LayoutOptions layout_options = score.layout_options_;
+        double minimum_padding_unit = score.minimum_padding_unit_;
 
-        int file_division = 0;
-        SynthesizerState synthesizer_state;
-        Excerpt *excerpt = nullptr;
-        loia::String mscore_version;
-        int mscore_revision = 0;
-        EngravingFont *engraving_font = nullptr;
-        int page_number_offset = 0;
+        explicit ScoreColdBefore(Score &target) : score(target) {}
+
+        void restore() noexcept {
+            score.element_style_ = element_style;
+            score.property_flags_ = loia::move(property_flags);
+            score.parent_ = parent;
+            score.link_group_id_ = link_group_id;
+            score.parent_list_kind_ = parent_list_kind;
+            score.file_division_ = file_division;
+            score.synthesizer_state_ = loia::move(synthesizer_state);
+            score.excerpt_ = excerpt;
+            score.mscore_version_ = loia::move(mscore_version);
+            score.mscore_revision_ = mscore_revision;
+            score.engraving_font_ = engraving_font;
+            score.page_number_offset_ = page_number_offset;
+            score.style_ = loia::move(style);
+            score.show_invisible_ = show_invisible;
+            score.show_unprintable_ = show_unprintable;
+            score.show_frames_ = show_frames;
+            score.show_pageborders_ = show_pageborders;
+            score.show_sound_flags_ = show_sound_flags;
+            score.mark_irregular_measures_ = mark_irregular_measures;
+            score.msc_version_ = msc_version;
+            score.is_open_ = is_open;
+            score.meta_tags_ = loia::move(meta_tags);
+            score.dummy_ = dummy;
+            score.layout_options_ = loia::move(layout_options);
+            score.minimum_padding_unit_ = minimum_padding_unit;
+        }
+    };
+
+    struct ScoreSnapshot {
+        loia::Optional<ScoreColdBefore> cold;
 
         loia::Vec<MeasureBaseId> measure_items;
         loia::Vec<int> measure_ticks;
@@ -65,28 +271,15 @@ struct CheckpointAccess::Impl {
         loia::Vec<loia::Vec<BracketItemId>> brackets;
         loia::BTreeMap<loia::usize, loia::Array<SystemDividerId, 2>> system_dividers;
 
-        MStyle style;
         loia::Optional<loia::Arc<const ChordList>> chord_list;
         loia::u64 chord_list_revision = 0;
 
-        bool show_invisible = true;
-        bool show_unprintable = true;
-        bool show_frames = true;
-        bool show_pageborders = false;
-        bool show_sound_flags = true;
-        bool mark_irregular_measures = true;
         bool need_update_ticks_and_time_sig_map = false;
 
         loia::Optional<loia::Box<ScoreOrder>> score_order;
-        int msc_version = Constants::msc_version;
-        bool is_open = false;
 
-        loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>();
-        DummyParentId dummy{};
         loia::Vec<ObjectId> owned_children;
-        LayoutOptions layout_options;
         NormalizeState normalize_state;
-        double minimum_padding_unit = 0.0;
     };
 
     struct ExcerptSnapshot {
@@ -129,20 +322,7 @@ struct CheckpointAccess::Impl {
     // Style and chord list images are reused while the live values keep the
     // revision of the last capture; only a changed value is copied again.
     static void capture_score(Score &score, ScoreSnapshot &out, ScoreCheckpoint::Stats &stats) {
-        out.element_style = score.element_style_;
-        out.property_flags = score.property_flags_;
-        out.parent = score.parent_;
-        out.link_group_id = score.link_group_id_;
-        out.parent_list_kind = score.parent_list_kind_;
-
-        out.file_division = score.file_division_;
-        out.synthesizer_state = score.synthesizer_state_;
-        out.excerpt = score.excerpt_;
-        out.mscore_version = score.mscore_version_;
-        out.mscore_revision = score.mscore_revision_;
-        out.engraving_font = score.engraving_font_;
-        out.page_number_offset = score.page_number_offset_;
-
+        out.cold.emplace(score);
         out.measure_items = score.measures_.items_;
         out.measure_ticks = score.measures_.ticks_;
         out.parts = score.parts_;
@@ -159,7 +339,6 @@ struct CheckpointAccess::Impl {
             score.checkpoint_style_revision_ = score.style_.revision();
             ++stats.styles_copied;
         }
-        out.style = score.style_;
         if (!score.checkpoint_chord_list_ || score.checkpoint_chord_list_revision_ != score.chord_list_revision_) {
             score.checkpoint_chord_list_ = loia::Arc<const ChordList>(loia::make_arc<ChordList>(score.chord_list_));
             score.checkpoint_chord_list_revision_ = score.chord_list_revision_;
@@ -168,43 +347,19 @@ struct CheckpointAccess::Impl {
         out.chord_list = *score.checkpoint_chord_list_;
         out.chord_list_revision = score.chord_list_revision_;
 
-        out.show_invisible = score.show_invisible_;
-        out.show_unprintable = score.show_unprintable_;
-        out.show_frames = score.show_frames_;
-        out.show_pageborders = score.show_pageborders_;
-        out.show_sound_flags = score.show_sound_flags_;
-        out.mark_irregular_measures = score.mark_irregular_measures_;
         out.need_update_ticks_and_time_sig_map = score.need_update_ticks_and_time_sig_map_;
 
         if (score.score_order_) {
             out.score_order = loia::make_box<ScoreOrder>(**score.score_order_);
         }
-        out.msc_version = score.msc_version_;
-        out.is_open = score.is_open_;
 
-        out.meta_tags = score.meta_tags_arc();
-        out.dummy = score.dummy_;
         out.owned_children = score.owned_children_;
-        out.layout_options = score.layout_options_;
         out.normalize_state = score.normalize_state;
-        out.minimum_padding_unit = score.minimum_padding_unit_;
     }
 
     static void restore_score_core(Score &score, ScoreSnapshot &snap) {
-        score.element_style_ = snap.element_style;
-        score.property_flags_ = loia::move(snap.property_flags);
-        score.parent_ = snap.parent;
-        score.link_group_id_ = snap.link_group_id;
-        score.parent_list_kind_ = snap.parent_list_kind;
-
-        score.file_division_ = snap.file_division;
-        score.synthesizer_state_ = loia::move(snap.synthesizer_state);
-        score.excerpt_ = snap.excerpt;
-        score.mscore_version_ = loia::move(snap.mscore_version);
-        score.mscore_revision_ = snap.mscore_revision;
-        score.set_engraving_font(snap.engraving_font);
-        score.page_number_offset_ = snap.page_number_offset;
-
+        snap.cold->restore();
+        if (auto *store = score.layout_data_store()) store->layout_state.font = nullptr;
         score.measures_.owner_ = &score;
         score.measures_.items_ = loia::move(snap.measure_items);
         score.measures_.ticks_ = loia::move(snap.measure_ticks);
@@ -220,18 +375,11 @@ struct CheckpointAccess::Impl {
         score.system_dividers_ = loia::move(snap.system_dividers);
 
         // An image shares its revision with an unchanged live value; copy only what changed.
-        score.style_ = snap.style;
         if (score.chord_list_revision_ != snap.chord_list_revision) {
             score.chord_list_ = (*snap.chord_list)->owned_copy();
             score.chord_list_revision_ = snap.chord_list_revision;
         }
 
-        score.show_invisible_ = snap.show_invisible;
-        score.show_unprintable_ = snap.show_unprintable;
-        score.show_frames_ = snap.show_frames;
-        score.show_pageborders_ = snap.show_pageborders;
-        score.show_sound_flags_ = snap.show_sound_flags;
-        score.mark_irregular_measures_ = snap.mark_irregular_measures;
         score.need_update_ticks_and_time_sig_map_ = snap.need_update_ticks_and_time_sig_map;
 
         if (snap.score_order) {
@@ -239,19 +387,13 @@ struct CheckpointAccess::Impl {
         } else {
             score.score_order_.reset();
         }
-        score.msc_version_ = snap.msc_version;
-        score.is_open_ = snap.is_open;
 
-        score.restore_meta_tags_arc(loia::move(snap.meta_tags));
-        score.dummy_ = snap.dummy;
         score.owned_children_ = loia::move(snap.owned_children);
-        score.layout_options_ = snap.layout_options;
         score.normalize_state = loia::move(snap.normalize_state);
         // The restored source is exact, but its normalization is not assumed.
         score.normalize_state.clear_pending();
         score.normalize_state.clear_repair();
         score.normalize_state.mark_full(normalize_dep::general);
-        score.minimum_padding_unit_ = snap.minimum_padding_unit;
     }
 
     static void restore_score_post(Score &score, const ScoreSnapshot &snap) {
@@ -326,7 +468,8 @@ struct CheckpointAccess::Impl {
         DomPoolStore &dom_pool = *master.dom_pool();
 
         data.dom_pools = dom_pool.capture_snapshot();
-        data.score_slots = *master.score_slots_;
+        data.score_slots.slots = master.score_slots_->slots;
+        data.score_slots.free = master.score_slots_->free;
 
         {
             const LinkGroupPool &lp = *master.link_pool_;
@@ -349,7 +492,6 @@ struct CheckpointAccess::Impl {
                 image->eid_to_id = reg.eid_to_id_;
                 image->membership_ready = reg.membership_ready_;
                 image->repairs = reg.repairs_;
-                image->max_sequential_val = reg.max_sequential_val_;
                 image->revision = reg.revision_;
                 reg.checkpoint_image_ = loia::Arc<const EIDRegister::Image>(loia::move(image));
                 data.stats.eid_register_copied = true;
@@ -499,7 +641,8 @@ struct CheckpointAccess::Impl {
         newly_created_excerpts.clear();
 
         // Step 6: Restore ScoreSlotTable, LinkGroupPool, EIDRegister, MasterScore, all snapshotted Scores & Excerpts.
-        *master.score_slots_ = loia::move(data.score_slots);
+        master.score_slots_->slots = loia::move(data.score_slots.slots);
+        master.score_slots_->free = loia::move(data.score_slots.free);
 
         {
             LinkGroupPool &lp = *master.link_pool_;
@@ -510,11 +653,6 @@ struct CheckpointAccess::Impl {
 
         {
             EIDRegister &reg = master.eid_register_;
-            loia::Vec<loia::u32> prev_side_gens;
-            prev_side_gens.reserve(reg.side_slots_.size());
-            for (const EIDRegister::SideSlot &s : reg.side_slots_) {
-                prev_side_gens.push_back(s.generation);
-            }
             // An unchanged revision means the live register still equals the image.
             const EIDRegister::Image &image = **data.eid_register;
             if (reg.revision_ != image.revision) {
@@ -526,16 +664,9 @@ struct CheckpointAccess::Impl {
                 reg.eid_to_id_ = image.eid_to_id;
                 reg.membership_ready_ = image.membership_ready;
                 reg.repairs_ = image.repairs;
-                reg.max_sequential_val_ = image.max_sequential_val;
             }
             reg.bump_revision();
             purge_layout_side_slots(master, data, reg);
-            for (loia::usize i = 1; i < reg.side_slots_.size() && i < prev_side_gens.size(); ++i) {
-                if (!reg.side_slots_[i].item && prev_side_gens[i] > reg.side_slots_[i].generation &&
-                    prev_side_gens[i] < DomId::max_generation) {
-                    reg.side_slots_[i].generation = prev_side_gens[i];
-                }
-            }
             LOIA_DEBUG_ASSERT(reg.non_score_side_count_ == 0);
         }
 
@@ -611,6 +742,85 @@ struct CheckpointAccess::Impl {
         master.cmd_state_.reset();
     }
 };
+
+#ifndef NDEBUG
+loia::Vec<loia::u64> MasterScore::transaction_state_for_test() { return CheckpointAccess::Impl::inspect(*this); }
+#endif
+
+void Score::capture_header() {
+    auto *tx = dom_pool_ ? dom_pool_->recorder : nullptr;
+    if (!tx || tx->new_shells.contains(this)) return;
+    const CellKey key{TxTable::HEADER, &style_};
+    tx->save<CheckpointAccess::Impl::ScoreColdBefore>(key, *this);
+    tx->observe_write(key);
+}
+
+void Score::capture_hot_header() {
+    auto *tx = dom_pool_ ? dom_pool_->recorder : nullptr;
+    if (!tx || tx->new_shells.contains(this)) return;
+    const CellKey key{TxTable::HEADER, &normalize_state};
+    tx->save<CheckpointAccess::Impl::ScoreHotBefore>(key, *this);
+    tx->observe_write(key);
+}
+
+void MasterScore::begin_transaction() {
+    auto &session = *mutation_session();
+    LOIA_DEBUG_ASSERT(!dom_pool()->recorder && !session.is_active());
+    session.cleanup_detached();
+    session.baseline_current = rhythm_baseline.document_epoch == document_epoch;
+    session.journal.begin();
+    dom_pool()->recorder = &session.journal;
+    const CellKey key{TxTable::HEADER, this};
+    session.journal.save<CheckpointAccess::Impl::MasterBefore>(key, *this);
+    session.journal.observe_write(key);
+}
+
+void MasterScore::finish_transaction(bool commit) noexcept {
+    auto &session = *mutation_session();
+    auto &journal = session.journal;
+    LOIA_DEBUG_ASSERT(dom_pool()->recorder == &journal);
+    if (commit) {
+        dom_pool()->recorder = nullptr;
+        journal.publish();
+        session.provisional_excerpts.clear();
+        return;
+    }
+
+    session.end_for_rollback();
+    session.flush_layout();
+    while (!journal.added_layout.empty()) {
+        auto [score, id] = journal.added_layout.back();
+        journal.added_layout.pop_back();
+        if (auto *store = score->layout_data_store()) store->discard_provisional(id);
+    }
+    for (auto *ex : session.provisional_excerpts) {
+        if (auto *s = ex->excerpt_score(); s && s->layout_data_store()) s->layout_data_store()->clear();
+    }
+    // Each detached shell either returns to the excerpt order via a splice
+    // or is owned by provisional_excerpts until all borrowed cells are restored.
+    for (auto &owner : session.detached().excerpts()) loia::ignore = loia::move(owner).into_raw();
+    session.detached().discard_sources_for_rollback();
+    auto changed_output = loia::move(journal.changed_output);
+    dom_pool()->recorder = nullptr;
+    journal.abort();
+    for (auto *score : changed_output) {
+        if (score->layout_data_store()) score->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
+    }
+    for (auto *ex : session.provisional_excerpts) {
+        if (auto *s = ex->excerpt_score()) {
+            CheckpointAccess::Impl::clear_score_dom_handles_for_shell_teardown(*s);
+            s->score_slots_ = nullptr;
+            s->master_score_ = nullptr;
+            s->clear_dom_links_for_rollback();
+        }
+        loia::ignore = loia::Box<Excerpt>::from_raw(ex);
+    }
+    session.provisional_excerpts.clear();
+    ++projection_epoch_;
+    ++document_epoch;
+    if (session.baseline_current) rhythm_baseline.document_epoch = document_epoch;
+    cmd_state_.reset();
+}
 
 struct ScoreCheckpoint::Data {
     CheckpointAccess::Impl::State state;

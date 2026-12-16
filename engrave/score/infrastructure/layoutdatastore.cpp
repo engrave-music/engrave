@@ -443,6 +443,9 @@ const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
 ItemLayoutData *LayoutDataStore::mut_data(const EngravingItem &item) {
     LOIA_DEBUG_ASSERT(!EngravingObject::is_checkpoint_copy_active());
     if (auto *entry = lookup(item)) {
+        if (score_) {
+            if (auto *tx = score_->dom_pool()->recorder) tx->changed_output.insert(score_);
+        }
         entry->data->mark_needs_completion();
         return entry->data;
     }
@@ -457,6 +460,9 @@ ItemLayoutData *LayoutDataStore::mut_data(const EngravingItem &item) {
         if constexpr (loia::is_same_v<Data, Segment::LayoutData>)
             data->shapes.resize(to_segment(&item)->ntracks() / ::engrave::score::voices);
         if (id) {
+            if (!id.is_layout_pool()) {
+                if (auto *tx = score_->dom_pool()->recorder) tx->added_layout.emplace_back(score_, id);
+            }
             if (!directory_.publish(id, item, *data, slot)) loia::panic("unretired layout slot");
         } else
             unpooled_[&item] = {data, slot, 0};
@@ -471,11 +477,22 @@ void LayoutDataStore::retire_lyrics_line(LyricsLine *&line) {
     delete loia::exchange(line, nullptr);
 }
 
+void LayoutDataStore::discard_provisional(DomId id) {
+    auto *object = score_->resolve_object(id);
+    if (!object || !object->is_engraving_item()) return;
+    // No committed shape can borrow a payload created during this attempt.
+    BoolGuard guard(clearing_, true);
+    erase_payload(*to_engraving_item(object), true);
+}
+
 void LayoutDataStore::erase(const EngravingItem &item) { erase_payload(item, false); }
 
 void LayoutDataStore::erase_payload(const EngravingItem &item, bool spanner_retired) {
     const auto *entry = lookup(item);
     if (!entry) return;
+    if (score_ && !clearing_) {
+        if (auto *tx = score_->dom_pool()->recorder) tx->changed_output.insert(score_);
+    }
     const auto [payload, slot, generation] = *entry;
     if (!clearing_) {
         if (item.is_spanner()) {
@@ -483,7 +500,7 @@ void LayoutDataStore::erase_payload(const EngravingItem &item, bool spanner_reti
                 loia::HashSet<const Spanner *> spanners;
                 spanners.insert(to_spanner(&item));
                 loia::HashSet<const Measure *> measures;
-                sweep_borrowers(spanners, measures, Sweep::Payload);
+                sweep_borrowers(spanners, measures, Sweep::PAYLOAD);
             }
         } else if (!is_layout_locked() && has_borrower_containers() && !item.is_page() && !item.is_system()) {
             if (auto *measure = enclosing_measure_by_ownership(item)) {
@@ -546,6 +563,7 @@ void LayoutDataStore::detach_score() {
 void LayoutDataStore::clear() {
     if (score_) {
         if (is_layout_locked()) loia::panic("cannot discard output during layout");
+        if (auto *tx = score_->dom_pool()->recorder) tx->changed_output.insert(score_);
         score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
     discard_score_output();
@@ -608,7 +626,7 @@ void LayoutDataStore::RetirementBatch::flush_before_destroy() {
             previous_ = store_.retiring_;
             store_.retiring_ = this;
         }
-        store_.sweep_borrowers(spanners_, measures_, Sweep::Borrowers);
+        store_.sweep_borrowers(spanners_, measures_, Sweep::BORROWERS);
     }
     spanners_.clear();
     measures_.clear();
@@ -619,14 +637,14 @@ void LayoutDataStore::retire_spanner_refs(const Spanner &spanner) {
     loia::HashSet<const Spanner *> spanners;
     spanners.insert(&spanner);
     loia::HashSet<const Measure *> measures;
-    sweep_borrowers(spanners, measures, Sweep::Borrowers);
+    sweep_borrowers(spanners, measures, Sweep::BORROWERS);
 }
 
 void LayoutDataStore::retire_measure_borrowers(const Measure &measure) {
     if (clearing_ || already_retired(measure.dom_id())) return;
     loia::HashSet<const Measure *> measures;
     measures.insert(&measure);
-    sweep_borrowers({}, measures, Sweep::Borrowers);
+    sweep_borrowers({}, measures, Sweep::BORROWERS);
 }
 
 namespace {
@@ -676,9 +694,9 @@ void LayoutDataStore::sweep_borrowers(const loia::HashSet<const Spanner *> &span
     for (const auto *sp : spanners) {
         retired.add(sp->dom_id());
         if (clearing_ || !has_borrower_containers()) continue;
-        if (mode != Sweep::Payload && !all_shapes_cleared_ && (sp->is_guitar_bend() || sp->is_laissez_vib())) {
+        if (mode != Sweep::PAYLOAD && !all_shapes_cleared_ && (sp->is_guitar_bend() || sp->is_laissez_vib())) {
             shapes.insert(sp);
-            if (mode == Sweep::Borrowers) {
+            if (mode == Sweep::BORROWERS) {
                 record_measure(sp->start_element());
                 record_measure(sp->end_element());
                 record_measure(sp->ownership_parent_item());
@@ -718,13 +736,21 @@ void LayoutDataStore::sweep_borrowers(const loia::HashSet<const Spanner *> &span
         }
         if (!direct) fallback.insert(sp);
     }
-    if (!spanners.empty() && mode != Sweep::Payload) {
-        const auto is_retired = [&](SpannerId id) noexcept { return retired.contains(id); };
+    if (!spanners.empty() && mode != Sweep::PAYLOAD) {
+        // The endpoint sets belong to the authored chord even when a layout
+        // borrower sweep initiates the removal. Capture only matching chords.
+        const auto retire = [&](Chord &chord) {
+            chord.remove_spanner_borrowers([&](SpannerId id) noexcept {
+                if (!retired.contains(id)) return false;
+                chord.before_write();
+                return true;
+            });
+        };
         records_->pool<Chord::LayoutData>().for_each_live([&](const EngravingItem &owner, Chord::LayoutData &) {
-            if (auto *chord = score_->resolve(ChordId{owner.dom_id()}); chord == &owner) chord->remove_spanner_borrowers(is_retired);
+            if (auto *chord = score_->resolve(ChordId{owner.dom_id()}); chord == &owner) retire(*chord);
         });
         for_each_score_chord(score_, [&](Chord &chord) {
-            if (!find(chord)) chord.remove_spanner_borrowers(is_retired);
+            if (!find(chord)) retire(chord);
         });
     }
     if (clearing_) return;
@@ -737,11 +763,11 @@ void LayoutDataStore::sweep_borrowers(const loia::HashSet<const Spanner *> &span
         const auto clear = [&](const EngravingItem &owner, ItemLayoutData &data) {
             if (!data.has_shape_ || !mentions(data.shape_, shapes)) return;
             data.clear_shape();
-            if (mode == Sweep::Borrowers) record_measure(&owner);
+            if (mode == Sweep::BORROWERS) record_measure(&owner);
         };
         records_->pool<Note::LayoutData>().for_each_live(clear);
         records_->pool<Chord::LayoutData>().for_each_live(clear);
-        if (mode == Sweep::Borrowers) {
+        if (mode == Sweep::BORROWERS) {
             records_->pool<Segment::LayoutData>().for_each_live([&](const EngravingItem &owner, Segment::LayoutData &data) {
                 for (const auto &shape : data.shapes) {
                     if (!mentions(shape, shapes)) continue;
@@ -775,9 +801,9 @@ void LayoutDataStore::sweep_borrowers(const loia::HashSet<const Spanner *> &span
                 if (data.is_set_shape() && dirty.contains(enclosing_measure_by_ownership(owner))) data.clear_shape();
             });
     }
-    if (!measure_systems.empty() || mode == Sweep::Auxiliary) {
+    if (!measure_systems.empty() || mode == Sweep::AUXILIARY) {
         records_->pool<Segment::LayoutData>().for_each_live([&](const EngravingItem &owner, Segment::LayoutData &data) {
-            if (mode == Sweep::Auxiliary) {
+            if (mode == Sweep::AUXILIARY) {
                 data.clear_shapes();
                 return;
             }
@@ -787,7 +813,7 @@ void LayoutDataStore::sweep_borrowers(const loia::HashSet<const Spanner *> &span
         });
     }
     for (auto *sys : measure_systems) systems.insert(sys);
-    if (mode == Sweep::Auxiliary)
+    if (mode == Sweep::AUXILIARY)
         for (auto *sys : output_.systems) systems.insert(sys);
     const auto scrub = [&](System &sys, bool forced) {
         const bool removed = !spanners.empty() && sys.remove_spanner_refs(spanners);
@@ -921,7 +947,7 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
 
     const loia::HashSet<const Spanner *> retired(shared_spanners.begin(), shared_spanners.end());
     loia::HashSet<const Measure *> measures;
-    sweep_borrowers(retired, measures, Sweep::Auxiliary);
+    sweep_borrowers(retired, measures, Sweep::AUXILIARY);
     if (!clearing_ && !is_layout_locked() && score_ && Score::is_alive(score_)) score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     BoolGuard guard(clearing_, true);
     // Note borrowers must be detached while the display notes are still alive.

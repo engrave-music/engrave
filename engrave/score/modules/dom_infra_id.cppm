@@ -1330,6 +1330,8 @@ struct LinkGroupPool {
 
 private:
     friend struct CheckpointAccess;
+    void before_group(loia::u32 id);
+    void before_members(loia::u32 id, loia::usize pos, loia::usize removed, loia::usize inserted);
     loia::u32 allocate_group();
     void free_group(loia::u32 group_id) noexcept;
     EngravingObject *resolve(DomId id) const noexcept;

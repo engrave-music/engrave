@@ -82,6 +82,7 @@ PropertyValue Expression::get_property_impl(Pid property_id) const {
 }
 
 bool Expression::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SNAP_TO_DYNAMICS:
             if (snap_to_dynamics_value == false && v.to_bool() == true) {
@@ -128,6 +129,7 @@ Dynamic *Expression::snapped_dynamic() {
 }
 
 void Expression::reset_impl() {
+    before_write();
     reset_property_linked(Pid::DIRECTION);
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextBase::reset_impl();

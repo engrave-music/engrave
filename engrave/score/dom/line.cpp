@@ -353,6 +353,7 @@ void SLine::erase_detached_value_line_segments() {
 }
 
 void SLine::sort_value_line_segments_by_system() {
+    before_write();
     if (!has_layout_data()) return;
     const ElementType seg_type = spanner_segment_type(type());
     visit_value_line_segments(this, [&](auto &segs) {
@@ -446,6 +447,7 @@ PointF SLine::line_pos_impl(Grip grip, System **system) const {
 //    used to create an element suitable for palette
 
 void SLine::set_len(double l) {
+    before_write();
     if (value_line_segment_count() == 0) {
         fixup_value_line_segments(1);
     }
@@ -468,6 +470,7 @@ PropertyValue SLine::get_property_impl(Pid id) const {
 }
 
 bool SLine::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     switch (id) {
         case Pid::DIAGONAL: diagonal_ = v.to_bool(); break;
         case Pid::COLOR: set_line_color(v.value<Color>()); break;

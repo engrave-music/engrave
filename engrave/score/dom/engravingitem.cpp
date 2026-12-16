@@ -380,6 +380,7 @@ rendering::score::ScoreRenderer *EngravingItem::renderer() const { return score(
 void EngravingItem::spatium_changed(double old_value, double new_value) { MutationDispatch::spatium_changed(*this, old_value, new_value); }
 
 void EngravingItem::spatium_changed_impl(double old_value, double new_value) {
+    before_write();
     if (offset_is_spatium_dependent()) {
         offset_ *= (new_value / old_value);
     }
@@ -392,6 +393,7 @@ void EngravingItem::local_spatium_changed(double old_value, double new_value) {
 }
 
 void EngravingItem::local_spatium_changed_impl(double old_value, double new_value) {
+    before_write();
     if (offset_is_spatium_dependent()) {
         offset_ *= (new_value / old_value);
     }
@@ -489,6 +491,7 @@ bool EngravingItem::place_multiple() const {
 }
 
 void EngravingItem::set_offset(const PointF &o) {
+    before_write();
     if (is_rest_family()) {
         static_cast<Rest *>(this)->set_offset_impl(o);
         return;
@@ -514,6 +517,7 @@ bool EngravingItem::system_flag() const {
 }
 
 void EngravingItem::set_autoplace(bool v) {
+    before_write();
     if (is_spanner()) {
         static_cast<Spanner *>(this)->set_autoplace_impl(v);
         return;
@@ -583,6 +587,7 @@ bool EngravingItem::collect_for_drawing() const { return GeometryDispatch::colle
 bool EngravingItem::collect_for_drawing_impl() const { return visible(); }
 
 void EngravingItem::reset_impl() {
+    before_write();
     reset_property_linked(Pid::AUTOPLACE);
     reset_property_linked(Pid::PLACEMENT);
     reset_property_linked(Pid::MIN_DISTANCE);
@@ -604,6 +609,7 @@ void EngravingItem::change(EngravingItem *o, EngravingItem *n) {
 }
 
 void EngravingItem::change_impl(EngravingItem *o, EngravingItem *n) {
+    before_write();
     remove(o);
     add(n);
 }
@@ -623,9 +629,13 @@ bool EngravingItem::on_jianpu_staff() const {
     return st ? st->is_jianpu_staff(tick()) : false;
 }
 
-void EngravingItem::set_track(track_idx_t val) { TreeDispatch::set_track(*this, val); }
+void EngravingItem::set_track(track_idx_t val) {
+    before_write();
+    TreeDispatch::set_track(*this, val);
+}
 
 void EngravingItem::set_track_impl(track_idx_t val) {
+    before_write();
     IF_ASSERT_FAILED(val < score_->ntracks() || val == 0 || val == engrave::base::nidx) {
         // Zero and muse::nidx have special use cases.
         // In all other cases the track can't be larger than the total track count.
@@ -651,6 +661,7 @@ void EngravingItem::set_track_impl(track_idx_t val) {
 int EngravingItem::z() const { return z_ == -1 ? default_z(type()) : z_; }
 
 void EngravingItem::set_z(int val) {
+    before_write();
     if (is_spanner()) {
         static_cast<Spanner *>(this)->set_z_impl(val);
         return;
@@ -661,6 +672,7 @@ void EngravingItem::set_z(int val) {
 staff_idx_t EngravingItem::staff_idx() const { return track2staff(track()); }
 
 void EngravingItem::set_staff_idx(staff_idx_t val) {
+    before_write();
     voice_idx_t voice_idx = voice();
     set_track(staff2track(val, voice_idx == engrave::base::nidx ? 0 : voice_idx));
 }
@@ -748,7 +760,10 @@ staff_idx_t EngravingItem::v_staff_idx_impl() const { return staff_idx(); }
 
 voice_idx_t EngravingItem::voice() const { return track2voice(track()); }
 
-void EngravingItem::set_voice(voice_idx_t v) { set_track((track() / ::engrave::score::voices) * ::engrave::score::voices + v); }
+void EngravingItem::set_voice(voice_idx_t v) {
+    before_write();
+    set_track((track() / ::engrave::score::voices) * ::engrave::score::voices + v);
+}
 
 Fraction EngravingItem::tick() const { return GeometryDispatch::tick(*this); }
 
@@ -797,9 +812,15 @@ Part *EngravingItem::origin_part() const {
     return p ? p->origin_part(track(), tick()) : nullptr;
 }
 
-void EngravingItem::set_color(const Color &c) { MutationDispatch::set_color(*this, c); }
+void EngravingItem::set_color(const Color &c) {
+    before_write();
+    MutationDispatch::set_color(*this, c);
+}
 
-void EngravingItem::set_color_impl(const Color &c) { color_ = c; }
+void EngravingItem::set_color_impl(const Color &c) {
+    before_write();
+    color_ = c;
+}
 
 Color EngravingItem::color() const { return GeometryDispatch::color(*this); }
 
@@ -1022,9 +1043,13 @@ void EngravingItem::dump_impl() const {
          page_bounding_rect().height(), ownership_parent());
 }
 
-void EngravingItem::add(EngravingItem *e) { TreeDispatch::add(*this, e); }
+void EngravingItem::add(EngravingItem *e) {
+    before_write();
+    TreeDispatch::add(*this, e);
+}
 
 void EngravingItem::add_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
         case ElementType::PARENTHESIS: {
             Parenthesis *p = to_parenthesis(e);
@@ -1048,9 +1073,13 @@ void EngravingItem::add_impl(EngravingItem *e) {
     }
 }
 
-void EngravingItem::remove(EngravingItem *e) { TreeDispatch::remove(*this, e); }
+void EngravingItem::remove(EngravingItem *e) {
+    before_write();
+    TreeDispatch::remove(*this, e);
+}
 
 void EngravingItem::remove_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
         case ElementType::PARENTHESIS: {
             if (e && e->dom_id() == left_parenthesis_.id) {
@@ -1128,6 +1157,7 @@ PropertyValue EngravingItem::get_property_impl(Pid property_id) const {
 }
 
 bool EngravingItem::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::TRACK: set_track(v.value<track_idx_t>()); break;
         case Pid::VOICE: set_voice(v.value<voice_idx_t>()); break;
@@ -1361,6 +1391,7 @@ bool EngravingItem::applies_to_all_voices_in_instrument() const {
 }
 
 void EngravingItem::set_initial_track_and_voice_assignment(track_idx_t track, bool cur_voice_only_override) {
+    before_write();
     IF_ASSERT_FAILED(track != engrave::base::nidx) { return; }
 
     if (configuration()->dynamics_apply_to_all_voices() && !cur_voice_only_override) {
@@ -1404,6 +1435,7 @@ PlacementV EngravingItem::directed_placement() const {
 }
 
 void EngravingItem::set_placement_based_on_voice_assignment(DirectionV styled_direction) {
+    before_write();
     set_placement(placement_based_on_voice_assignment(styled_direction));
 }
 
@@ -1594,6 +1626,7 @@ PropertyPropagation EngravingItem::property_propagation(const EngravingItem *des
 }
 
 void EngravingItem::change_property_impl(Pid pid, const PropertyValue &val, PropertyFlags ps) {
+    before_write();
     if (pid == Pid::PLACEMENT && has_voice_assignment_properties()) {
         // Layout places these items from DIRECTION, and the writer stores only
         // DIRECTION for them; TRead maps a <placement> onto it the same way.
@@ -1747,6 +1780,7 @@ MeasureBase *EngravingItem::find_measure_base() { return to_measure_base(enclosi
 const MeasureBase *EngravingItem::find_measure_base() const { return to_measure_base(enclosing_measure_base(this)); }
 
 void EngravingItem::add_element_linked(EngravingItem *element, bool add_to_linked_staves) {
+    before_write();
     score()->add_element_linked(element, add_to_linked_staves);
 }
 
@@ -1826,6 +1860,7 @@ void EngravingItem::trigger_layout_to_end() {
 double EngravingItem::style_p(Sid idx) const { return style().style_absolute(idx); }
 
 void EngravingItem::set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked, bool generated) {
+    before_write();
     if (is_note()) {
         to_note(this)->set_parentheses_mode_impl(v, add_to_linked, generated);
         return;
@@ -1834,15 +1869,22 @@ void EngravingItem::set_parentheses_mode(const ParenthesesMode &v, bool add_to_l
 }
 
 void EngravingItem::set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked, bool generated) {
+    before_write();
     set_has_left_parenthesis(v & ParenthesesMode::LEFT, add_to_linked, generated);
     set_has_right_parenthesis(v & ParenthesesMode::RIGHT, add_to_linked, generated);
 }
 
 Parenthesis *EngravingItem::paren(const DirectionH &dir) const { return dir == DirectionH::LEFT ? left_paren() : right_paren(); }
 
-void EngravingItem::set_left_paren(Parenthesis *paren) { left_parenthesis_ = EngravingObject::dom_handle(paren); }
+void EngravingItem::set_left_paren(Parenthesis *paren) {
+    before_write();
+    left_parenthesis_ = EngravingObject::dom_handle(paren);
+}
 
-void EngravingItem::set_right_paren(Parenthesis *paren) { right_parenthesis_ = EngravingObject::dom_handle(paren); }
+void EngravingItem::set_right_paren(Parenthesis *paren) {
+    before_write();
+    right_parenthesis_ = EngravingObject::dom_handle(paren);
+}
 
 ParenthesesMode EngravingItem::parentheses_mode() const {
     ParenthesesMode p = ParenthesesMode::NONE;
@@ -1857,6 +1899,7 @@ ParenthesesMode EngravingItem::parentheses_mode() const {
 }
 
 void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool generated) {
+    before_write();
     Parenthesis *lp = left_paren();
     const bool has_generated_paren = lp && lp->generated();
     const bool has_user_paren = lp && !lp->generated();
@@ -1886,6 +1929,7 @@ void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool ge
 }
 
 void EngravingItem::set_has_right_parenthesis(bool v, bool add_to_linked, bool generated) {
+    before_write();
     Parenthesis *rp = right_paren();
     const bool has_generated_paren = rp && rp->generated();
     const bool has_user_paren = rp && !rp->generated();
@@ -1988,9 +2032,13 @@ EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) { return 
 
 const EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) const { return linked_in_staff(this, staff); }
 
-void EngravingItem::set_visible(bool f) { MutationDispatch::set_visible(*this, f); }
+void EngravingItem::set_visible(bool f) {
+    before_write();
+    MutationDispatch::set_visible(*this, f);
+}
 
 void EngravingItem::set_visible_impl(bool f) {
+    before_write();
     set_flag(ElementFlag::INVISIBLE, !f);
     if (Parenthesis *lp = left_paren()) {
         lp->set_visible(f);
@@ -2031,6 +2079,7 @@ bool EngravingItem::is_unlinked_from_master_impl() const {
 }
 
 void EngravingItem::unlink_property_from_master(Pid id) {
+    before_write();
     if (property_group(id) == PropertyGroup::POSITION) {
         mutate_property(this, Pid::POSITION_LINKED_TO_MASTER, false);
     } else if (property_group(id) == PropertyGroup::APPEARANCE) {

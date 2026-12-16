@@ -60,6 +60,7 @@ static KeySigEvent with_key_replaced(KeySigEvent e) {
 }
 
 void KeySig::set_key(Key concert_key) {
+    before_write();
     KeySigEvent e = with_key_replaced(sig_);
     e.set_concert_key(concert_key);
     if (staff() && !style().style_b(Sid::CONCERT_PITCH)) {
@@ -75,6 +76,7 @@ void KeySig::set_key(Key concert_key) {
 }
 
 void KeySig::set_key(Key concert_key, Key transposed_key) {
+    before_write();
     KeySigEvent e = with_key_replaced(sig_);
     e.set_concert_key(concert_key);
     e.set_key(transposed_key);
@@ -97,6 +99,7 @@ bool KeySig::is_change() const {
 }
 
 void KeySig::change_key_sig_event(const KeySigEvent &t) {
+    before_write();
     if (sig_ == t) {
         return;
     }
@@ -156,6 +159,7 @@ PropertyValue KeySig::get_property_impl(Pid property_id) const {
 }
 
 bool KeySig::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     if (EngravingObject *e = property_delegate(property_id)) {
         return e->set_property(property_id, v);
     }
@@ -225,6 +229,7 @@ bool KeySig::set_property_impl(Pid property_id, const PropertyValue &v) {
 }
 
 void KeySig::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (EngravingObject *e = property_delegate(id)) {
         /* If this is a courtesy, we must change the property of the _real_ key signature,
          * and we want to avoid EngravingObject::undoChangeProperty unsetting GENERATED

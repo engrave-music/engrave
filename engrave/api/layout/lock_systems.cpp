@@ -304,7 +304,20 @@ Result<Step> prepare(EditContext &context, const LockSystems &op) {
 
         auto *doc = ctx.document_state();
         if (!doc) return invalid("missing document state for system locking");
-        auto groups = resolve_lock_groups(DocumentRead{*doc}, score, ctx, prepared);
+        auto groups = [&] {
+            if (!score.dom_pool()->recorder || prepared.mode == LockSystems::Mode::EXPLICIT || doc->has_current_layout(score))
+                return resolve_lock_groups(DocumentRead{*doc}, score, ctx, prepared);
+            // Geometry produced from provisional source must not enter the committed store.
+            using Store = engrave::score::rendering::score::LayoutDataStore;
+            auto *committed = score.layout_data_store();
+            score.capture_hot_header();
+            Store scratch(score);
+            score.bind_layout_data_store(&scratch);
+            auto result = resolve_lock_groups(DocumentRead{*doc}, score, ctx, prepared);
+            scratch.detach_score();
+            score.bind_layout_data_store(committed);
+            return result;
+        }();
         if (!groups) return loia::Unexpected(groups.error());
 
         engrave::score::LayoutReadBarrier barrier;

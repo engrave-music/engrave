@@ -84,11 +84,13 @@ bool RangeLocks::Ordering::operator()(MeasureBaseId a_id, MeasureBaseId b_id) co
 }
 
 void RangeLocks::clear() {
+    if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) tx->field(range_locks_);
     if (score_ && !range_locks_.empty()) score_->record_layout_effect(layout_effect::locks);
     range_locks_.clear();
 }
 
 void RangeLocks::add(const RangeLock &lock) {
+    if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) tx->field(range_locks_);
     if (lock.start_mb_id().is_null()) {
         return;
     }
@@ -100,6 +102,7 @@ void RangeLocks::add(const RangeLock &lock) {
 }
 
 void RangeLocks::remove(const RangeLock &lock) {
+    if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) tx->field(range_locks_);
     if (lock.start_mb_id().is_null()) {
         return;
     }
@@ -111,6 +114,7 @@ void RangeLocks::remove(const RangeLock &lock) {
 }
 
 void RangeLocks::remove_lock_starting_at(const MeasureBase *mb) {
+    if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) tx->field(range_locks_);
     if (mb) {
         if (range_locks_.erase(EngravingObject::dom_handle(mb)) && score_) score_->record_layout_effect(layout_effect::locks);
     }

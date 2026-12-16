@@ -55,6 +55,10 @@ enum struct TabBeamGrid : char { NONE = 0, INITIAL, MEDIALFINAL, NUM_OF };
 //    Base class for chords and rests, which can belong to a beam.
 
 struct ChordRest : DurationElement {
+    friend struct TxTraits<ChordRest>;
+protected:
+    ChordRest(ChordRest &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::INVALID) // dummy
 
@@ -78,14 +82,20 @@ public:
 
     Segment *segment() const noexcept;
 
-    inline void set_beam_mode(BeamMode m) { beam_mode_ = m; }
+    inline void set_beam_mode(BeamMode m) {
+        before_write();
+        beam_mode_ = m;
+    }
 
     inline BeamMode beam_mode() const { return beam_mode_; }
 
     void set_beam(Beam *b);
     void set_beamlet(loia::Optional<BeamletRef> ref);
 
-    inline void clear_beamlet() { set_beamlet(loia::nullopt); }
+    inline void clear_beamlet() {
+        before_write();
+        set_beamlet(loia::nullopt);
+    }
 
     void detach_rendered_beam();
 
@@ -106,11 +116,17 @@ public:
 
     inline bool is_small() const { return is_small_; }
 
-    inline void set_small(bool val) { is_small_ = val; }
+    inline void set_small(bool val) {
+        before_write();
+        is_small_ = val;
+    }
 
     inline int staff_move() const { return staff_move_; }
 
-    inline void set_staff_move(int val) { staff_move_ = val; }
+    inline void set_staff_move(int val) {
+        before_write();
+        staff_move_ = val;
+    }
 
     inline int stored_staff_move() const { return stored_staff_move_; }
 
@@ -126,7 +142,10 @@ public:
     void set_duration_type(const Fraction &ticks);
     void set_duration_type(TDuration v);
 
-    inline void set_dots(int n) { duration_type_.set_dots(n); }
+    inline void set_dots(int n) {
+        before_write();
+        duration_type_.set_dots(n);
+    }
 
     inline int dots() const {
         return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_.dots() :
@@ -164,9 +183,15 @@ public:
     inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
     //! TODO Look like a hack, see using
-    inline void add_fermata(Fermata *f) { add_el(f); }
+    inline void add_fermata(Fermata *f) {
+        before_write();
+        add_el(f);
+    }
 
-    inline void remove_fermata(Fermata *f) { remove_el(f); }
+    inline void remove_fermata(Fermata *f) {
+        before_write();
+        remove_el(f);
+    }
 
     //! --------------------------------
 
@@ -174,13 +199,19 @@ public:
 
     inline CrossMeasure cross_measure() const { return cross_measure_; }
 
-    inline void set_cross_measure(CrossMeasure val) { cross_measure_ = val; }
+    inline void set_cross_measure(CrossMeasure val) {
+        before_write();
+        cross_measure_ = val;
+    }
 
     // the following two functions should not be used, unless absolutely necessary;
     // the cross-measure duration is best managed through setDuration() and crossMeasureSetup()
     inline TDuration cross_measure_duration_type() const { return cross_measure_t_dur_; }
 
-    inline void set_cross_measure_duration_type(TDuration v) { cross_measure_t_dur_ = v; }
+    inline void set_cross_measure_duration_type(TDuration v) {
+        before_write();
+        cross_measure_t_dur_ = v;
+    }
 
     void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE);
     void local_spatium_changed_impl(double old_value, double new_value);
@@ -367,7 +398,10 @@ constexpr SegmentType operator~(const SegmentType &t) { return static_cast<Segme
 //   @P tick            int               midi tick position (read only)
 
 struct Segment final : EngravingItem {
+    friend struct TxTraits<Segment>;
 private:
+    Segment(Segment &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::SEGMENT)
 
 public:
@@ -577,7 +611,10 @@ public:
         return flag(ElementFlag::END_OF_MEASURE_CHANGE);
     } // Key/time sigs which should be placed at the end of the measure
 
-    inline void set_end_of_measure_change(bool val) { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
+    inline void set_end_of_measure_change(bool val) {
+        before_write();
+        set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val);
+    }
 
     void fix_staff_idx();
 
@@ -595,7 +632,10 @@ public:
 
     inline Fraction effective_ticks() const { return ldata()->rendered_ticks.value_or(ticks_); }
 
-    inline void set_ticks(const Fraction &v) { ticks_ = v; }
+    inline void set_ticks(const Fraction &v) {
+        before_write();
+        ticks_ = v;
+    }
 
     double width_in_staff(staff_idx_t staff_idx, SegmentType next_seg_type = SegmentType::CHORD_REST) const;
     Fraction ticks_in_staff(staff_idx_t staff_idx) const;
@@ -637,7 +677,10 @@ public:
 
     inline Spatium extra_leading_space() const { return extra_leading_space_; }
 
-    inline void set_extra_leading_space(Spatium v) { extra_leading_space_ = v; }
+    inline void set_extra_leading_space(Spatium v) {
+        before_write();
+        extra_leading_space_ = v;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -808,7 +851,10 @@ private:
     void init();
     void check_element(EngravingItem *, track_idx_t track);
 
-    inline void set_empty(bool val) { set_flag(ElementFlag::EMPTY, val); }
+    inline void set_empty(bool val) {
+        before_write();
+        set_flag(ElementFlag::EMPTY, val);
+    }
 
     SegmentType segment_type_ = SegmentType::INVALID;
     loia::u32 seg_index_ = invalid_seg_index;
@@ -1166,7 +1212,10 @@ struct StaffLinesData {
 struct RenderedView;
 
 struct Measure final : MeasureBase {
+    friend struct TxTraits<Measure>;
 private:
+    Measure(Measure &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::MEASURE)
 
 public:
@@ -1219,11 +1268,17 @@ public:
 
     inline bool corrupted(staff_idx_t staff_idx) const { return mstaves_[staff_idx].corrupted(); }
 
-    inline void set_corrupted(staff_idx_t staff_idx, bool val) { mstaves_[staff_idx].set_corrupted(val); }
+    inline void set_corrupted(staff_idx_t staff_idx, bool val) {
+        before_write();
+        mstaves_[staff_idx].set_corrupted(val);
+    }
 
     inline MeasureNumber *measure_number(staff_idx_t staff_idx) const { return mstaves_[staff_idx].measure_number(); }
 
-    inline void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx].set_measure_number(t); }
+    inline void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) {
+        before_write();
+        mstaves_[staff_idx].set_measure_number(t);
+    }
 
     inline const loia::Vec<MStaff> &mstaves() const { return mstaves_; }
 
@@ -1241,6 +1296,7 @@ public:
     inline Fraction timesig() const { return timesig_; }
 
     inline void set_timesig(const Fraction &f) {
+        before_write();
         if (!timesig_.identical(f)) record_timeline_write(*this);
         timesig_ = f;
     }
@@ -1251,23 +1307,36 @@ public:
 
     inline int measure_number() const { return measure_number_; }
 
-    inline void set_measure_number(int n) { measure_number_ = n; }
+    inline void set_measure_number(int n) {
+        before_write();
+        measure_number_ = n;
+    }
 
     inline int measure_number_offset() const { return measure_number_offset_; }
 
-    inline void set_measure_number_offset(int n) { measure_number_offset_ = n; }
+    inline void set_measure_number_offset(int n) {
+        before_write();
+        measure_number_offset_ = n;
+    }
 
     inline bool exclude_from_numbering() const { return flag(ElementFlag::EXCLUDE_FROM_NUMBERING); }
 
-    inline void set_exclude_from_numbering(bool v) { set_flag(ElementFlag::EXCLUDE_FROM_NUMBERING, v); }
+    inline void set_exclude_from_numbering(bool v) {
+        before_write();
+        set_flag(ElementFlag::EXCLUDE_FROM_NUMBERING, v);
+    }
 
     inline MeasureNumberMode measure_number_mode() const { return measure_number_mode_; }
 
-    inline void set_measure_number_mode(MeasureNumberMode v) { measure_number_mode_ = v; }
+    inline void set_measure_number_mode(MeasureNumberMode v) {
+        before_write();
+        measure_number_mode_ = v;
+    }
 
     inline bool repeat_end() const { return flag(ElementFlag::REPEAT_END); }
 
     inline void set_repeat_end(bool v) {
+        before_write();
         if (repeat_end() != v) record_repeat_write(*this);
         set_flag(ElementFlag::REPEAT_END, v);
     }
@@ -1275,6 +1344,7 @@ public:
     inline bool repeat_start() const { return flag(ElementFlag::REPEAT_START); }
 
     inline void set_repeat_start(bool v) {
+        before_write();
         if (repeat_start() != v) record_repeat_write(*this);
         set_flag(ElementFlag::REPEAT_START, v);
     }
@@ -1282,6 +1352,7 @@ public:
     inline bool repeat_jump() const { return flag(ElementFlag::REPEAT_JUMP); }
 
     inline void set_repeat_jump(bool v) {
+        before_write();
         if (repeat_jump() != v) record_repeat_write(*this);
         set_flag(ElementFlag::REPEAT_JUMP, v);
     }
@@ -1300,7 +1371,10 @@ public:
 
     inline bool end_of_measure_change() const { return flag(ElementFlag::END_OF_MEASURE_CHANGE); }
 
-    inline void set_end_of_measure_change(bool val) { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
+    inline void set_end_of_measure_change(bool val) {
+        before_write();
+        set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val);
+    }
 
     inline Segment *first() const { return segments_.first(); }
 
@@ -1349,7 +1423,10 @@ public:
 
     double user_stretch() const;
 
-    inline void set_user_stretch(double v) { user_stretch_ = v; }
+    inline void set_user_stretch(double v) {
+        before_write();
+        user_stretch_ = v;
+    }
 
     void compute_ticks();
 
@@ -1388,6 +1465,7 @@ public:
     inline int repeat_count() const { return repeat_count_; }
 
     inline void set_repeat_count(int val) {
+        before_write();
         if (repeat_count_ != val) record_repeat_write(*this);
         repeat_count_ = val;
     }
@@ -1432,7 +1510,10 @@ public:
 
     inline bool break_multi_measure_rest() const { return break_multi_measure_rest_; }
 
-    inline void set_break_multi_measure_rest(bool val) { break_multi_measure_rest_ = val; }
+    inline void set_break_multi_measure_rest(bool val) {
+        before_write();
+        break_multi_measure_rest_ = val;
+    }
 
     bool empty() const;
     bool is_only_rests(track_idx_t track) const;
@@ -1440,7 +1521,10 @@ public:
 
     inline int playback_count() const { return playback_count_; }
 
-    inline void set_playback_count(int val) { playback_count_ = val; }
+    inline void set_playback_count(int val) {
+        before_write();
+        playback_count_ = val;
+    }
 
     RectF staff_page_bounding_rect(staff_idx_t staff_idx) const;
 
@@ -1463,7 +1547,10 @@ public:
 
     inline int mm_rest_count() const { return mm_rest_count_; } // number of measures mmRest_ spans
 
-    inline void set_mm_rest_count(int n) { mm_rest_count_ = n; }
+    inline void set_mm_rest_count(int n) {
+        before_write();
+        mm_rest_count_ = n;
+    }
 
     Measure *mm_rest_first() const;
     Measure *mm_rest_last() const;
@@ -1768,6 +1855,10 @@ private:
 ///     This class implements a rest.
 
 struct Rest : ChordRest {
+    friend struct TxTraits<Rest>;
+protected:
+    Rest(Rest &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::REST)
 
@@ -1793,7 +1884,10 @@ public:
 
     inline bool is_gap() const { return gap_; }
 
-    inline void set_gap(bool v) { gap_ = v; }
+    inline void set_gap(bool v) {
+        before_write();
+        gap_ = v;
+    }
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -1822,7 +1916,10 @@ public:
 
     inline bool align_with_other_rests() const { return align_with_other_rests_; }
 
-    inline void set_align_with_other_rests(bool v) { align_with_other_rests_ = v; }
+    inline void set_align_with_other_rests(bool v) {
+        before_write();
+        align_with_other_rests_ = v;
+    }
 
     void local_spatium_changed_impl(double old_value, double new_value);
     PropertyValue property_default_impl(Pid) const;
@@ -1888,7 +1985,10 @@ inline const Rest *to_rest(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct MMRest final : Rest {
+    friend struct TxTraits<MMRest>;
 private:
+    MMRest(MMRest &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::MMREST)
 
 public:
@@ -1907,7 +2007,10 @@ public:
     RectF number_rect_impl() const;
     PointF number_pos() const;
 
-    inline void set_number_offset(const Spatium y) { number_offset_ = y; }
+    inline void set_number_offset(const Spatium y) {
+        before_write();
+        number_offset_ = y;
+    }
 
     inline Spatium number_offset() const { return number_offset_; }
 
@@ -1947,7 +2050,10 @@ inline const MMRest *to_mm_rest(const EngravingObject *e) {
 export namespace engrave::score {
 
 struct MeasureRepeat final : Rest {
+    friend struct TxTraits<MeasureRepeat>;
 private:
+    MeasureRepeat(MeasureRepeat &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::MEASURE_REPEAT)
 
 public:
@@ -1963,7 +2069,10 @@ public:
 
     inline int num_measures() const { return num_measures_; }
 
-    inline void set_number_offset(const Spatium y) { number_offset_ = y; }
+    inline void set_number_offset(const Spatium y) {
+        before_write();
+        number_offset_ = y;
+    }
 
     inline Spatium number_offset() const { return number_offset_; }
 

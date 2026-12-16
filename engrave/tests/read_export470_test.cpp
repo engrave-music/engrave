@@ -350,8 +350,8 @@ TEST("Export470/ReopenedFiveScoreWithSlurAndTieDropsOnlyMaskStyles") {
     auto doc = open_path(write470_sibling("ties.mscx"));
     REQUIRE(doc);
     auto &master = master_of(**doc);
-    master.style().set(engrave::score::Sid::MASK_SLURS, true);
-    master.style().set(engrave::score::Sid::MASK_TIES, true);
+    master.mut_style().set(engrave::score::Sid::MASK_SLURS, true);
+    master.mut_style().set(engrave::score::Sid::MASK_TIES, true);
     const auto edit = (*doc)->edit({loia::Vec<engrave::Op>::of(
         engrave::AddSpanner{"Slur", *engrave::element_id_from_string("F_F"), *engrave::element_id_from_string("I_I"), {}})});
     REQUIRE((edit && !edit->rejection));
@@ -405,7 +405,7 @@ TEST("Export470/LyricStackingIsAVisualLossOnly") {
     CHECK(strict.error().code == ErrorCode::UNSUPPORTED);
     REQUIRE(strict.error().export_warnings.size() == 1u);
     CHECK(strict.error().export_warnings.front().code == warning.code);
-    master.style().set(sid, 0);
+    master.mut_style().set(sid, 0);
     const auto neutral = export_470(**doc);
     REQUIRE(neutral);
     CHECK(neutral->warnings.empty());
@@ -417,7 +417,7 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
     {
         auto doc = open_path(write470_fixture());
         REQUIRE(doc);
-        auto &style = master_of(**doc).style();
+        auto &style = master_of(**doc).mut_style();
         style.set(Sid::PAGE_WIDTH, 9.5);
         style.set(Sid::PAGE_ODD_LEFT_MARGIN, 1.125);
         style.set(Sid::SPATIUM, 7.25);
@@ -462,7 +462,7 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
         auto doc = open_path(write470_sibling("ties.mscx"));
         REQUIRE(doc);
         auto &master = master_of(**doc);
-        master.style().set(Sid::MASK_TIES, true);
+        master.mut_style().set(Sid::MASK_TIES, true);
         const auto expect_mask_loss = [](engrave::Document &doc, loia::StrView owner) {
             const auto out = export_470(doc);
             REQUIRE(out);
@@ -478,7 +478,7 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
         auto ex_doc = open_path(write470_sibling("excerpts.mscx"));
         REQUIRE(ex_doc);
         auto *ex = master_of(**ex_doc).excerpts().front()->excerpt_score();
-        ex->style().set(Sid::MASK_TIES, true);
+        ex->mut_style().set(Sid::MASK_TIES, true);
         expect_mask_loss(**ex_doc, ex->eid().to_string());
     }
 
@@ -488,8 +488,8 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
         insert_before(src, "</voice>", "<BarLine><subtype>dashed</subtype></BarLine>");
         auto doc = g_engine->open(as_bytes(src));
         REQUIRE(doc);
-        master_of(**doc).style().set(Sid::DASH_BAR_DASH, Spatium(1.2));
-        master_of(**doc).style().set(Sid::DASH_BAR_GAP, Spatium(1.3));
+        master_of(**doc).mut_style().set(Sid::DASH_BAR_DASH, Spatium(1.2));
+        master_of(**doc).mut_style().set(Sid::DASH_BAR_GAP, Spatium(1.3));
         const auto res = export_470(**doc);
         REQUIRE(!res);
         REQUIRE(res.error().export_warnings.size() == 1u);
@@ -625,7 +625,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         auto doc = g_engine->open(as_bytes(c.xml));
         REQUIRE(doc, "{}", doc.error().message.c_str());
         // Isolate the feature refusal from the independent lyric stacking warning.
-        master_of(**doc).style().set(Sid::LYRICS_STACKING_ORDER, 0);
+        master_of(**doc).mut_style().set(Sid::LYRICS_STACKING_ORDER, 0);
         expect_470_refused(**doc, c.detail, "B470_UNSUPPORTED_FEATURE", c.object_id, true, c.single);
     }
 
@@ -647,7 +647,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
             R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>auto</centerBetweenStaves></PartialLyricsLine>)")));
         loia::XmlDocument xml;
         REQUIRE(doc);
-        master_of(**doc).style().set(Sid::LYRICS_STACKING_ORDER, 0);
+        master_of(**doc).mut_style().set(Sid::LYRICS_STACKING_ORDER, 0);
         REQUIRE(export_470_parsed(**doc, xml));
         CHECK(!(xml.find_descendant("PartialLyricsLine").child("centerBetweenStaves")));
     }
@@ -655,7 +655,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         auto doc = g_engine->open(as_bytes(lyric_xml("off", false)));
         loia::XmlDocument xml;
         REQUIRE(doc);
-        master_of(**doc).style().set(Sid::LYRICS_STACKING_ORDER, 0);
+        master_of(**doc).mut_style().set(Sid::LYRICS_STACKING_ORDER, 0);
         REQUIRE(export_470_parsed(**doc, xml));
         CHECK(xml.find_descendant("Lyrics").child("centerBetweenStaves").child_value() == loia::StrView("off"));
     }
@@ -799,7 +799,7 @@ TEST("Export470/JianpuDowngradeAndRefusalRules") {
         REQUIRE(doc);
         const auto before = export_470(**doc);
         auto *ex = master_of(**doc).excerpts().front()->excerpt_score();
-        ex->style().set(Sid::JIANPU_NUMBER_FONT_SIZE, 12.0);
+        ex->mut_style().set(Sid::JIANPU_NUMBER_FONT_SIZE, 12.0);
         const auto after = export_470(**doc);
         REQUIRE((before && after));
         CHECK(after->bytes == before->bytes);

@@ -87,6 +87,7 @@ const ID &Part::id() const { return id_; }
 
 void Part::set_id(const ID &id) {
     if (id_ == id) return;
+    before_write();
     id_ = id;
     if (!score() || score()->spanner_map().empty()) return;
     for (loia::usize i = 0; i < score()->nstaves(); ++i) {
@@ -148,7 +149,10 @@ const Part *Part::master_part() const { return find_master_part(this); }
 
 Part *Part::master_part() { return find_master_part(this); }
 
-void Part::set_shared_part(SharedPart *p) { shared_part_ = EngravingObject::dom_handle(p); }
+void Part::set_shared_part(SharedPart *p) {
+    before_write();
+    shared_part_ = EngravingObject::dom_handle(p);
+}
 
 template <typename P>
 static P *find_origin_part(P *part, track_idx_t track, const Fraction &tick) {
@@ -197,18 +201,21 @@ loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
 }
 
 void Part::append_staff(Staff *staff) {
+    before_write();
     LOIA_DEBUG_ASSERT(staff && !staff->dom_id().is_null());
     staves_.push_back(EngravingObject::dom_handle(staff));
     source_child_added(*this, staff);
 }
 
 void Part::detach_staff(Staff *staff) {
+    before_write();
     if (staff && !staff->dom_id().is_null()) {
         engrave::base::remove(staves_, EngravingObject::dom_handle(staff));
     }
 }
 
 void Part::clear_staves() {
+    before_write();
     source_collection_cleared(*this, SourceCollection::STAVES);
     staves_.clear();
 }
@@ -218,6 +225,7 @@ void Part::clear_staves() {
 //---------------------------------------------------------
 
 void Part::set_staves(int n) {
+    before_write();
     int ns = static_cast<int>(staves_.size());
     if (n < ns) {
         LOGD("Part::setStaves(): remove staves not implemented!");
@@ -244,6 +252,7 @@ void Part::set_staves(int n) {
 //---------------------------------------------------------
 
 void Part::insert_staff(Staff *staff, staff_idx_t idx) {
+    before_write();
     LOIA_DEBUG_ASSERT(staff && !staff->dom_id().is_null());
     if (idx >= staves_.size()) {
         idx = staves_.size();
@@ -258,6 +267,7 @@ void Part::insert_staff(Staff *staff, staff_idx_t idx) {
 //---------------------------------------------------------
 
 void Part::remove_staff(Staff *staff) {
+    before_write();
     if (!staff || staff->dom_id().is_null() || !engrave::base::remove(staves_, EngravingObject::dom_handle(staff))) {
         LOGD("Part::removeStaff: not found %p", staff);
         return;
@@ -290,6 +300,7 @@ bool Part::layout_show() const {
 //---------------------------------------------------------
 
 void Part::set_midi_program(int program, int bank) {
+    before_write();
     InstrChannel *c = instrument()->channel(0);
     c->set_program(program);
     c->set_bank(bank);
@@ -324,6 +335,7 @@ int Part::midi_port() const { return master_score()->midi_port(instrument()->cha
 //---------------------------------------------------------
 
 void Part::set_midi_channel(int ch, int port, const Fraction &tick) {
+    before_write();
     InstrChannel *channel = instrument(tick)->channel(0);
     if (channel->channel() == -1) {
         master_score()->add_midi_mapping(instrument(tick)->channel_ref(0), this, port, ch);
@@ -337,6 +349,7 @@ void Part::set_midi_channel(int ch, int port, const Fraction &tick) {
 //---------------------------------------------------------
 
 void Part::set_instrument(loia::Box<Instrument> instrument) {
+    before_write();
     instruments_.at_tick[main_instrument_tick.ticks()] = {InstrumentOwnerKind::PRIMARY, dom_id()};
     instrument->assign_owner(*this, InstrumentOwnerKind::PRIMARY);
     if (auto *previous = primary_instrument()) {
@@ -352,13 +365,18 @@ void Part::set_instrument(loia::Box<Instrument> instrument) {
     primary_instrument()->resume_channels();
 }
 
-void Part::set_instrument(const Instrument &instrument) { set_instrument(loia::make_box<Instrument>(instrument)); }
+void Part::set_instrument(const Instrument &instrument) {
+    before_write();
+    set_instrument(loia::make_box<Instrument>(instrument));
+}
 
 void Part::set_instrument_at(const InstrumentChange &change, const Fraction &tick) {
+    before_write();
     instruments_.at_tick[tick.ticks()] = {InstrumentOwnerKind::INSTRUMENT_CHANGE, change.dom_id()};
 }
 
 void Part::set_instrument_at(const StaffState &state, const Fraction &tick) {
+    before_write();
     instruments_.at_tick[tick.ticks()] = {InstrumentOwnerKind::STAFF_STATE, state.dom_id()};
 }
 
@@ -367,6 +385,7 @@ void Part::set_instrument_at(const StaffState &state, const Fraction &tick) {
 //---------------------------------------------------------
 
 void Part::remove_instrument(Instrument *instr, const Fraction &tick) {
+    before_write();
     auto i = instruments_.at_tick.find(tick.ticks());
     if (i == instruments_.at_tick.end()) {
         LOGD("Part::removeInstrument: not found at tick %d", tick.ticks());
@@ -500,11 +519,13 @@ const StringData *Part::string_data(const Fraction &tick, staff_idx_t staff_idx)
 }
 
 void Part::add_string_tunings(StringTunings *string_tunings) {
+    before_write();
     DO_ASSERT(!is_shared_part());
     string_tunings_[string_tunings->segment()->tick().ticks()] = EngravingObject::dom_handle(string_tunings);
 }
 
 void Part::remove_string_tunings(StringTunings *string_tunings) {
+    before_write();
     int tick = string_tunings->segment()->tick().ticks();
     auto it = string_tunings_.find(tick);
 
@@ -546,19 +567,26 @@ loia::String Part::short_name(const Fraction &tick) const { return instrument(ti
 //   setLongName
 //---------------------------------------------------------
 
-void Part::set_long_name(const loia::String &s, const Fraction &tick) { instrument(tick)->set_long_name(s); }
+void Part::set_long_name(const loia::String &s, const Fraction &tick) {
+    before_write();
+    instrument(tick)->set_long_name(s);
+}
 
 //---------------------------------------------------------
 //   setShortName
 //---------------------------------------------------------
 
-void Part::set_short_name(const loia::String &s, const Fraction &tick) { instrument(tick)->set_short_name(s); }
+void Part::set_short_name(const loia::String &s, const Fraction &tick) {
+    before_write();
+    instrument(tick)->set_short_name(s);
+}
 
 //---------------------------------------------------------
 //   setLongNameAll
 //---------------------------------------------------------
 
 void Part::set_long_name_all(const loia::String &s) {
+    before_write();
     for (const auto &[tick, ref] : instruments_.at_tick) {
         if (auto *value = resolve_instrument(ref)) value->set_long_name(s);
     }
@@ -569,6 +597,7 @@ void Part::set_long_name_all(const loia::String &s) {
 //---------------------------------------------------------
 
 void Part::set_short_name_all(const loia::String &s) {
+    before_write();
     for (const auto &[tick, ref] : instruments_.at_tick) {
         if (auto *value = resolve_instrument(ref)) value->set_short_name(s);
     }
@@ -576,35 +605,53 @@ void Part::set_short_name_all(const loia::String &s) {
 
 int Part::number(const Fraction &tick) const { return instrument(tick)->number(); }
 
-void Part::set_number(int v, const Fraction &tick) { instrument(tick)->set_number(v); }
+void Part::set_number(int v, const Fraction &tick) {
+    before_write();
+    instrument(tick)->set_number(v);
+}
 
 loia::String Part::transposition(const Fraction &tick) const { return instrument(tick)->transposition(); }
 
-void Part::set_transposition(const loia::String &s, const Fraction &tick) { instrument(tick)->set_transposition(s); }
+void Part::set_transposition(const loia::String &s, const Fraction &tick) {
+    before_write();
+    instrument(tick)->set_transposition(s);
+}
 
 //---------------------------------------------------------
 //   setPlainLongName
 //---------------------------------------------------------
 
-void Part::set_plain_long_name(const loia::String &s) { set_long_name(XmlWriter::xml_string(s)); }
+void Part::set_plain_long_name(const loia::String &s) {
+    before_write();
+    set_long_name(XmlWriter::xml_string(s));
+}
 
 //---------------------------------------------------------
 //   setPlainShortName
 //---------------------------------------------------------
 
-void Part::set_plain_short_name(const loia::String &s) { set_short_name(XmlWriter::xml_string(s)); }
+void Part::set_plain_short_name(const loia::String &s) {
+    before_write();
+    set_short_name(XmlWriter::xml_string(s));
+}
 
 //---------------------------------------------------------
 //   setPlainLongNameAll
 //---------------------------------------------------------
 
-void Part::set_plain_long_name_all(const loia::String &s) { set_long_name_all(XmlWriter::xml_string(s)); }
+void Part::set_plain_long_name_all(const loia::String &s) {
+    before_write();
+    set_long_name_all(XmlWriter::xml_string(s));
+}
 
 //---------------------------------------------------------
 //   setPlainShortNameAll
 //---------------------------------------------------------
 
-void Part::set_plain_short_name_all(const loia::String &s) { set_short_name_all(XmlWriter::xml_string(s)); }
+void Part::set_plain_short_name_all(const loia::String &s) {
+    before_write();
+    set_short_name_all(XmlWriter::xml_string(s));
+}
 
 //---------------------------------------------------------
 //   getProperty
@@ -626,6 +673,7 @@ PropertyValue Part::get_property_impl(Pid id) const {
 //---------------------------------------------------------
 
 bool Part::set_property_impl(Pid id, const PropertyValue &property) {
+    before_write();
     switch (id) {
         case Pid::VISIBLE:
             if (show() != property.to_bool()) touch_source_subtree(*score());
@@ -683,6 +731,7 @@ InstrumentTrackIdSet Part::instrument_track_id_set() const {
 //---------------------------------------------------------
 
 void Part::insert_time(const Fraction &tick, const Fraction &len) {
+    before_write();
     if (len.is_zero()) {
         return;
     }
@@ -734,6 +783,7 @@ loia::BTreeMap<int, HarpPedalDiagram *> Part::harp_diagrams() const {
 //---------------------------------------------------------
 
 void Part::add_harp_diagram(HarpPedalDiagram *harp_diagram) {
+    before_write();
     DO_ASSERT(!is_shared_part());
     harp_diagrams_[harp_diagram->segment()->tick().ticks()] = EngravingObject::dom_handle(harp_diagram);
 }
@@ -743,6 +793,7 @@ void Part::add_harp_diagram(HarpPedalDiagram *harp_diagram) {
 //---------------------------------------------------------
 
 void Part::remove_harp_diagram(HarpPedalDiagram *harp_diagram) {
+    before_write();
     int tick = harp_diagram->segment()->tick().ticks();
     auto it = harp_diagrams_.find(tick);
 
@@ -755,7 +806,10 @@ void Part::remove_harp_diagram(HarpPedalDiagram *harp_diagram) {
 //   clearHarpDiagrams
 //---------------------------------------------------------
 
-void Part::clear_harp_diagrams() { harp_diagrams_.clear(); }
+void Part::clear_harp_diagrams() {
+    before_write();
+    harp_diagrams_.clear();
+}
 
 //---------------------------------------------------------
 //   currentHarpDiagram
@@ -957,6 +1011,7 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
             int h_ch_idx = instr->channel_idx(engrave::base::text_ops::from_utf8(InstrChannel::harmony_name));
             if (h_ch_idx != -1) {
                 InstrChannel *h_chan = instr->channel(h_ch_idx);
+                before_write();
                 instr->remove_channel(h_chan);
                 if (is_do_on_instrument_changed) {
                     on_instrument_changed();
@@ -975,6 +1030,7 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
             c->set_bank(0);
         }
         c->set_name(engrave::base::text_ops::from_utf8(InstrChannel::harmony_name));
+        before_write();
         instr->append_channel(loia::move(c));
         on_instrument_changed();
     }

@@ -122,6 +122,7 @@ void engrave::score::NormalizeState::clear_repair() noexcept {
 // state; afterwards writes are kept apart so the run neither loses them nor
 // treats its own output as new input.
 static void record_full(Score &score, NormalizeDeps reason) {
+    score.capture_hot_header();
     auto &state = score.normalize_state;
     if (state.pass == NormalizeState::Pass::ACTIVE || state.pass == NormalizeState::Pass::DONE)
         state.mark_pending_full(reason);
@@ -130,6 +131,7 @@ static void record_full(Score &score, NormalizeDeps reason) {
 }
 
 static void record_span(Score &score, const NormalizeSpan &span) {
+    score.capture_hot_header();
     auto &state = score.normalize_state;
     if (state.pass == NormalizeState::Pass::ACTIVE || state.pass == NormalizeState::Pass::DONE)
         state.mark_pending_span(span);
@@ -147,6 +149,7 @@ static void record_document_full(MasterScore &master, NormalizeDeps reason) {
 void engrave::score::invalidate_normalization(Score &score, NormalizeDeps reason) {
     auto &state = score.normalize_state;
     if (state.running || score.is_layout_locked()) return;
+    score.capture_hot_header();
     state.mark_full(reason);
 }
 
@@ -320,6 +323,7 @@ void engrave::score::record_normalize_change(EngravingObject &object, bool addin
         if (adding || state.added_spanner_ids.contains(id)) {
             const auto *bar = score->tick2measure(line.tick());
             if (bar && bar->tick() <= line.tick() && line.tick() < line.tick2() && line.tick2() <= bar->end_tick()) {
+                score->capture_hot_header();
                 if (state.added_spanner_ids.insert(id).second) state.added_spanners.push_back(id);
                 if (!state.dirty()) state.scope = NormalizeState::Scope::MEASURES;
                 ++state.generation;
@@ -416,6 +420,7 @@ static bool run_measure_content(Score &score, Measure *measure, const NormalizeO
 
 static void run_full_content(Score &score, const NormalizeOptions &options, NormalizeStats &stats, bool run_derive, bool run_repair) {
     if (run_repair) detail::repair_fret_boxes(score, stats);
+    score.capture_hot_header();
     auto &state = score.normalize_state;
     if (!options.include_hidden_staves && score.all_staves_invisible()) {
         if (run_repair) state.melisma_lyrics = true; // not inspected
@@ -433,6 +438,7 @@ static void run_full_content(Score &score, const NormalizeOptions &options, Norm
 // into measures it has not visited yet. Returns false when it fell back to the
 // whole score.
 static bool run_dirty_content(Score &score, const NormalizeOptions &options, NormalizeStats &stats, bool run_derive, bool run_repair) {
+    score.capture_hot_header();
     auto &state = score.normalize_state;
     if (state.scope == NormalizeState::Scope::FULL) {
         // A write before this pass (from an earlier score) was not local.
@@ -487,6 +493,7 @@ static void normalize_scores(MasterScore &master, const Scores &scores, Normaliz
     }
 
     if (work.empty()) return;
+    for (auto *score : work) score->capture_hot_header();
 
     // When repairs run, pull any repair debt deferred by earlier mid-batch
     // derive_state() calls back into the active scope before classifying narrow vs full.

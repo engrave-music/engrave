@@ -77,6 +77,7 @@ static const ElementStyle ottava_style = ElementStyle::of(
     StyledProperty{Sid::OTTAVA_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH});
 
 void Ottava::set_ottava_type(OttavaType val) {
+    before_write();
     if (ottava_type_ == val) {
         return;
     }
@@ -84,11 +85,18 @@ void Ottava::set_ottava_type(OttavaType val) {
     style_changed();
 }
 
-void Ottava::set_numbers_only(bool val) { numbers_only_ = val; }
+void Ottava::set_numbers_only(bool val) {
+    before_write();
+    numbers_only_ = val;
+}
 
-void Ottava::set_placement(PlacementV p) { TextLineBase::set_placement(p); }
+void Ottava::set_placement(PlacementV p) {
+    before_write();
+    TextLineBase::set_placement(p);
+}
 
 void Ottava::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::OTTAVA_TYPE || id == Pid::NUMBERS_ONLY) {
         TextLineBase::change_property_impl(id, v, ps);
         style_changed(); // these properties may change style settings
@@ -174,6 +182,7 @@ PropertyValue Ottava::get_property_impl(Pid property_id) const {
 }
 
 bool Ottava::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::PLAY:
             set_play_spanner(val.to_bool());

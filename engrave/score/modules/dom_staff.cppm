@@ -97,7 +97,10 @@ public:
 
     inline bool show_courtesy() const { return show_courtesy_; }
 
-    inline void set_show_courtesy(bool v) { show_courtesy_ = v; }
+    inline void set_show_courtesy(bool v) {
+        before_write();
+        show_courtesy_ = v;
+    }
 
     Clef *other_clef();
 
@@ -107,9 +110,15 @@ public:
 
     inline bool is_courtesy() const { return is_courtesy_; }
 
-    inline void set_is_courtesy(const bool v) { is_courtesy_ = v; }
+    inline void set_is_courtesy(const bool v) {
+        before_write();
+        is_courtesy_ = v;
+    }
 
-    inline void set_for_instrument_change(bool for_instrument_change) { for_instrument_change_ = for_instrument_change; }
+    inline void set_for_instrument_change(bool for_instrument_change) {
+        before_write();
+        for_instrument_change_ = for_instrument_change;
+    }
 
     inline bool for_instrument_change() const { return for_instrument_change_; }
 
@@ -123,6 +132,7 @@ public:
     void set_transposing_clef(ClefType val);
 
     inline void set_clef_type(const ClefTypeList &ctl) {
+        before_write();
         record_timeline_write(*this);
         clef_types_ = ctl;
     }
@@ -141,13 +151,19 @@ public:
 
     inline ClefToBarlinePosition clef_to_barline_position() const { return clef_to_barline_position_; }
 
-    inline void set_clef_to_barline_position(ClefToBarlinePosition val) { clef_to_barline_position_ = val; }
+    inline void set_clef_to_barline_position(ClefToBarlinePosition val) {
+        before_write();
+        clef_to_barline_position_ = val;
+    }
 
     bool is_header() const;
 
     inline bool is_trailer() const { return is_trailer_; }
 
-    inline void set_is_trailer(bool val) { is_trailer_ = val; }
+    inline void set_is_trailer(bool val) {
+        before_write();
+        is_trailer_ = val;
+    }
 
     bool is_mid_measure_clef() const;
 
@@ -202,7 +218,10 @@ public:
 export namespace engrave::score {
 
 struct KeySig final : EngravingItem {
+    friend struct TxTraits<KeySig>;
 private:
+    KeySig(KeySig &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::KEYSIG)
 
     M_PROPERTY2(bool, is_courtesy, set_is_courtesy, false)
@@ -240,37 +259,59 @@ public:
     void change_key_sig_event(const KeySigEvent &);
 
     inline void set_key_sig_event(const KeySigEvent &e) {
+        before_write();
         record_timeline_write(*this);
         sig_ = e;
     }
 
     inline bool show_courtesy() const { return show_courtesy_; }
 
-    inline void set_show_courtesy(bool v) { show_courtesy_ = v; }
+    inline void set_show_courtesy(bool v) {
+        before_write();
+        show_courtesy_ = v;
+    }
 
     inline KeyMode mode() const { return sig_.mode(); }
 
-    inline void set_mode(KeyMode v) { sig_.set_mode(v); }
+    inline void set_mode(KeyMode v) {
+        before_write();
+        sig_.set_mode(v);
+    }
 
     inline JianpuNumbering jianpu_numbering() const { return sig_.jianpu_numbering(); }
 
-    inline void set_jianpu_numbering(JianpuNumbering v) { sig_.set_jianpu_numbering(v); }
+    inline void set_jianpu_numbering(JianpuNumbering v) {
+        before_write();
+        sig_.set_jianpu_numbering(v);
+    }
 
     inline Key jianpu_tonic_key() const { return sig_.jianpu_tonic_key(); }
 
-    inline void set_jianpu_tonic_key(Key v) { sig_.set_jianpu_tonic_key(v); }
+    inline void set_jianpu_tonic_key(Key v) {
+        before_write();
+        sig_.set_jianpu_tonic_key(v);
+    }
 
     inline KeyMode jianpu_tonic_mode() const { return sig_.jianpu_tonic_mode(); }
 
-    inline void set_jianpu_tonic_mode(KeyMode v) { sig_.set_jianpu_tonic_mode(v); }
+    inline void set_jianpu_tonic_mode(KeyMode v) {
+        before_write();
+        sig_.set_jianpu_tonic_mode(v);
+    }
 
     PointF staff_offset_impl() const;
 
     inline bool hide_naturals() const { return hide_naturals_; }
 
-    inline void set_hide_naturals(bool hide) { hide_naturals_ = hide; }
+    inline void set_hide_naturals(bool hide) {
+        before_write();
+        hide_naturals_ = hide;
+    }
 
-    inline void set_for_instrument_change(bool for_instrument_change) { sig_.set_for_instrument_change(for_instrument_change); }
+    inline void set_for_instrument_change(bool for_instrument_change) {
+        before_write();
+        sig_.set_for_instrument_change(for_instrument_change);
+    }
 
     inline bool for_instrument_change() const { return sig_.for_instrument_change(); }
 
@@ -341,7 +382,10 @@ public:
 
     inline TimeSigType time_sig_type() const { return time_sig_type_; }
 
-    inline void set_time_sig_type(TimeSigType type) { time_sig_type_ = type; }
+    inline void set_time_sig_type(TimeSigType type) {
+        before_write();
+        time_sig_type_ = type;
+    }
 
     bool operator==(const TimeSig &) const;
 
@@ -358,6 +402,7 @@ public:
     inline Fraction stretch() const { return stretch_; }
 
     inline void set_stretch(const Fraction &s) {
+        before_write();
         record_rhythm_write(*this);
         stretch_ = s;
     }
@@ -372,7 +417,10 @@ public:
 
     inline bool show_courtesy_sig() const { return show_courtesy_sig_; }
 
-    inline void set_show_courtesy_sig(bool v) { show_courtesy_sig_ = v; }
+    inline void set_show_courtesy_sig(bool v) {
+        before_write();
+        show_courtesy_sig_ = v;
+    }
 
     inline const loia::String &numerator_string() const { return numerator_string_; }
 
@@ -384,7 +432,10 @@ public:
 
     inline bool large_parentheses() const { return large_parentheses_; }
 
-    inline void set_large_parentheses(bool v) { large_parentheses_ = v; }
+    inline void set_large_parentheses(bool v) {
+        before_write();
+        large_parentheses_ = v;
+    }
 
     void set_from(const TimeSig *);
 
@@ -394,7 +445,10 @@ public:
 
     inline const Groups &groups() const { return groups_; }
 
-    inline void set_groups(const Groups &e) { groups_ = e; }
+    inline void set_groups(const Groups &e) {
+        before_write();
+        groups_ = e;
+    }
 
     inline bool is_local() const { return stretch_ != Fraction(1, 1); }
 
@@ -414,7 +468,10 @@ public:
 
     inline const ScaleF &scale() const { return scale_; }
 
-    inline void set_scale(const ScaleF &s) { scale_ = s; } // TODO: think about what to do with this
+    inline void set_scale(const ScaleF &s) {
+        before_write();
+        scale_ = s;
+    } // TODO: think about what to do with this
 
     struct LayoutData : public EngravingItem::LayoutData {
         SymIdList ns;
@@ -481,7 +538,10 @@ inline constexpr int barline_span_shor_t2_to = -1;
 //   @P barLineType  enum  (BarLineType.NORMAL, .DOUBLE, .START_REPEAT, .END_REPEAT, .BROKEN, .END, .END_START_REPEAT, .DOTTED)
 
 struct BarLine final : EngravingItem {
+    friend struct TxTraits<BarLine>;
 private:
+    BarLine(BarLine &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::BAR_LINE)
 
 public:
@@ -508,11 +568,20 @@ public:
 
     inline Measure *measure() const { return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : nullptr; }
 
-    inline void set_span_staff(const bool val) { span_staff_ = val; }
+    inline void set_span_staff(const bool val) {
+        before_write();
+        span_staff_ = val;
+    }
 
-    inline void set_span_from(int val) { span_from_ = val; }
+    inline void set_span_from(int val) {
+        before_write();
+        span_from_ = val;
+    }
 
-    inline void set_span_to(int val) { span_to_ = val; }
+    inline void set_span_to(int val) {
+        before_write();
+        span_to_ = val;
+    }
 
     void set_show_tips(bool val);
 
@@ -528,7 +597,10 @@ public:
 
     inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
-    inline void set_bar_line_type(BarLineType i) { bar_line_type_ = i; }
+    inline void set_bar_line_type(BarLineType i) {
+        before_write();
+        bar_line_type_ = i;
+    }
 
     inline BarLineType bar_line_type() const { return bar_line_type_; }
 
@@ -543,7 +615,10 @@ public:
     void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     EngravingObject *property_delegate_impl(Pid) const;
 
-    inline void set_play_count(int play_count) { play_count_ = play_count; }
+    inline void set_play_count(int play_count) {
+        before_write();
+        play_count_ = play_count;
+    }
 
     inline int play_count() const { return play_count_; }
 
@@ -593,7 +668,10 @@ inline const BarLine *to_bar_line(const EngravingObject *e) {
 export namespace engrave::score {
 
 struct Ambitus final : EngravingItem {
+    friend struct TxTraits<Ambitus>;
 private:
+    Ambitus(Ambitus &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::AMBITUS)
 
 public:
@@ -647,15 +725,30 @@ public:
 
     inline AccidentalId bottom_accidental_id() const noexcept { return bottom_accidental_; }
 
-    inline void set_note_head_group(NoteHeadGroup val) { note_head_group_ = val; }
+    inline void set_note_head_group(NoteHeadGroup val) {
+        before_write();
+        note_head_group_ = val;
+    }
 
-    inline void set_note_head_type(NoteHeadType val) { note_head_type_ = val; }
+    inline void set_note_head_type(NoteHeadType val) {
+        before_write();
+        note_head_type_ = val;
+    }
 
-    inline void set_direction(DirectionH val) { direction_ = val; }
+    inline void set_direction(DirectionH val) {
+        before_write();
+        direction_ = val;
+    }
 
-    inline void set_has_line(bool val) { has_line_ = val; }
+    inline void set_has_line(bool val) {
+        before_write();
+        has_line_ = val;
+    }
 
-    inline void set_line_width(Spatium val) { line_width_ = val; }
+    inline void set_line_width(Spatium val) {
+        before_write();
+        line_width_ = val;
+    }
 
     void set_top_pitch(int val, bool apply_logic = true);
     void set_bottom_pitch(int val, bool apply_logic = true);
@@ -735,6 +828,11 @@ export namespace engrave::score {
 ///    Global staff data not directly related to drawing.
 
 struct Staff final : EngravingItem {
+    friend struct TxTraits<Staff>;
+private:
+    Staff(Staff &&) noexcept = default;
+public:
+
 
 public:
     ~Staff();
@@ -779,7 +877,10 @@ public:
 
     inline ClefTypeList default_clef_type() const { return default_clef_type_; }
 
-    inline void set_default_clef_type(const ClefTypeList &l) { default_clef_type_ = l; }
+    inline void set_default_clef_type(const ClefTypeList &l) {
+        before_write();
+        default_clef_type_ = l;
+    }
 
     ClefType clef(const Fraction &) const;
     Fraction next_clef_tick(const Fraction &) const;
@@ -823,23 +924,38 @@ public:
 
     inline bool cutaway() const { return cutaway_; }
 
-    inline void set_cutaway(bool val) { cutaway_ = val; }
+    inline void set_cutaway(bool val) {
+        before_write();
+        cutaway_ = val;
+    }
 
     inline bool show_if_entire_system_empty() const { return show_if_entire_system_empty_; }
 
-    inline void set_show_if_entire_system_empty(bool val) { show_if_entire_system_empty_ = val; }
+    inline void set_show_if_entire_system_empty(bool val) {
+        before_write();
+        show_if_entire_system_empty_ = val;
+    }
 
     inline bool hide_system_bar_line() const { return hide_system_bar_line_; }
 
-    inline void set_hide_system_bar_line(bool val) { hide_system_bar_line_ = val; }
+    inline void set_hide_system_bar_line(bool val) {
+        before_write();
+        hide_system_bar_line_ = val;
+    }
 
     inline AutoOnOff hide_when_empty() const { return hide_when_empty_; }
 
-    inline void set_hide_when_empty(AutoOnOff v) { hide_when_empty_ = v; }
+    inline void set_hide_when_empty(AutoOnOff v) {
+        before_write();
+        hide_when_empty_ = v;
+    }
 
     inline AutoOnOff merge_matching_rests() const { return merge_matching_rests_; }
 
-    inline void set_merge_matching_rests(AutoOnOff val) { merge_matching_rests_ = val; }
+    inline void set_merge_matching_rests(AutoOnOff val) {
+        before_write();
+        merge_matching_rests_ = val;
+    }
 
     bool should_merge_matching_rests() const;
 
@@ -849,28 +965,47 @@ public:
 
     inline int bar_line_to() const { return bar_line_to_; }
 
-    inline void set_bar_line_span(const bool val) { bar_line_span_ = val; }
+    inline void set_bar_line_span(const bool val) {
+        before_write();
+        bar_line_span_ = val;
+    }
 
-    inline void set_bar_line_from(int val) { bar_line_from_ = val; }
+    inline void set_bar_line_from(int val) {
+        before_write();
+        bar_line_from_ = val;
+    }
 
-    inline void set_bar_line_to(int val) { bar_line_to_ = val; }
+    inline void set_bar_line_to(int val) {
+        before_write();
+        bar_line_to_ = val;
+    }
 
     double staff_height() const;
     double staff_height(const Fraction &tick) const;
 
     int channel(const Fraction &, voice_idx_t voice) const;
 
-    inline void clear_channel_list(voice_idx_t voice) { channel_list_[voice].clear(); }
+    inline void clear_channel_list(voice_idx_t voice) {
+        before_write();
+        channel_list_[voice].clear();
+    }
 
     inline void insert_into_channel_list(voice_idx_t voice, const Fraction &tick, int channel_id) {
+        before_write();
         channel_list_[voice].insert({tick.ticks(), channel_id});
     }
 
     SwingParameters swing(const Fraction &) const;
 
-    inline void clear_swing_map() { swing_map_.clear(); }
+    inline void clear_swing_map() {
+        before_write();
+        swing_map_.clear();
+    }
 
-    inline void insert_into_swing_map(const Fraction &tick, SwingParameters sp) { swing_map_.insert({tick.ticks(), sp}); }
+    inline void insert_into_swing_map(const Fraction &tick, SwingParameters sp) {
+        before_write();
+        swing_map_.insert({tick.ticks(), sp});
+    }
 
     const CapoParams &capo(const Fraction &) const;
     void insert_capo_params(const Fraction &tick, const CapoParams &params, bool ignore_notation_update);
@@ -926,7 +1061,10 @@ public:
 
     inline Spatium user_dist() const { return user_dist_; }
 
-    inline void set_user_dist(Spatium val) { user_dist_ = val; }
+    inline void set_user_dist(Spatium val) {
+        before_write();
+        user_dist_ = val;
+    }
 
     void set_local_spatium(double old_val, double new_val, Fraction tick);
     bool gen_key_sig();
@@ -1054,7 +1192,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct StaffTypeChange final : EngravingItem {
+    friend struct TxTraits<StaffTypeChange>;
 private:
+    StaffTypeChange(StaffTypeChange &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::STAFFTYPE_CHANGE)
 
 public:
@@ -1070,6 +1211,7 @@ public:
     void attach_staff_type(Staff &staff, const Fraction &tick);
 
     inline void set_detached_staff_type(const StaffType &st) {
+        before_write();
         detached_ = st;
         attached_.reset();
     }
@@ -1126,19 +1268,31 @@ public:
 
     inline BracketType bracket_type() const { return bracket_type_; }
 
-    inline void set_bracket_span(loia::usize v) { bracket_span_ = v; }
+    inline void set_bracket_span(loia::usize v) {
+        before_write();
+        bracket_span_ = v;
+    }
 
-    inline void set_bracket_type(BracketType v) { bracket_type_ = v; }
+    inline void set_bracket_type(BracketType v) {
+        before_write();
+        bracket_type_ = v;
+    }
 
     inline staff_idx_t start_staff_idx() const { return start_staff_idx_; }
 
-    inline void set_start_staff_idx(staff_idx_t staff_idx) { start_staff_idx_ = staff_idx; }
+    inline void set_start_staff_idx(staff_idx_t staff_idx) {
+        before_write();
+        start_staff_idx_ = staff_idx;
+    }
 
     const Staff *start_staff() const;
 
     inline loia::usize column() const { return column_; }
 
-    inline void set_column(loia::usize v) { column_ = v; }
+    inline void set_column(loia::usize v) {
+        before_write();
+        column_ = v;
+    }
 
     inline StaffLabel &label() { return name_; }
 

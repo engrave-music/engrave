@@ -97,6 +97,7 @@ double InstrumentName::largest_staff_spatium() const {
 //---------------------------------------------------------
 
 void InstrumentName::set_instrument_name_type(InstrumentNameType st) {
+    before_write();
     instrument_name_type_ = st;
     if (st == InstrumentNameType::SHORT) {
         set_text_style_type(TextStyleType::INSTRUMENT_SHORT);
@@ -108,6 +109,7 @@ void InstrumentName::set_instrument_name_type(InstrumentNameType st) {
 }
 
 bool InstrumentName::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     bool rv = true;
     switch (id) {
         case Pid::VISIBLE:

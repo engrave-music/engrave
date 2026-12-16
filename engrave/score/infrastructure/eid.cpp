@@ -184,6 +184,8 @@ EID EID::new_unique() {
 // so that two opens of the same file agree.
 
 EID EID::new_unique_sequential(loia::u64 &max_val) {
+    // The all-ones pair is reserved for EID::invalid().
+    if (max_val >= invalid_value - 1) loia::panic("sequential EID space exhausted");
     ++max_val;
     return EID(max_val, max_val);
 }

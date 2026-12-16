@@ -119,6 +119,7 @@ void Instrument::operator=(const Instrument &i) {
     set_drumset(i.drumset());
     use_drumset_ = i.use_drumset_;
     if (restoring) {
+        is_primary_ = i.is_primary_;
         owner_ = i.owner_;
         master_ = i.master_;
     }

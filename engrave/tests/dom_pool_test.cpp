@@ -640,7 +640,7 @@ TEST("DomPool/LinkGroupPoolCreateAddRemoveMergeMainElementAndZeroLeaks") {
     for (StaffText *t : {t_first, t_second, t_mmr}) t->set_track(0);
 
     // Same tick (m1 and mmr_measure at tick 0) with CREATE_MULTI_MEASURE_RESTS enabled: first measure wins over MMRest.
-    master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
+    master.mut_style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
     t_first->link_to(t_mmr);
     CHECK(t_mmr->main_linked_element() == t_first);
     t_first->unlink();
@@ -652,7 +652,7 @@ TEST("DomPool/LinkGroupPoolCreateAddRemoveMergeMainElementAndZeroLeaks") {
     t_mmr_m2->set_track(0);
     t_mmr_m2->link_to(t_second);
     CHECK(t_second->main_linked_element() == t_mmr_m2);
-    master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
+    master.mut_style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
     CHECK(t_second->main_linked_element() == t_second);
     t_mmr_m2->unlink();
 
@@ -1092,6 +1092,155 @@ TEST("DomPool/PitchJournalRestoresFirstWriteWithoutChangingMembership") {
     CHECK(b->tpc2() == 18);
     CHECK(master.dom_pool()->total_live() == count);
 }
+
+TEST("TransactionJournal/HoleAppendGrowthAndSaturatedLane") {
+    TransactionJournal journal;
+    TransactionJournal *active = nullptr;
+    TypedDomPool<PoolItem, 8> pool(ElementType::NOTE);
+    pool.bind_recorder(&active);
+    loia::Vec<DomId> ids;
+    for (unsigned i = 0; i < 7; ++i) ids.push_back(pool.emplace(i).first);
+    pool.destroy(pool.get(ids[2]), 2);
+    journal.begin();
+    active = &journal;
+    loia::Vec<DomId> provisional;
+    for (unsigned i : {2u, 7u, 8u}) {
+        provisional.push_back(pool.emplace(i).first);
+        CHECK(provisional.back().index() == i);
+    }
+    pool.destroy(pool.get(ids[1]), 1);
+    const auto reused = pool.emplace(91).first;
+    CHECK(reused.index() == 1u);
+    REQUIRE(pool.chunk_count() == 2u);
+    active = nullptr;
+    journal.abort();
+    REQUIRE(pool.chunk_count() == 1u);
+    CHECK(pool.live_count() == 6u);
+    REQUIRE(pool.get(ids[1]));
+    CHECK(pool.get(ids[1])->value == 1u);
+    CHECK(!pool.get(reused));
+    for (auto old : provisional) {
+        const auto current = pool.emplace(33).first;
+        CHECK(current.index() == old.index());
+        CHECK(current.generation() > old.generation());
+        CHECK(!pool.get(old));
+    }
+    pool.set_generation_for_test(1, DomId::max_generation - 1);
+    const auto original = DomId::make(2u, DomId::max_generation - 1, ElementType::NOTE);
+    journal.begin();
+    active = &journal;
+    pool.destroy(pool.get(original), 1);
+    const auto last = pool.emplace(99).first;
+    CHECK(last.generation() == DomId::max_generation);
+    active = nullptr;
+    journal.abort();
+    REQUIRE(pool.get(original));
+    pool.destroy(pool.get(original), 1);
+    CHECK(pool.emplace(100).first.index() != 1u);
+    CHECK(!pool.get(last));
+    loia::Vec<DomId> remaining;
+    pool.for_each_live([&](DomId id, PoolItem &) { remaining.push_back(id); });
+    for (auto id : remaining) pool.destroy(pool.get(id), id.index());
+}
+
+TEST("TransactionJournal/ScoreAndSideFloorsSurviveTruncationAndReuse") {
+    const auto xml = single_staff_xml(kQuarterChordMeasure);
+    auto opened = g_engine->open(as_bytes(xml));
+    REQUIRE(opened);
+    auto &master = master_of(**opened);
+    DomPoolStore store;
+    ScoreSlotTable table;
+    table.store = &store;
+    EIDRegister registry(&store);
+    TransactionJournal journal;
+    for (unsigned round = 0; round < 3; ++round) {
+        journal.begin();
+        store.recorder = &journal;
+        const auto score = table.register_score(&master);
+        const auto side = registry.enroll(master);
+        REQUIRE(registry.item_from_handle(side) == &master);
+        store.recorder = nullptr;
+        journal.abort();
+        CHECK(!table.get(score));
+        CHECK(!registry.item_from_handle(side));
+        const auto next = table.register_score(&master);
+        const auto current = registry.enroll(master);
+        CHECK(score.index() == next.index());
+        CHECK(side.id.index() == current.id.index());
+        CHECK(score.generation() < next.generation());
+        CHECK(side.id.generation() < current.id.generation());
+        CHECK(!table.get(score));
+        CHECK(!registry.item_from_handle(side));
+        table.unregister_score(next);
+        registry.reset_slot(current.id);
+    }
+    const auto live_score = table.register_score(&master);
+    const auto live_side = registry.enroll(master);
+    journal.begin();
+    store.recorder = &journal;
+    table.unregister_score(live_score);
+    registry.reset_slot(live_side.id);
+    const auto provisional_score = table.register_score(&master);
+    const auto provisional_side = registry.enroll(master);
+    store.recorder = nullptr;
+    journal.abort();
+    CHECK(table.get(live_score) == &master);
+    CHECK(registry.item_from_handle(live_side) == &master);
+    CHECK(!table.get(provisional_score));
+    CHECK(!registry.item_from_handle(provisional_side));
+    table.unregister_score(live_score);
+    registry.reset_slot(live_side.id);
+
+    const bool previous = loia::exchange(MScore::deterministic_ids, true);
+    journal.begin();
+    store.recorder = &journal;
+    const auto provisional = registry.new_eid();
+    store.recorder = nullptr;
+    journal.abort();
+    const auto next = registry.new_eid();
+    MScore::deterministic_ids = previous;
+    CHECK(next.first() > provisional.first());
+    loia::u64 exhausted = loia::max_value<loia::u64>() - 1;
+    CHECK_DEATH(loia::ignore = EID::new_unique_sequential(exhausted), "sequential EID space exhausted");
+}
+
+#ifndef NDEBUG
+TEST("TransactionJournal/MissingAndLateBeforeImagesAreDetectedEvenForEqualWrites") {
+    TransactionJournal tx;
+    int value = 3;
+    const CellKey key{TxTable::HEADER, &value};
+    tx.begin();
+    tx.observe_write(key);
+    value = 3;
+    CHECK(!tx.covered());
+    tx.field(value);
+    CHECK(!tx.covered());
+    tx.stamps.clear();
+    tx.writes_by_table = {};
+    tx.abort();
+    tx.begin();
+    tx.field(value);
+    value = 7;
+    tx.field(value);
+    value = 3;
+    CHECK(tx.covered());
+    CHECK(tx.stamps[key].writes == 2u);
+    // A storage write outside the observed key set must invalidate the run.
+    auto &counter = tx.writes_by_table[static_cast<loia::usize>(key.table)];
+    ++counter;
+    CHECK(!tx.covered());
+    --counter;
+    loia::Vec<int> order;
+    tx.before_splice([&order]() -> auto & { return order; }, 0, 0, 1);
+    order.push_back(1);
+    ++tx.splice_writes;
+    CHECK(!tx.covered());
+    --tx.splice_writes;
+    CHECK(tx.stats.cells == 1u);
+    tx.abort();
+    CHECK(value == 3);
+}
+#endif
 
 TEST("DomPool/RollbackDoesNotReissueProvisionalOrSaturatedHandles") {
     TypedDomPool<PoolItem, 8> pool(ElementType::NOTE);

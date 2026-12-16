@@ -99,9 +99,13 @@ bool Clef::is_small() const {
     return is_small_ || (ownership_parent() && ownership_parent()->is_segment() && segment()->is_just_type(SegmentType::CLEF));
 }
 
-void Clef::set_small(bool val) { is_small_ = val; }
+void Clef::set_small(bool val) {
+    before_write();
+    is_small_ = val;
+}
 
 void Clef::set_clef_type(ClefType i) {
+    before_write();
     record_timeline_write(*this);
     if (concert_pitch()) {
         clef_types_.concert_clef = i;
@@ -117,11 +121,13 @@ void Clef::set_clef_type(ClefType i) {
 }
 
 void Clef::set_concert_clef(ClefType val) {
+    before_write();
     record_timeline_write(*this);
     clef_types_.concert_clef = val;
 }
 
 void Clef::set_transposing_clef(ClefType val) {
+    before_write();
     record_timeline_write(*this);
     clef_types_.transposing_clef = val;
 }
@@ -209,6 +215,7 @@ PropertyValue Clef::get_property_impl(Pid property_id) const {
 }
 
 bool Clef::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::CLEF_TYPE_CONCERT: set_concert_clef(v.value<ClefType>()); break;
         case Pid::CLEF_TYPE_TRANSPOSING: set_transposing_clef(v.value<ClefType>()); break;
@@ -230,6 +237,7 @@ bool Clef::set_property_impl(Pid property_id, const PropertyValue &v) {
 }
 
 void Clef::change_clef_to_barline_pos(ClefToBarlinePosition new_pos) {
+    before_write();
     clef_to_barline_position_ = new_pos;
 
     if (!ownership_parent()) {
@@ -248,6 +256,7 @@ void Clef::change_clef_to_barline_pos(ClefToBarlinePosition new_pos) {
 }
 
 void Clef::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::SHOW_COURTESY) {
         if (v.to_bool() != show_courtesy_) {
             mutate_property(this, id, v, ps);
@@ -305,6 +314,7 @@ PropertyValue Clef::property_default_impl(Pid id) const {
 }
 
 void Clef::clear() {
+    before_write();
     LayoutData *ldata = mutldata();
     ldata->clear_bbox();
     ldata->sym_id = SymId::NO_SYM;

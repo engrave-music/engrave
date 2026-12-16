@@ -222,7 +222,20 @@ static_assert(sizeof(PropertyFlagsStorage) == sizeof(void *));
 static_assert(alignof(PropertyFlagsStorage) == alignof(void *));
 
 struct EngravingObject {
+    friend struct TxTraits<EngravingObject>;
+protected:
+    EngravingObject(EngravingObject &&) noexcept = default;
+public:
+
     using PoolKind = DomPoolKind;
+
+    inline void before_write() noexcept {
+        if (TransactionJournal::active_count) [[unlikely]]
+            before_write_slow();
+    }
+private:
+    void before_write_slow() noexcept;
+public:
 
     EngravingObject(const ElementType &type, EngravingObject *parent);
     EngravingObject(const EngravingObject &se);
@@ -349,7 +362,10 @@ struct EngravingObject {
 
     inline PropertyFlags property_flags_at(loia::usize index) const noexcept { return property_flags_.get(index); }
 
-    inline void set_property_flags_at(loia::usize index, PropertyFlags flags) noexcept { property_flags_.set(index, flags); }
+    inline void set_property_flags_at(loia::usize index, PropertyFlags flags) noexcept {
+        before_write();
+        property_flags_.set(index, flags);
+    }
 
     PropertyFlags property_flags(Pid) const;
     PropertyFlags property_flags_impl(Pid) const;
@@ -485,6 +501,7 @@ protected:
     void detach_from_parent_list();
 
     inline void reset_property_flags_storage(const ElementStyle *style, loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
+        before_write();
         property_flags_.reset(count, fill);
         element_style_ = style;
     }
@@ -817,6 +834,13 @@ export namespace engrave::score {
 //! the score and nothing is laid out in it - it is not even an item; it only keeps
 //! unattached objects reachable.
 struct DummyParent : EngravingObject {
+    DummyParent(const DummyParent &) = default;
+
+    friend struct TxTraits<DummyParent>;
+protected:
+    DummyParent(DummyParent &&) noexcept = default;
+public:
+
 public:
     DummyParent(Score *score);
     ~DummyParent();
@@ -1172,6 +1196,10 @@ static_assert(sizeof(void *) != 8 || sizeof(loia::Vec<int>) != 24 || sizeof(Item
 ///     score layout elements.
 
 struct EngravingItem : EngravingObject {
+    friend struct TxTraits<EngravingItem>;
+protected:
+    EngravingItem(EngravingItem &&) noexcept = default;
+
 private:
     M_PROPERTY2(bool, is_position_linked_to_master, set_position_linked_to_master, true)
     M_PROPERTY2(bool, is_appearance_linked_to_master, set_appearance_linked_to_master, true)
@@ -1254,6 +1282,7 @@ public:
     double default_spatium() const;
 
     inline void set_flag(ElementFlag f, bool v) {
+        before_write();
         if (v) {
             flags_ |= f;
         } else {
@@ -1271,7 +1300,10 @@ public:
 
     inline bool size_is_spatium_dependent_impl() const { return !flag(ElementFlag::SIZE_SPATIUM_DEPENDENT); }
 
-    inline void set_size_is_spatium_dependent(bool v) { set_flag(ElementFlag::SIZE_SPATIUM_DEPENDENT, !v); }
+    inline void set_size_is_spatium_dependent(bool v) {
+        before_write();
+        set_flag(ElementFlag::SIZE_SPATIUM_DEPENDENT, !v);
+    }
 
     bool offset_is_spatium_dependent_impl() const;
 
@@ -1282,7 +1314,10 @@ public:
     PlacementV placement() const;
     PlacementV placement_impl() const;
 
-    inline void set_placement(PlacementV val) { set_flag(ElementFlag::PLACE_ABOVE, !bool(val)); }
+    inline void set_placement(PlacementV val) {
+        before_write();
+        set_flag(ElementFlag::PLACE_ABOVE, !bool(val));
+    }
 
     inline bool place_above() const { return placement() == PlacementV::ABOVE; }
 
@@ -1292,11 +1327,17 @@ public:
 
     inline bool generated() const { return flag(ElementFlag::GENERATED); }
 
-    inline void set_generated(bool val) { set_flag(ElementFlag::GENERATED, val); }
+    inline void set_generated(bool val) {
+        before_write();
+        set_flag(ElementFlag::GENERATED, val);
+    }
 
     inline Spatium min_distance() const { return min_distance_; }
 
-    inline void set_min_distance(Spatium v) { min_distance_ = v; }
+    inline void set_min_distance(Spatium v) {
+        before_write();
+        min_distance_ = v;
+    }
 
     PointF system_pos() const;
     PointF page_pos() const; ///< position in page coordinates
@@ -1314,9 +1355,15 @@ public:
 
     void set_offset(const PointF &o);
 
-    inline void set_offset_impl(const PointF &o) { offset_ = o; }
+    inline void set_offset_impl(const PointF &o) {
+        before_write();
+        offset_ = o;
+    }
 
-    inline void set_offset(double x, double y) { offset_.set_x(x), offset_.set_y(y); }
+    inline void set_offset(double x, double y) {
+        before_write();
+        offset_.set_x(x), offset_.set_y(y);
+    }
 
     inline PointF &roffset() { return offset_; }
 
@@ -1343,7 +1390,10 @@ public:
     int z() const;
     void set_z(int val);
 
-    inline void set_z_impl(int val) { z_ = val; }
+    inline void set_z_impl(int val) {
+        before_write();
+        z_ = val;
+    }
 
     staff_idx_t staff_idx() const;
     void set_staff_idx(staff_idx_t val);
@@ -1420,32 +1470,50 @@ public:
 
     inline bool system_flag_impl() const { return flag(ElementFlag::SYSTEM); }
 
-    inline void set_system_flag(bool v) { set_flag(ElementFlag::SYSTEM, v); }
+    inline void set_system_flag(bool v) {
+        before_write();
+        set_flag(ElementFlag::SYSTEM, v);
+    }
 
     bool is_system_object_below_bottom_staff() const;
     bool is_system_object_below_bottom_staff_impl() const;
 
     inline bool header() const { return flag(ElementFlag::HEADER); }
 
-    inline void set_header(bool v) { set_flag(ElementFlag::HEADER, v); }
+    inline void set_header(bool v) {
+        before_write();
+        set_flag(ElementFlag::HEADER, v);
+    }
 
     inline bool trailer() const { return flag(ElementFlag::TRAILER); }
 
-    inline void set_trailer(bool val) { set_flag(ElementFlag::TRAILER, val); }
+    inline void set_trailer(bool val) {
+        before_write();
+        set_flag(ElementFlag::TRAILER, val);
+    }
 
     inline bool composition() const { return flag(ElementFlag::COMPOSITION); }
 
-    inline void set_composition(bool v) { set_flag(ElementFlag::COMPOSITION, v); }
+    inline void set_composition(bool v) {
+        before_write();
+        set_flag(ElementFlag::COMPOSITION, v);
+    }
 
     inline bool enabled() const { return flag(ElementFlag::ENABLED); }
 
-    inline void set_enabled(bool val) { set_flag(ElementFlag::ENABLED, val); }
+    inline void set_enabled(bool val) {
+        before_write();
+        set_flag(ElementFlag::ENABLED, val);
+    }
 
     bool autoplace() const;
 
     void set_autoplace(bool v);
 
-    inline void set_autoplace_impl(bool v) { set_flag(ElementFlag::NO_AUTOPLACE, !v); }
+    inline void set_autoplace_impl(bool v) {
+        before_write();
+        set_flag(ElementFlag::NO_AUTOPLACE, !v);
+    }
 
     inline bool add_to_skyline() const {
         return !(flags_ & (ElementFlag::INVISIBLE | ElementFlag::NO_AUTOPLACE)) && !ldata()->is_skip_draw();
@@ -1453,7 +1521,10 @@ public:
 
     inline bool exclude_vertical_align() const { return exclude_vertical_align_; }
 
-    inline void set_exclude_vertical_align(bool v) { exclude_vertical_align_ = v; }
+    inline void set_exclude_vertical_align(bool v) {
+        before_write();
+        exclude_vertical_align_ = v;
+    }
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
@@ -1588,7 +1659,10 @@ public:
 
     inline double width(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).width(); }
 
-    inline void set_width(double v) { mutldata()->set_width(v); }
+    inline void set_width(double v) {
+        before_write();
+        mutldata()->set_width(v);
+    }
 
     inline const PointF pos() const { return ldata()->pos() + offset_; }
 
@@ -1599,9 +1673,15 @@ public:
 
     inline double y() const { return ldata()->pos().y() + offset_.y(); }
 
-    inline void set_pos(double x, double y) { mutldata()->set_pos(x, y); }
+    inline void set_pos(double x, double y) {
+        before_write();
+        mutldata()->set_pos(x, y);
+    }
 
-    inline void set_pos(const PointF &p) { set_pos(p.x(), p.y()); }
+    inline void set_pos(const PointF &p) {
+        before_write();
+        set_pos(p.x(), p.y());
+    }
 
     void move(const PointF &s);
 

@@ -302,7 +302,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
     }
 }
 
-bool MStyle::write(IODevice *device, bool transaction_snapshot) {
+bool MStyle::write(IODevice *device, bool transaction_snapshot) const {
     XmlWriter xml(device);
     if (transaction_snapshot) {
         xml.set_indent(false);
@@ -316,7 +316,7 @@ bool MStyle::write(IODevice *device, bool transaction_snapshot) {
     return !xml.has_error();
 }
 
-void MStyle::save(XmlWriter &xml, bool optimize) {
+void MStyle::save(XmlWriter &xml, bool optimize) const {
     if (xml.has_error()) return;
     xml.start_element("Style");
 

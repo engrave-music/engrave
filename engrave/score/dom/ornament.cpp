@@ -93,17 +93,33 @@ Ornament::~Ornament() {
     }
 }
 
-void Ornament::set_cue_note_chord(Chord *c) { cue_note_chord_ = EngravingObject::dom_handle(c); }
+void Ornament::set_cue_note_chord(Chord *c) {
+    before_write();
+    cue_note_chord_ = EngravingObject::dom_handle(c);
+}
 
-void Ornament::set_note_above(Note *n) { notes_above_and_below_[0] = EngravingObject::dom_handle(n); }
+void Ornament::set_note_above(Note *n) {
+    before_write();
+    notes_above_and_below_[0] = EngravingObject::dom_handle(n);
+}
 
-void Ornament::set_accidental_above(Accidental *a) { accidentals_above_and_below_[0] = EngravingObject::dom_handle(a); }
+void Ornament::set_accidental_above(Accidental *a) {
+    before_write();
+    accidentals_above_and_below_[0] = EngravingObject::dom_handle(a);
+}
 
-void Ornament::set_accidental_below(Accidental *a) { accidentals_above_and_below_[1] = EngravingObject::dom_handle(a); }
+void Ornament::set_accidental_below(Accidental *a) {
+    before_write();
+    accidentals_above_and_below_[1] = EngravingObject::dom_handle(a);
+}
 
-void Ornament::set_trill_old_compat_accidental(Accidental *a) { trill_old_compat_accidental_ = EngravingObject::dom_handle(a); }
+void Ornament::set_trill_old_compat_accidental(Accidental *a) {
+    before_write();
+    trill_old_compat_accidental_ = EngravingObject::dom_handle(a);
+}
 
 void Ornament::remove_impl(EngravingItem *e) {
+    before_write();
     if (e && e->is_accidental()) {
         for (AccidentalId &acc_id : accidentals_above_and_below_) {
             if (e->dom_id() == acc_id.id) {
@@ -115,6 +131,7 @@ void Ornament::remove_impl(EngravingItem *e) {
 }
 
 void Ornament::set_track_impl(track_idx_t val) {
+    before_write();
     for (NoteId nid : notes_above_and_below_) {
         if (Note *note = resolve(nid)) {
             note->set_track(val);
@@ -169,6 +186,7 @@ PropertyValue Ornament::property_default_impl(Pid id) const {
 }
 
 bool Ornament::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::INTERVAL_ABOVE: set_interval_above(v.value<OrnamentInterval>()); break;
         case Pid::INTERVAL_BELOW: set_interval_below(v.value<OrnamentInterval>()); break;
@@ -333,6 +351,7 @@ void Ornament::manage_accidental_visibility_rules(Note *note) {
 }
 
 void Ornament::update_accidentals_above_and_below() {
+    before_write();
     for (loia::usize i = 0; i < notes_above_and_below_.size(); ++i) {
         Note *note = resolve(notes_above_and_below_[i]);
         Accidental *accidental = note ? note->accidental() : nullptr;

@@ -103,14 +103,14 @@ bool engrave::score::style_value_refreshes_chords(Sid id) {
 
 static void change_style_value(Score *score, Sid idx, const PropertyValue &old_value, const PropertyValue &new_value) {
     if (idx == Sid::CREATE_MULTI_MEASURE_RESTS && old_value.to_bool() && !new_value.to_bool()) remove_mm_rest_locks(score);
-    score->style().set(idx, new_value);
+    score->mut_style().set(idx, new_value);
     if (style_value_refreshes_chords(idx)) {
         change_chord_style(score);
         return;
     }
     switch (idx) {
         case Sid::SPATIUM: score->spatium_changed(old_value.to_double(), new_value.to_double()); break;
-        case Sid::DEFAULTS_VERSION: score->style().set_default_style_version(new_value.to_int()); break;
+        case Sid::DEFAULTS_VERSION: score->mut_style().set_default_style_version(new_value.to_int()); break;
         default: break;
     }
 }

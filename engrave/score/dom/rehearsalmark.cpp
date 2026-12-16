@@ -70,6 +70,7 @@ RehearsalMark::RehearsalMark(DummyParentOr<Segment> parent)
 //---------------------------------------------------------
 
 void RehearsalMark::set_type(RehearsalMark::Type type) {
+    before_write();
     if (type == type_) {
         return;
     }

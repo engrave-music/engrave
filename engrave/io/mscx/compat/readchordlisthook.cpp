@@ -68,7 +68,7 @@ void ReadChordListHook::validate() {
     // and didn't encounter a ChordList tag
     // then load the chord description file
 
-    MStyle &style = score_->style();
+    MStyle &style = score_->mut_style();
     ChordList *chord_list = score_->chord_list();
 
     loia::String new_chord_description_file = style.style_st(Sid::CHORD_DESCRIPTION_FILE);

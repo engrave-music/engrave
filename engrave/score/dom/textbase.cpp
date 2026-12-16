@@ -124,6 +124,7 @@ CharFormat TextBase::fragments_format() const {
 }
 
 void TextBase::set_format(FormatId id, const FormatValue &val) {
+    before_write();
     set_output_format(id, val);
     trigger_layout();
 }
@@ -924,6 +925,7 @@ double TextBase::size() const {
 }
 
 void TextBase::set_font_style(const FontStyle &val) {
+    before_write();
     if (is_harmony()) {
         static_cast<Harmony *>(this)->set_font_style_impl(val);
         return;
@@ -935,6 +937,7 @@ void TextBase::set_font_style(const FontStyle &val) {
 }
 
 void TextBase::set_family(const loia::String &val) {
+    before_write();
     if (is_harmony()) {
         static_cast<Harmony *>(this)->set_family_impl(val);
         return;
@@ -943,6 +946,7 @@ void TextBase::set_family(const loia::String &val) {
 }
 
 void TextBase::set_size(const double &val) {
+    before_write();
     if (is_harmony()) {
         static_cast<Harmony *>(this)->set_size_impl(val);
         return;
@@ -951,6 +955,7 @@ void TextBase::set_size(const double &val) {
 }
 
 void TextBase::set_output_format(FormatId id, const FormatValue &value) {
+    before_write();
     if (!empty()) {
         LayoutData blocks;
         create_blocks(&blocks, true);
@@ -976,7 +981,10 @@ void TextBase::set_output_format(FormatId id, const FormatValue &value) {
     }
 }
 
-void TextBase::set_display_blocks(const LayoutData &source) { set_styled_text(formatted_text(source, base_format_)); }
+void TextBase::set_display_blocks(const LayoutData &source) {
+    before_write();
+    set_styled_text(formatted_text(source, base_format_));
+}
 
 // Rebuild source runs after an explicit format edit. The stack preserves
 // nesting when one attribute ends before a more recently opened attribute.
@@ -1085,6 +1093,7 @@ StyledText TextBase::formatted_text(const LayoutData &source, CharFormat base, b
 static bool has_display_text(const TextBase &item) { return item.is_capo() || item.is_measure_number() || item.is_harp_pedal_diagram(); }
 
 void TextBase::set_plain_text(PlainText text) {
+    before_write();
     if (is_harmony()) {
         static_cast<Harmony *>(this)->set_plain_text_impl(text);
         return;
@@ -1100,9 +1109,13 @@ void TextBase::set_plain_text(PlainText text) {
     set_plain_text_impl(text);
 }
 
-void TextBase::set_plain_text_impl(PlainText text) { set_styled_text(StyledText(text.value)); }
+void TextBase::set_plain_text_impl(PlainText text) {
+    before_write();
+    set_styled_text(StyledText(text.value));
+}
 
 engrave::Result<void> TextBase::set_rich_text(RichText text) {
+    before_write();
     if (!engrave::base::is_valid_xml_fragment(text.value)) {
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "rich text must be a valid XML fragment"});
     }
@@ -1134,9 +1147,13 @@ loia::String rich_to_plain(loia::StrView rich, const Score *score) {
     return score ? normalize_tabs(loia::move(out)) : loia::move(out);
 }
 
-void TextBase::set_xml_text(const loia::String &s) { set_styled_text(parse_rich_text_xml(s.view())); }
+void TextBase::set_xml_text(const loia::String &s) {
+    before_write();
+    set_styled_text(parse_rich_text_xml(s.view()));
+}
 
 void TextBase::set_styled_text(StyledText text) {
+    before_write();
     if (is_mm_rest_range()) {
         const auto brackets = static_cast<MMRestRange *>(this)->bracket_type();
         if (brackets != MMRestRangeBracketType::NONE) {
@@ -1282,6 +1299,7 @@ PropertyValue TextBase::get_property_impl(Pid property_id) const {
 }
 
 bool TextBase::set_property_impl(Pid pid, const PropertyValue &v) {
+    before_write();
     bool rv = true;
     switch (pid) {
         case Pid::COLOR:
@@ -1527,6 +1545,7 @@ bool TextBase::has_custom_formatting() const {
 }
 
 void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if ((id == Pid::FONT_STYLE || id == Pid::FONT_SIZE || id == Pid::FONT_FACE) && ps == PropertyFlags::STYLED &&
         v == property_default(id)) {
         LayoutData source;

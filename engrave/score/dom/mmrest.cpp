@@ -108,6 +108,7 @@ PropertyValue MMRest::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool MMRest::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::MMREST_NUMBER_OFFSET:
             number_offset_ = v.value<Spatium>();

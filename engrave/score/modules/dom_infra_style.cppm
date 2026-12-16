@@ -309,8 +309,8 @@ struct MStyle {
 
     bool read(engrave::base::io::IODevice *device, bool ign = false);
     void read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook, int msc_version);
-    bool write(engrave::base::io::IODevice *device, bool transaction_snapshot = false);
-    void save(XmlWriter &xml, bool optimize);
+    bool write(engrave::base::io::IODevice *device, bool transaction_snapshot = false) const;
+    void save(XmlWriter &xml, bool optimize) const;
     void save_470(XmlWriter &xml, const write::Write470Features &features, bool force_show_one_instrument,
                   loia::Optional<loia::FnRef<void(XmlWriter &)>> write_inline_chord_list = loia::nullopt) const;
     static bool is_valid(engrave::base::io::IODevice *device);

@@ -67,18 +67,21 @@ void SegmentList::invalidate_owner() {
 void SegmentList::reindex_from(loia::usize start_idx) noexcept {
     for (loia::usize i = start_idx; i < items_.size(); ++i) {
         if (Segment *s = resolve_dom_handle(score_, items_[i])) {
+            s->before_write();
             s->seg_index_ = static_cast<loia::u32>(i);
         }
     }
 }
 
 void SegmentList::clear() {
+    if (owner_) owner_->before_write();
     if (owner_) record_rhythm_write(*owner_);
     invalidate_owner();
 
     if (owner_) source_collection_cleared(*owner_, SourceCollection::SEGMENTS);
     for (SegmentId id : items_) {
         if (Segment *s = resolve_dom_handle(score_, id)) {
+            s->before_write();
             s->seg_index_ = Segment::invalid_seg_index;
         }
     }
@@ -87,11 +90,13 @@ void SegmentList::clear() {
 }
 
 loia::Vec<Segment *> SegmentList::take_all() {
+    if (owner_) owner_->before_write();
     if (owner_) record_rhythm_write(*owner_);
     loia::Vec<Segment *> taken;
     taken.reserve(items_.size());
     for (SegmentId id : items_) {
         if (Segment *s = resolve_dom_handle(score_, id)) {
+            s->before_write();
             s->seg_index_ = Segment::invalid_seg_index;
             taken.push_back(s);
         }
@@ -144,12 +149,14 @@ Segment *SegmentList::first_active() const {
 }
 
 void SegmentList::sync_rtick(loia::u32 idx, const Segment *s, const Fraction &rtick) noexcept {
+    if (owner_) owner_->before_write();
     if (s && idx < items_.size() && items_[idx] == EngravingObject::dom_handle(s)) {
         keys_[idx].rtick = rtick;
     }
 }
 
 void SegmentList::sync_type(loia::u32 idx, const Segment *s, SegmentType type) noexcept {
+    if (owner_) owner_->before_write();
     if (s && idx < items_.size() && items_[idx] == EngravingObject::dom_handle(s)) {
         keys_[idx].type = type;
     }
@@ -199,6 +206,7 @@ void SegmentList::check() {
 #endif
 
 void SegmentList::insert(Segment *e, Segment *el) {
+    if (owner_) owner_->before_write();
     if (!el) {
         push_back(e);
         return;
@@ -217,6 +225,7 @@ void SegmentList::insert(Segment *e, Segment *el) {
 }
 
 void SegmentList::remove(Segment *e) {
+    if (owner_) owner_->before_write();
     invalidate_owner();
     if (owner_) source_child_removed(*owner_, e);
     check();
@@ -226,6 +235,7 @@ void SegmentList::remove(Segment *e) {
         return;
     }
     const loia::usize idx = e->seg_index_;
+    e->before_write();
     e->seg_index_ = Segment::invalid_seg_index;
     items_.erase(items_.begin() + idx);
     keys_.erase(keys_.begin() + idx);
@@ -233,6 +243,7 @@ void SegmentList::remove(Segment *e) {
 }
 
 void SegmentList::push_back(Segment *e) {
+    if (owner_) owner_->before_write();
     LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
     if (!score_) score_ = e->score();
     invalidate_owner();
@@ -240,12 +251,14 @@ void SegmentList::push_back(Segment *e) {
     const loia::u32 idx = static_cast<loia::u32>(items_.size());
     items_.push_back(EngravingObject::dom_handle(e));
     keys_.push_back(SegmentKey{e->rtick(), e->segment_type()});
+    e->before_write();
     e->seg_index_ = idx;
     if (owner_) source_child_added(*owner_, e);
     check();
 }
 
 void SegmentList::push_front(Segment *e) {
+    if (owner_) owner_->before_write();
     LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
     if (!score_) score_ = e->score();
     invalidate_owner();

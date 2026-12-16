@@ -46,6 +46,11 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct BSymbol : EngravingItem {
+    friend struct TxTraits<BSymbol>;
+protected:
+    BSymbol(BSymbol &&) noexcept = default;
+public:
+
 public:
     ~BSymbol();
 
@@ -65,7 +70,10 @@ public:
 
     inline Align align() const { return align_; }
 
-    inline void set_align(Align a) { align_ = a; }
+    inline void set_align(Align a) {
+        before_write();
+        align_ = a;
+    }
 
     inline DomHandleRange<EngravingItem> leafs() const noexcept { return DomHandleRange<EngravingItem>(score(), leafs_.as_span()); }
 
@@ -106,6 +114,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct Symbol : BSymbol {
+    friend struct TxTraits<Symbol>;
+protected:
+    Symbol(Symbol &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::SYMBOL)
 
@@ -118,11 +130,20 @@ public:
 
     void set_sym(SymId s, EngravingFont *sf = nullptr);
 
-    inline void set_score_font(EngravingFont *font) { score_font_ = font; }
+    inline void set_score_font(EngravingFont *font) {
+        before_write();
+        score_font_ = font;
+    }
 
-    inline void set_symbols_size(double size) { symbols_size_ = size; }
+    inline void set_symbols_size(double size) {
+        before_write();
+        symbols_size_ = size;
+    }
 
-    inline void set_sym_angle(double angle) { sym_angle_ = angle; }
+    inline void set_sym_angle(double angle) {
+        before_write();
+        sym_angle_ = angle;
+    }
 
     inline SymId sym() const { return sym_; }
 
@@ -169,7 +190,10 @@ inline const Symbol *to_symbol(const EngravingObject *e) {
 //---------------------------------------------------------
 
 struct FSymbol final : BSymbol {
+    friend struct TxTraits<FSymbol>;
 private:
+    FSymbol(FSymbol &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::FSYMBOL)
 
 public:
@@ -188,7 +212,10 @@ public:
 
     void set_font(const engrave::base::draw::Font &f);
 
-    inline void set_code(char32_t val) { code_ = val; }
+    inline void set_code(char32_t val) {
+        before_write();
+        code_ = val;
+    }
 
 private:
     engrave::base::draw::Font font_;
@@ -217,6 +244,11 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct DurationElement : EngravingItem {
+    friend struct TxTraits<DurationElement>;
+protected:
+    DurationElement(DurationElement &&) noexcept = default;
+public:
+
 public:
     ~DurationElement();
 
@@ -258,6 +290,7 @@ public:
     float time_stretch_factor() const;
 
     inline void set_ticks(const Fraction &f) {
+        before_write();
         record_rhythm_write(*this);
         duration_ = f;
     }
@@ -311,6 +344,11 @@ constexpr bool operator&(Repeat t1, Repeat t2) { return static_cast<int>(t1) & s
 //   @P prevMeasureMM   Measure     the previous multi-measure rest Measure (read-only)
 
 struct MeasureBase : EngravingItem {
+    friend struct TxTraits<MeasureBase>;
+protected:
+    MeasureBase(MeasureBase &&) noexcept = default;
+public:
+
 
 public:
 
@@ -378,7 +416,10 @@ public:
     void change_break(bool v, LayoutBreakType type);
     void move_break(MeasureBase &to, LayoutBreakType type);
 
-    inline void change_no_break(bool v) { change_break(v, LayoutBreakType::NOBREAK); }
+    inline void change_no_break(bool v) {
+        before_write();
+        change_break(v, LayoutBreakType::NOBREAK);
+    }
 
     void cleanup_layout_breaks(bool undo);
 
@@ -393,6 +434,7 @@ public:
     inline Fraction ticks() const { return len_; }
 
     inline void set_ticks(const Fraction &f) {
+        before_write();
         record_rhythm_write(*this);
         if (!len_.identical(f)) record_timeline_write(*this);
         len_ = f;
@@ -410,6 +452,7 @@ public:
     inline bool line_break() const { return flag(ElementFlag::LINE_BREAK); }
 
     inline void set_line_break(bool v) {
+        before_write();
         if (line_break() != v) record_timeline_write(*this);
         set_flag(ElementFlag::LINE_BREAK, v);
     }
@@ -417,6 +460,7 @@ public:
     inline bool page_break() const { return flag(ElementFlag::PAGE_BREAK); }
 
     inline void set_page_break(bool v) {
+        before_write();
         if (page_break() != v) record_timeline_write(*this);
         set_flag(ElementFlag::PAGE_BREAK, v);
     }
@@ -424,6 +468,7 @@ public:
     inline bool section_break() const { return flag(ElementFlag::SECTION_BREAK); }
 
     inline void set_section_break(bool v) {
+        before_write();
         if (section_break() != v) record_timeline_write(*this);
         set_flag(ElementFlag::SECTION_BREAK, v);
     }
@@ -431,6 +476,7 @@ public:
     inline bool no_break() const { return flag(ElementFlag::NO_BREAK); }
 
     inline void set_no_break(bool v) {
+        before_write();
         if (no_break() != v) record_timeline_write(*this);
         set_flag(ElementFlag::NO_BREAK, v);
     }
@@ -628,6 +674,7 @@ public:
 
 private:
     friend struct CheckpointAccess;
+    void before_splice(loia::usize pos, loia::usize remove, loia::usize insert);
     void reindex_from(loia::usize start_idx);
 
     Score *owner_ = nullptr;
@@ -675,6 +722,11 @@ Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag)
 ///   Base class for slurs, ties, lines etc.
 
 struct Spanner : EngravingItem {
+    friend struct TxTraits<Spanner>;
+protected:
+    Spanner(Spanner &&) noexcept = default;
+public:
+
 public:
     AuthoredOverrideTable authored_overrides;
 
@@ -1078,6 +1130,10 @@ StyledText parse_rich_text_xml(loia::StrView);
 loia::String serialize_rich_text_xml(const StyledText &);
 
 struct TextBase : EngravingItem {
+    friend struct TxTraits<TextBase>;
+protected:
+    TextBase(TextBase &&) noexcept = default;
+
 private:
 
     M_PROPERTY2(bool, is_text_linked_to_master, set_text_linked_to_master, true)
@@ -1090,24 +1146,36 @@ public:
 
     inline Align align() const { return align_; }
 
-    inline void set_align(Align a) { align_ = a; }
+    inline void set_align(Align a) {
+        before_write();
+        align_ = a;
+    }
 
     inline AlignH position() const { return position_; }
 
-    inline void set_position(AlignH val) { position_ = val; }
+    inline void set_position(AlignH val) {
+        before_write();
+        position_ = val;
+    }
 
     static inline loia::String plain_to_xml_text(loia::StrView s) { return engrave::base::text_ops::xml_escape(s); }
 
     void set_plain_text(PlainText text);
     void set_plain_text_impl(PlainText text);
 
-    inline void set_plain_text(const loia::String &t) { set_plain_text(PlainText{t.view()}); }
+    inline void set_plain_text(const loia::String &t) {
+        before_write();
+        set_plain_text(PlainText{t.view()});
+    }
 
     engrave::Result<void> set_rich_text(RichText text);
 
     void set_xml_text(const loia::String &);
 
-    inline void set_xml_text(const char *str) { set_xml_text(engrave::base::text_ops::from_utf8(str)); }
+    inline void set_xml_text(const char *str) {
+        before_write();
+        set_xml_text(engrave::base::text_ops::from_utf8(str));
+    }
 
     void check_custom_formatting();
 
@@ -1125,7 +1193,10 @@ public:
 
     inline bool empty() const { return text_.empty(); }
 
-    inline void clear() { set_styled_text({}); }
+    inline void clear() {
+        before_write();
+        set_styled_text({});
+    }
 
     FontStyle font_style() const;
     loia::String family() const;
@@ -1139,7 +1210,10 @@ public:
 
     inline bool anchor_to_end_of_previous() const { return anchor_to_end_of_previous_; }
 
-    inline void set_anchor_to_end_of_previous(bool v) { anchor_to_end_of_previous_ = v; }
+    inline void set_anchor_to_end_of_previous(bool v) {
+        before_write();
+        anchor_to_end_of_previous_ = v;
+    }
 
     inline bool has_parent_segment() const { return ownership_parent() && parent()->is_segment(); }
 
@@ -1176,7 +1250,10 @@ public:
 
     inline TextStyleType text_style_type() const { return text_style_type_; }
 
-    inline void set_text_style_type(TextStyleType id) { text_style_type_ = id; }
+    inline void set_text_style_type(TextStyleType id) {
+        before_write();
+        text_style_type_ = id;
+    }
 
     void init_text_style_type(TextStyleType id);
     void init_text_style_type(TextStyleType id, bool preserve_different);
@@ -1193,43 +1270,76 @@ public:
 
     inline bool strike() const { return font_style() & FontStyle::STRIKE; }
 
-    inline void set_bold(bool val) { set_font_style(val ? font_style() + FontStyle::BOLD : font_style() - FontStyle::BOLD); }
+    inline void set_bold(bool val) {
+        before_write();
+        set_font_style(val ? font_style() + FontStyle::BOLD : font_style() - FontStyle::BOLD);
+    }
 
-    inline void set_italic(bool val) { set_font_style(val ? font_style() + FontStyle::ITALIC : font_style() - FontStyle::ITALIC); }
+    inline void set_italic(bool val) {
+        before_write();
+        set_font_style(val ? font_style() + FontStyle::ITALIC : font_style() - FontStyle::ITALIC);
+    }
 
-    inline void set_underline(bool val) { set_font_style(val ? font_style() + FontStyle::UNDERLINE : font_style() - FontStyle::UNDERLINE); }
+    inline void set_underline(bool val) {
+        before_write();
+        set_font_style(val ? font_style() + FontStyle::UNDERLINE : font_style() - FontStyle::UNDERLINE);
+    }
 
-    inline void set_strike(bool val) { set_font_style(val ? font_style() + FontStyle::STRIKE : font_style() - FontStyle::STRIKE); }
+    inline void set_strike(bool val) {
+        before_write();
+        set_font_style(val ? font_style() + FontStyle::STRIKE : font_style() - FontStyle::STRIKE);
+    }
 
     bool has_custom_formatting() const;
 
     inline FrameType frame_type() const { return frame_type_; }
 
-    inline void set_frame_type(FrameType val) { frame_type_ = val; }
+    inline void set_frame_type(FrameType val) {
+        before_write();
+        frame_type_ = val;
+    }
 
     inline double text_line_spacing() const { return text_line_spacing_; }
 
-    inline void set_text_line_spacing(double val) { text_line_spacing_ = val; }
+    inline void set_text_line_spacing(double val) {
+        before_write();
+        text_line_spacing_ = val;
+    }
 
     inline Color bg_color() const { return bg_color_; }
 
-    inline void set_bg_color(const Color &val) { bg_color_ = val; }
+    inline void set_bg_color(const Color &val) {
+        before_write();
+        bg_color_ = val;
+    }
 
     inline Color frame_color() const { return frame_color_; }
 
-    inline void set_frame_color(const Color &val) { frame_color_ = val; }
+    inline void set_frame_color(const Color &val) {
+        before_write();
+        frame_color_ = val;
+    }
 
     inline Spatium frame_width() const { return frame_width_; }
 
-    inline void set_frame_width(Spatium val) { frame_width_ = val; }
+    inline void set_frame_width(Spatium val) {
+        before_write();
+        frame_width_ = val;
+    }
 
     inline Spatium padding_width() const { return padding_width_; }
 
-    inline void set_padding_width(Spatium val) { padding_width_ = val; }
+    inline void set_padding_width(Spatium val) {
+        before_write();
+        padding_width_ = val;
+    }
 
     inline Spatium frame_round() const { return frame_round_; }
 
-    inline void set_frame_round(Spatium val) { frame_round_ = val; }
+    inline void set_frame_round(Spatium val) {
+        before_write();
+        frame_round_ = val;
+    }
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Vec<TextBlock> blocks;
@@ -1261,15 +1371,24 @@ public:
 
     bool position_relative_to_notehead_rest() const;
 
-    inline void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
+    inline void set_voice_assignment(VoiceAssignment v) {
+        before_write();
+        voice_assignment_ = v;
+    }
 
     inline VoiceAssignment voice_assignment() const { return voice_assignment_; }
 
-    inline void set_direction(DirectionV v) { direction_ = v; }
+    inline void set_direction(DirectionV v) {
+        before_write();
+        direction_ = v;
+    }
 
     inline DirectionV direction() const { return direction_; }
 
-    inline void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
+    inline void set_center_between_staves(AutoOnOff v) {
+        before_write();
+        center_between_staves_ = v;
+    }
 
     inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
@@ -1277,11 +1396,17 @@ public:
 
     inline double symbol_size() const { return symbol_size_; }
 
-    inline void set_symbol_size(double v) { symbol_size_ = v; }
+    inline void set_symbol_size(double v) {
+        before_write();
+        symbol_size_ = v;
+    }
 
     inline double symbol_scale() const { return symbol_scale_; }
 
-    inline void set_symbol_scale(double v) { symbol_scale_ = v; }
+    inline void set_symbol_scale(double v) {
+        before_write();
+        symbol_scale_ = v;
+    }
 
     bool has_symbol_scale() const;
 
@@ -1291,7 +1416,10 @@ public:
 
     inline double text_angle() const { return text_angle_; }
 
-    inline void set_text_angle(double v) { text_angle_ = v; }
+    inline void set_text_angle(double v) {
+        before_write();
+        text_angle_ = v;
+    }
 
     PointF default_pos_impl() const;
 
@@ -1408,6 +1536,10 @@ public:
 };
 
 struct BeamBase : EngravingItem {
+    friend struct TxTraits<BeamBase>;
+protected:
+    BeamBase(BeamBase &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::INVALID) // dummy
 
@@ -1438,7 +1570,10 @@ public:
 
     inline DirectionV direction() const { return direction_; }
 
-    inline void do_set_direction(DirectionV val) { direction_ = val; }
+    inline void do_set_direction(DirectionV val) {
+        before_write();
+        direction_ = val;
+    }
 
     void set_direction(DirectionV v);
 
@@ -1542,6 +1677,11 @@ struct ChannelActions {
 //---------------------------------------------------------
 
 struct StaffTextBase : TextBase {
+    friend struct TxTraits<StaffTextBase>;
+protected:
+    StaffTextBase(StaffTextBase &&) noexcept = default;
+public:
+
 
 public:
     StaffTextBase(const ElementType &type, DummyParentOr<Segment> parent, TextStyleType tid, ElementFlags = ElementFlag::ON_STAFF);
@@ -1553,9 +1693,13 @@ public:
 
     inline loia::String channel_name(voice_idx_t voice) const { return channel_names_[voice]; }
 
-    inline void set_channel_name(voice_idx_t v, const loia::String &s) { channel_names_[v] = s; }
+    inline void set_channel_name(voice_idx_t v, const loia::String &s) {
+        before_write();
+        channel_names_[v] = s;
+    }
 
     inline void set_swing_parameters(int unit, int ratio) {
+        before_write();
         swing_parameters_.swing_unit = unit;
         swing_parameters_.swing_ratio = ratio;
     }
@@ -1572,11 +1716,20 @@ public:
     bool get_aeolus_stop(int group, int idx) const;
     int aeolus_stop(int group) const;
 
-    inline void set_set_aeolus_stops(bool val) { set_aeolus_stops_ = val; }
+    inline void set_set_aeolus_stops(bool val) {
+        before_write();
+        set_aeolus_stops_ = val;
+    }
 
-    inline void set_swing(bool checked) { swing_ = checked; }
+    inline void set_swing(bool checked) {
+        before_write();
+        swing_ = checked;
+    }
 
-    inline void set_capo(int fret_id) { capo_ = fret_id; }
+    inline void set_capo(int fret_id) {
+        before_write();
+        capo_ = fret_id;
+    }
 
     inline bool set_aeolus_stops() const { return set_aeolus_stops_; }
 
@@ -1671,6 +1824,11 @@ void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId star
 ///    Base class for Hairpin, Trill and TextLine
 
 struct SLine : Spanner {
+    friend struct TxTraits<SLine>;
+protected:
+    SLine(SLine &&) noexcept = default;
+public:
+
 
 public:
     SLine(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
@@ -1685,7 +1843,10 @@ public:
 
     inline bool diagonal() const { return diagonal_; }
 
-    inline void set_diagonal(bool v) { diagonal_ = v; }
+    inline void set_diagonal(bool v) {
+        before_write();
+        diagonal_ = v;
+    }
 
     inline Spatium line_width() const { return line_width_; }
 
@@ -1693,19 +1854,34 @@ public:
 
     inline LineType line_style() const { return line_style_; }
 
-    inline void set_line_width(const Spatium &v) { line_width_ = v; }
+    inline void set_line_width(const Spatium &v) {
+        before_write();
+        line_width_ = v;
+    }
 
-    inline void set_line_color(const Color &v) { line_color_ = v; }
+    inline void set_line_color(const Color &v) {
+        before_write();
+        line_color_ = v;
+    }
 
-    inline void set_line_style(LineType v) { line_style_ = v; }
+    inline void set_line_style(LineType v) {
+        before_write();
+        line_style_ = v;
+    }
 
     inline double dash_line_len() const { return dash_line_len_; }
 
-    inline void set_dash_line_len(double val) { dash_line_len_ = val; }
+    inline void set_dash_line_len(double val) {
+        before_write();
+        dash_line_len_ = val;
+    }
 
     inline double dash_gap_len() const { return dash_gap_len_; }
 
-    inline void set_dash_gap_len(double val) { dash_gap_len_ = val; }
+    inline void set_dash_gap_len(double val) {
+        before_write();
+        dash_gap_len_ = val;
+    }
 
     loia::usize value_line_segment_count() const;
     LineSegmentDataBase *value_line_segment_at(loia::usize idx);
@@ -1838,7 +2014,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct Fermata final : EngravingItem {
+    friend struct TxTraits<Fermata>;
 private:
+    Fermata(Fermata &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::FERMATA)
 
 public:
@@ -1850,7 +2029,10 @@ public:
 
     inline SymId sym_id() const { return sym_id_; }
 
-    inline void set_sym_id(SymId id) { sym_id_ = id; }
+    inline void set_sym_id(SymId id) {
+        before_write();
+        sym_id_ = id;
+    }
 
     void set_sym_id_and_time_stretch(SymId id);
     void apply_placement(PlacementV placement);
@@ -1869,11 +2051,17 @@ public:
 
     inline double time_stretch() const { return time_stretch_; }
 
-    inline void set_time_stretch(double val) { time_stretch_ = val; }
+    inline void set_time_stretch(double val) {
+        before_write();
+        time_stretch_ = val;
+    }
 
     inline bool play() const { return play_; }
 
-    inline void set_play(bool val) { play_ = val; }
+    inline void set_play(bool val) {
+        before_write();
+        play_ = val;
+    }
 
     struct LayoutData : EngravingItem::LayoutData {
         SymId sym_id = SymId::NO_SYM;

@@ -46,6 +46,7 @@ PropertyValue PlayCountText::get_property_impl(Pid id) const {
 }
 
 bool PlayCountText::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     Segment *s = segment();
     Measure *m = s ? s->measure() : nullptr;
 

@@ -202,6 +202,7 @@ PropertyValue SlurTie::get_property_impl(Pid property_id) const {
 }
 
 bool SlurTie::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SLUR_STYLE_TYPE: set_style_type(v.value<SlurStyleType>()); break;
         case Pid::SLUR_DIRECTION: set_slur_direction(v.value<DirectionV>()); break;
@@ -255,6 +256,7 @@ double SlurTie::mid_width() const { return style().style_absolute(is_slur() ? Si
 double SlurTie::dotted_width() const { return style().style_absolute(is_slur() ? Sid::SLUR_DOTTED_WIDTH : Sid::TIE_DOTTED_WIDTH); }
 
 void SlurTie::reset_impl() {
+    before_write();
     EngravingItem::reset_impl();
     reset_property_linked(Pid::SLUR_DIRECTION);
     reset_property_linked(Pid::SLUR_STYLE_TYPE);

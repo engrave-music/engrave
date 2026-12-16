@@ -62,6 +62,7 @@ void HBox::compute_min_width_impl() {
 ///   Add new EngravingItem \a el to Box
 
 void Box::add_impl(EngravingItem *e) {
+    before_write();
     if (e->is_text()) {
         to_text(e)->set_layout_to_parent_width(true);
     }
@@ -99,6 +100,7 @@ PropertyValue Box::get_property_impl(Pid property_id) const {
 }
 
 bool Box::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::BOX_HEIGHT: box_height_ = v.value<Spatium>(); break;
         case Pid::BOX_WIDTH: box_width_ = v.value<Spatium>(); break;
@@ -136,6 +138,7 @@ PropertyValue Box::property_default_impl(Pid id) const {
 bool Box::is_title_frame() const { return this == score()->first() && is_v_box(); }
 
 void Box::copy_values(Box *origin) {
+    before_write();
     box_height_ = origin->box_height();
     box_width_ = origin->box_width();
 
@@ -247,6 +250,7 @@ PropertyValue HBox::get_property_impl(Pid property_id) const {
 }
 
 bool HBox::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::CREATE_SYSTEM_HEADER:
             set_create_system_header(v.to_bool());
@@ -281,6 +285,7 @@ VBox::VBox(ElementType type, const VBox &v)
     : Box(type, v), padding_to_notation_above_(v.padding_to_notation_above_), padding_to_notation_below_(v.padding_to_notation_below_) {}
 
 void VBox::add_impl(EngravingItem *e) {
+    before_write();
     IF_ASSERT_FAILED(e) { return; }
     if (e->is_layout_break()) {
         const LayoutBreakType type = to_layout_break(e)->layout_break_type();
@@ -314,6 +319,7 @@ PropertyValue VBox::property_default_impl(Pid id) const {
 }
 
 bool VBox::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::PADDING_TO_NOTATION_ABOVE: padding_to_notation_above_ = v.value<Spatium>(); break;
         case Pid::PADDING_TO_NOTATION_BELOW: padding_to_notation_below_ = v.value<Spatium>(); break;
@@ -418,6 +424,7 @@ void FBox::init() {
 }
 
 void FBox::add_impl(EngravingItem *e) {
+    before_write();
     e->set_ownership_parent(this);
     if (e->is_fret_diagram()) {
         add_at_idx(to_fret_diagram(e), engrave::base::nidx);
@@ -428,6 +435,7 @@ void FBox::add_impl(EngravingItem *e) {
 }
 
 void FBox::add_at_idx(FretDiagram *fret_diagram, loia::usize idx) {
+    before_write();
     fret_diagram->set_track(engrave::base::nidx);
     fret_diagram->set_flag(ElementFlag::ON_STAFF, false);
 
@@ -479,6 +487,7 @@ PropertyValue FBox::get_property_impl(Pid property_id) const {
 }
 
 bool FBox::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::FRET_FRAME_TEXT_SCALE: text_scale_ = val.to_double(); break;
         case Pid::FRET_FRAME_DIAGRAM_SCALE: diagram_scale_ = val.to_double(); break;
@@ -576,6 +585,7 @@ void TBox::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 ///   Add new EngravingItem \a el to TBox
 
 void TBox::add_impl(EngravingItem *e) {
+    before_write();
     if (e->is_text()) {
         if (Text *old = resolve(text_)) {
             text_ = {};
@@ -594,6 +604,7 @@ void TBox::add_impl(EngravingItem *e) {
 }
 
 void TBox::remove_impl(EngravingItem *el) {
+    before_write();
     if (el && el->dom_id() == text_.id) {
         // does not normally happen, since Score::deleteItem() handles this directly
         // but if it does:

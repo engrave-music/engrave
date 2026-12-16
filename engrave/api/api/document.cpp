@@ -205,35 +205,49 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     loia::Optional<engrave::score::ScoreCheckpoint> checkpoint;
     loia::Optional<engrave::score::ScopedDeferCleanupDetached> defer_cleanup;
     loia::u64 saved_revision = st.revision;
+    bool recording = false;
+    bool executing = false;
+    const auto output_count = st.layout_outputs.size();
     const auto attempt = [&]() -> Result<EditResult> {
         api::BatchGuard guard(*this);
         if (auto admitted = guard.admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
-        auto steps = guard.prepare_batch(batch);
-        if (!steps) return loia::Unexpected(steps.error());
-        if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
-        if (!steps->empty() &&
-            loia::all_of(batch.ops.begin(), batch.ops.end(), [](const auto &op) { return loia::holds_alternative<SetAudioMix>(op); }))
-            return guard.execute_mix(loia::move(*steps), options.mode);
-        if (!steps->empty() && options.mode == EditMode::Atomic) {
+        const bool pure_mix = !batch.ops.empty() && loia::all_of(batch.ops.begin(), batch.ops.end(),
+                                                                 [](const auto &op) { return loia::holds_alternative<SetAudioMix>(op); });
+        if (!batch.ops.empty() && !pure_mix && options.mode == EditMode::Atomic) {
+            auto &master = *st.master;
             if (st.revision == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
-            auto &master = *st.master;
             if (master.source_revision() == loia::max_value<loia::u64>())
                 return loia::Unexpected(
                     Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
-            saved_revision = st.revision;
-            if (auto result = guard.try_journal(batch, *steps)) return loia::move(*result);
-            checkpoint.emplace(engrave::score::ScoreCheckpoint::capture(master));
+            if (master.mutation_session()->undo_backend == engrave::score::UndoBackend::JOURNAL) {
+                master.begin_transaction();
+                recording = true;
+            } else {
+                checkpoint.emplace(engrave::score::ScoreCheckpoint::capture(master));
+            }
             defer_cleanup.emplace(master.mutation_session());
         }
+        auto steps = guard.prepare_batch(batch);
+        if (!steps) return loia::Unexpected(steps.error());
+        if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+        if (pure_mix) return guard.execute_mix(loia::move(*steps), options.mode);
+        executing = true;
         return guard.execute(steps->as_span(), options.mode);
     };
     if (options.mode == EditMode::Prefix) return attempt();
 
     Result<EditResult> result = attempt();
-    if (result || !checkpoint) {
+    if (recording) {
+        st.master->finish_transaction(result.has_value());
+        if (!result) {
+            while (st.layout_outputs.size() > output_count && !st.layout_outputs.back()->score()) st.layout_outputs.pop_back();
+            st.revision = saved_revision;
+        }
+    }
+    if (result || (!checkpoint && !recording)) {
         defer_cleanup.reset();
-        if (result && checkpoint) {
+        if (result && (recording || checkpoint)) {
             checkpoint.reset();
             st.master->mutation_session()->cleanup_detached();
         }
@@ -243,10 +257,10 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     // The guard, its closures and the registry diff must be gone before rollback
     // restores the DOM they reference.
     auto error = loia::move(result.error());
-    st.rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
+    if (checkpoint) st.rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
     error.poisoned = false;
     error.applied_ops.clear();
-    if (!error.op_index) return loia::Unexpected(loia::move(error));
+    if (!executing || !error.op_index) return loia::Unexpected(loia::move(error));
     return EditResult{.rejection = BatchRejection{*error.op_index, loia::move(error)}, .revision = st.revision};
 }
 

@@ -343,9 +343,13 @@ AccidentalType Accidental::name2subtype(loia::StrView tag) {
 //   setSubtype
 //---------------------------------------------------------
 
-void Accidental::set_subtype(loia::StrView tag) { set_accidental_type(name2subtype(tag)); }
+void Accidental::set_subtype(loia::StrView tag) {
+    before_write();
+    set_accidental_type(name2subtype(tag));
+}
 
 void Accidental::set_accidental_type(AccidentalType t) {
+    before_write();
     accidental_type_ = t;
     if (note()) {
         note()->set_cent_offset(Accidental::subtype2cent_offset(t));
@@ -413,6 +417,7 @@ PropertyValue Accidental::property_default_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Accidental::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::ACCIDENTAL_TYPE: set_accidental_type(AccidentalType(v.to_int())); break;
         case Pid::SMALL: is_small_ = v.to_bool(); break;

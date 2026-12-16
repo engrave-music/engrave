@@ -39,6 +39,7 @@ PropertyValue PartialTie::property_default_impl(Pid property_id) const {
 }
 
 bool PartialTie::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: set_partial_spanner_direction(v.value<PartialSpannerDirection>()); break;
         default: return Tie::set_property_impl(property_id, v);
@@ -48,12 +49,14 @@ bool PartialTie::set_property_impl(Pid property_id, const PropertyValue &v) {
 }
 
 void PartialTie::set_start_note_impl(Note *note) {
+    before_write();
     set_partial_spanner_direction(PartialSpannerDirection::OUTGOING);
     Tie::set_start_note_impl(note);
     Tie::set_end_note_impl(nullptr);
 }
 
 void PartialTie::set_end_note_impl(Note *note) {
+    before_write();
     set_partial_spanner_direction(PartialSpannerDirection::INCOMING);
     Tie::set_start_note_impl(nullptr);
     Tie::set_end_note_impl(note);

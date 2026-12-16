@@ -108,6 +108,7 @@ TripletFeel::TripletFeel(DummyParentOr<Segment> parent, TripletFeelType triplet_
 TripletFeel::TripletFeel(const TripletFeel &tf) : SystemText(ElementType::TRIPLET_FEEL, tf), triplet_feel_type_(tf.triplet_feel_type_) {}
 
 void TripletFeel::set_triplet_property() {
+    before_write();
     set_swing(true);
 
     switch (triplet_feel_type_) {

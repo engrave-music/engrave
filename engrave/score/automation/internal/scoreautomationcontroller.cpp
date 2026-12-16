@@ -182,11 +182,16 @@ const TempoTimeline &ScoreAutomationController::tempo_timeline(bool expand_repea
 }
 
 void ScoreAutomationController::set_tempo_multiplier(const BeatsPerSecond &bps) {
+    if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) {
+        tx->field(tempo_timeline_, TxTable::TIMELINE);
+        tx->field(flattened_tempo_timeline_, TxTable::TIMELINE);
+    }
     tempo_timeline_.set_tempo_multiplier(bps);
     flattened_tempo_timeline_.set_tempo_multiplier(bps);
 }
 
 void ScoreAutomationController::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
+    if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) tx->field(tempo_timeline_override_, TxTable::TIMELINE);
     tempo_timeline_override_ = loia::move(timeline);
 }
 
@@ -454,6 +459,10 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
 
     if (request.include_tempo) {
         // TempoTimeline falls back to the default tempo when the curve has no points
+        if (auto *tx = score_ ? score_->dom_pool()->recorder : nullptr) {
+            tx->field(tempo_timeline_, TxTable::TIMELINE);
+            tx->field(flattened_tempo_timeline_, TxTable::TIMELINE);
+        }
         tempo_timeline_.rebuild(ctx.tempo_curve(), ctx.pauses);
         flattened_tempo_timeline_.rebuild(ctx.no_repeat_tempo_curve, ctx.no_repeat_pauses);
     }

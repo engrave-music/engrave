@@ -121,7 +121,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             // Since version 400, the Style is usually stored in a separate file,
             // but we also support reading it from the mscx file.
             compat::ReadChordListHook clhook(score);
-            score->style().read(e, &clhook, score->msc_version());
+            score->mut_style().read(e, &clhook, score->msc_version());
             score->engraving_font_ = score->engraving_fonts()->font_by_name(score->style().style_st(Sid::MUSICAL_SYMBOL_FONT).view());
         } else if (tag == "copyright" || tag == "rights") {
             score->set_meta_tag("copyright", Text::read_xml_text(e, score));
@@ -202,7 +202,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
 
             const int defaults_version = m->style().default_style_version();
             s->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
-            s->style().set_default_style_version(defaults_version);
+            s->mut_style().set_default_style_version(defaults_version);
 
             auto ex = loia::make_box<Excerpt>(m);
             ex->set_excerpt_score(loia::move(part_owner));

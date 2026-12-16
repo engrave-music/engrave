@@ -98,6 +98,7 @@ Articulation::~Articulation() { release_layout_data(); }
 //---------------------------------------------------------
 
 void Articulation::set_sym_id(SymId id) {
+    before_write();
     sym_id_ = id;
     compute_categories();
     setup_show_on_tab_styles();
@@ -109,9 +110,13 @@ void Articulation::set_sym_id(SymId id) {
 //   setTextType
 //---------------------------------------------------------
 
-void Articulation::set_text_type(ArticulationTextType text_type) { text_type_ = text_type; }
+void Articulation::set_text_type(ArticulationTextType text_type) {
+    before_write();
+    text_type_ = text_type;
+}
 
 void Articulation::set_visible_impl(bool f) {
+    before_write();
     if (Text *t = text()) {
         t->set_visible(f);
     }
@@ -141,6 +146,7 @@ int Articulation::canonical_subtype() const {
 //---------------------------------------------------------
 
 void Articulation::set_up(bool val) {
+    before_write();
     Articulation::LayoutData *ldata = mutldata();
     ldata->up = val;
 
@@ -258,6 +264,7 @@ PropertyValue Articulation::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Articulation::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id(v.value<SymId>()); break;
         case Pid::DIRECTION: set_direction(v.value<DirectionV>()); break;
@@ -449,6 +456,7 @@ Sid Articulation::get_property_style_impl(Pid id) const {
 //---------------------------------------------------------
 
 void Articulation::reset_property_impl(Pid id) {
+    before_write();
     switch (id) {
         case Pid::DIRECTION:
         case Pid::ORNAMENT_STYLE: set_property(id, property_default(id)); return;
@@ -548,6 +556,7 @@ bool Articulation::is_basic_articulation() const {
 }
 
 void Articulation::setup_show_on_tab_styles() {
+    before_write();
     /// staccato
     if (is_staccato()) {
         show_on_tab_styles_ = {Sid::STACCATO_SHOW_TAB_COMMON, Sid::STACCATO_SHOW_TAB_SIMPLE};

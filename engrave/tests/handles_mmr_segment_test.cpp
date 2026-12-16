@@ -94,11 +94,11 @@ TEST("MmrOutput/BoundaryRenderDiscardAndTogglePreserveSource") {
         CHECK(master.layout_copy(*clef->element(0)) == nullptr);
         CHECK(write_inline_score(master) == cold);
     }
-    master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
+    master.mut_style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
     master.invalidate_layout(third->tick(), third->end_tick());
     REQUIRE((*document)->render({.format = engrave::RenderFormat::SVG}));
     CHECK(first->mm_rest() == nullptr);
-    master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
+    master.mut_style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
     master.invalidate_layout(third->tick(), third->end_tick());
     auto ranged = (*document)->render({.format = engrave::RenderFormat::SVG});
     REQUIRE(ranged);

@@ -249,6 +249,10 @@ void MasterScore::add_excerpt(loia::Box<Excerpt> owner, loia::usize index) {
     const auto at = index == engrave::base::nidx ? excerpts().size() : index;
     for (loia::usize i = at; i < excerpts().size(); ++i)
         if (auto *score = excerpts()[i]->excerpt_score()) touch_source_subtree(*score);
+    if (auto *tx = dom_pool()->recorder) {
+        tx->before_splice([this]() -> auto & { return excerpts_; }, at, 0, 1);
+        mutation_session()->provisional_excerpts.push_back(ex);
+    }
     excerpts_.insert(excerpts_.begin() + at, loia::move(owner).into_raw());
     source_child_added(*this, ex->excerpt_score());
     // A baseline on any surviving score includes the linked score set.
@@ -267,6 +271,7 @@ loia::Box<Excerpt> MasterScore::remove_excerpt(Excerpt *ex) {
     for (auto it = found; it != list.end(); ++it)
         if (auto *score = (*it)->excerpt_score()) touch_source_subtree(*score);
     source_child_removed(*this, ex->excerpt_score());
+    if (auto *tx = dom_pool()->recorder) tx->before_splice([this]() -> auto & { return excerpts_; }, found - list.begin(), 1, 0);
     list.erase(found);
     // A baseline on any surviving score includes the linked score set.
     for (auto *score : score_list_view()) score->record_layout_effect(layout_effect::structure);
@@ -402,6 +407,7 @@ void MasterScore::set_playback_score(Score *score) {
         return;
     }
 
+    before_midi_write();
     playback_score_ = score;
     for (const auto &[ref, id] : playback_settings_links_) unbind_channel(ref, id);
     playback_settings_links_.clear();

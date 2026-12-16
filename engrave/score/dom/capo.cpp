@@ -97,6 +97,7 @@ PropertyValue Capo::property_default_impl(Pid id) const {
 }
 
 bool Capo::set_property_impl(Pid id, const PropertyValue &val) {
+    before_write();
     if (id == Pid::ACTIVE) {
         params_.active = val.to_bool();
     } else if (id == Pid::CAPO_FRET_POSITION) {
@@ -127,7 +128,10 @@ bool Capo::set_property_impl(Pid id, const PropertyValue &val) {
 
 const CapoParams &Capo::params() const { return params_; }
 
-void Capo::set_params(const CapoParams &params) { params_ = params; }
+void Capo::set_params(const CapoParams &params) {
+    before_write();
+    params_ = params;
+}
 
 bool Capo::should_automatically_generate_text() const { return should_automatically_generate_text_; }
 

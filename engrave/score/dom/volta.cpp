@@ -89,6 +89,7 @@ Volta::Volta(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::VO
 /// \brief sorts the provided list in ascending order
 ///
 void Volta::set_endings(const loia::Vec<int> &l) {
+    before_write();
     record_repeat_write(*this);
     endings_ = l;
     loia::sort(endings_.begin(), endings_.end());
@@ -98,7 +99,10 @@ void Volta::set_endings(const loia::Vec<int> &l) {
 //   setText
 //---------------------------------------------------------
 
-void Volta::set_text(const loia::String &s) { set_begin_text(s); }
+void Volta::set_text(const loia::String &s) {
+    before_write();
+    set_begin_text(s);
+}
 
 //---------------------------------------------------------
 //   text
@@ -154,6 +158,7 @@ PropertyValue Volta::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Volta::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::VOLTA_ENDING: {
             set_endings(val.value<loia::Vec<int>>());
@@ -207,6 +212,7 @@ PropertyValue Volta::property_default_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 void Volta::set_channel() {
+    before_write();
     Measure *start_measure = Spanner::start_measure();
     Measure *end_measure = Spanner::end_measure();
 
@@ -310,7 +316,10 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
 //    deprecated
 //---------------------------------------------------------
 
-void Volta::set_volta_type(Type val) { set_end_hook_type(Type::CLOSED == val ? HookType::HOOK_90 : HookType::NONE); }
+void Volta::set_volta_type(Type val) {
+    before_write();
+    set_end_hook_type(Type::CLOSED == val ? HookType::HOOK_90 : HookType::NONE);
+}
 
 //---------------------------------------------------------
 //   voltaType

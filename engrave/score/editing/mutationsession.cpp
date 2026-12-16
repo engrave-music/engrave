@@ -94,6 +94,7 @@ bool MutationSession::mutate_authored(EngravingItem &owner, AuthoredChildKey key
     LayoutReadBarrier barrier;
     if (!valid_child_key(owner, key) || owner.is_layout_owned() || owner.master_score() != master_score_) return false;
     const auto apply = [&](EngravingItem &item) {
+        item.before_write();
         const bool applied = reset ? reset_child_override(item, key, pid) : set_child_override(item, key, pid, value, flags);
         if (applied && note_change(&item, pid)) master_score_->cmd_state().changes.changed_property_id_set.insert(pid);
         return applied;
@@ -117,6 +118,7 @@ bool MutationSession::mutate_authored(EngravingItem &owner, AuthoredChildKey key
 }
 
 void apply_property(EngravingObject &object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
+    object.before_write();
     if (reset_path && id == Pid::PATH &&
         (object.is_chord_line() && (loia::find(ChordLine::appearance_properties.begin(), ChordLine::appearance_properties.end(), id) !=
                                         ChordLine::appearance_properties.end() ||
@@ -566,6 +568,7 @@ bool note_change(EngravingObject *object, Pid property, bool adding) {
     auto *master = object->master_score();
     if (!master || !master->mutation_session()->is_active() || master->is_layout_locked()) return false;
     auto &state = master->cmd_state();
+    object->before_write();
     master->eid_register()->touch(*object);
     ++state.mutation_count;
     visit_compound_objects(object, [&](EngravingObject *changed) {
@@ -715,6 +718,7 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     if (master_score_->read_only()) return loia::Unexpected(loia::String("the engine rejected the mutation batch"));
     if (master_score_->source_revision() == loia::max_value<loia::u64>())
         return loia::Unexpected(loia::String("source revision exhausted"));
+    if (master_score_->dom_pool()->recorder) journal.phase = TransactionJournal::Phase::PREPARING;
     normalize_commit();
     if (auto verified = stage_rhythm(); !verified) return verified;
     prepare_changes();

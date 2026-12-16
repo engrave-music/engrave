@@ -41,9 +41,15 @@ using namespace engrave::score;
 
 MeasureBase::MeasureBase(const ElementType &type, Score *parent) : EngravingItem(type, parent) {}
 
-void MeasureBase::set_ownership_parent(Score *score) { EngravingItem::set_ownership_parent(score); }
+void MeasureBase::set_ownership_parent(Score *score) {
+    before_write();
+    EngravingItem::set_ownership_parent(score);
+}
 
-void MeasureBase::set_ownership_parent(Box *box) { EngravingItem::set_ownership_parent(box); }
+void MeasureBase::set_ownership_parent(Box *box) {
+    before_write();
+    EngravingItem::set_ownership_parent(box);
+}
 
 EngravingItem *MeasureBase::layout_parent_impl() const {
     if (auto *placed = system()) {
@@ -81,11 +87,13 @@ MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem
 }
 
 void MeasureBase::add_layout_element(EngravingItem *e) {
+    before_write();
     LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null());
     el_.push_back(EngravingObject::dom_handle(e));
 }
 
 bool MeasureBase::remove_layout_element(EngravingItem *e) {
+    before_write();
     return e && !e->dom_id().is_null() && engrave::base::remove(el_, EngravingObject::dom_handle(e));
 }
 
@@ -94,6 +102,7 @@ bool MeasureBase::remove_layout_element(EngravingItem *e) {
 //---------------------------------------------------------
 
 void MeasureBase::clear_elements() {
+    before_write();
     loia::Vec<ItemId> owned = loia::move(el_);
     el_.clear();
     for (ItemId id : owned) {
@@ -208,6 +217,7 @@ Page *MeasureBase::next_page() const {
 //---------------------------------------------------------
 
 void MeasureBase::add_impl(EngravingItem *e) {
+    before_write();
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -228,6 +238,7 @@ void MeasureBase::add_impl(EngravingItem *e) {
 //---------------------------------------------------------
 
 void MeasureBase::remove_impl(EngravingItem *el) {
+    before_write();
     if (!el || el->dom_id().is_null() || !engrave::base::remove(el_, EngravingObject::dom_handle(el))) {
         LOGD("MeasureBase(%p)::remove(%s,%p) not found", this, el->type_name(), el);
     } else {
@@ -412,6 +423,7 @@ Fraction MeasureBase::tick_impl() const {
 }
 
 void MeasureBase::set_tick(const Fraction &f) {
+    before_write();
     if (!tick_.identical(f)) {
         record_timeline_write(*this);
         record_rhythm_write(*this);
@@ -505,6 +517,7 @@ void MeasureBase::sync_break_flags(bool section_changed) {
 }
 
 void MeasureBase::change_break(bool v, LayoutBreakType type) {
+    before_write();
     MeasureBase *mb = (is_measure() && to_measure(this)->is_mm_rest()) ? to_measure(this)->mm_rest_last() : this;
     loia::Vec<EngravingItem *> remove;
     bool present = false;
@@ -787,9 +800,17 @@ static void clear_measure_layout_copies(MeasureBase *base) {
 
 MeasureBaseList::MeasureBaseList(Score *owner) : owner_(owner) {}
 
+void MeasureBaseList::before_splice(loia::usize pos, loia::usize remove, loia::usize insert) {
+    if (auto *tx = owner_ ? owner_->dom_pool()->recorder : nullptr) {
+        tx->before_splice([this]() -> auto & { return items_; }, pos, remove, insert);
+        tx->before_splice([this]() -> auto & { return ticks_; }, pos, remove, insert);
+    }
+}
+
 void MeasureBaseList::reindex_from(loia::usize start_idx) {
     for (loia::usize i = start_idx; i < items_.size(); ++i) {
         if (MeasureBase *m = resolve_dom_handle(owner_, items_[i])) {
+            m->before_write();
             m->list_index_ = static_cast<loia::u32>(i);
         }
     }
@@ -804,9 +825,11 @@ void MeasureBaseList::clear() {
     if (owner_) source_collection_cleared(*owner_, SourceCollection::MEASURES);
     for (MeasureBaseId id : items_) {
         if (MeasureBase *m = resolve_dom_handle(owner_, id)) {
+            m->before_write();
             m->list_index_ = MeasureBase::invalid_list_index;
         }
     }
+    before_splice(0, items_.size(), 0);
     items_.clear();
     ticks_.clear();
 }
@@ -821,10 +844,12 @@ loia::Vec<MeasureBase *> MeasureBaseList::take_all() {
     taken.reserve(items_.size());
     for (MeasureBaseId id : items_) {
         if (MeasureBase *m = resolve_dom_handle(owner_, id)) {
+            m->before_write();
             m->list_index_ = MeasureBase::invalid_list_index;
             taken.push_back(m);
         }
     }
+    before_splice(0, items_.size(), 0);
     ticks_.clear();
     items_.clear();
     return taken;
@@ -834,6 +859,7 @@ void MeasureBaseList::push_front(MeasureBase *m) {
     LOIA_DEBUG_ASSERT(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
     if (!owner_) owner_ = m->score();
     if (owner_) owner_->record_measure_membership();
+    before_splice(0, 0, 1);
     items_.insert(items_.begin(), EngravingObject::dom_handle(m));
     ticks_.insert(ticks_.begin(), m->tick().ticks());
     reindex_from(0);
@@ -845,8 +871,10 @@ void MeasureBaseList::append(MeasureBase *m) {
     if (!owner_) owner_ = m->score();
     const loia::u32 idx = static_cast<loia::u32>(items_.size());
     if (owner_) owner_->record_measure_membership();
+    before_splice(idx, 0, 1);
     items_.push_back(EngravingObject::dom_handle(m));
     ticks_.push_back(m->tick().ticks());
+    m->before_write();
     m->list_index_ = idx;
     if (owner_) source_child_added(*owner_, m);
 }
@@ -865,6 +893,7 @@ void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
     }
     const loia::usize idx = before->list_index_;
     if (owner_) owner_->record_measure_membership();
+    before_splice(idx, 0, 1);
     items_.insert(items_.begin() + idx, EngravingObject::dom_handle(m));
     ticks_.insert(ticks_.begin() + idx, m->tick().ticks());
     reindex_from(idx);
@@ -887,6 +916,7 @@ void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase 
     const loia::usize count = chain.size();
     const loia::usize old_size = items_.size();
     if (owner_) owner_->record_measure_membership();
+    before_splice(idx, 0, count);
     items_.resize(old_size + count);
     ticks_.resize(old_size + count);
     for (loia::usize i = old_size; i > idx; --i) {
@@ -915,8 +945,10 @@ void MeasureBaseList::remove(MeasureBase *m) {
     if (owner_) source_child_removed(*owner_, m);
     clear_measure_layout_copies(m);
     const loia::usize idx = m->list_index_;
+    m->before_write();
     m->list_index_ = MeasureBase::invalid_list_index;
     if (owner_) owner_->record_measure_membership();
+    before_splice(idx, 1, 0);
     items_.erase(items_.begin() + idx);
     ticks_.erase(ticks_.begin() + idx);
     reindex_from(idx);
@@ -936,9 +968,11 @@ void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
         if (!measure) continue;
         if (owner_) source_child_removed(*owner_, measure);
         clear_measure_layout_copies(measure);
+        measure->before_write();
         measure->list_index_ = MeasureBase::invalid_list_index;
     }
     if (owner_) owner_->record_measure_membership();
+    before_splice(first_idx, last_idx - first_idx + 1, 0);
     items_.erase(items_.begin() + first_idx, items_.begin() + last_idx + 1);
     ticks_.erase(ticks_.begin() + first_idx, ticks_.begin() + last_idx + 1);
     reindex_from(first_idx);
@@ -946,6 +980,8 @@ void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
 
 void MeasureBaseList::sync_tick(loia::u32 idx, int tick) {
     if (idx < ticks_.size()) {
+        if (ticks_[idx] == tick) return;
+        if (auto *tx = owner_ ? owner_->dom_pool()->recorder : nullptr) tx->before_splice([this]() -> auto & { return ticks_; }, idx, 1, 1);
         ticks_[idx] = tick;
     }
 }
@@ -994,6 +1030,8 @@ MeasureBase *MeasureBaseList::first_measure_base_at_tick(int tick) const {
 }
 
 void MeasureBaseList::update_tick_index() {
+    if (auto *tx = owner_ ? owner_->dom_pool()->recorder : nullptr)
+        tx->before_splice([this]() -> auto & { return ticks_; }, 0, ticks_.size(), items_.size());
     ticks_.resize(items_.size());
     for (loia::usize i = 0; i < items_.size(); ++i) {
         MeasureBase *mb = resolve_dom_handle(owner_, items_[i]);

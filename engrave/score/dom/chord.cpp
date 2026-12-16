@@ -376,6 +376,7 @@ Chord::Chord(const Chord &c, Chord *link_source) : ChordRest(c, link_source != n
 }
 
 void Chord::delete_all_notes() {
+    before_write();
     loia::Vec<NoteId> owned = loia::move(notes_);
     notes_.clear();
     for (NoteId id : owned) {
@@ -385,10 +386,12 @@ void Chord::delete_all_notes() {
 
 bool Chord::detach_note(const Note *note) {
     if (!note || note->dom_id().is_null()) return false;
+    before_write();
     return engrave::base::remove(notes_, EngravingObject::dom_handle(note));
 }
 
 void Chord::unlink_tracked_impl() {
+    before_write();
     ChordRest::unlink_tracked_impl();
     for (Note *n : notes()) {
         if (n) n->unlink_tracked();
@@ -497,12 +500,16 @@ Arpeggio *Chord::arpeggio() const { return resolve(arpeggio_); }
 
 Arpeggio *Chord::span_arpeggio() const { return resolve(span_arpeggio_); }
 
-void Chord::set_span_arpeggio(Arpeggio *a) { span_arpeggio_ = EngravingObject::dom_handle(a); }
+void Chord::set_span_arpeggio(Arpeggio *a) {
+    before_write();
+    span_arpeggio_ = EngravingObject::dom_handle(a);
+}
 
 void Chord::detach_tremolo_two_chord(TremoloTwoChord *cur) {
     if (!cur || tremolo_two_chord_ != EngravingObject::dom_handle(cur)) {
         return;
     }
+    before_write();
     source_child_removed(*this, cur);
     TDuration d;
     const Fraction f = ticks();
@@ -519,6 +526,7 @@ void Chord::detach_tremolo_two_chord(TremoloTwoChord *cur) {
 }
 
 void Chord::set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic) {
+    before_write();
     const ChordId self_id = dom_handle<Chord>();
     TremoloTwoChord *cur = resolve(tremolo_two_chord_);
     if (cur && tr && tr == cur) {
@@ -572,6 +580,7 @@ void Chord::set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic) {
 }
 
 void Chord::set_tremolo_single_chord(TremoloSingleChord *tr) {
+    before_write();
     TremoloSingleChord *cur_single = resolve(tremolo_single_chord_);
     if (cur_single && tr && tr == cur_single) {
         source_child_added(*this, tr);
@@ -606,6 +615,7 @@ void Chord::set_tremolo_single_chord(TremoloSingleChord *tr) {
 }
 
 void Chord::set_arpeggio(Arpeggio *a) {
+    before_write();
     Arpeggio *cur = resolve(arpeggio_);
     if (cur != a) source_child_removed(*this, cur);
     arpeggio_ = EngravingObject::dom_handle(a);
@@ -613,6 +623,7 @@ void Chord::set_arpeggio(Arpeggio *a) {
 }
 
 void Chord::add_impl(EngravingItem *e) {
+    before_write();
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -701,6 +712,7 @@ void Chord::add_impl(EngravingItem *e) {
 }
 
 void Chord::remove_impl(EngravingItem *e) {
+    before_write();
     if (!e) {
         return;
     }
@@ -844,6 +856,7 @@ void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func) const {
 }
 
 void Chord::set_track_impl(track_idx_t val) {
+    before_write();
     ChordRest::set_track_impl(val);
     if (has_layout_data()) {
         if (mutldata()->stem) mutldata()->stem->track = val;
@@ -1190,6 +1203,7 @@ const NoteParenthesisInfo *Chord::find_note_parenthesis_info(const Note *note) c
 }
 
 void Chord::add_note_parenthesis_info(NoteParenthesisInfo note_paren_info) {
+    before_write();
     if (!note_paren_info.score()) {
         note_paren_info.set_score(score());
     }
@@ -1208,6 +1222,7 @@ void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_i
 
     const loia::usize index = parenthesis_group_index(note_paren_info);
     if (index < note_parens_.size()) {
+        before_write();
         const auto grouped = [](const auto &entry) {
             return entry.child.subordinal == 1 &&
                    (entry.child.role == AuthoredChildRole::PAREN_LEFT || entry.child.role == AuthoredChildRole::PAREN_RIGHT);
@@ -1223,6 +1238,7 @@ void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_i
 }
 
 void Chord::add_note_to_parenthesis_info(Note *note, NoteParenthesisInfo *note_paren_info) {
+    before_write();
 
     if (!note_paren_info) {
         return;
@@ -1232,6 +1248,7 @@ void Chord::add_note_to_parenthesis_info(Note *note, NoteParenthesisInfo *note_p
 }
 
 void Chord::remove_note_from_parenthesis_info(Note *note, const NoteParenthesisInfo *group) {
+    before_write();
     const auto index = parenthesis_group_index(group);
     if (index < note_parens_.size()) note_parens_[index].remove_note(note);
 }
@@ -1260,6 +1277,7 @@ bool Chord::is_chord_playable() const {
 }
 
 void Chord::set_is_chord_playable(const bool is_playable) {
+    before_write();
     for (Note *note : notes()) {
         note->change_property(Pid::PLAY, is_playable);
     }
@@ -1293,6 +1311,7 @@ Note *Chord::find_note(int pitch, int skip) const {
 }
 
 void Chord::change_span_arpeggio(Arpeggio *a) {
+    before_write();
     if (span_arpeggio() == a) {
         return;
     }
@@ -1312,6 +1331,7 @@ ChordLine *Chord::chord_line() const {
 }
 
 void Chord::set_color_impl(const Color &color) {
+    before_write();
     ChordRest::set_color_impl(color);
 
     for (Note *note : notes()) {
@@ -1319,7 +1339,10 @@ void Chord::set_color_impl(const Color &color) {
     }
 }
 
-void Chord::set_stem_direction(DirectionV d) { stem_direction_ = d; }
+void Chord::set_stem_direction(DirectionV d) {
+    before_write();
+    stem_direction_ = d;
+}
 
 void Chord::local_spatium_changed_impl(double old_value, double new_value) {
     ChordRest::local_spatium_changed_impl(old_value, new_value);
@@ -1368,6 +1391,7 @@ PropertyValue Chord::property_default_impl(Pid property_id) const {
 }
 
 bool Chord::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::NO_STEM: set_no_stem(v.to_bool()); break;
         case Pid::SHOW_STEM_SLASH: request_show_stem_slash(v.to_bool()); break;
@@ -1521,6 +1545,7 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
 }
 
 void Chord::reset_impl() {
+    before_write();
     change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
     ChordRest::reset_impl();
 }
@@ -1531,6 +1556,7 @@ bool Chord::slash() {
 }
 
 void Chord::set_slash(bool flag, bool stemless) {
+    before_write();
     int line = 0;
     NoteHeadGroup head = NoteHeadGroup::HEAD_SLASH;
 
@@ -1627,6 +1653,7 @@ bool Chord::ends_note_anchored_line() const {
 //    - single note tremolos are optionally retained
 
 void Chord::remove_markings_impl(bool keep_tremolo) {
+    before_write();
     if (TremoloSingleChord *t = tremolo_single_chord(); t && !keep_tremolo) {
         remove(t);
     }
@@ -1729,6 +1756,7 @@ GraceNotesView Chord::grace_notes_before(bool filter_unplayable) const { return 
 GraceNotesView Chord::grace_notes_after(bool filter_unplayable) const { return {score(), &grace_notes_, true, filter_unplayable}; }
 
 void Chord::remove_all_grace_notes() {
+    before_write();
     for (Chord *grace : grace_notes()) source_child_removed(*this, grace);
     grace_notes_.clear();
 }
@@ -1756,6 +1784,7 @@ loia::Vec<Chord *> Chord::all_grace_chords_of_main_chord() {
 }
 
 void Chord::set_show_stem_slash_in_advance() {
+    before_write();
     if (note_type_ == NoteType::NORMAL) {
         return;
     }
@@ -1787,6 +1816,7 @@ void Chord::request_show_stem_slash(bool show) {
 }
 
 void Chord::sort_notes() {
+    before_write();
     loia::stable_sort(notes_.begin(), notes_.end(), [this](NoteId a, NoteId b) noexcept { return note_is_before(resolve(a), resolve(b)); });
 }
 
@@ -1826,6 +1856,7 @@ Chord *Chord::next_tied_chord(bool backwards, bool same_size) const {
 }
 
 void Chord::set_note_type(NoteType t) {
+    before_write();
     note_type_ = t;
     set_property(Pid::SHOW_STEM_SLASH, property_default(Pid::SHOW_STEM_SLASH));
 }
@@ -1870,7 +1901,10 @@ bool Chord::is_grace_bend_end() const {
     return false;
 }
 
-void Chord::set_is_trill_cue_note(bool v) { is_trill_cue_note_ = v; }
+void Chord::set_is_trill_cue_note(bool v) {
+    before_write();
+    is_trill_cue_note_ = v;
+}
 
 TremoloChordType Chord::tremolo_chord_type() const {
     if (TremoloTwoChord *t = tremolo_two_chord()) {
@@ -1890,6 +1924,7 @@ TremoloChordType Chord::tremolo_chord_type() const {
 }
 
 void Chord::change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
+    before_write();
     if (id == Pid::VISIBLE) {
         for (auto role : loia::Array{AuthoredChildRole::STEM, AuthoredChildRole::HOOK, AuthoredChildRole::STEM_SLASH})
             EditVisibility::change_chord_child_visible(this, role, new_value.to_bool());
@@ -1993,23 +2028,27 @@ loia::SmallVec<Spanner *, 4> Chord::ending_spanners() const {
 }
 
 void Chord::add_starting_spanner(Spanner *spanner) {
+    before_write();
     if (!spanner) return;
     LOIA_DEBUG_ASSERT(!spanner->dom_id().is_null());
     starting_spanners_.insert(SpannerId{spanner->dom_id()});
 }
 
 void Chord::remove_starting_spanner(Spanner *spanner) {
+    before_write();
     if (!spanner || spanner->dom_id().is_null()) return;
     starting_spanners_.erase(SpannerId{spanner->dom_id()});
 }
 
 void Chord::add_ending_spanner(Spanner *spanner) {
+    before_write();
     if (!spanner) return;
     LOIA_DEBUG_ASSERT(!spanner->dom_id().is_null());
     ending_spanners_.insert(SpannerId{spanner->dom_id()});
 }
 
 void Chord::remove_ending_spanner(Spanner *spanner) {
+    before_write();
     if (!spanner || spanner->dom_id().is_null()) return;
     ending_spanners_.erase(SpannerId{spanner->dom_id()});
 }

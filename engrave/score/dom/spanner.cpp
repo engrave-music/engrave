@@ -112,6 +112,7 @@ double Spanner::mag_impl() const {
 }
 
 void Spanner::detach_all_segments() {
+    before_write();
     if (is_slur_tie()) {
         if (has_layout_data()) {
             auto *st = static_cast<SlurTie *>(this);
@@ -151,6 +152,7 @@ void Spanner::removed_impl() {
 //    (not implemented yet).
 
 void Spanner::remove_unmanaged() {
+    before_write();
     if (is_lyrics_line()) {
         static_cast<LyricsLine *>(this)->remove_unmanaged_impl();
         return;
@@ -159,6 +161,7 @@ void Spanner::remove_unmanaged() {
 }
 
 void Spanner::remove_unmanaged_impl() {
+    before_write();
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
     if (score_store) score_store->retire_spanner_refs(*this);
     detach_all_segments();
@@ -166,6 +169,7 @@ void Spanner::remove_unmanaged_impl() {
 }
 
 void Spanner::insert_time_unmanaged(const Fraction &from_tick, const Fraction &len) {
+    before_write();
     Fraction new_tick1 = tick();
     Fraction new_tick2 = tick2();
 
@@ -272,6 +276,7 @@ void Spanner::apply_span(Fraction length) {
 }
 
 bool Spanner::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::PLAY: set_play_spanner(v.to_bool()); break;
         case Pid::SPANNER_TICK: apply_start_tick(v.value<Fraction>()); return true;
@@ -523,6 +528,7 @@ Note *Spanner::end_element_from_spanner(Spanner *sp, EngravingItem *new_start) {
 //    Sets up all the variables congruent with given start and end note anchors.
 
 void Spanner::set_note_span(Note *start_note, Note *end_note) {
+    before_write();
     if (anchor() != Anchor::NOTE) {
         return;
     }
@@ -747,6 +753,7 @@ Measure *Spanner::find_end_measure() const {
 }
 
 void Spanner::set_visible_impl(bool f) {
+    before_write();
     if (is_slur_tie()) {
         if (is_layout_data_current()) {
             for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
@@ -764,6 +771,7 @@ void Spanner::set_visible_impl(bool f) {
 }
 
 void Spanner::set_autoplace_impl(bool f) {
+    before_write();
     if (is_slur_tie()) {
         if (is_layout_data_current()) {
             for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
@@ -781,6 +789,7 @@ void Spanner::set_autoplace_impl(bool f) {
 }
 
 void Spanner::set_color_impl(const Color &col) {
+    before_write();
     if (is_slur_tie()) {
         if (is_layout_data_current()) {
             for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
@@ -798,6 +807,7 @@ void Spanner::set_color_impl(const Color &col) {
 }
 
 void Spanner::set_z_impl(int val) {
+    before_write();
     if (is_slur_tie()) {
         if (is_layout_data_current()) {
             for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
@@ -815,6 +825,7 @@ void Spanner::set_z_impl(int val) {
 }
 
 void Spanner::set_start_element(EngravingItem *e) {
+    before_write();
 #ifndef NDEBUG
     if (anchor() == Anchor::NOTE) {
         LOIA_DEBUG_ASSERT(!e || e->is_note());
@@ -825,6 +836,7 @@ void Spanner::set_start_element(EngravingItem *e) {
 }
 
 void Spanner::set_end_element(EngravingItem *e) {
+    before_write();
     if (is_laissez_vib()) {
         static_cast<LaissezVib *>(this)->set_end_element_impl(e);
         return;
@@ -833,6 +845,7 @@ void Spanner::set_end_element(EngravingItem *e) {
 }
 
 void Spanner::set_end_element_impl(EngravingItem *e) {
+    before_write();
 #ifndef NDEBUG
     if (anchor() == Anchor::NOTE) {
         LOIA_DEBUG_ASSERT(!e || e->is_note());
@@ -843,6 +856,7 @@ void Spanner::set_end_element_impl(EngravingItem *e) {
 }
 
 void Spanner::replace_endpoints(const Fraction &start, const Fraction &duration) {
+    before_write();
     if (tick_ == start && ticks_ == duration) return;
     if (is_volta()) record_repeat_write(*this);
     if (tick_ != start) touch_source_subtree(*this);
@@ -851,9 +865,13 @@ void Spanner::replace_endpoints(const Fraction &start, const Fraction &duration)
     if (score() && dom_id()) score()->spanner_map().replace_endpoints(SpannerId{dom_id()});
 }
 
-void Spanner::set_tick(const Fraction &v) { replace_endpoints(v, ticks_); }
+void Spanner::set_tick(const Fraction &v) {
+    before_write();
+    replace_endpoints(v, ticks_);
+}
 
 void Spanner::set_tick2(const Fraction &f) {
+    before_write();
     if (f < tick_) {
         replace_endpoints(f, tick_ - f);
     } else {
@@ -861,9 +879,13 @@ void Spanner::set_tick2(const Fraction &f) {
     }
 }
 
-void Spanner::set_ticks(const Fraction &f) { replace_endpoints(tick_, f.negative() ? -f : f); }
+void Spanner::set_ticks(const Fraction &f) {
+    before_write();
+    replace_endpoints(tick_, f.negative() ? -f : f);
+}
 
 void Spanner::set_play_spanner(bool p) {
+    before_write();
     if (play_spanner_ == p) return;
     play_spanner_ = p;
     if (is_volta()) record_repeat_write(*this);
@@ -883,6 +905,7 @@ bool Spanner::is_voice_specific() const {
 track_idx_t Spanner::track2() const { return can_be_cross_staff() ? track2_ : track(); }
 
 void Spanner::set_track2(track_idx_t v) {
+    before_write();
     if (!can_be_cross_staff()) {
         return;
     }
@@ -914,6 +937,7 @@ loia::usize Spanner::nsegments() const {
 }
 
 void Spanner::reset_segment_overrides(PropertyGroup group) {
+    before_write();
     if (score()->is_master()) return;
     const auto erased = authored_overrides.edit_entries().erase_if([group](const auto &entry) noexcept {
         const auto key = entry.child;

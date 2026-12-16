@@ -13,6 +13,14 @@ template <typename T>
 constexpr void check_pool_type(loia::Array<bool, 256> &seen, ElementType type) {
     static_assert(loia::is_base_of_v<EngravingObject, T>);
     static_assert(!__is_polymorphic(T));
+    using Traits = TxTraits<T>;
+    static_assert(requires(T &item, typename Traits::Image &image, void *mem) {
+        Traits::capture(item);
+        { Traits::retire_inert(item) } noexcept;
+        { Traits::restore_at(mem, loia::move(image)) } noexcept;
+        { Traits::finish_local(item) } noexcept;
+    });
+    static_assert(__is_nothrow_destructible(T) && __is_nothrow_destructible(typename Traits::Image));
     static_assert(alignof(T) >= 8 && sizeof(T) % 8 == 0);
     const auto idx = static_cast<unsigned char>(type);
     if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in DomPoolStore");
@@ -96,11 +104,26 @@ static_assert(validate_pool_registry());
 
 DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>(kind == DomPoolKind::LayoutPool)), pool_kind_(kind) {
     LOIA_DEBUG_ASSERT(kind == DomPoolKind::AuthoredPool || kind == DomPoolKind::LayoutPool);
-    pools_->for_each_slot(
-        [this]<typename Entry>(DomPoolSlot<Entry> &slot) { slot.pool.bind_lookup_view(&views_[static_cast<unsigned char>(Entry::type)]); });
+    pools_->for_each_slot([this]<typename Entry>(DomPoolSlot<Entry> &slot) {
+        if (!is_layout_pool()) slot.pool.bind_recorder(&recorder);
+        slot.pool.bind_lookup_view(&views_[static_cast<unsigned char>(Entry::type)]);
+    });
 }
 
 DomPoolStore::~DomPoolStore() noexcept = default;
+
+void DomPoolStore::before_write(DomId id) noexcept {
+    if (!recorder || id.is_null() || id.is_layout_pool()) return;
+    using Barrier = void (*)(Pools &, loia::u32);
+    static constexpr auto dispatch = []<typename... Entries>(DomPoolRegistry<Entries...> *) {
+        loia::Array<Barrier, 256> result{};
+        ((result[static_cast<unsigned char>(Entries::type)] =
+              [](Pools &pools, loia::u32 index) { pools.typed<typename Entries::Type>().record_slot(index); }),
+         ...);
+        return result;
+    }(static_cast<PooledDomTypes *>(nullptr));
+    if (auto fn = dispatch[static_cast<unsigned char>(id.type())]) fn(*pools_, id.index());
+}
 
 EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
     if (id.is_null() || id.is_layout_pool() != is_layout_pool()) [[unlikely]] {

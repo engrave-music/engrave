@@ -95,6 +95,7 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
 }
 
 void ChordRest::unlink_tracked_impl() {
+    before_write();
     DurationElement::unlink_tracked_impl();
     for (Lyrics *l : lyrics()) {
         if (l) l->unlink_tracked();
@@ -102,12 +103,14 @@ void ChordRest::unlink_tracked_impl() {
 }
 
 void ChordRest::add_el(EngravingItem *e) {
+    before_write();
     LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null());
     el_.push_back(EngravingObject::dom_handle(e));
     source_child_added(*this, e);
 }
 
 bool ChordRest::remove_el(EngravingItem *e) {
+    before_write();
     if (!e || e->dom_id().is_null() || !engrave::base::remove(el_, EngravingObject::dom_handle(e))) {
         return false;
     }
@@ -116,6 +119,7 @@ bool ChordRest::remove_el(EngravingItem *e) {
 }
 
 void ChordRest::delete_all_els() {
+    before_write();
     loia::Vec<ItemId> owned = loia::move(el_);
     el_.clear();
     for (ItemId id : owned) {
@@ -124,6 +128,7 @@ void ChordRest::delete_all_els() {
 }
 
 void ChordRest::delete_all_lyrics() {
+    before_write();
     loia::Vec<LyricsId> owned = loia::move(lyrics_);
     lyrics_.clear();
     for (LyricsId lid : owned) {
@@ -132,6 +137,7 @@ void ChordRest::delete_all_lyrics() {
 }
 
 loia::Vec<Lyrics *> ChordRest::take_lyrics() {
+    before_write();
     loia::Vec<Lyrics *> taken = lyrics().to_vec();
     lyrics_.clear();
     return taken;
@@ -158,6 +164,7 @@ ChordRest::~ChordRest() {
 }
 
 void ChordRest::detach_rendered_beam() {
+    before_write();
     if (!has_layout_data()) return;
     if (auto *beam = mutldata()->rendered_beam.value_or(authored_beam())) beam->remove_rendered(this);
 }
@@ -176,9 +183,13 @@ double ChordRest::right_edge() const { return is_chord() ? to_chord(this)->right
 
 double ChordRest::intrinsic_mag() const { return is_chord() ? to_chord(this)->intrinsic_mag_impl() : to_rest(this)->intrinsic_mag_impl(); }
 
-void ChordRest::set_beam(Beam *b) { beam_ = EngravingObject::dom_handle(b); }
+void ChordRest::set_beam(Beam *b) {
+    before_write();
+    beam_ = EngravingObject::dom_handle(b);
+}
 
 void ChordRest::set_beamlet(loia::Optional<BeamletRef> ref) {
+    before_write();
     const bool has_ref = ref && ref->beam;
     if (has_ref || has_layout_data()) mutldata()->beamlet = has_ref ? ref : loia::nullopt;
 }
@@ -192,24 +203,28 @@ const BeamSegment *ChordRest::beamlet() const {
 }
 
 void ChordRest::set_duration_type(DurationType t) {
+    before_write();
     if (is_rest()) record_rhythm_write(*this);
     duration_type_.set_type(t);
     cross_measure_ = CrossMeasure::UNKNOWN;
 }
 
 void ChordRest::set_duration_type(const Fraction &ticks) {
+    before_write();
     if (is_rest()) record_rhythm_write(*this);
     duration_type_.set_val(ticks.ticks());
     cross_measure_ = CrossMeasure::UNKNOWN;
 }
 
 void ChordRest::set_duration_type(TDuration v) {
+    before_write();
     if (is_rest()) record_rhythm_write(*this);
     duration_type_ = v;
     cross_measure_ = CrossMeasure::UNKNOWN;
 }
 
 void ChordRest::add_impl(EngravingItem *e) {
+    before_write();
     e->set_ownership_parent(this);
     e->set_track(track());
     switch (e->type()) {
@@ -229,6 +244,7 @@ void ChordRest::add_impl(EngravingItem *e) {
 }
 
 void ChordRest::remove_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
         case ElementType::LYRICS: {
             Lyrics *l = to_lyrics(e);
@@ -251,6 +267,7 @@ void ChordRest::remove_impl(EngravingItem *e) {
 ///                   a (new) beam)
 
 void ChordRest::remove_delete_beam(bool /*beamed*/) {
+    before_write();
     clear_beamlet();
     if (Beam *b = resolve(beam_)) {
         b->remove(this);
@@ -262,6 +279,7 @@ void ChordRest::remove_delete_beam(bool /*beamed*/) {
 }
 
 void ChordRest::replace_beam(Beam *new_beam) {
+    before_write();
     if (resolve(beam_) == new_beam) {
         return;
     }
@@ -294,6 +312,7 @@ Slur *ChordRest::slur(const ChordRest *second_chord_rest) const {
 }
 
 void ChordRest::change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
+    before_write();
     if (id == Pid::BEAM_MODE) {
         if (is_chord() && duration_type_.hooks() == 0) {
             const StaffType *tab = staff_type();
@@ -332,6 +351,7 @@ PropertyValue ChordRest::get_property_impl(Pid property_id) const {
 }
 
 bool ChordRest::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SMALL: set_small(v.to_bool()); break;
         case Pid::BEAM_MODE: set_beam_mode(v.value<BeamMode>()); break;
@@ -389,6 +409,7 @@ Segment *ChordRest::next_segment_after_cr(SegmentType types) const {
 }
 
 void ChordRest::set_track_impl(track_idx_t val) {
+    before_write();
     EngravingItem::set_track_impl(val);
     process_siblings([val](EngravingItem *e) { e->set_track(val); });
 }
@@ -459,6 +480,7 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) cons
 bool ChordRest::is_melisma_end() const { return ldata()->melisma_end; }
 
 void ChordRest::set_melisma_end(bool v) {
+    before_write();
     mutldata()->melisma_end = v;
     // TODO: don't take "false" at face value
     // check to see if some other melisma ends here,
@@ -505,6 +527,7 @@ int ChordRest::last_verse(PlacementV p) const {
 //    - single note tremolos are optionally retained
 
 void ChordRest::remove_markings(bool keep_tremolo) {
+    before_write();
     if (is_chord()) {
         to_chord(this)->remove_markings_impl(keep_tremolo);
     }

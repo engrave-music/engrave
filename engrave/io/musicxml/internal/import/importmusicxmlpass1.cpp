@@ -376,7 +376,7 @@ void MusicXmlParserPass1::set_exporter_software(loia::String &exporter) {
 void MusicXmlParserPass1::set_exporter_styles() {
     // If exporters have different default styles to MuseScore, assume they are being used here
     if (sib_or_dolet()) {
-        score_->style().set(Sid::FRET_FRETS, 5);
+        score_->mut_style().set(Sid::FRET_FRETS, 5);
     }
 }
 
@@ -1822,9 +1822,9 @@ static void update_styles(Score *score, const loia::String &word_family, const l
         const TextStyle *ts = text_style(tid);
         for (const TextStyleProperty &a : *ts) {
             if (a.pid == Pid::FONT_FACE && !need_use_default_font) {
-                score->style().set(a.sid, word_family);
+                score->mut_style().set(a.sid, word_family);
             } else if (a.pid == Pid::FONT_SIZE && dbl_word_size > epsilon && !need_use_default_size) {
-                score->style().set(a.sid, dbl_word_size);
+                score->mut_style().set(a.sid, dbl_word_size);
             }
         }
     }
@@ -1832,12 +1832,12 @@ static void update_styles(Score *score, const loia::String &word_family, const l
     // handle lyrics odd and even lines separately
     if (!lyric_family.empty()) {
         if (!need_use_default_font) {
-            score->style().set(Sid::LYRICS_ODD_FONT_FACE, lyric_family);
-            score->style().set(Sid::LYRICS_EVEN_FONT_FACE, lyric_family);
+            score->mut_style().set(Sid::LYRICS_ODD_FONT_FACE, lyric_family);
+            score->mut_style().set(Sid::LYRICS_EVEN_FONT_FACE, lyric_family);
         }
         if (dbl_lyric_size > epsilon) {
-            score->style().set(Sid::LYRICS_ODD_FONT_SIZE, dbl_lyric_size);
-            score->style().set(Sid::LYRICS_EVEN_FONT_SIZE, dbl_lyric_size);
+            score->mut_style().set(Sid::LYRICS_ODD_FONT_SIZE, dbl_lyric_size);
+            score->mut_style().set(Sid::LYRICS_EVEN_FONT_SIZE, dbl_lyric_size);
         }
     }
 }
@@ -1847,16 +1847,16 @@ static void update_styles(Score *score, const loia::String &word_family, const l
 //---------------------------------------------------------
 
 static void set_page_format(Score *score, const PageFormat &pf) {
-    score->style().set(Sid::PAGE_WIDTH, pf.size.width());
-    score->style().set(Sid::PAGE_HEIGHT, pf.size.height());
-    score->style().set(Sid::PAGE_PRINTABLE_WIDTH, pf.printable_width);
-    score->style().set(Sid::PAGE_EVEN_LEFT_MARGIN, pf.even_left_margin);
-    score->style().set(Sid::PAGE_ODD_LEFT_MARGIN, pf.odd_left_margin);
-    score->style().set(Sid::PAGE_EVEN_TOP_MARGIN, pf.even_top_margin);
-    score->style().set(Sid::PAGE_EVEN_BOTTOM_MARGIN, pf.even_bottom_margin);
-    score->style().set(Sid::PAGE_ODD_TOP_MARGIN, pf.odd_top_margin);
-    score->style().set(Sid::PAGE_ODD_BOTTOM_MARGIN, pf.odd_bottom_margin);
-    score->style().set(Sid::PAGE_TWOSIDED, pf.twosided);
+    score->mut_style().set(Sid::PAGE_WIDTH, pf.size.width());
+    score->mut_style().set(Sid::PAGE_HEIGHT, pf.size.height());
+    score->mut_style().set(Sid::PAGE_PRINTABLE_WIDTH, pf.printable_width);
+    score->mut_style().set(Sid::PAGE_EVEN_LEFT_MARGIN, pf.even_left_margin);
+    score->mut_style().set(Sid::PAGE_ODD_LEFT_MARGIN, pf.odd_left_margin);
+    score->mut_style().set(Sid::PAGE_EVEN_TOP_MARGIN, pf.even_top_margin);
+    score->mut_style().set(Sid::PAGE_EVEN_BOTTOM_MARGIN, pf.even_bottom_margin);
+    score->mut_style().set(Sid::PAGE_ODD_TOP_MARGIN, pf.odd_top_margin);
+    score->mut_style().set(Sid::PAGE_ODD_BOTTOM_MARGIN, pf.odd_bottom_margin);
+    score->mut_style().set(Sid::PAGE_TWOSIDED, pf.twosided);
 }
 
 static double scale_text(const loia::String &str, const Sid font_face_sid, const double font_size, const Score *score) {
@@ -1889,7 +1889,7 @@ static void scale_copyright_text(Score *score) {
 
     if (size_ratio < 1) {
         const double new_size = loia::floor(font_size * size_ratio * 10) / 10;
-        score->style().set(Sid::COPYRIGHT_FONT_SIZE, new_size);
+        score->mut_style().set(Sid::COPYRIGHT_FONT_SIZE, new_size);
     }
 }
 
@@ -1945,10 +1945,10 @@ void MusicXmlParserPass1::defaults() {
             }
             double spatium_value = ::engrave::score::dpmm * (millimeter * 10.0 / tenths);
             if (is_import_layout) {
-                score_->style().set_spatium(spatium_value);
+                score_->mut_style().set_spatium(spatium_value);
             }
         } else if (e_.name() == "concert-score") {
-            score_->style().set(Sid::CONCERT_PITCH, true);
+            score_->mut_style().set(Sid::CONCERT_PITCH, true);
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "page-layout") {
             PageFormat pf;
@@ -1963,7 +1963,7 @@ void MusicXmlParserPass1::defaults() {
                 } else if (e_.name() == "system-distance") {
                     const Spatium val(e_.read_double() / 10.0);
                     if (is_import_layout) {
-                        score_->style().set(Sid::MIN_SYSTEM_DISTANCE, val);
+                        score_->mut_style().set(Sid::MIN_SYSTEM_DISTANCE, val);
                         //LOGD("system distance %f", val.val());
                     }
                 } else if (e_.name() == "top-system-distance") {
@@ -1971,17 +1971,17 @@ void MusicXmlParserPass1::defaults() {
                 } else if (e_.name() == "system-dividers") {
                     while (e_.read_next_start_element()) {
                         if (e_.name() == "left-divider") {
-                            score_->style().set(Sid::DIVIDER_LEFT, (e_.ascii_attribute("print-object") != "no"));
+                            score_->mut_style().set(Sid::DIVIDER_LEFT, (e_.ascii_attribute("print-object") != "no"));
                             if (is_import_layout) {
-                                score_->style().set(Sid::DIVIDER_LEFT_X, e_.double_attribute("relative-x") / 10.0);
-                                score_->style().set(Sid::DIVIDER_LEFT_Y, e_.double_attribute("relative-y") / 10.0);
+                                score_->mut_style().set(Sid::DIVIDER_LEFT_X, e_.double_attribute("relative-x") / 10.0);
+                                score_->mut_style().set(Sid::DIVIDER_LEFT_Y, e_.double_attribute("relative-y") / 10.0);
                             }
                             e_.skip_current_element();
                         } else if (e_.name() == "right-divider") {
-                            score_->style().set(Sid::DIVIDER_RIGHT, (e_.ascii_attribute("print-object") != "no"));
+                            score_->mut_style().set(Sid::DIVIDER_RIGHT, (e_.ascii_attribute("print-object") != "no"));
                             if (is_import_layout) {
-                                score_->style().set(Sid::DIVIDER_RIGHT_X, e_.double_attribute("relative-x") / 10.0);
-                                score_->style().set(Sid::DIVIDER_RIGHT_Y, e_.double_attribute("relative-y") / 10.0);
+                                score_->mut_style().set(Sid::DIVIDER_RIGHT_X, e_.double_attribute("relative-x") / 10.0);
+                                score_->mut_style().set(Sid::DIVIDER_RIGHT_Y, e_.double_attribute("relative-y") / 10.0);
                             }
                             e_.skip_current_element();
                         } else {
@@ -1997,7 +1997,7 @@ void MusicXmlParserPass1::defaults() {
                 if (e_.name() == "staff-distance") {
                     const Spatium val(e_.read_double() / 10.0);
                     if (is_import_layout) {
-                        score_->style().set(Sid::STAFF_DISTANCE, val);
+                        score_->mut_style().set(Sid::STAFF_DISTANCE, val);
                     }
                 } else {
                     skip_log_curr_elem();
@@ -2055,47 +2055,47 @@ void MusicXmlParserPass1::defaults() {
 
 void MusicXmlParserPass1::set_style(const loia::String &type, const double val) {
     if (type == "light barline") {
-        score_->style().set(Sid::BAR_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::BAR_WIDTH, Spatium(val / 10));
     } else if (type == "heavy barline") {
-        score_->style().set(Sid::END_BAR_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::END_BAR_WIDTH, Spatium(val / 10));
     } else if (type == "beam") {
-        score_->style().set(Sid::BEAM_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::BEAM_WIDTH, Spatium(val / 10));
     } else if (type == "bracket") {
-        score_->style().set(Sid::BRACKET_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::BRACKET_WIDTH, Spatium(val / 10));
     } else if (type == "dashes") {
-        score_->style().set(Sid::LYRICS_DASH_LINE_THICKNESS, Spatium(val / 10));
+        score_->mut_style().set(Sid::LYRICS_DASH_LINE_THICKNESS, Spatium(val / 10));
     } else if (type == "enclosure") {
-        score_->style().set(Sid::STAFF_TEXT_FRAME_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::STAFF_TEXT_FRAME_WIDTH, Spatium(val / 10));
     } else if (type == "ending") {
-        score_->style().set(Sid::VOLTA_LINE_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::VOLTA_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "extend") {
-        score_->style().set(Sid::LYRICS_LINE_THICKNESS, Spatium(val / 10));
+        score_->mut_style().set(Sid::LYRICS_LINE_THICKNESS, Spatium(val / 10));
     } else if (type == "leger") {
-        score_->style().set(Sid::LEDGER_LINE_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::LEDGER_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "pedal") {
-        score_->style().set(Sid::PEDAL_LINE_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::PEDAL_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "octave shift") {
-        score_->style().set(Sid::OTTAVA_LINE_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::OTTAVA_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "staff") {
-        score_->style().set(Sid::STAFF_LINE_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::STAFF_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "stem") {
-        score_->style().set(Sid::STEM_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::STEM_WIDTH, Spatium(val / 10));
     } else if (type == "tuplet bracket") {
-        score_->style().set(Sid::TUPLET_BRACKET_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::TUPLET_BRACKET_WIDTH, Spatium(val / 10));
     } else if (type == "wedge") {
-        score_->style().set(Sid::HAIRPIN_LINE_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::HAIRPIN_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "slur middle") {
-        score_->style().set(Sid::SLUR_MID_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::SLUR_MID_WIDTH, Spatium(val / 10));
     } else if (type == "slur tip") {
-        score_->style().set(Sid::SLUR_END_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::SLUR_END_WIDTH, Spatium(val / 10));
     } else if (type == "tie middle") {
-        score_->style().set(Sid::TIE_MID_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::TIE_MID_WIDTH, Spatium(val / 10));
     } else if (type == "tie tip") {
-        score_->style().set(Sid::TIE_END_WIDTH, Spatium(val / 10));
+        score_->mut_style().set(Sid::TIE_END_WIDTH, Spatium(val / 10));
     } else if ((type == "cue")) {
-        score_->style().set(Sid::SMALL_NOTE_MAG, val / 100);
+        score_->mut_style().set(Sid::SMALL_NOTE_MAG, val / 100);
     } else if ((type == "grace")) {
-        score_->style().set(Sid::GRACE_NOTE_MAG, val / 100);
+        score_->mut_style().set(Sid::GRACE_NOTE_MAG, val / 100);
     } else if ((type == "grace-cue")) {
         // not supported
     }
@@ -2317,7 +2317,7 @@ void MusicXmlParserPass1::part_group(const int score_parts, MusicXmlPartGroupLis
                 barline_span = false;
             }
         } else if (e_.name() == "group-time") {
-            score_->style().set(Sid::TIME_SIG_PLACEMENT, TimeSigPlacement::ACROSS_STAVES);
+            score_->mut_style().set(Sid::TIME_SIG_PLACEMENT, TimeSigPlacement::ACROSS_STAVES);
             e_.skip_current_element(); // skip but don't log
         } else {
             skip_log_curr_elem();

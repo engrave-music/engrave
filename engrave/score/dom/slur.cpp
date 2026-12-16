@@ -72,6 +72,7 @@ double Slur::scaling_factor_impl() const {
 }
 
 void Slur::change_incoming(bool incoming) {
+    before_write();
     if (incoming == is_incoming()) {
         return;
     }
@@ -80,6 +81,7 @@ void Slur::change_incoming(bool incoming) {
 }
 
 void Slur::change_outgoing(bool outgoing) {
+    before_write();
     if (outgoing == is_outgoing()) {
         return;
     }
@@ -88,6 +90,7 @@ void Slur::change_outgoing(bool outgoing) {
 }
 
 void Slur::set_incoming(bool incoming) {
+    before_write();
     if (incoming == is_incoming()) {
         return;
     }
@@ -96,6 +99,7 @@ void Slur::set_incoming(bool incoming) {
 }
 
 void Slur::set_outgoing(bool outgoing) {
+    before_write();
     if (outgoing == is_outgoing()) {
         return;
     }
@@ -144,6 +148,7 @@ bool Slur::is_outgoing() const {
 }
 
 void Slur::change_start_end_elements(ChordRest *scr, ChordRest *ecr) {
+    before_write();
     for (EngravingObject *lsp : link_list()) {
         Spanner *sp = to_spanner(lsp);
         if (sp == this) {
@@ -184,6 +189,7 @@ void Slur::change_start_end_elements(ChordRest *scr, ChordRest *ecr) {
 //---------------------------------------------------------
 
 void Slur::set_track_impl(track_idx_t n) {
+    before_write();
     EngravingItem::set_track_impl(n);
     if (is_layout_data_current()) {
         for (SlurTieSegmentData &ss : mutldata()->slur_segments) {
@@ -221,6 +227,7 @@ PropertyValue Slur::property_default_impl(Pid id) const {
 }
 
 bool Slur::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: set_partial_spanner_direction(v.value<PartialSpannerDirection>()); break;
         default: return SlurTie::set_property_impl(property_id, v);

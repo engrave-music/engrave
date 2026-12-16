@@ -143,6 +143,7 @@ BendType Bend::parse_bend_type_from_curve() const {
 }
 
 void Bend::update_points_by_bend_type(const BendType bend_type) {
+    before_write();
     switch (bend_type) {
         case BendType::BEND: points_ = ::bend_curve; break;
         case BendType::BEND_RELEASE: points_ = ::bend_release_curve; break;
@@ -175,6 +176,7 @@ PropertyValue Bend::get_property_impl(Pid id) const {
 //---------------------------------------------------------
 
 bool Bend::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     switch (id) {
         case Pid::FONT_FACE: font_face_ = v.value<loia::String>(); break;
         case Pid::FONT_SIZE: font_size_ = v.to_real(); break;

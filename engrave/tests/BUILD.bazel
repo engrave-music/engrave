@@ -306,6 +306,17 @@ cc_module_binary(
         "text_provenance_test.cpp",
     ] + glob(["harness/**/*.cpp"]),
     copts = ENGINE_COPTS,
+    # Only the core test executable counts allocations during journal replay.
+    linkopts = select({
+        "@platforms//os:windows": [
+            "-Wl,--wrap=_ZN4loia11alloc_bytesEyy",
+            "-Wl,--wrap=_ZN4loia13realloc_bytesEPvyyy",
+        ],
+        "//conditions:default": [
+            "-Wl,--wrap=_ZN4loia11alloc_bytesEmm",
+            "-Wl,--wrap=_ZN4loia13realloc_bytesEPvmmm",
+        ],
+    }),
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_tests", []),
     src_imports = SRC_IMPORTS.get("engrave_core_tests", {}),
     deps = [

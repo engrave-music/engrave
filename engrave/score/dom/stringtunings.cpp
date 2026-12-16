@@ -98,6 +98,7 @@ PropertyValue StringTunings::property_default_impl(Pid id) const {
 }
 
 bool StringTunings::set_property_impl(Pid id, const PropertyValue &val) {
+    before_write();
     if (id == Pid::STRINGTUNINGS_STRINGS_COUNT) {
         Fraction tick = this->tick();
         if (staff()->is_tab_staff(tick)) {
@@ -134,17 +135,24 @@ bool StringTunings::set_property_impl(Pid id, const PropertyValue &val) {
 const StringData *StringTunings::string_data() const { return &string_data_; }
 
 void StringTunings::set_string_data(const StringData &string_data) {
+    before_write();
     string_data_.set(string_data);
     trigger_layout();
 }
 
 const loia::String &StringTunings::preset() const { return preset_; }
 
-void StringTunings::set_preset(const loia::String &preset) { preset_ = preset; }
+void StringTunings::set_preset(const loia::String &preset) {
+    before_write();
+    preset_ = preset;
+}
 
 const loia::Vec<string_idx_t> &StringTunings::visible_strings() const { return visible_strings_; }
 
-void StringTunings::set_visible_strings(const loia::Vec<string_idx_t> &visible_strings) { visible_strings_ = visible_strings; }
+void StringTunings::set_visible_strings(const loia::Vec<string_idx_t> &visible_strings) {
+    before_write();
+    visible_strings_ = visible_strings;
+}
 
 bool StringTunings::no_string_visible() const {
     const auto &blocks = ldata()->blocks;

@@ -110,6 +110,7 @@ PropertyValue Fermata::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 void Fermata::apply_placement(PlacementV value) {
+    before_write();
     if (value == placement()) return;
     const auto name = SymNames::name_for_sym_id(sym_id_);
     const bool up = place_above();
@@ -120,6 +121,7 @@ void Fermata::apply_placement(PlacementV value) {
 }
 
 bool Fermata::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id_and_time_stretch(v.value<SymId>()); break;
         case Pid::PLACEMENT: apply_placement(v.value<PlacementV>()); break;
@@ -161,6 +163,7 @@ PropertyValue Fermata::property_default_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 void Fermata::reset_property_impl(Pid id) {
+    before_write();
     switch (id) {
         case Pid::TIME_STRETCH: set_property(id, property_default(id)); return;
 
@@ -182,6 +185,7 @@ double Fermata::mag_impl() const {
 }
 
 void Fermata::set_sym_id_and_time_stretch(SymId id) {
+    before_write();
     sym_id_ = id;
     time_stretch_ = time_stretch_ == -1 ? property_default(Pid::TIME_STRETCH).value<double>() : -1;
 }

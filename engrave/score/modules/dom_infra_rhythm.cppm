@@ -430,6 +430,8 @@ public:
     loia::Vec<RepeatSegmentInfo> segment_info_list() const;
 
 private:
+    friend struct CheckpointAccess;
+    void before_rebuild();
     void clear_segments();
     void collect_repeat_list_elements();
     loia::Pair<loia::Vec<RepeatListElementList>::iterator, RepeatListElementList::iterator>

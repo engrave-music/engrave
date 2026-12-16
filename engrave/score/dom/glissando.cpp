@@ -347,6 +347,7 @@ PropertyValue Glissando::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Glissando::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::GLISS_TYPE: set_glissando_type(v.value<GlissandoType>()); break;
         case Pid::GLISS_TEXT: set_text(v.value<loia::String>()); break;

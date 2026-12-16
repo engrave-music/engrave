@@ -58,7 +58,10 @@ struct TremAnchor {
 //---------------------------------------------------------
 
 struct Beam final : BeamBase {
+    friend struct TxTraits<Beam>;
 private:
+    Beam(Beam &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::BEAM)
 
 public:
@@ -92,7 +95,10 @@ public:
 
     void remove_element_id(ChordRestId id);
 
-    inline void clear() { elements_.clear(); }
+    inline void clear() {
+        before_write();
+        elements_.clear();
+    }
 
     bool empty() const;
 
@@ -122,9 +128,15 @@ public:
 
     inline double grow_right() const { return grow_right_; }
 
-    inline void set_grow_left(double val) { grow_left_ = val; }
+    inline void set_grow_left(double val) {
+        before_write();
+        grow_left_ = val;
+    }
 
-    inline void set_grow_right(double val) { grow_right_ = val; }
+    inline void set_grow_right(double val) {
+        before_write();
+        grow_right_ = val;
+    }
 
     PairF beam_pos() const;
     void set_beam_pos(const PairF &bp);
@@ -292,7 +304,10 @@ inline BeamGroupStep beam_group_step(ChordRest *pending, bool active, ChordRest 
 export namespace engrave::score {
 
 struct TremoloSingleChord final : EngravingItem {
+    friend struct TxTraits<TremoloSingleChord>;
 private:
+    TremoloSingleChord(TremoloSingleChord &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::TREMOLO_SINGLECHORD)
 
 public:
@@ -329,7 +344,10 @@ public:
 
     inline bool play_tremolo() const { return play_tremolo_; }
 
-    inline void set_play_tremolo(bool v) { play_tremolo_ = v; }
+    inline void set_play_tremolo(bool v) {
+        before_write();
+        play_tremolo_ = v;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -339,7 +357,10 @@ public:
 
     inline const engrave::base::draw::PainterPath &path() const { return path_; }
 
-    inline void set_path(const engrave::base::draw::PainterPath &p) { path_ = p; }
+    inline void set_path(const engrave::base::draw::PainterPath &p) {
+        before_write();
+        path_ = p;
+    }
 
     void compute_shape();
 
@@ -363,7 +384,10 @@ private:
 export namespace engrave::score {
 
 struct TremoloTwoChord final : BeamBase {
+    friend struct TxTraits<TremoloTwoChord>;
 private:
+    TremoloTwoChord(TremoloTwoChord &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::TREMOLO_TWOCHORD)
 
 public:
@@ -423,7 +447,10 @@ public:
 
     inline TremoloStyle tremolo_style() const { return style_; }
 
-    inline void set_tremolo_style(TremoloStyle v) { style_ = v; }
+    inline void set_tremolo_style(TremoloStyle v) {
+        before_write();
+        style_ = v;
+    }
 
     void set_direction_impl(DirectionV v);
 
@@ -435,7 +462,10 @@ public:
 
     inline bool play_tremolo() const { return play_tremolo_; }
 
-    inline void set_play_tremolo(bool v) { play_tremolo_ = v; }
+    inline void set_play_tremolo(bool v) {
+        before_write();
+        play_tremolo_ = v;
+    }
 
     bool custom_style_applicable() const;
 
@@ -458,7 +488,10 @@ public:
 
     inline const engrave::base::draw::PainterPath &path() const { return path_; }
 
-    inline void set_path(const engrave::base::draw::PainterPath &p) { path_ = p; }
+    inline void set_path(const engrave::base::draw::PainterPath &p) {
+        before_write();
+        path_ = p;
+    }
 
     void compute_shape();
     //! -----------------
@@ -497,6 +530,11 @@ export namespace engrave::score {
 //!    A single tuplet note has duration of _baseLen * _ratio.denominator() / _ratio.numerator().
 
 struct Tuplet final : DurationElement {
+    friend struct TxTraits<Tuplet>;
+private:
+    Tuplet(Tuplet &&) noexcept = default;
+public:
+
     struct LayoutData : public DurationElement::LayoutData {
         loia::Optional<bool> up;
         bool has_bracket = false;
@@ -537,32 +575,49 @@ public:
 
     inline TupletBracketType bracket_type() const { return bracket_type_; }
 
-    inline void set_number_type(TupletNumberType val) { number_type_ = val; }
+    inline void set_number_type(TupletNumberType val) {
+        before_write();
+        number_type_ = val;
+    }
 
-    inline void set_bracket_type(TupletBracketType val) { bracket_type_ = val; }
+    inline void set_bracket_type(TupletBracketType val) {
+        before_write();
+        bracket_type_ = val;
+    }
 
     inline bool has_bracket() const { return ldata()->has_bracket; }
 
     inline Spatium bracket_width() const { return bracket_width_; }
 
-    inline void set_bracket_width(Spatium s) { bracket_width_ = s; }
+    inline void set_bracket_width(Spatium s) {
+        before_write();
+        bracket_width_ = s;
+    }
 
     inline const Fraction &ratio() const { return ratio_; }
 
     inline void set_ratio(const Fraction &r) {
+        before_write();
         record_rhythm_write(*this);
         ratio_ = r;
     }
 
-    inline void set_user_point1(PointF p) { user_p1_ = p; }
+    inline void set_user_point1(PointF p) {
+        before_write();
+        user_p1_ = p;
+    }
 
-    inline void set_user_point2(PointF p) { user_p2_ = p; }
+    inline void set_user_point2(PointF p) {
+        before_write();
+        user_p2_ = p;
+    }
 
     loia::SmallVec<DurationElement *, 8> elements() const;
 
     inline const loia::Vec<DurationElementId> &element_ids() const noexcept { return current_elements_; }
 
     inline void clear() {
+        before_write();
         record_rhythm_write(*this);
         current_elements_.clear();
     }
@@ -575,11 +630,17 @@ public:
 
     inline TDuration base_len() const { return base_len_; }
 
-    inline void set_base_len(const TDuration &d) { base_len_ = d; }
+    inline void set_base_len(const TDuration &d) {
+        before_write();
+        base_len_ = d;
+    }
 
     void dump_impl() const;
 
-    inline void set_direction(DirectionV d) { direction_ = d; }
+    inline void set_direction(DirectionV d) {
+        before_write();
+        direction_ = d;
+    }
 
     inline DirectionV direction() const { return direction_; }
 
@@ -595,6 +656,7 @@ public:
     Fraction rtick_impl() const;
 
     inline void set_tick(const Fraction &v) {
+        before_write();
         record_rhythm_write(*this);
         tick_ = v;
     }

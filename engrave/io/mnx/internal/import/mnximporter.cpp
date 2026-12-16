@@ -474,7 +474,7 @@ void MnxImporter::create_key_sig(engrave::score::Measure *measure, int key_fifth
                     // measure has not been added to score yet, so use nmeasures to calculate the measure.
                     LOGW() << "invalid mnx transposed key fifths " << transp_fifths << " for measure at index " << score_->nmeasures();
                     // set the document to concert pitch and let MuseScore deal with it.
-                    score_->style().set(Sid::CONCERT_PITCH, true);
+                    score_->mut_style().set(Sid::CONCERT_PITCH, true);
                 }
             }
         }

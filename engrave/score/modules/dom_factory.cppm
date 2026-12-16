@@ -1075,6 +1075,10 @@ void DomPoolStore::destroy(T *ptr, loia::u32 slot_index) noexcept {
     LOIA_DEBUG_ASSERT(ptr != nullptr);
     LOIA_DEBUG_ASSERT(ptr->dom_id().is_layout_pool() == is_layout_pool());
     LOIA_DEBUG_ASSERT(ptr->dom_id().index() == slot_index);
+    if constexpr (loia::is_same_v<T, Part> || loia::is_same_v<T, SharedPart> || loia::is_same_v<T, InstrumentChange> ||
+                  loia::is_same_v<T, StaffState>) {
+        if (recorder && ptr->score()) ptr->master_score()->before_midi_write();
+    }
     pools_->typed<T>().destroy(ptr, slot_index);
 }
 

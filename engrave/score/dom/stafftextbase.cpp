@@ -66,6 +66,7 @@ StaffTextBase::StaffTextBase(ElementType type, const StaffTextBase &st)
 }
 
 void StaffTextBase::clear() {
+    before_write();
     for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         channel_names_[voice].clear();
     }
@@ -73,12 +74,14 @@ void StaffTextBase::clear() {
 }
 
 void StaffTextBase::clear_aeolus_stops() {
+    before_write();
     for (int i = 0; i < 4; ++i) {
         aeolus_stops_[i] = 0;
     }
 }
 
 void StaffTextBase::set_aeolus_stop(int group, int idx, bool val) {
+    before_write();
     if (val) {
         aeolus_stops_[group] |= (1 << idx);
     } else {
@@ -86,7 +89,10 @@ void StaffTextBase::set_aeolus_stop(int group, int idx, bool val) {
     }
 }
 
-void StaffTextBase::set_aeolus_stop(int group, int val) { aeolus_stops_[group] = val; }
+void StaffTextBase::set_aeolus_stop(int group, int val) {
+    before_write();
+    aeolus_stops_[group] = val;
+}
 
 bool StaffTextBase::get_aeolus_stop(int group, int idx) const { return aeolus_stops_[group] & (1 << idx); }
 

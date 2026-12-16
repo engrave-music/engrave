@@ -57,6 +57,7 @@ engrave::score::rendering::score::LayoutDataStore &DocumentState::adopt_layout_o
                                                                                       LayoutOutputs &outputs) {
     using engrave::score::rendering::score::LayoutDataStore;
     auto *existing = score.layout_data_store();
+    if (existing && score.dom_pool()->recorder) return *existing;
     if (loia::any_of(outputs.begin(), outputs.end(), [existing](const auto &output) { return output.get() == existing; })) return *existing;
     for (loia::usize i = outputs.size(); i > 0; --i) {
         if (outputs[i - 1]->score() == nullptr) outputs.erase(outputs.begin() + (i - 1));
@@ -348,7 +349,7 @@ void DocumentState::ensure_layout(const engrave::score::Score &score, engrave::s
         }
     }
     state.revision = geometry_generation;
-    if (enable_incremental_layout) capture_baseline(incremental_states[score.dom_id()], score, *engine);
+    if (enable_incremental_layout && !score.dom_pool()->recorder) capture_baseline(incremental_states[score.dom_id()], score, *engine);
 }
 
 void DocumentState::discard_layout_output(engrave::score::Score &score) {

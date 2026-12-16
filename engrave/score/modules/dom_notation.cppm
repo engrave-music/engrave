@@ -104,6 +104,10 @@ loia::FlatSet<SymId> flip_articulations(const loia::FlatSet<SymId> &articulation
 //---------------------------------------------------------
 
 struct Articulation : EngravingItem {
+    friend struct TxTraits<Articulation>;
+protected:
+    Articulation(Articulation &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::ARTICULATION)
 
@@ -138,7 +142,10 @@ public:
     void reset_property_impl(Pid id);
     Sid get_property_style_impl(Pid id) const;
 
-    inline void set_direction(DirectionV d) { direction_ = d; }
+    inline void set_direction(DirectionV d) {
+        before_write();
+        direction_ = d;
+    }
 
     inline DirectionV direction() const { return direction_; }
 
@@ -150,19 +157,31 @@ public:
 
     inline ArticulationAnchor anchor() const { return anchor_; }
 
-    inline void set_anchor(ArticulationAnchor v) { anchor_ = v; }
+    inline void set_anchor(ArticulationAnchor v) {
+        before_write();
+        anchor_ = v;
+    }
 
     inline OrnamentStyle ornament_style() const { return ornament_style_; }
 
-    inline void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
+    inline void set_ornament_style(OrnamentStyle val) {
+        before_write();
+        ornament_style_ = val;
+    }
 
     inline bool play_articulation() const { return play_articulation_; }
 
-    inline void set_play_articulation(bool val) { play_articulation_ = val; }
+    inline void set_play_articulation(bool val) {
+        before_write();
+        play_articulation_ = val;
+    }
 
     inline loia::String channel_name() const { return channel_name_; }
 
-    inline void set_channel_name(const loia::String &s) { channel_name_ = s; }
+    inline void set_channel_name(const loia::String &s) {
+        before_write();
+        channel_name_ = s;
+    }
 
     inline bool is_double() const { return categories_ & ArticulationCategory::DOUBLE; }
 
@@ -258,7 +277,10 @@ inline const Articulation *to_articulation(const EngravingObject *e) {
 export namespace engrave::score {
 
 struct Ornament final : Articulation {
+    friend struct TxTraits<Ornament>;
 private:
+    Ornament(Ornament &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::ORNAMENT)
 
 public:
@@ -322,7 +344,10 @@ public:
 
     void set_track_impl(track_idx_t val);
 
-    inline void set_show_cue_note(AutoOnOff show) { show_cue_note_ = show; }
+    inline void set_show_cue_note(AutoOnOff show) {
+        before_write();
+        show_cue_note_ = show;
+    }
 
 private:
     void update_accidentals_above_and_below();
@@ -375,6 +400,10 @@ struct TappingHalfSlurData {
 };
 
 struct Tapping : Articulation {
+    friend struct TxTraits<Tapping>;
+protected:
+    Tapping(Tapping &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::TAPPING)
 
@@ -394,7 +423,10 @@ public:
 
     inline TappingHand hand() const { return hand_; }
 
-    inline void set_hand(TappingHand h) { hand_ = h; }
+    inline void set_hand(TappingHand h) {
+        before_write();
+        hand_ = h;
+    }
 
     inline TappingText *text() const { return is_layout_data_current() ? ldata()->tapping_text : nullptr; }
 
@@ -447,7 +479,10 @@ inline const Tapping *to_tapping(const EngravingObject *e) {
 }
 
 struct TappingText final : TextBase {
+    friend struct TxTraits<TappingText>;
 private:
+    TappingText(TappingText &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::TAPPING_TEXT)
 
 public:
@@ -478,13 +513,19 @@ public:
 
     double mag_impl() const;
 
-    inline void set_sym_id(SymId id) { sym_id_ = id; }
+    inline void set_sym_id(SymId id) {
+        before_write();
+        sym_id_ = id;
+    }
 
     inline SymId sym_id() const { return sym_id_; }
 
     inline double pause() const { return pause_; }
 
-    inline void set_pause(double v) { pause_ = v; }
+    inline void set_pause(double v) {
+        before_write();
+        pause_ = v;
+    }
 
     inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
@@ -533,7 +574,10 @@ struct Dyn {
 //-----------------------------------------------------------------------------
 
 struct Dynamic final : TextBase {
+    friend struct TxTraits<Dynamic>;
 private:
+    Dynamic(Dynamic &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::DYNAMIC)
 
 public:
@@ -561,7 +605,10 @@ public:
 
     inline Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 
-    inline void set_dynamic_type(DynamicType val) { dynamic_type_ = val; }
+    inline void set_dynamic_type(DynamicType val) {
+        before_write();
+        dynamic_type_ = val;
+    }
 
     void set_dynamic_type(const loia::String &);
     void set_plain_text_impl(PlainText text);
@@ -570,7 +617,10 @@ public:
 
     void reset_impl();
 
-    inline void set_velocity(int v) { velocity_ = v; }
+    inline void set_velocity(int v) {
+        before_write();
+        velocity_ = v;
+    }
 
     int velocity() const;
 
@@ -581,7 +631,10 @@ public:
 
     inline DynamicSpeed vel_change_speed() const { return vel_change_speed_; }
 
-    inline void set_vel_change_speed(DynamicSpeed val) { vel_change_speed_ = val; }
+    inline void set_vel_change_speed(DynamicSpeed val) {
+        before_write();
+        vel_change_speed_ = val;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -601,7 +654,10 @@ public:
 
     inline bool play_dynamic() const { return play_dynamic_; }
 
-    inline void set_play_dynamic(bool v) { play_dynamic_ = v; }
+    inline void set_play_dynamic(bool v) {
+        before_write();
+        play_dynamic_ = v;
+    }
 
     static int dynamic_velocity(DynamicType t);
 
@@ -620,9 +676,15 @@ public:
     bool has_left_grip() const;
     bool has_right_grip() const;
 
-    inline void reset_left_drag_offset() { left_drag_offset_ = 0.0; }
+    inline void reset_left_drag_offset() {
+        before_write();
+        left_drag_offset_ = 0.0;
+    }
 
-    inline void reset_right_drag_offset() { right_drag_offset_ = 0.0; }
+    inline void reset_right_drag_offset() {
+        before_write();
+        right_drag_offset_ = 0.0;
+    }
 
     inline double left_drag_offset() const { return left_drag_offset_; }
 
@@ -667,7 +729,10 @@ inline const Dynamic *to_dynamic(const EngravingObject *e) {
 export namespace engrave::score {
 
 struct Expression final : TextBase {
+    friend struct TxTraits<Expression>;
 private:
+    Expression(Expression &&) noexcept = default;
+
     M_PROPERTY(bool, snap_to_dynamics, set_snap_to_dynamics)
     DECLARE_CLASSOF(ElementType::EXPRESSION)
 
@@ -750,7 +815,10 @@ public:
 
     inline EmbellishmentType embel_type() const { return embel_type_; }
 
-    inline void set_embel_type(EmbellishmentType val) { embel_type_ = val; }
+    inline void set_embel_type(EmbellishmentType val) {
+        before_write();
+        embel_type_ = val;
+    }
 
     double mag_impl() const;
 
@@ -827,29 +895,50 @@ public:
 
     inline const PitchValues &points() const { return points_; }
 
-    inline void add_point(const PitchValue &pv) { points_.push_back(pv); }
+    inline void add_point(const PitchValue &pv) {
+        before_write();
+        points_.push_back(pv);
+    }
 
-    inline void set_points(const PitchValues &p) { points_ = p; }
+    inline void set_points(const PitchValues &p) {
+        before_write();
+        points_ = p;
+    }
 
     inline bool play_bend() const { return play_bend_; }
 
-    inline void set_play_bend(bool v) { play_bend_ = v; }
+    inline void set_play_bend(bool v) {
+        before_write();
+        play_bend_ = v;
+    }
 
     inline loia::String font_face() const { return font_face_; }
 
-    inline void set_font_face(loia::String f) { font_face_ = f; }
+    inline void set_font_face(loia::String f) {
+        before_write();
+        font_face_ = f;
+    }
 
     inline double font_size() const { return font_size_; }
 
-    inline void set_font_size(double s) { font_size_ = s; }
+    inline void set_font_size(double s) {
+        before_write();
+        font_size_ = s;
+    }
 
     inline FontStyle font_style() const { return font_style_; }
 
-    inline void set_font_style(FontStyle s) { font_style_ = s; }
+    inline void set_font_style(FontStyle s) {
+        before_write();
+        font_style_ = s;
+    }
 
     inline Spatium line_width() const { return line_width_; }
 
-    inline void set_line_width(Spatium w) { line_width_ = w; }
+    inline void set_line_width(Spatium w) {
+        before_write();
+        line_width_ = w;
+    }
 
     engrave::base::draw::Font font(double) const;
 
@@ -915,7 +1004,10 @@ public:
 
     inline const PitchValues &points() const { return points_; }
 
-    inline void set_points(const PitchValues &p) { points_ = p; }
+    inline void set_points(const PitchValues &p) {
+        before_write();
+        points_ = p;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -923,15 +1015,24 @@ public:
 
     inline double user_mag() const { return user_mag_; }
 
-    inline void set_user_mag(double m) { user_mag_ = m; }
+    inline void set_user_mag(double m) {
+        before_write();
+        user_mag_ = m;
+    }
 
-    inline void set_line_width(Spatium v) { lw_ = v; }
+    inline void set_line_width(Spatium v) {
+        before_write();
+        lw_ = v;
+    }
 
     inline Spatium line_width() const { return lw_; }
 
     inline bool play() const { return play_; }
 
-    inline void set_play(bool val) { play_ = val; }
+    inline void set_play(bool val) {
+        before_write();
+        play_ = val;
+    }
 
     struct LayoutData : public EngravingItem::LayoutData {
         PolygonF polygon;
@@ -1017,7 +1118,10 @@ enum HarpStringType : unsigned char { D, C, B, E, F, G, A };
 inline constexpr int harp_string_no = 7;
 
 struct HarpPedalDiagram final : TextBase {
+    friend struct TxTraits<HarpPedalDiagram>;
 private:
+    HarpPedalDiagram(HarpPedalDiagram &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::HARP_DIAGRAM)
 
 public:
@@ -1088,7 +1192,10 @@ public:
 
     inline bool play_play_tech_annotation() const { return play_play_tech_annotation_; }
 
-    inline void set_play_play_tech_annotation(bool play) { play_play_tech_annotation_ = play; }
+    inline void set_play_play_tech_annotation(bool play) {
+        before_write();
+        play_play_tech_annotation_ = play;
+    }
 
     bool is_handbells_symbol() const;
 
@@ -1192,7 +1299,10 @@ inline const Sticking *to_sticking(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct StringTunings final : StaffTextBase {
+    friend struct TxTraits<StringTunings>;
 private:
+    StringTunings(StringTunings &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::STRING_TUNINGS)
 
 public:

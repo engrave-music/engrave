@@ -88,6 +88,7 @@ EngravingItem *decoration_item(Score &score, const AuthoredTarget &target, bool 
     }
     if (item && !item->generated()) return item;
     if (!create) return nullptr;
+    measure->before_write();
     if (item) score.remove_element_tracked(item);
     if (label->slot == MeasureDecorationSlot::MeasureNumber)
         item = Factory::create_measure_number(measure);
@@ -162,6 +163,7 @@ extern "C++" bool MutationSession::mutate_authored(Score &score, const AuthoredT
     if (auto *range = loia::get_if<MMRestDecorationTarget>(&target)) {
         using Slot = MMRestDecorationSlot;
         const bool rest = range->slot == Slot::Rest;
+        if (auto *measure = measure_of(score, range->first)) measure->before_write();
         auto *record = range_record(score, *range, !reset);
         if (!record) return false;
         if (rest) {
@@ -208,6 +210,7 @@ Beam *EditBeam::promote_group(ChordRest &member) {
         auto *beam = Factory::create_beam(first->score());
         beam->set_track(first->track());
         beam->assign_new_eid();
+        first->before_write();
         beam->add(first);
         note_change(first);
         return beam;
@@ -259,13 +262,24 @@ static bool change_authored(Score &score, const AuthoredTarget &target, Pid pid,
     auto *session = master.mutation_session();
     const auto apply = [&] { return session->mutate_authored(score, target, pid, value, flags, reset); };
     if (session->is_active()) return apply();
-    auto checkpoint = ScoreCheckpoint::capture(master);
-    session->begin();
-    if (apply() && !session->reject_after(RollbackPoint::AUTHORED) && session->prepare_commit() && session->commit_prepared()) return true;
-    const bool changed = master.cmd_state().mutation_count != 0;
-    session->end_for_rollback();
-    if (changed) loia::move(checkpoint).rollback(master);
-    return false;
+    loia::Optional<ScoreCheckpoint> checkpoint;
+    if (session->undo_backend == UndoBackend::JOURNAL)
+        master.begin_transaction();
+    else
+        checkpoint.emplace(ScoreCheckpoint::capture(master));
+    bool committed;
+    {
+        ScopedDeferCleanupDetached defer(session);
+        session->begin();
+        committed = apply() && !session->reject_after(RollbackPoint::AUTHORED) && session->prepare_commit() && session->commit_prepared();
+        if (!committed) session->end_for_rollback();
+        if (!checkpoint)
+            master.finish_transaction(committed);
+        else if (!committed)
+            loia::move(*checkpoint).rollback(master);
+    }
+    if (committed) session->cleanup_detached();
+    return committed;
 }
 
 bool set_authored(Score &score, const AuthoredTarget &target, Pid pid, const PropertyValue &value, PropertyFlags flags) {

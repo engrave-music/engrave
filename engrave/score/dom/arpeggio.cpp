@@ -123,6 +123,7 @@ void Arpeggio::find_and_attach_to_chords() {
 }
 
 void Arpeggio::detach_from_chords(track_idx_t strack, track_idx_t etrack) {
+    before_write();
     Chord *chord_value = chord();
     if (!chord_value || !chord_value->segment()) return;
     const auto limit = chord_value->segment()->ntracks();
@@ -215,6 +216,7 @@ void Arpeggio::rebase_end_anchor(AnchorRebaseDirection direction) {
 //---------------------------------------------------------
 
 void Arpeggio::spatium_changed_impl(double old_value, double new_value) {
+    before_write();
     user_len1_ *= (new_value / old_value);
     user_len2_ *= (new_value / old_value);
 }
@@ -224,6 +226,7 @@ void Arpeggio::spatium_changed_impl(double old_value, double new_value) {
 //---------------------------------------------------------
 
 void Arpeggio::reset_impl() {
+    before_write();
     change_property(Pid::ARP_USER_LEN1, 0.0);
     change_property(Pid::ARP_USER_LEN2, 0.0);
     EngravingItem::reset_impl();
@@ -255,6 +258,7 @@ engrave::score::PropertyValue Arpeggio::get_property_impl(Pid property_id) const
 //---------------------------------------------------------
 
 bool Arpeggio::set_property_impl(Pid property_id, const engrave::score::PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::ARPEGGIO_TYPE: set_arpeggio_type(ArpeggioType(val.to_int())); break;
         case Pid::TIME_STRETCH: set_stretch(val.to_double()); break;

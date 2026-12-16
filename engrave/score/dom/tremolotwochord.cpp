@@ -87,13 +87,20 @@ TremoloTwoChord::~TremoloTwoChord() {
 
 Chord *TremoloTwoChord::chord1() const { return resolve(chord1_); }
 
-void TremoloTwoChord::set_chord1(Chord *ch) { chord1_ = EngravingObject::dom_handle(ch); }
+void TremoloTwoChord::set_chord1(Chord *ch) {
+    before_write();
+    chord1_ = EngravingObject::dom_handle(ch);
+}
 
 Chord *TremoloTwoChord::chord2() const { return resolve(chord2_); }
 
-void TremoloTwoChord::set_chord2(Chord *ch) { chord2_ = EngravingObject::dom_handle(ch); }
+void TremoloTwoChord::set_chord2(Chord *ch) {
+    before_write();
+    chord2_ = EngravingObject::dom_handle(ch);
+}
 
 void TremoloTwoChord::set_chords(Chord *c1, Chord *c2) {
+    before_write();
     chord1_ = EngravingObject::dom_handle(c1);
     chord2_ = EngravingObject::dom_handle(c2);
 }
@@ -127,6 +134,7 @@ PointF TremoloTwoChord::chord_beam_anchor(const ChordRest *chord, ChordBeamAncho
 //---------------------------------------------------------
 
 void TremoloTwoChord::set_tremolo_type(TremoloType t) {
+    before_write();
     IF_ASSERT_FAILED(is_tremolo_two_chord(t)) { return; }
     tremolo_type_ = t;
     switch (tremolo_type()) {
@@ -151,6 +159,7 @@ void TremoloTwoChord::set_tremolo_type(TremoloType t) {
 //---------------------------------------------------------
 
 void TremoloTwoChord::reset_impl() {
+    before_write();
     EngravingItem::reset_impl();
     if (has_manual_beam_position()) {
         //undoChangeProperty(Pid::BEAM_POS, PropertyValue::fromValue(beamPos()));
@@ -165,6 +174,7 @@ void TremoloTwoChord::reset_impl() {
 //---------------------------------------------------------
 
 void TremoloTwoChord::set_direction_impl(DirectionV d) {
+    before_write();
     if (direction() == d) {
         return;
     }
@@ -197,6 +207,7 @@ bool TremoloTwoChord::cross_staff_beam_between() const {
 TDuration TremoloTwoChord::duration_type() const { return duration_type_; }
 
 void TremoloTwoChord::set_duration_type(TDuration d) {
+    before_write();
     if (duration_type_ == d) {
         return;
     }
@@ -227,6 +238,7 @@ Fraction TremoloTwoChord::tremolo_len() const {
 //---------------------------------------------------------
 
 void TremoloTwoChord::set_beam_pos(const PairF &bp) {
+    before_write();
     const int idx = direction_idx();
     authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(idx)},
                             Pid::BEAM_POS,
@@ -235,6 +247,7 @@ void TremoloTwoChord::set_beam_pos(const PairF &bp) {
 }
 
 void TremoloTwoChord::set_beam_fragment(const BeamFragment &bf) {
+    before_write();
     const int idx = direction_idx();
     set_beam_pos(PairF(bf.py1[idx] / spatium(), bf.py2[idx] / spatium()));
 }
@@ -288,6 +301,7 @@ PropertyValue TremoloTwoChord::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool TremoloTwoChord::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     if (property_id == Pid::GENERATED) return EngravingItem::set_property_impl(property_id, val);
     switch (property_id) {
         case Pid::TREMOLO_TYPE: set_tremolo_type(TremoloType(val.to_int())); break;
@@ -330,6 +344,7 @@ void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func
 }
 
 void TremoloTwoChord::clear_beam_segments_impl() {
+    before_write();
     if (Chord *c1 = chord1(); c1 && c1->has_layout_data() && c1->ldata()->beamlet && c1->ldata()->beamlet->beam == this) {
         c1->clear_beamlet();
     }
@@ -404,6 +419,7 @@ PainterPath TremoloTwoChord::base_path(double stretch) const {
 }
 
 void TremoloTwoChord::compute_shape() {
+    before_write();
     path_ = base_path();
     setbbox(path_.bounding_rect());
 }

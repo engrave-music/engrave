@@ -80,7 +80,7 @@ int ReadContext::file_division(int t) const { return score_->file_division(t); }
 
 double ReadContext::spatium() const { return score_->style().spatium(); }
 
-void ReadContext::set_spatium(double v) { score_->style().set(Sid::SPATIUM, v); }
+void ReadContext::set_spatium(double v) { score_->mut_style().set(Sid::SPATIUM, v); }
 
 DummyParent *ReadContext::dummy() const { return score_->dummy(); }
 

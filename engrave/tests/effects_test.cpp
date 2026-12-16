@@ -247,7 +247,7 @@ TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
     {
         auto doc = open_path(write470_sibling("ties.mscx"));
         REQUIRE(doc);
-        master_of(**doc).style().set(Sid::MASK_TIES, true);
+        master_of(**doc).mut_style().set(Sid::MASK_TIES, true);
         const auto lenient = export_470(**doc, false);
         REQUIRE(lenient);
         REQUIRE(lenient->warnings.size() == 1u);
@@ -264,7 +264,7 @@ TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
         REQUIRE(warnings.size() == 2u);
         CHECK(warnings.front().code == engrave::export_warning_code::mask_style_dropped);
         CHECK((warnings.back().object && warnings.back().object->kind == "tie"));
-        master_of(**doc).style().set(Sid::MASK_TIES, false);
+        master_of(**doc).mut_style().set(Sid::MASK_TIES, false);
         expect_refused(**doc, "B470_UNSUPPORTED_FEATURE", "This score contains content the 4.70 writer cannot convert.");
 
         // Degradations precede the unsupported feature under either policy.

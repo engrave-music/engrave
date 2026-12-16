@@ -63,7 +63,10 @@ public:
 
     static loia::String read_xml_text(XmlReader &r, Score *score);
 
-    inline void set_layout_to_parent_width(bool v) { layout_to_parent_width_ = v; }
+    inline void set_layout_to_parent_width(bool v) {
+        before_write();
+        layout_to_parent_width_ = v;
+    }
 
     bool has_voice_assignment_properties_impl() const;
     VoiceAssignment voice_assignment() const;
@@ -84,7 +87,10 @@ inline const Text *to_text(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct StaffText final : StaffTextBase {
+    friend struct TxTraits<StaffText>;
 private:
+    StaffText(StaffText &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::STAFF_TEXT)
 
 public:
@@ -137,6 +143,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct SystemText : StaffTextBase {
+    friend struct TxTraits<SystemText>;
+protected:
+    SystemText(SystemText &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::SYSTEM_TEXT)
 
@@ -173,6 +183,11 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct MeasureNumberBase : TextBase {
+    friend struct TxTraits<MeasureNumberBase>;
+protected:
+    MeasureNumberBase(MeasureNumberBase &&) noexcept = default;
+public:
+
 public:
     MeasureNumberBase(const ElementType &type, DummyParentOr<Measure> parent, TextStyleType = TextStyleType::DEFAULT);
     MeasureNumberBase(const MeasureNumberBase &other);
@@ -187,6 +202,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct MeasureNumber : MeasureNumberBase {
+    friend struct TxTraits<MeasureNumber>;
+protected:
+    MeasureNumber(MeasureNumber &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::MEASURE_NUMBER)
 
@@ -212,6 +231,10 @@ export namespace engrave::score {
 enum struct MMRestRangeBracketType : unsigned char { BRACKETS, PARENTHESES, NONE };
 
 struct MMRestRange : MeasureNumberBase {
+    friend struct TxTraits<MMRestRange>;
+protected:
+    MMRestRange(MMRestRange &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::MMREST_RANGE)
 
@@ -291,9 +314,15 @@ public:
 
     inline const StyledText &play_count_custom_text() const { return play_count_custom_text_; }
 
-    inline void set_play_count_custom_text(const loia::String &v) { play_count_custom_text_ = parse_rich_text_xml(v.view()); }
+    inline void set_play_count_custom_text(const loia::String &v) {
+        before_write();
+        play_count_custom_text_ = parse_rich_text_xml(v.view());
+    }
 
-    inline void set_play_count_text_setting(const AutoCustomHide &v) { play_count_text_setting_ = v; }
+    inline void set_play_count_text_setting(const AutoCustomHide &v) {
+        before_write();
+        play_count_text_setting_ = v;
+    }
 
     inline AutoCustomHide play_count_text_setting() const { return play_count_text_setting_; }
 
@@ -338,13 +367,19 @@ public:
 
     inline InstrumentNameRole instrument_name_role() const { return instrument_name_role_; }
 
-    inline void set_instrument_name_role(InstrumentNameRole v) { instrument_name_role_ = v; }
+    inline void set_instrument_name_role(InstrumentNameRole v) {
+        before_write();
+        instrument_name_role_ = v;
+    }
 
     System *system() const;
 
     inline SysStaff *sys_staff() const { return sys_staff_; }
 
-    inline void set_sys_staff(SysStaff *s) { sys_staff_ = s; }
+    inline void set_sys_staff(SysStaff *s) {
+        before_write();
+        sys_staff_ = s;
+    }
 
     double largest_staff_spatium() const;
 
@@ -414,7 +449,10 @@ enum struct TripletFeelType : unsigned char { NONE, TRIPLET_8TH, TRIPLET_16TH, D
 //---------------------------------------------------------
 
 struct TripletFeel final : SystemText {
+    friend struct TxTraits<TripletFeel>;
 private:
+    TripletFeel(TripletFeel &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::TRIPLET_FEEL)
 
 public:
@@ -501,6 +539,7 @@ public:
     inline bool is_relative() const { return is_relative_; }
 
     inline void set_relative(double v) {
+        before_write();
         is_relative_ = true;
         relative_ = v;
     }
@@ -509,23 +548,38 @@ public:
 
     inline bool is_normal() const { return tempo_text_type_ == TempoTextType::NORMAL; }
 
-    inline void set_normal() { set_tempo_text_type(TempoTextType::NORMAL); }
+    inline void set_normal() {
+        before_write();
+        set_tempo_text_type(TempoTextType::NORMAL);
+    }
 
     inline bool is_a_tempo() const { return tempo_text_type_ == TempoTextType::A_TEMPO; }
 
-    inline void set_a_tempo() { set_tempo_text_type(TempoTextType::A_TEMPO); }
+    inline void set_a_tempo() {
+        before_write();
+        set_tempo_text_type(TempoTextType::A_TEMPO);
+    }
 
     inline bool is_tempo_primo() const { return tempo_text_type_ == TempoTextType::TEMPO_PRIMO; }
 
-    inline void set_tempo_primo() { set_tempo_text_type(TempoTextType::TEMPO_PRIMO); }
+    inline void set_tempo_primo() {
+        before_write();
+        set_tempo_text_type(TempoTextType::TEMPO_PRIMO);
+    }
 
     inline bool play_tempo_text() const { return play_tempo_text_; }
 
-    inline void set_play_tempo_text(bool v) { play_tempo_text_ = v; }
+    inline void set_play_tempo_text(bool v) {
+        before_write();
+        play_tempo_text_ = v;
+    }
 
     inline bool follow_text() const { return follow_text_; }
 
-    inline void set_follow_text(bool v) { follow_text_ = v; }
+    inline void set_follow_text(bool v) {
+        before_write();
+        follow_text_ = v;
+    }
 
     bool update_tempo();
     loia::Optional<engrave::Diagnostic> update_tempo_with_diagnostic();
@@ -537,7 +591,10 @@ public:
 
     inline const loia::Optional<TDuration> &authored_beat() const { return beat_duration_; }
 
-    inline void set_authored_beat(TDuration beat) { beat_duration_ = beat; }
+    inline void set_authored_beat(TDuration beat) {
+        before_write();
+        beat_duration_ = beat;
+    }
 
     TDuration display_beat() const;
     static bool valid_bpm(double bpm, TDuration beat);
@@ -603,16 +660,19 @@ public:
     inline loia::String continue_at() const { return continue_at_; }
 
     inline void set_jump_to(const loia::String &s) {
+        before_write();
         record_repeat_write(*this);
         jump_to_ = s;
     }
 
     inline void set_play_until(const loia::String &s) {
+        before_write();
         record_repeat_write(*this);
         play_until_ = s;
     }
 
     inline void set_continue_at(const loia::String &s) {
+        before_write();
         record_repeat_write(*this);
         continue_at_ = s;
     }
@@ -620,6 +680,7 @@ public:
     inline bool play_repeats() const { return play_repeats_; }
 
     inline void set_play_repeats(bool val) {
+        before_write();
         record_repeat_write(*this);
         play_repeats_ = val;
     }
@@ -691,6 +752,7 @@ public:
     inline loia::String label() const { return label_; }
 
     inline void set_label(const loia::String &s) {
+        before_write();
         record_repeat_write(*this);
         label_ = s;
     }
@@ -701,7 +763,10 @@ public:
 
     inline bool center_on_symbol() const { return center_on_symbol_; }
 
-    inline void set_center_on_symbol(bool val) { center_on_symbol_ = val; }
+    inline void set_center_on_symbol(bool val) {
+        before_write();
+        center_on_symbol_ = val;
+    }
 
     static constexpr loia::Array<MarkerType, 5> right_markers{
         MarkerType::FINE, MarkerType::TOCODA, MarkerType::TOCODASYM, MarkerType::DA_CODA, MarkerType::DA_DBLCODA,

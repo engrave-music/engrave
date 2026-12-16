@@ -135,6 +135,7 @@ void DurationElement::read_add_tuplet(Tuplet *t) {
 Tuplet *DurationElement::tuplet() const { return resolve(tuplet_); }
 
 void DurationElement::set_tuplet(Tuplet *t) {
+    before_write();
     record_rhythm_write(*this);
     if (Tuplet *old = resolve(tuplet_)) {
         old->remove_duration_element(this);
@@ -163,6 +164,7 @@ PropertyValue DurationElement::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool DurationElement::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::DURATION: {
             Fraction f(v.value<Fraction>());

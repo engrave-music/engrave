@@ -77,6 +77,7 @@ PropertyValue MMRestRange::get_property_impl(Pid id) const {
 }
 
 bool MMRestRange::set_property_impl(Pid id, const PropertyValue &val) {
+    before_write();
     switch (id) {
         case Pid::MMREST_RANGE_BRACKET_TYPE:
             set_bracket_type(MMRestRangeBracketType(val.to_int()));

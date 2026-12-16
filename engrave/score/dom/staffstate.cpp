@@ -55,7 +55,7 @@ StaffState::StaffState(DummyParentOr<EngravingItem> parent)
 }
 
 StaffState::StaffState(const StaffState &ss)
-    : EngravingItem(ss), staff_state_type_(ss.staff_state_type_), instrument_(loia::make_box<Instrument>(*ss.instrument_)) {
+    : EngravingItem(ss), staff_state_type_(ss.staff_state_type_), instrument_(loia::make_box<Instrument>(*ss.instrument())) {
     instrument()->assign_owner(*this, InstrumentOwnerKind::STAFF_STATE);
 }
 
@@ -66,6 +66,7 @@ StaffState::~StaffState() = default;
 //---------------------------------------------------------
 
 void StaffState::set_staff_state_type(const loia::String &s) {
+    before_write();
     if (s == "instrument") {
         set_staff_state_type(StaffStateType::INSTRUMENT);
     } else if (s == "type") {

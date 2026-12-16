@@ -70,6 +70,7 @@ double TremoloSingleChord::min_height() const {
 //---------------------------------------------------------
 
 void TremoloSingleChord::set_tremolo_type(TremoloType t) {
+    before_write();
     tremolo_type_ = t;
     switch (tremolo_type()) {
         case TremoloType::R16:
@@ -154,6 +155,7 @@ PainterPath TremoloSingleChord::base_path(double /*stretch*/) const {
 }
 
 void TremoloSingleChord::compute_shape() {
+    before_write();
     if (is_buzz_roll()) {
         setbbox(sym_bbox(SymId::BUZZ_ROLL));
     } else {
@@ -165,6 +167,7 @@ void TremoloSingleChord::compute_shape() {
 TDuration TremoloSingleChord::duration_type() const { return duration_type_; }
 
 void TremoloSingleChord::set_duration_type(TDuration d) {
+    before_write();
     if (duration_type_ == d) {
         return;
     }
@@ -208,6 +211,7 @@ PropertyValue TremoloSingleChord::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool TremoloSingleChord::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::TREMOLO_TYPE: set_tremolo_type(TremoloType(val.to_int())); break;
         case Pid::PLAY: set_play_tremolo(val.to_bool()); break;

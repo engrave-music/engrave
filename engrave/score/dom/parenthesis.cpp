@@ -58,6 +58,7 @@ PropertyValue Parenthesis::get_property_impl(Pid pid) const {
 }
 
 bool Parenthesis::set_property_impl(Pid pid, const PropertyValue &v) {
+    before_write();
     switch (pid) {
         case Pid::HORIZONTAL_DIRECTION: set_direction(v.value<DirectionH>()); break;
         default: return EngravingItem::set_property_impl(pid, v);
@@ -75,7 +76,10 @@ PropertyValue Parenthesis::property_default_impl(Pid pid) const {
 
 bool Parenthesis::follow_parent_cur_color() const { return follow_parent_color_; }
 
-void Parenthesis::set_follow_parent_color(bool val) { follow_parent_color_ = val; }
+void Parenthesis::set_follow_parent_color(bool val) {
+    before_write();
+    follow_parent_color_ = val;
+}
 
 Color Parenthesis::cur_color_impl() const {
     if (follow_parent_color_ && layout_parent()) {

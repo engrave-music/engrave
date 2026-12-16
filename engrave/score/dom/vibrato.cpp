@@ -102,6 +102,7 @@ PropertyValue Vibrato::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Vibrato::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::VIBRATO_TYPE: set_vibrato_type(VibratoType(val.to_int())); break;
         case Pid::COLOR:

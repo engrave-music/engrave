@@ -77,6 +77,7 @@ PropertyValue Breath::get_property_impl(Pid property_id) const {
 }
 
 bool Breath::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id(v.value<SymId>()); break;
         case Pid::PAUSE: set_pause(v.to_double()); break;

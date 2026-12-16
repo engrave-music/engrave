@@ -168,7 +168,9 @@ private:
     struct Subscriptions {
         Subscriptions() = default;
 
-        inline Subscriptions(const Subscriptions &) noexcept {}
+        inline Subscriptions(const Subscriptions &other) noexcept {
+            if (EngravingObject::is_checkpoint_copy_active()) entries.reserve(other.entries.size());
+        }
 
         inline Subscriptions &operator=(const Subscriptions &) noexcept { return *this; }
 
@@ -217,6 +219,10 @@ struct PartChannelSettingsLink final {
     PartChannelSettingsLink(PartChannelSettingsLink &&) noexcept;
     PartChannelSettingsLink &operator=(const PartChannelSettingsLink &) = delete;
     PartChannelSettingsLink &operator=(PartChannelSettingsLink &&) noexcept;
+
+    inline InstrChannel *main_channel() const noexcept { return main_.channel; }
+
+    inline bool for_excerpt() const noexcept { return excerpt_; }
 
     inline InstrChannel *bound_channel() const { return bound_.channel; }
 
@@ -475,6 +481,8 @@ struct Instrument {
 private:
 
     friend struct Part;
+    friend struct InstrumentChange;
+    friend struct StaffState;
     loia::FlatMap<loia::u64, loia::usize> prepare_channels(loia::Vec<ChannelEntry> &next);
     void resume_channels();
 
@@ -555,7 +563,10 @@ struct InstrumentView {
 export namespace engrave::score {
 
 struct InstrumentChange final : TextBase {
+    friend struct TxTraits<InstrumentChange>;
 private:
+    InstrumentChange(InstrumentChange &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::INSTRUMENT_CHANGE)
 
 public:
@@ -567,7 +578,14 @@ public:
 
     inline const Instrument *instrument() const { return instrument_->get(); }
 
-    inline void set_instrument(const Instrument &i) { **instrument_ = i; }
+    inline void set_instrument(const Instrument &i) {
+        before_write();
+        **instrument_ = i;
+    }
+
+    inline void rebind_after_restore() noexcept {
+        if (instrument_) instrument()->resume_channels();
+    }
 
     inline void clear_dom_links_for_rollback() noexcept {
         if (instrument_) (*instrument_)->detach_from_master();
@@ -579,7 +597,10 @@ public:
 
     inline bool init() const { return init_; }
 
-    inline void set_init(bool init) { init_ = init; }
+    inline void set_init(bool init) {
+        before_write();
+        init_ = init;
+    }
 
     inline Segment *segment() const { return to_segment(ownership_parent()); }
 
@@ -787,6 +808,10 @@ struct TrackRange {
 //---------------------------------------------------------
 
 struct Part : EngravingObject {
+    friend struct TxTraits<Part>;
+protected:
+    Part(Part &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::PART)
 
@@ -798,6 +823,10 @@ public:
     Part(const Part &) = delete;
     Part &operator=(const Part &) = delete;
     ~Part();
+
+    inline void rebind_after_restore() noexcept {
+        if (auto *i = primary_instrument()) i->resume_channels();
+    }
 
     inline void clear_dom_links_for_rollback() noexcept {
         if (primary_instrument_) (*primary_instrument_)->detach_from_master();
@@ -878,11 +907,17 @@ public:
     bool show() const;
     bool layout_show() const;
 
-    inline void set_show(bool val) { show_ = val; }
+    inline void set_show(bool val) {
+        before_write();
+        show_ = val;
+    }
 
     inline bool soloist() const { return soloist_; }
 
-    inline void set_soloist(bool val) { soloist_ = val; }
+    inline void set_soloist(bool val) {
+        before_write();
+        soloist_ = val;
+    }
 
     Instrument *instrument(Fraction = {-1, 1});
     const Instrument *instrument(Fraction = {-1, 1}) const;
@@ -940,15 +975,24 @@ public:
 
     inline AutoOnOff hide_when_empty() const { return hide_when_empty_; }
 
-    inline void set_hide_when_empty(AutoOnOff v) { hide_when_empty_ = v; }
+    inline void set_hide_when_empty(AutoOnOff v) {
+        before_write();
+        hide_when_empty_ = v;
+    }
 
     inline bool hide_staves_when_individually_empty() const { return hide_staves_when_individually_empty_; }
 
-    inline void set_hide_staves_when_individually_empty(bool v) { hide_staves_when_individually_empty_ = v; }
+    inline void set_hide_staves_when_individually_empty(bool v) {
+        before_write();
+        hide_staves_when_individually_empty_ = v;
+    }
 
     inline PreferSharpFlat prefer_sharp_flat() const { return prefer_sharp_flat_; }
 
-    inline void set_prefer_sharp_flat(PreferSharpFlat v) { prefer_sharp_flat_ = v; }
+    inline void set_prefer_sharp_flat(PreferSharpFlat v) {
+        before_write();
+        prefer_sharp_flat_ = v;
+    }
 
     const Part *origin_part(track_idx_t track, const Fraction &tick) const;
     Part *origin_part(track_idx_t track, const Fraction &tick);
@@ -1089,33 +1133,47 @@ enum struct StaffStateType : char { INSTRUMENT, TYPE, VISIBLE, INVISIBLE };
 //---------------------------------------------------------
 
 struct StaffState final : EngravingItem {
+    friend struct TxTraits<StaffState>;
 private:
+    StaffState(StaffState &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::STAFF_STATE)
 
 public:
 
     ~StaffState();
 
+    inline void rebind_after_restore() noexcept { instrument()->resume_channels(); }
+
     inline void clear_dom_links_for_rollback() noexcept {
-        instrument_->detach_from_master();
+        if (instrument_) instrument()->detach_from_master();
         EngravingItem::clear_dom_links_for_rollback();
     }
 
     void set_staff_state_type(const loia::String &);
 
-    inline void set_staff_state_type(StaffStateType st) { staff_state_type_ = st; }
+    inline void set_staff_state_type(StaffStateType st) {
+        before_write();
+        staff_state_type_ = st;
+    }
 
     inline StaffStateType staff_state_type() const { return staff_state_type_; }
 
     loia::String staff_state_type_name() const;
 
-    inline Instrument *instrument() { return instrument_.get(); }
+    inline Instrument *instrument() { return instrument_->get(); }
 
-    inline const Instrument *instrument() const { return instrument_.get(); }
+    inline const Instrument *instrument() const { return instrument_->get(); }
 
-    inline void set_instrument(const Instrument *i) { *instrument_ = *i; }
+    inline void set_instrument(const Instrument *i) {
+        before_write();
+        **instrument_ = *i;
+    }
 
-    inline void set_instrument(const Instrument &&i) { *instrument_ = i; }
+    inline void set_instrument(const Instrument &&i) {
+        before_write();
+        **instrument_ = i;
+    }
 
     inline Segment *segment() { return (Segment *) ownership_parent(); }
 
@@ -1135,7 +1193,7 @@ private:
 
     StaffStateType staff_state_type_ = StaffStateType::INVISIBLE;
 
-    loia::Box<Instrument> instrument_;
+    loia::Optional<loia::Box<Instrument>> instrument_;
 };
 
 inline StaffState *to_staff_state(EngravingObject *e) {

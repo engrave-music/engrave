@@ -63,11 +63,23 @@ struct Arena {
     loia::Vec<T> slots;
     Index free_head = 0;
 
-    T &operator[](Index i) noexcept { return slots[i - 1]; }
+    const DomPoolStore *store = nullptr;
+    TxTable table = TxTable::OCCURRENCE;
+
+    TransactionJournal *recorder() const noexcept { return store ? store->recorder : nullptr; }
+
+    T &edit(Index i) noexcept {
+        if (auto *tx = recorder()) tx->entry(slots, i - 1, table);
+        return slots[i - 1];
+    }
 
     const T &operator[](Index i) const noexcept { return slots[i - 1]; }
 
     Index allocate() {
+        if (auto *tx = recorder()) {
+            tx->field(free_head, table);
+            tx->length(slots, table);
+        }
         if (free_head) {
             Index i = free_head;
             free_head = (*this)[i].free_next;
@@ -79,7 +91,8 @@ struct Arena {
     }
 
     void release(Index i) {
-        (*this)[i].free_next = free_head;
+        if (auto *tx = recorder()) tx->field(free_head, table);
+        edit(i).free_next = free_head;
         free_head = i;
     }
 };
@@ -188,13 +201,19 @@ struct Radix {
     Arena<Leaf> leaves;
     Index root = 0;
 
+    void bind(const DomPoolStore *store) {
+        forks.store = leaves.store = store;
+        forks.table = TxTable::FORK;
+        leaves.table = TxTable::LEAF;
+    }
+
     const Summary &summary(Index node) const noexcept {
         if (node & leaf_tag) return leaves[node ^ leaf_tag];
         return forks[node];
     }
 
     void join(Index node) {
-        auto &fork = forks[node];
+        auto &fork = forks.edit(node);
         const auto &left = summary(fork.child[0]);
         const auto &right = summary(fork.child[1]);
         fork.first = left.first;
@@ -268,13 +287,13 @@ struct Radix {
 
     Index run(const Arena<Occ> &rows, const Index *ids, Index size) {
         Index i = leaves.allocate();
-        pack(leaves[i], rows, ids, size);
+        pack(leaves.edit(i), rows, ids, size);
         return i | leaf_tag;
     }
 
     Index branch(unsigned bit, Index left, Index right) {
         Index i = forks.allocate();
-        auto &f = forks[i];
+        auto &f = forks.edit(i);
         f.bit = static_cast<loia::u16>(bit);
         f.child[0] = left;
         f.child[1] = right;
@@ -283,7 +302,7 @@ struct Radix {
     }
 
     Index insert_run(Index node, const Arena<Occ> &rows, Index id, const RadixKey &key) {
-        Leaf &leaf = leaves[node ^ leaf_tag];
+        Leaf &leaf = leaves.edit(node ^ leaf_tag);
         Index i = position(leaf, rows, key);
         Index n = leaf.size + 1;
         loia::Array<Index, capacity + 1> ids;
@@ -314,14 +333,14 @@ struct Radix {
         const unsigned side = key.side(bit);
         // Recursion may grow either arena. Reacquire by index on the way up.
         Index child = insert_at(forks[node].child[side], rows, id, key);
-        forks[node].child[side] = child;
+        forks.edit(node).child[side] = child;
         join(node);
         return node;
     }
 
     Index erase_at(Index node, const Arena<Occ> &rows, Index id, const RadixKey &key) {
         if (node & leaf_tag) {
-            auto &leaf = leaves[node ^ leaf_tag];
+            auto &leaf = leaves.edit(node ^ leaf_tag);
             Index i = position(leaf, rows, key);
             LOIA_DEBUG_ASSERT(i < leaf.size && leaf.ids[i] == id);
             if (leaf.size == 1) {
@@ -332,7 +351,7 @@ struct Radix {
             pack(leaf, rows, leaf.ids.data(), leaf.size - 1);
             return node;
         }
-        auto &fork = forks[node];
+        auto &fork = forks.edit(node);
         const unsigned side = key.side(fork.bit);
         fork.child[side] = erase_at(fork.child[side], rows, id, key);
         if (!fork.child[side]) {
@@ -341,7 +360,7 @@ struct Radix {
             return sibling;
         }
         if ((fork.child[0] & leaf_tag) && (fork.child[1] & leaf_tag)) {
-            auto &left = leaves[fork.child[0] ^ leaf_tag];
+            auto &left = leaves.edit(fork.child[0] ^ leaf_tag);
             const auto &right = leaves[fork.child[1] ^ leaf_tag];
             if (left.size + right.size <= capacity) {
                 for (Index j = 0; j < right.size; ++j) left.ids[left.size + j] = right.ids[j];
@@ -356,9 +375,15 @@ struct Radix {
         return node;
     }
 
-    void insert(const Arena<Occ> &rows, Index id) { root = insert_at(root, rows, id, rows[id].key(order)); }
+    void insert(const Arena<Occ> &rows, Index id) {
+        if (auto *tx = rows.recorder()) tx->field(root, TxTable::RADIX_ROOT);
+        root = insert_at(root, rows, id, rows[id].key(order));
+    }
 
-    void erase(const Arena<Occ> &rows, Index id) { root = erase_at(root, rows, id, rows[id].key(order)); }
+    void erase(const Arena<Occ> &rows, Index id) {
+        if (auto *tx = rows.recorder()) tx->field(root, TxTable::RADIX_ROOT);
+        root = erase_at(root, rows, id, rows[id].key(order));
+    }
 
     template <typename Emit>
     void visit(Index node, int lo, int hi, bool contained, bool all, const Emit &emit) const {
@@ -402,6 +427,24 @@ struct SpannerMap::Data {
     Radix<Order::REGULAR> regular;
     Radix<Order::CLIPPED> clipped;
 
+    void bind(const Score *owner) {
+        score = owner;
+        rows.store = score ? score->dom_pool() : nullptr;
+        registry.bind(rows.store);
+        members.bind(rows.store);
+        staff.bind(rows.store);
+        groups.bind(rows.store);
+        regular.bind(rows.store);
+        clipped.bind(rows.store);
+    }
+
+    void before_resize() {
+        if (auto *tx = rows.recorder()) {
+            tx->field(sequence, TxTable::SPANNER_HEADER);
+            tx->field(count, TxTable::SPANNER_HEADER);
+        }
+    }
+
     Spanner *resolve(Index i) const noexcept { return score->resolve(rows[i].id); }
 
     Index first(SpannerId id) const {
@@ -430,12 +473,12 @@ struct SpannerMap::Data {
         int stop = clipped_stop(i, successor);
         if (rows[i].clipped == stop) return;
         clipped.erase(rows, i);
-        rows[i].clipped = stop;
+        rows.edit(i).clipped = stop;
         clipped.insert(rows, i);
     }
 
     void attach(Index i) {
-        Occ &row = rows[i];
+        Occ &row = rows.edit(i);
         row.clipped = row.stop;
         if (row.grouped) {
             const auto n = groups.locate(rows, row.key(Order::GROUP));
@@ -457,7 +500,7 @@ struct SpannerMap::Data {
     }
 
     void refresh_edges(Index i) {
-        auto &row = rows[i];
+        auto &row = rows.edit(i);
         if (!row.grouped) return;
         const auto n = groups.locate(rows, row.key(Order::GROUP));
         if (n.before && row.same_group(rows[n.before])) reclip(n.before, i);
@@ -465,7 +508,7 @@ struct SpannerMap::Data {
     }
 
     void regroup(Index i, const Spanner &sp) {
-        Occ &row = rows[i];
+        Occ &row = rows.edit(i);
         const auto *part = sp.part();
         const Word value = part ? part->id().to_uint64() : 0;
         if (row.staff != sp.staff_idx()) {
@@ -484,25 +527,63 @@ struct SpannerMap::Data {
     }
 
     void erase(Index i) {
-        auto &row = rows[i];
+        before_resize();
+        auto &row = rows.edit(i);
         detach(i);
         regular.erase(rows, i);
         staff.erase(rows, i);
         members.erase(rows, i);
         registry.erase(rows, i);
-        if (row.prev) rows[row.prev].next = row.next;
-        if (row.next) rows[row.next].prev = row.prev;
+        if (row.prev) rows.edit(row.prev).next = row.next;
+        if (row.next) rows.edit(row.next).prev = row.prev;
         rows.release(i);
         --count;
     }
 };
 
-SpannerMap::SpannerMap(const Score *score) noexcept : data_(loia::make_box<Data>()) { data_->score = score; }
+SpannerMap::SpannerMap(const Score *score) noexcept : data_(loia::make_box<Data>()) { data_->bind(score); }
 
 SpannerMap::~SpannerMap() = default;
 SpannerMap::SpannerMap(SpannerMap &&) noexcept = default;
 SpannerMap &SpannerMap::operator=(SpannerMap &&) noexcept = default;
 
+#ifndef NDEBUG
+void SpannerMap::inspect_trees(loia::Vec<loia::u64> &out) const {
+    const auto add = [&](auto... values) { (out.push_back(static_cast<loia::u64>(values)), ...); };
+    const auto &d = *data_;
+    add(d.sequence, d.count, d.rows.slots.size(), d.rows.free_head);
+    for (const auto &r : d.rows.slots)
+        add(r.id.id.slot, r.id.id.gen_type, r.sequence, r.part, r.staff, r.registered, r.x, r.start, r.stop, r.clipped, r.grouped, r.prev,
+            r.next, r.free_next);
+    const auto summary = [&](const auto &s) {
+        add(s.first, s.last, s.free_next);
+        if constexpr (requires { s.box.min_start; }) add(s.box.min_start, s.box.max_start, s.box.min_stop, s.box.max_stop);
+    };
+    const auto tree = [&](const auto &t) {
+        add(t.root, t.forks.free_head, t.forks.slots.size(), t.leaves.free_head, t.leaves.slots.size());
+        for (const auto &f : t.forks.slots) {
+            summary(f);
+            add(f.bit, f.child[0], f.child[1]);
+        }
+        for (const auto &l : t.leaves.slots) {
+            summary(l);
+            add(l.size);
+            for (auto id : l.ids) add(id);
+            if constexpr (requires { l.box.min_start; }) {
+                for (auto x : l.starts) add(x);
+                for (auto x : l.stops) add(x);
+            }
+        }
+    };
+    tree(d.registry);
+    tree(d.members);
+    tree(d.staff);
+    tree(d.groups);
+    tree(d.regular);
+    tree(d.clipped);
+}
+
+#endif
 SpannerMap SpannerMap::snapshot() const {
     SpannerMap copy;
     *copy.data_ = *data_;
@@ -510,10 +591,14 @@ SpannerMap SpannerMap::snapshot() const {
 }
 
 void SpannerMap::clear() {
+    if (data_->rows.recorder()) {
+        while (data_->registry.root) data_->erase(data_->registry.summary(data_->registry.root).first);
+        return;
+    }
     const Score *score = data_->score;
     Word sequence = data_->sequence;
     *data_ = Data{};
-    data_->score = score;
+    data_->bind(score);
     data_->sequence = sequence;
 }
 
@@ -528,11 +613,12 @@ void SpannerMap::add_spanner(Spanner *s) {
     LOIA_DEBUG_ASSERT(s && s->dom_id());
     auto &d = *data_;
     if (d.sequence == loia::max_value<Word>()) loia::panic("spanner sequence exhausted");
-    if (!d.score) d.score = s->score();
+    if (!d.score) d.bind(s->score());
     const SpannerId id{s->dom_id()};
     if (!d.score || d.score->resolve(id) != s) return;
+    d.before_resize();
     const Index i = d.rows.allocate();
-    Occ &row = d.rows[i];
+    Occ &row = d.rows.edit(i);
     row = Occ{};
     row.id = id;
     row.sequence = ++d.sequence;
@@ -548,8 +634,8 @@ void SpannerMap::add_spanner(Spanner *s) {
     const auto n = d.registry.locate(d.rows, row.key(Order::REGISTRY));
     row.prev = n.before;
     row.next = n.after;
-    if (row.prev) d.rows[row.prev].next = i;
-    if (row.next) d.rows[row.next].prev = i;
+    if (row.prev) d.rows.edit(row.prev).next = i;
+    if (row.next) d.rows.edit(row.next).prev = i;
     d.registry.insert(d.rows, i);
     d.members.insert(d.rows, i);
     d.staff.insert(d.rows, i);
@@ -575,10 +661,11 @@ void SpannerMap::replace_endpoints(SpannerId id) {
     d.for_members(id, [&](Index i) {
         const auto *sp = d.resolve(i);
         if (!sp) return;
-        auto &row = d.rows[i];
+        const auto &previous = d.rows[i];
         const int x = sp->tick().ticks(), y = sp->tick2().ticks();
         const int start = loia::min(x, y), stop = loia::max(x, y);
-        if (row.x == x && row.start == start && row.stop == stop) return;
+        if (previous.x == x && previous.start == start && previous.stop == stop) return;
+        auto &row = d.rows.edit(i);
         d.regular.erase(d.rows, i);
         d.clipped.erase(d.rows, i);
         row.x = x;

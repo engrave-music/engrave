@@ -318,6 +318,7 @@ const Dynamic *Hairpin::dynamic_snapped_after() const {
 }
 
 void Hairpin::set_hairpin_type(HairpinType val) {
+    before_write();
     if (hairpin_type_ == val) {
         return;
     }
@@ -353,6 +354,7 @@ PropertyValue Hairpin::get_property_impl(Pid id) const {
 //---------------------------------------------------------
 
 bool Hairpin::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     switch (id) {
         case Pid::HAIRPIN_CIRCLEDTIP: hairpin_circled_tip_ = v.to_bool(); break;
         case Pid::HAIRPIN_TYPE: set_hairpin_type(HairpinType(v.to_int())); break;
@@ -467,6 +469,7 @@ PointF Hairpin::line_pos_impl(Grip grip, System **system) const {
 }
 
 void Hairpin::reset_impl() {
+    before_write();
     reset_property_linked(Pid::DIRECTION);
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextLineBase::reset_impl();

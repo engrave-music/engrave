@@ -60,7 +60,10 @@ Spacer::Spacer(const Spacer &s) : EngravingItem(s) {
     spacer_type_ = s.spacer_type_;
 }
 
-void Spacer::set_gap(Spatium sp) { gap_ = sp; }
+void Spacer::set_gap(Spatium sp) {
+    before_write();
+    gap_ = sp;
+}
 
 PropertyValue Spacer::get_property_impl(Pid property_id) const {
     switch (property_id) {
@@ -70,6 +73,7 @@ PropertyValue Spacer::get_property_impl(Pid property_id) const {
 }
 
 bool Spacer::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SPACE: set_gap(v.value<Spatium>()); break;
         default:

@@ -92,6 +92,7 @@ DeadSlapped *Rest::dead_slapped() const { return resolve(dead_slapped_); }
 //      replaced by special symbols with ledger lines
 
 void Rest::set_offset_impl(const PointF &o) {
+    before_write();
     double spatium_value = spatium();
     int line = loia::lrint(o.y() / spatium_value);
 
@@ -206,7 +207,10 @@ void Rest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void Rest::set_track_impl(track_idx_t val) { ChordRest::set_track_impl(val); }
+void Rest::set_track_impl(track_idx_t val) {
+    before_write();
+    ChordRest::set_track_impl(val);
+}
 
 double Rest::mag_impl() const {
     double m = staff() ? staff()->staff_mag(this) : 1.0;
@@ -245,6 +249,7 @@ double Rest::center_x() const {
 bool Rest::accent() { return voice() >= 2 && is_small(); }
 
 void Rest::set_accent(bool flag) {
+    before_write();
     change_property(Pid::SMALL, flag);
     if (voice() % 2 == 0) {
         if (flag) {
@@ -258,6 +263,7 @@ void Rest::set_accent(bool flag) {
 }
 
 void Rest::add_impl(EngravingItem *e) {
+    before_write();
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -278,6 +284,7 @@ void Rest::add_impl(EngravingItem *e) {
 }
 
 void Rest::remove_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
         case ElementType::DEAD_SLAPPED: dead_slapped_ = {};
         // fallthrough
@@ -309,6 +316,7 @@ PropertyValue Rest::property_default_impl(Pid property_id) const {
 }
 
 void Rest::reset_property_impl(Pid id) {
+    before_write();
     set_property(id, property_default(id));
     return;
 }
@@ -322,6 +330,7 @@ PropertyValue Rest::get_property_impl(Pid property_id) const {
 }
 
 bool Rest::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::GAP: gap_ = v.to_bool(); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;

@@ -53,13 +53,17 @@ TimeSig::TimeSig(DummyParentOr<Segment> parent)
     set_min_distance(0.5_sp); // TODO: style
 }
 
-void TimeSig::set_ownership_parent(DummyParentOr<Segment> parent) { EngravingItem::set_ownership_parent(parent); }
+void TimeSig::set_ownership_parent(DummyParentOr<Segment> parent) {
+    before_write();
+    EngravingItem::set_ownership_parent(parent);
+}
 
 double TimeSig::mag_impl() const { return time_sig_placement() == TimeSigPlacement::NORMAL && staff() ? staff()->staff_mag(this) : 1.0; }
 
 //    custom text has to be set after setSig()
 
 void TimeSig::set_sig(const Fraction &f, TimeSigType st) {
+    before_write();
     record_timeline_write(*this);
     sig_ = f;
     time_sig_type_ = st;
@@ -71,6 +75,7 @@ void TimeSig::set_sig(const Fraction &f, TimeSigType st) {
 //    setSig() has to be called first
 
 void TimeSig::set_numerator_string(const loia::String &a) {
+    before_write();
     if (time_sig_type_ == TimeSigType::NORMAL) {
         numerator_string_ = a;
     }
@@ -79,12 +84,14 @@ void TimeSig::set_numerator_string(const loia::String &a) {
 //    setSig() has to be called first
 
 void TimeSig::set_denominator_string(const loia::String &a) {
+    before_write();
     if (time_sig_type_ == TimeSigType::NORMAL) {
         denominator_string_ = a;
     }
 }
 
 void TimeSig::set_from(const TimeSig *ts) {
+    before_write();
     time_sig_type_ = ts->time_sig_type();
     numerator_string_ = ts->numerator_string_;
     denominator_string_ = ts->denominator_string_;
@@ -96,6 +103,7 @@ void TimeSig::set_from(const TimeSig *ts) {
 loia::String TimeSig::ssig() const { return engrave::base::text_ops::arg("%1/%2", sig_.numerator(), sig_.denominator()); }
 
 void TimeSig::set_s_sig(const loia::String &s) {
+    before_write();
     loia::Vec<loia::StrView> sl = engrave::base::text_ops::split(s, '/');
     if (sl.size() == 2) {
         record_timeline_write(*this);
@@ -121,6 +129,7 @@ PropertyValue TimeSig::get_property_impl(Pid property_id) const {
 }
 
 bool TimeSig::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SYSTEM_FLAG: return false;
         case Pid::SHOW_COURTESY:
@@ -171,12 +180,14 @@ PointF TimeSig::staff_offset_impl() const {
 }
 
 void TimeSig::init_element_style_impl(const ElementStyle *element_stype) {
+    before_write();
     EngravingObject::init_element_style_impl(element_stype);
 
     scale_ = property_default(Pid::SCALE).value<ScaleF>();
 }
 
 void TimeSig::style_changed_impl() {
+    before_write();
     if (is_styled(Pid::SCALE)) {
         scale_ = property_default(Pid::SCALE).value<ScaleF>();
     }

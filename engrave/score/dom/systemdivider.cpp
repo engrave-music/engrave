@@ -91,6 +91,7 @@ SystemDivider::~SystemDivider() {
 //---------------------------------------------------------
 
 void SystemDivider::set_divider_type(SystemDividerType v) {
+    before_write();
     divider_type_ = v;
 
     if (v == SystemDividerType::LEFT) {
@@ -127,6 +128,7 @@ Sid SystemDivider::get_property_style_impl(Pid id) const {
 }
 
 void SystemDivider::reset_impl() {
+    before_write();
     Symbol::reset_impl();
     set_generated(true);
 }

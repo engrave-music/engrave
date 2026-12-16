@@ -139,6 +139,7 @@ Image::Image(const Image &img) : BSymbol(img) {
 Image::~Image() { set_store_item(nullptr); }
 
 void Image::set_store_item(ImageStoreItem *item) {
+    before_write();
     if (store_item_ == item) {
         return;
     }
@@ -152,6 +153,7 @@ void Image::set_store_item(ImageStoreItem *item) {
 }
 
 void Image::set_image_type(ImageType t) {
+    before_write();
     raster_doc_.reset();
     image_type_ = t;
     if (image_type_ != ImageType::SVG && image_type_ != ImageType::RASTER) {
@@ -316,6 +318,7 @@ PropertyValue Image::get_property_impl(Pid property_id) const {
 }
 
 bool Image::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     bool rv = true;
     switch (property_id) {
         case Pid::AUTOSCALE: set_auto_scale(v.to_bool()); break;

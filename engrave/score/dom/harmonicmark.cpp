@@ -76,6 +76,7 @@ HarmonicMark::HarmonicMark(DummyParentOr<EngravingItem> parent) : ChordTextLineB
 }
 
 bool HarmonicMark::set_property_impl(Pid property_id, const PropertyValue &value) {
+    before_write();
     if (property_id == Pid::BEGIN_TEXT || property_id == Pid::CONTINUE_TEXT) {
         text_ = value.value<loia::String>();
     }

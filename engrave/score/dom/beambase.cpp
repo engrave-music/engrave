@@ -52,6 +52,7 @@ BeamBase::BeamBase(const BeamBase &b) : EngravingItem(b) {
 }
 
 void BeamBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::BEAM_CROSS_STAFF_MOVE) {
         if (!accept_cross_staff_move(v.to_int())) {
             return;
@@ -72,6 +73,7 @@ PropertyValue BeamBase::get_property_impl(Pid property_id) const {
 }
 
 bool BeamBase::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::BEAM_CROSS_STAFF_MOVE: set_cross_staff_move(v.to_int()); break;
         case Pid::STEM_DIRECTION: set_direction(v.value<DirectionV>()); break;
@@ -128,6 +130,7 @@ bool BeamBase::has_manual_beam_position() const {
 }
 
 void BeamBase::set_manual_beam_position(bool val) {
+    before_write();
     int idx = direction_idx();
     if (is_beam()) {
         auto *beam = static_cast<Beam *>(this);
@@ -159,14 +162,17 @@ int BeamBase::min_cr_move() const {
 }
 
 void BeamBase::set_direction(DirectionV v) {
+    before_write();
     is_beam() ? static_cast<Beam *>(this)->set_direction_impl(v) : static_cast<TremoloTwoChord *>(this)->set_direction_impl(v);
 }
 
 void BeamBase::clear_beam_segments() {
+    before_write();
     is_beam() ? static_cast<Beam *>(this)->clear_beam_segments_impl() : static_cast<TremoloTwoChord *>(this)->clear_beam_segments_impl();
 }
 
 void BeamBase::clear_beam_segments_impl() {
+    before_write();
     if (!has_layout_data()) return;
     mutldata()->beam_segments.clear();
 }

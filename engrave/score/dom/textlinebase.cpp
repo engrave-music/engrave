@@ -148,6 +148,7 @@ static constexpr loia::Array<Pid, 45> text_line_base_property_id = {{Pid::LINE_V
 const loia::Array<Pid, 45> &TextLineBase::text_line_base_property_ids() { return ::engrave::score::text_line_base_property_id; }
 
 void TextLineBase::reset_impl() {
+    before_write();
     loia::String begin_text = this->begin_text();
     loia::String cont_text = this->continue_text();
     loia::String end_text = this->end_text();
@@ -250,6 +251,7 @@ PropertyValue TextLineBase::get_property_impl(Pid id) const {
 //---------------------------------------------------------
 
 bool TextLineBase::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     switch (id) {
         case Pid::BEGIN_TEXT_PLACE: begin_text_place_value = v.value<TextPlace>(); break;
         case Pid::BEGIN_TEXT_ALIGN: begin_text_align_value = v.value<Align>(); break;
@@ -400,6 +402,7 @@ PropertyFlags TextLineBase::property_flags_impl(Pid id) const {
 }
 
 void TextLineBase::set_property_flags_impl(Pid id, PropertyFlags f) {
+    before_write();
     switch (id) {
         case Pid::ALIGN: {
             set_property_flags(Pid::BEGIN_TEXT_ALIGN, f);

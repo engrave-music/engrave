@@ -54,6 +54,7 @@ PlayTechAnnotation::PlayTechAnnotation(DummyParentOr<Segment> parent, PlayingTec
 PlayingTechniqueType PlayTechAnnotation::technique_type() const { return technique_type_; }
 
 void PlayTechAnnotation::set_technique_type(const PlayingTechniqueType technique_type) {
+    before_write();
     technique_type_ = technique_type;
     reset_property(Pid::TEXT_STYLE);
 }
@@ -72,6 +73,7 @@ PropertyValue PlayTechAnnotation::get_property_impl(Pid id) const {
 }
 
 bool PlayTechAnnotation::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::PLAY_TECH_TYPE: set_technique_type(val.value<PlayingTechniqueType>()); break;
         case Pid::PLAY: set_play_play_tech_annotation(val.to_bool()); break;

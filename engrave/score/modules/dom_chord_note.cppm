@@ -257,19 +257,28 @@ public:
 
     inline AccidentalType accidental_type() const { return accidental_type_; }
 
-    inline void set_role(AccidentalRole r) { role_ = r; }
+    inline void set_role(AccidentalRole r) {
+        before_write();
+        role_ = r;
+    }
 
     inline AccidentalRole role() const { return role_; }
 
     inline AccidentalBracket bracket() const { return bracket_; }
 
-    inline void set_bracket(AccidentalBracket val) { bracket_ = val; }
+    inline void set_bracket(AccidentalBracket val) {
+        before_write();
+        bracket_ = val;
+    }
 
     bool parent_note_has_parentheses() const;
 
     inline bool is_small() const { return is_small_; }
 
-    inline void set_small(bool val) { is_small_ = val; }
+    inline void set_small(bool val) {
+        before_write();
+        is_small_ = val;
+    }
 
     SymId sym_id() const;
 
@@ -319,7 +328,10 @@ public:
 
     inline int stacking_order_offset() const { return stacking_order_offset_; }
 
-    inline void set_stacking_order_offset(int v) { stacking_order_offset_ = v; }
+    inline void set_stacking_order_offset(int v) {
+        before_write();
+        stacking_order_offset_ = v;
+    }
 
 private:
 
@@ -380,6 +392,11 @@ struct ParenthesisData {
 };
 
 struct Parenthesis : EngravingItem {
+    friend struct TxTraits<Parenthesis>;
+protected:
+    Parenthesis(Parenthesis &&) noexcept = default;
+public:
+
     DECLARE_CLASSOF(ElementType::PARENTHESIS)
 
 private:
@@ -442,6 +459,10 @@ export namespace engrave::score {
 enum struct AnchorRebaseDirection : unsigned char { UP, DOWN };
 
 struct Arpeggio : EngravingItem {
+    friend struct TxTraits<Arpeggio>;
+protected:
+    Arpeggio(Arpeggio &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::ARPEGGIO)
 
@@ -451,7 +472,10 @@ public:
 
     inline ArpeggioType arpeggio_type() const { return arpeggio_type_; }
 
-    inline void set_arpeggio_type(ArpeggioType v) { arpeggio_type_ = v; }
+    inline void set_arpeggio_type(ArpeggioType v) {
+        before_write();
+        arpeggio_type_ = v;
+    }
 
     inline Chord *chord() const { return (Chord *) ownership_parent(); }
 
@@ -460,7 +484,10 @@ public:
 
     inline int span() const { return span_; }
 
-    inline void set_span(int val) { span_ = loia::max(1, val); }
+    inline void set_span(int val) {
+        before_write();
+        span_ = loia::max(1, val);
+    }
 
     inline track_idx_t end_track() const { return track() + span_ - 1; }
 
@@ -478,17 +505,29 @@ public:
 
     inline double user_len2() const { return user_len2_; }
 
-    inline void set_user_len1(double v) { user_len1_ = v; }
+    inline void set_user_len1(double v) {
+        before_write();
+        user_len1_ = v;
+    }
 
-    inline void set_user_len2(double v) { user_len2_ = v; }
+    inline void set_user_len2(double v) {
+        before_write();
+        user_len2_ = v;
+    }
 
     inline bool play_arpeggio() const { return play_arpeggio_; }
 
-    inline void set_play_arpeggio(bool p) { play_arpeggio_ = p; }
+    inline void set_play_arpeggio(bool p) {
+        before_write();
+        play_arpeggio_ = p;
+    }
 
     inline double stretch() const { return stretch_; }
 
-    inline void set_stretch(double val) { stretch_ = val; }
+    inline void set_stretch(double val) {
+        before_write();
+        stretch_ = val;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -539,7 +578,10 @@ inline const Arpeggio *to_arpeggio(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct ChordBracket final : Arpeggio {
+    friend struct TxTraits<ChordBracket>;
 private:
+    ChordBracket(ChordBracket &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::CHORD_BRACKET)
 
 public:
@@ -587,7 +629,10 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct ChordLine final : EngravingItem {
+    friend struct TxTraits<ChordLine>;
 private:
+    ChordLine(ChordLine &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::CHORDLINE)
 
 public:
@@ -600,21 +645,36 @@ public:
 
     inline bool is_straight() const { return straight_; }
 
-    inline void set_straight(bool straight) { straight_ = straight; }
+    inline void set_straight(bool straight) {
+        before_write();
+        straight_ = straight;
+    }
 
     inline bool is_wavy() const { return wavy_; }
 
-    inline void set_wavy(bool wavy) { wavy_ = wavy; }
+    inline void set_wavy(bool wavy) {
+        before_write();
+        wavy_ = wavy;
+    }
 
-    inline void set_length_x(double length) { length_x_ = length; }
+    inline void set_length_x(double length) {
+        before_write();
+        length_x_ = length;
+    }
 
     inline double length_x() const { return length_x_; }
 
-    inline void set_length_y(double length) { length_y_ = length; }
+    inline void set_length_y(double length) {
+        before_write();
+        length_y_ = length;
+    }
 
     inline double length_y() const { return length_y_; }
 
-    inline void set_modified(bool m) { modified_ = m; }
+    inline void set_modified(bool m) {
+        before_write();
+        modified_ = m;
+    }
 
     inline bool modified() const { return modified_; }
 
@@ -629,7 +689,10 @@ public:
 
     inline bool play_chord_line() const { return play_chord_line_; }
 
-    inline void set_play_chord_line(bool val) { play_chord_line_ = val; }
+    inline void set_play_chord_line(bool val) {
+        before_write();
+        play_chord_line_ = val;
+    }
 
     void set_note(Note *note);
 
@@ -975,7 +1038,10 @@ struct ChordHookData {
 };
 
 struct Chord final : ChordRest {
+    friend struct TxTraits<Chord>;
 private:
+    Chord(Chord &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::CHORD)
 
 public:
@@ -1037,7 +1103,10 @@ public:
 
     inline loia::Vec<NoteId> &mut_note_ids() noexcept { return notes_; }
 
-    inline void clear_notes() { notes_.clear(); }
+    inline void clear_notes() {
+        before_write();
+        notes_.clear();
+    }
 
     void delete_all_notes();
     bool detach_note(const Note *note);
@@ -1098,7 +1167,10 @@ public:
 
     inline Spatium stem_user_length() const { return stem_override_.user_length; }
 
-    inline void set_stem_user_length(Spatium value) { stem_override_.user_length = value; }
+    inline void set_stem_user_length(Spatium value) {
+        before_write();
+        stem_override_.user_length = value;
+    }
 
     Arpeggio *arpeggio() const;
 
@@ -1142,7 +1214,10 @@ public:
     void set_show_stem_slash_in_advance();
     void request_show_stem_slash(bool show);
 
-    inline void set_show_stem_slash(bool show) { show_stem_slash_ = show; }
+    inline void set_show_stem_slash(bool show) {
+        before_write();
+        show_stem_slash_ = show;
+    }
 
     bool slash();
     void set_slash(bool flag, bool stemless);
@@ -1161,7 +1236,10 @@ public:
 
     inline loia::usize grace_index() const { return grace_index_; }
 
-    inline void set_grace_index(loia::usize val) { grace_index_ = val; }
+    inline void set_grace_index(loia::usize val) {
+        before_write();
+        grace_index_ = val;
+    }
 
     Chord *grace_note_at(loia::usize idx) const;
 
@@ -1208,7 +1286,10 @@ public:
 
     inline bool no_stem() const { return no_stem_; }
 
-    inline void set_no_stem(bool val) { no_stem_ = val; }
+    inline void set_no_stem(bool val) {
+        before_write();
+        no_stem_ = val;
+    }
 
     inline double space_lw() { return ldata()->space_lw; }
 
@@ -1216,14 +1297,20 @@ public:
 
     inline AutoOnOff combine_voice() const { return combine_voice_; }
 
-    inline void set_combine_voice(AutoOnOff v) { combine_voice_ = v; }
+    inline void set_combine_voice(AutoOnOff v) {
+        before_write();
+        combine_voice_ = v;
+    }
 
     bool should_combine_voice() const;
     static bool combine_voice(const Chord *chord1, const Chord *chord2);
 
     inline PlayEventType play_event_type() const { return play_event_type_; }
 
-    inline void set_play_event_type(PlayEventType v) { play_event_type_ = v; }
+    inline void set_play_event_type(PlayEventType v) {
+        before_write();
+        play_event_type_ = v;
+    }
 
     TremoloChordType tremolo_chord_type() const;
 
@@ -1425,7 +1512,10 @@ private:
 };
 
 struct NoteHead final : Symbol {
+    friend struct TxTraits<NoteHead>;
 private:
+    NoteHead(NoteHead &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::NOTEHEAD)
 
 public:
@@ -1482,7 +1572,10 @@ inline const int invalid_line = -10000;
 //   @P veloType         enum (Note.OFFSET_VAL, Note.USER_VAL)
 
 struct Note final : EngravingItem {
+    friend struct TxTraits<Note>;
 private:
+    Note(Note &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::NOTE)
 
 public:
@@ -1555,7 +1648,10 @@ public:
 
     inline bool has_authored_head_group() const noexcept { return head_group_ != NoteHeadGroup::HEAD_INVALID; }
 
-    inline void clear_authored_head_group() noexcept { head_group_ = NoteHeadGroup::HEAD_INVALID; }
+    inline void clear_authored_head_group() noexcept {
+        before_write();
+        head_group_ = NoteHeadGroup::HEAD_INVALID;
+    }
 
     inline NoteHeadType head_type() const { return head_type_; }
 
@@ -1570,7 +1666,10 @@ public:
 
     inline double cent_offset() const { return cent_offset_; }
 
-    inline void set_cent_offset(double v) { cent_offset_ = v; }
+    inline void set_cent_offset(double v) {
+        before_write();
+        cent_offset_ = v;
+    }
 
     inline int quarter_tone_offset() const { return static_cast<int>(loia::round(cent_offset_ / 50)); }
 
@@ -1583,7 +1682,10 @@ public:
 
     inline double tuning() const { return tuning_; }
 
-    inline void set_tuning(double v) { tuning_ = v; }
+    inline void set_tuning(double v) {
+        before_write();
+        tuning_ = v;
+    }
 
     double playing_tuning() const;
 
@@ -1591,11 +1693,17 @@ public:
 
     inline bool fixed() const { return fixed_; }
 
-    inline void set_fixed(bool v) { fixed_ = v; }
+    inline void set_fixed(bool v) {
+        before_write();
+        fixed_ = v;
+    }
 
     inline int fixed_line() const { return fixed_line_; }
 
-    inline void set_fixed_line(int v) { fixed_line_ = v; }
+    inline void set_fixed_line(int v) {
+        before_write();
+        fixed_line_ = v;
+    }
 
     int tpc() const;
 
@@ -1605,9 +1713,15 @@ public:
 
     void set_tpc(int v);
 
-    inline void set_tpc1(int v) { tpc_[0] = v; }
+    inline void set_tpc1(int v) {
+        before_write();
+        tpc_[0] = v;
+    }
 
-    inline void set_tpc2(int v) { tpc_[1] = v; }
+    inline void set_tpc2(int v) {
+        before_write();
+        tpc_[1] = v;
+    }
 
     void set_tpc_from_pitch(Prefer prefer = Prefer::NEAREST);
     int tpc1default(int pitch) const;
@@ -1627,35 +1741,56 @@ public:
 
     int line() const;
 
-    inline void set_line(int n) { line_ = n; }
+    inline void set_line(int n) {
+        before_write();
+        line_ = n;
+    }
 
     inline int fret() const { return fret_; }
 
-    inline void set_fret(int val) { fret_ = val; }
+    inline void set_fret(int val) {
+        before_write();
+        fret_ = val;
+    }
 
     inline float harmonic_fret() const { return harmonic_fret_; }
 
-    inline void set_harmonic_fret(float val) { harmonic_fret_ = val; }
+    inline void set_harmonic_fret(float val) {
+        before_write();
+        harmonic_fret_ = val;
+    }
 
     inline int harmonic_pitch_offset() const { return harmonic_pitch_offset_; }
 
-    inline void set_harmonic_pitch_offset(int val) { harmonic_pitch_offset_ = val; }
+    inline void set_harmonic_pitch_offset(int val) {
+        before_write();
+        harmonic_pitch_offset_ = val;
+    }
 
     inline DisplayFretOption display_fret() const { return display_fret_; }
 
-    inline void set_display_fret(DisplayFretOption val) { display_fret_ = val; }
+    inline void set_display_fret(DisplayFretOption val) {
+        before_write();
+        display_fret_ = val;
+    }
 
     inline loia::String fret_string() const { return ldata()->fret_string; }
 
     inline int string() const { return string_; }
 
-    inline void set_string(int val) { string_ = val; }
+    inline void set_string(int val) {
+        before_write();
+        string_ = val;
+    }
 
     int string_or_line() const;
 
     inline engrave::base::mpe::NoteAttack attack() const noexcept { return attack_; }
 
-    inline void set_attack(engrave::base::mpe::NoteAttack val) noexcept { attack_ = val; }
+    inline void set_attack(engrave::base::mpe::NoteAttack val) noexcept {
+        before_write();
+        attack_ = val;
+    }
 
     inline bool ghost() const noexcept { return attack_ == engrave::base::mpe::NoteAttack::GHOST; }
 
@@ -1675,6 +1810,7 @@ public:
     bool collect_for_drawing_impl() const;
 
     inline void set_ghost(bool val) noexcept {
+        before_write();
         if (val) {
             attack_ = engrave::base::mpe::NoteAttack::GHOST;
         } else if (attack_ == engrave::base::mpe::NoteAttack::GHOST) {
@@ -1685,6 +1821,7 @@ public:
     inline bool dead_note() const noexcept { return attack_ == engrave::base::mpe::NoteAttack::DEAD; }
 
     inline void set_dead_note(bool dead_note) noexcept {
+        before_write();
         if (dead_note) {
             attack_ = engrave::base::mpe::NoteAttack::DEAD;
         } else if (attack_ == engrave::base::mpe::NoteAttack::DEAD) {
@@ -1694,7 +1831,10 @@ public:
 
     inline bool fret_conflict() const { return fret_conflict_; }
 
-    inline void set_fret_conflict(bool val) { fret_conflict_ = val; }
+    inline void set_fret_conflict(bool val) {
+        before_write();
+        fret_conflict_ = val;
+    }
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -1705,7 +1845,10 @@ public:
 
     inline bool play() const { return play_; }
 
-    inline void set_play(bool val) { play_ = val; }
+    inline void set_play(bool val) {
+        before_write();
+        play_ = val;
+    }
 
     GuitarBend *bend_for() const;
     GuitarBend *bend_back() const;
@@ -1739,7 +1882,10 @@ public:
 
     inline bool hidden() const { return hidden_; }
 
-    inline void set_hidden(bool val) { hidden_ = val; }
+    inline void set_hidden(bool val) {
+        before_write();
+        hidden_ = val;
+    }
 
     inline bool dots_hidden() const { return ldata()->dots_hidden; }
 
@@ -1751,15 +1897,24 @@ public:
 
     inline int subchannel() const { return subchannel_; }
 
-    inline void set_subchannel(int val) { subchannel_ = val; }
+    inline void set_subchannel(int val) {
+        before_write();
+        subchannel_ = val;
+    }
 
     inline DirectionH user_mirror() const { return user_mirror_; }
 
-    inline void set_user_mirror(DirectionH d) { user_mirror_ = d; }
+    inline void set_user_mirror(DirectionH d) {
+        before_write();
+        user_mirror_ = d;
+    }
 
     inline DirectionV user_dot_position() const { return user_dot_position_; }
 
-    inline void set_user_dot_position(DirectionV d) { user_dot_position_ = d; }
+    inline void set_user_dot_position(DirectionV d) {
+        before_write();
+        user_dot_position_ = d;
+    }
 
     inline DirectionV dot_position() const { return ldata()->dot_position; }
 
@@ -1771,7 +1926,10 @@ public:
 
     inline int user_velocity() const { return user_velocity_; }
 
-    inline void set_user_velocity(int v) { user_velocity_ = v; }
+    inline void set_user_velocity(int v) {
+        before_write();
+        user_velocity_ = v;
+    }
 
     inline const NoteDotData *dot(int n) const { return n >= 0 && loia::usize(n) < dots().size() ? &dots()[n] : nullptr; }
 
@@ -1812,6 +1970,7 @@ public:
     }
 
     inline void set_play_events(const NoteEventList &l) {
+        before_write();
         implicit_event_ = l.size() == 1 && l.front().is_default();
         if (implicit_event_)
             play_events_ = NoteEventList{};
@@ -1848,9 +2007,15 @@ public:
 
     loia::Vec<Note *> tied_notes();
 
-    inline void set_off_time_type(int v) { off_time_type_ = v; }
+    inline void set_off_time_type(int v) {
+        before_write();
+        off_time_type_ = v;
+    }
 
-    inline void set_on_time_type(int v) { on_time_type_ = v; }
+    inline void set_on_time_type(int v) {
+        before_write();
+        on_time_type_ = v;
+    }
 
     inline int off_time_type() const { return off_time_type_; }
 
@@ -1869,7 +2034,10 @@ public:
 
     const NoteParenthesisInfo *parenthesis_info() const;
 
-    inline void set_harmonic(bool val) { harmonic_ = val; }
+    inline void set_harmonic(bool val) {
+        before_write();
+        harmonic_ = val;
+    }
 
     inline bool harmonic() const { return harmonic_; }
 
@@ -1885,9 +2053,15 @@ public:
 
     inline const loia::Vec<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
 
-    inline void add_start_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, true); }
+    inline void add_start_line_attach_point(PointF point, EngravingItem *line) {
+        before_write();
+        add_line_attach_point(point, line, true);
+    }
 
-    inline void add_end_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, false); }
+    inline void add_end_line_attach_point(PointF point, EngravingItem *line) {
+        before_write();
+        add_line_attach_point(point, line, false);
+    }
 
     PointF pos_in_staff_coordinates();
 
@@ -1908,16 +2082,25 @@ public:
 
     inline bool override_bend_visibility_rules() const { return override_bend_visibility_rules_; }
 
-    inline void set_override_bend_visibility_rules(bool v) { override_bend_visibility_rules_ = v; }
+    inline void set_override_bend_visibility_rules(bool v) {
+        before_write();
+        override_bend_visibility_rules_ = v;
+    }
 
     inline bool hide_generated_parens() const { return hide_generated_parens_; }
 
     // Chord-level parentheses are rebuilt once after editing the whole note group.
     inline bool has_parentheses_flag() const { return has_parens_; }
 
-    inline void set_parentheses_flag(bool value) { has_parens_ = value; }
+    inline void set_parentheses_flag(bool value) {
+        before_write();
+        has_parens_ = value;
+    }
 
-    inline void set_hide_generated_parens(bool v) { hide_generated_parens_ = v; }
+    inline void set_hide_generated_parens(bool v) {
+        before_write();
+        hide_generated_parens_ = v;
+    }
 
     inline TieJumpPointList *tie_jump_points() { return &jump_points_; }
 
@@ -2095,6 +2278,12 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct DeadSlapped : EngravingItem {
+    DeadSlapped(const DeadSlapped &) = default;
+
+    friend struct TxTraits<DeadSlapped>;
+protected:
+    DeadSlapped(DeadSlapped &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::DEAD_SLAPPED)
 

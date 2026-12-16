@@ -184,6 +184,17 @@ ScopedCheckpointCopy::~ScopedCheckpointCopy() noexcept { tls_checkpoint_copy_act
 
 bool EngravingObject::is_checkpoint_copy_active() noexcept { return tls_checkpoint_copy_active; }
 
+void EngravingObject::before_write_slow() noexcept {
+    if (pool_kind_ != PoolKind::AuthoredPool || !score_) {
+        // The Score base destructor also detaches after its owned store has died.
+        if (score_ && is_score() && Score::is_alive(score_)) score_->capture_header();
+        return;
+    }
+    auto *store = score_->dom_pool();
+    if (!store || !store->recorder || store->get_object(dom_id_) != this) return;
+    store->before_write(dom_id_);
+}
+
 void EngravingObject::clear_dom_links_for_rollback() noexcept {
     score_ = nullptr;
     parent_ = {};
@@ -275,6 +286,7 @@ EngravingObject::~EngravingObject() {
 void EngravingObject::operator delete(EngravingObject *ptr, loia::DestroyingDeleteT) noexcept { DestroyDispatch::destroy(ptr); }
 
 void EngravingObject::attach_to_parent_list(EngravingObject *p, bool allow_measure_tuplet) {
+    before_write();
     // Unpooled (stack/placement-new test) objects manage their own lifetime and have no DomId for pool-backed lists.
     if (!p || layout_owned_ || dom_id_.is_null()) {
         return;
@@ -292,6 +304,7 @@ void EngravingObject::attach_to_parent_list(EngravingObject *p, bool allow_measu
 }
 
 void EngravingObject::attach_tuplet_to_measure() {
+    before_write();
     if (parent_list_kind_ == ParentListKind::NONE && !parent_.is_null() && !layout_owned_ && type_ == ElementType::TUPLET &&
         parent_.type() == ElementType::MEASURE) {
         if (EngravingObject *p = resolve(parent_)) {
@@ -302,6 +315,7 @@ void EngravingObject::attach_tuplet_to_measure() {
 }
 
 void EngravingObject::detach_from_parent_list() {
+    before_write();
     switch (parent_list_kind_) {
         case ParentListKind::NONE: return;
         case ParentListKind::DUMMY:
@@ -397,6 +411,7 @@ void EngravingObject::do_set_score(Score *sc, bool unpublished_clone) {
 }
 
 void EngravingObject::move_to_dummy() {
+    before_write();
     Score *sc = score();
     if (sc) {
         if (sc->dummy() && sc->dummy() != this) {
@@ -412,6 +427,7 @@ void EngravingObject::set_score(Score *s) { TreeDispatch::set_score(*this, s); }
 void EngravingObject::set_score_impl(Score *s) { rebind_score(s, false); }
 
 void EngravingObject::rebind_score(Score *s, bool unpublished_clone) {
+    before_write();
     EngravingObject *p = parent();
     if (p && p->score() != s && (p->is_type(ElementType::DUMMY) || p->is_type(ElementType::SCORE))) {
         detach_from_parent_list();
@@ -437,11 +453,13 @@ void EngravingObject::rebind_score(Score *s, bool unpublished_clone) {
 }
 
 void EngravingObject::set_layout_owner(const EngravingObject &owner) {
+    before_write();
     LOIA_DEBUG_ASSERT(is_layout_owned() && on_same_score(&owner) && parent_list_kind_ == ParentListKind::NONE);
     parent_ = owner.dom_handle();
 }
 
 void EngravingObject::set_ownership_parent(EngravingObject *p) {
+    before_write();
     IF_ASSERT_FAILED(this != p) { return; }
 
     if (!p) {
@@ -457,7 +475,10 @@ EngravingObject *EngravingObject::property_delegate(Pid id) const { return Prope
 
 PropertyValue EngravingObject::get_property(Pid id) const { return PropertyDispatch::get_property(*this, id); }
 
-bool EngravingObject::set_property(Pid id, const PropertyValue &v) { return PropertyDispatch::set_property(*this, id, v); }
+bool EngravingObject::set_property(Pid id, const PropertyValue &v) {
+    before_write();
+    return PropertyDispatch::set_property(*this, id, v);
+}
 
 PropertyValue EngravingObject::property_default(Pid id) const { return PropertyDispatch::property_default(*this, id); }
 
@@ -512,9 +533,13 @@ void EngravingObject::init_element_style_impl(const ElementStyle *ss) {
 //   resetProperty
 //---------------------------------------------------------
 
-void EngravingObject::reset_property(Pid pid) { MutationDispatch::reset_property(*this, pid); }
+void EngravingObject::reset_property(Pid pid) {
+    before_write();
+    MutationDispatch::reset_property(*this, pid);
+}
 
 void EngravingObject::reset_property_impl(Pid pid) {
+    before_write();
     PropertyValue v = property_default(pid);
     if (v.is_valid()) {
         set_property(pid, v);
@@ -532,6 +557,7 @@ void EngravingObject::reset_property_impl(Pid pid) {
 static void change_properties(EngravingObject *, Pid, const PropertyValue &, PropertyFlags, bool reset_path = false);
 
 void EngravingObject::reset_property_linked(Pid id) {
+    before_write();
     PropertyFlags f = property_flags(id);
     if (f == PropertyFlags::UNSTYLED) {
         f = PropertyFlags::STYLED;
@@ -669,13 +695,18 @@ void EngravingObject::for_each_property_target(Pid property_id, loia::FnRef<void
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void EngravingObject::change_property(Pid id, const PropertyValue &v) { change_property(id, v, property_flags(id)); }
+void EngravingObject::change_property(Pid id, const PropertyValue &v) {
+    before_write();
+    change_property(id, v, property_flags(id));
+}
 
 void EngravingObject::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     MutationDispatch::change_property(*this, id, v, ps);
 }
 
 void EngravingObject::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     const bool changes_chord_line_path_source = is_chord_line() && id == Pid::PATH && to_chord_line(this)->has_source_offsets();
     const bool new_authored_entry = missing_beam_position_override(*this, id);
     if ((stored_property(*this, id) == v) && (property_flags(id) == ps) && !changes_chord_line_path_source && !new_authored_entry &&
@@ -730,15 +761,20 @@ void EngravingObject::notify_property_change(Pid id) {
 //   reset
 //---------------------------------------------------------
 
-void EngravingObject::reset() { MutationDispatch::reset(*this); }
+void EngravingObject::reset() {
+    before_write();
+    MutationDispatch::reset(*this);
+}
 
 void EngravingObject::reset_impl() {
+    before_write();
     for (const StyledProperty &spp : *styled_properties()) {
         reset_property_linked(spp.pid);
     }
 }
 
 void EngravingObject::link_to(EngravingObject *element) {
+    before_write();
     LOIA_DEBUG_ASSERT(element != this);
     LOIA_DEBUG_ASSERT(link_group_id_ == 0);
     LOIA_DEBUG_ASSERT(pool_kind_ == PoolKind::AuthoredPool && !dom_id_.is_null());
@@ -754,6 +790,7 @@ void EngravingObject::link_to(EngravingObject *element) {
         pool->add_member(link_group_id_, dom_id_);
     } else {
         const loia::u32 gid = pool->create_group(element->dom_id_, dom_id_);
+        element->before_write();
         element->link_group_id_ = gid;
         link_group_id_ = gid;
     }
@@ -762,6 +799,7 @@ void EngravingObject::link_to(EngravingObject *element) {
 }
 
 void EngravingObject::unlink() {
+    before_write();
     if (link_group_id_ == 0) {
         return;
     }
@@ -802,9 +840,13 @@ EngravingObject *EngravingObject::main_linked_element() const {
     return pool ? pool->main_element(link_group_id_) : nullptr;
 }
 
-void EngravingObject::unlink_tracked() { TreeDispatch::unlink_tracked(*this); }
+void EngravingObject::unlink_tracked() {
+    before_write();
+    TreeDispatch::unlink_tracked(*this);
+}
 
 void EngravingObject::unlink_tracked_impl() {
+    before_write();
     if (link_group_id_ != 0) {
         mutate_unlink_object(this);
     }
@@ -864,6 +906,7 @@ PropertyFlags EngravingObject::property_flags_impl(Pid id) const {
 }
 
 void EngravingObject::set_property_flags(Pid id, PropertyFlags f) {
+    before_write();
     if (is_text_line_base()) {
         to_text_line_base(this)->set_property_flags_impl(id, f);
         return;
@@ -872,6 +915,7 @@ void EngravingObject::set_property_flags(Pid id, PropertyFlags f) {
 }
 
 void EngravingObject::set_property_flags_impl(Pid id, PropertyFlags f) {
+    before_write();
     if (EngravingObject *e = property_delegate(id)) {
         e->set_property_flags(id, f);
         return;
@@ -915,7 +959,10 @@ const char *EngravingObject::type_name() const {
 
 EID EngravingObject::eid() const { return master_score()->eid_register()->eid_from_item(this); }
 
-bool EngravingObject::set_eid(EID id) { return master_score()->eid_register()->register_item_eid(id, this); }
+bool EngravingObject::set_eid(EID id) {
+    before_write();
+    return master_score()->eid_register()->register_item_eid(id, this);
+}
 
 EID EngravingObject::assign_new_eid() { return master_score()->eid_register()->new_eid_for_item(this); }
 

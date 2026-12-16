@@ -41,6 +41,7 @@ double Tie::max_shoulder_height() const { return style().style_absolute(Sid::TIE
 Tie::Tie(const ElementType &type, EngravingObject *parent) : SlurTie(type, parent) {}
 
 void Tie::set_jump_point(TieJumpPoint *point) {
+    before_write();
     record_repeat_write(*this);
     if (!point) {
         jump_point_.reset();
@@ -129,6 +130,7 @@ void Tie::update_possible_jump_points() {
 }
 
 void Tie::add_ties_to_jump_points() {
+    before_write();
     score()->master_score()->update_repeat_list(false);
     update_possible_jump_points();
     TieJumpPointList *jump_points = tie_jump_points();
@@ -155,6 +157,7 @@ void Tie::add_ties_to_jump_points() {
 }
 
 void Tie::remove_ties_from_jump_points() {
+    before_write();
     TieJumpPointList *jump_points = tie_jump_points();
     if (!jump_points) {
         return;
@@ -238,6 +241,7 @@ PropertyValue Tie::property_default_impl(Pid id) const {
 }
 
 bool Tie::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::TIE_PLACEMENT: set_tie_placement(v.value<TiePlacement>()); break;
         default: return SlurTie::set_property_impl(property_id, v);
@@ -268,6 +272,7 @@ double Tie::scaling_factor_impl() const {
 }
 
 void Tie::set_start_note(Note *note) {
+    before_write();
     if (is_partial_tie()) {
         static_cast<PartialTie *>(this)->set_start_note_impl(note);
         return;
@@ -276,6 +281,7 @@ void Tie::set_start_note(Note *note) {
 }
 
 void Tie::set_start_note_impl(Note *note) {
+    before_write();
     set_start_element(note);
     set_ownership_parent(note);
 }
@@ -293,6 +299,7 @@ Note *Tie::start_note_impl() const {
 }
 
 void Tie::set_end_note(Note *note) {
+    before_write();
     if (is_partial_tie()) {
         static_cast<PartialTie *>(this)->set_end_note_impl(note);
         return;

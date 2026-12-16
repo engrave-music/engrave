@@ -82,9 +82,13 @@ LayoutBreak::LayoutBreak(const LayoutBreak &lb) : EngravingItem(lb) {
     show_courtesy_ = lb.show_courtesy_;
 }
 
-void LayoutBreak::set_ownership_parent(DummyParentOr<MeasureBase> parent) { EngravingItem::set_ownership_parent(parent); }
+void LayoutBreak::set_ownership_parent(DummyParentOr<MeasureBase> parent) {
+    before_write();
+    EngravingItem::set_ownership_parent(parent);
+}
 
 void LayoutBreak::set_layout_break_type(LayoutBreakType val) {
+    before_write();
     if (layout_break_type_ == val) return;
     note_change(this);
     const bool section_changed = is_section_break() || val == LayoutBreakType::SECTION;
@@ -124,6 +128,7 @@ PropertyValue LayoutBreak::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool LayoutBreak::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::LAYOUT_BREAK: set_layout_break_type(v.value<LayoutBreakType>()); break;
         case Pid::PAUSE: set_pause(v.to_double()); break;

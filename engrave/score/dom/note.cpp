@@ -786,13 +786,17 @@ Note::Note(const Note &n, Note *link_source) : EngravingItem(n, link_source != n
     }
 }
 
-void Note::set_ownership_parent(DummyParentOr<Chord> ch) { EngravingItem::set_ownership_parent(ch); }
+void Note::set_ownership_parent(DummyParentOr<Chord> ch) {
+    before_write();
+    EngravingItem::set_ownership_parent(ch);
+}
 
 inline int Note::concert_pitch_idx() const { return concert_pitch() ? 0 : 1; }
 
 void Note::set_pitch(int val, bool notify_about_changed) {
     LOIA_DEBUG_ASSERT(pitch_is_valid(val));
     if (pitch_ != val) {
+        before_write();
         pitch_ = val;
 
         if (notify_about_changed) {}
@@ -800,6 +804,7 @@ void Note::set_pitch(int val, bool notify_about_changed) {
 }
 
 void Note::set_pitch(int pitch, int tpc1, int tpc2) {
+    before_write();
     LOIA_DEBUG_ASSERT(tpc_is_valid(tpc1));
     LOIA_DEBUG_ASSERT(tpc_is_valid(tpc2));
     tpc_[0] = tpc1;
@@ -833,6 +838,7 @@ int Note::tpc2default(int p) const {
 }
 
 void Note::set_tpc_from_pitch(Prefer prefer /* = Prefer::NEAREST */) {
+    before_write();
     // works best if note is already added to score, otherwise we can't determine transposition or key
     Fraction tick = chord() ? chord()->tick() : Fraction(-1, 1);
     Interval v = staff() ? staff()->transpose(tick) : Interval();
@@ -851,6 +857,7 @@ void Note::set_tpc_from_pitch(Prefer prefer /* = Prefer::NEAREST */) {
 }
 
 void Note::set_tpc(int v) {
+    before_write();
     IF_ASSERT_FAILED(tpc_is_valid(v)) { return; }
     tpc_[concert_pitch_idx()] = v;
 }
@@ -1154,6 +1161,7 @@ Fraction Note::play_ticks_fraction() const {
 }
 
 void Note::set_accidental(Accidental *a) {
+    before_write();
     Accidental *cur = resolve(accidental_);
     if (cur != a) source_child_removed(*this, cur);
     accidental_ = EngravingObject::dom_handle(a);
@@ -1181,6 +1189,7 @@ loia::SmallVec<Spanner *, 4> Note::spanner_back() const {
 }
 
 void Note::add_spanner_back(Spanner *e) {
+    before_write();
     if (!e) return;
     LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     const SpannerId id{e->dom_id()};
@@ -1190,11 +1199,13 @@ void Note::add_spanner_back(Spanner *e) {
 }
 
 bool Note::remove_spanner_back(Spanner *e) {
+    before_write();
     if (!e || e->dom_id().is_null()) return false;
     return engrave::base::remove(spanner_back_, SpannerId{e->dom_id()});
 }
 
 void Note::add_spanner_for(Spanner *e) {
+    before_write();
     if (!e) return;
     LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     const SpannerId id{e->dom_id()};
@@ -1203,6 +1214,7 @@ void Note::add_spanner_for(Spanner *e) {
 }
 
 bool Note::remove_spanner_for(Spanner *e) {
+    before_write();
     if (!e || e->dom_id().is_null()) return false;
     if (!engrave::base::remove(spanner_for_, SpannerId{e->dom_id()})) return false;
     if (e->anchor() == Spanner::Anchor::NOTE) source_child_removed(*this, e);
@@ -1210,6 +1222,7 @@ bool Note::remove_spanner_for(Spanner *e) {
 }
 
 void Note::add_spanner(Spanner *l) {
+    before_write();
     EngravingItem *e = l->end_element();
     if (e && e->is_note()) {
         Note *note = to_note(e);
@@ -1219,6 +1232,7 @@ void Note::add_spanner(Spanner *l) {
 }
 
 void Note::remove_spanner(Spanner *l) {
+    before_write();
     Note *e = to_note(l->end_element());
     if (e && e->is_note()) {
         if (!e->remove_spanner_back(l)) {
@@ -1233,6 +1247,7 @@ void Note::remove_spanner(Spanner *l) {
 }
 
 void Note::add_impl(EngravingItem *e) {
+    before_write();
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -1293,6 +1308,7 @@ void Note::add_impl(EngravingItem *e) {
 }
 
 void Note::remove_impl(EngravingItem *e) {
+    before_write();
     switch (e->type()) {
 
         case ElementType::BEND:
@@ -1458,6 +1474,7 @@ bool Note::should_force_show_fret() const {
 }
 
 void Note::set_visible_impl(bool v) {
+    before_write();
     EngravingItem::set_visible_impl(v);
     if (!chord() || chord()->note_parentheses().empty()) {
         return;
@@ -1491,6 +1508,7 @@ void Note::set_visible_impl(bool v) {
 bool Note::is_exact_unison(Note *other) { return other->pitch() == pitch_ && other->tpc() == tpc(); }
 
 void Note::setup_after_read(const Fraction &ctx_tick, bool repair_pitch, bool legacy_heads) {
+    before_write();
     // ensure sane values:
     pitch_ = loia::clamp(pitch_, 0, 127);
 
@@ -1718,6 +1736,7 @@ void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 }
 
 void Note::set_track_impl(track_idx_t val) {
+    before_write();
     EngravingItem::set_track_impl(val);
     const auto update_tie_tracks = [val](Tie *tie) {
         if (tie->is_layout_data_current()) {
@@ -1763,6 +1782,7 @@ void Note::set_track_impl(track_idx_t val) {
 }
 
 void Note::reset_impl() {
+    before_write();
     change_property(Pid::OFFSET, PointF());
     reset_property_linked(Pid::LEADING_SPACE);
     chord()->change_property(Pid::OFFSET, PropertyValue::from_value(PointF()));
@@ -1783,7 +1803,10 @@ double Note::mag_impl() const {
 
 const EngravingItem *Note::element_base_impl() const { return chord(); }
 
-void Note::set_small(bool val) { is_small_ = val; }
+void Note::set_small(bool val) {
+    before_write();
+    is_small_ = val;
+}
 
 GuitarBend *Note::bend_for() const {
     /// Returns bend or dive going forward from this note. In the edge case of having both, returns the bend.
@@ -1914,6 +1937,7 @@ Tie *Note::tie_for() const { return resolve(tie_for_); }
 Tie *Note::tie_back() const { return resolve(tie_back_); }
 
 void Note::set_tie_for(Tie *t) {
+    before_write();
     LOIA_DEBUG_ASSERT(!t || !t->dom_id().is_null());
     Tie *old_tf = tie_for();
     if (old_tf != t) source_child_removed(*this, old_tf);
@@ -1928,6 +1952,7 @@ void Note::set_tie_for(Tie *t) {
 }
 
 void Note::set_tie_back(Tie *t) {
+    before_write();
     LOIA_DEBUG_ASSERT(!t || !t->dom_id().is_null());
     Tie *old_tb = tie_back();
     if (old_tb != t && old_tb && old_tb->is_partial_tie() && !to_partial_tie(old_tb)->is_outgoing()) source_child_removed(*this, old_tb);
@@ -1942,11 +1967,13 @@ void Note::set_tie_back(Tie *t) {
 int Note::line() const { return fixed() ? fixed_line_ : line_; }
 
 void Note::set_head_scheme(NoteHeadScheme val) {
+    before_write();
     IF_ASSERT_FAILED(int(val) >= -1 && int(val) < int(NoteHeadScheme::HEAD_SCHEMES)) { val = NoteHeadScheme::HEAD_AUTO; }
     head_scheme_ = val;
 }
 
 void Note::set_head_group(NoteHeadGroup val) {
+    before_write();
     LOIA_DEBUG_ASSERT(val == NoteHeadGroup::HEAD_INVALID || (int(val) >= 0 && int(val) < int(NoteHeadGroup::HEAD_GROUPS)));
     head_group_ = val;
 }
@@ -2062,6 +2089,7 @@ void Note::update_line() {
 //    set note properties from NoteVal
 
 void Note::set_nval(const NoteVal &nval, Fraction tick) {
+    before_write();
     set_pitch(nval.pitch);
     user_velocity_ = nval.velocity_override;
     fret_ = nval.fret;
@@ -2153,6 +2181,7 @@ PropertyValue Note::get_property_impl(Pid property_id) const {
 }
 
 bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     Measure *m = chord() ? chord()->measure() : nullptr;
     switch (property_id) {
         case Pid::PITCH: set_pitch(v.to_int()); break;
@@ -2258,7 +2287,10 @@ void Note::style_changed_impl() {
     EngravingItem::style_changed_impl();
 }
 
-void Note::set_head_type(NoteHeadType t) { head_type_ = t; }
+void Note::set_head_type(NoteHeadType t) {
+    before_write();
+    head_type_ = t;
+}
 
 void Note::set_score_impl(Score *s) {
     Score *old_score = this->score();
@@ -2399,12 +2431,14 @@ AccidentalType Note::accidental_type() const {
 }
 
 void Note::set_accidental_type(AccidentalType type) {
+    before_write();
     if (score()) {
         EditNote::change_accidental(score(), this, type);
     }
 }
 
 void Note::unlink_tracked_impl() {
+    before_write();
     EngravingItem::unlink_tracked_impl();
     for (EngravingItem *e : el()) {
         if (e) e->unlink_tracked();
@@ -2426,6 +2460,7 @@ static bool is_slide_from(Note::SlideType slide_type) {
 }
 
 void Note::attach_slide(SlideType slide_type) {
+    before_write();
     if (is_slide_to(slide_type)) {
         slide_to_type_ = slide_type;
     } else if (is_slide_from(slide_type)) {
@@ -2438,6 +2473,7 @@ bool Note::has_slide_to_note() const { return slide_to_type_ != SlideType::UNDEF
 bool Note::has_slide_from_note() const { return slide_from_type_ != SlideType::UNDEFINED; }
 
 void Note::set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked, bool generated) {
+    before_write();
     IF_ASSERT_FAILED(v == ParenthesesMode::BOTH || v == ParenthesesMode::NONE) {
         LOGE() << "Notes cannot set left & right parens individually";
         return;
@@ -2555,6 +2591,7 @@ PointF Note::pos_in_staff_coordinates() {
 }
 
 void Note::set_is_trill_cue_note(bool v) {
+    before_write();
     is_trill_cue_note_ = v;
     if (chord()) {
         chord()->set_is_trill_cue_note(v);
@@ -2562,6 +2599,7 @@ void Note::set_is_trill_cue_note(bool v) {
 }
 
 void Note::add_line_attach_point(PointF point, EngravingItem *line, bool start) {
+    before_write();
     // IMPORTANT: the point is expected in *staff* coordinates
     // We transform into note coordinates by subtracting the note position in staff coordinates
     point -= pos_in_staff_coordinates();

@@ -63,6 +63,36 @@ EIDRegister::EIDRegister(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
     side_slots_.emplace_back(); // slot zero is invalid
 }
 
+void EIDRegister::before_header() {
+    if (auto *tx = recorder()) {
+        tx->field(repairs_, TxTable::EID_HEADER);
+        tx->field(membership_ready_, TxTable::EID_HEADER);
+        tx->field(non_score_side_count_, TxTable::EID_HEADER);
+        tx->field(free_side_slot_, TxTable::EID_HEADER);
+    }
+}
+
+void EIDRegister::before_reverse(EID eid) {
+    if (auto *tx = recorder(); tx && eid.is_valid())
+        tx->mapping(eid_to_id_, {TxTable::EID_REVERSE, this, 0, eid.first(), eid.second()}, eid);
+}
+
+void EIDRegister::before_owner(const EngravingObject *owner) {
+    if (auto *tx = recorder()) tx->mapping(side_by_ptr_, {TxTable::EID_BY_OWNER, owner}, owner);
+}
+
+void EIDRegister::before_slot(DomId id) {
+    auto *tx = recorder();
+    if (!tx) return;
+    if (is_side_id(id)) {
+        tx->entry(side_slots_, id.slot, TxTable::EID_SIDE);
+    } else {
+        auto &slots = pool_slots_[static_cast<unsigned char>(id.type())];
+        tx->length(slots, TxTable::EID_POOL);
+        if (id.index() < slots.size()) tx->entry(slots, id.index(), TxTable::EID_POOL);
+    }
+}
+
 bool EIDRegister::uses_dom_pool(const EngravingObject *item) const noexcept {
     if (!item || !dom_pool_) return false;
     if (item->pool_kind() != EngravingObject::PoolKind::AuthoredPool || item->dom_id().is_null()) return false;
@@ -98,16 +128,28 @@ EIDRegister::SideSlot *EIDRegister::find_side_slot_mut(DomId id) noexcept { retu
 
 DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
     bump_revision();
-    loia::u32 slot1 = free_side_slot_;
-    if (slot1) {
-        free_side_slot_ = side_slots_[slot1].next_free;
-    } else {
-        if (side_slots_.size() >= DomId::slot_mask) loia::panic("source handle space exhausted");
-        slot1 = static_cast<loia::u32>(side_slots_.size());
-        side_slots_.emplace_back();
+    before_header();
+    before_owner(item);
+    if (auto *tx = recorder()) tx->length(side_slots_, TxTable::EID_SIDE);
+    loia::u32 slot1;
+    for (;;) {
+        slot1 = free_side_slot_;
+        if (slot1) {
+            if (auto *tx = recorder()) tx->entry(side_slots_, slot1, TxTable::EID_SIDE);
+            free_side_slot_ = side_slots_[slot1].next_free;
+        } else {
+            if (side_slots_.size() > DomId::slot_mask) loia::panic("source handle space exhausted");
+            slot1 = static_cast<loia::u32>(side_slots_.size());
+            side_slots_.emplace_back();
+        }
+        auto &candidate = side_slots_[slot1];
+        const auto issued = side_floors_.issue(slot1, candidate.generation);
+        if (!issued) continue;
+        candidate.generation = issued;
+        break;
     }
     SideSlot &slot = side_slots_[slot1];
-    const ElementType tag = item->is_score() ? ElementType::SCORE : ElementType::INVALID;
+    const auto tag = item->is_score() ? ElementType::SCORE : ElementType::INVALID;
     const DomId id = DomId::make(slot1, slot.generation, tag);
     touch(id, item);
     slot.item = item;
@@ -146,7 +188,11 @@ void EIDRegister::reset_slot(DomId id) {
     if (is_side_id(id)) {
         SideSlot *slot = find_side_slot_mut(id);
         if (!slot) return;
+        before_header();
+        before_slot(id);
+        before_owner(slot->item);
         bump_revision();
+        before_reverse(slot->eid);
         if (slot->eid.is_valid()) eid_to_id_.erase(slot->eid);
         if (slot->item) {
             if (!slot->item->is_score()) --non_score_side_count_;
@@ -157,7 +203,9 @@ void EIDRegister::reset_slot(DomId id) {
     }
     PoolSlotMeta *meta = find_pool_meta_mut(id);
     if (!meta) return;
+    before_slot(id);
     bump_revision();
+    before_reverse(meta->eid);
     if (meta->eid.is_valid()) eid_to_id_.erase(meta->eid);
     *meta = PoolSlotMeta{};
 }
@@ -165,10 +213,15 @@ void EIDRegister::reset_slot(DomId id) {
 EID EIDRegister::new_eid(bool sequential) {
     // The sequential generator advances max_sequential_val_.
     bump_revision();
-    EID eid = MScore::deterministic_ids && sequential ? EID::new_unique_sequential(max_sequential_val_) : EID::new_unique();
-    while (eid_to_id_.contains(eid))
-        eid = MScore::deterministic_ids && sequential ? EID::new_unique_sequential(max_sequential_val_) : EID::new_unique();
-    return eid;
+    for (;;) {
+        if (MScore::deterministic_ids && sequential) {
+            const auto candidate = EID::new_unique_sequential(max_sequential_val_);
+            if (!eid_to_id_.contains(candidate) && !random_history_.contains(candidate)) return candidate;
+            continue;
+        }
+        const auto candidate = test_id_stream ? EID::from_parts(test_id_stream->next_u64(), test_id_stream->next_u64()) : EID::new_unique();
+        if (candidate.is_valid() && !eid_to_id_.contains(candidate) && random_history_.insert(candidate).second) return candidate;
+    }
 }
 
 EID EIDRegister::new_eid_for_item(EngravingObject *item) {
@@ -184,6 +237,7 @@ bool EIDRegister::register_item_eid(const EID &eid, EngravingObject *item) {
     if (by_eid != eid_to_id_.end()) {
         if (item_from_id(by_eid->second) == item) return true;
         bump_revision();
+        before_header();
         ++repairs_.duplicate;
         return false;
     }
@@ -194,31 +248,39 @@ bool EIDRegister::register_item_eid(const EID &eid, EngravingObject *item) {
     touch(handle.id, item);
 
     // Allocate the new lookup before dropping the old identity.
+    before_slot(handle.id);
+    before_reverse(eid);
     eid_to_id_.emplace(eid, handle.id);
     if (is_side_id(handle.id)) {
         SideSlot &slot = side_slots_[handle.id.slot];
+        before_reverse(slot.eid);
         if (slot.eid.is_valid()) eid_to_id_.erase(slot.eid);
         slot.eid = eid;
     } else {
         PoolSlotMeta &meta = pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()];
+        before_reverse(meta.eid);
         if (meta.eid.is_valid()) eid_to_id_.erase(meta.eid);
         meta.eid = eid;
     }
     if (MScore::deterministic_ids) EID::update_max_sequential_val(eid, max_sequential_val_);
+    if (!MScore::deterministic_ids || eid.first() != eid.second()) random_history_.insert(eid);
     return true;
 }
 
 EID EIDRegister::resolve_carrier_eid(const EID &eid) {
     bump_revision();
     if (!eid.is_valid()) {
+        before_header();
         ++repairs_.malformed;
         return EID::invalid();
     }
     if (eid_to_id_.contains(eid)) {
+        before_header();
         ++repairs_.duplicate;
         return new_eid();
     }
     if (MScore::deterministic_ids) EID::update_max_sequential_val(eid, max_sequential_val_);
+    if (!MScore::deterministic_ids || eid.first() != eid.second()) random_history_.insert(eid);
     return eid;
 }
 
@@ -226,14 +288,17 @@ void EIDRegister::remove_item(const EngravingObject *item) {
     const SourceHandle handle = handle_of(item);
     if (!handle.is_valid()) return;
     touch(handle.id, item);
+    before_slot(handle.id);
     bump_revision();
     if (is_side_id(handle.id)) {
         SideSlot &slot = side_slots_[handle.id.slot];
+        before_reverse(slot.eid);
         if (slot.eid.is_valid()) eid_to_id_.erase(slot.eid);
         slot.eid = EID::invalid();
         slot.flags &= static_cast<loia::u8>(~flag_published);
     } else {
         PoolSlotMeta &meta = pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()];
+        before_reverse(meta.eid);
         if (meta.eid.is_valid()) eid_to_id_.erase(meta.eid);
         meta.eid = EID::invalid();
         meta.flags &= static_cast<loia::u8>(~flag_published);
@@ -268,11 +333,13 @@ SourceHandle EIDRegister::enroll(EngravingObject &item) {
         LOIA_DEBUG_ASSERT(!id.is_layout_pool());
         auto &vec = pool_slots_[static_cast<unsigned char>(id.type())];
         const loia::u32 idx = id.index();
+        before_slot(id);
         if (idx >= vec.size()) vec.resize(idx + 1u, PoolSlotMeta{});
         PoolSlotMeta &meta = vec[idx];
         if (meta.eid.is_valid()) {
             if (const auto it = eid_to_id_.find(meta.eid);
                 it != eid_to_id_.end() && it->second.slot == id.slot && it->second.type() == id.type()) {
+                before_reverse(meta.eid);
                 eid_to_id_.erase(it);
             }
         }
@@ -357,9 +424,7 @@ TouchedSlot EIDRegister::id_state(DomId id, bool destroying) const { return id_s
 
 void EIDRegister::touch(DomId id, const EngravingObject *obj_override, bool destroying) {
     if (!tracking_ || id.is_null()) return;
-    const auto found = loia::lower_bound(touched_.begin(), touched_.end(), id,
-                                         [](const TouchedSlot &entry, DomId target) noexcept { return entry.id < target; });
-    if (found == touched_.end() || found->id != id) touched_.insert(found, id_state_with_object(id, obj_override, destroying));
+    if (touched_ids_.insert(id).second) touched_.push_back(id_state_with_object(id, obj_override, destroying));
 }
 
 void EIDRegister::touch(const EngravingObject &item) {
@@ -381,6 +446,7 @@ void EIDRegister::set_live(EngravingObject &item, bool live) {
                                               pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
     const bool was_live = (flags & flag_live) != 0;
     if (was_live == live) return;
+    before_slot(handle.id);
     bump_revision();
     touch(handle.id, &item);
     if (live)
@@ -417,6 +483,7 @@ void EIDRegister::publish(EngravingObject &item, bool published) {
                                               pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
     const bool was_published = (flags & flag_published) != 0;
     if (was_published == published) return;
+    before_slot(handle.id);
     bump_revision();
     touch(handle.id, &item);
     if (published)

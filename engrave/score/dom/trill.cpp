@@ -108,6 +108,7 @@ EngravingItem *Trill::linked_clone_impl() {
 //---------------------------------------------------------
 
 void Trill::remove_impl(EngravingItem *e) {
+    before_write();
     if (e && e->dom_id() == accidental_.id) {
         accidental_ = {};
         e->removed();
@@ -115,6 +116,7 @@ void Trill::remove_impl(EngravingItem *e) {
 }
 
 void Trill::set_track_impl(track_idx_t n) {
+    before_write();
     EngravingItem::set_track_impl(n);
 
     if (is_layout_data_current()) {
@@ -247,6 +249,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
 PointF Trill::line_pos_impl(Grip grip, System **system) const { return trill_line_pos(this, grip, system); }
 
 void Trill::set_trill_type(TrillType tt) {
+    before_write();
     trill_type_ = tt;
     Ornament *o = ornament();
     if (!o) {
@@ -276,6 +279,7 @@ PropertyValue Trill::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool Trill::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::TRILL_TYPE: set_trill_type(TrillType(val.to_int())); break;
         case Pid::ORNAMENT_STYLE: set_ornament_style(val.value<OrnamentStyle>()); break;
@@ -307,13 +311,22 @@ void Trill::do_compute_end_element_impl() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff_and_voice(tick2(), track2staff(track2()), voice()));
 }
 
-void Trill::set_accidental(Accidental *a) { accidental_ = EngravingObject::dom_handle(a); }
+void Trill::set_accidental(Accidental *a) {
+    before_write();
+    accidental_ = EngravingObject::dom_handle(a);
+}
 
-void Trill::set_cue_note_chord(Chord *c) { cue_note_chord_ = EngravingObject::dom_handle(c); }
+void Trill::set_cue_note_chord(Chord *c) {
+    before_write();
+    cue_note_chord_ = EngravingObject::dom_handle(c);
+}
 
 Ornament *Trill::ornament() const { return resolve(ornament_); }
 
-void Trill::set_ornament(Ornament *o) { ornament_ = EngravingObject::dom_handle(o); }
+void Trill::set_ornament(Ornament *o) {
+    before_write();
+    ornament_ = EngravingObject::dom_handle(o);
+}
 
 Accidental *Trill::accidental() const {
     if (Ornament *o = ornament()) {

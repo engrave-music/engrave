@@ -62,6 +62,7 @@ DummyParent::~DummyParent() {
 }
 
 void DummyParent::add_owned(EngravingObject *o) {
+    before_write();
     IF_ASSERT_FAILED(o != this) { return; }
     LOIA_DEBUG_ASSERT(!o->is_layout_owned());
     LOIA_DEBUG_ASSERT(!o->dom_id().is_null());
@@ -69,6 +70,7 @@ void DummyParent::add_owned(EngravingObject *o) {
 }
 
 void DummyParent::remove_owned(ObjectId id) {
+    before_write();
     // Search from the back: an unattached object is often reparented or deleted shortly after parking.
     for (loia::usize i = owned_.size(); i-- > 0;) {
         if (owned_[i] == id) {

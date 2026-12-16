@@ -278,6 +278,7 @@ bool RenderedView::has_voices(staff_idx_t staff_idx) const {
 }
 
 void Measure::set_has_voices(staff_idx_t staff_idx, bool v) {
+    before_write();
     MStaff *staff = mstaff(staff_idx);
 
     if (staff) {
@@ -321,6 +322,7 @@ Spacer *Measure::vspacer_up(staff_idx_t staff_idx) const {
 }
 
 void Measure::set_staff_visible(staff_idx_t staff_idx, bool visible) {
+    before_write();
     MStaff *staff = mstaff(staff_idx);
 
     if (staff) {
@@ -330,6 +332,7 @@ void Measure::set_staff_visible(staff_idx_t staff_idx, bool visible) {
 }
 
 void Measure::set_staff_stemless(staff_idx_t staff_idx, bool stemless) {
+    before_write();
     MStaff *staff = mstaff(staff_idx);
 
     if (staff) {
@@ -344,13 +347,17 @@ AutoOnOff Measure::hide_staff_if_empty(staff_idx_t staff_idx) const {
 }
 
 void Measure::set_hide_staff_if_empty(staff_idx_t staff_idx, AutoOnOff hide_if_empty) {
+    before_write();
     MStaff *staff = mstaff(staff_idx);
     IF_ASSERT_FAILED(staff) { return; }
 
     staff->set_hide_if_empty(hide_if_empty);
 }
 
-void Measure::set_mm_range_text(staff_idx_t staff_idx, MMRestRange *t) { mstaves_[staff_idx].set_mm_range_text(t); }
+void Measure::set_mm_range_text(staff_idx_t staff_idx, MMRestRange *t) {
+    before_write();
+    mstaves_[staff_idx].set_mm_range_text(t);
+}
 
 MMRestRange *Measure::mm_range_text(staff_idx_t staff_idx) const { return mstaves_[staff_idx].mm_range_text(); }
 
@@ -387,11 +394,13 @@ Measure::~Measure() {
 }
 
 void Measure::add_owned_tuplet(Tuplet *t) {
+    before_write();
     LOIA_DEBUG_ASSERT(t && !t->is_layout_owned() && !t->dom_id().is_null());
     tuplets_.push_back(EngravingObject::dom_handle(t));
 }
 
 void Measure::remove_owned_tuplet(TupletId id) {
+    before_write();
     for (loia::usize i = tuplets_.size(); i-- > 0;) {
         if (tuplets_[i] == id) {
             tuplets_.erase(tuplets_.begin() + i);
@@ -859,6 +868,7 @@ Segment *Measure::get_segment_r(SegmentType st, const Fraction &t) {
 ///   Add new EngravingItem \a el to Measure.
 
 void Measure::add_impl(EngravingItem *e) {
+    before_write();
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -965,6 +975,7 @@ void Measure::add_impl(EngravingItem *e) {
 ///   Remove EngravingItem \a el from Measure.
 
 void Measure::remove_impl(EngravingItem *e) {
+    before_write();
     LOIA_DEBUG_ASSERT(e->ownership_parent() == this);
     LOIA_DEBUG_ASSERT(e->score() == score());
 
@@ -1060,6 +1071,7 @@ void Measure::remove_impl(EngravingItem *e) {
 }
 
 void Measure::change_impl(EngravingItem *o, EngravingItem *n) {
+    before_write();
     if (o->is_tuplet()) {
         Tuplet *t = to_tuplet(n);
         for (DurationElement *e : t->elements()) {
@@ -1106,6 +1118,7 @@ void Measure::move_ticks_impl(const Fraction &diff) {
 }
 
 void Measure::remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
+    before_write();
     for (auto *s : segments_view()) {
         for (int staff = static_cast<int>(e_staff) - 1; staff >= static_cast<int>(s_staff); --staff) {
             s->remove_staff(staff);
@@ -1125,6 +1138,7 @@ void Measure::remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
 }
 
 void Measure::insert_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
+    before_write();
     for (EngravingItem *e : el()) {
         if (e->track() == engrave::base::nidx) {
             continue;
@@ -1276,6 +1290,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
 }
 
 void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
+    before_write();
     if (!staff.score()) staff.set_score(score());
     mstaves_.insert(mstaves_.begin() + idx, loia::move(staff));
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
@@ -1288,6 +1303,7 @@ void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
 }
 
 MStaff Measure::remove_m_staff(staff_idx_t idx) {
+    before_write();
     LOIA_DEBUG_ASSERT(idx < mstaves_.size());
     MStaff removed = loia::move(mstaves_[idx]);
     mstaves_.erase(mstaves_.begin() + idx);
@@ -1302,6 +1318,7 @@ MStaff Measure::remove_m_staff(staff_idx_t idx) {
 }
 
 void Measure::insert_staff(Staff * /*staff*/, staff_idx_t staff_idx) {
+    before_write();
     for (auto *s : segments_view()) {
         s->insert_staff(staff_idx);
     }
@@ -1516,6 +1533,7 @@ void Measure::create_voice(int track) {
 }
 
 void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
+    before_write();
     loia::Vec<MStaff> ms;
     ms.reserve(dst.size());
     for (staff_idx_t idx : dst) {
@@ -2035,6 +2053,7 @@ PropertyValue Measure::get_property_impl(Pid property_id) const {
 }
 
 bool Measure::set_property_impl(Pid property_id, const PropertyValue &value) {
+    before_write();
     switch (property_id) {
         case Pid::TIMESIG_NOMINAL: timesig_ = value.value<Fraction>(); break;
         case Pid::TIMESIG_ACTUAL: set_ticks(value.value<Fraction>()); break;
@@ -2091,6 +2110,7 @@ PropertyValue Measure::property_default_impl(Pid property_id) const {
 }
 
 void Measure::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if ((get_property(id) == v) && (property_flags(id) == ps)) {
         return;
     }
@@ -2162,6 +2182,7 @@ bool Measure::contains_measure_repeat(const staff_idx_t staff_idx_from, const st
 }
 
 void Measure::set_measure_repeat_count(int n, staff_idx_t staff_idx) {
+    before_write();
     if (staff_idx >= mstaves_.size()) {
         return;
     }
@@ -2477,6 +2498,7 @@ void Measure::trigger_layout(staff_idx_t staff_idx) { score()->set_layout(tick()
 //     Useful for import filters.
 
 void Measure::set_end_bar_line_type(BarLineType val, track_idx_t track, bool visible, Color color) {
+    before_write();
     Segment *seg = ensure_segment(SegmentType::END_BAR_LINE, end_tick());
     // get existing bar line for this staff, if any
     BarLine *bl = to_bar_line(seg->element(track));

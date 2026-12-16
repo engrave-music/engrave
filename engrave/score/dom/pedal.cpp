@@ -138,6 +138,7 @@ engrave::score::PropertyValue Pedal::property_default_impl(Pid property_id) cons
 }
 
 bool Pedal::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     // Update style flag for text
     if (property_id == Pid::BEGIN_HOOK_TYPE) {
         set_begin_hook_type(v.value<HookType>());

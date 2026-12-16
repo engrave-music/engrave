@@ -97,6 +97,7 @@ Staff::~Staff() {
 Part *Staff::part() const { return resolve(part_); }
 
 void Staff::set_part(Part *p) {
+    before_write();
     LOIA_DEBUG_ASSERT(!p || !p->dom_id().is_null());
     part_ = EngravingObject::dom_handle(p);
     if (score() && Score::is_alive(score()) && !score()->spanner_map().empty()) {
@@ -261,7 +262,10 @@ loia::String Staff::individual_staff_name_short(const Fraction &tick) const {
 
 bool Staff::playback_voice(int voice) const { return playback_voice_[voice]; }
 
-void Staff::set_playback_voice(int voice, bool val) { playback_voice_[voice] = val; }
+void Staff::set_playback_voice(int voice, bool val) {
+    before_write();
+    playback_voice_[voice] = val;
+}
 
 const loia::Array<bool, voices> &Staff::visibility_voices() const { return visibility_voices_; }
 
@@ -274,6 +278,7 @@ bool Staff::is_voice_visible(voice_idx_t voice) const {
 }
 
 void Staff::set_voice_visible(voice_idx_t voice, bool visible) {
+    before_write();
     if (voice >= ::engrave::score::voices) {
         return;
     }
@@ -294,6 +299,7 @@ bool Staff::can_disable_voice() const {
 }
 
 void Staff::update_visibility_voices(const Staff *master_staff, const TracksMap &tracks) {
+    before_write();
     if (tracks.empty()) {
         visibility_voices_ = {true, true, true, true};
         return;
@@ -321,7 +327,10 @@ void Staff::update_visibility_voices(const Staff *master_staff, const TracksMap 
 
 bool Staff::reflect_transposition_in_linked_tab() const { return reflect_transposition_in_linked_tab_; }
 
-void Staff::set_reflect_transposition_in_linked_tab(bool reflect) { reflect_transposition_in_linked_tab_ = reflect; }
+void Staff::set_reflect_transposition_in_linked_tab(bool reflect) {
+    before_write();
+    reflect_transposition_in_linked_tab_ = reflect;
+}
 
 loia::String Staff::part_name() const { return part()->part_name(); }
 
@@ -412,6 +421,7 @@ void Staff::dump_time_sigs(const char *title) const {
 #endif
 
 void Staff::set_clef(Clef *clef) {
+    before_write();
     if (clef->generated()) {
         return;
     }
@@ -428,6 +438,7 @@ void Staff::set_clef(Clef *clef) {
 }
 
 void Staff::remove_clef(const Clef *clef) {
+    before_write();
     if (clef->generated()) {
         return;
     }
@@ -517,6 +528,7 @@ const Groups &Staff::group(const Fraction &tick) const {
 }
 
 void Staff::add_time_sig(TimeSig *timesig) {
+    before_write();
     if (timesig->is_layout_copy() || timesig->segment()->segment_type() != SegmentType::TIME_SIG) return;
     const int key = timesig->tick().ticks();
     const Fraction prev_stretch = time_stretch(Fraction::from_ticks(key));
@@ -528,6 +540,7 @@ void Staff::add_time_sig(TimeSig *timesig) {
 }
 
 void Staff::remove_time_sig(TimeSig *timesig) {
+    before_write();
     if (!timesig || timesig->is_layout_copy()) return;
     record_rhythm_write(*timesig);
     const TimeSigId target = EngravingObject::dom_handle(timesig);
@@ -546,6 +559,7 @@ void Staff::remove_time_sig(TimeSig *timesig) {
 }
 
 void Staff::clear_time_sig() {
+    before_write();
     // Full anchor normalization rebuilds this map. Replacing a sequence
     // of identity stretches cannot affect any duration reader.
     for (const auto &[tick, id] : timesigs_) {
@@ -620,9 +634,15 @@ KeySigEvent Staff::key_sig_event(const Fraction &tick) const {
     return event;
 }
 
-void Staff::set_key(const Fraction &tick, KeySigEvent k) { keys_.set_key(tick.ticks(), k); }
+void Staff::set_key(const Fraction &tick, KeySigEvent k) {
+    before_write();
+    keys_.set_key(tick.ticks(), k);
+}
 
-void Staff::remove_key(const Fraction &tick) { keys_.erase(tick.ticks()); }
+void Staff::remove_key(const Fraction &tick) {
+    before_write();
+    keys_.erase(tick.ticks());
+}
 
 KeySigEvent Staff::prev_key(const Fraction &tick) const { return keys_.prev_key(tick.ticks()); }
 
@@ -696,6 +716,7 @@ const CapoParams &Staff::capo(const Fraction &tick) const {
 }
 
 void Staff::insert_capo_params(const Fraction &tick, const CapoParams &params, bool ignore_notation_update) {
+    before_write();
     if (ignore_notation_update) {
         capo_map_.insert_or_assign(tick.ticks(), params);
         return;
@@ -747,6 +768,7 @@ void Staff::insert_capo_params(const Fraction &tick, const CapoParams &params, b
 }
 
 void Staff::remove_capo_params(const engrave::score::Fraction &tick) {
+    before_write();
     const int start_tick = tick.ticks();
 
     const auto it = capo_map_.find(start_tick);
@@ -807,7 +829,10 @@ int Staff::bottom_line(const Fraction &tick) const { return staff_type(tick)->bo
 
 bool Staff::stemless(const Fraction &tick) const { return staff_type(tick)->stemless(); }
 
-void Staff::set_slash_style(const Fraction &tick, bool val) { staff_type(tick)->set_stemless(val); }
+void Staff::set_slash_style(const Fraction &tick, bool val) {
+    before_write();
+    staff_type(tick)->set_stemless(val);
+}
 
 ///   if there are linked staves, the primary staff is
 ///   the one who is played back and it's not a tab staff
@@ -893,12 +918,14 @@ void Staff::staff_type_list_changed(const Fraction &tick) {
 }
 
 StaffType *Staff::set_staff_type(const Fraction &tick, const StaffType &nst) {
+    before_write();
     StaffType *stt = staff_type_list_->set_staff_type(tick, nst);
     stt->set_score(score());
     return stt;
 }
 
 void Staff::remove_staff_type(const Fraction &tick) {
+    before_write();
     double old = spatium(tick);
     const bool removed = staff_type_list_->remove_staff_type(tick);
     if (!removed) {
@@ -932,6 +959,7 @@ void Staff::init(const InstrumentTemplate *t, const StaffType *staff_type, staff
 }
 
 void Staff::init(const Staff *s) {
+    before_write();
     id_ = s->id_;
 
     set_staff_type(Fraction(0, 1), s->staff_type_list_->staff_type(Fraction(0, 1)));
@@ -957,7 +985,10 @@ void Staff::init(const Staff *s) {
 
 const ID &Staff::id() const { return id_; }
 
-void Staff::set_id(const ID &id) { id_ = id; }
+void Staff::set_id(const ID &id) {
+    before_write();
+    id_ = id;
+}
 
 void Staff::init_from_staff_type(const StaffType *staff_type) {
     // get staff type if given (if none, get default preset for default staff group)
@@ -985,9 +1016,13 @@ bool Staff::show_ledger_lines(const Fraction &tick) const { return staff_type(ti
 
 Color Staff::color(const Fraction &tick) const { return staff_type(tick)->color(); }
 
-void Staff::set_color(const Fraction &tick, const Color &val) { staff_type(tick)->set_color(val); }
+void Staff::set_color(const Fraction &tick, const Color &val) {
+    before_write();
+    staff_type(tick)->set_color(val);
+}
 
 void Staff::update_ottava() {
+    before_write();
     staff_idx_t staff_idx = idx();
     pitch_offset_map_.clear();
 
@@ -1037,6 +1072,7 @@ int Staff::pitch_offset(const Fraction &tick) const {
 }
 
 void Staff::insert_time(const Fraction &tick, const Fraction &len) {
+    before_write();
     if (len.is_zero()) {
         return;
     }
@@ -1163,6 +1199,7 @@ PropertyValue Staff::get_property_impl(Pid id) const {
 }
 
 bool Staff::set_property_impl(Pid id, const PropertyValue &v) {
+    before_write();
     switch (id) {
         case Pid::SMALL: {
             double spatium_value = spatium(Fraction(0, 1));
@@ -1252,6 +1289,7 @@ PropertyValue Staff::property_default_impl(Pid id) const {
 }
 
 void Staff::set_local_spatium(double old_val, double new_val, Fraction tick) {
+    before_write();
     const int int_end_tick = staff_type_list_->staff_type_range(tick).second;
     const Fraction etick = (int_end_tick == -1) ? score()->last_measure()->end_tick() : Fraction::from_ticks(int_end_tick);
 
@@ -1302,7 +1340,10 @@ bool Staff::is_jianpu_staff(const Fraction &tick) const { return staff_type(tick
 
 int Staff::lines(const Fraction &tick) const { return staff_type(tick)->lines(); }
 
-void Staff::set_lines(const Fraction &tick, int val) { staff_type(tick)->set_lines(val); }
+void Staff::set_lines(const Fraction &tick, int val) {
+    before_write();
+    staff_type(tick)->set_lines(val);
+}
 
 //    distance between staff lines
 
@@ -1310,7 +1351,10 @@ double Staff::line_distance(const Fraction &tick) const { return staff_type(tick
 
 bool Staff::is_lines_invisible(const Fraction &tick) const { return staff_type(tick)->invisible(); }
 
-void Staff::set_is_lines_invisible(const Fraction &tick, bool val) { staff_type(tick)->set_invisible(val); }
+void Staff::set_is_lines_invisible(const Fraction &tick, bool val) {
+    before_write();
+    staff_type(tick)->set_invisible(val);
+}
 } // namespace engrave::score
 
 ClefType Staff::rendered_clef(const Fraction &tick) const {

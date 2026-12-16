@@ -311,26 +311,43 @@ struct ScoreSlotTable {
     };
 
     loia::Vec<Slot> slots;
+    loia::Vec<loia::u32> free;
+    IssuanceFloors floors;
+    const DomPoolStore *store = nullptr;
 
     inline DomId register_score(Score *score) {
-        for (loia::usize i = 0; i < slots.size(); ++i) {
-            if (!slots[i].score && slots[i].generation < DomId::max_generation) {
-                slots[i].score = score;
-                return DomId::make(static_cast<loia::u32>(i + 1u), slots[i].generation, ElementType::SCORE);
+        for (;;) {
+            auto *tx = store ? store->recorder : nullptr;
+            auto idx = static_cast<loia::u32>(slots.size());
+            if (!free.empty()) {
+                if (tx) tx->before_splice([this]() -> auto & { return free; }, free.size() - 1, 1, 0);
+                idx = free.back();
+                free.pop_back();
+                if (tx) tx->entry(slots, idx, TxTable::SCORE_SLOT);
+            } else {
+                if (idx >= DomId::slot_mask) loia::panic("score slot space exhausted");
+                if (tx) tx->length(slots, TxTable::SCORE_SLOTS_HEADER);
+                slots.emplace_back();
             }
+            auto &slot = slots[idx];
+            const auto issued = floors.issue(idx, slot.generation);
+            if (!issued) continue;
+            slot = {score, issued};
+            return DomId::make(idx + 1u, issued, ElementType::SCORE);
         }
-        slots.push_back(Slot{score, 1u});
-        return DomId::make(static_cast<loia::u32>(slots.size()), 1u, ElementType::SCORE);
     }
 
     inline void unregister_score(DomId id) noexcept {
-        if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return;
-        const loia::u32 idx = id.index();
-        if (idx >= slots.size()) return;
-        Slot &slot = slots[idx];
-        if (slot.generation != id.generation()) return;
+        if (!get(id)) return;
+        const auto idx = id.index();
+        auto &slot = slots[idx];
+        auto *tx = store ? store->recorder : nullptr;
+        if (tx) tx->entry(slots, idx, TxTable::SCORE_SLOT);
         slot.score = nullptr;
-        if (slot.generation < DomId::max_generation) ++slot.generation;
+        if (floors.lane(idx) < DomId::max_generation) {
+            if (tx) tx->before_splice([this]() -> auto & { return free; }, free.size(), 0, 1);
+            free.push_back(idx);
+        }
     }
 
     inline Score *get(DomId id) const noexcept {
@@ -435,7 +452,13 @@ public:
 
     inline const Excerpt *excerpt() const { return excerpt_; }
 
-    inline void set_excerpt(Excerpt *e) { excerpt_ = e; }
+    void capture_header();
+    void capture_hot_header();
+
+    inline void set_excerpt(Excerpt *e) {
+        capture_header();
+        excerpt_ = e;
+    }
 
     void cmd_remove_part(Part *);
 
@@ -579,7 +602,10 @@ public:
 
     void update_ticks_and_time_sig_map(bool sync_mm_rests = true);
 
-    inline void update_ticks_and_time_sig_map_later() { need_update_ticks_and_time_sig_map_ = true; }
+    inline void update_ticks_and_time_sig_map_later() {
+        capture_hot_header();
+        need_update_ticks_and_time_sig_map_ = true;
+    }
 
     inline bool need_update_ticks_and_time_sig_map() const { return need_update_ticks_and_time_sig_map_; }
 
@@ -590,7 +616,10 @@ public:
         return static_cast<int>((static_cast<loia::i64>(t) * Constants::division + file_division_ / 2) / file_division_);
     }
 
-    inline void set_file_division(int t) { file_division_ = t; }
+    inline void set_file_division(int t) {
+        capture_header();
+        file_division_ = t;
+    }
 
     bool dirty() const;
 
@@ -599,6 +628,10 @@ public:
 
     // Mutable access may change the list, so it retires the current revision.
     inline ChordList *chord_list() {
+        if (auto *tx = dom_pool_->recorder) {
+            tx->field(chord_list_, TxTable::STYLE);
+            tx->field(chord_list_revision_, TxTable::STYLE);
+        }
         chord_list_revision_ = next_content_revision();
         return &chord_list_;
     }
@@ -609,13 +642,16 @@ public:
 
     void check_chord_list();
 
-    inline MStyle &style() { return style_; }
+    inline MStyle &mut_style() {
+        if (dom_pool_ && dom_pool_->recorder) capture_header();
+        return style_;
+    }
 
     inline const MStyle &style() const { return style_; }
 
     inline PageSizeGetAccessor page_size() const { return PageSizeGetAccessor(style_); }
 
-    inline PageSizeSetAccessor page_size() { return PageSizeSetAccessor(style_); }
+    inline PageSizeSetAccessor page_size() { return PageSizeSetAccessor(mut_style()); }
 
     void reset_style_value(Sid style_to_reset);
 
@@ -640,7 +676,10 @@ public:
 
     inline int msc_version() const { return msc_version_; }
 
-    inline void set_msc_version(int v) { msc_version_ = v; }
+    inline void set_msc_version(int v) {
+        capture_header();
+        msc_version_ = v;
+    }
 
     void add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::String &);
 
@@ -791,7 +830,10 @@ public:
     void do_layout();
     void do_layout_range(const Fraction &st, const Fraction &et);
 
-    inline SynthesizerState &synthesizer_state() { return synthesizer_state_; }
+    inline SynthesizerState &synthesizer_state() {
+        capture_header();
+        return synthesizer_state_;
+    }
 
     inline MasterScore *master_score() { return master_score_; }
 
@@ -802,6 +844,7 @@ public:
     inline const loia::BTreeMap<loia::String, loia::String> &meta_tags() const { return *meta_tags_; }
 
     inline loia::BTreeMap<loia::String, loia::String> &meta_tags() {
+        capture_header();
         if (meta_tags_.use_count() > 1) {
             meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(*meta_tags_);
         }
@@ -809,6 +852,7 @@ public:
     }
 
     inline void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) {
+        capture_header();
         meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(t);
         notify_meta_tags_changed();
     }
@@ -823,34 +867,48 @@ public:
 
     inline int page_number_offset() const { return page_number_offset_; }
 
-    inline void set_page_number_offset(int v) { page_number_offset_ = v; }
+    inline void set_page_number_offset(int v) {
+        capture_header();
+        page_number_offset_ = v;
+    }
 
     inline const loia::String &mscore_version() const { return mscore_version_; }
 
     inline int mscore_revision() const { return mscore_revision_; }
 
-    inline void set_mscore_version(const loia::String &val) { mscore_version_ = val; }
+    inline void set_mscore_version(const loia::String &val) {
+        capture_header();
+        mscore_version_ = val;
+    }
 
-    inline void set_mscore_revision(int val) { mscore_revision_ = val; }
+    inline void set_mscore_revision(int val) {
+        capture_header();
+        mscore_revision_ = val;
+    }
 
     //! NOTE Layout
     inline const LayoutOptions &layout_options() const { return layout_options_; }
 
     inline void set_layout_mode(LayoutMode lm) {
         if (layout_options_.mode == lm) return;
+        capture_header();
         layout_options_.mode = lm;
         invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
 
     inline void set_show_v_box(bool v) {
         if (layout_options_.is_show_v_box == v) return;
+        capture_header();
         layout_options_.is_show_v_box = v;
         invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
 
     inline double note_head_width() const { return layout_data_store_ ? layout_data_store_->layout_state.note_head_width : 0.0; }
 
-    inline void set_note_head_width(double n) { layout_data_store_->layout_state.note_head_width = n; }
+    inline void set_note_head_width(double n) {
+        capture_hot_header();
+        layout_data_store_->layout_state.note_head_width = n;
+    }
 
     // temporary methods
     inline bool is_layout_mode(LayoutMode lm) const { return layout_options_.is_mode(lm); }
@@ -916,8 +974,12 @@ public:
     }
 
     inline void set_engraving_font(EngravingFont *f) {
+        capture_header();
         engraving_font_ = f;
-        if (layout_data_store_) layout_data_store_->layout_state.font = nullptr;
+        if (layout_data_store_) {
+            capture_hot_header();
+            layout_data_store_->layout_state.font = nullptr;
+        }
     }
 
     loia::Vec<staff_idx_t> unique_staves() const;
@@ -1179,6 +1241,13 @@ public:
 
     inline void set_read_only(bool ro) { read_only_ = ro; }
 
+#ifndef NDEBUG
+    loia::Vec<loia::u64> transaction_state_for_test();
+#endif
+    void begin_transaction();
+    void finish_transaction(bool commit) noexcept;
+    void before_midi_write();
+
     inline MutationSession *mutation_session() { return mutation_session_ ? mutation_session_->get() : nullptr; }
 
     inline const MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
@@ -1313,6 +1382,8 @@ private:
     loia::String name_master() const;
     void on_time_inserted_master(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
+    void before_midi_remap();
+    void append_midi_mapping(ChannelRef ref, Part *part, int midi_port, int midi_channel);
     void reorder_midi_mapping();
     void rebuild_excerpts_midi_mapping();
     void remove_deleted_midi_mapping();

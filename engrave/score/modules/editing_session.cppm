@@ -145,6 +145,10 @@ export extern "C++" {
     };
 
     struct MutationSession {
+        TransactionJournal journal;
+        loia::Vec<Excerpt *> provisional_excerpts;
+        bool baseline_current = false;
+        UndoBackend undo_backend = UndoBackend::JOURNAL;
         RollbackObserver *rollback_observer = nullptr;
 
         inline bool reject_after(RollbackPoint point, loia::usize index = 0) {

@@ -61,6 +61,7 @@ StaffTypeChange::StaffTypeChange(const StaffTypeChange &other) : EngravingItem(o
 }
 
 void StaffTypeChange::attach_staff_type(Staff &staff, const Fraction &tick) {
+    before_write();
     const auto entry = staff.staff_type_entry(tick);
     if (!entry) loia::panic("missing staff type entry");
     detached_.reset();
@@ -83,7 +84,10 @@ const StaffType *StaffTypeChange::staff_type() const {
 //   spatiumChanged
 //---------------------------------------------------------
 
-void StaffTypeChange::spatium_changed_impl(double, double) { lw_ = spatium() * 0.3; }
+void StaffTypeChange::spatium_changed_impl(double, double) {
+    before_write();
+    lw_ = spatium() * 0.3;
+}
 
 //---------------------------------------------------------
 //   getProperty
@@ -120,6 +124,7 @@ PropertyValue StaffTypeChange::get_property_impl(Pid property_id) const {
 //---------------------------------------------------------
 
 bool StaffTypeChange::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     auto *type = staff_type();
     if (!type) return false;
     if (attached_)

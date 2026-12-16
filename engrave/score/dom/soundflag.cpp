@@ -57,6 +57,7 @@ PropertyValue SoundFlag::get_property_impl(Pid id) const {
 }
 
 bool SoundFlag::set_property_impl(Pid id, const PropertyValue &value) {
+    before_write();
     switch (id) {
         case Pid::PLAY: play_ = value.to_bool(); return true;
         case Pid::VISIBLE:
@@ -80,16 +81,28 @@ PropertyValue SoundFlag::property_default_impl(Pid id) const {
 
 const SoundFlag::PresetCodes &SoundFlag::sound_presets() const { return sound_presets_; }
 
-void SoundFlag::set_sound_presets(const PresetCodes &sound_presets) { sound_presets_ = sound_presets; }
+void SoundFlag::set_sound_presets(const PresetCodes &sound_presets) {
+    before_write();
+    sound_presets_ = sound_presets;
+}
 
 const SoundFlag::PlayingTechniqueCode &SoundFlag::playing_technique() const { return playing_technique_; }
 
-void SoundFlag::set_playing_technique(const PlayingTechniqueCode &technique) { playing_technique_ = technique; }
+void SoundFlag::set_playing_technique(const PlayingTechniqueCode &technique) {
+    before_write();
+    playing_technique_ = technique;
+}
 
 bool SoundFlag::play() const { return play_; }
 
-void engrave::score::SoundFlag::set_play(bool play) { play_ = play; }
+void engrave::score::SoundFlag::set_play(bool play) {
+    before_write();
+    play_ = play;
+}
 
 bool SoundFlag::apply_to_all_staves() const { return apply_to_all_staves_; }
 
-void SoundFlag::set_apply_to_all_staves(bool apply) { apply_to_all_staves_ = apply; }
+void SoundFlag::set_apply_to_all_staves(bool apply) {
+    before_write();
+    apply_to_all_staves_ = apply;
+}

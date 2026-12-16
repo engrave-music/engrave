@@ -35,13 +35,24 @@ import engrave.score.editing;
 
 using namespace engrave::score;
 
-Excerpt::Excerpt(MasterScore *master) : master_score_(master) {}
+Excerpt::Excerpt(MasterScore *master) : master_score_(master) {
+    if (master && master->dom_pool()->recorder) master->dom_pool()->recorder->new_shells.insert(this);
+}
+
+static TransactionJournal *recorder_for(Excerpt &excerpt) {
+    auto *master = excerpt.master_score();
+    auto *tx = master ? master->dom_pool()->recorder : nullptr;
+    return tx && !tx->new_shells.contains(&excerpt) ? tx : nullptr;
+}
 
 Excerpt::~Excerpt() = default;
 
 bool Excerpt::inited() const { return inited_; }
 
-void Excerpt::set_inited(bool inited) { inited_ = inited; }
+void Excerpt::set_inited(bool inited) {
+    if (auto *tx = recorder_for(*this)) tx->field(inited_, TxTable::SHELL);
+    inited_ = inited;
+}
 
 bool Excerpt::custom() const { return !initial_part_id_.is_valid(); }
 
@@ -49,7 +60,10 @@ void Excerpt::mark_as_custom() { set_initial_part_id(ID()); }
 
 const ID &Excerpt::initial_part_id() const { return initial_part_id_; }
 
-void Excerpt::set_initial_part_id(const ID &id) { initial_part_id_ = id; }
+void Excerpt::set_initial_part_id(const ID &id) {
+    if (auto *tx = recorder_for(*this)) tx->field(initial_part_id_, TxTable::SHELL);
+    initial_part_id_ = id;
+}
 
 void Excerpt::set_excerpt_score(loia::Box<Score> score) {
     if (master_score()) record_rhythm_write(*master_score());
@@ -65,6 +79,7 @@ void Excerpt::set_name(const loia::String &name, bool save_and_notify) {
         return;
     }
 
+    if (auto *tx = recorder_for(*this)) tx->field(name_, TxTable::SHELL);
     name_ = name;
 
     if (save_and_notify) {
@@ -85,9 +100,15 @@ bool Excerpt::has_file_name() const { return !file_name_.empty(); }
 
 loia::String Excerpt::file_name() const { return file_name_.empty() ? generated_file_name(engrave::base::nidx) : file_name_; }
 
-void Excerpt::set_file_name(const loia::String &file_name) { file_name_ = file_name; }
+void Excerpt::set_file_name(const loia::String &file_name) {
+    if (auto *tx = recorder_for(*this)) tx->field(file_name_, TxTable::SHELL);
+    file_name_ = file_name;
+}
 
-void Excerpt::update_file_name(loia::usize index) { file_name_ = generated_file_name(index); }
+void Excerpt::update_file_name(loia::usize index) {
+    if (auto *tx = recorder_for(*this)) tx->field(file_name_, TxTable::SHELL);
+    file_name_ = generated_file_name(index);
+}
 
 loia::String Excerpt::generated_file_name(loia::usize index) const {
     if (index == engrave::base::nidx && master_score_) {
@@ -117,24 +138,29 @@ loia::Vec<Part *> Excerpt::parts() const {
 }
 
 void Excerpt::set_parts(const loia::Vec<Part *> &parts) {
+    if (auto *tx = recorder_for(*this)) tx->before_splice([this]() -> auto & { return parts_; }, 0, parts_.size(), 0);
     parts_.clear();
     parts_.reserve(parts.size());
     for (Part *p : parts) {
         if (p) {
-            parts_.push_back(EngravingObject::dom_handle(p));
+            append_part(p);
         }
     }
 }
 
 void Excerpt::append_part(Part *part) {
     if (part) {
+        if (auto *tx = recorder_for(*this)) tx->before_splice([this]() -> auto & { return parts_; }, parts_.size(), 0, 1);
         parts_.push_back(EngravingObject::dom_handle(part));
     }
 }
 
 void Excerpt::remove_part(const Part *part) {
     if (part) {
-        engrave::base::remove(parts_, EngravingObject::dom_handle(part));
+        const auto index = engrave::base::index_of(parts_, EngravingObject::dom_handle(part));
+        if (index == engrave::base::nidx) return;
+        if (auto *tx = recorder_for(*this)) tx->before_splice([this]() -> auto & { return parts_; }, index, 1, 0);
+        parts_.erase(parts_.begin() + index);
     }
 }
 
@@ -182,6 +208,7 @@ void Excerpt::set_tracks_mapping(const TracksMap &tracks_mapping) {
         return;
     }
 
+    if (auto *tx = recorder_for(*this)) tx->field(tracks_mapping_, TxTable::SHELL);
     tracks_mapping_ = tracks_mapping;
     sync_voice_visibility();
 }
@@ -445,7 +472,7 @@ void MasterScore::init_excerpt(Excerpt *excerpt) {
 
     excerpt->set_excerpt_score(loia::make_box<Score>(master_score()));
     Score *score = excerpt->excerpt_score();
-    score->style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
+    score->mut_style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
     init_parts(excerpt);
 
     Excerpt::create_excerpt(excerpt);

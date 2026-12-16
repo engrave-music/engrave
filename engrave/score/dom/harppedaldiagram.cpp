@@ -92,6 +92,7 @@ static bool pedal_position_to_accidental(PedalPosition pos, AccidentalVal &out) 
 }
 
 void HarpPedalDiagram::set_playable_tpcs() {
+    before_write();
     loia::FlatSet<int> playable_tpcs;
     for (loia::usize i = 0; i < pedal_state_.size(); i++) {
         const int string_step = harp_string_to_step(HarpStringType(i));
@@ -126,11 +127,13 @@ HarpPedalDiagram::HarpPedalDiagram(const HarpPedalDiagram &h) : TextBase(h) {
 }
 
 void HarpPedalDiagram::set_pedal_state(loia::Array<PedalPosition, ::engrave::score::harp_string_no> state) {
+    before_write();
     pedal_state_ = state;
     set_playable_tpcs();
 }
 
 void HarpPedalDiagram::set_is_diagram(bool diagram) {
+    before_write();
     is_diagram_ = diagram;
     const ElementStyle &style_map = is_diagram_ ? ::harp_pedal_diagram_style : ::harp_pedal_text_diagram_style;
 
@@ -144,6 +147,7 @@ void HarpPedalDiagram::set_is_diagram(bool diagram) {
 }
 
 void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal) {
+    before_write();
     const loia::usize idx = static_cast<loia::usize>(harp_string);
     if (idx >= pedal_state_.size() || (pedal != PedalPosition::FLAT && pedal != PedalPosition::NATURAL && pedal != PedalPosition::SHARP)) {
         return;
@@ -249,6 +253,7 @@ PropertyValue HarpPedalDiagram::get_property_impl(Pid property_id) const {
 }
 
 bool HarpPedalDiagram::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::HARP_IS_DIAGRAM: set_is_diagram(v.to_bool()); break;
         default:

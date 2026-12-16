@@ -747,6 +747,9 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct SpannerMap {
+#ifndef NDEBUG
+    void inspect_trees(loia::Vec<loia::u64> &state) const;
+#endif
     using Interval = FlatInterval<Spanner *>;
     using IntervalList = loia::Vec<Interval>;
 

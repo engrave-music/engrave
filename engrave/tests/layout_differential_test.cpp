@@ -331,7 +331,7 @@ TEST("LayoutDifferential/ConservativeFallbackPredicates") {
         CHECK(stats->range_layout_count == 0u);
     }
 
-    // 2. Structural edit (InsertMeasures) falls back to full layout; atomic rollback also falls back to full layout.
+    // 2. Structural publication requires full layout. An aborted pitch change preserves it.
     {
         auto doc = open_fixture(multi_page_piano_xml(8));
         REQUIRE(doc);
@@ -346,7 +346,7 @@ TEST("LayoutDifferential/ConservativeFallbackPredicates") {
         CHECK(stats->whole_layout_count == 2u);
         CHECK(stats->range_layout_count == 0u);
 
-        // Failed atomic batch (rollback) -> next geometry call falls back to full layout.
+        // The failed atomic batch leaves the last committed geometry current.
         auto rolled = (*doc)->edit(
             make_batch(SetPitch{.note = first_note_id_in_bar(**doc, 0), .pitch = 69}, RemoveMeasures{MeasureIndex{99}, MeasureIndex{99}}),
             EditOptions{.mode = EditMode::Atomic});
@@ -355,7 +355,7 @@ TEST("LayoutDifferential/ConservativeFallbackPredicates") {
         REQUIRE((*doc)->page_count());
         stats = (*doc)->layout_stats();
         REQUIRE(stats);
-        CHECK(stats->whole_layout_count == 3u);
+        CHECK(stats->whole_layout_count == 2u);
         CHECK(stats->range_layout_count == 0u);
     }
 }

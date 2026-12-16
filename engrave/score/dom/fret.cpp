@@ -166,6 +166,7 @@ FretDiagram::FretDiagram(const FretDiagram &f) : EngravingItem(f) {
 }
 
 void FretDiagram::init_default_values() {
+    before_write();
     strings_ = 6;
     frets_ = 4;
     fret_offset_ = 0;
@@ -241,6 +242,7 @@ double FretDiagram::main_width() const {
 }
 
 void FretDiagram::set_strings(int n) {
+    before_write();
     int difference = n - strings_;
     if (difference == 0 || n <= 0) {
         return;
@@ -320,6 +322,7 @@ void FretDiagram::init(StringData *string_data, Chord *chord) {
 //    where we actually need to pass a fret val.
 
 void FretDiagram::set_dot(int string, int fret, bool add /*= false*/, FretDotType dtype /*= FretDotType::NORMAL*/) {
+    before_write();
     if (fret == 0) {
         remove_dot(string, fret);
     } else if (string >= 0 && string < strings_) {
@@ -345,6 +348,7 @@ void FretDiagram::set_dot(int string, int fret, bool add /*= false*/, FretDotTyp
 //    is handled in FretCanvas::mousePressEvent()
 
 void FretDiagram::set_marker(int string, FretMarkerType mtype) {
+    before_write();
     if (string >= 0 && string < strings_) {
         markers_[string] = FretItem::Marker(mtype);
         if (mtype != FretMarkerType::NONE) {
@@ -359,6 +363,7 @@ void FretDiagram::set_marker(int string, FretMarkerType mtype) {
 //    Take a start string value of -1 to mean 'remove this barre'
 
 void FretDiagram::set_barre(int start_string, int end_string, int fret) {
+    before_write();
     if (start_string == -1) {
         remove_barre(fret);
     } else if (start_string >= 0 && end_string >= -1 && start_string < strings_ && end_string < strings_) {
@@ -373,6 +378,7 @@ void FretDiagram::set_barre(int start_string, int end_string, int fret) {
 //    Add may be used in the future if we decide to add dots as default with barres.
 
 void FretDiagram::set_barre(int string, int fret, [[maybe_unused]] bool add /*= false*/) {
+    before_write();
 
     FretItem::Barre b = barre(fret);
     if (!b.exists()) {
@@ -390,12 +396,16 @@ void FretDiagram::set_barre(int string, int fret, [[maybe_unused]] bool add /*= 
 
 //    Remove a barre on a given fret.
 
-void FretDiagram::remove_barre(int f) { barres_.erase(f); }
+void FretDiagram::remove_barre(int f) {
+    before_write();
+    barres_.erase(f);
+}
 
 //    Remove barres crossing a certain point. Fret of 0 means any point along
 //    the string.
 
 void FretDiagram::remove_barres(int string, int fret /*= 0*/) {
+    before_write();
     auto iter = barres_.begin();
     while (iter != barres_.end()) {
         int bfret = iter->first;
@@ -413,11 +423,15 @@ void FretDiagram::remove_barres(int string, int fret /*= 0*/) {
     }
 }
 
-void FretDiagram::remove_marker(int s) { markers_.erase(s); }
+void FretDiagram::remove_marker(int s) {
+    before_write();
+    markers_.erase(s);
+}
 
 //    take a fret value of 0 to mean remove all dots
 
 void FretDiagram::remove_dot(int s, int f /*= 0*/) {
+    before_write();
     if (f > 0) {
         loia::Vec<FretItem::Dot> temp_dots;
         for (auto const &d : dot(s)) {
@@ -441,6 +455,7 @@ void FretDiagram::remove_dot(int s, int f /*= 0*/) {
 //    where the dots have a fret of fret.
 
 void FretDiagram::remove_dots_markers(int ss, int es, int fret) {
+    before_write();
     if (ss == -1) {
         return;
     }
@@ -547,6 +562,7 @@ loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const loia::String &ha
 }
 
 void FretDiagram::clear() {
+    before_write();
     barres_.clear();
     dots_.clear();
     markers_.clear();
@@ -625,6 +641,7 @@ loia::String FretDiagram::harmony_display_text() const {
 ///   if this is being done by the user, use undoSetHarmony instead
 
 void FretDiagram::set_harmony(loia::String harmony_text) {
+    before_write();
     Harmony *h = harmony();
     if (!h) {
         h = Factory::create_harmony(this);
@@ -637,6 +654,7 @@ void FretDiagram::set_harmony(loia::String harmony_text) {
 }
 
 void FretDiagram::add_impl(EngravingItem *e) {
+    before_write();
     e->set_ownership_parent(this);
     if (e->is_harmony()) {
         Harmony *h = to_harmony(e);
@@ -667,6 +685,7 @@ void FretDiagram::add_impl(EngravingItem *e) {
 }
 
 void FretDiagram::remove_impl(EngravingItem *e) {
+    before_write();
     if (e && e->dom_id() == harmony_.id) {
         harmony_ = {};
         source_child_removed(*this, e);
@@ -686,6 +705,7 @@ void FretDiagram::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 }
 
 void FretDiagram::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
         mutate_exclude_vertical_align(*this, v.to_bool(), ps);
         return;
@@ -709,6 +729,7 @@ PropertyValue FretDiagram::get_property_impl(Pid property_id) const {
 }
 
 bool FretDiagram::set_property_impl(Pid property_id, const PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::MAG: set_user_mag(v.to_double()); break;
         case Pid::FRET_STRINGS: set_strings(v.to_int()); break;
@@ -748,6 +769,7 @@ PropertyValue FretDiagram::property_default_impl(Pid pid) const {
 }
 
 void FretDiagram::set_track_impl(track_idx_t val) {
+    before_write();
     EngravingItem::set_track_impl(val);
 
     if (Harmony *h = harmony()) {
@@ -755,7 +777,10 @@ void FretDiagram::set_track_impl(track_idx_t val) {
     }
 }
 
-void FretDiagram::set_fingering(loia::Vec<int> v) { fingering_ = loia::move(v); }
+void FretDiagram::set_fingering(loia::Vec<int> v) {
+    before_write();
+    fingering_ = loia::move(v);
+}
 
 FretDiagram *FretDiagram::make_from_harmony_or_fret_diagram(const EngravingItem *harmony_or_fret_diagram) {
     IF_ASSERT_FAILED(!harmony_or_fret_diagram || !harmony_or_fret_diagram->is_harmony() || !harmony_or_fret_diagram->is_fret_diagram()) {

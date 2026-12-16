@@ -189,6 +189,11 @@ struct SlurTieSegmentData {
 //   @P maskSlurTie    enum (AutoOnOff.AUTO, AutoOnOff.ON, AutoOnOff.OFF)
 
 struct SlurTie : Spanner {
+    friend struct TxTraits<SlurTie>;
+protected:
+    SlurTie(SlurTie &&) noexcept = default;
+public:
+
 
 public:
     SlurTie(const ElementType &type, EngravingObject *parent);
@@ -213,7 +218,10 @@ public:
         return is_layout_data_current() ? ld->up.value_or(slur_direction_ != DirectionV::DOWN) : slur_direction_ != DirectionV::DOWN;
     }
 
-    inline void set_up(bool val) { mutldata()->up = val; }
+    inline void set_up(bool val) {
+        before_write();
+        mutldata()->up = val;
+    }
 
     const loia::Vec<SlurTieSegmentData> &slur_segments() const;
 
@@ -233,15 +241,24 @@ public:
 
     inline DirectionV slur_direction() const { return slur_direction_; }
 
-    inline void set_slur_direction(DirectionV d) { slur_direction_ = d; }
+    inline void set_slur_direction(DirectionV d) {
+        before_write();
+        slur_direction_ = d;
+    }
 
     inline SlurStyleType style_type() const { return style_type_; }
 
-    inline void set_style_type(SlurStyleType type) { style_type_ = type; }
+    inline void set_style_type(SlurStyleType type) {
+        before_write();
+        style_type_ = type;
+    }
 
     inline AutoOnOff mask_slur_tie() const { return mask_slur_tie_; }
 
-    inline void set_mask_slur_tie(AutoOnOff val) { mask_slur_tie_ = val; }
+    inline void set_mask_slur_tie(AutoOnOff val) {
+        before_write();
+        mask_slur_tie_ = val;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -277,6 +294,10 @@ inline const SlurTie *to_slur_tie(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct Slur : SlurTie {
+    friend struct TxTraits<Slur>;
+protected:
+    Slur(Slur &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::SLUR)
 
@@ -352,6 +373,10 @@ inline const Slur *to_slur(const EngravingObject *e) {
 export namespace engrave::score {
 
 struct Tie : SlurTie {
+    friend struct TxTraits<Tie>;
+protected:
+    Tie(Tie &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::TIE)
 
@@ -369,11 +394,17 @@ public:
 
     void set_end_note(Note *note);
 
-    inline void set_end_note_impl(Note *note) { set_end_element((EngravingItem *) note); }
+    inline void set_end_note_impl(Note *note) {
+        before_write();
+        set_end_element((EngravingItem *) note);
+    }
 
     inline bool is_inside() const { return is_inside_; }
 
-    inline void set_is_inside(bool val) { is_inside_ = val; }
+    inline void set_is_inside(bool val) {
+        before_write();
+        is_inside_ = val;
+    }
 
     bool is_outer_tie_of_chord(Grip start_or_end) const;
     bool has_tied_second_inside() const;
@@ -389,7 +420,10 @@ public:
 
     inline const TiePlacement &tie_placement() const { return tie_placement_; }
 
-    inline void set_tie_placement(const TiePlacement &val) { tie_placement_ = val; }
+    inline void set_tie_placement(const TiePlacement &val) {
+        before_write();
+        tie_placement_ = val;
+    }
 
     // Outgoing ties before repeats
     void update_possible_jump_points();
@@ -438,6 +472,10 @@ inline const Tie *to_tie(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct LaissezVib : Tie {
+    friend struct TxTraits<LaissezVib>;
+protected:
+    LaissezVib(LaissezVib &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::LAISSEZ_VIB);
 
@@ -451,7 +489,10 @@ public:
 
     inline Spatium min_length() const { return min_length_; }
 
-    inline void set_min_length(Spatium val) { min_length_ = val; }
+    inline void set_min_length(Spatium val) {
+        before_write();
+        min_length_ = val;
+    }
 
     SymId sym_id() const;
 
@@ -475,6 +516,10 @@ inline const LaissezVib *to_laissez_vib(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct PartialTie : Tie {
+    friend struct TxTraits<PartialTie>;
+protected:
+    PartialTie(PartialTie &&) noexcept = default;
+
 private:
     DECLARE_CLASSOF(ElementType::PARTIAL_TIE);
 
@@ -517,7 +562,10 @@ inline const PartialTie *to_partial_tie(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct HammerOnPullOff final : Slur {
+    friend struct TxTraits<HammerOnPullOff>;
 private:
+    HammerOnPullOff(HammerOnPullOff &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF)
 
 public:
@@ -588,7 +636,10 @@ struct GuitarBendHoldSegmentData : LineSegmentDataBase {
 };
 
 struct GuitarBend final : SLine {
+    friend struct TxTraits<GuitarBend>;
 private:
+    GuitarBend(GuitarBend &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::GUITAR_BEND)
 
     M_PROPERTY2(DirectionV, direction, set_direction, DirectionV::AUTO)
@@ -671,7 +722,10 @@ public:
 
     inline DirectionV dive_tab_pos() const { return dive_tab_pos_; }
 
-    inline void set_dive_tab_pos(DirectionV v) { dive_tab_pos_ = v; }
+    inline void set_dive_tab_pos(DirectionV v) {
+        before_write();
+        dive_tab_pos_ = v;
+    }
 
     static void adapt_bends_from_tab_to_standard_staff(const Staff *staff);
 
@@ -681,11 +735,17 @@ public:
 
     inline VibratoType dip_vibrato_type() const { return dip_vibrato_type_; }
 
-    inline void set_dip_vibrato_type(VibratoType v) { dip_vibrato_type_ = v; }
+    inline void set_dip_vibrato_type(VibratoType v) {
+        before_write();
+        dip_vibrato_type_ = v;
+    }
 
     inline bool is_slack() const { return is_slack_; }
 
-    inline void set_is_slack(bool v) { is_slack_ = v; }
+    inline void set_is_slack(bool v) {
+        before_write();
+        is_slack_ = v;
+    }
 
     inline loia::Optional<float> target_time_factor() const { return target_time_factor_; }
 
@@ -767,7 +827,10 @@ inline const GuitarBend *to_guitar_bend(const EngravingObject *e) {
 export namespace engrave::score {
 
 struct Glissando final : SLine {
+    friend struct TxTraits<Glissando>;
 private:
+    Glissando(Glissando &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::GLISSANDO)
 
     M_PROPERTY(loia::String, text, set_text)
@@ -798,7 +861,10 @@ public:
     bool is_harp_gliss() const;
     GlissandoStyle glissando_style() const;
 
-    inline void set_glissando_style(GlissandoStyle v) { glissando_style_value = v; }
+    inline void set_glissando_style(GlissandoStyle v) {
+        before_write();
+        glissando_style_value = v;
+    }
 
     inline GlissandoStyle authored_glissando_style() const noexcept { return glissando_style_value; }
 

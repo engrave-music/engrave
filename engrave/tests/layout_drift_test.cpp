@@ -556,7 +556,8 @@ TEST("LayoutDrift/LockSystemsConflictPreviewAndSectionBreakPreservation") {
     current_op.accept_conflicts = true;
     auto locked_current = (*doc)->edit(make_batch(current_op), EditOptions{});
     REQUIRE(!refused(locked_current));
-    CHECK(total_layouts(**doc) > 0u);
+    // The speculative geometry was used to resolve the locks and never published.
+    CHECK(total_layouts(**doc) == 0u);
     CHECK(!master.system_locks()->all_locks().empty());
 }
 

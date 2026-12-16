@@ -625,6 +625,7 @@ bool Harmony::is_playable_impl() const { return !is_in_fret_box(); }
 //---------------------------------------------------------
 
 void Harmony::set_harmony(const loia::String &s) {
+    before_write();
     realized_harmony_.set_dirty(true);
 
     loia::Vec<const ChordDescription *> descriptions = parse_harmony(s);
@@ -884,7 +885,10 @@ const ParsedChord *Harmony::parsed_form() {
     return chords_.front()->get_parsed_chord();
 }
 
-void Harmony::set_color_impl(const Color &color) { EngravingItem::set_color_impl(color); }
+void Harmony::set_color_impl(const Color &color) {
+    before_write();
+    EngravingItem::set_color_impl(color);
+}
 
 //---------------------------------------------------------
 //   width
@@ -935,7 +939,10 @@ void Harmony::local_spatium_changed_impl(double old_value, double new_value) { T
 //   addDegree
 //---------------------------------------------------------
 
-void Harmony::add_degree(const HDegree &d) { degree_list_.push_back(d); }
+void Harmony::add_degree(const HDegree &d) {
+    before_write();
+    degree_list_.push_back(d);
+}
 
 //---------------------------------------------------------
 //   degreeList
@@ -948,6 +955,7 @@ const loia::Vec<HDegree> &Harmony::degree_list() const { return degree_list_; }
 //---------------------------------------------------------
 
 void Harmony::set_harmony_type(HarmonyType val) {
+    before_write();
     harmony_type_ = val;
     set_placement(property_default(Pid::PLACEMENT).value<PlacementV>());
     switch (harmony_type_) {
@@ -963,6 +971,7 @@ void Harmony::set_harmony_type(HarmonyType val) {
 //---------------------------------------------------------
 
 void Harmony::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::FONT_STYLE || id == Pid::FONT_FACE || id == Pid::FONT_SIZE) {
         EngravingItem::change_property_impl(id, v, ps);
     } else if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
@@ -998,6 +1007,7 @@ PropertyValue Harmony::get_property_impl(Pid pid) const {
 //---------------------------------------------------------
 
 void Harmony::set_plain_text_impl(PlainText text) {
+    before_write();
     const loia::String cur_text = plain_text();
     TextBase::set_plain_text_impl(text);
     set_harmony(loia::String(text.value));
@@ -1012,6 +1022,7 @@ void Harmony::set_plain_text_impl(PlainText text) {
 }
 
 bool Harmony::set_property_impl(Pid pid, const PropertyValue &v) {
+    before_write();
     switch (pid) {
         case Pid::PLAY: play_ = v.to_bool(); break;
         case Pid::HARMONY_TYPE: set_harmony_type(HarmonyType(v.to_int())); break;

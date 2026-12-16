@@ -87,7 +87,10 @@ public:
 
     inline loia::String begin_text() const { return serialize_rich_text_xml(begin_text_value); }
 
-    inline void set_begin_text(const loia::String &val) { begin_text_value = parse_rich_text_xml(val.view()); }
+    inline void set_begin_text(const loia::String &val) {
+        before_write();
+        begin_text_value = parse_rich_text_xml(val.view());
+    }
 private:
     M_PROPERTY(Align, begin_text_align, set_begin_text_align)
     M_PROPERTY(AlignH, begin_text_position, set_begin_text_position)
@@ -107,7 +110,10 @@ public:
 
     inline loia::String continue_text() const { return serialize_rich_text_xml(continue_text_value); }
 
-    inline void set_continue_text(const loia::String &val) { continue_text_value = parse_rich_text_xml(val.view()); }
+    inline void set_continue_text(const loia::String &val) {
+        before_write();
+        continue_text_value = parse_rich_text_xml(val.view());
+    }
 private:
     M_PROPERTY(Align, continue_text_align, set_continue_text_align)
     M_PROPERTY(AlignH, continue_text_position, set_continue_text_position)
@@ -125,7 +131,10 @@ public:
 
     inline loia::String end_text() const { return serialize_rich_text_xml(end_text_value); }
 
-    inline void set_end_text(const loia::String &val) { end_text_value = parse_rich_text_xml(val.view()); }
+    inline void set_end_text(const loia::String &val) {
+        before_write();
+        end_text_value = parse_rich_text_xml(val.view());
+    }
 private:
     M_PROPERTY(Align, end_text_align, set_end_text_align)
     M_PROPERTY(AlignH, end_text_position, set_end_text_position)
@@ -200,7 +209,10 @@ public:
 export namespace engrave::score {
 
 struct TextLine final : TextLineBase {
+    friend struct TxTraits<TextLine>;
 private:
+    TextLine(TextLine &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::TEXTLINE)
 
 public:
@@ -269,27 +281,45 @@ public:
 
     inline bool hairpin_circled_tip() const { return hairpin_circled_tip_; }
 
-    inline void set_hairpin_circled_tip(bool val) { hairpin_circled_tip_ = val; }
+    inline void set_hairpin_circled_tip(bool val) {
+        before_write();
+        hairpin_circled_tip_ = val;
+    }
 
     inline int velo_change() const { return velo_change_; }
 
-    inline void set_velo_change(int v) { velo_change_ = v; }
+    inline void set_velo_change(int v) {
+        before_write();
+        velo_change_ = v;
+    }
 
     inline Spatium hairpin_height() const { return hairpin_height_; }
 
-    inline void set_hairpin_height(Spatium val) { hairpin_height_ = val; }
+    inline void set_hairpin_height(Spatium val) {
+        before_write();
+        hairpin_height_ = val;
+    }
 
     inline Spatium hairpin_cont_height() const { return hairpin_cont_height_; }
 
-    inline void set_hairpin_cont_height(Spatium val) { hairpin_cont_height_ = val; }
+    inline void set_hairpin_cont_height(Spatium val) {
+        before_write();
+        hairpin_cont_height_ = val;
+    }
 
     inline bool single_note_dynamics() const { return single_note_dynamics_; }
 
-    inline void set_single_note_dynamics(bool val) { single_note_dynamics_ = val; }
+    inline void set_single_note_dynamics(bool val) {
+        before_write();
+        single_note_dynamics_ = val;
+    }
 
     inline ChangeMethod velo_change_method() const { return velo_change_method_; }
 
-    inline void set_velo_change_method(ChangeMethod val) { velo_change_method_ = val; }
+    inline void set_velo_change_method(ChangeMethod val) {
+        before_write();
+        velo_change_method_ = val;
+    }
 
     inline bool is_crescendo() const { return hairpin_type_ == HairpinType::CRESC_HAIRPIN || hairpin_type_ == HairpinType::CRESC_LINE; }
 
@@ -305,25 +335,40 @@ public:
 
     void reset_impl();
 
-    inline void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
+    inline void set_voice_assignment(VoiceAssignment v) {
+        before_write();
+        voice_assignment_ = v;
+    }
 
     inline VoiceAssignment voice_assignment() const { return voice_assignment_; }
 
-    inline void set_direction(DirectionV v) { direction_ = v; }
+    inline void set_direction(DirectionV v) {
+        before_write();
+        direction_ = v;
+    }
 
     inline DirectionV direction() const { return direction_; }
 
-    inline void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
+    inline void set_center_between_staves(AutoOnOff v) {
+        before_write();
+        center_between_staves_ = v;
+    }
 
     inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
     inline bool snap_to_item_before() const { return snap_to_item_before_; }
 
-    inline void set_snap_to_item_before(bool v) { snap_to_item_before_ = v; }
+    inline void set_snap_to_item_before(bool v) {
+        before_write();
+        snap_to_item_before_ = v;
+    }
 
     inline bool snap_to_item_after() const { return snap_to_item_after_; }
 
-    inline void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
+    inline void set_snap_to_item_after(bool v) {
+        before_write();
+        snap_to_item_after_ = v;
+    }
 
 private:
     friend struct PropertyDispatch;
@@ -428,7 +473,10 @@ inline constexpr OttavaDefault ottava_default[] = {
 };
 
 struct Ottava final : TextLineBase {
+    friend struct TxTraits<Ottava>;
 private:
+    Ottava(Ottava &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::OTTAVA)
 
 public:
@@ -537,7 +585,10 @@ public:
 
     inline bool snap_to_item_after() const { return snap_to_item_after_; }
 
-    inline void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
+    inline void set_snap_to_item_after(bool v) {
+        before_write();
+        snap_to_item_after_ = v;
+    }
 
     bool adjust_for_rehearsal_mark(bool start) const;
     PointF line_pos_impl(Grip grip, System **system) const;
@@ -569,7 +620,10 @@ inline const GradualTempoChange *to_gradual_tempo_change(const EngravingObject *
 export namespace engrave::score {
 
 struct Trill final : SLine {
+    friend struct TxTraits<Trill>;
 private:
+    Trill(Trill &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::TRILL)
 
 public:
@@ -608,7 +662,10 @@ public:
 
     inline TrillType trill_type() const { return trill_type_; }
 
-    inline void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
+    inline void set_ornament_style(OrnamentStyle val) {
+        before_write();
+        ornament_style_ = val;
+    }
 
     inline OrnamentStyle ornament_style() const { return ornament_style_; }
 
@@ -657,7 +714,12 @@ inline const Trill *to_trill(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct Vibrato final : SLine {
+    Vibrato(const Vibrato &) = default;
+
+    friend struct TxTraits<Vibrato>;
 private:
+    Vibrato(Vibrato &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::VIBRATO)
 
 public:
@@ -676,7 +738,10 @@ public:
     SymbolLineSegmentData *vibrato_segment_at(loia::usize idx);
     const SymbolLineSegmentData *vibrato_segment_at(loia::usize idx) const;
 
-    inline void set_vibrato_type(VibratoType tt) { vibrato_type_ = tt; }
+    inline void set_vibrato_type(VibratoType tt) {
+        before_write();
+        vibrato_type_ = tt;
+    }
 
     inline VibratoType vibrato_type() const { return vibrato_type_; }
 
@@ -850,7 +915,10 @@ inline const HarmonicMark *to_harmonic_mark(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct NoteLine final : TextLineBase {
+    friend struct TxTraits<NoteLine>;
 private:
+    NoteLine(NoteLine &&) noexcept = default;
+
     DECLARE_CLASSOF(ElementType::NOTELINE)
 
 public:
@@ -865,7 +933,10 @@ public:
 
     inline NoteLineEndPlacement line_end_placement() { return line_end_placement_; }
 
-    inline void set_line_end_placement(NoteLineEndPlacement v) { line_end_placement_ = v; }
+    inline void set_line_end_placement(NoteLineEndPlacement v) {
+        before_write();
+        line_end_placement_ = v;
+    }
 
     void reset_impl();
 

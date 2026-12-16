@@ -53,7 +53,10 @@ LyricsLine::LyricsLine(ElementType type, const LyricsLine &g) : SLine(type, g) {
 
 Lyrics *LyricsLine::next_lyrics() const { return resolve(next_lyrics_); }
 
-void LyricsLine::set_next_lyrics(Lyrics *l) { next_lyrics_ = EngravingObject::dom_handle(l); }
+void LyricsLine::set_next_lyrics(Lyrics *l) {
+    before_write();
+    next_lyrics_ = EngravingObject::dom_handle(l);
+}
 
 LyricsLine::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {
@@ -129,6 +132,7 @@ double LyricsLine::base_line_shift() const {
 //---------------------------------------------------------
 
 void LyricsLine::remove_unmanaged_impl() {
+    before_write();
     Spanner::remove_unmanaged_impl();
     if (lyrics()) {
         lyrics()->remove(this);
@@ -164,6 +168,7 @@ void LyricsLine::apply_lyrics_span(Fraction length) {
 }
 
 bool LyricsLine::set_property_impl(Pid property_id, const engrave::score::PropertyValue &v) {
+    before_write();
     switch (property_id) {
         case Pid::SPANNER_TICKS: apply_lyrics_span(v.value<Fraction>()); return true;
         default:
@@ -233,6 +238,7 @@ PropertyValue PartialLyricsLine::get_property_impl(Pid property_id) const {
 }
 
 bool PartialLyricsLine::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::VERSE: set_verse(val.to_int()); break;
         case Pid::CENTER_BETWEEN_STAVES: set_center_between_staves(val.value<AutoOnOff>()); break;
@@ -253,6 +259,7 @@ PropertyValue PartialLyricsLine::property_default_impl(Pid property_id) const {
 }
 
 void PartialLyricsLine::reset_impl() {
+    before_write();
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     LyricsLine::reset_impl();
 }
@@ -265,6 +272,7 @@ Sid PartialLyricsLine::get_property_style_impl(Pid property_id) const {
 }
 
 void PartialLyricsLine::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    before_write();
     if (id == Pid::VERSE && verse() != v.to_int()) {
         ChordRest *end_cr = end_element() && end_element()->is_chord_rest() ? to_chord_rest(end_element()) : nullptr;
         Lyrics *end_lyrics = nullptr;

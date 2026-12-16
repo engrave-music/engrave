@@ -131,6 +131,7 @@ PropertyValue NoteLine::get_property_impl(Pid property_id) const {
 }
 
 bool NoteLine::set_property_impl(Pid property_id, const PropertyValue &val) {
+    before_write();
     switch (property_id) {
         case Pid::PLAY: break;
         case Pid::NOTELINE_PLACEMENT: set_line_end_placement(val.value<NoteLineEndPlacement>()); break;
@@ -141,6 +142,7 @@ bool NoteLine::set_property_impl(Pid property_id, const PropertyValue &val) {
 }
 
 void NoteLine::reset_impl() {
+    before_write();
     reset_property_linked(Pid::NOTELINE_PLACEMENT);
     TextLineBase::reset_impl();
 }
