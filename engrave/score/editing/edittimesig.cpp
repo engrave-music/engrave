@@ -98,7 +98,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
                         continue;
                     }
                     if (cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                        cr->change_property(Pid::DURATION, new_time_sig);
+                        mutate_chordrest_duration(*cr, new_time_sig);
                     } else {
                         return edit_rejected(MsError::CANNOT_CHANGE_LOCAL_TIMESIG_MEASURE_NOT_EMPTY);
                     }
@@ -333,7 +333,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *fm, c
                     for (Measure *m = fm1; m; m = m->next_measure()) {
                         ChordRest *cr = m->find_chord_rest(m->tick(), staff_idx * ::engrave::score::voices);
                         if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                            cr->change_property(Pid::DURATION, fr);
+                            mutate_chordrest_duration(*cr, fr);
                         } else {
                             break;
                         }
@@ -344,7 +344,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *fm, c
                         break;
                     }
                     Fraction fr(ns);
-                    m->change_property(Pid::TIMESIG_NOMINAL, fr);
+                    mutate_measure_timesig(*m, fr);
                 }
                 return rewritten;
             }
@@ -529,9 +529,9 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
             Measure *lm = (lm_tick != Fraction(-1, 1)) ? lscore->tick2measure(lm_tick) : nullptr;
             for (Measure *m = mf; m != lm; m = m->next_measure()) {
                 bool change_actual = m->ticks() == m->timesig();
-                m->change_property(Pid::TIMESIG_NOMINAL, ns);
+                mutate_measure_timesig(*m, ns);
                 if (change_actual) {
-                    m->change_property(Pid::TIMESIG_ACTUAL, ns);
+                    mutate_measure_ticks(*m, ns);
                 }
             }
             loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
@@ -540,13 +540,13 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
                 if (!nsig) {
                     continue;
                 }
-                nsig->change_property(Pid::SHOW_COURTESY, ts->show_courtesy_sig());
-                nsig->change_property(Pid::TIMESIG, ts->sig());
-                nsig->change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
-                nsig->change_property(Pid::NUMERATOR_STRING, ts->numerator_string());
-                nsig->change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
-                nsig->change_property(Pid::TIMESIG_STRETCH, ts->stretch());
-                nsig->change_property(Pid::GROUP_NODES, ts->groups().nodes());
+                mutate_timesig_courtesy(*nsig, ts->show_courtesy_sig());
+                mutate_timesig_sig(*nsig, ts->sig());
+                mutate_timesig_type(*nsig, ts->time_sig_type());
+                mutate_timesig_numerator(*nsig, ts->numerator_string());
+                mutate_timesig_denominator(*nsig, ts->denominator_string());
+                mutate_timesig_stretch(*nsig, ts->stretch());
+                mutate_timesig_groups(*nsig, ts->groups().nodes());
             }
         }
     } else {
@@ -558,7 +558,7 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
         //
         if (mf == m_score->first_measure() && mf->next_measure() && (mf->ticks() != mf->timesig())) {
             // handle upbeat
-            mf->change_property(Pid::TIMESIG_NOMINAL, ns);
+            mutate_measure_timesig(*mf, ns);
             Measure *m = mf->next_measure();
             Segment *s = m->find_segment(SegmentType::TIME_SIG, m->tick());
             mf = s ? 0 : mf->next_measure();
@@ -615,16 +615,16 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
                         }
                     }
                 } else {
-                    nsig->change_property(Pid::SHOW_COURTESY, ts->show_courtesy_sig());
-                    nsig->change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
-                    nsig->change_property(Pid::TIMESIG, ts->sig());
-                    nsig->change_property(Pid::NUMERATOR_STRING, ts->numerator_string());
-                    nsig->change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
+                    mutate_timesig_courtesy(*nsig, ts->show_courtesy_sig());
+                    mutate_timesig_type(*nsig, ts->time_sig_type());
+                    mutate_timesig_sig(*nsig, ts->sig());
+                    mutate_timesig_numerator(*nsig, ts->numerator_string());
+                    mutate_timesig_denominator(*nsig, ts->denominator_string());
 
                     // HACK do it twice to accommodate undo
-                    nsig->change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
-                    nsig->change_property(Pid::TIMESIG_STRETCH, ts->stretch());
-                    nsig->change_property(Pid::GROUP_NODES, ts->groups().nodes());
+                    mutate_timesig_type(*nsig, ts->time_sig_type());
+                    mutate_timesig_stretch(*nsig, ts->stretch());
+                    mutate_timesig_groups(*nsig, ts->groups().nodes());
                 }
 
                 if (lscore->is_master()) {
@@ -689,7 +689,7 @@ engrave::Result<void> EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
                 // fix measure rest duration
                 ChordRest *cr = nm->find_chord_rest(nm->tick(), i * ::engrave::score::voices);
                 if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                    cr->change_property(Pid::DURATION, nm->stretched_len(score->staff(i)));
+                    mutate_chordrest_duration(*cr, nm->stretched_len(score->staff(i)));
                 }
                 //cr->setTicks(nm->stretchedLen(staff(i)));
             }

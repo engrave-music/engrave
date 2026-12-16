@@ -71,12 +71,12 @@ void normalize_segments(Measure *measure, Score &score) {
     }
 
     for (Segment *seg : moves.to_next) {
-        seg->change_property(Pid::END_OF_MEASURE_CHANGE, false);
+        mutate_segment_end_of_measure_change(*seg, false);
         mutate_reparent_segment(seg, next_measure, Fraction(0, 1));
     }
 
     for (Segment *seg : moves.to_current) {
-        seg->change_property(Pid::END_OF_MEASURE_CHANGE, true);
+        mutate_segment_end_of_measure_change(*seg, true);
         mutate_reparent_segment(seg, measure, measure->ticks());
     }
 
@@ -172,12 +172,12 @@ Fraction engrave::score::normalize_lyric_ticks(Lyrics &lyrics) {
                 if (!e || !e->is_chord() || ps->tick() > item_end_tick) {
                     // nope, nothing to do but set ticks to 0
                     // this will result in no melisma
-                    item->change_property(Pid::LYRIC_TICKS, Fraction::from_ticks(0));
+                    mutate_lyric_ticks(*item, Fraction::from_ticks(0));
                 } else {
-                    item->change_property(Pid::LYRIC_TICKS, ps->tick() - start_tick);
+                    mutate_lyric_ticks(*item, ps->tick() - start_tick);
                 }
             } else {
-                item->change_property(Pid::LYRIC_TICKS, ps->tick() - start_tick);
+                mutate_lyric_ticks(*item, ps->tick() - start_tick);
             }
         }
 

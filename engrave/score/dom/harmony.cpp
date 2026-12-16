@@ -966,26 +966,7 @@ void Harmony::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
     if (id == Pid::FONT_STYLE || id == Pid::FONT_FACE || id == Pid::FONT_SIZE) {
         EngravingItem::change_property_impl(id, v, ps);
     } else if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
-        TextBase::change_property_impl(id, v, ps);
-
-        bool val = v.to_bool();
-        FretDiagram *fd = get_parent_fret_diagram();
-        if (fd && fd->exclude_vertical_align() != val) {
-            fd->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
-        }
-        Segment *parent_seg = get_parent_seg();
-        if (!parent_seg) {
-            return;
-        }
-        for (EngravingItem *item : parent_seg->annotations()) {
-            if ((!item->is_fret_diagram() && !item->is_harmony()) || item == this || track2staff(item->track()) != staff_idx()) {
-                continue;
-            }
-
-            if (item->exclude_vertical_align() != val) {
-                item->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
-            }
-        }
+        mutate_exclude_vertical_align(*this, v.to_bool(), ps);
         return;
     }
 

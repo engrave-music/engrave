@@ -12,20 +12,22 @@ using engrave::score::ArticulationTextType;
 using engrave::score::BarLineType;
 using engrave::score::Chord;
 using engrave::score::Factory;
-using engrave::score::Pid;
 using engrave::score::SegmentType;
 using engrave::score::TConv;
 using engrave::score::TremoloType;
 
 using OptionalText = loia::Optional<loia::String>;
 
+const MarkPropertyNames &mark_names() {
+    static const MarkPropertyNames names;
+    return names;
+}
+
 loia::Unexpected<Error> invalid(loia::String message, Reason reason = Reason::MARK_FIELD) {
     return loia::Unexpected(Error{.code = ErrorCode::INVALID_ARGUMENT, .message = loia::move(message), .reason = reason});
 }
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
-
-loia::String prop_name(Pid pid) { return loia::String(name_of(pid)); }
 
 // The properties one mark sets, in the order they are applied: the body's own, the
 // caller's overrides, then the scope.
@@ -43,9 +45,9 @@ struct MarkProps {
         return {};
     }
 
-    Result<void> text(Pid pid, const OptionalText &value) {
+    Result<void> optional_text(loia::StrView name, const OptionalText &value) {
         if (!value) return {};
-        return text(prop_name(pid), value->view());
+        return text(loia::String(name), value->view());
     }
 
     // The position of a token in the kind's closed vocabulary; an empty token takes the field's fallback.
@@ -62,11 +64,11 @@ struct MarkProps {
         return invalid(loia::format("invalid {} {}", label, field), Reason::MARK_TOKEN);
     }
 
-    Result<void> hook(Pid pid, loia::StrView kind, loia::StrView field, const OptionalText &token) {
+    Result<void> hook(loia::StrView name, loia::StrView kind, loia::StrView field, const OptionalText &token) {
         if (!token) return {};
         auto found = index(kind, field, *token, kind);
         if (!found) return loia::Unexpected(found.error());
-        props.emplace_back(prop_name(pid), Enum{loia::format("{}", *found + 1)});
+        props.emplace_back(loia::String(name), Enum{loia::format("{}", *found + 1)});
         return {};
     }
 
@@ -202,21 +204,18 @@ Result<BarlineAt> barline_at(const EditContext &context, const AddMark &op) {
 Result<Step> barline(EditContext &context, const AddMark &op, const BarlineMark &mark) {
     auto at = barline_at(context, op);
     if (!at) return loia::Unexpected(at.error());
-    auto parsed = property_value(Pid::BARLINE_TYPE, Enum{mark.subtype.empty() ? loia::String("normal") : mark.subtype});
+    auto parsed = parse_barline_type(mark.subtype);
     if (!parsed) return loia::Unexpected(parsed.error());
     auto checked = settings(op.props, "BarLine");
     if (!checked) return loia::Unexpected(checked.error());
-    auto type = parsed->value<BarLineType>();
+    auto type = *parsed;
     auto repeat = [](BarLineType value) {
         return value == BarLineType::START_REPEAT || value == BarLineType::END_REPEAT || value == BarLineType::END_START_REPEAT;
     };
     if (repeat(type)) return invalid("set repeats on the measure barlines", Reason::REPEAT_BARLINE_VIA_MARK);
-    for (auto it = checked->begin(); it != checked->end(); ++it) {
-        if (it->pid != Pid::BARLINE_TYPE) continue;
-        type = it->value.value<BarLineType>();
+    if (auto override_type = take_barline_type(*checked)) {
+        type = *override_type;
         if (repeat(type)) return invalid("set repeats on the measure barlines", Reason::REPEAT_BARLINE_VIA_MARK);
-        checked->erase(it);
-        break;
     }
     return [at = loia::move(*at), type, props = loia::move(*checked)](EditContext &context) -> Result<void> {
         auto object = context.object(at.measure);
@@ -258,9 +257,7 @@ Result<Step> barline(EditContext &context, const AddMark &op, const BarlineMark 
                     line->set_generated(false);
                     peer->score()->add_element_tracked(line);
                 } else {
-                    engrave::score::mutate_property(line, Pid::GENERATED, false);
-                    engrave::score::mutate_property(line, Pid::BARLINE_TYPE, PropertyValue::from_value(type));
-                    engrave::score::mutate_property(line, Pid::GENERATED, false);
+                    mutate_local_barline(*line, type, false);
                 }
                 if (!source)
                     source = line;
@@ -364,7 +361,7 @@ struct Preparer {
         MarkProps props{op};
         if (mark.direction) {
             if (*mark.direction != "up" && *mark.direction != "down") return invalid("invalid slur direction", Reason::MARK_TOKEN);
-            props.props.emplace_back(prop_name(Pid::SLUR_DIRECTION), Enum{*mark.direction});
+            props.props.emplace_back(loia::String(mark_names().slur_direction), Enum{*mark.direction});
         }
         return line(context, op, "slur", loia::move(props));
     }
@@ -374,7 +371,7 @@ struct Preparer {
         auto index = props.index("hairpin", "subtype", mark.subtype, "hairpin");
         if (!index) return loia::Unexpected(index.error());
         props.props.emplace_back("HAIRPIN_TYPE", *index);
-        if (mark.niente) props.props.emplace_back(prop_name(Pid::HAIRPIN_CIRCLEDTIP), true);
+        if (mark.niente) props.props.emplace_back(loia::String(mark_names().circled_tip), true);
         if (auto texts = line_texts(props, mark.begin_text, mark.continue_text, {}); !texts) return loia::Unexpected(texts.error());
         return line(context, op, "hairpin", loia::move(props), true);
     }
@@ -384,7 +381,7 @@ struct Preparer {
         auto index = props.index("glissando", "subtype", mark.subtype, "glissando");
         if (!index) return loia::Unexpected(index.error());
         props.props.emplace_back("GLISS_TYPE", Enum{*index ? "1" : "0"});
-        if (auto text = props.text(Pid::GLISS_TEXT, mark.text); !text) return loia::Unexpected(text.error());
+        if (auto text = props.optional_text(mark_names().glissando_text, mark.text); !text) return loia::Unexpected(text.error());
         return line(context, op, "glissando", loia::move(props));
     }
 
@@ -423,9 +420,9 @@ private:
     }
 
     static Result<void> line_texts(MarkProps &props, const OptionalText &begin, const OptionalText &middle, const OptionalText &end) {
-        if (auto set = props.text(Pid::BEGIN_TEXT, begin); !set) return set;
-        if (auto set = props.text(Pid::CONTINUE_TEXT, middle); !set) return set;
-        return props.text(Pid::END_TEXT, end);
+        if (auto set = props.optional_text(mark_names().begin_text, begin); !set) return set;
+        if (auto set = props.optional_text(mark_names().continue_text, middle); !set) return set;
+        return props.optional_text(mark_names().end_text, end);
     }
 
     // A read reports the texts and hooks a line shows, its style's own among them. Writing those back
@@ -445,15 +442,16 @@ private:
         MarkProps props{op};
         if (auto texts = line_texts(props, mark.begin_text, mark.continue_text, mark.end_text); !texts)
             return loia::Unexpected(texts.error());
-        const auto hook = [&](Pid pid, loia::StrView field, const OptionalText &token, engrave::score::HookType styled) -> Result<void> {
+        const auto hook = [&](loia::StrView name, loia::StrView field, const OptionalText &token,
+                              engrave::score::HookType styled) -> Result<void> {
             if (!token) return {};
             const auto found = props.index(kind, field, *token, kind);
             if (found && *found == loia::i64(styled) - 1) return {};
-            return props.hook(pid, kind, field, token);
+            return props.hook(name, kind, field, token);
         };
-        if (auto set = hook(Pid::BEGIN_HOOK_TYPE, "begin_hook", mark.begin_hook, shown.begin_hook_type()); !set)
+        if (auto set = hook(mark_names().begin_hook, "begin_hook", mark.begin_hook, shown.begin_hook_type()); !set)
             return loia::Unexpected(set.error());
-        if (auto set = hook(Pid::END_HOOK_TYPE, "end_hook", mark.end_hook, shown.end_hook_type()); !set)
+        if (auto set = hook(mark_names().end_hook, "end_hook", mark.end_hook, shown.end_hook_type()); !set)
             return loia::Unexpected(set.error());
         return line(context, op, kind, loia::move(props));
     }

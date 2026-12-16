@@ -131,7 +131,7 @@ bool TimeSig::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::GROUP_NODES: set_groups(v.value<GroupNodes>()); break;
         case Pid::TIMESIG: set_sig(v.value<Fraction>()); break;
         case Pid::TIMESIG_STRETCH: set_stretch(v.value<Fraction>()); break;
-        case Pid::TIMESIG_TYPE: time_sig_type_ = (TimeSigType) (v.to_int()); break;
+        case Pid::TIMESIG_TYPE: set_time_sig_type(TimeSigType(v.to_int())); break;
         case Pid::SCALE: scale_ = v.value<ScaleF>(); break;
         case Pid::IS_COURTESY: is_courtesy_value = v.to_bool(); break;
         default:

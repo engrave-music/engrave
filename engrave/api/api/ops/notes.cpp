@@ -14,7 +14,6 @@ using engrave::score::EngravingItem;
 using engrave::score::Note;
 using engrave::score::NoteType;
 using engrave::score::NoteVal;
-using engrave::score::Pid;
 using engrave::score::Score;
 using engrave::score::Segment;
 using engrave::score::Staff;
@@ -109,9 +108,9 @@ struct NoteSettings {
     loia::Optional<engrave::score::NoteHeadGroup> head;
 
     void apply(Note &note) const {
-        if (ghost) note.change_property(Pid::GHOST, true);
-        if (dead) note.change_property(Pid::DEAD, true);
-        if (head) note.change_property(Pid::HEAD_GROUP, *head);
+        if (ghost) mutate_note_ghost(note, true);
+        if (dead) mutate_note_dead(note, true);
+        if (head) mutate_note_head_group(note, *head);
     }
 };
 

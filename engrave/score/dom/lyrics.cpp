@@ -234,14 +234,27 @@ PropertyValue Lyrics::get_property_impl(Pid property_id) const {
     }
 }
 
-//---------------------------------------------------------
-//   setProperty
-//---------------------------------------------------------
+void Lyrics::apply_verse(int number) {
+    if (auto *previous = Navigation::prev_lyrics(this)) previous->set_need_remove_invalid_segments();
+    const auto verse_style = [this] { return is_even() ? TextStyleType::LYRICS_EVEN : TextStyleType::LYRICS_ODD; };
+    const bool follow_style = text_style_type() == verse_style();
+    set_verse(number);
+    if (follow_style) init_text_style_type(verse_style());
+    trigger_layout();
+}
+
+void Lyrics::apply_melisma_ticks(Fraction length) {
+    // Layout restores the end flag if another melisma still ends there.
+    if (ticks_.is_not_zero()) {
+        if (auto *end = score()->find_cr(end_tick(), track())) end->set_melisma_end(false);
+    }
+    const auto *start = score()->find_cr(tick(), track());
+    set_ticks(length);
+    if (start && ticks_ <= start->ticks()) set_need_remove_invalid_segments();
+    trigger_layout();
+}
 
 bool Lyrics::set_property_impl(Pid property_id, const PropertyValue &v) {
-    ChordRest *scr = nullptr;
-    ChordRest *ecr = nullptr;
-
     switch (property_id) {
         case Pid::PLACEMENT: {
             PlacementV new_val = v.value<PlacementV>();
@@ -255,39 +268,9 @@ bool Lyrics::set_property_impl(Pid property_id, const PropertyValue &v) {
                 set_placement(new_val);
             }
         } break;
-        case Pid::SYLLABIC: syllabic_ = LyricsSyllabic(v.to_int()); break;
-        case Pid::LYRIC_TICKS:
-            if (ticks_.is_not_zero()) {
-                // clear melismaEnd flag from previous end cr
-                // this might be premature, as there may be other melismas ending there
-                // but flag will be generated correctly on layout
-                // TODO: after inserting a measure,
-                // endTick info is wrong.
-                // Somehow we need to fix this.
-                // See https://musescore.org/en/node/285304 and https://musescore.org/en/node/311289
-                ecr = score()->find_cr(end_tick(), track());
-                if (ecr) {
-                    ecr->set_melisma_end(false);
-                }
-            }
-            scr = score()->find_cr(tick(), track());
-            ticks_ = v.value<Fraction>();
-            if (scr && ticks_ <= scr->ticks()) {
-                // if no ticks, we have to relayout in order to remove invalid melisma segments
-                set_need_remove_invalid_segments();
-            }
-            break;
-        case Pid::VERSE: {
-            if (Lyrics *l = Navigation::prev_lyrics(this)) {
-                l->set_need_remove_invalid_segments();
-            }
-            bool follow_text_style = get_property(Pid::TEXT_STYLE) == property_default(Pid::TEXT_STYLE);
-            verse_ = v.to_int();
-            if (follow_text_style) {
-                set_property(Pid::TEXT_STYLE, property_default(Pid::TEXT_STYLE));
-            }
-            break;
-        }
+        case Pid::SYLLABIC: set_syllabic(LyricsSyllabic(v.to_int())); break;
+        case Pid::LYRIC_TICKS: apply_melisma_ticks(v.value<Fraction>()); return true;
+        case Pid::VERSE: apply_verse(v.to_int()); return true;
         case Pid::AVOID_BARLINES: avoid_barlines_ = v.to_bool(); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;
         default:

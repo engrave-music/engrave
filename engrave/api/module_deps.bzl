@@ -39,6 +39,7 @@ MODULE_DEPS = {
         ":engrave_api",
         ":engrave_internal_state",
         "//engrave/score:engraving_dom_iface",
+        "//engrave/score:engraving_editing_iface",
         "//engrave/score:engraving_types_iface",
         "@loia",
     ],

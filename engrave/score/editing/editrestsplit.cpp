@@ -83,8 +83,12 @@ engrave::Result<SplitRests> EditRests::split_at(Measure &measure, const Fraction
                 if (!piece) continue;
                 if (rest == left.front())
                     score->master_score()->mutation_session()->carry(*original, *to_rest(piece));
-                else
-                    for (auto pid : loia::Array{Pid::VISIBLE, Pid::COLOR}) piece->set_property(pid, original->get_property(pid));
+                else {
+                    piece->set_visible(original->visible());
+                    piece->trigger_layout();
+                    piece->set_color(original->color());
+                    piece->trigger_layout();
+                }
             }
         }
     }

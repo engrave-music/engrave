@@ -7,6 +7,7 @@ import loia;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
+import engrave.score.editing;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -117,20 +118,7 @@ Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, const Fraction &rat
     Tuplet *tuplet = Factory::create_tuplet(measure);
     tuplet->set_ratio(ratio);
 
-    tuplet->set_number_type(number_type);
-    if (tuplet->number_type() == TupletNumberType(tuplet->style().style_i(Sid::TUPLET_NUMBER_TYPE))) {
-        tuplet->set_property_flags(Pid::NUMBER_TYPE, PropertyFlags::STYLED);
-    } else {
-        tuplet->set_property_flags(Pid::NUMBER_TYPE, PropertyFlags::UNSTYLED);
-    }
-
-    tuplet->set_bracket_type(bracket_type);
-    if (tuplet->bracket_type() == TupletBracketType(tuplet->style().style_i(Sid::TUPLET_BRACKET_TYPE))) {
-        tuplet->set_property_flags(Pid::BRACKET_TYPE, PropertyFlags::STYLED);
-    } else {
-        tuplet->set_property_flags(Pid::BRACKET_TYPE, PropertyFlags::UNSTYLED);
-    }
-
+    init_tuplet_display(*tuplet, number_type, bracket_type);
     tuplet->set_ticks(f);
     tuplet->set_base_len(base_len);
 

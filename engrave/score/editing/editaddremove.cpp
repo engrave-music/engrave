@@ -390,8 +390,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
                 ne->set_ownership_parent(m);
                 add_element_tracked(ne);
             } else if (et == ElementType::MEASURE_NUMBER) {
-                to_measure(element->ownership_parent())
-                    ->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::SHOW));
+                mutate_measure_number_mode(*to_measure(element->ownership_parent()), MeasureNumberMode::SHOW);
             } else if (et == ElementType::PLAY_COUNT_TEXT) {
                 Segment *segment = to_segment(element->ownership_parent());
                 Fraction tick = segment->tick();
@@ -755,7 +754,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
                     break;
                 }
                 if (exclude != ne->exclude_vertical_align()) {
-                    ne->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, exclude);
+                    mutate_exclude_vertical_align(*ne, exclude);
                 }
             }
         } else if (element->is_slur() || element->is_hairpin() || element->is_ottava() || element->is_trill() || element->is_vibrato() ||

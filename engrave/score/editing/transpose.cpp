@@ -118,12 +118,12 @@ void Transpose::transposition_changed(Score *score, Part *part, Interval old_v, 
                     for (Chord *gc : c->grace_notes()) {
                         for (Note *n : gc->notes()) {
                             int tpc = transpose_tpc(n->tpc1(), v, true);
-                            n->change_property(Pid::TPC2, tpc);
+                            mutate_note_tpc2(*n, tpc);
                         }
                     }
                     for (Note *n : c->notes()) {
                         int tpc = transpose_tpc(n->tpc1(), v, true);
-                        n->change_property(Pid::TPC2, tpc);
+                        mutate_note_tpc2(*n, tpc);
                     }
                 }
                 // find chord symbols

@@ -9,6 +9,11 @@ import engrave.draw;
 import engrave.score.types;
 import engrave.score.dom;
 
+void engrave::score::PropertySetting::apply_initial(EngravingItem &item) const {
+    const auto flags = item.property_flags(pid);
+    apply_property(item, pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags, false);
+}
+
 extern "C++" {
 namespace engrave::score {
 

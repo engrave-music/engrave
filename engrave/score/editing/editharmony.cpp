@@ -25,7 +25,7 @@ engrave::Result<void> EditHarmony::validate_initial_text(loia::StrView raw_text)
 engrave::Result<HarmonyAdded> EditHarmony::create(Measure &measure, Fraction rtick, track_idx_t track, const HarmonySpec &spec) {
     const PropertySetting *last_text = nullptr;
     for (loia::usize i = spec.props.size(); i-- > 0;) {
-        if (spec.props[i].pid == Pid::TEXT) {
+        if (spec.props[i].is_text()) {
             last_text = &spec.props[i];
             break;
         }
@@ -58,17 +58,11 @@ engrave::Result<HarmonyAdded> EditHarmony::create(Measure &measure, Fraction rti
     if (!harmony) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "the engine does not create a Harmony"});
     harmony->set_track(track);
 
-    auto apply_prop = [&](const PropertySetting &setting) {
-        const PropertyFlags flags = harmony->property_flags(setting.pid);
-        harmony->set_property(setting.pid, setting.value);
-        harmony->set_property_flags(setting.pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
-    };
-
     // The parser's meaning depends on the type, independently of property order.
     for (const PropertySetting &setting : spec.props)
-        if (setting.pid == Pid::HARMONY_TYPE) apply_prop(setting);
+        if (setting.is_harmony_type()) setting.apply_initial(*harmony);
     for (const PropertySetting &setting : spec.props)
-        if (setting.pid != Pid::HARMONY_TYPE) apply_prop(setting);
+        if (!setting.is_harmony_type()) setting.apply_initial(*harmony);
 
     if (harmony->chords().empty() || engrave::base::text_ops::trim_unicode(harmony->xml_text()).empty() ||
         (harmony->xml_text().contains('<') && engrave::base::text_ops::trim_unicode(harmony->plain_text()).empty()))

@@ -6,6 +6,7 @@ import engrave;
 import :state;
 import engrave.score.types;
 import engrave.score.dom;
+import engrave.score.editing;
 
 export namespace engrave::api {
 
@@ -51,10 +52,26 @@ Result<PropertyValue> from_value(PType type, const Value &value);
 
 // Batch edit engine
 
-struct Setting {
-    engrave::score::Pid pid;
-    PropertyValue value;
+using Setting = engrave::score::PropertySetting;
+
+// Mark payloads use the catalogue's public keys, including disambiguated XML names.
+struct MarkPropertyNames {
+    loia::StrView slur_direction = name_of(engrave::score::Pid::SLUR_DIRECTION);
+    loia::StrView circled_tip = name_of(engrave::score::Pid::HAIRPIN_CIRCLEDTIP);
+    loia::StrView glissando_text = name_of(engrave::score::Pid::GLISS_TEXT);
+    loia::StrView begin_text = name_of(engrave::score::Pid::BEGIN_TEXT);
+    loia::StrView continue_text = name_of(engrave::score::Pid::CONTINUE_TEXT);
+    loia::StrView end_text = name_of(engrave::score::Pid::END_TEXT);
+    loia::StrView begin_hook = name_of(engrave::score::Pid::BEGIN_HOOK_TYPE);
+    loia::StrView end_hook = name_of(engrave::score::Pid::END_HOOK_TYPE);
 };
+
+bool tempo_appearance_setting(const Setting &setting);
+bool arpeggio_span_setting(const Setting &setting);
+void apply_glissando_type(engrave::score::Glissando &line, const Setting &setting);
+void apply_linked_trill_type(engrave::score::Trill &trill, const Setting &setting);
+Result<engrave::score::BarLineType> parse_barline_type(const loia::String &subtype);
+loia::Optional<engrave::score::BarLineType> take_barline_type(loia::Vec<Setting> &settings);
 
 using Props = loia::Vec<loia::Pair<loia::String, Value>>;
 inline constexpr int lyric_verse_count = 64;

@@ -109,21 +109,20 @@ PropertyValue Fermata::get_property_impl(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
+void Fermata::apply_placement(PlacementV value) {
+    if (value == placement()) return;
+    const auto name = SymNames::name_for_sym_id(sym_id_);
+    const bool up = place_above();
+    if (name.ends_with(up ? "Above" : "Below")) {
+        sym_id_ = SymNames::sym_id_by_name(loia::String(name.substr(0, name.size() - 5)) + (up ? "Below" : "Above"));
+    }
+    set_placement(value);
+}
+
 bool Fermata::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id_and_time_stretch(v.value<SymId>()); break;
-        case Pid::PLACEMENT: {
-            PlacementV p = v.value<PlacementV>();
-            if (p != placement()) {
-                loia::StrView s = SymNames::name_for_sym_id(sym_id_);
-                bool up = place_above();
-                if (s.ends_with(up ? "Above" : "Below")) {
-                    loia::String s2 = loia::String(s.substr(0, s.size() - 5)) + (up ? "Below" : "Above");
-                    sym_id_ = SymNames::sym_id_by_name(s2);
-                }
-                set_placement(p);
-            }
-        } break;
+        case Pid::PLACEMENT: apply_placement(v.value<PlacementV>()); break;
         case Pid::PLAY: set_play(v.to_bool()); break;
         case Pid::TIME_STRETCH: set_time_stretch(v.to_double()); break;
         default: return EngravingItem::set_property_impl(property_id, v);

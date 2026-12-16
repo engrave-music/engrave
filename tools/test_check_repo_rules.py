@@ -221,6 +221,47 @@ class CppRulesTest(unittest.TestCase):
             ):
                 self.assertIn(f"engrave/{path}:1: forbidden 'const_cast'", errors)
 
+    def test_domain_property_writes(self) -> None:
+        with EngineTree() as tree:
+            paths = (
+                "render/score/property.cpp",
+                "score/normalization/reset.cpp",
+                "score/editing/nested/mutationsession.cpp",
+                "api/api/ops/notes.cpp",
+            )
+            for path in paths:
+                write(
+                    tree.root,
+                    f"engrave/{path}",
+                    "note.change_property(id, value);\nitem->set_property /* split */ (id, value);\n"
+                    "reset_property\n(id);\nscore::mutate_property(item, id, value);\n",
+                )
+            errors = tree.audit()
+            self.assertEqual(len(errors), 4 * len(paths), errors)
+            for path in paths:
+                for line, verb in ((1, "change"), (2, "set"), (3, "reset"), (5, "mutate")):
+                    self.assertTrue(any(f"{path}:{line}: forbidden {verb}_property()" in e for e in errors), errors)
+
+    def test_dynamic_property_boundaries_and_metadata(self) -> None:
+        with EngineTree() as tree:
+            for path in (
+                "api/api/ops/property.cpp",
+                "score/editing/authoredtarget.cpp",
+                "score/editing/authoredcarry.cpp",
+                "score/editing/mutationsession.cpp",
+                "score/editing/reset.cpp",
+                "score/dom/engravingobject.cpp",
+                "io/mscx/read.cpp",
+            ):
+                write(tree.root, f"engrave/{path}", "obj.set_property(id, value); obj.reset_property(id);")
+            write(
+                tree.root,
+                "engrave/render/score/layout.cpp",
+                "item.get_property(id); item.set_property_flags(id, flags); /* set_property( */\n"
+                'const char *s = "change_property("; // reset_property(id)\n',
+            )
+            self.assertEqual(tree.audit(), [])
+
     def test_render_score_boundary(self) -> None:
         with EngineTree() as tree:
             code = (

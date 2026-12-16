@@ -393,9 +393,9 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
     if (GuitarBend *overlapping = bend->overlapping_bend_or_dive()) {
         int half_bend_amount = loia::floor(overlapping->bend_amount_in_quarter_tones() / 2);
         if (bend->is_dive()) {
-            bend->change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
+            mutate_bend_amount(*bend, half_bend_amount);
         } else {
-            overlapping->change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
+            mutate_bend_amount(*overlapping, half_bend_amount);
         }
     }
 

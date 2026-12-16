@@ -157,9 +157,9 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
                     return refused("a repeat barline cannot split a measure repeat group");
                 }
             }
-            if (start.has_value()) linked->change_property(engrave::score::Pid::REPEAT_START, *start);
-            if (end.has_value()) linked->change_property(engrave::score::Pid::REPEAT_END, *end);
-            if (count) linked->change_property(engrave::score::Pid::REPEAT_COUNT, *count);
+            if (start.has_value()) mutate_repeat_start(*linked, *start);
+            if (end.has_value()) mutate_repeat_end(*linked, *end);
+            if (count) mutate_repeat_count(*linked, *count);
             if (end.has_value()) score->update_play_count_text(linked);
         }
         return {};

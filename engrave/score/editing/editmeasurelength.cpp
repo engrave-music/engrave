@@ -98,10 +98,10 @@ engrave::Result<void> EditMeasure::resize(Measure &measure, Fraction length, boo
     const auto change_at = loia::min(end, old_end);
     if (!delta.is_zero()) measure.master_score()->insert_time_linked(change_at, delta);
     for (auto *bar : measures) {
-        bar->change_property(Pid::TIMESIG_ACTUAL, length);
-        if (pickup) bar->change_property(Pid::EXCLUDE_FROM_NUMBERING, true);
+        mutate_measure_ticks(*bar, length);
+        if (pickup) mutate_exclude_from_numbering(*bar, true);
     }
-    for (auto *cr : full_rests) cr->change_property(Pid::DURATION, cr->measure()->stretched_len(cr->staff()));
+    for (auto *cr : full_rests) mutate_chordrest_duration(*cr, cr->measure()->stretched_len(cr->staff()));
     for (auto *bar : measures) {
         auto *score = bar->score();
         score->update_ticks_and_time_sig_map(false);

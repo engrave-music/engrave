@@ -1914,6 +1914,11 @@ public:
 
     inline bool hide_generated_parens() const { return hide_generated_parens_; }
 
+    // Chord-level parentheses are rebuilt once after editing the whole note group.
+    inline bool has_parentheses_flag() const { return has_parens_; }
+
+    inline void set_parentheses_flag(bool value) { has_parens_ = value; }
+
     inline void set_hide_generated_parens(bool v) { hide_generated_parens_ = v; }
 
     inline TieJumpPointList *tie_jump_points() { return &jump_points_; }

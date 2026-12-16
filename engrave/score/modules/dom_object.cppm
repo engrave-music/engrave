@@ -547,6 +547,7 @@ private:
 public:
 
     SmallLinkList link_list_for_property_propagation();
+    void for_each_property_target(Pid id, loia::FnRef<void(EngravingObject *)> apply);
 
     inline ConstLinkList link_list_for_property_propagation() const { return link_list(); }
 

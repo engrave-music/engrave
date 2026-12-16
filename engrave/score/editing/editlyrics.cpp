@@ -46,16 +46,14 @@ engrave::Result<int> EditLyrics::select_verse(ChordRest &cr, const LyricSpec &sp
 Lyrics *EditLyrics::insert_at(ChordRest &cr, const LyricSpec &spec, int number) {
     auto *lyric = Factory::create_lyrics(&cr);
     lyric->set_track(cr.track());
-    lyric->set_property(Pid::VERSE, number);
-    lyric->set_property(Pid::SYLLABIC, int(spec.syllabic));
+    lyric->apply_verse(number);
+    lyric->set_syllabic(spec.syllabic);
+    lyric->trigger_layout();
     // A fresh lyric already has zero ticks. Setting the property schedules melisma cleanup.
-    if (spec.melisma.is_not_zero()) lyric->set_property(Pid::LYRIC_TICKS, spec.melisma);
+    if (spec.melisma.is_not_zero()) lyric->apply_melisma_ticks(spec.melisma);
     lyric->set_xml_text(engrave::base::text_ops::from_utf8(spec.xml_text));
     for (const auto &setting : spec.props) {
-        if (setting.pid == Pid::VERSE) continue;
-        const PropertyFlags flags = lyric->property_flags(setting.pid);
-        lyric->set_property(setting.pid, setting.value);
-        lyric->set_property_flags(setting.pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        if (!setting.is_verse()) setting.apply_initial(*lyric);
     }
     cr.score()->add_element_linked(lyric);
     return lyric;

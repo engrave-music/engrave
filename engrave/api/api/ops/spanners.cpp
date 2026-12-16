@@ -13,7 +13,6 @@ using engrave::score::ElementType;
 using engrave::score::EngravingItem;
 using engrave::score::EngravingObject;
 using engrave::score::Note;
-using engrave::score::Pid;
 using engrave::score::Score;
 using engrave::score::Segment;
 using engrave::score::SegmentType;
@@ -87,8 +86,7 @@ void set_line_properties(Spanner &spanner, const loia::Vec<Setting> &props) {
     // ornament owned by each line, independently of the chord's articulations.
     for (auto *link : spanner.link_list()) {
         if (link == &spanner || !link->is_trill()) continue;
-        for (const auto &setting : props)
-            if (setting.pid == Pid::TRILL_TYPE) link->change_property(setting.pid, setting.value);
+        for (const auto &setting : props) apply_linked_trill_type(*engrave::score::to_trill(link), setting);
     }
 }
 
@@ -180,8 +178,7 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             line->set_note_span(*first, *last);
             // Glissando type is local once attached. Initialize it before copying
             // to the linked notes, then apply the remaining overrides normally.
-            for (const auto &setting : props)
-                if (setting.pid == Pid::GLISS_TYPE) set_setting(*line, setting);
+            for (const auto &setting : props) apply_glissando_type(*line, setting);
             (*first)->score()->add_element_linked(line);
             spanner = line;
         } else if (type == ElementType::SLUR) {

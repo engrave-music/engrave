@@ -335,6 +335,8 @@ public:
 
     inline TimeSigType time_sig_type() const { return time_sig_type_; }
 
+    inline void set_time_sig_type(TimeSigType type) { time_sig_type_ = type; }
+
     bool operator==(const TimeSig &) const;
 
     double mag_impl() const;

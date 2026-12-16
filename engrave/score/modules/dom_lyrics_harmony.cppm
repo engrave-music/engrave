@@ -78,6 +78,9 @@ public:
 
     inline ChordRest *chord_rest() const { return to_chord_rest(ownership_parent()); }
 
+    void apply_verse(int verse);
+    void apply_melisma_ticks(Fraction ticks);
+
     inline void set_verse(int n) { verse_ = n; }
 
     inline int verse() const { return verse_; }
@@ -197,6 +200,7 @@ public:
 
     void set_next_lyrics(Lyrics *l);
 
+    void apply_lyrics_span(Fraction length);
     bool is_end_melisma() const;
 
     inline bool is_dash() const { return !is_end_melisma(); }

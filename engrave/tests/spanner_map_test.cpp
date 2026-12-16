@@ -239,6 +239,39 @@ TEST("SpannerMap/MergeAndRetireInterleavedLinks") {
     REQUIRE(map.find_overlapping(300, 300, true).size() == 3u);
 }
 
+TEST("SpannerMap/TypedEditsDistinguishLinkedAndLocalWrites") {
+    auto doc = engrave::test::core_env().engine->create_document({.template_id = "Treble_Clef"});
+    REQUIRE(doc);
+    auto &score = read_test::master_of(**doc);
+    auto &map = score.spanner_map();
+    OwnedPtr<Volta> a(Factory::create_volta(score.dummy())), b(Factory::create_volta(score.dummy()));
+    for (auto *line : loia::Array{a.get(), b.get()}) {
+        line->set_track(0);
+        line->set_tick({0, 1});
+        line->set_ticks({1, 2});
+        line->set_generated(true);
+        map.add_spanner(line);
+    }
+    b->link_to(a.get());
+    score.mutation_session()->begin();
+    mutate_spanner_tick(*a, {1, 4});
+    CHECK(map.size() == 2u);
+    REQUIRE(map.map().find(480) != map.end());
+    CHECK(map.map().find(0) == map.end());
+    CHECK(map.find_overlapping(0, 0).empty());
+    CHECK(map.find_overlapping(480, 480).size() == 2u);
+    CHECK(!a->generated());
+    CHECK(b->generated());
+    mutate_spanner_span(*a, {1, 4});
+    CHECK(map.find_overlapping(1200, 1200).empty());
+    mutate_local_spanner_span(*b, {1, 2});
+    const auto &hits = map.find_overlapping(1200, 1200);
+    REQUIRE(hits.size() == 1u);
+    CHECK(hits.front().value == b.get());
+    CHECK(b->generated());
+    score.mutation_session()->end();
+}
+
 TEST("SpannerMap/LinkedVoltasInsertTimeAndRollback") {
     auto doc = engrave::test::core_env().engine->create_document({.template_id = "Treble_Clef"});
     REQUIRE(doc);

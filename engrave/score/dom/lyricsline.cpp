@@ -154,16 +154,18 @@ bool LyricsLine::is_end_melisma() const {
 //   setProperty
 //---------------------------------------------------------
 
+void LyricsLine::apply_lyrics_span(Fraction length) {
+    if (ownership_parent() && ownership_parent()->is_lyrics() && is_end_melisma()) {
+        auto &lyrics = *to_lyrics(ownership_parent());
+        mutate_lyric_ticks(lyrics, lyrics.ticks() + length - ticks());
+    }
+    set_ticks(length);
+    trigger_layout();
+}
+
 bool LyricsLine::set_property_impl(Pid property_id, const engrave::score::PropertyValue &v) {
     switch (property_id) {
-        case Pid::SPANNER_TICKS: {
-            // if parent lyrics has a melisma, change its length too
-            if (ownership_parent() && ownership_parent()->is_lyrics() && is_end_melisma()) {
-                Fraction new_ticks = to_lyrics(ownership_parent())->ticks() + v.value<Fraction>() - ticks();
-                ownership_parent()->change_property(Pid::LYRIC_TICKS, new_ticks);
-            }
-            set_ticks(v.value<Fraction>());
-        } break;
+        case Pid::SPANNER_TICKS: apply_lyrics_span(v.value<Fraction>()); return true;
         default:
             if (!SLine::set_property_impl(property_id, v)) {
                 return false;

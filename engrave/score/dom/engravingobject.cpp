@@ -620,43 +620,46 @@ static void change_property(EngravingObject *e, Pid t, const PropertyValue &st, 
 
 static void change_properties(EngravingObject *object, Pid property_id, const PropertyValue &property_value, PropertyFlags property_flag,
                               bool reset_path) {
-    const auto link_list = object->link_list_for_property_propagation();
+    object->for_each_property_target(
+        property_id, [&](EngravingObject *target) { change_property(target, property_id, property_value, property_flag, reset_path); });
+}
+
+void EngravingObject::for_each_property_target(Pid property_id, loia::FnRef<void(EngravingObject *)> apply) {
+    const auto link_list = link_list_for_property_propagation();
     for (EngravingObject *linked_object : link_list) {
-        if (linked_object == object) {
-            change_property(object, property_id, property_value, property_flag, reset_path);
+        if (linked_object == this) {
+            apply(this);
             continue;
         }
 
-        if (!object->is_engraving_item() || !linked_object->is_engraving_item()) {
+        if (!is_engraving_item() || !linked_object->is_engraving_item()) {
             continue;
         }
 
-        EngravingItem *item = to_engraving_item(object);
+        EngravingItem *item = to_engraving_item(this);
         EngravingItem *linked_item = to_engraving_item(linked_object);
         PropertyPropagation property_propagate = item->property_propagation(linked_item, property_id);
         switch (property_propagate) {
             case PropertyPropagation::NONE: break;
-            case PropertyPropagation::PROPAGATE:
-                change_property(linked_object, property_id, property_value, property_flag, reset_path);
-                break;
+            case PropertyPropagation::PROPAGATE: apply(linked_object); break;
             case PropertyPropagation::UNLINK: item->unlink_property_from_master(property_id); break;
             default: break;
         }
     }
 
-    if (!object->is_engraving_item() || property_group(property_id) == PropertyGroup::POSITION) {
+    if (!is_engraving_item() || property_group(property_id) == PropertyGroup::POSITION) {
         return;
     }
 
-    EngravingItem *item = to_engraving_item(object);
+    EngravingItem *item = to_engraving_item(this);
     if (!item->is_layout_owned()) return;
     for (EngravingItem *origin_item : item->origin_items()) {
         // This is a shared item: propagate to all origin items
-        change_property(origin_item, property_id, property_value, property_flag, reset_path);
+        apply(origin_item);
     }
     if (EngravingItem *shared_item = item->shared_item(); shared_item && shared_item->origin_items().front() == item) {
         // This is the first origin item of the shared item: propagate to shared item
-        change_property(shared_item, property_id, property_value, property_flag, reset_path);
+        apply(shared_item);
     }
 }
 

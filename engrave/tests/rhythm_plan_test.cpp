@@ -53,6 +53,36 @@ loia::Vec<NoteVal> single_note(int pitch) { return loia::Vec<NoteVal>::of(NoteVa
 
 } // namespace
 
+TEST("TypedMutations/MeterIdentityNoOpAndRhythmTracking") {
+    auto doc = blank_bars();
+    auto &master = master_of(*doc);
+    auto &bar = *master.first_measure();
+    auto &rest = *to_chord_rest(bar.first(SegmentType::CHORD_REST)->element(0));
+    auto &state = master.cmd_state();
+    auto *session = master.mutation_session();
+    session->begin();
+    bar.set_generated(true);
+    mutate_measure_timesig(bar, bar.timesig());
+    CHECK(bar.generated());
+    CHECK(state.mutation_count == 0u);
+
+    // Preserve the written meter even when its duration does not change.
+    const Fraction equivalent = bar.timesig().identical({4, 4}) ? Fraction(2, 2) : Fraction(4, 4);
+    mutate_measure_timesig(bar, equivalent);
+    CHECK(bar.timesig().identical(equivalent));
+    CHECK(!bar.generated());
+    CHECK(state.mutation_count == 2u);
+    CHECK(state.changes.changed_property_id_set.contains(Pid::TIMESIG_NOMINAL));
+    CHECK(state.changes.changed_property_id_set.contains(Pid::GENERATED));
+
+    mutate_chordrest_duration(rest, {1, 2});
+    CHECK(session->impact.rows.contains(RhythmRowId{master.dom_id(), bar.dom_id()}));
+    const auto writes = state.mutation_count;
+    mutate_chordrest_duration(rest, {1, 2});
+    CHECK(state.mutation_count == writes);
+    session->end(true);
+}
+
 TEST("RhythmPlan/TimeDomainConversionsAndExactDurationList") {
     constexpr loia::StrView stretched_xml = R"(<museScore version="4.70"><Score><Division>480</Division>
 <Part id="1"><Staff/><Staff/><trackName>Piano</trackName><Instrument id="piano"/></Part>

@@ -110,7 +110,7 @@ void EditKeySig::change_key_sig(Score *score, Staff *ostaff, const Fraction &tic
 
         staff_score->update_instrument_change_transpositions(key, staff, tick);
         if (ks) {
-            ks->change_property(Pid::GENERATED, false);
+            mark_keysig_authored(*ks);
             apply_change_key_sig(ks, nkey, ks->show_courtesy());
         } else {
             KeySig *nks = Factory::create_key_sig(s);

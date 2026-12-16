@@ -711,6 +711,7 @@ cc_module_library(
         "editing/addremoveelement.cpp",
         "editing/authoredcarry.cpp",
         "editing/authoredtarget.cpp",
+        "editing/domainmutations.cpp",
         "editing/editcapo.cpp",
         "editing/editchord.cpp",
         "editing/editclef.cpp",

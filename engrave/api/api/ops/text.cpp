@@ -16,8 +16,6 @@ namespace {
 using engrave::score::ElementType;
 using engrave::score::EngravingItem;
 using engrave::score::EngravingObject;
-using engrave::score::Pid;
-using engrave::score::PropertyValue;
 using engrave::score::Score;
 using engrave::score::Segment;
 using engrave::score::TextBase;
@@ -159,16 +157,13 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
     auto checked = settings(props, "Lyrics");
     if (!checked) return loia::Unexpected(checked.error());
     auto verse = options.verse;
-    loia::Vec<engrave::score::PropertySetting> score_props;
-    score_props.reserve(checked->size());
     for (const auto &setting : *checked) {
-        if (setting.pid == Pid::VERSE) verse = setting.value.to_int();
-        if (setting.pid == Pid::TEXT && setting.value.value<loia::String>().empty()) return invalid("a lyric needs text");
-        score_props.push_back({setting.pid, setting.value});
+        if (setting.is_verse()) verse = setting.value.to_int();
+        if (setting.is_text() && setting.value.value<loia::String>().empty()) return invalid("a lyric needs text");
     }
     loia::String xml_text = rich ? loia::move(text) : TextBase::plain_to_xml_text(text.view());
     return [anchor = loia::move(anchor), xml_text = loia::move(xml_text), verse, syllabic, melisma = *melisma,
-            score_props = loia::move(score_props)](EditContext &context) -> Result<void> {
+            score_props = loia::move(*checked)](EditContext &context) -> Result<void> {
         auto found = context.chord_rest_at(anchor);
         if (!found) return loia::Unexpected(found.error());
         engrave::score::LyricSpec spec{xml_text, verse, syllabic, melisma, score_props};
@@ -322,7 +317,7 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
                     score.add_element_linked(item);
                     context.created(item);
                 } else {
-                    item->change_property(Pid::TEXT, PropertyValue(TextBase::plain_to_xml_text(value->view())));
+                    mutate_text_xml(*item, TextBase::plain_to_xml_text(value->view()));
                 }
                 const loia::String key(tag);
                 const auto &tags = static_cast<const Score &>(score).meta_tags();
@@ -374,10 +369,9 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
         } else {
             added = score->add_text(style, anchor);
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
-            // add_text creates the item without text; changing Pid::TEXT as a property
-            // also reaches its linked copies.
+            // Fill the new item and its linked copies.
             const loia::String xml = rich ? text : TextBase::plain_to_xml_text(text.view());
-            added->change_property(Pid::TEXT, PropertyValue(xml));
+            mutate_text_xml(*added, xml);
         }
         context.created(added);
         return {};
@@ -408,8 +402,7 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
     auto props = settings(op.props, "Tempo");
     if (!props) return loia::Unexpected(props.error());
     for (const auto &setting : *props)
-        if (setting.pid != Pid::PLACEMENT && setting.pid != Pid::OFFSET && setting.pid != Pid::COLOR && setting.pid != Pid::VISIBLE)
-            return invalid("tempo props support placement, offset, color and visible");
+        if (!tempo_appearance_setting(setting)) return invalid("tempo props support placement, offset, color and visible");
     return [target = *target, beat_dur, bpm = op.bpm, text = op.text, rich = op.rich, props = loia::move(*props),
             follow_text = op.follow_text](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);
@@ -473,7 +466,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
     if (type == ElementType::HARMONY) {
         const Setting *last_text = nullptr;
         for (loia::usize i = props->size(); i-- > 0;) {
-            if ((*props)[i].pid == Pid::TEXT) {
+            if ((*props)[i].is_text()) {
                 last_text = &(*props)[i];
                 break;
             }
@@ -518,10 +511,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
                 measure = existing_segment->measure();
                 rtick = existing_segment->rtick();
             }
-            loia::Vec<engrave::score::PropertySetting> score_props;
-            score_props.reserve(props.size());
-            for (const auto &setting : props) score_props.push_back({setting.pid, setting.value});
-            auto added = engrave::score::EditHarmony::create(*measure, rtick, track, {score_props, existing_segment, create_missing});
+            auto added = engrave::score::EditHarmony::create(*measure, rtick, track, {props, existing_segment, create_missing});
             if (!added) return loia::Unexpected(loia::move(added.error()));
             for (auto &warning : added->warnings) context.warn(loia::move(warning.message));
             context.created(added->harmony);
@@ -591,7 +581,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
             if (chord->is_grace()) return rejected("arpeggios/tremolos must be anchored to a principal chord, not a grace chord");
             if (type == ElementType::ARPEGGIO) {
                 for (const auto &setting : props) {
-                    if (setting.pid != Pid::ARPEGGIO_SPAN) continue;
+                    if (!arpeggio_span_setting(setting)) continue;
                     if (auto valid = validate_setting(name, setting, chord); !valid) return valid;
                 }
                 if (chord->arpeggio()) return rejected("the chord already has an arpeggio");

@@ -244,6 +244,8 @@ public:
 
     inline Fraction end_tick() const { return tick() + actual_ticks(); }
 
+    inline Fraction raw_ticks() const { return duration_; }
+
     // Length expressed as a fraction of a whole note
     inline Fraction ticks() const {
         if (is_measure_repeat()) {
@@ -267,8 +269,6 @@ protected:
     DurationElement(const ElementType &type, EngravingObject *parent = nullptr, ElementFlags = ElementFlag::ON_STAFF);
     DurationElement(const DurationElement &e, bool link = false);
     DurationElement(ElementType type, const DurationElement &e, bool link = false);
-
-    inline Fraction raw_ticks() const { return duration_; }
 
 private:
     Fraction measure_repeat_ticks() const;
@@ -593,6 +593,8 @@ public:
     inline Fraction ticks() const { return ticks_; }
 
     void set_tick(const Fraction &);
+    void apply_start_tick(Fraction tick);
+    void apply_span(Fraction length);
     void set_tick2(const Fraction &);
     void set_ticks(const Fraction &);
 
@@ -1655,6 +1657,7 @@ public:
     inline void set_sym_id(SymId id) { sym_id_ = id; }
 
     void set_sym_id_and_time_stretch(SymId id);
+    void apply_placement(PlacementV placement);
     FermataType fermata_type() const;
 
     PropertyValue get_property_impl(Pid property_id) const;

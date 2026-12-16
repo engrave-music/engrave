@@ -255,21 +255,27 @@ PropertyValue Spanner::get_property_impl(Pid property_id) const {
     return EngravingItem::get_property_impl(property_id);
 }
 
+void Spanner::apply_start_tick(Fraction start) {
+    // Invalidate both the old and new systems.
+    trigger_layout();
+    set_tick(start);
+    if (score() && is_in_spanner_map() && score()->spanner_map().remove_spanner(this))
+        score()->add_spanner(this, /*computeStartEnd=*/false);
+    trigger_layout();
+}
+
+void Spanner::apply_span(Fraction length) {
+    trigger_layout();
+    set_ticks(length);
+    set_end_element(nullptr);
+    trigger_layout();
+}
+
 bool Spanner::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::PLAY: set_play_spanner(v.to_bool()); break;
-        case Pid::SPANNER_TICK:
-            trigger_layout(); // spanner may have moved to another system
-            set_tick(v.value<Fraction>());
-            if (score() && is_in_spanner_map() && score()->spanner_map().remove_spanner(this)) {
-                score()->add_spanner(this, /*computeStartEnd =*/false);
-            }
-            break;
-        case Pid::SPANNER_TICKS:
-            trigger_layout(); // spanner may now span for a smaller number of systems
-            set_ticks(v.value<Fraction>());
-            set_end_element(0); // invalidate
-            break;
+        case Pid::SPANNER_TICK: apply_start_tick(v.value<Fraction>()); return true;
+        case Pid::SPANNER_TICKS: apply_span(v.value<Fraction>()); return true;
         case Pid::TRACK:
             set_track(v.value<track_idx_t>());
             set_start_element(0); // invalidate

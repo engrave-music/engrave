@@ -254,7 +254,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             // Also check how many partial lines there are
             Lyrics *lyrics = Factory::create_lyrics(chord_rest);
             lyrics->set_track(chord_rest->track());
-            lyrics->set_property(Pid::VERSE, no);
+            lyrics->apply_verse(no);
 
             text_box = lyrics;
             add_element_linked(text_box);
@@ -524,12 +524,12 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                     remove_element_linked(rest->tuplet());
                 }
                 if ((el->voice() != 0) && !rest->tuplet()) {
-                    rest->change_property(Pid::GAP, true);
-                    rest->change_property(Pid::BEAM_MODE, BeamMode::AUTO);
+                    mutate_rest_gap(*rest, true);
+                    reset_rest_beam_mode(*rest);
                     for (EngravingObject *r : el->link_list()) {
                         Rest *rr = to_rest(r);
                         if (rr->track() % ::engrave::score::voices) {
-                            rr->change_property(Pid::GAP, true);
+                            mutate_rest_gap(*rr, true);
                         }
                     }
 
@@ -638,8 +638,8 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                     for (Score *lscore : score()->score_list_view()) {
                         Measure *lmeasure = lscore->tick2measure(m2->tick());
                         if (lmeasure) {
-                            lmeasure->change_property(Pid::REPEAT_START, false);
-                            lmeasure->change_property(Pid::REPEAT_COUNT, 2);
+                            mutate_repeat_start(*lmeasure, false);
+                            mutate_repeat_count(*lmeasure, 2);
                         }
                     }
                     if (!bl->generated()) {
@@ -650,15 +650,15 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                     for (Score *lscore : score()->score_list_view()) {
                         Measure *lmeasure = lscore->tick2measure(m2->tick());
                         if (lmeasure) {
-                            lmeasure->change_property(Pid::REPEAT_END, false);
-                            lmeasure->change_property(Pid::REPEAT_COUNT, 2);
+                            mutate_repeat_end(*lmeasure, false);
+                            mutate_repeat_count(*lmeasure, 2);
                         }
                     }
                     if (!bl->generated()) {
                         remove_element_linked(el);
                     }
                 } else {
-                    bl->change_property(Pid::BARLINE_TYPE, PropertyValue::from_value(BarLineType::NORMAL));
+                    mutate_barline_type(*bl, BarLineType::NORMAL);
                 }
             }
         } break;
@@ -690,19 +690,19 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
 
         case ElementType::MEASURE_NUMBER: {
             Measure *mea = to_measure(el->ownership_parent());
-            mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
+            mutate_measure_number_mode(*mea, MeasureNumberMode::HIDE);
         } break;
 
         case ElementType::TEXT:
             if ((el->ownership_parent() && el->ownership_parent()->is_t_box()) || el->is_t_box()) {
-                el->change_property(Pid::TEXT, loia::String());
+                mutate_text_xml(*to_text(el), {});
             } else {
                 remove_element_linked(el);
             }
             break;
         case ElementType::PLAY_COUNT_TEXT: {
             PlayCountText *pct = to_play_count_text(el);
-            pct->barline()->change_property(Pid::PLAY_COUNT_TEXT_SETTING, AutoCustomHide::HIDE);
+            hide_play_count_text(*pct);
         } break;
         case ElementType::INSTRUMENT_CHANGE: {
             InstrumentChange *ic = static_cast<InstrumentChange *>(el);

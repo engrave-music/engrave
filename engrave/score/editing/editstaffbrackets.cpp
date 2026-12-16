@@ -73,7 +73,7 @@ void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, loia::us
                 continue;
             }
 
-            bi->change_property(Pid::BRACKET_COLUMN, bi->column() + 1);
+            mutate_bracket_column(*bi, bi->column() + 1);
         }
     }
 
@@ -119,10 +119,10 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, loia::usize sidx, loia
             const bool ends_outside_deleted_range = ((staff_idx + span) >= eidx);
             if (starts_outside_deleted_range && ends_outside_deleted_range) {
                 // Shorten the bracket by the number of staves deleted
-                bi->change_property(Pid::BRACKET_SPAN, int(span - (eidx - sidx)));
+                mutate_bracket_span(*bi, span - (eidx - sidx));
             } else if (starts_outside_deleted_range) {
                 // Shorten the bracket by the number of staves deleted that were spanned by it
-                bi->change_property(Pid::BRACKET_SPAN, int(sidx - staff_idx));
+                mutate_bracket_span(*bi, sidx - staff_idx);
             } else if (ends_outside_deleted_range) {
                 const loia::usize column = bi->column();
                 const BracketType bracket_type = bi->bracket_type();

@@ -298,6 +298,20 @@ _CONST_CAST_ALLOWLIST = {
     "engrave/base/global/serialization/internal/zipcontainer.cpp",  # zlib input buffers
     "engrave/tests/test_environment.cpp",  # C argv
 }
+_DOMAIN_WRITE_DIRS = (
+    "engrave/render/",
+    "engrave/score/normalization/",
+    "engrave/score/editing/",
+    "engrave/api/api/ops/",
+)
+_PROPERTY_BOUNDARIES = {
+    "engrave/api/api/ops/property.cpp",
+    "engrave/score/editing/authoredtarget.cpp",
+    "engrave/score/editing/authoredcarry.cpp",
+    "engrave/score/editing/mutationsession.cpp",
+    "engrave/score/editing/reset.cpp",
+}
+_PROPERTY_WRITE_RE = re.compile(r"\b((?:change|set|reset|mutate)_property)\s*\(")
 _CONST_CAST_RE = re.compile(r"\bconst_cast\b")
 # Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
 _MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
@@ -497,6 +511,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
 
         for match in _matches(_MUTABLE_MEMBER_RE, stripped, "mutable"):
             errors.append(_at(rel, stripped, match, "forbidden 'mutable' data member"))
+
+        if rel.startswith(_DOMAIN_WRITE_DIRS) and rel not in _PROPERTY_BOUNDARIES:
+            for match in _matches(_PROPERTY_WRITE_RE, stripped, "_property"):
+                errors.append(_at(rel, stripped, match, f"forbidden {match[1]}() in domain code, use a typed mutator"))
 
         if rel.startswith("engrave/render/"):
             for match in _matches(_MUT_DOM_SCORE_RE, stripped, "mut_dom"):

@@ -165,15 +165,47 @@ Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type) {
     return settings;
 }
 
-void set_setting(EngravingItem &item, const Setting &setting) {
-    auto [pid, value] = setting;
-    if (pid == Pid::PLACEMENT && item.has_voice_assignment_properties()) {
-        pid = Pid::DIRECTION;
-        value = value.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN;
+bool tempo_appearance_setting(const Setting &setting) {
+    return setting.pid == Pid::PLACEMENT || setting.pid == Pid::OFFSET || setting.pid == Pid::COLOR || setting.pid == Pid::VISIBLE;
+}
+
+bool arpeggio_span_setting(const Setting &setting) { return setting.pid == Pid::ARPEGGIO_SPAN; }
+
+void apply_glissando_type(engrave::score::Glissando &line, const Setting &setting) {
+    if (setting.pid != Pid::GLISS_TYPE) return;
+    const auto flags = line.property_flags(setting.pid);
+    line.set_glissando_type(setting.value.value<engrave::score::GlissandoType>());
+    line.trigger_layout();
+    if (flags == PropertyFlags::STYLED) line.set_property_flags(setting.pid, PropertyFlags::UNSTYLED);
+}
+
+void apply_linked_trill_type(engrave::score::Trill &trill, const Setting &setting) {
+    if (setting.pid == Pid::TRILL_TYPE) mutate_trill_type(trill, engrave::score::TrillType(setting.value.to_int()));
+}
+
+Result<engrave::score::BarLineType> parse_barline_type(const loia::String &subtype) {
+    auto parsed = property_value(Pid::BARLINE_TYPE, Enum{subtype.empty() ? loia::String("normal") : subtype});
+    if (!parsed) return loia::Unexpected(parsed.error());
+    return parsed->value<engrave::score::BarLineType>();
+}
+
+loia::Optional<engrave::score::BarLineType> take_barline_type(loia::Vec<Setting> &settings) {
+    for (auto it = settings.begin(); it != settings.end(); ++it) {
+        if (it->pid != Pid::BARLINE_TYPE) continue;
+        const auto type = it->value.value<engrave::score::BarLineType>();
+        settings.erase(it);
+        return type;
     }
-    const PropertyFlags flags = item.property_flags(pid);
-    item.set_property(pid, value);
-    item.set_property_flags(pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+    return loia::nullopt;
+}
+
+void set_setting(EngravingItem &item, const Setting &setting) {
+    if (setting.pid == Pid::PLACEMENT && item.has_voice_assignment_properties()) {
+        const auto direction = setting.value.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN;
+        Setting{Pid::DIRECTION, direction}.apply_initial(item);
+    } else {
+        setting.apply_initial(item);
+    }
 }
 
 void change_settings(EngravingItem &item, const loia::Vec<Setting> &props) {

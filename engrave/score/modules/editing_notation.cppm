@@ -18,6 +18,47 @@ loia::Vec<AuthoredTarget> enumerate_authored(Score &);
 loia::Optional<AuthoredTarget> rendered_target(Score &, SourceHandle owner, AuthoredChildKey key, loia::u64 revision,
                                                loia::u64 layout_generation);
 
+void mutate_segment_end_of_measure_change(Segment &segment, bool value);
+void mutate_lyric_ticks(Lyrics &lyric, Fraction length);
+void mutate_text_xml(TextBase &item, const loia::String &xml);
+void mutate_exclude_vertical_align(EngravingItem &item, bool exclude);
+void mutate_exclude_vertical_align(EngravingItem &item, bool exclude, PropertyFlags flags);
+void init_tuplet_display(Tuplet &tuplet, TupletNumberType number, TupletBracketType bracket);
+void mutate_note_ghost(Note &note, bool ghost);
+void mutate_note_dead(Note &note, bool dead);
+void mutate_note_head_group(Note &note, NoteHeadGroup group);
+void mutate_note_tpc2(Note &note, int tpc);
+void mutate_note_parentheses(Note &note);
+void mutate_bend_amount(GuitarBend &bend, int amount);
+void mutate_trill_type(Trill &trill, TrillType type);
+void mutate_rest_gap(Rest &rest, bool gap);
+void reset_rest_beam_mode(Rest &rest);
+void mutate_chordrest_duration(ChordRest &cr, Fraction length);
+void mutate_chordrest_duration_type(ChordRest &cr, DurationTypeWithDots duration);
+void mutate_measure_timesig(Measure &measure, Fraction signature);
+void mutate_measure_ticks(Measure &measure, Fraction length);
+void mutate_measure_number_mode(Measure &measure, MeasureNumberMode mode);
+void mutate_exclude_from_numbering(Measure &measure, bool exclude);
+void mutate_repeat_start(Measure &measure, bool repeat);
+void mutate_repeat_end(Measure &measure, bool repeat);
+void mutate_repeat_count(Measure &measure, int count);
+void hide_play_count_text(PlayCountText &text);
+void mutate_barline_type(BarLine &line, BarLineType type);
+void mutate_local_barline(BarLine &line, BarLineType type, bool generated);
+void mutate_spanner_tick(Spanner &line, Fraction tick);
+void mutate_spanner_span(Spanner &line, Fraction length);
+void mutate_local_spanner_span(Spanner &line, Fraction length);
+void mutate_timesig_courtesy(TimeSig &sig, bool show);
+void mutate_timesig_sig(TimeSig &sig, Fraction value);
+void mutate_timesig_type(TimeSig &sig, TimeSigType type);
+void mutate_timesig_numerator(TimeSig &sig, const loia::String &text);
+void mutate_timesig_denominator(TimeSig &sig, const loia::String &text);
+void mutate_timesig_stretch(TimeSig &sig, Fraction stretch);
+void mutate_timesig_groups(TimeSig &sig, const GroupNodes &nodes);
+void mark_keysig_authored(KeySig &sig);
+void mutate_bracket_column(BracketItem &item, loia::usize column);
+void mutate_bracket_span(BracketItem &item, loia::usize span);
+
 struct EditBeam {
     static Beam *promote_group(ChordRest &member);
 };
@@ -107,6 +148,14 @@ struct NoteInput {
 };
 
 struct PropertySetting {
+    void apply_initial(EngravingItem &item) const;
+
+    inline bool is_verse() const { return pid == Pid::VERSE; }
+
+    inline bool is_harmony_type() const { return pid == Pid::HARMONY_TYPE; }
+
+    inline bool is_text() const { return pid == Pid::TEXT; }
+
     Pid pid = Pid::END;
     PropertyValue value;
 };

@@ -7,6 +7,7 @@ import loia;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
+import engrave.score.editing;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -281,8 +282,8 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
 }
 
 void Score::change_chord_rest_len(ChordRest *cr, const TDuration &d) {
-    cr->change_property(Pid::DURATION_TYPE_WITH_DOTS, d.type_with_dots());
-    cr->change_property(Pid::DURATION, d.fraction());
+    mutate_chordrest_duration_type(*cr, d.type_with_dots());
+    mutate_chordrest_duration(*cr, d.fraction());
 }
 
 } // namespace engrave::score

@@ -270,7 +270,7 @@ void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, 
                 LOGD("checkSpanner::remove (3)");
             } else {
                 if (s->tick2() > last_tick) {
-                    spanners_to_shorten.push_back(s); //s->undoChangeProperty(Pid::SPANNER_TICKS, lastTick - s->tick());
+                    spanners_to_shorten.push_back(s);
                 } else {
                     s->compute_end_element();
                 }
@@ -283,7 +283,7 @@ void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, 
         }
     }
     for (Spanner *s : spanners_to_shorten) { // shorten spanners that extended past end of score
-        mutate_property(s, Pid::SPANNER_TICKS, last_tick - s->tick());
+        mutate_local_spanner_span(*s, last_tick - s->tick());
         s->compute_end_element();
     }
 }

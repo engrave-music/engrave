@@ -687,27 +687,7 @@ void FretDiagram::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
 void FretDiagram::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
-        EngravingItem::change_property_impl(id, v, ps);
-
-        bool val = v.to_bool();
-        Harmony *h = harmony();
-        if (h && h->exclude_vertical_align() != val) {
-            h->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
-        }
-        Segment *parent_seg = segment();
-        if (!parent_seg) {
-            return;
-        }
-
-        for (EngravingItem *item : parent_seg->annotations()) {
-            if ((!item->is_fret_diagram() && !item->is_harmony()) || item == this || track2staff(item->track()) != staff_idx()) {
-                continue;
-            }
-
-            if (item->exclude_vertical_align() != val) {
-                item->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
-            }
-        }
+        mutate_exclude_vertical_align(*this, v.to_bool(), ps);
         return;
     }
 

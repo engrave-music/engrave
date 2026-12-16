@@ -1645,7 +1645,8 @@ void StaveSharingLayout::make_shared_spanners(StaveSharingContext &ctx) {
         if (!spanner->can_be_cross_staff() && shared_spanner->has_voice_assignment_properties() &&
             loia::any_of(origins.begin(), origins.end(),
                          [&](const auto *origin) { return map_end_track(*to_spanner(origin)) != shared_track; })) {
-            shared_spanner->set_property(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_STAFF);
+            to_hairpin(shared_spanner)->set_voice_assignment(VoiceAssignment::ALL_VOICE_IN_STAFF);
+            shared_spanner->trigger_layout();
         }
         if (shared_spanner->is_hairpin() && to_hairpin(shared_spanner)->voice_assignment() != old_assignment) {
             Hairpin *hp = to_hairpin(shared_spanner);
@@ -1866,24 +1867,28 @@ void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(loia::
             }
         }
 
-        if (voice2is_used) {
-            if (shared_item->has_voice_assignment_properties()) {
-                shared_item->set_property(Pid::VOICE_ASSIGNMENT, VoiceAssignment::CURRENT_VOICE_ONLY);
-                shared_item->set_placement_based_on_voice_assignment(shared_item->property_default(Pid::DIRECTION).value<DirectionV>());
-            } else {
-                if (refers_to_voice2) {
-                    shared_item->set_placement(PlacementV::BELOW);
-                } else {
-                    shared_item->set_placement(PlacementV::ABOVE);
-                }
-            }
+        if (shared_item->has_voice_assignment_properties()) {
+            const auto assignment = voice2is_used ? VoiceAssignment::CURRENT_VOICE_ONLY : VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
+            if (shared_item->is_hairpin())
+                to_hairpin(shared_item)->set_voice_assignment(assignment);
+            else
+                to_text_base(shared_item)->set_voice_assignment(assignment);
+            shared_item->trigger_layout();
+            shared_item->set_placement_based_on_voice_assignment(shared_item->property_default(Pid::DIRECTION).value<DirectionV>());
+        } else if (voice2is_used) {
+            shared_item->set_placement(refers_to_voice2 ? PlacementV::BELOW : PlacementV::ABOVE);
         } else {
-            if (shared_item->has_voice_assignment_properties()) {
-                shared_item->set_property(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
-                shared_item->set_placement_based_on_voice_assignment(shared_item->property_default(Pid::DIRECTION).value<DirectionV>());
-            } else {
-                shared_item->reset_property(Pid::PLACEMENT);
-            }
+            const auto placement = shared_item->property_default(Pid::PLACEMENT);
+            if (!placement.is_valid()) continue;
+            if (shared_item->is_fermata())
+                to_fermata(shared_item)->apply_placement(placement.value<PlacementV>());
+            else
+                shared_item->set_placement(placement.value<PlacementV>());
+            shared_item->trigger_layout();
+            // Only the display copy's own placement flag follows the reset.
+            const int index = shared_item->get_property_flags_idx(Pid::PLACEMENT);
+            if (index >= 0 && shared_item->property_flags_at(loia::usize(index)) == PropertyFlags::UNSTYLED)
+                shared_item->set_property_flags_at(loia::usize(index), PropertyFlags::STYLED);
         }
     }
 }

@@ -363,7 +363,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                 for (Score *lscore : m->score()->score_list_view()) {
                     Measure *lmeasure = lscore->tick2measure(m->tick());
                     if (lmeasure) {
-                        lmeasure->change_property(Pid::REPEAT_START, false);
+                        mutate_repeat_start(*lmeasure, false);
                     }
                 }
             }
@@ -462,11 +462,11 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                             continue;
                         }
 
-                        lmeasure->change_property(Pid::REPEAT_END, false);
+                        mutate_repeat_end(*lmeasure, false);
 
                         Measure *next_measure = lmeasure->next_measure();
                         if (next_measure && !keep_start_repeat) {
-                            next_measure->change_property(Pid::REPEAT_START, false);
+                            mutate_repeat_start(*next_measure, false);
                         }
                         Segment *lsegment = lmeasure->ensure_segment_r(SegmentType::END_BAR_LINE, lmeasure->ticks());
                         BarLine *lbl = to_bar_line(lsegment->element(ltrack));
@@ -483,10 +483,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                                 lbl->link_to(sbl);
                             }
                         } else {
-                            mutate_property(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
-                            mutate_property(lbl, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type), PropertyFlags::NOSTYLE);
-                            // set generated flag before and after so it sticks on type change and also works on undo/redo
-                            mutate_property(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
+                            mutate_local_barline(*lbl, bar_type, generated);
                             if (lbl != sbl && !generated && !lbl->has_links()) {
                                 mutate_link_objects(lbl, sbl);
                             } else if (lbl != sbl && generated && lbl->is_linked(sbl)) {
@@ -506,10 +503,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                     Segment *segment1 = lmeasure->ensure_segment_r(SegmentType::BEGIN_BAR_LINE, Fraction(0, 1));
                     for (EngravingItem *e : segment1->elist()) {
                         if (e) {
-                            mutate_property(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
-                            mutate_property(e, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type), PropertyFlags::NOSTYLE);
-                            // set generated flag before and after so it sticks on type change and also works on undo/redo
-                            mutate_property(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
+                            mutate_local_barline(*to_bar_line(e), bar_type, false);
                         }
                     }
                 }
@@ -524,10 +518,10 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
             for (Score *lscore : m2->score()->score_list_view()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
-                    lmeasure->change_property(Pid::REPEAT_START, true);
+                    mutate_repeat_start(*lmeasure, true);
                     lmeasure = lmeasure->prev_measure();
                     if (lmeasure && replace) {
-                        lmeasure->change_property(Pid::REPEAT_END, false);
+                        mutate_repeat_end(*lmeasure, false);
                     }
                 }
             }
@@ -541,10 +535,10 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
             for (Score *lscore : m2->score()->score_list_view()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
-                    lmeasure->change_property(Pid::REPEAT_END, true);
+                    mutate_repeat_end(*lmeasure, true);
                     lmeasure = lmeasure->next_measure();
                     if (lmeasure && replace) {
-                        lmeasure->change_property(Pid::REPEAT_START, false);
+                        mutate_repeat_start(*lmeasure, false);
                     }
                 }
             }
@@ -558,10 +552,10 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
             for (Score *lscore : m2->score()->score_list_view()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
-                    lmeasure->change_property(Pid::REPEAT_END, true);
+                    mutate_repeat_end(*lmeasure, true);
                     lmeasure = lmeasure->next_measure();
                     if (lmeasure) {
-                        lmeasure->change_property(Pid::REPEAT_START, true);
+                        mutate_repeat_start(*lmeasure, true);
                     }
                 }
             }
@@ -618,14 +612,14 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
     for (Spanner *s : spanners_to_adjust) {
         if (len > Fraction(0, 1)) {
             if (tick == s->tick() && s->is_volta()) {
-                s->change_property(Pid::SPANNER_TICKS, s->ticks() + len);
+                mutate_spanner_span(*s, s->ticks() + len);
             } else if (tick > s->tick() && tick < s->tick2()) {
                 //
                 //  case a:
                 //  +----spanner--------+
                 //    +---add---
                 //
-                s->change_property(Pid::SPANNER_TICKS, s->ticks() + len);
+                mutate_spanner_span(*s, s->ticks() + len);
             } else if (tick <= s->tick()) {
                 //
                 //  case b:
@@ -637,7 +631,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
                 EngravingItem *start_element = s->start_element();
                 EngravingItem *end_element = s->end_element();
                 change_spanner_elements(s, nullptr, nullptr);
-                s->change_property(Pid::SPANNER_TICK, s->tick() + len);
+                mutate_spanner_tick(*s, s->tick() + len);
                 change_spanner_elements(s, start_element, end_element);
             }
         } else {
@@ -654,7 +648,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
                 EngravingItem *start_element = s->start_element();
                 EngravingItem *end_element = s->end_element();
                 change_spanner_elements(s, nullptr, nullptr);
-                s->change_property(Pid::SPANNER_TICK, t);
+                mutate_spanner_tick(*s, t);
                 change_spanner_elements(s, start_element, end_element);
             } else if (s->tick() >= tick && s->tick2() <= tick2) {
                 //
@@ -671,7 +665,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
                 //
                 Fraction t2 = s->tick2() + len;
                 if (t2 > s->tick()) {
-                    s->change_property(Pid::SPANNER_TICKS, s->ticks() + len);
+                    mutate_spanner_span(*s, s->ticks() + len);
                 }
             } else if (s->tick() > tick && s->tick2() > tick2) {
                 //
@@ -685,8 +679,8 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
                 if (le.is_zero()) {
                     remove_element_linked(s);
                 } else {
-                    s->change_property(Pid::SPANNER_TICK, s->tick() - d1);
-                    s->change_property(Pid::SPANNER_TICKS, le);
+                    mutate_spanner_tick(*s, s->tick() - d1);
+                    mutate_spanner_span(*s, le);
                 }
             } else if (s->tick() < tick && s->tick2() < tick2) {
                 //
@@ -699,7 +693,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
                 if (le.is_zero()) {
                     remove_element_linked(s);
                 } else {
-                    s->change_property(Pid::SPANNER_TICKS, le);
+                    mutate_spanner_span(*s, le);
                 }
             }
         }

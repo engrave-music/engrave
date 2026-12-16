@@ -2187,7 +2187,7 @@ bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
             if (v.value<ParenthesesMode>() != ParenthesesMode::BOTH && v.value<ParenthesesMode>() != ParenthesesMode::NONE) {
                 ASSERT_X("Notes cannot set left & right parens individually");
             }
-            has_parens_ = v.value<ParenthesesMode>() == ParenthesesMode::BOTH;
+            set_parentheses_flag(v.value<ParenthesesMode>() == ParenthesesMode::BOTH);
             break;
         case Pid::HIDE_GENERATED_PARENTHESES: set_hide_generated_parens(v.to_bool()); break;
         case Pid::POSITION_LINKED_TO_MASTER:
