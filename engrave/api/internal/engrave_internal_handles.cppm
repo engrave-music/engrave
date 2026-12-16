@@ -87,8 +87,13 @@ struct Resolved {
     bool writable = true;
 };
 
+struct ConstResolved {
+    const engrave::score::EngravingObject *object = nullptr;
+    bool writable = true;
+};
+
 struct ResolvedSpannerSegment {
-    engrave::score::Spanner *spanner = nullptr;
+    const engrave::score::Spanner *spanner = nullptr;
     loia::u32 index = 0;
     engrave::score::ElementType segment_type = engrave::score::ElementType::INVALID;
 };
@@ -98,14 +103,19 @@ struct ResolvedSpannerSegment {
 // and voice select the element inside it. ID lookup checks the document's handle
 // table; it does not enumerate or repair source objects.
 const engrave::score::EngravingObject *find_published_item(const engrave::score::MasterScore &score, const ElementId &id);
-Result<Resolved> resolve(const engrave::score::MasterScore &score, const ElementId &id);
-Result<Resolved> resolve(const engrave::score::MasterScore &score, const Address &address);
+Result<Resolved> resolve(engrave::score::MasterScore &score, const ElementId &id);
+Result<ConstResolved> resolve(const engrave::score::MasterScore &score, const ElementId &id);
+Result<Resolved> resolve(engrave::score::MasterScore &score, const Address &address);
+Result<ConstResolved> resolve(const engrave::score::MasterScore &score, const Address &address);
 Result<ResolvedSpannerSegment> resolve_spanner_segment(const engrave::score::MasterScore &score, const SpannerSegmentAddress &address);
 
 loia::Optional<engrave::score::Fraction> to_reduced_engine_fraction(Fraction value);
 Result<void> validate_segment_address(const SegmentAddress &address);
-Result<engrave::score::Measure *> segment_measure(const engrave::score::MasterScore &master, const SegmentAddress &address);
+Result<engrave::score::Measure *> segment_measure(engrave::score::MasterScore &master, const SegmentAddress &address);
+Result<const engrave::score::Measure *> segment_measure(const engrave::score::MasterScore &master, const SegmentAddress &address);
 engrave::score::Segment *find_segment(engrave::score::Measure &measure, const SegmentAddress &address, bool *ambiguous = nullptr);
+const engrave::score::Segment *find_segment(const engrave::score::Measure &measure, const SegmentAddress &address,
+                                            bool *ambiguous = nullptr);
 Error missing_segment(const SegmentAddress &address);
 
 // Whether an object still hangs off one of the document's scores. Weaker than

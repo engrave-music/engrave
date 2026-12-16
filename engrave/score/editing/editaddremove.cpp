@@ -251,7 +251,7 @@ void Score::remove_staff_tracked(Staff *staff) {
 
     loia::Vec<Spanner *> spanners_to_remove;
 
-    for (auto it = spanner_.cbegin(); it != spanner_.cend(); ++it) {
+    for (auto it = spanner_.begin(); it != spanner_.end(); ++it) {
         Spanner *spanner = it->second;
 
         if (allow_remove_when_removing_staves(spanner, staff_index)) {

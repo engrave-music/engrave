@@ -263,7 +263,7 @@ PointF Ottava::line_pos_impl(Grip grip, System **system) const {
     Shape staff_shape = seg->staff_shape(end_cr->v_staff_idx());
     staff_shape.remove_if([](ShapeElement &el) { return el.height() == 0; });
     double x = staff_shape.right() + seg->x() + seg->measure()->x() + spatium();
-    Segment *following_c_rseg = score()->tick2segment(end_cr->end_tick(), true, SegmentType::CHORD_REST);
+    const Segment *following_c_rseg = score()->tick2segment(end_cr->end_tick(), true, SegmentType::CHORD_REST);
     if (following_c_rseg && following_c_rseg->system() == seg->system()) {
         x = loia::min(x, following_c_rseg->x() + following_c_rseg->measure()->x());
     }

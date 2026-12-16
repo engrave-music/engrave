@@ -397,11 +397,12 @@ public:
     void notify_property_change(Pid);
 
     // The visitor must leave this link group intact. Mutating callers need a snapshot.
+    LinkGroupPool *linked_pool() noexcept;
     const LinkGroupPool *linked_pool() const noexcept;
 
     template <typename Visit>
     inline void for_each_linked(Visit &&visit) {
-        if (const auto *pool = linked_pool())
+        if (auto *pool = linked_pool())
             pool->for_each_member(link_group_id_, visit);
         else
             visit(this);
@@ -856,7 +857,7 @@ public:
         EngravingObject::clear_dom_links_for_tx();
     }
 
-    inline DomHandleRange<EngravingObject> owned() const noexcept { return DomHandleRange<EngravingObject>(score(), owned_.as_span()); }
+    inline DomHandleRange<EngravingObject> owned() const noexcept { return DomHandleRange<EngravingObject>(score_, owned_.as_span()); }
 
     inline const loia::Vec<ObjectId> &owned_ids() const noexcept { return owned_; }
 
@@ -970,7 +971,7 @@ struct ItemLayoutData {
 
     struct SharingLinks {
         EngravingItem *shared_item = nullptr;
-        loia::Vec<EngravingItem *> origin_items;
+        loia::Vec<const EngravingItem *> origin_items;
     };
 
     SharingLinks sharing_links;
@@ -1654,9 +1655,12 @@ public:
     void manage_exclusion_from_parts_impl(bool exclude);
 
     EngravingItem *shared_item() const;
-    const loia::Vec<EngravingItem *> &origin_items() const;
-    static void connect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item);
-    static void disconnect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item);
+    const loia::Vec<const EngravingItem *> &origin_items() const;
+    static void connect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item);
+    static void connect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item, rendering::score::LayoutDataStore &store);
+    static void disconnect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item);
+    static void disconnect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item,
+                                       rendering::score::LayoutDataStore &store);
     static void disconnect_all_origin_items(EngravingItem *shared_item);
     static void disconnect_shared_tree(EngravingItem *item);
 

@@ -319,7 +319,7 @@ Slur *ChordRest::slur(const ChordRest *second_chord_rest) const {
     }
     int current_tick = tick().ticks();
     Slur *result = nullptr;
-    for (auto it : score()->spanner_map().find_overlapping(current_tick, current_tick + 1)) {
+    for (auto it : score_->spanner_map().find_overlapping(current_tick, current_tick + 1)) {
         Spanner *spanner = it.value;
         if (!spanner->is_slur()) {
             continue;
@@ -707,7 +707,7 @@ bool ChordRest::has_preceding_jump_item() const {
         return false;
     }
 
-    loia::Vec<Measure *> preceding_repeat_measures = find_previous_repeat_measures(measure);
+    loia::Vec<const Measure *> preceding_repeat_measures = find_previous_repeat_measures(measure);
 
     return !preceding_repeat_measures.empty();
 }

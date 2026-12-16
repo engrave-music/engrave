@@ -1282,7 +1282,7 @@ struct RangeLock {
     bool contains(const MeasureBase *mb) const;
 
 private:
-    const Score *score_ = nullptr;
+    Score *score_ = nullptr;
     MeasureBaseId start_mb_{};
     MeasureBaseId end_mb_{};
 };

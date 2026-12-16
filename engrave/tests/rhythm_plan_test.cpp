@@ -44,7 +44,7 @@ loia::Box<engrave::Document> blank_bars(int count = 2) {
     return loia::move(*doc);
 }
 
-Chord *chord_at(const Score &score, Fraction tick, track_idx_t track = 0) {
+Chord *chord_at(Score &score, Fraction tick, track_idx_t track = 0) {
     auto *cr = score.find_cr(tick, track);
     return cr && cr->is_chord() ? to_chord(cr) : nullptr;
 }

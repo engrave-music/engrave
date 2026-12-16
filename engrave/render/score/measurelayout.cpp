@@ -474,7 +474,7 @@ void MeasureLayout::layout_measure_number(const Measure *m, LayoutContext &ctx) 
                 MeasureNumber *mn = nullptr;
                 {
                     ScopedLayoutAllocation allocation(ctx.mut_layout_data());
-                    mn = Factory::create_measure_number(m->score()->dummy());
+                    mn = Factory::create_measure_number(ctx.mut_layout_data().layout_dummy());
                 }
                 mn->set_track(staff2track(idx));
                 mn->set_generated(true);
@@ -678,7 +678,7 @@ void MeasureLayout::bar_lines_set_span(const Segment *seg, LayoutContext &ctx) {
             BarLine *gen_bl = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                gen_bl = Factory::create_bar_line(seg->score()->dummy());
+                gen_bl = Factory::create_bar_line(ctx.mut_layout_data().layout_dummy());
             }
             gen_bl->set_track(track);
             gen_bl->set_generated(true);
@@ -819,7 +819,7 @@ void MeasureLayout::create_end_bar_lines(const Measure *m, bool is_last_measure_
                 BarLine *gen_bl = nullptr;
                 {
                     ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                    gen_bl = Factory::create_bar_line(barline_seg->score()->dummy());
+                    gen_bl = Factory::create_bar_line(ctx.mut_layout_data().layout_dummy());
                 }
                 gen_bl->set_track(track);
                 gen_bl->set_generated(true);
@@ -1024,7 +1024,7 @@ void MeasureLayout::set_courtesy_time_sig(const Measure *m, const Fraction &ref_
             TimeSig *gen_ts = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                gen_ts = Factory::create_time_sig(courtesy_sig_seg->score()->dummy());
+                gen_ts = Factory::create_time_sig(ctx.mut_layout_data().layout_dummy());
             }
             gen_ts->set_track(track);
             gen_ts->set_generated(true);
@@ -1171,7 +1171,7 @@ void MeasureLayout::set_courtesy_key_sig(const Measure *m, const Fraction &ref_s
             KeySig *gen_ks = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                gen_ks = Factory::create_key_sig(courtesy_sig_seg->score()->dummy());
+                gen_ks = Factory::create_key_sig(ctx.mut_layout_data().layout_dummy());
             }
             gen_ks->set_track(track);
             gen_ks->set_generated(true);
@@ -1308,7 +1308,7 @@ void MeasureLayout::set_courtesy_clef(const Measure *m, const Fraction &ref_clef
             Clef *gen_clef = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                gen_clef = Factory::create_clef(courtesy_clef_seg->score()->dummy());
+                gen_clef = Factory::create_clef(ctx.mut_layout_data().layout_dummy());
             }
             gen_clef->set_track(track);
             gen_clef->set_generated(true);
@@ -1752,7 +1752,7 @@ const Segment *MeasureLayout::add_header_clef(const Measure *m, bool is_first_cl
             Clef *gen_clef = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                gen_clef = Factory::create_clef(c_segment->score()->dummy());
+                gen_clef = Factory::create_clef(ctx.mut_layout_data().layout_dummy());
             }
             gen_clef->set_track(track);
             gen_clef->set_generated(true);
@@ -1834,7 +1834,7 @@ const Segment *MeasureLayout::add_header_key_sig(const Measure *m, bool is_first
             KeySig *gen_ks = nullptr;
             {
                 ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                gen_ks = Factory::create_key_sig(k_segment->score()->dummy());
+                gen_ks = Factory::create_key_sig(ctx.mut_layout_data().layout_dummy());
             }
             gen_ks->set_track(track);
             gen_ks->set_generated(true);
@@ -2073,7 +2073,7 @@ void MeasureLayout::create_system_begin_bar_line(const Measure *m, LayoutContext
                 BarLine *gen_bl = nullptr;
                 {
                     ScopedLayoutAllocation layout_alloc(ctx.mut_layout_data());
-                    gen_bl = Factory::create_bar_line(s->score()->dummy());
+                    gen_bl = Factory::create_bar_line(ctx.mut_layout_data().layout_dummy());
                 }
                 gen_bl->set_track(track);
                 gen_bl->set_generated(true);

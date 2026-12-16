@@ -714,8 +714,18 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
     return {};
 }
 
-FBox *Score::find_fret_box() const {
+FBox *Score::find_fret_box() {
     for (auto *measure : measures()->items()) {
+        if (measure->is_f_box()) {
+            return to_f_box(measure);
+        }
+    }
+
+    return nullptr;
+}
+
+const FBox *Score::find_fret_box() const {
+    for (const auto *measure : measures()->items()) {
         if (measure->is_f_box()) {
             return to_f_box(measure);
         }

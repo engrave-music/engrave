@@ -14,16 +14,32 @@ import engrave.render;
 namespace engrave::score {
 namespace {
 thread_local const rendering::score::LayoutDataStore *allocation_store = nullptr;
+thread_local rendering::score::LayoutDataStore *allocation_mut_store = nullptr;
 thread_local rendering::score::LayoutDataStore *active_pass = nullptr;
 } // namespace
 
-ScopedLayoutAllocation::ScopedLayoutAllocation(const Score *score) noexcept : previous_(allocation_store) {
-    if (score) allocation_store = score->layout_data_store();
+ScopedLayoutAllocation::ScopedLayoutAllocation(const Score *score) noexcept
+    : previous_(allocation_store), previous_mut_(allocation_mut_store) {
+    if (score) {
+        allocation_store = score->layout_data_store();
+        if (active_pass && active_pass->score() == score) allocation_mut_store = active_pass;
+    }
 }
 
-ScopedLayoutAllocation::ScopedLayoutAllocation(Store &store) noexcept : previous_(loia::exchange(allocation_store, &store)) {}
+ScopedLayoutAllocation::ScopedLayoutAllocation(Score *score) noexcept : previous_(allocation_store), previous_mut_(allocation_mut_store) {
+    if (score) {
+        allocation_mut_store = score->layout_data_store();
+        allocation_store = allocation_mut_store;
+    }
+}
 
-ScopedLayoutAllocation::~ScopedLayoutAllocation() noexcept { allocation_store = previous_; }
+ScopedLayoutAllocation::ScopedLayoutAllocation(Store &store) noexcept
+    : previous_(loia::exchange(allocation_store, &store)), previous_mut_(loia::exchange(allocation_mut_store, &store)) {}
+
+ScopedLayoutAllocation::~ScopedLayoutAllocation() noexcept {
+    allocation_store = previous_;
+    allocation_mut_store = previous_mut_;
+}
 
 bool Score::is_layout_allocation_active() const noexcept { return allocation_store && allocation_store == layout_data_store(); }
 
@@ -44,6 +60,16 @@ LayoutDataStore::LayoutPass::LayoutPass(LayoutDataStore &store) : store_(store),
 LayoutDataStore::LayoutPass::~LayoutPass() {
     store_.layout_in_progress_ = false;
     active_pass = previous_;
+}
+
+DummyParent *LayoutDataStore::layout_dummy() noexcept { return score_ ? score_->dummy() : nullptr; }
+
+DummyParent *LayoutDataStore::active_layout_dummy(const Score *score) noexcept {
+    if (!score) return nullptr;
+    if (allocation_mut_store && allocation_mut_store->score() == score) return allocation_mut_store->layout_dummy();
+    if (active_pass && active_pass->score() == score) return active_pass->layout_dummy();
+    LOIA_DEBUG_ASSERT(false && "active layout store required for const layout parent");
+    return nullptr;
 }
 
 Text *LayoutDataStore::create_header_text(TextStyleType type) {
@@ -573,7 +599,7 @@ void LayoutDataStore::erase_payload(const EngravingItem &item, bool spanner_reti
     if (auto *shared = payload->sharing_links.shared_item) {
         shared->mut_sharing_links().origin_items.erase_if([&](const EngravingItem *origin) { return origin == &item; });
     }
-    for (auto *origin : payload->sharing_links.origin_items) origin->mut_sharing_links().shared_item = nullptr;
+    for (const auto *origin : payload->sharing_links.origin_items) mut_data(*origin)->sharing_links.shared_item = nullptr;
     retire_layout_parens(item);
 
     LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() {
@@ -980,7 +1006,7 @@ void LayoutDataStore::prune_spanner_segments() {
 
 loia::Vec<const Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last_tick) const {
     loia::Vec<const Spanner *> result;
-    for (auto interval : score_->spanner_map().find_overlapping(first_tick, last_tick)) {
+    for (auto interval : static_cast<const Score *>(score_)->spanner_map().find_overlapping(first_tick, last_tick)) {
         if (loia::find(output_.suppressed_shared_spanners.begin(), output_.suppressed_shared_spanners.end(), interval.value) ==
             output_.suppressed_shared_spanners.end())
             result.push_back(interval.value);

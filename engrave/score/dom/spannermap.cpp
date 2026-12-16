@@ -416,7 +416,7 @@ struct Radix {
 using namespace spanner_index;
 
 struct SpannerMap::Data {
-    const Score *score = nullptr;
+    Score *score = nullptr;
     Word sequence = 0;
     Index count = 0;
     Arena<Occ> rows;
@@ -427,7 +427,7 @@ struct SpannerMap::Data {
     Radix<Order::REGULAR> regular;
     Radix<Order::CLIPPED> clipped;
 
-    void bind(const Score *owner) {
+    void bind(Score *owner) {
         score = owner;
         rows.store = score ? score->dom_pool() : nullptr;
         registry.bind(rows.store);
@@ -445,7 +445,9 @@ struct SpannerMap::Data {
         }
     }
 
-    Spanner *resolve(Index i) const noexcept { return score->resolve(rows[i].id); }
+    Spanner *resolve(Index i) noexcept { return score->resolve(rows[i].id); }
+
+    const Spanner *resolve(Index i) const noexcept { return static_cast<const Score *>(score)->resolve(rows[i].id); }
 
     Index first(SpannerId id) const {
         const Index i = members.lower_bound(rows, RadixKey{{handle(id), 0, 0, 0}});
@@ -541,7 +543,7 @@ struct SpannerMap::Data {
     }
 };
 
-SpannerMap::SpannerMap(const Score *score) noexcept : data_(loia::make_box<Data>()) { data_->bind(score); }
+SpannerMap::SpannerMap(Score *score) noexcept : data_(loia::make_box<Data>()) { data_->bind(score); }
 
 SpannerMap::~SpannerMap() = default;
 SpannerMap::SpannerMap(SpannerMap &&) noexcept = default;
@@ -589,7 +591,7 @@ void SpannerMap::clear() {
         while (data_->registry.root) data_->erase(data_->registry.summary(data_->registry.root).first);
         return;
     }
-    const Score *score = data_->score;
+    Score *score = data_->score;
     Word sequence = data_->sequence;
     *data_ = Data{};
     data_->bind(score);
@@ -693,14 +695,32 @@ void SpannerMap::change_staff_parts(loia::usize first, loia::usize last) {
     }
 }
 
-SpannerMap::ConstIterator::ConstIterator(const SpannerMap *map, Index index) noexcept : map_(map), index_(index) { skip_dead(); }
+SpannerMap::Iterator::Iterator(SpannerMap *map, Index index) noexcept : map_(map), index_(index) { skip_dead(); }
 
-void SpannerMap::ConstIterator::skip_dead() noexcept {
+void SpannerMap::Iterator::skip_dead() noexcept {
     while (index_ && !map_->data_->resolve(index_)) index_ = map_->data_->rows[index_].next;
 }
 
-SpannerMap::ConstIterator::value_type SpannerMap::ConstIterator::operator*() const noexcept {
+SpannerMap::Iterator::value_type SpannerMap::Iterator::operator*() const noexcept {
     return {map_->data_->rows[index_].registered, map_->data_->resolve(index_)};
+}
+
+SpannerMap::Iterator &SpannerMap::Iterator::operator++() noexcept {
+    index_ = map_->data_->rows[index_].next;
+    skip_dead();
+    return *this;
+}
+
+SpannerMap::ConstIterator::ConstIterator(const SpannerMap *map, Index index) noexcept : map_(map), index_(index) { skip_dead(); }
+
+void SpannerMap::ConstIterator::skip_dead() noexcept {
+    const Data &d = *map_->data_;
+    while (index_ && !d.resolve(index_)) index_ = d.rows[index_].next;
+}
+
+SpannerMap::ConstIterator::value_type SpannerMap::ConstIterator::operator*() const noexcept {
+    const Data &d = *map_->data_;
+    return {d.rows[index_].registered, d.resolve(index_)};
 }
 
 SpannerMap::ConstIterator &SpannerMap::ConstIterator::operator++() noexcept {
@@ -709,28 +729,48 @@ SpannerMap::ConstIterator &SpannerMap::ConstIterator::operator++() noexcept {
     return *this;
 }
 
+SpannerMap::Iterator SpannerMap::begin() noexcept {
+    const auto &tree = data_->registry;
+    return {this, tree.root ? tree.summary(tree.root).first : 0};
+}
+
 SpannerMap::ConstIterator SpannerMap::begin() const noexcept {
     const auto &tree = data_->registry;
     return {this, tree.root ? tree.summary(tree.root).first : 0};
 }
 
-SpannerMap::ConstIterator SpannerMap::MapView::lower_bound(int tick) const noexcept {
+SpannerMap::Iterator SpannerMap::MapView::lower_bound(int tick) const noexcept {
     if (!owner) return {};
     const auto &d = *owner->data_;
     return {owner, d.registry.lower_bound(d.rows, RadixKey{{0, 0, bias(tick), 0}})};
 }
 
-SpannerMap::ConstIterator SpannerMap::MapView::upper_bound(int tick) const noexcept {
+SpannerMap::Iterator SpannerMap::MapView::upper_bound(int tick) const noexcept {
     return tick == loia::max_value<int>() ? end() : lower_bound(tick + 1);
 }
 
-SpannerMap::ConstIterator SpannerMap::MapView::find(int tick) const noexcept {
+SpannerMap::Iterator SpannerMap::MapView::find(int tick) const noexcept {
     auto it = lower_bound(tick);
     return it != end() && it->first == tick ? it : end();
 }
 
-void SpannerMap::query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit) const {
-    const Data &d = *data_;
+SpannerMap::ConstIterator SpannerMap::ConstMapView::lower_bound(int tick) const noexcept {
+    if (!owner) return {};
+    const auto &d = *owner->data_;
+    return {owner, d.registry.lower_bound(d.rows, RadixKey{{0, 0, bias(tick), 0}})};
+}
+
+SpannerMap::ConstIterator SpannerMap::ConstMapView::upper_bound(int tick) const noexcept {
+    return tick == loia::max_value<int>() ? end() : lower_bound(tick + 1);
+}
+
+SpannerMap::ConstIterator SpannerMap::ConstMapView::find(int tick) const noexcept {
+    auto it = lower_bound(tick);
+    return it != end() && it->first == tick ? it : end();
+}
+
+void SpannerMap::query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit) {
+    Data &d = *data_;
     const auto visit = [&](int s, int e, Index i) {
         if (Spanner *sp = d.resolve(i)) {
             // The convenience constructor would normalize a clipped [100,99].
@@ -747,15 +787,45 @@ void SpannerMap::query(int start, int stop, bool contained, bool clipped, loia::
         d.regular.visit(d.regular.root, start, stop, contained, false, visit);
 }
 
-SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool clipped) const {
+void SpannerMap::query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const ConstInterval &)> emit) const {
+    const Data &d = *data_;
+    const auto visit = [&](int s, int e, Index i) {
+        if (const Spanner *sp = d.resolve(i)) {
+            // The convenience constructor would normalize a clipped [100,99].
+            ConstInterval result;
+            result.start = s;
+            result.stop = e;
+            result.value = sp;
+            emit(result);
+        }
+    };
+    if (clipped)
+        d.clipped.visit(d.clipped.root, start, stop, contained, false, visit);
+    else
+        d.regular.visit(d.regular.root, start, stop, contained, false, visit);
+}
+
+SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool clipped) {
     IntervalList result;
     for_each_contained(start, stop, [&](const Interval &iv) { result.push_back(iv); }, clipped);
     return result;
 }
 
-SpannerMap::IntervalList SpannerMap::find_overlapping(int start, int stop, bool clipped) const {
+SpannerMap::ConstIntervalList SpannerMap::find_contained(int start, int stop, bool clipped) const {
+    ConstIntervalList result;
+    for_each_contained(start, stop, [&](const ConstInterval &iv) { result.push_back(iv); }, clipped);
+    return result;
+}
+
+SpannerMap::IntervalList SpannerMap::find_overlapping(int start, int stop, bool clipped) {
     IntervalList result;
     for_each_overlapping(start, stop, [&](const Interval &iv) { result.push_back(iv); }, clipped);
+    return result;
+}
+
+SpannerMap::ConstIntervalList SpannerMap::find_overlapping(int start, int stop, bool clipped) const {
+    ConstIntervalList result;
+    for_each_overlapping(start, stop, [&](const ConstInterval &iv) { result.push_back(iv); }, clipped);
     return result;
 }
 

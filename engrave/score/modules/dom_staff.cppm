@@ -599,7 +599,7 @@ public:
 
     bool show_tips() const;
 
-    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score_, el_.as_span()); }
 
     inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
@@ -1118,9 +1118,12 @@ public:
     void trigger_layout_impl();
     void trigger_layout(const Fraction &tick);
 
-    Staff *find_linked_in_score_impl(const Score *score) const;
+    Staff *find_linked_in_score_impl(const Score *score);
+    const Staff *find_linked_in_score_impl(const Score *score) const;
 
-    inline Staff *find_linked_in_score(const Score *score) const { return find_linked_in_score_impl(score); }
+    inline Staff *find_linked_in_score(const Score *score) { return find_linked_in_score_impl(score); }
+
+    inline const Staff *find_linked_in_score(const Score *score) const { return find_linked_in_score_impl(score); }
 
     track_idx_t get_linked_track_in_staff(const Staff *linked_staff, const track_idx_t strack) const;
     bool track_has_links_in_voice_zero(track_idx_t track) const;

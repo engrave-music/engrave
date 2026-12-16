@@ -53,7 +53,7 @@ namespace {
 loia::Atomic<loia::u64> next_document{1};
 } // namespace
 
-EIDRegister::EIDRegister(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
+EIDRegister::EIDRegister(DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
     // Exhaustion is permanent: never wrap an incarnation and revive an old handle.
     auto current = next_document.load(loia::MemoryOrder::Relaxed);
     do {
@@ -173,14 +173,24 @@ void EIDRegister::retire_side_slot(DomId id) noexcept {
     free_side_slot_ = id.slot;
 }
 
-EngravingObject *EIDRegister::item_from_id(DomId id) const noexcept {
+EngravingObject *EIDRegister::item_from_id(DomId id) noexcept {
+    if (id.is_null()) return nullptr;
+    if (is_side_id(id)) {
+        SideSlot *slot = find_side_slot_mut(id);
+        return slot ? slot->item : nullptr;
+    }
+    if (!dom_pool_ || !find_pool_meta(id)) return nullptr;
+    return dom_pool_->get_object(id);
+}
+
+const EngravingObject *EIDRegister::item_from_id(DomId id) const noexcept {
     if (id.is_null()) return nullptr;
     if (is_side_id(id)) {
         const SideSlot *slot = find_side_slot(id);
         return slot ? slot->item : nullptr;
     }
     if (!dom_pool_ || !find_pool_meta(id)) return nullptr;
-    return dom_pool_->get_object(id);
+    return static_cast<const DomPoolStore *>(dom_pool_)->get_object(id);
 }
 
 void EIDRegister::reset_slot(DomId id) {
@@ -368,7 +378,7 @@ TouchedSlot EIDRegister::id_state_with_object(DomId id, const EngravingObject *o
         if (!meta) return TouchedSlot{id, EID::invalid(), {}, false};
         eid = meta->eid;
         flags = meta->flags;
-        if (!obj) obj = dom_pool_ ? dom_pool_->get_object(id) : nullptr;
+        if (!obj) obj = dom_pool_ ? static_cast<const DomPoolStore *>(dom_pool_)->get_object(id) : nullptr;
     }
 
     const bool live = (flags & flag_live) != 0;
@@ -455,7 +465,18 @@ void EIDRegister::set_live(EngravingObject &item, bool live) {
         flags &= static_cast<loia::u8>(~flag_live);
 }
 
-EngravingObject *EIDRegister::live_item(SourceHandle handle) const {
+EngravingObject *EIDRegister::live_item(SourceHandle handle) {
+    if (handle.document != document_ || !handle.is_valid()) return nullptr;
+    if (is_side_id(handle.id)) {
+        SideSlot *slot = find_side_slot_mut(handle.id);
+        return slot && (slot->flags & flag_live) != 0 ? slot->item : nullptr;
+    }
+    const PoolSlotMeta *meta = find_pool_meta(handle.id);
+    if (!meta || (meta->flags & flag_live) == 0 || !dom_pool_) return nullptr;
+    return dom_pool_->get_object(handle.id);
+}
+
+const EngravingObject *EIDRegister::live_item(SourceHandle handle) const {
     if (handle.document != document_ || !handle.is_valid()) return nullptr;
     if (is_side_id(handle.id)) {
         const SideSlot *slot = find_side_slot(handle.id);
@@ -463,7 +484,7 @@ EngravingObject *EIDRegister::live_item(SourceHandle handle) const {
     }
     const PoolSlotMeta *meta = find_pool_meta(handle.id);
     if (!meta || (meta->flags & flag_live) == 0 || !dom_pool_) return nullptr;
-    return dom_pool_->get_object(handle.id);
+    return static_cast<const DomPoolStore *>(dom_pool_)->get_object(handle.id);
 }
 
 bool EIDRegister::published(SourceHandle handle) const {
@@ -492,12 +513,19 @@ void EIDRegister::publish(EngravingObject &item, bool published) {
         flags &= static_cast<loia::u8>(~flag_published);
 }
 
-EngravingObject *EIDRegister::item_from_handle(SourceHandle handle) const {
+EngravingObject *EIDRegister::item_from_handle(SourceHandle handle) {
     if (handle.document != document_ || !handle.is_valid()) return nullptr;
     return item_from_id(handle.id);
 }
 
-EngravingObject *EIDRegister::item_from_eid(const EID &eid) const { return item_from_handle(handle_from_eid(eid)); }
+const EngravingObject *EIDRegister::item_from_handle(SourceHandle handle) const {
+    if (handle.document != document_ || !handle.is_valid()) return nullptr;
+    return item_from_id(handle.id);
+}
+
+EngravingObject *EIDRegister::item_from_eid(const EID &eid) { return item_from_handle(handle_from_eid(eid)); }
+
+const EngravingObject *EIDRegister::item_from_eid(const EID &eid) const { return item_from_handle(handle_from_eid(eid)); }
 
 SourceHandle EIDRegister::handle_from_eid(const EID &eid) const {
     const auto found = eid_to_id_.find(eid);

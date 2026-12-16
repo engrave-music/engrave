@@ -323,7 +323,7 @@ CREATE_ITEM_IMPL(LyricsLine, DummyParentOr<EngravingItem>, create_lyrics_line)
 LyricsLine *Factory::create_lyrics_line(EngravingItem *parent) { return create_lyrics_line(DummyParentOr<EngravingItem>(parent)); }
 
 LyricsLine *Factory::create_lyrics_line(const EngravingItem *parent) {
-    DummyParent *dummy = parent && parent->score() ? parent->score()->dummy() : nullptr;
+    DummyParent *dummy = parent && parent->score() ? rendering::score::LayoutDataStore::active_layout_dummy(parent->score()) : nullptr;
     Score *sc = dummy ? dummy->score() : nullptr;
     const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::LYRICSLINE, parent, sc);
     LOIA_DEBUG_ASSERT(is_layout);
@@ -414,8 +414,14 @@ SystemText *Factory::create_system_text(DummyParentOr<Segment> parent, TextStyle
     return alloc_for_parent<SystemText>(parent, text_style_type, type);
 }
 
+TappingText *Factory::create_tapping_text(Tapping *parent) {
+    Score *sc = parent ? parent->score() : nullptr;
+    const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::TAPPING_TEXT, parent, sc);
+    return alloc_dom<TappingText>(sc, is_layout, parent);
+}
+
 TappingText *Factory::create_tapping_text(const Tapping *parent) {
-    DummyParent *dummy = parent && parent->score() ? parent->score()->dummy() : nullptr;
+    DummyParent *dummy = parent && parent->score() ? rendering::score::LayoutDataStore::active_layout_dummy(parent->score()) : nullptr;
     Score *sc = dummy ? dummy->score() : nullptr;
     const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::TAPPING_TEXT, parent, sc);
     return alloc_dom<TappingText>(sc, is_layout, parent);

@@ -168,7 +168,7 @@ public:
 
     void set_track_impl(track_idx_t val);
 
-    inline DomHandleRange<Lyrics> lyrics() const noexcept { return DomHandleRange<Lyrics>(score(), lyrics_.as_span()); }
+    inline DomHandleRange<Lyrics> lyrics() const noexcept { return DomHandleRange<Lyrics>(score_, lyrics_.as_span()); }
 
     inline const loia::Vec<LyricsId> &lyrics_ids() const noexcept { return lyrics_; }
 
@@ -187,7 +187,7 @@ public:
     void remove_delete_beam(bool beamed);
     void replace_beam(Beam *new_beam);
 
-    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score_, el_.as_span()); }
 
     inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
@@ -600,7 +600,7 @@ public:
 
     inline track_idx_t ntracks() const noexcept { return ntracks_; }
 
-    inline DomHandleRange<EngravingItem> elist() const noexcept { return DomHandleRange<EngravingItem>(score(), elist_.as_span()); }
+    inline DomHandleRange<EngravingItem> elist() const noexcept { return DomHandleRange<EngravingItem>(score_, elist_.as_span()); }
 
     inline const loia::SmallVec<ItemId, 4> &elist_ids() const noexcept { return elist_; }
 
@@ -672,7 +672,7 @@ public:
     bool splits_tuplet() const;
 
     inline DomHandleRange<EngravingItem> annotations() const noexcept {
-        return DomHandleRange<EngravingItem>(score(), annotations_.as_span());
+        return DomHandleRange<EngravingItem>(score_, annotations_.as_span());
     }
 
     inline const loia::Vec<ItemId> &annotation_ids() const noexcept { return annotations_; }
@@ -1025,6 +1025,7 @@ struct SegmentList {
 private:
     friend struct Measure;
     friend struct RenderedView;
+    friend struct MutRenderedView;
 
     template <typename T>
     inline auto view(SegmentType types, loia::Span<Segment *const> output = {}) const noexcept {
@@ -1034,7 +1035,11 @@ private:
                                    return types == SegmentType::ALL || (s->segment_type() & types) ? s : nullptr;
                                }
                                if (types != SegmentType::ALL && !(keys_[i].type & types)) return nullptr;
-                               return resolve_dom_handle(score_, items_[i]);
+                               if constexpr (loia::is_const_v<T>) {
+                                   return resolve_dom_handle(static_cast<const Score *>(score_), items_[i]);
+                               } else {
+                                   return resolve_dom_handle(score_, items_[i]);
+                               }
                            },
                            0u, output.empty() ? items_.size() : output.size()};
     }
@@ -1081,12 +1086,12 @@ public:
 
     struct Iterator {
     private:
-        const Score *score_ = nullptr;
+        Score *score_ = nullptr;
         const SegmentId *p_ = nullptr;
     public:
         constexpr Iterator() noexcept = default;
 
-        constexpr Iterator(const Score *score, const SegmentId *p) noexcept : score_(score), p_(p) {}
+        constexpr Iterator(Score *score, const SegmentId *p) noexcept : score_(score), p_(p) {}
 
         constexpr Iterator &operator++() noexcept {
             ++p_;
@@ -1289,6 +1294,7 @@ struct StaffLinesData {
 };
 
 struct RenderedView;
+struct MutRenderedView;
 
 struct Measure final : MeasureBase {
     friend struct TxTraits<Measure>;
@@ -1361,7 +1367,7 @@ public:
 
     inline const loia::Vec<MStaff> &mstaves() const { return mstaves_; }
 
-    inline DomHandleRange<Tuplet> tuplets() const noexcept { return DomHandleRange<Tuplet>(score(), tuplets_.as_span()); }
+    inline DomHandleRange<Tuplet> tuplets() const noexcept { return DomHandleRange<Tuplet>(score_, tuplets_.as_span()); }
 
     inline const loia::Vec<TupletId> &tuplet_ids() const noexcept { return tuplets_; }
 
@@ -1506,6 +1512,9 @@ public:
     }
 
     RenderedView rendered() const;
+    MutRenderedView mut_rendered();
+    Segment *find_rendered_segment_r_mut(SegmentType st, const Fraction &rtick);
+    Segment *find_rendered_segment_mut(SegmentType st, const Fraction &tick);
 
     Segment *get_rendered_segment_r(SegmentType type, const Fraction &rtick);
     Segment *get_rendered_segment_r(SegmentType type, const Fraction &rtick, rendering::score::LayoutDataStore &store) const;
@@ -1661,8 +1670,10 @@ public:
         mm_rest_count_ = n;
     }
 
-    Measure *mm_rest_first() const;
-    Measure *mm_rest_last() const;
+    Measure *mm_rest_first();
+    const Measure *mm_rest_first() const;
+    Measure *mm_rest_last();
+    const Measure *mm_rest_last() const;
 
     int measure_repeat_count(staff_idx_t staff_idx) const;
     bool contains_measure_repeat(const staff_idx_t staff_idx_from, const staff_idx_t staff_idx_to) const;
@@ -1782,6 +1793,83 @@ struct RenderedView {
     const Measure &measure;
     loia::Span<Segment *const> output;
 
+    inline auto segments(SegmentType types = SegmentType::ALL) const { return measure.segments().view<const Segment>(types, output); }
+
+    inline auto begin() const { return segments().begin(); }
+
+    inline auto end() const { return segments().end(); }
+
+    inline auto reversed() const { return segments().reversed(); }
+
+    inline auto enabled() const {
+        return segments().where([](const Segment &s) { return s.enabled(); });
+    }
+
+    inline auto active() const {
+        return segments().where([](const Segment &s) { return s.is_active(); });
+    }
+
+    inline const Segment *first(SegmentType types = SegmentType::ALL) const { return segments(types).first(); }
+
+    inline const Segment *last(SegmentType types = SegmentType::ALL) const { return segments(types).last(); }
+
+    inline auto after(const Segment &s, SegmentType types = SegmentType::ALL) const {
+        const auto i = index_of(s);
+        return segments(types).from(i == Segment::invalid_seg_index ? i : i + 1);
+    }
+
+    inline auto before(const Segment &s, SegmentType types = SegmentType::ALL) const {
+        const auto i = index_of(s);
+        return segments(types).until(i == Segment::invalid_seg_index ? 0 : i).reversed();
+    }
+
+    const Segment *find_segment_r(SegmentType type, const Fraction &rtick) const;
+    const Segment *find_first_r(SegmentType type, const Fraction &rtick) const;
+
+    inline const Segment *find_segment(SegmentType type, const Fraction &tick) const { return find_segment_r(type, tick - measure.tick()); }
+
+    const BarLine *end_bar_line(staff_idx_t staff, bool first = false) const;
+
+    inline const BarLine *end_bar_line() const { return end_bar_line(0, true); }
+
+    BarLineType end_bar_line_type() const;
+    bool end_bar_line_visible() const;
+    const BarLine *start_bar_line(staff_idx_t staff, bool first = false) const;
+
+    inline const BarLine *start_bar_line() const { return start_bar_line(0, true); }
+
+    inline bool is_empty(staff_idx_t idx) const { return measure.is_empty(idx, true); }
+
+    inline bool has_voices(staff_idx_t idx, Fraction start, Fraction len, bool consider_invisible = false) const {
+        return measure.has_voices(idx, start, len, consider_invisible, true);
+    }
+
+    bool has_voices(staff_idx_t idx) const;
+
+    inline const MeasureNumber *measure_number(staff_idx_t idx) const {
+        if (const auto *authored = measure.measure_number(idx)) return authored;
+        const auto &numbers = measure.ldata()->generated_numbers;
+        return idx < numbers.size() ? numbers[idx] : nullptr;
+    }
+
+private:
+    inline loia::u32 index_of(const Segment &s) const {
+        if (output.empty()) {
+            const auto i = s.seg_index();
+            const auto &ids = measure.segments().item_ids();
+            if (i < ids.size() && ids[i] == s.dom_handle<Segment>()) return i;
+        } else {
+            const auto i = s.ldata()->rendered_index;
+            if (i < output.size() && output[i] == &s) return i;
+        }
+        return Segment::invalid_seg_index;
+    }
+};
+
+struct MutRenderedView {
+    Measure &measure;
+    loia::Span<Segment *const> output;
+
     inline auto segments(SegmentType types = SegmentType::ALL) const { return measure.segments().view<Segment>(types, output); }
 
     inline auto begin() const { return segments().begin(); }
@@ -1817,24 +1905,6 @@ struct RenderedView {
 
     inline Segment *find_segment(SegmentType type, const Fraction &tick) const { return find_segment_r(type, tick - measure.tick()); }
 
-    const BarLine *end_bar_line(staff_idx_t staff, bool first = false) const;
-
-    inline const BarLine *end_bar_line() const { return end_bar_line(0, true); }
-
-    BarLineType end_bar_line_type() const;
-    bool end_bar_line_visible() const;
-    const BarLine *start_bar_line(staff_idx_t staff, bool first = false) const;
-
-    inline const BarLine *start_bar_line() const { return start_bar_line(0, true); }
-
-    inline bool is_empty(staff_idx_t idx) const { return measure.is_empty(idx, true); }
-
-    inline bool has_voices(staff_idx_t idx, Fraction start, Fraction len, bool consider_invisible = false) const {
-        return measure.has_voices(idx, start, len, consider_invisible, true);
-    }
-
-    bool has_voices(staff_idx_t idx) const;
-
     inline MeasureNumber *measure_number(staff_idx_t idx) const {
         if (auto *authored = measure.measure_number(idx)) return authored;
         const auto &numbers = measure.ldata()->generated_numbers;
@@ -1857,17 +1927,25 @@ private:
 
 inline RenderedView Measure::rendered() const { return {*this, ldata()->rendered.as_span()}; }
 
+inline MutRenderedView Measure::mut_rendered() { return {*this, ldata()->rendered.as_span()}; }
+
+inline Segment *Measure::find_rendered_segment_r_mut(SegmentType st, const Fraction &rtick) {
+    return mut_rendered().find_segment_r(st, rtick);
+}
+
+inline Segment *Measure::find_rendered_segment_mut(SegmentType st, const Fraction &tick) { return mut_rendered().find_segment(st, tick); }
+
 inline auto rendered_after(const Segment &s, SegmentType types = SegmentType::ALL) { return s.measure()->rendered().after(s, types); }
 
 inline auto rendered_before(const Segment &s, SegmentType types = SegmentType::ALL) { return s.measure()->rendered().before(s, types); }
 
-Segment *rendered_next1(const Segment &s);
-Segment *rendered_prev1(const Segment &s, bool mm = false);
-Segment *rendered_prev1(const Segment &s, SegmentType types);
-Segment *rendered_next1_enabled(const Segment &s);
-Segment *rendered_prev1_enabled(const Segment &s, bool mm = false);
-Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff);
-Segment *rendered_next1_with_elems_on_staff(const Segment &s, staff_idx_t staff, SegmentType type);
+const Segment *rendered_next1(const Segment &s);
+const Segment *rendered_prev1(const Segment &s, bool mm = false);
+const Segment *rendered_prev1(const Segment &s, SegmentType types);
+const Segment *rendered_next1_enabled(const Segment &s);
+const Segment *rendered_prev1_enabled(const Segment &s, bool mm = false);
+const Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff);
+const Segment *rendered_next1_with_elems_on_staff(const Segment &s, staff_idx_t staff, SegmentType type);
 bool rendered_is_before(const Segment &s, const Segment *other);
 
 inline Measure *to_measure(EngravingObject *e) {

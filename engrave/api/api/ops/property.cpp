@@ -68,51 +68,66 @@ struct ResolvedAuthored {
     AuthoredTarget target;
 };
 
-Result<ResolvedAuthored> resolve_authored_target(const MasterScore &master, const AuthoredTargetRef &ref) {
+struct ConstResolvedAuthored {
+    const Score *score = nullptr;
+    const EngravingObject *owner = nullptr;
+    AuthoredTarget target;
+};
+
+template <typename ResultType>
+Result<ResultType> resolve_authored_target_impl(auto &master, const AuthoredTargetRef &ref) {
     if (ref.ordinal < 0 || ref.subordinal < 0) return invalid("authored target ordinal and subordinal must be nonnegative");
     const auto resolved = resolve(master, ref.owner);
     if (!resolved) return loia::Unexpected(resolved.error());
-    EngravingObject *owner = resolved->object;
-    Score *score = owner->score();
+    auto *owner = resolved->object;
+    auto *score = owner->score();
     if (!score) return loia::Unexpected(Error{ErrorCode::STALE_HANDLE, "authored target owner is not in a score"});
     const auto handle = owner->source_handle();
     if (const auto child_role = parse_child_role(ref.role)) {
         const AuthoredChildKey key{*child_role, static_cast<loia::u32>(ref.ordinal), 0, static_cast<loia::u32>(ref.subordinal)};
-        return ResolvedAuthored{score, owner, AuthoredTarget{ChildOverride{handle, key}}};
+        return ResultType{score, owner, AuthoredTarget{ChildOverride{handle, key}}};
     }
     if (ref.subordinal != 0) return invalid(loia::format("authored target role '{}' does not use subordinal", ref.role));
     if (ref.role == "measure_number") {
-        return ResolvedAuthored{score, owner,
-                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
-                                                                 MeasureDecorationSlot::MeasureNumber}}};
+        return ResultType{score, owner,
+                          AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                           MeasureDecorationSlot::MeasureNumber}}};
     }
     if (ref.role == "mmrest_range") {
-        return ResolvedAuthored{score, owner,
-                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
-                                                                 MeasureDecorationSlot::MMRestRange}}};
+        return ResultType{score, owner,
+                          AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                           MeasureDecorationSlot::MMRestRange}}};
     }
     if (ref.role == "spacer_up") {
-        return ResolvedAuthored{score, owner,
-                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
-                                                                 MeasureDecorationSlot::SpacerUp}}};
+        return ResultType{score, owner,
+                          AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                           MeasureDecorationSlot::SpacerUp}}};
     }
     if (ref.role == "spacer_down") {
-        return ResolvedAuthored{score, owner,
-                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
-                                                                 MeasureDecorationSlot::SpacerDown}}};
+        return ResultType{score, owner,
+                          AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                           MeasureDecorationSlot::SpacerDown}}};
     }
     if (ref.role == "staff_bracket") {
-        return ResolvedAuthored{score, owner, AuthoredTarget{StaffBracket{handle, static_cast<loia::u32>(ref.ordinal)}}};
+        return ResultType{score, owner, AuthoredTarget{StaffBracket{handle, static_cast<loia::u32>(ref.ordinal)}}};
     }
     if (ref.role == "system_divider_left") {
         if (ref.ordinal != 0) return invalid("system_divider_left does not use ordinal");
-        return ResolvedAuthored{score, owner, AuthoredTarget{SystemDecoration{handle, SystemDecorationSlot::DividerLeft}}};
+        return ResultType{score, owner, AuthoredTarget{SystemDecoration{handle, SystemDecorationSlot::DividerLeft}}};
     }
     if (ref.role == "system_divider_right") {
         if (ref.ordinal != 0) return invalid("system_divider_right does not use ordinal");
-        return ResolvedAuthored{score, owner, AuthoredTarget{SystemDecoration{handle, SystemDecorationSlot::DividerRight}}};
+        return ResultType{score, owner, AuthoredTarget{SystemDecoration{handle, SystemDecorationSlot::DividerRight}}};
     }
     return invalid(loia::format("unknown authored target role '{}'", ref.role));
+}
+
+Result<ResolvedAuthored> resolve_authored_target(MasterScore &master, const AuthoredTargetRef &ref) {
+    return resolve_authored_target_impl<ResolvedAuthored>(master, ref);
+}
+
+Result<ConstResolvedAuthored> resolve_authored_target(const MasterScore &master, const AuthoredTargetRef &ref) {
+    return resolve_authored_target_impl<ConstResolvedAuthored>(master, ref);
 }
 
 // The element of a step, provided its type lets an edit set (or reset) the property.

@@ -72,7 +72,7 @@ void MMRestLayout::reuse_existing_mm_rest(LayoutContext &ctx, Measure *measure, 
     const Fraction old_len = measure->ticks();
     if (old_len != len) {
         for (const auto type : loia::Array{SegmentType::END_BAR_LINE, SegmentType::CLEF, SegmentType::BREATH}) {
-            if (Segment *segment = measure->rendered().find_segment_r(type, old_len)) segment->set_rtick(len);
+            if (Segment *segment = measure->find_rendered_segment_r_mut(type, old_len)) segment->set_rtick(len);
         }
         measure->set_ticks(len);
     }
@@ -341,10 +341,10 @@ void MMRestLayout::layout_mm_rest_range(const Measure *m, LayoutContext &ctx) {
             const MStaff &ms = m->mstaves()[staff_idx];
             MMRestRange *rr = ms.mm_range_text();
             if (rr && (m->is_mm_rest() || rr->generated())) {
-                if (Measure *mut_m = m->score()->resolve(MeasureId{m->dom_id()})) {
+                if (Measure *mut_m = ctx.mut_layout_data().dom_pool().get(MeasureId{m->dom_id()})) {
                     mut_m->remove(rr);
+                    delete rr;
                 }
-                delete rr;
             }
         }
 
@@ -365,7 +365,7 @@ void MMRestLayout::layout_mm_rest_range(const Measure *m, LayoutContext &ctx) {
         const MStaff &ms = m->mstaves()[staff_idx];
         MMRestRange *rr = ms.mm_range_text();
         if (!rr) {
-            Measure *mut_m = m->score()->resolve(MeasureId{m->dom_id()});
+            Measure *mut_m = ctx.mut_layout_data().dom_pool().get(MeasureId{m->dom_id()});
             if (!mut_m) continue;
             rr = Factory::create_mm_rest_range(mut_m);
             rr->set_track(staff_idx * ::engrave::score::voices);

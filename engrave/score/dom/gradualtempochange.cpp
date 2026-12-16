@@ -286,14 +286,14 @@ SnapNode GradualTempoChange::find_element_to_snap_before(const System *sys) cons
 
     auto intervals = score()->spanner_map().find_overlapping(start_tick.ticks(), start_tick.ticks());
     for (auto interval : intervals) {
-        Spanner *spanner = interval.value;
+        const Spanner *spanner = interval.value;
         bool is_valid_tempo_change =
             spanner->is_gradual_tempo_change() && !spanner->segments_empty() && spanner->visible() && spanner != this;
         if (!is_valid_tempo_change) {
             continue;
         }
 
-        GradualTempoChange *preceding_tempo_change = to_gradual_tempo_change(spanner);
+        const GradualTempoChange *preceding_tempo_change = to_gradual_tempo_change(spanner);
         bool ends_match = preceding_tempo_change->track() == track() && preceding_tempo_change->tick2() == start_tick &&
                           preceding_tempo_change->place_above() == place_above();
 
@@ -317,13 +317,13 @@ TempoText *GradualTempoChange::find_element_to_snap_after(const TextLineBaseSegm
     // Note: we don't need to look for a tempoChange after.
     // It is the next tempoChange which looks for a tempoChange before.
     Fraction ref_tick = tick2();
-    Measure *measure = score()->tick2measure_mm(ref_tick);
+    const Measure *measure = score()->tick2measure_mm(ref_tick);
     if (!measure) {
         return nullptr;
     }
 
     const bool seg_above = seg.placement == PlacementV::ABOVE;
-    for (Segment *segment = measure->rendered().last(); segment; segment = rendered_prev1(*segment)) {
+    for (const Segment *segment = measure->rendered().last(); segment; segment = rendered_prev1(*segment)) {
         if (segment->system() != sys) {
             continue;
         }

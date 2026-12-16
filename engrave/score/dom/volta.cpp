@@ -234,7 +234,7 @@ void Volta::set_channel() {
 PointF Volta::line_pos_impl(Grip grip, System **system) const {
     bool start = grip == Grip::START;
 
-    Segment *segment = score()->find_rendered_left_segment(
+    const Segment *segment = score()->find_rendered_left_segment(
         start ? tick() : tick2(), true, SegmentType::CHORD_REST | SegmentType::START_REPEAT_BAR_LINE | SegmentType::END_BAR_LINE);
     if (!segment) {
         return PointF();
@@ -247,7 +247,7 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
     SegmentType barline_type = start ? (SegmentType::START_REPEAT_BAR_LINE | SegmentType::END_BAR_LINE) : SegmentType::END_BAR_LINE;
 
     if (search_for_prev_barline) {
-        Segment *prev = segment;
+        const Segment *prev = segment;
         while (prev && !prev->is_type(barline_type) && prev->tick() == segment->tick()) {
             prev = rendered_prev1_enabled(*prev, true);
         }
@@ -258,7 +258,7 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
     }
 
     if (start && !segment->is_type(SegmentType::BAR_LINE_TYPES) && style().style_b(Sid::VOLTA_ALIGN_START_BEFORE_KEY_SIG)) {
-        Segment *prev = segment;
+        const Segment *prev = segment;
         while (prev && !prev->is_type(SegmentType::KEY_SIG) && prev->tick() == segment->tick()) {
             prev = rendered_prev1_enabled(*prev, true);
         }

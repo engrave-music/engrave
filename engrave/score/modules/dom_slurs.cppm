@@ -780,7 +780,7 @@ public:
         dive_tab_pos_ = v;
     }
 
-    static void adapt_bends_from_tab_to_standard_staff(const Staff *staff);
+    static void adapt_bends_from_tab_to_standard_staff(Staff *staff);
 
     inline GuitarBendType bend_type() const { return bend_type_; }
 

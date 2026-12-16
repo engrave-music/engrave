@@ -799,9 +799,11 @@ void Score::remove_element_tracked(EngravingItem *element) {
     }
 }
 
-Measure *Score::first_measure() const { return measures_.view<Measure>().first(); }
+Measure *Score::first_measure() { return measures_.view<Measure>().first(); }
 
-Measure *Score::first_measure_mm() const {
+const Measure *Score::first_measure() const { return measures_.view<const Measure>().first(); }
+
+Measure *Score::first_measure_mm() {
     Measure *m = first_measure();
     if (m && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && m->has_mm_rest()) {
         return m->mm_rest();
@@ -809,7 +811,20 @@ Measure *Score::first_measure_mm() const {
     return m;
 }
 
-MeasureBase *Score::measure(int idx) const {
+const Measure *Score::first_measure_mm() const {
+    const Measure *m = first_measure();
+    if (m && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && m->has_mm_rest()) {
+        return m->mm_rest();
+    }
+    return m;
+}
+
+MeasureBase *Score::measure(int idx) {
+    if (idx < 0) return nullptr;
+    return measures_.at(static_cast<loia::usize>(idx));
+}
+
+const MeasureBase *Score::measure(int idx) const {
     if (idx < 0) return nullptr;
     return measures_.at(static_cast<loia::usize>(idx));
 }
@@ -817,30 +832,44 @@ MeasureBase *Score::measure(int idx) const {
 //    Returns a measure containing chords and/or rests
 //    by its index, skipping other MeasureBase descendants
 
-Measure *Score::cr_measure(int idx) const {
+Measure *Score::cr_measure(int idx) {
     if (idx < 0) return nullptr;
     for (auto *m : measures_.view<Measure>())
         if (idx-- == 0) return m;
     return nullptr;
 }
 
-Measure *Score::last_measure() const { return measures_.view<Measure>().last(); }
+const Measure *Score::cr_measure(int idx) const {
+    if (idx < 0) return nullptr;
+    for (const auto *m : measures_.view<const Measure>())
+        if (idx-- == 0) return m;
+    return nullptr;
+}
 
-Measure *Score::last_measure_mm() const {
+Measure *Score::last_measure() { return measures_.view<Measure>().last(); }
+
+const Measure *Score::last_measure() const { return measures_.view<const Measure>().last(); }
+
+Measure *Score::last_measure_mm() {
     Measure *m = last_measure();
     return m ? m->covering_mm_rest_or_this() : nullptr;
 }
 
+const Measure *Score::last_measure_mm() const {
+    const Measure *m = last_measure();
+    return m ? m->covering_mm_rest_or_this() : nullptr;
+}
+
 Fraction Score::end_tick() const {
-    Measure *m = last_measure();
+    const Measure *m = last_measure();
     return m ? m->end_tick() : Fraction(0, 1);
 }
 
-Segment *Score::first_segment(SegmentType seg_type) const {
+Segment *Score::first_segment(SegmentType seg_type) {
     Segment *seg;
     Measure *m = first_measure();
     if (!m) {
-        seg = 0;
+        seg = nullptr;
     } else {
         seg = m->first();
         if (seg && !(seg->segment_type() & seg_type)) {
@@ -850,9 +879,28 @@ Segment *Score::first_segment(SegmentType seg_type) const {
     return seg;
 }
 
-Segment *Score::last_segment() const {
+const Segment *Score::first_segment(SegmentType seg_type) const {
+    const Segment *seg;
+    const Measure *m = first_measure();
+    if (!m) {
+        seg = nullptr;
+    } else {
+        seg = m->first();
+        if (seg && !(seg->segment_type() & seg_type)) {
+            seg = seg->next1(seg_type);
+        }
+    }
+    return seg;
+}
+
+Segment *Score::last_segment() {
     Measure *m = last_measure();
-    return m ? m->last() : 0;
+    return m ? m->last() : nullptr;
+}
+
+const Segment *Score::last_segment() const {
+    const Measure *m = last_measure();
+    return m ? m->last() : nullptr;
 }
 
 double Score::utick2utime(int tick) const { return tempo_timeline(/*expandRepeats*/ true).utick2utime(tick); }
@@ -867,10 +915,22 @@ void Score::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) 
     master_score()->set_tempo_timeline_override(loia::move(timeline));
 }
 
-Text *Score::get_text(TextStyleType tid) const {
+Text *Score::get_text(TextStyleType tid) {
     MeasureBase *m = first();
     if (m && m->is_v_box()) {
         for (EngravingItem *e : m->el()) {
+            if (e->is_text() && to_text(e)->text_style_type() == tid) {
+                return to_text(e);
+            }
+        }
+    }
+    return nullptr;
+}
+
+const Text *Score::get_text(TextStyleType tid) const {
+    const MeasureBase *m = first();
+    if (m && m->is_v_box()) {
+        for (const EngravingItem *e : m->el()) {
             if (e->is_text() && to_text(e)->text_style_type() == tid) {
                 return to_text(e);
             }
@@ -1046,7 +1106,7 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
         }
     }
 
-    for (auto i = staff->score()->spanner().cbegin(); i != staff->score()->spanner().cend(); ++i) {
+    for (auto i = staff->score()->spanner().begin(); i != staff->score()->spanner().end(); ++i) {
         Spanner *s = i->second;
         if (!move_down_when_adding_staves(s, idx)) {
             continue;
@@ -1145,7 +1205,7 @@ void Score::remove_staff(Staff *staff) {
     staff_idx_t idx = staff->idx();
     rebase_stave_sharing_tracks(*this, staves_.size(),
                                 [idx](staff_idx_t old) { return old == idx ? engrave::base::nidx : old - (old > idx); });
-    for (auto i = staff->score()->spanner().cbegin(); i != staff->score()->spanner().cend(); ++i) {
+    for (auto i = staff->score()->spanner().begin(); i != staff->score()->spanner().end(); ++i) {
         Spanner *s = i->second;
         if (s->staff_idx() > idx) {
             track_idx_t t = s->track() >= ::engrave::score::voices ? s->track() - ::engrave::score::voices : 0;
@@ -1228,11 +1288,11 @@ void Score::adjust_key_sigs(track_idx_t sidx, track_idx_t eidx, KeyList km) {
 KeyList Score::key_list() const {
     // find the keylist of the first pitched staff
     KeyList tmp_keymap;
-    Staff *first_staff = nullptr;
+    const Staff *first_staff = nullptr;
     bool is_first_staff = true;
-    for (Staff *s : master_score()->staves()) {
+    for (const Staff *s : master_score()->staves()) {
         if (!s->is_drum_staff(Fraction(0, 1))) {
-            KeyList *km = s->key_list();
+            const KeyList *km = s->key_list();
             if (is_first_staff) {
                 is_first_staff = false;
                 tmp_keymap.insert(km->begin(), km->end());
@@ -1742,9 +1802,19 @@ void Score::add_spanner(Spanner *s, bool compute_start_end) {
     }
 }
 
-loia::Vec<Spanner *> Score::spanner_list() const {
+loia::Vec<Spanner *> Score::spanner_list() {
     loia::Vec<Spanner *> result;
-    const auto &spanner_map = spanner_.map();
+    const auto spanner_map = spanner_.map();
+    result.reserve(spanner_map.size());
+    for (auto it = spanner_map.begin(); it != spanner_map.end(); ++it) {
+        result.push_back(it->second);
+    }
+    return result;
+}
+
+loia::Vec<const Spanner *> Score::spanner_list() const {
+    loia::Vec<const Spanner *> result;
+    const auto spanner_map = spanner_.map();
     result.reserve(spanner_map.size());
     for (auto it = spanner_map.begin(); it != spanner_map.end(); ++it) {
         result.push_back(it->second);
@@ -1803,11 +1873,22 @@ void Score::on_time_inserted(const Fraction &tick, const Fraction &len, const lo
     }
 }
 
-loia::Vec<Spanner *> Score::unmanaged_spanners() const {
+loia::Vec<Spanner *> Score::unmanaged_spanners() {
     loia::Vec<Spanner *> result;
     result.reserve(unmanaged_spanner_.size());
     for (SpannerId id : unmanaged_spanner_) {
         if (Spanner *sp = resolve(id)) {
+            result.push_back(sp);
+        }
+    }
+    return result;
+}
+
+loia::Vec<const Spanner *> Score::unmanaged_spanners() const {
+    loia::Vec<const Spanner *> result;
+    result.reserve(unmanaged_spanner_.size());
+    for (SpannerId id : unmanaged_spanner_) {
+        if (const Spanner *sp = resolve(id)) {
             result.push_back(sp);
         }
     }
@@ -1857,10 +1938,9 @@ loia::Vec<staff_idx_t> Score::unique_staves() const {
 
 //    find chord/rest <= tick in track
 
-ChordRest *Score::find_cr(Fraction tick, track_idx_t track) const {
+ChordRest *Score::find_cr(Fraction tick, track_idx_t track) {
     Measure *m = tick2measure_mm(tick);
     if (!m) {
-        //LOGD("findCR: no measure for tick %d", tick.ticks());
         return nullptr;
     }
     // attach to first rest all spanner when mmRest
@@ -1891,22 +1971,62 @@ ChordRest *Score::find_cr(Fraction tick, track_idx_t track) const {
     return to_chord_rest(el);
 }
 
+const ChordRest *Score::find_cr(Fraction tick, track_idx_t track) const {
+    const Measure *m = tick2measure_mm(tick);
+    if (!m) {
+        return nullptr;
+    }
+    if (m->is_mm_rest()) {
+        tick = m->tick();
+    }
+    const Segment *s = m->first(SegmentType::CHORD_REST);
+    for (const Segment *ns = s;; ns = ns->next(SegmentType::CHORD_REST)) {
+        if (!ns || ns->tick() > tick) {
+            break;
+        }
+        const EngravingItem *el = ns->element(track);
+        if (el && el->is_rest() && to_rest(el)->is_gap()) {
+            continue;
+        } else if (el) {
+            s = ns;
+        }
+    }
+
+    if (!s) {
+        return nullptr;
+    }
+    const EngravingItem *el = s->element(track);
+    if (el && el->is_rest() && to_rest(el)->is_gap()) {
+        return nullptr;
+    }
+
+    return to_chord_rest(el);
+}
+
 //    find last chord/rest on staff that ends before tick
 
-ChordRest *Score::find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx) const {
+ChordRest *Score::find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx) {
+    return find_chord_rest_ending_before_tick_in_staff_and_voice(tick, staff_idx, false, 0);
+}
+
+const ChordRest *Score::find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx) const {
     return find_chord_rest_ending_before_tick_in_staff_and_voice(tick, staff_idx, false, 0);
 }
 
 //    find last chord/rest on staff and voice that ends before tick
-ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx,
-                                                                        voice_idx_t voice) const {
+ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, voice_idx_t voice) {
+    return find_chord_rest_ending_before_tick_in_staff_and_voice(tick, staff_idx, true, voice);
+}
+
+const ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx,
+                                                                              voice_idx_t voice) const {
     return find_chord_rest_ending_before_tick_in_staff_and_voice(tick, staff_idx, true, voice);
 }
 
 //    find last chord/rest on staff and voice that ends before tick
 //    allow no specific voice
 ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, bool force_voice,
-                                                                        voice_idx_t voice) const {
+                                                                        voice_idx_t voice) {
     Fraction ptick = tick - Fraction::eps();
     Measure *m = source_anchors_only() ? tick2measure(ptick) : tick2measure_mm(ptick);
     if (!m) {
@@ -1947,7 +2067,47 @@ ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fr
     return nullptr;
 }
 
-ChordRest *Score::find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const {
+const ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, bool force_voice,
+                                                                              voice_idx_t voice) const {
+    Fraction ptick = tick - Fraction::eps();
+    const Measure *m = source_anchors_only() ? tick2measure(ptick) : tick2measure_mm(ptick);
+    if (!m) {
+        LOGD("findCRinStaff: no measure for tick %d", ptick.ticks());
+        return nullptr;
+    }
+    if (m->is_mm_rest()) {
+        ptick = m->tick();
+    }
+
+    const Segment *s = m->first(SegmentType::CHORD_REST);
+    track_idx_t strack = force_voice ? staff_idx * ::engrave::score::voices + voice : staff_idx * ::engrave::score::voices;
+    track_idx_t etrack = force_voice ? strack + 1 : strack + ::engrave::score::voices;
+    track_idx_t actual_track = strack;
+
+    Fraction last_tick = Fraction(-1, 1);
+    for (const Segment *ns = s;; ns = ns->next(SegmentType::CHORD_REST)) {
+        if (!ns || ns->tick() > ptick) {
+            break;
+        }
+        for (track_idx_t t = strack; t < etrack; ++t) {
+            const ChordRest *cr = to_chord_rest(ns->element(t));
+            if ((cr) && ((!force_voice) || voice == cr->voice())) {
+                Fraction end_tick = cr->end_tick();
+                if (end_tick >= last_tick && end_tick <= tick) {
+                    s = ns;
+                    actual_track = t;
+                    last_tick = end_tick;
+                }
+            }
+        }
+    }
+    if (s) {
+        return to_chord_rest(s->element(actual_track));
+    }
+    return nullptr;
+}
+
+ChordRest *Score::find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) {
     Measure *m = source_anchors_only() ? tick2measure(tick - Fraction::eps()) : tick2measure_mm(tick - Fraction::eps());
     if (!m) {
         LOGD("findCRinStaff: no measure for tick %d", tick.ticks());
@@ -1965,11 +2125,29 @@ ChordRest *Score::find_chord_rest_ending_before_tick_in_track(const Fraction &ti
     return nullptr;
 }
 
+const ChordRest *Score::find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const {
+    const Measure *m = source_anchors_only() ? tick2measure(tick - Fraction::eps()) : tick2measure_mm(tick - Fraction::eps());
+    if (!m) {
+        LOGD("findCRinStaff: no measure for tick %d", tick.ticks());
+        return nullptr;
+    }
+
+    for (const auto *s : m->segments_view(SegmentType::CHORD_REST).reversed()) {
+        if (const ChordRest *cr = to_chord_rest(s->element(track_idx))) {
+            if (cr->end_tick() <= tick) {
+                return cr;
+            }
+        }
+    }
+
+    return nullptr;
+}
+
 //    Condition: MeasureBase* must be valid before call
 //    If no previous section break exists selects first
 //    MeasureBase within score
 
-MeasureBase *Score::get_next_prev_section_break(MeasureBase *mb, bool dir) const {
+MeasureBase *Score::get_next_prev_section_break(MeasureBase *mb, bool dir) {
     auto destination = mb;
     if (destination) {
         if (dir) {
@@ -1996,7 +2174,37 @@ MeasureBase *Score::get_next_prev_section_break(MeasureBase *mb, bool dir) const
                 }
             }
             if (in_current_section || !destination) {
-                destination = score()->first();
+                destination = first();
+            }
+        }
+    }
+    return destination;
+}
+
+const MeasureBase *Score::get_next_prev_section_break(const MeasureBase *mb, bool dir) const {
+    const MeasureBase *destination = mb;
+    if (destination) {
+        if (dir) {
+            auto end_of_section{false};
+            while (!end_of_section) {
+                if ((destination = destination->next())) {
+                    end_of_section = destination->section_break();
+                } else {
+                    break;
+                }
+            }
+        } else {
+            auto in_current_section{true};
+            while (in_current_section && destination) {
+                if (destination->index()) {
+                    destination = destination->prev();
+                    in_current_section = !(destination->section_break());
+                } else {
+                    destination = nullptr;
+                }
+            }
+            if (in_current_section || !destination) {
+                destination = first();
             }
         }
     }
@@ -2005,7 +2213,7 @@ MeasureBase *Score::get_next_prev_section_break(MeasureBase *mb, bool dir) const
 
 //    Helper function
 //    Get an EngravingItem* as Box or ChordRest depending on
-EngravingItem *Score::get_score_element_of_measure_base(MeasureBase *mb) const {
+EngravingItem *Score::get_score_element_of_measure_base(MeasureBase *mb) {
     EngravingItem *el{nullptr};
     ChordRest *cr{nullptr};
     const Measure *current_measure{nullptr};
@@ -2014,6 +2222,25 @@ EngravingItem *Score::get_score_element_of_measure_base(MeasureBase *mb) const {
             el = to_box(mb);
         } else if ((current_measure = mb->find_measure())) {
             // Accommodate for MMRest
+            if (style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && current_measure->has_mm_rest()) {
+                current_measure = current_measure->covering_mm_rest_or_this();
+            }
+            if ((cr = current_measure->first()->next_chord_rest(0, false))) {
+                el = cr;
+            }
+        }
+    }
+    return el;
+}
+
+const EngravingItem *Score::get_score_element_of_measure_base(const MeasureBase *mb) const {
+    const EngravingItem *el{nullptr};
+    const ChordRest *cr{nullptr};
+    const Measure *current_measure{nullptr};
+    if (mb) {
+        if (mb->is_box()) {
+            el = to_box(mb);
+        } else if ((current_measure = mb->find_measure())) {
             if (style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && current_measure->has_mm_rest()) {
                 current_measure = current_measure->covering_mm_rest_or_this();
             }
@@ -2068,23 +2295,26 @@ bool Score::has_harmonies() const {
 
 int Score::lyric_count() const { return int(lyrics().size()); }
 
-loia::Vec<Lyrics *> Score::lyrics() const {
-    loia::Vec<Lyrics *> result;
+namespace {
+template <typename LyricsPtr, typename ScoreRef>
+loia::Vec<LyricsPtr> collect_score_lyrics(ScoreRef &score) {
+    loia::Vec<LyricsPtr> result;
     SegmentType st = SegmentType::CHORD_REST;
-    for (loia::usize track = 0; track < ntracks(); track++) {
+    const loia::usize measure_slots = static_cast<loia::usize>(score.measures()->size());
+    loia::Vec<loia::usize> play_counts = loia::Vec<loia::usize>::filled(measure_slots, 0);
+    for (loia::usize track = 0; track < score.ntracks(); track++) {
         loia::usize max_lyrics = 1;
-        for (auto *m : measures_.view<Measure>()) {
-            m->set_playback_count(0);
-        }
+        loia::fill(play_counts.begin(), play_counts.end(), loia::usize{0});
         // follow the repeat segments
-        const RepeatList &rlist = expanded_repeat_list();
+        const RepeatList &rlist = score.expanded_repeat_list();
         for (const RepeatSegment *rs : rlist) {
             Fraction start_tick = Fraction::from_ticks(rs->tick);
             Fraction end_tick = Fraction::from_ticks(rs->end_tick());
-            auto *start_measure = tick2measure(start_tick);
+            auto *start_measure = score.tick2measure(start_tick);
             if (!start_measure) continue;
-            for (auto *m : measures_.view<Measure>().from(start_measure->list_index())) {
-                loia::usize play_count = m->playback_count();
+            for (auto *m : score.measures_view().from(start_measure->list_index())) {
+                const loia::usize m_idx = m->list_index();
+                loia::usize play_count = play_counts[m_idx];
                 for (auto *seg : m->segments_view(st)) {
                     ChordRest *cr = to_chord_rest(seg->element(track));
                     if (!cr || cr->lyrics().empty()) {
@@ -2096,13 +2326,13 @@ loia::Vec<Lyrics *> Score::lyrics() const {
                     if (play_count > cr->lyrics().size()) {
                         continue;
                     }
-                    Lyrics *l = cr->lyrics(static_cast<int>(play_count));
+                    LyricsPtr l = cr->lyrics(static_cast<int>(play_count));
                     if (!l) {
                         continue;
                     }
                     result.push_back(l);
                 }
-                m->set_playback_count(m->playback_count() + 1);
+                ++play_counts[m_idx];
                 if (m->end_tick() >= end_tick) {
                     break;
                 }
@@ -2110,8 +2340,8 @@ loia::Vec<Lyrics *> Score::lyrics() const {
         }
         // consider remaining lyrics
         for (loia::usize lyrics_number = 0; lyrics_number < max_lyrics; lyrics_number++) {
-            for (auto *m : measures_view()) {
-                loia::usize play_count = m->playback_count();
+            for (auto *m : score.measures_view()) {
+                loia::usize play_count = play_counts[m->list_index()];
                 if (lyrics_number < play_count) {
                     continue;
                 }
@@ -2126,7 +2356,7 @@ loia::Vec<Lyrics *> Score::lyrics() const {
                     if (lyrics_number > cr->lyrics().size()) {
                         continue;
                     }
-                    Lyrics *l = cr->lyrics(static_cast<int>(lyrics_number));
+                    LyricsPtr l = cr->lyrics(static_cast<int>(lyrics_number));
                     if (!l) {
                         continue;
                     }
@@ -2137,10 +2367,15 @@ loia::Vec<Lyrics *> Score::lyrics() const {
     }
     return result;
 }
+} // namespace
+
+loia::Vec<Lyrics *> Score::lyrics() { return collect_score_lyrics<Lyrics *>(*this); }
+
+loia::Vec<const Lyrics *> Score::lyrics() const { return collect_score_lyrics<const Lyrics *>(*this); }
 
 loia::String Score::extract_lyrics() const {
     loia::String result;
-    loia::Vec<Lyrics *> list = lyrics();
+    loia::Vec<const Lyrics *> list = lyrics();
     for (const Lyrics *l : list) {
         loia::String lyric(engrave::base::text_ops::trim_unicode(l->plain_text()));
         LyricsSyllabic ls = l->syllabic();
@@ -2304,7 +2539,7 @@ staff_idx_t Score::staff_idx(const Part *part) const {
     return idx;
 }
 
-Staff *Score::staff_by_id(const ID &staff_id) const {
+Staff *Score::staff_by_id(const ID &staff_id) {
     for (Staff *staff : staves()) {
         if (staff->id() == staff_id) {
             return staff;
@@ -2314,8 +2549,28 @@ Staff *Score::staff_by_id(const ID &staff_id) const {
     return nullptr;
 }
 
-Part *Score::part_by_id(const ID &part_id) const {
+const Staff *Score::staff_by_id(const ID &staff_id) const {
+    for (const Staff *staff : staves()) {
+        if (staff->id() == staff_id) {
+            return staff;
+        }
+    }
+
+    return nullptr;
+}
+
+Part *Score::part_by_id(const ID &part_id) {
     for (Part *part : parts()) {
+        if (part->id() == part_id) {
+            return part;
+        }
+    }
+
+    return nullptr;
+}
+
+const Part *Score::part_by_id(const ID &part_id) const {
+    for (const Part *part : parts()) {
         if (part->id() == part_id) {
             return part;
         }
@@ -2346,11 +2601,22 @@ void Score::remove_system_object_staff(Staff *staff) {
     system_object_staves_.erase(system_object_staves_.begin() + index);
 }
 
-loia::Vec<Staff *> Score::system_object_staves() const {
+loia::Vec<Staff *> Score::system_object_staves() {
     loia::Vec<Staff *> result;
     result.reserve(system_object_staves_.size());
     for (StaffId id : system_object_staves_) {
         if (Staff *staff = resolve(id)) {
+            result.push_back(staff);
+        }
+    }
+    return result;
+}
+
+loia::Vec<const Staff *> Score::system_object_staves() const {
+    loia::Vec<const Staff *> result;
+    result.reserve(system_object_staves_.size());
+    for (StaffId id : system_object_staves_) {
+        if (const Staff *staff = resolve(id)) {
             result.push_back(staff);
         }
     }
@@ -2378,7 +2644,7 @@ loia::usize Score::visible_part_count() const {
     return count;
 }
 
-loia::Vec<Part *> Score::visible_parts() const {
+loia::Vec<Part *> Score::visible_parts() {
     loia::Vec<Part *> result;
     result.reserve(parts_.size());
 
@@ -2391,7 +2657,20 @@ loia::Vec<Part *> Score::visible_parts() const {
     return result;
 }
 
-loia::Vec<SharedPart *> Score::shared_parts() const {
+loia::Vec<const Part *> Score::visible_parts() const {
+    loia::Vec<const Part *> result;
+    result.reserve(parts_.size());
+
+    for (const Part *p : parts()) {
+        if (p->show()) {
+            result.push_back(p);
+        }
+    }
+
+    return result;
+}
+
+loia::Vec<SharedPart *> Score::shared_parts() {
     loia::Vec<SharedPart *> shared_parts;
     for (Part *part : parts()) {
         if (part->is_shared_part()) {
@@ -2402,8 +2681,19 @@ loia::Vec<SharedPart *> Score::shared_parts() const {
     return shared_parts;
 }
 
+loia::Vec<const SharedPart *> Score::shared_parts() const {
+    loia::Vec<const SharedPart *> shared_parts;
+    for (const Part *part : parts()) {
+        if (part->is_shared_part()) {
+            shared_parts.push_back(to_shared_part(part));
+        }
+    }
+
+    return shared_parts;
+}
+
 bool Score::has_shared_parts() const {
-    for (Part *part : parts()) {
+    for (const Part *part : parts()) {
         if (part->is_shared_part()) {
             return true;
         }
@@ -2775,7 +3065,7 @@ void Score::update_channel() {
         }
     }
 
-    for (auto it = spanner().cbegin(); it != spanner().cend(); ++it) {
+    for (auto it = spanner().begin(); it != spanner().end(); ++it) {
         Spanner *spanner = (*it).second;
         if (spanner->is_palm_mute()) {
             to_palm_mute(spanner)->set_channel();
@@ -2815,7 +3105,9 @@ void Score::update_channel() {
     }
 }
 
-static SystemDivider *find_system_divider(const Score &score, const auto &dividers, loia::usize system_idx, SystemDividerType type) {
+template <typename ScoreRef>
+static auto find_system_divider(ScoreRef &score, const auto &dividers, loia::usize system_idx, SystemDividerType type)
+    -> decltype(score.resolve(SystemDividerId{})) {
     if (auto it = dividers.find(system_idx); it != dividers.end()) {
         return score.resolve(it->second[static_cast<loia::usize>(type)]);
     }
@@ -2869,11 +3161,18 @@ loia::usize Score::bracket_span(staff_idx_t staff_idx, loia::usize idx) const {
     return 0;
 }
 
-DomHandleRange<BracketItem> Score::brackets(staff_idx_t staff_idx) const {
+DomHandleRange<BracketItem> Score::brackets(staff_idx_t staff_idx) {
     if (staff_idx >= brackets_.size()) {
         loia::panic("Score::brackets");
     }
     return DomHandleRange<BracketItem>(this, brackets_[staff_idx].as_span());
+}
+
+DomHandleRange<const BracketItem> Score::brackets(staff_idx_t staff_idx) const {
+    if (staff_idx >= brackets_.size()) {
+        loia::panic("Score::brackets");
+    }
+    return DomHandleRange<const BracketItem>(this, brackets_[staff_idx].as_span());
 }
 
 loia::Vec<BracketItemId> &Score::mut_bracket_ids(staff_idx_t staff_idx) {
@@ -2910,7 +3209,9 @@ loia::Vec<RepeatSegmentInfo> Score::repeat_segment_info_list(bool expand_repeats
 
 const RepeatList &Score::expanded_repeat_list() const { return repeat_list(/*expandRepeats*/ true); }
 
-TimeSigMap *Score::sigmap() const { return master_score_->sigmap_.get(); }
+TimeSigMap *Score::sigmap() { return master_score_->sigmap_.get(); }
+
+const TimeSigMap *Score::sigmap() const { return master_score_->sigmap_.get(); }
 
 void Score::set_update_all() { master_score_->cmd_state_.set_update_mode(UpdateMode::UPDATE_ALL); }
 
@@ -2934,5 +3235,9 @@ Fraction Score::loop_boundary_tick(LoopBoundaryType type) const { return master_
 
 void Score::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) { master_score_->set_loop_boundary_tick(type, tick); }
 
-Score *Score::resolve_score_slot(DomId id) const noexcept { return score_slots_ ? score_slots_->get(id) : nullptr; }
+Score *Score::resolve_score_slot(DomId id) noexcept { return score_slots_ ? score_slots_->get(id) : nullptr; }
+
+const Score *Score::resolve_score_slot(DomId id) const noexcept {
+    return score_slots_ ? static_cast<const ScoreSlotTable *>(score_slots_)->get(id) : nullptr;
+}
 } // namespace engrave::score

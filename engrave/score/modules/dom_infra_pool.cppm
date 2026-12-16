@@ -353,7 +353,7 @@ struct alignas(16) PoolLookupView {
     loia::u8 storage_offset_qwords = 0; // offsetof(Chunk, storage) >> 3
     loia::u8 chunk_shift = 0;           // log2(ChunkSize) in [3..6]
 
-    inline void *lookup_raw(DomId id) const noexcept {
+    inline void *lookup_raw(DomId id) noexcept {
         const loia::u32 idx = id.index();
         if (idx >= next_fresh) [[unlikely]] {
             return nullptr;
@@ -378,8 +378,33 @@ struct alignas(16) PoolLookupView {
         return chunk + off;
     }
 
+    inline const void *lookup_raw(DomId id) const noexcept {
+        const loia::u32 idx = id.index();
+        if (idx >= next_fresh) [[unlikely]] {
+            return nullptr;
+        }
+        const loia::u8 shift = chunk_shift;
+        const loia::u8 *chunk = nullptr;
+        loia::mem_copy(&chunk, static_cast<const loia::u8 *>(chunks) + static_cast<loia::usize>(idx >> shift) * sizeof(void *),
+                       sizeof(chunk));
+        const loia::u32 local = idx & ((loia::u32{1} << shift) - 1u);
+        loia::u64 live_mask = 0;
+        loia::mem_copy(&live_mask, chunk, sizeof(live_mask));
+        if ((live_mask & (loia::u64{1} << local)) == 0) [[unlikely]] {
+            return nullptr;
+        }
+        loia::u32 gen = 0;
+        loia::mem_copy(&gen, chunk + 16u + static_cast<loia::usize>(local) * sizeof(loia::u32), sizeof(gen));
+        if (gen != id.generation()) [[unlikely]] {
+            return nullptr;
+        }
+        const loia::usize off = (static_cast<loia::usize>(storage_offset_qwords) << 3) +
+                                static_cast<loia::usize>(local) * static_cast<loia::usize>(slot_stride);
+        return chunk + off;
+    }
+
     template <loia::usize ChunkSize>
-    void *lookup_raw_fixed(DomId id) const noexcept {
+    void *lookup_raw_fixed(DomId id) noexcept {
         static_assert(ChunkSize >= 8 && ChunkSize <= 64 && (ChunkSize & (ChunkSize - 1)) == 0,
                       "PoolLookupView ChunkSize must be a power of 2 in [8, 64]");
         const loia::u32 idx = id.index();
@@ -388,6 +413,33 @@ struct alignas(16) PoolLookupView {
         }
         constexpr loia::usize mask = ChunkSize - 1u;
         loia::u8 *chunk = nullptr;
+        loia::mem_copy(&chunk, static_cast<const loia::u8 *>(chunks) + static_cast<loia::usize>(idx / ChunkSize) * sizeof(void *),
+                       sizeof(chunk));
+        const loia::usize local = idx & mask;
+        loia::u64 live_mask = 0;
+        loia::mem_copy(&live_mask, chunk, sizeof(live_mask));
+        if ((live_mask & (loia::u64{1} << local)) == 0) [[unlikely]] {
+            return nullptr;
+        }
+        loia::u32 gen = 0;
+        loia::mem_copy(&gen, chunk + 16u + local * sizeof(loia::u32), sizeof(gen));
+        if (gen != id.generation()) [[unlikely]] {
+            return nullptr;
+        }
+        const loia::usize off = (static_cast<loia::usize>(storage_offset_qwords) << 3) + local * static_cast<loia::usize>(slot_stride);
+        return chunk + off;
+    }
+
+    template <loia::usize ChunkSize>
+    const void *lookup_raw_fixed(DomId id) const noexcept {
+        static_assert(ChunkSize >= 8 && ChunkSize <= 64 && (ChunkSize & (ChunkSize - 1)) == 0,
+                      "PoolLookupView ChunkSize must be a power of 2 in [8, 64]");
+        const loia::u32 idx = id.index();
+        if (idx >= next_fresh) [[unlikely]] {
+            return nullptr;
+        }
+        constexpr loia::usize mask = ChunkSize - 1u;
+        const loia::u8 *chunk = nullptr;
         loia::mem_copy(&chunk, static_cast<const loia::u8 *>(chunks) + static_cast<loia::usize>(idx / ChunkSize) * sizeof(void *),
                        sizeof(chunk));
         const loia::usize local = idx & mask;
@@ -588,7 +640,14 @@ struct DomPoolStore {
     void destroy(T *ptr, loia::u32 slot_index) noexcept;
 
     template <typename T>
-    T *get(DomHandle<T> h) const noexcept {
+    T *get(DomHandle<T> h) noexcept {
+        if (h.is_null() || h.id.is_layout_pool() != is_layout_pool()) [[unlikely]]
+            return nullptr;
+        return get_unchecked(h);
+    }
+
+    template <typename T>
+    const T *get(DomHandle<T> h) const noexcept {
         if (h.is_null() || h.id.is_layout_pool() != is_layout_pool()) [[unlikely]]
             return nullptr;
         return get_unchecked(h);
@@ -596,10 +655,15 @@ struct DomPoolStore {
 
     // Caller must guarantee !h.is_null() && h.id.is_layout_pool() == is_layout_pool().
     template <typename T>
-    T *get_unchecked(DomHandle<T> h) const noexcept;
+    T *get_unchecked(DomHandle<T> h) noexcept;
 
-    EngravingObject *get_object(DomId id) const noexcept;
-    EngravingObject *get_object_unchecked(DomId id) const noexcept;
+    template <typename T>
+    const T *get_unchecked(DomHandle<T> h) const noexcept;
+
+    EngravingObject *get_object(DomId id) noexcept;
+    const EngravingObject *get_object(DomId id) const noexcept;
+    EngravingObject *get_object_unchecked(DomId id) noexcept;
+    const EngravingObject *get_object_unchecked(DomId id) const noexcept;
     loia::u64 total_live() const noexcept;
     void release_all_empty_chunks() noexcept;
 
@@ -614,7 +678,7 @@ struct DomPoolStore {
 
     // Needs T complete; resolve_dom_handle() covers handles to leaf types whose header is not included.
     template <typename T>
-    T *get_concrete(DomId id) const noexcept {
+    T *get_concrete(DomId id) noexcept {
         using Traits = DomPoolTypeTraits<T>;
         static_assert(Traits::is_pooled, "Type is not registered in DomPoolStore");
         if (id.is_null() || id.is_layout_pool() != is_layout_pool() || id.type() != Traits::type) [[unlikely]] {
@@ -622,6 +686,17 @@ struct DomPoolStore {
         }
         void *raw = views_[static_cast<unsigned char>(Traits::type)].template lookup_raw_fixed<Traits::chunk_size>(id);
         return raw ? __builtin_launder(reinterpret_cast<T *>(raw)) : nullptr;
+    }
+
+    template <typename T>
+    const T *get_concrete(DomId id) const noexcept {
+        using Traits = DomPoolTypeTraits<T>;
+        static_assert(Traits::is_pooled, "Type is not registered in DomPoolStore");
+        if (id.is_null() || id.is_layout_pool() != is_layout_pool() || id.type() != Traits::type) [[unlikely]] {
+            return nullptr;
+        }
+        const void *raw = views_[static_cast<unsigned char>(Traits::type)].template lookup_raw_fixed<Traits::chunk_size>(id);
+        return raw ? __builtin_launder(reinterpret_cast<const T *>(raw)) : nullptr;
     }
 
     template <typename T>
@@ -646,27 +721,39 @@ private:
 
 // Obj stays a template parameter so EngravingObject only has to be complete where this is instantiated.
 template <typename T, typename Obj>
-T *narrow_dom_object(Obj *obj) noexcept {
+loia::conditional_t<loia::is_const_v<Obj> || loia::is_const_v<T>, const loia::remove_cv_t<T> *, loia::remove_cv_t<T> *>
+narrow_dom_object(Obj *obj) noexcept {
+    using BaseT = loia::remove_cv_t<T>;
+    using ResultPtr = loia::conditional_t<loia::is_const_v<Obj> || loia::is_const_v<T>, const BaseT *, BaseT *>;
     if (!obj) return nullptr;
-    if constexpr (loia::is_same_v<T, EngravingObject>) {
+    if constexpr (loia::is_same_v<BaseT, EngravingObject>) {
         return obj;
-    } else if constexpr (loia::is_same_v<T, EngravingItem>) {
-        return obj->is_engraving_item() ? static_cast<T *>(obj) : nullptr;
-    } else if constexpr (loia::is_same_v<T, DurationElement>) {
-        return obj->is_duration_element() ? static_cast<T *>(obj) : nullptr;
-    } else if constexpr (loia::is_same_v<T, Box>) {
-        return obj->is_box() ? static_cast<T *>(obj) : nullptr;
-    } else if constexpr (loia::is_same_v<T, BSymbol>) {
-        return obj->is_b_symbol() ? static_cast<T *>(obj) : nullptr;
-    } else if constexpr (loia::is_same_v<T, SlurTie>) {
-        return obj->is_slur_tie() ? static_cast<T *>(obj) : nullptr;
+    } else if constexpr (loia::is_same_v<BaseT, EngravingItem>) {
+        return obj->is_engraving_item() ? static_cast<ResultPtr>(obj) : nullptr;
+    } else if constexpr (loia::is_same_v<BaseT, DurationElement>) {
+        return obj->is_duration_element() ? static_cast<ResultPtr>(obj) : nullptr;
+    } else if constexpr (loia::is_same_v<BaseT, Box>) {
+        return obj->is_box() ? static_cast<ResultPtr>(obj) : nullptr;
+    } else if constexpr (loia::is_same_v<BaseT, BSymbol>) {
+        return obj->is_b_symbol() ? static_cast<ResultPtr>(obj) : nullptr;
+    } else if constexpr (loia::is_same_v<BaseT, SlurTie>) {
+        return obj->is_slur_tie() ? static_cast<ResultPtr>(obj) : nullptr;
     } else {
-        return item_cast<T *>(obj, CastMode::MAYBE_BAD);
+        return item_cast<ResultPtr>(obj, CastMode::MAYBE_BAD);
     }
 }
 
 template <typename T>
-T *DomPoolStore::get_unchecked(DomHandle<T> h) const noexcept {
+T *DomPoolStore::get_unchecked(DomHandle<T> h) noexcept {
+    if constexpr (DomPoolTypeTraits<T>::is_leaf) {
+        return get_concrete<T>(h.id);
+    } else {
+        return narrow_dom_object<T>(get_object_unchecked(h.id));
+    }
+}
+
+template <typename T>
+const T *DomPoolStore::get_unchecked(DomHandle<T> h) const noexcept {
     if constexpr (DomPoolTypeTraits<T>::is_leaf) {
         return get_concrete<T>(h.id);
     } else {
@@ -675,16 +762,38 @@ T *DomPoolStore::get_unchecked(DomHandle<T> h) const noexcept {
 }
 
 // Defined in dompoolstore.cpp so that handle resolution needs neither Score nor a leaf type to be complete.
-EngravingObject *resolve_dom_object(const Score *score, DomId id) noexcept;
-Score *resolve_dom_score(const Score *score, DomId id) noexcept;
-MasterScore *resolve_dom_master_score(const Score *score, DomId id) noexcept;
+EngravingObject *resolve_dom_object(Score *score, DomId id) noexcept;
+const EngravingObject *resolve_dom_object(const Score *score, DomId id) noexcept;
+Score *resolve_dom_score(Score *score, DomId id) noexcept;
+const Score *resolve_dom_score(const Score *score, DomId id) noexcept;
+MasterScore *resolve_dom_master_score(Score *score, DomId id) noexcept;
+const MasterScore *resolve_dom_master_score(const Score *score, DomId id) noexcept;
 
-// Explicitly instantiated in dompoolstore.cpp for every leaf entry of PooledDomTypes.
+// Explicitly instantiated in dompoolstore_leaves.cpp for every leaf entry of PooledDomTypes.
 template <typename T>
-T *resolve_dom_leaf(const Score *score, DomId id) noexcept;
+T *resolve_dom_leaf(Score *score, DomId id) noexcept;
 
 template <typename T>
-T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept {
+const T *resolve_dom_leaf(const Score *score, DomId id) noexcept;
+
+template <typename T>
+T *resolve_dom_handle(Score *score, DomHandle<T> h) noexcept {
+    if (!score || h.is_null()) [[unlikely]] {
+        return nullptr;
+    }
+    if constexpr (loia::is_same_v<T, Score>) {
+        return resolve_dom_score(score, h.id);
+    } else if constexpr (loia::is_same_v<T, MasterScore>) {
+        return resolve_dom_master_score(score, h.id);
+    } else if constexpr (DomPoolTypeTraits<T>::is_leaf) {
+        return resolve_dom_leaf<T>(score, h.id);
+    } else {
+        return narrow_dom_object<T>(resolve_dom_object(score, h.id));
+    }
+}
+
+template <typename T>
+const T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept {
     if (!score || h.is_null()) [[unlikely]] {
         return nullptr;
     }
@@ -867,12 +976,24 @@ struct TypedDomPool {
         return emplace_with([&](void *mem) { return loia::construct_at(reinterpret_cast<T *>(mem), loia::forward<Args>(args)...); });
     }
 
-    T *get(DomId id) const noexcept {
+    T *get(DomId id) noexcept {
         if (id.is_null() || id.is_layout_pool() != layout_pool_) return nullptr;
         if (type_tag_ != ElementType::INVALID && id.type() != type_tag_) return nullptr;
         const loia::u32 idx = id.index();
         if (idx >= next_fresh_) return nullptr;
         auto &chunk = *chunks_[idx / ChunkSize];
+        const loia::usize local = idx % ChunkSize;
+        if ((chunk.live_mask & bit(local)) == 0) return nullptr;
+        if (chunk.gen[local] != id.generation()) return nullptr;
+        return payload(chunk, local);
+    }
+
+    const T *get(DomId id) const noexcept {
+        if (id.is_null() || id.is_layout_pool() != layout_pool_) return nullptr;
+        if (type_tag_ != ElementType::INVALID && id.type() != type_tag_) return nullptr;
+        const loia::u32 idx = id.index();
+        if (idx >= next_fresh_) return nullptr;
+        const auto &chunk = *chunks_[idx / ChunkSize];
         const loia::usize local = idx % ChunkSize;
         if ((chunk.live_mask & bit(local)) == 0) return nullptr;
         if (chunk.gen[local] != id.generation()) return nullptr;
@@ -1263,7 +1384,7 @@ struct TouchedSlot {
 };
 
 struct EIDRegister {
-    explicit EIDRegister(const DomPoolStore *dom_pool = nullptr);
+    explicit EIDRegister(DomPoolStore *dom_pool = nullptr);
 
     inline loia::u64 document_id() const noexcept { return document_; }
 
@@ -1290,12 +1411,15 @@ struct EIDRegister {
 
     EIDRepairCount repairs() const;
 
-    EngravingObject *item_from_eid(const EID &eid) const;
+    EngravingObject *item_from_eid(const EID &eid);
+    const EngravingObject *item_from_eid(const EID &eid) const;
     SourceHandle handle_from_eid(const EID &eid) const;
     EID eid_from_item(const EngravingObject *item) const;
     SourceHandle handle_of(const EngravingObject *item) const;
-    EngravingObject *item_from_handle(SourceHandle handle) const;
-    EngravingObject *live_item(SourceHandle handle) const;
+    EngravingObject *item_from_handle(SourceHandle handle);
+    const EngravingObject *item_from_handle(SourceHandle handle) const;
+    EngravingObject *live_item(SourceHandle handle);
+    const EngravingObject *live_item(SourceHandle handle) const;
     bool published(SourceHandle handle) const;
 
     SourceHandle enroll(EngravingObject &item);
@@ -1377,14 +1501,15 @@ private:
     SideSlot *find_side_slot_mut(DomId id) noexcept;
     DomId allocate_side_slot(EngravingObject *item);
     void retire_side_slot(DomId id) noexcept;
-    EngravingObject *item_from_id(DomId id) const noexcept;
+    EngravingObject *item_from_id(DomId id) noexcept;
+    const EngravingObject *item_from_id(DomId id) const noexcept;
     TouchedSlot id_state_with_object(DomId id, const EngravingObject *obj_override, bool destroying) const;
     void touch(DomId id, const EngravingObject *obj_override = nullptr, bool destroying = false);
 
     inline void bump_revision() noexcept { revision_ = next_content_revision(); }
 
     loia::u64 document_ = 0;
-    const DomPoolStore *dom_pool_ = nullptr;
+    DomPoolStore *dom_pool_ = nullptr;
     loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots_;
     loia::Vec<SideSlot> side_slots_;
     loia::u32 free_side_slot_ = 0;
@@ -1491,6 +1616,9 @@ struct LayoutDataStore {
     };
 
     inline const Score *score() const { return score_; }
+
+    DummyParent *layout_dummy() noexcept;
+    static DummyParent *active_layout_dummy(const Score *score) noexcept;
 
     inline DomPoolStore &dom_pool() noexcept { return *layout_dom_pool_; }
 

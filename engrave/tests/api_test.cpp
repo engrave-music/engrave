@@ -1751,20 +1751,20 @@ TEST("NotationEdits/ShortEntryPreservesBothSidesOfAColoredInvisibleRest") {
 
 void expect_tied_chain(const engrave::score::Score &score, const loia::Vec<engrave::score::Fraction> &ticks,
                        engrave::score::Fraction final_end, const loia::Vec<int> &pitches) {
-    loia::Vec<engrave::score::Chord *> chords;
+    loia::Vec<const engrave::score::Chord *> chords;
     for (const auto &tick : ticks) {
-        auto *piece = score.find_cr(tick, 0);
+        const auto *piece = score.find_cr(tick, 0);
         REQUIRE((piece && piece->is_chord()));
         REQUIRE(piece->tick() == tick);
-        auto *chord = engrave::score::to_chord(piece);
+        const auto *chord = engrave::score::to_chord(piece);
         REQUIRE(chord->notes().size() == pitches.size());
         chords.push_back(chord);
     }
     CHECK(chords.back()->end_tick() == final_end);
     for (int pitch : pitches) {
-        engrave::score::Note *prev = nullptr;
-        for (auto *chord : chords) {
-            auto *note = chord->find_note(pitch);
+        const engrave::score::Note *prev = nullptr;
+        for (const auto *chord : chords) {
+            const auto *note = chord->find_note(pitch);
             REQUIRE(note != nullptr);
             if (prev) {
                 REQUIRE(prev->tie_for() != nullptr);

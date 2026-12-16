@@ -168,12 +168,22 @@ void Instrument::resume_channels() {
     for (auto &entry : channel_) master_->resume_channel({owner_, entry.serial}, entry.value.get());
 }
 
-InstrChannel *ChannelRef::resolve(const DomPoolStore &pool) const noexcept {
+InstrChannel *ChannelRef::resolve(DomPoolStore &pool) const noexcept {
     auto *instrument = owner.resolve(pool);
     return instrument ? instrument->resolve_channel(serial) : nullptr;
 }
 
+const InstrChannel *ChannelRef::resolve(const DomPoolStore &pool) const noexcept {
+    const auto *instrument = owner.resolve(pool);
+    return instrument ? instrument->resolve_channel(serial) : nullptr;
+}
+
 InstrChannel *Instrument::resolve_channel(loia::u64 serial) {
+    auto it = channel_positions_.find(serial);
+    return it == channel_positions_.end() ? nullptr : channel_[it->second].value.get();
+}
+
+const InstrChannel *Instrument::resolve_channel(loia::u64 serial) const {
     auto it = channel_positions_.find(serial);
     return it == channel_positions_.end() ? nullptr : channel_[it->second].value.get();
 }

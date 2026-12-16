@@ -399,7 +399,7 @@ loia::Vec<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots, b
 //---------------------------------------------------------
 
 loia::Vec<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
-                                               Measure *msr, int max_dots, const Fraction &time_stretch) {
+                                               const Measure *msr, int max_dots, const Fraction &time_stretch) {
     IF_ASSERT_FAILED(l > Fraction(0, 1)) { return {}; }
 
     loia::Vec<TDuration> d_list;

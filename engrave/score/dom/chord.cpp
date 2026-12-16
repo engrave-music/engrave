@@ -49,12 +49,24 @@ NoteParenthesisInfo::NoteParenthesisInfo(loia::Vec<Note *> n_list, bool generate
 
 loia::SmallVec<Note *, 4> NoteParenthesisInfo::notes() const { return notes(score_); }
 
-loia::SmallVec<Note *, 4> NoteParenthesisInfo::notes(const Score *score) const {
+loia::SmallVec<Note *, 4> NoteParenthesisInfo::notes(Score *score) const {
     loia::SmallVec<Note *, 4> result;
     if (!score) return result;
     result.reserve(notes_.size());
     for (NoteId id : notes_) {
         if (Note *n = score->resolve(id)) {
+            result.push_back(n);
+        }
+    }
+    return result;
+}
+
+loia::SmallVec<const Note *, 4> NoteParenthesisInfo::notes(const Score *score) const {
+    loia::SmallVec<const Note *, 4> result;
+    if (!score) return result;
+    result.reserve(notes_.size());
+    for (NoteId id : notes_) {
+        if (const Note *n = score->resolve(id)) {
             result.push_back(n);
         }
     }
@@ -1789,9 +1801,9 @@ Chord *GraceNotesView::at(loia::usize index) const {
     loia::panic("grace note index");
 }
 
-GraceNotesView Chord::grace_notes_before(bool filter_unplayable) const { return {score(), &grace_notes_, false, filter_unplayable}; }
+GraceNotesView Chord::grace_notes_before(bool filter_unplayable) const { return {score_, &grace_notes_, false, filter_unplayable}; }
 
-GraceNotesView Chord::grace_notes_after(bool filter_unplayable) const { return {score(), &grace_notes_, true, filter_unplayable}; }
+GraceNotesView Chord::grace_notes_after(bool filter_unplayable) const { return {score_, &grace_notes_, true, filter_unplayable}; }
 
 void Chord::remove_all_grace_notes() {
     before_write();

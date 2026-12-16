@@ -676,10 +676,10 @@ void ScoreAutomationController::add_dynamic_points(const DynamicInfo &info, cons
     }
 }
 
-void ScoreAutomationController::add_spanner_points(const Score *score, int repeat_start_tick, int repeat_end_tick, int tick_offset,
+void ScoreAutomationController::add_spanner_points(Score *score, int repeat_start_tick, int repeat_end_tick, int tick_offset,
                                                    const StaffRange &range, UpdateContext &ctx) {
 
-    const SpannerMap &spanner_map = score->spanner_map();
+    SpannerMap &spanner_map = score->spanner_map();
     if (spanner_map.empty()) {
         return;
     }

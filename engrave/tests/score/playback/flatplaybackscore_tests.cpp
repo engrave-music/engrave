@@ -800,7 +800,7 @@ TEST("PlaybackScoreBuilderTests/BuilderReturnsNoTracksForNullScore") {
 
 TEST("PlaybackScoreBuilderTests/RendererEmitsEmptyGroupsAndAppendsToExistingKeys") {
     PlaybackScoreBuilderTests fx;
-    const auto score = read_model_fixture("repeat_range/repeat_range.mscx");
+    auto score = read_model_fixture("repeat_range/repeat_range.mscx");
     REQUIRE(score);
     Segment *segment = score->first_measure()->first(SegmentType::CHORD_REST);
     REQUIRE(segment);

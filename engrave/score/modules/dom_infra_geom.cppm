@@ -752,9 +752,48 @@ struct SpannerMap {
 #endif
     using Interval = FlatInterval<Spanner *>;
     using IntervalList = loia::Vec<Interval>;
+    using ConstInterval = FlatInterval<const Spanner *>;
+    using ConstIntervalList = loia::Vec<ConstInterval>;
+
+    struct ConstIterator;
+
+    struct Iterator {
+        using value_type = loia::Pair<int, Spanner *>;
+        using difference_type = loia::isize;
+        using reference = value_type;
+
+        struct ArrowProxy {
+            value_type value;
+
+            inline const value_type *operator->() const noexcept { return &value; }
+        };
+
+        using pointer = ArrowProxy;
+        Iterator() noexcept = default;
+        Iterator(SpannerMap *map, loia::u32 index) noexcept;
+        value_type operator*() const noexcept;
+
+        inline ArrowProxy operator->() const noexcept { return ArrowProxy{**this}; }
+
+        Iterator &operator++() noexcept;
+
+        inline Iterator operator++(int) noexcept {
+            Iterator prev = *this;
+            ++*this;
+            return prev;
+        }
+
+        inline bool operator==(const Iterator &) const noexcept = default;
+
+    private:
+        friend struct ConstIterator;
+        void skip_dead() noexcept;
+        SpannerMap *map_ = nullptr;
+        loia::u32 index_ = 0;
+    };
 
     struct ConstIterator {
-        using value_type = loia::Pair<int, Spanner *>;
+        using value_type = loia::Pair<int, const Spanner *>;
         using difference_type = loia::isize;
         using reference = value_type;
 
@@ -767,6 +806,9 @@ struct SpannerMap {
         using pointer = ArrowProxy;
         ConstIterator() noexcept = default;
         ConstIterator(const SpannerMap *map, loia::u32 index) noexcept;
+
+        constexpr ConstIterator(const Iterator &it) noexcept : map_(it.map_), index_(it.index_) {}
+
         value_type operator*() const noexcept;
 
         inline ArrowProxy operator->() const noexcept { return ArrowProxy{**this}; }
@@ -788,7 +830,33 @@ struct SpannerMap {
     };
 
     struct MapView {
+        SpannerMap *owner = nullptr;
+
+        inline Iterator begin() const noexcept { return owner ? owner->begin() : Iterator{}; }
+
+        inline Iterator end() const noexcept { return {owner, 0}; }
+
+        inline ConstIterator cbegin() const noexcept { return owner ? owner->cbegin() : ConstIterator{}; }
+
+        inline ConstIterator cend() const noexcept { return {owner, 0}; }
+
+        Iterator find(int tick) const noexcept;
+        Iterator lower_bound(int tick) const noexcept;
+        Iterator upper_bound(int tick) const noexcept;
+
+        inline loia::usize size() const noexcept { return owner ? owner->size() : 0; }
+
+        inline bool empty() const noexcept { return !size(); }
+    };
+
+    struct ConstMapView {
         const SpannerMap *owner = nullptr;
+
+        constexpr ConstMapView() noexcept = default;
+
+        constexpr ConstMapView(const SpannerMap *map) noexcept : owner(map) {}
+
+        constexpr ConstMapView(MapView view) noexcept : owner(view.owner) {}
 
         inline ConstIterator begin() const noexcept { return owner ? owner->begin() : ConstIterator{}; }
 
@@ -808,30 +876,48 @@ struct SpannerMap {
     };
 
     using Map = MapView;
-    explicit SpannerMap(const Score *score = nullptr) noexcept;
+    using ConstMap = ConstMapView;
+    explicit SpannerMap(Score *score = nullptr) noexcept;
     ~SpannerMap();
     SpannerMap(SpannerMap &&) noexcept;
     SpannerMap &operator=(SpannerMap &&) noexcept;
     SpannerMap(const SpannerMap &) = delete;
     SpannerMap &operator=(const SpannerMap &) = delete;
 
-    IntervalList find_contained(int start, int stop, bool exclude_collisions = false) const;
-    IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) const;
+    IntervalList find_contained(int start, int stop, bool exclude_collisions = false);
+    ConstIntervalList find_contained(int start, int stop, bool exclude_collisions = false) const;
+    IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false);
+    ConstIntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) const;
 
     // Callbacks may inspect the score. Take a snapshot with find_* before editing it.
     template <typename Visit>
-    inline void for_each_overlapping(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+    inline void for_each_overlapping(int start, int stop, Visit &&visit, bool exclude_collisions = false) {
         query(start, stop, false, exclude_collisions, loia::FnRef<void(const Interval &)>(visit));
     }
 
     template <typename Visit>
-    inline void for_each_contained(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+    inline void for_each_overlapping(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+        query(start, stop, false, exclude_collisions, loia::FnRef<void(const ConstInterval &)>(visit));
+    }
+
+    template <typename Visit>
+    inline void for_each_contained(int start, int stop, Visit &&visit, bool exclude_collisions = false) {
         query(start, stop, true, exclude_collisions, loia::FnRef<void(const Interval &)>(visit));
     }
 
-    inline MapView map() const noexcept { return MapView{this}; }
+    template <typename Visit>
+    inline void for_each_contained(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+        query(start, stop, true, exclude_collisions, loia::FnRef<void(const ConstInterval &)>(visit));
+    }
 
+    inline MapView map() noexcept { return MapView{this}; }
+
+    inline ConstMapView map() const noexcept { return ConstMapView{this}; }
+
+    Iterator begin() noexcept;
     ConstIterator begin() const noexcept;
+
+    inline Iterator end() noexcept { return {this, 0}; }
 
     inline ConstIterator end() const noexcept { return {this, 0}; }
 
@@ -858,7 +944,8 @@ struct SpannerMap {
 #endif
 
 private:
-    void query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit) const;
+    void query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit);
+    void query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const ConstInterval &)> emit) const;
     struct Data;
     loia::Box<Data> data_;
 };

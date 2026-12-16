@@ -842,7 +842,7 @@ GuitarBend *GuitarBend::find_following_pre_bend_or_dive() const {
 }
 
 WhammyBar *GuitarBend::find_overlapping_whammy_bar(Fraction start_tick, Fraction end_tick) const {
-    const auto &spanners = score()->spanner_map().find_overlapping(start_tick.ticks(), end_tick.ticks());
+    const auto &spanners = score_->spanner_map().find_overlapping(start_tick.ticks(), end_tick.ticks());
     for (const auto &item : spanners) {
         Spanner *spanner = item.value;
         if (spanner->is_whammy_bar() && spanner->tick() < start_tick && spanner->tick2() >= end_tick) {
@@ -947,7 +947,7 @@ double GuitarBend::line_width() const {
                                                             style().style_absolute(Sid::GUITAR_BEND_LINE_WIDTH);
 }
 
-void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {
+void GuitarBend::adapt_bends_from_tab_to_standard_staff(Staff *staff) {
     // On tabs, bends force end notes to be invisible. When switching to
     // normal staff we need to turn all the end notes visible again.
 

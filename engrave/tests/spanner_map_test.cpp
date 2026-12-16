@@ -78,7 +78,7 @@ struct Oracle {
         return out;
     }
 
-    void check(const SpannerMap &map, int lo, int hi) const {
+    void check(SpannerMap &map, int lo, int hi) const {
         REQUIRE(map.size() == entries.size());
         auto it = map.begin();
         auto lower = map.end(), upper = map.end();
@@ -94,6 +94,7 @@ struct Oracle {
         CHECK(map.map().lower_bound(lo) == lower);
         CHECK(map.map().upper_bound(lo) == upper);
         CHECK(map.map().find(lo) == (lower != map.end() && lower->first == lo ? lower : map.end()));
+        const SpannerMap &cmap = map;
         for (bool clipped : loia::Array{false, true}) {
             const auto all = frontier(clipped);
             List overlap, contained, streamed;
@@ -109,6 +110,8 @@ struct Oracle {
             streamed.clear();
             map.for_each_contained(lo, hi, [&](const Interval &iv) { streamed.push_back(iv); }, clipped);
             REQUIRE(streamed == contained);
+            CHECK(cmap.find_overlapping(lo, hi, clipped).size() == overlap.size());
+            CHECK(cmap.find_contained(lo, hi, clipped).size() == contained.size());
         }
     }
 };

@@ -650,7 +650,7 @@ public:
         items_.push_back(EngravingObject::dom_handle(item));
     }
 
-    inline DomHandleRange<FiguredBassItem> items() const noexcept { return DomHandleRange<FiguredBassItem>(score(), items_.as_span()); }
+    inline DomHandleRange<FiguredBassItem> items() const noexcept { return DomHandleRange<FiguredBassItem>(score_, items_.as_span()); }
 
     inline const loia::Vec<FiguredBassItemId> &item_ids() const noexcept { return items_; }
 

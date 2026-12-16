@@ -42,10 +42,11 @@ static void reset_item_layout_data(const EngravingItem &item, LayoutContext &ctx
         ctx.mut_ldata(&item)->reset();
     }
     if (item.is_note()) {
-        // A removed bend no longer produces these overrides on the next pass.
+        // A removed bend or cross-system slur no longer produces these overrides on the next pass.
         auto *ld = ctx.mut_ldata(to_note(&item));
         ld->visible.reset();
         ld->ghost.reset();
+        ld->layout_line = ::engrave::score::invalid_line;
     }
 }
 

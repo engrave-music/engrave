@@ -105,7 +105,7 @@ SnapNode Hairpin::find_element_to_snap_after(PlacementV seg_placement, bool igno
 
 TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bool ignore_invisible) const {
     Fraction ref_tick = tick();
-    Measure *measure = score()->tick2measure(ref_tick);
+    const Measure *measure = score()->tick2measure(ref_tick);
     if (!measure) {
         return nullptr;
     }
@@ -113,7 +113,7 @@ TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bo
     loia::Vec<TextBase *> dynamics_and_expr;
     dynamics_and_expr.reserve(2);
 
-    for (Segment *segment = measure->rendered().last(); segment; segment = rendered_prev1(*segment)) {
+    for (const Segment *segment = measure->rendered().last(); segment; segment = rendered_prev1(*segment)) {
         Fraction segment_tick = segment->tick();
         if (segment_tick > ref_tick) {
             continue;
@@ -157,7 +157,7 @@ TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bo
 
 TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bool ignore_invisible, bool require_playable) const {
     Fraction ref_tick = tick2();
-    Measure *measure = score()->tick2measure(ref_tick - Fraction::eps());
+    const Measure *measure = score()->tick2measure(ref_tick - Fraction::eps());
     if (!measure) {
         return nullptr;
     }
@@ -165,8 +165,8 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
     loia::Vec<TextBase *> dynamics_and_expr;
     dynamics_and_expr.reserve(2);
 
-    for (Segment *segment = is_layout_copy() ? measure->rendered().first() : measure->first(); segment;
-         segment = is_layout_copy() ? rendered_next1(*segment) : segment->next1()) {
+    for (const Segment *segment = is_layout_copy() ? measure->rendered().first() : static_cast<const Segment *>(measure->first()); segment;
+         segment = is_layout_copy() ? rendered_next1(*segment) : static_cast<const Segment *>(segment->next1())) {
         Fraction segment_tick = segment->tick();
         if (segment_tick < ref_tick) {
             continue;
@@ -446,14 +446,14 @@ PropertyValue Hairpin::property_default_impl(Pid id) const {
 PointF Hairpin::line_pos_impl(Grip grip, System **system) const {
     bool start = grip == Grip::START;
 
-    Segment *segment = start ? start_segment() : end_segment();
+    const Segment *segment = start ? start_segment() : end_segment();
     if (!segment) {
         return PointF();
     }
 
     if (!start) {
         Fraction cur_tick = segment->tick();
-        Segment *prev_seg = rendered_prev1(*segment, SegmentType::END_BAR_LINE);
+        const Segment *prev_seg = rendered_prev1(*segment, SegmentType::END_BAR_LINE);
         if (prev_seg && prev_seg->tick() == cur_tick) {
             segment = prev_seg;
         }

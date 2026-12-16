@@ -125,18 +125,32 @@ void DomPoolStore::before_write(DomId id) noexcept {
     if (auto fn = dispatch[static_cast<unsigned char>(id.type())]) fn(*pools_, id.index());
 }
 
-EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
+EngravingObject *DomPoolStore::get_object(DomId id) noexcept {
     if (id.is_null() || id.is_layout_pool() != is_layout_pool()) [[unlikely]] {
         return nullptr;
     }
     return get_object_unchecked(id);
 }
 
-EngravingObject *DomPoolStore::get_object_unchecked(DomId id) const noexcept {
+const EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
+    if (id.is_null() || id.is_layout_pool() != is_layout_pool()) [[unlikely]] {
+        return nullptr;
+    }
+    return get_object_unchecked(id);
+}
+
+EngravingObject *DomPoolStore::get_object_unchecked(DomId id) noexcept {
     void *raw = views_[static_cast<unsigned char>(id.type())].lookup_raw(id);
     // Every concrete pooled DOM type is non-polymorphic single-inheritance with EngravingObject at offset 0.
     // std::launder / __builtin_launder recovers the live EngravingObject base subobject located at `raw`.
     return raw ? __builtin_launder(reinterpret_cast<EngravingObject *>(raw)) : nullptr;
+}
+
+const EngravingObject *DomPoolStore::get_object_unchecked(DomId id) const noexcept {
+    const void *raw = views_[static_cast<unsigned char>(id.type())].lookup_raw(id);
+    // Every concrete pooled DOM type is non-polymorphic single-inheritance with EngravingObject at offset 0.
+    // std::launder / __builtin_launder recovers the live EngravingObject base subobject located at `raw`.
+    return raw ? __builtin_launder(reinterpret_cast<const EngravingObject *>(raw)) : nullptr;
 }
 
 loia::u64 DomPoolStore::total_live() const noexcept {
@@ -149,7 +163,18 @@ void DomPoolStore::release_all_empty_chunks() noexcept {
     pools_->for_each_slot([](auto &slot) { slot.pool.release_all_chunks(); });
 }
 
-EngravingObject *resolve_dom_object(const Score *score, DomId id) noexcept {
+EngravingObject *resolve_dom_object(Score *score, DomId id) noexcept {
+    if (!score || id.is_null()) [[unlikely]] {
+        return nullptr;
+    }
+    if (id.type() == ElementType::SCORE) [[unlikely]] {
+        return score->resolve_score_slot(id);
+    }
+    DomPoolStore *pool = id.is_layout_pool() ? score->layout_dom_pool() : score->dom_pool();
+    return pool ? pool->get_object_unchecked(id) : nullptr;
+}
+
+const EngravingObject *resolve_dom_object(const Score *score, DomId id) noexcept {
     if (!score || id.is_null()) [[unlikely]] {
         return nullptr;
     }
@@ -160,13 +185,22 @@ EngravingObject *resolve_dom_object(const Score *score, DomId id) noexcept {
     return pool ? pool->get_object_unchecked(id) : nullptr;
 }
 
-Score *resolve_dom_score(const Score *score, DomId id) noexcept {
+Score *resolve_dom_score(Score *score, DomId id) noexcept {
     return score && !id.is_null() && id.type() == ElementType::SCORE ? score->resolve_score_slot(id) : nullptr;
 }
 
-MasterScore *resolve_dom_master_score(const Score *score, DomId id) noexcept {
+const Score *resolve_dom_score(const Score *score, DomId id) noexcept {
+    return score && !id.is_null() && id.type() == ElementType::SCORE ? score->resolve_score_slot(id) : nullptr;
+}
+
+MasterScore *resolve_dom_master_score(Score *score, DomId id) noexcept {
     Score *sc = resolve_dom_score(score, id);
     return sc && sc->is_master() ? static_cast<MasterScore *>(sc) : nullptr;
+}
+
+const MasterScore *resolve_dom_master_score(const Score *score, DomId id) noexcept {
+    const Score *sc = resolve_dom_score(score, id);
+    return sc && sc->is_master() ? static_cast<const MasterScore *>(sc) : nullptr;
 }
 
 } // namespace engrave::score

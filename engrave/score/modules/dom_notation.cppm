@@ -326,7 +326,7 @@ public:
 
     inline DomHandleRange<Accidental> accidentals_above_and_below() const noexcept {
         return DomHandleRange<Accidental>(
-            score(), loia::Span<const AccidentalId>(accidentals_above_and_below_.data(), accidentals_above_and_below_.size()));
+            score_, loia::Span<const AccidentalId>(accidentals_above_and_below_.data(), accidentals_above_and_below_.size()));
     }
 
     inline Accidental *accidental_above() const noexcept { return resolve_dom_handle(score_, accidentals_above_and_below_[0]); }
@@ -500,6 +500,7 @@ private:
     DECLARE_CLASSOF(ElementType::TAPPING_TEXT)
 
 public:
+    explicit TappingText(Tapping *parent);
     TappingText(const Tapping *parent = nullptr);
     TappingText(const TappingText &t);
 

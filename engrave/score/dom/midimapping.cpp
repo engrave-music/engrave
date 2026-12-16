@@ -114,8 +114,12 @@ void MasterScore::before_midi_write() {
     tx->save<Before>({TxTable::MIDI, this}, *this);
 }
 
-InstrChannel *MidiMapping::bound_channel() const noexcept {
+InstrChannel *MidiMapping::bound_channel() noexcept {
     return bound_ && master_score_ ? bound_->resolve(*master_score_->dom_pool()) : nullptr;
+}
+
+const InstrChannel *MidiMapping::bound_channel() const noexcept {
+    return bound_ && master_score_ ? bound_->resolve(*static_cast<const MasterScore *>(master_score_)->dom_pool()) : nullptr;
 }
 
 loia::u64 MasterScore::bind_channel(ChannelRef ref, InstrChannel *main, bool excerpt, loia::u64 id) {
@@ -167,7 +171,9 @@ void MasterScore::resume_channel(ChannelRef ref, InstrChannel *next) {
 
 Part *MidiMapping::part() noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
 
-const Part *MidiMapping::part() const noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
+const Part *MidiMapping::part() const noexcept {
+    return master_score_ ? static_cast<const MasterScore *>(master_score_)->resolve(part_) : nullptr;
+}
 
 //---------------------------------------------------------
 //   rebuildMidiMapping

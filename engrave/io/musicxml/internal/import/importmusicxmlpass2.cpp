@@ -630,7 +630,7 @@ static void set_percussion_instrument(MusicXmlInstrument &mxml_instr, const loia
  */
 
 static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *xmlreader, Part *part, const loia::String &part_id,
-                                 const Score *score, const MusicXmlInstrList &instr_list, const MusicXmlIntervalList &interv_list,
+                                 Score *score, const MusicXmlInstrList &instr_list, const MusicXmlIntervalList &interv_list,
                                  const MusicXmlInstruments &instruments, const loia::String &part_name) {
     if (instruments.empty()) {
         // no instrument details found, create a default instrument
@@ -2066,7 +2066,7 @@ Err MusicXmlParserPass2::parse() {
  * Create a barline of the specified type.
  */
 
-static OwnedPtr<BarLine> create_barline(const Score *score, const track_idx_t track, const BarLineType type, const bool visible,
+static OwnedPtr<BarLine> create_barline(Score *score, const track_idx_t track, const BarLineType type, const bool visible,
                                         const loia::String &bar_style, const bool span_staff) {
     OwnedPtr<BarLine> barline(Factory::create_bar_line(score->dummy()));
     barline->set_track(track);
@@ -2214,7 +2214,7 @@ void MusicXmlParserPass2::score_part() {
     }
 }
 
-static void create_time_tick(const Score *score, const Fraction &tick, const staff_idx_t staff_idx) {
+static void create_time_tick(Score *score, const Fraction &tick, const staff_idx_t staff_idx) {
     Measure *const measure = score->tick2measure(tick);
     if (!measure->find_segment(SegmentType::TIME_TICK | SegmentType::CHORD_REST, tick)) {
         EditTimeTickAnchors::create_time_tick_anchor(measure, tick - measure->tick(), staff_idx);
@@ -2470,7 +2470,7 @@ void MusicXmlParserPass2::part() {
  In Score \a score find the measure starting at \a tick.
  */
 
-static Measure *find_measure(const Score *score, const Fraction &tick) {
+static Measure *find_measure(Score *score, const Fraction &tick) {
     for (Measure *m = score->first_measure(); m; m = m->next_measure()) {
         if (m->tick() == tick) {
             return m;

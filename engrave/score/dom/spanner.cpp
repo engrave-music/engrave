@@ -658,13 +658,13 @@ const ChordRest *Spanner::end_cr() const {
 
 Chord *Spanner::find_start_chord() const {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::CHORDREST);
-    ChordRest *cr = score()->find_cr(tick(), track());
+    ChordRest *cr = score_->find_cr(tick(), track());
     return cr && cr->is_chord() ? to_chord(cr) : nullptr;
 }
 
 Chord *Spanner::find_end_chord() const {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::CHORDREST);
-    Segment *s = score()->tick2segment_mm(tick2(), false, SegmentType::CHORD_REST);
+    const Segment *s = score()->tick2segment_mm(tick2(), false, SegmentType::CHORD_REST);
     ChordRest *end_cr = s ? to_chord_rest(s->element(track2())) : nullptr;
     if (end_cr && !end_cr->is_chord()) {
         end_cr = nullptr;
@@ -675,43 +675,43 @@ Chord *Spanner::find_end_chord() const {
 ChordRest *Spanner::find_start_cr() const {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     if (is_layout_copy()) {
-        auto *segment = score()->find_rendered_left_segment(tick(), true);
+        const auto *segment = score()->find_rendered_left_segment(tick(), true);
         return segment ? to_chord_rest(segment->effective_element(track())) : nullptr;
     }
-    return score()->find_cr(tick(), track());
+    return score_->find_cr(tick(), track());
 }
 
 ChordRest *Spanner::find_end_cr() const {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
-    Segment *s = is_layout_copy() ? score()->find_rendered_segment(tick2(), false, SegmentType::CHORD_REST, true) :
-                                    score()->tick2segment(tick2(), false, SegmentType::CHORD_REST, !score()->source_anchors_only());
+    const Segment *s = is_layout_copy() ? score()->find_rendered_segment(tick2(), false, SegmentType::CHORD_REST, true) :
+                                          score()->tick2segment(tick2(), false, SegmentType::CHORD_REST, !score()->source_anchors_only());
     const track_idx_t tr2 = effective_track2();
     ChordRest *end_cr = s ? to_chord_rest(is_layout_copy() ? s->effective_element(tr2) : s->element(tr2)) : nullptr;
     return end_cr;
 }
 
 Segment *Spanner::start_segment() const {
-    LOIA_DEBUG_ASSERT(score() != nullptr);
+    LOIA_DEBUG_ASSERT(score_ != nullptr);
 
     // Normalization resolves real source anchors without preparing their geometry.
-    const bool source_only = score()->source_anchors_only();
+    const bool source_only = score_->source_anchors_only();
     bool mm_rest = !source_only && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
     Fraction start_tick = tick();
     track_idx_t track_idx = track();
     staff_idx_t staff_idx = track2staff(track_idx);
 
-    Segment *start_seg = (source_only ? score()->tick2segment(start_tick, true, SegmentType::CHORD_REST, mm_rest) :
-                                        score()->find_rendered_segment(start_tick, true, SegmentType::CHORD_REST, mm_rest));
+    Segment *start_seg = (source_only ? score_->tick2segment(start_tick, true, SegmentType::CHORD_REST, mm_rest) :
+                                        score_->find_rendered_segment(start_tick, true, SegmentType::CHORD_REST, mm_rest));
 
     if (!start_seg || !(source_only ? start_seg->has_elements(staff_idx) : start_seg->has_effective_elements(staff_idx)) ||
         (is_voice_specific() && !(source_only ? start_seg->element(track_idx) : start_seg->effective_element(track_idx)))) {
-        start_seg = (source_only ? score()->tick2segment(start_tick, true, SegmentType::TIME_TICK, mm_rest) :
-                                   score()->find_rendered_segment(start_tick, true, SegmentType::TIME_TICK, mm_rest));
+        start_seg = (source_only ? score_->tick2segment(start_tick, true, SegmentType::TIME_TICK, mm_rest) :
+                                   score_->find_rendered_segment(start_tick, true, SegmentType::TIME_TICK, mm_rest));
     }
 
     if (!source_only && (!start_seg || (start_seg->is_time_tick_type() && !start_seg->has_effective_elements(staff_idx))) &&
-        start_tick < score()->end_tick()) {
-        Measure *measure = mm_rest ? score()->tick2measure_mm(start_tick) : score()->tick2measure(start_tick);
+        start_tick < score_->end_tick()) {
+        Measure *measure = mm_rest ? score_->tick2measure_mm(start_tick) : score_->tick2measure(start_tick);
         if (measure) {
             TimeTickAnchor *anchor = EditTimeTickAnchors::create_time_tick_anchor(measure, start_tick - measure->tick(),
                                                                                   track2staff(track_idx), !source_only, !source_only);
@@ -723,34 +723,34 @@ Segment *Spanner::start_segment() const {
 
     if (!start_seg) {
         start_seg =
-            (source_only ? score()->tick2right_segment(start_tick, mm_rest) : score()->find_rendered_right_segment(start_tick, mm_rest));
+            (source_only ? score_->tick2right_segment(start_tick, mm_rest) : score_->find_rendered_right_segment(start_tick, mm_rest));
     }
 
     return start_seg;
 }
 
 Segment *Spanner::end_segment() const {
-    LOIA_DEBUG_ASSERT(score() != nullptr);
+    LOIA_DEBUG_ASSERT(score_ != nullptr);
 
     // Normalization resolves real source anchors without preparing their geometry.
-    const bool source_only = score()->source_anchors_only();
+    const bool source_only = score_->source_anchors_only();
     bool mm_rest = !source_only && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
     Fraction end_tick = tick2();
     track_idx_t track_idx = effective_track2();
     staff_idx_t staff_idx = track2staff(track_idx);
 
-    Segment *end_seg = (source_only ? score()->tick2segment(end_tick, true, SegmentType::CHORD_REST, mm_rest) :
-                                      score()->find_rendered_segment(end_tick, true, SegmentType::CHORD_REST, mm_rest));
+    Segment *end_seg = (source_only ? score_->tick2segment(end_tick, true, SegmentType::CHORD_REST, mm_rest) :
+                                      score_->find_rendered_segment(end_tick, true, SegmentType::CHORD_REST, mm_rest));
 
     if (!end_seg || !(source_only ? end_seg->has_elements(staff_idx) : end_seg->has_effective_elements(staff_idx)) ||
         (is_voice_specific() && !(source_only ? end_seg->element(track_idx) : end_seg->effective_element(track_idx)))) {
-        end_seg = (source_only ? score()->tick2segment(end_tick, true, SegmentType::TIME_TICK, mm_rest) :
-                                 score()->find_rendered_segment(end_tick, true, SegmentType::TIME_TICK, mm_rest));
+        end_seg = (source_only ? score_->tick2segment(end_tick, true, SegmentType::TIME_TICK, mm_rest) :
+                                 score_->find_rendered_segment(end_tick, true, SegmentType::TIME_TICK, mm_rest));
     }
 
     if (!source_only && (!end_seg || (end_seg->is_time_tick_type() && !end_seg->has_effective_elements(staff_idx))) &&
         !end_tick.is_zero()) {
-        Measure *measure = mm_rest ? score()->tick2measure_mm(end_tick) : score()->tick2measure(end_tick);
+        Measure *measure = mm_rest ? score_->tick2measure_mm(end_tick) : score_->tick2measure(end_tick);
         if (measure) {
             TimeTickAnchor *anchor = EditTimeTickAnchors::create_time_tick_anchor(measure, end_tick - measure->tick(),
                                                                                   track2staff(track_idx), !source_only, !source_only);
@@ -760,7 +760,7 @@ Segment *Spanner::end_segment() const {
     }
 
     if (!end_seg) {
-        end_seg = (source_only ? score()->tick2left_segment(end_tick, mm_rest) : score()->find_rendered_left_segment(end_tick, mm_rest));
+        end_seg = (source_only ? score_->tick2left_segment(end_tick, mm_rest) : score_->find_rendered_left_segment(end_tick, mm_rest));
     }
 
     return end_seg;

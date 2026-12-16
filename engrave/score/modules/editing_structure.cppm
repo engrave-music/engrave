@@ -129,6 +129,7 @@ struct EditSystemLocks {
     };
 
     static loia::Vec<PageLockChange> page_lock_changes(const RangeLock &lock);
+    static loia::Vec<PageLockChange> page_lock_changes(const MeasureBase *first, const MeasureBase *last);
     static bool add_system_lock(const RangeLock &lock);
     static void remove_system_lock(const RangeLock &lock);
 

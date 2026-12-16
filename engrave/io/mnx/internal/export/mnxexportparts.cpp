@@ -316,7 +316,7 @@ void MnxExporter::create_hairpin(const Hairpin *hairpin) {
     }
 
     const Fraction adjusted_end_tick = hairpin->tick2() - Fraction::eps();
-    Measure *end_measure = score_->tick2measure(adjusted_end_tick);
+    const Measure *end_measure = score_->tick2measure(adjusted_end_tick);
     IF_ASSERT_FAILED(end_measure) {
         LOGW() << "Skipping hairpin with missing end measure.";
         return;
@@ -461,11 +461,11 @@ void MnxExporter::export_spanners() {
             }
         }
     }
-    const SpannerMap::IntervalList &spanners =
+    const auto spanners =
         score_->spanner_map().find_overlapping(score_->first_measure()->tick().ticks(), score_->last_measure()->end_tick().ticks());
 
     for (const auto &entry : spanners) {
-        Spanner *sp = entry.value;
+        const Spanner *sp = entry.value;
         if (sp->generated()) {
             continue;
         }
@@ -802,7 +802,7 @@ bool MnxExporter::create_parts() {
     exported_staves_.clear();
     bool has_part = false;
 
-    for (Part *part : score_->parts()) {
+    for (const Part *part : score_->parts()) {
         bool has_tab_staff = false;
         const Measure *first_measure = score_->first_measure();
         const Fraction tick = first_measure ? first_measure->tick() : Fraction(0, 1);

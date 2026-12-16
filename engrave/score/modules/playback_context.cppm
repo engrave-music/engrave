@@ -150,8 +150,8 @@ export extern "C++" {
         static void add_dynamic_points(Dynamic *dynamic, int tick_offset, const StaffRange &range, UpdateContext &ctx);
         static void add_dynamic_points(const DynamicInfo &info, const AutomationCurveKey &key, UpdateContext &ctx);
 
-        static void add_spanner_points(const Score *score, int repeat_start_tick, int repeat_end_tick, int tick_offset,
-                                       const StaffRange &range, UpdateContext &ctx);
+        static void add_spanner_points(Score *score, int repeat_start_tick, int repeat_end_tick, int tick_offset, const StaffRange &range,
+                                       UpdateContext &ctx);
         static void add_hairpin_points(Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys, UpdateContext &ctx);
         static void add_hairpin_points(const HairpinInfo &info, const AutomationCurveKey &key, UpdateContext &ctx);
 

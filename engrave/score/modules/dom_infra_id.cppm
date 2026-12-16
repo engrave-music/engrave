@@ -341,7 +341,10 @@ static_assert(sizeof(ObjectId) == 8 && alignof(ObjectId) == 4);
 static_assert(sizeof(NoteId) == 8 && alignof(NoteId) == 4);
 
 template <typename T>
-T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;
+T *resolve_dom_handle(Score *score, DomHandle<T> h) noexcept;
+
+template <typename T>
+const T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;
 
 template <typename T>
 struct DomHandleRange {
@@ -350,6 +353,7 @@ struct DomHandleRange {
 
     using HandleT = loia::remove_cv_t<T>;
     using Handle = DomHandle<HandleT>;
+    using ScorePtr = loia::conditional_t<loia::is_const_v<T>, const Score *, Score *>;
     using value_type = T *;
     using size_type = loia::usize;
     using difference_type = loia::isize;
@@ -362,7 +366,7 @@ struct DomHandleRange {
 
         constexpr Iterator() noexcept = default;
 
-        constexpr Iterator(const Score *score, const Handle *ptr) noexcept : score_(score), ptr_(ptr) {}
+        constexpr Iterator(ScorePtr score, const Handle *ptr) noexcept : score_(score), ptr_(ptr) {}
 
         T *operator*() const noexcept { return resolve_dom_handle(score_, *ptr_); }
 
@@ -413,13 +417,13 @@ struct DomHandleRange {
         friend constexpr loia::StrongOrdering operator<=>(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ <=> b.ptr_; }
 
     private:
-        const Score *score_ = nullptr;
+        ScorePtr score_ = nullptr;
         const Handle *ptr_ = nullptr;
     };
 
     constexpr DomHandleRange() noexcept = default;
 
-    constexpr DomHandleRange(const Score *score, loia::Span<const Handle> handles) noexcept : score_(score), handles_(handles) {}
+    constexpr DomHandleRange(ScorePtr score, loia::Span<const Handle> handles) noexcept : score_(score), handles_(handles) {}
 
     template <typename U>
         requires(!loia::is_same_v<T, U> && loia::is_same_v<T, const U>)
@@ -455,7 +459,7 @@ struct DomHandleRange {
     }
 
 private:
-    const Score *score_ = nullptr;
+    ScorePtr score_ = nullptr;
     loia::Span<const Handle> handles_{};
 };
 
@@ -1283,7 +1287,7 @@ static_assert(loia::is_nothrow_move_assignable_v<LinkGroup>);
 static_assert(loia::is_nothrow_destructible_v<LinkGroup>);
 
 struct LinkGroupPool {
-    explicit LinkGroupPool(const DomPoolStore *dom_pool = nullptr);
+    explicit LinkGroupPool(DomPoolStore *dom_pool = nullptr);
     ~LinkGroupPool() noexcept;
     LinkGroupPool(const LinkGroupPool &) = delete;
     LinkGroupPool &operator=(const LinkGroupPool &) = delete;
@@ -1296,17 +1300,27 @@ struct LinkGroupPool {
 
     loia::usize group_size(loia::u32 group_id) const noexcept;
     bool contains(loia::u32 group_id, DomId member) const noexcept;
-    SmallLinkList members(loia::u32 group_id) const;
+    SmallLinkList members(loia::u32 group_id);
+    ConstLinkList members(loia::u32 group_id) const;
 
     template <typename Visit>
-    inline void for_each_member(loia::u32 group_id, Visit &&visit) const {
+    inline void for_each_member(loia::u32 group_id, Visit &&visit) {
         if (!group_id || group_id >= groups_.size()) return;
         for (DomId id : groups_[group_id].members) {
             if (auto *object = resolve(id)) visit(object);
         }
     }
 
-    EngravingObject *main_element(loia::u32 group_id) const;
+    template <typename Visit>
+    inline void for_each_member(loia::u32 group_id, Visit &&visit) const {
+        if (!group_id || group_id >= groups_.size()) return;
+        for (DomId id : groups_[group_id].members) {
+            if (const auto *object = resolve(id)) visit(object);
+        }
+    }
+
+    EngravingObject *main_element(loia::u32 group_id);
+    const EngravingObject *main_element(loia::u32 group_id) const;
 
     inline loia::u32 live_group_count() const noexcept { return live_group_count_; }
 
@@ -1316,9 +1330,10 @@ private:
     void before_members(loia::u32 id, loia::usize pos, loia::usize removed, loia::usize inserted);
     loia::u32 allocate_group();
     void free_group(loia::u32 group_id) noexcept;
-    EngravingObject *resolve(DomId id) const noexcept;
+    EngravingObject *resolve(DomId id) noexcept;
+    const EngravingObject *resolve(DomId id) const noexcept;
 
-    const DomPoolStore *dom_pool_ = nullptr;
+    DomPoolStore *dom_pool_ = nullptr;
     loia::Vec<LinkGroup> groups_; // index 0 is unused sentinel (group_id == 0 is unlinked)
     loia::u32 free_head_ = 0;
     loia::u32 live_group_count_ = 0;

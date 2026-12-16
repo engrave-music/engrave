@@ -324,6 +324,167 @@ class CppRulesTest(unittest.TestCase):
             self.assertEqual(sum("mut_dom().score()" in error for error in errors), 1, errors)
             self.assertEqual(len(errors), 5, errors)
 
+    def test_render_authored_dom_param_boundary(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "engrave/render/score/chordlayout.cpp",
+                "void bad_pure(Dynamic *d, engrave::score::Hairpin *h, [[maybe_unused]] Lyrics *const l);\n"
+                "void bad_catb(Measure *m, Note *n);\n"
+                "void ok_const(const Dynamic *d, Hairpin const *h, const Lyrics *l, const Measure *m, const Note *n);\n"
+                "void ok_control_flow() {\n"
+                "    for (Dynamic *d : dynamics) {}\n"
+                "    if (Hairpin *h = find_hairpin()) {}\n"
+                "    while (Lyrics *l = next_lyrics()) {}\n"
+                "    for (Measure *m : measures) {}\n"
+                "    static_assert(loia::is_same_v<T, Dynamic *>);\n"
+                "    auto sz = sizeof(Dynamic *) + alignof(Hairpin *);\n"
+                "    using P = decltype((Lyrics *)nullptr);\n"
+                "    auto *casted = (Dynamic *)raw;\n"
+                "}\n"
+                '// void ignored(Dynamic *d, Measure *m);\nconst char *s = "void f(Hairpin *h);";\n',
+            )
+            write(
+                tree.root,
+                "engrave/render/score/mmrestlayout.cpp",
+                "void ok_catb_builder(Measure *m, Segment *seg, Chord *c, Note *n, Text *t, EngravingItem *e);\n"
+                "void bad_pure_in_catb(Dynamic *d);\n",
+            )
+            write(
+                tree.root,
+                "engrave/score/dom/item.cpp",
+                "void ok_in_score(Dynamic *d, Hairpin *h, Lyrics *l, Measure *m, Note *n);\n",
+            )
+            errors = tree.audit()
+            self.assertEqual(sum("authored DOM type" in e for e in errors), 4, errors)
+            self.assertEqual(sum("outside Category B layout-builder files" in e for e in errors), 2, errors)
+            self.assertEqual(len(errors), 6, errors)
+            self.assertIn(
+                "engrave/render/score/chordlayout.cpp:1: render parameter must point to const Dynamic (authored DOM type)",
+                errors,
+            )
+            self.assertIn(
+                "engrave/render/score/chordlayout.cpp:2: render parameter must point to const Measure "
+                "outside Category B layout-builder files",
+                errors,
+            )
+            self.assertIn(
+                "engrave/render/score/chordlayout.cpp:2: render parameter must point to const Note "
+                "outside Category B layout-builder files",
+                errors,
+            )
+            self.assertIn(
+                "engrave/render/score/mmrestlayout.cpp:2: render parameter must point to const Dynamic "
+                "(authored DOM type)",
+                errors,
+            )
+
+    def test_score_dom_pool_const_stripping_banned(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "engrave/score/modules/bad_pool.cppm",
+                "export module engrave.score.bad_pool;\n"
+                "template <typename T>\n"
+                "T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;\n"
+                "[[nodiscard]] inline\n"
+                "EngravingObject *\n"
+                "resolve_dom_object(\n"
+                "    Score const *score, DomId id) noexcept;\n"
+                "template Accidental *resolve_dom_leaf<Accidental>(const Score *, DomId) noexcept;\n"
+                "struct DomPoolStore {\n"
+                "    template <typename T>\n"
+                "    T *get(DomHandle<T> h) const noexcept;\n"
+                "    template <typename T>\n"
+                "    [[nodiscard]] T *get_unchecked(DomHandle<T> h) const noexcept;\n"
+                "    EngravingObject *get_object(DomId id) const noexcept;\n"
+                "    EngravingObject *get_object_unchecked(DomId id) const noexcept;\n"
+                "    template <typename T>\n"
+                "    T *get_concrete(DomId id) const noexcept;\n"
+                "};\n"
+                "struct Score {\n"
+                "    [[nodiscard]] inline\n"
+                "    DomPoolStore *dom_pool() const noexcept;\n"
+                "    inline DomPoolStore *layout_dom_pool() const noexcept;\n"
+                "    inline LinkGroupPool *link_pool() const noexcept;\n"
+                "    template <typename T>\n"
+                "    T *resolve(DomHandle<T> h) const noexcept;\n"
+                "    inline EngravingObject *resolve_object(DomId id) const noexcept;\n"
+                "    Score *resolve_score_slot(DomId id) const noexcept;\n"
+                "};\n"
+                "Score *Score::resolve_score_slot(DomId id) const noexcept { return nullptr; }\n",
+            )
+            write(
+                tree.root,
+                "engrave/score/modules/good_pool.cppm",
+                "export module engrave.score.good_pool;\n"
+                "template <typename T>\n"
+                "const T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;\n"
+                "template <typename T>\n"
+                "T const *resolve_dom_leaf(const Score *score, DomId id) noexcept;\n"
+                "template <typename T>\n"
+                "T *resolve_dom_handle(Score *score, DomHandle<T> h) noexcept;\n"
+                "template const Accidental *resolve_dom_leaf<Accidental>(const Score *, DomId) noexcept;\n"
+                "struct DomPoolStore {\n"
+                "    template <typename T>\n"
+                "    const T *get(DomHandle<T> h) const noexcept;\n"
+                "    template <typename T>\n"
+                "    T *get(DomHandle<T> h) noexcept;\n"
+                "    template <typename T>\n"
+                "    const T *get_unchecked(DomHandle<T> h) const noexcept;\n"
+                "    template <typename T>\n"
+                "    T *get_unchecked(DomHandle<T> h) noexcept;\n"
+                "    const EngravingObject *get_object(DomId id) const noexcept;\n"
+                "    EngravingObject *get_object(DomId id) noexcept;\n"
+                "};\n"
+                "struct Score {\n"
+                "    inline const DomPoolStore *dom_pool() const noexcept;\n"
+                "    inline DomPoolStore *dom_pool() noexcept;\n"
+                "    inline const DomPoolStore *layout_dom_pool() const noexcept;\n"
+                "    inline const LinkGroupPool *link_pool() const noexcept;\n"
+                "    inline LinkGroupPool *link_pool() noexcept;\n"
+                "    template <typename T>\n"
+                "    const T *resolve(DomHandle<T> h) const noexcept;\n"
+                "    template <typename T>\n"
+                "    T *resolve(DomHandle<T> h) noexcept;\n"
+                "    const EngravingObject *resolve_object(DomId id) const noexcept;\n"
+                "    EngravingObject *resolve_object(DomId id) noexcept;\n"
+                "    const Score *resolve_score_slot(DomId id) const noexcept;\n"
+                "    Score *resolve_score_slot(DomId id) noexcept;\n"
+                "};\n"
+                "struct OwnedPtr {\n"
+                "    constexpr T *get() const noexcept { return ptr_; }\n"
+                "};\n"
+                "struct EngravingObject {\n"
+                "    template <typename T>\n"
+                "    T *resolve(DomHandle<T> h) const noexcept;\n"
+                "};\n"
+                "// T *resolve_dom_handle(const Score *s, DomHandle<T> h);\n",
+            )
+            errors = tree.audit()
+            self.assertEqual(
+                sum("resolve_dom_* taking const Score * must return a pointer to const" in e for e in errors),
+                3,
+                errors,
+            )
+            self.assertEqual(
+                sum("const dom_pool()/link_pool() getter must return a pointer to const" in e for e in errors),
+                3,
+                errors,
+            )
+            self.assertEqual(
+                sum("const DomPoolStore::get* lookup must return a pointer to const" in e for e in errors),
+                5,
+                errors,
+            )
+            self.assertEqual(
+                sum("const Score::resolve* method must return a pointer to const" in e for e in errors),
+                4,
+                errors,
+            )
+            self.assertEqual(len(errors), 15, errors)
+            self.assertTrue(all(e.startswith("engrave/score/modules/bad_pool.cppm:") for e in errors), errors)
+
     def test_mutable_member_and_lambda(self) -> None:
         with EngineTree() as tree:
             write(

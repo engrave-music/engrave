@@ -794,7 +794,7 @@ Fraction EngravingItem::beat() const {
     // Returns an appropriate fraction of ticks for use as a "Beat" reference
     // in the Select All Similar filter.
     int bar, beat, ticks;
-    TimeSigMap *tsm = score()->sigmap();
+    const TimeSigMap *tsm = score()->sigmap();
     tsm->tick_values(tick().ticks(), &bar, &beat, &ticks);
     int ticks_b = ticks_beat(tsm->timesig(tick().ticks()).timesig().denominator());
 
@@ -1237,33 +1237,44 @@ EngravingItem::SharingLinks &EngravingItem::mut_sharing_links() { return mutldat
 
 EngravingItem *EngravingItem::shared_item() const { return ldata()->sharing_links.shared_item; }
 
-const loia::Vec<EngravingItem *> &EngravingItem::origin_items() const { return ldata()->sharing_links.origin_items; }
+const loia::Vec<const EngravingItem *> &EngravingItem::origin_items() const { return ldata()->sharing_links.origin_items; }
 
-void EngravingItem::connect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item) {
+void EngravingItem::connect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item,
+                                        rendering::score::LayoutDataStore &store) {
     if (origin_item->shared_item() == shared_item) return;
     IF_ASSERT_FAILED(shared_item->type() == origin_item->type()) { return; }
     IF_ASSERT_FAILED(!shared_item->is_chord() && !origin_item->is_chord()) { return; }
     IF_ASSERT_FAILED(shared_item->shared_item() == nullptr && origin_item->origin_items().empty()) { return; }
-    auto &origin = origin_item->mut_sharing_links();
-    auto &destination = shared_item->mut_sharing_links().origin_items;
+    auto &origin = store.mut_data(*origin_item)->sharing_links;
+    auto &destination = store.mut_data(*shared_item)->sharing_links.origin_items;
     const auto it = loia::lower_bound(destination.begin(), destination.end(), origin_item,
-                                      [](auto *first, auto *second) noexcept { return first->track() < second->track(); });
+                                      [](const auto *first, const auto *second) noexcept { return first->track() < second->track(); });
     // Allocate the new edge before changing the old reciprocal relationship.
     destination.insert(it, origin_item);
-    if (auto *previous = origin.shared_item) disconnect_shared_item(previous, origin_item);
+    if (auto *previous = origin.shared_item) disconnect_shared_item(previous, origin_item, store);
     origin.shared_item = shared_item;
 }
 
-void EngravingItem::disconnect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item) {
-    IF_ASSERT_FAILED(origin_item->has_layout_data() && origin_item->mut_sharing_links().shared_item == shared_item) { return; }
-    origin_item->mut_sharing_links().shared_item = nullptr;
-    DO_ASSERT(engrave::base::remove(shared_item->mut_sharing_links().origin_items, origin_item));
+void EngravingItem::connect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item) {
+    connect_shared_item(shared_item, origin_item, shared_item->ensure_layout_store());
+}
+
+void EngravingItem::disconnect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item,
+                                           rendering::score::LayoutDataStore &store) {
+    IF_ASSERT_FAILED(origin_item->has_layout_data() && store.mut_data(*origin_item)->sharing_links.shared_item == shared_item) { return; }
+    store.mut_data(*origin_item)->sharing_links.shared_item = nullptr;
+    DO_ASSERT(engrave::base::remove(store.mut_data(*shared_item)->sharing_links.origin_items, origin_item));
+}
+
+void EngravingItem::disconnect_shared_item(EngravingItem *shared_item, const EngravingItem *origin_item) {
+    disconnect_shared_item(shared_item, origin_item, shared_item->ensure_layout_store());
 }
 
 void EngravingItem::disconnect_all_origin_items(EngravingItem *shared_item) {
     if (!shared_item->has_layout_data()) return;
-    auto &origins = shared_item->mut_sharing_links().origin_items;
-    for (auto *origin : origins) origin->mut_sharing_links().shared_item = nullptr;
+    auto &store = shared_item->ensure_layout_store();
+    auto &origins = store.mut_data(*shared_item)->sharing_links.origin_items;
+    for (const auto *origin : origins) store.mut_data(*origin)->sharing_links.shared_item = nullptr;
     origins.clear();
 }
 

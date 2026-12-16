@@ -750,9 +750,9 @@ void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteConte
     if (score->spanner_map().empty()) {
         return;
     }
-    loia::HashSet<Spanner *> pending;
+    loia::HashSet<const Spanner *> pending;
     for (const auto &i : score->spanner_map().map()) {
-        Spanner *s = i.second;
+        const Spanner *s = i.second;
         if (!s->generated()) {
             pending.insert(s);
         }
@@ -760,13 +760,13 @@ void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteConte
     xml.start_element("SpannerMap");
     for (const auto &i : score->spanner_map().map()) {
         if (xml.has_error()) return;
-        Spanner *s = i.second;
+        const Spanner *s = i.second;
         if (!pending.count(s)) {
             continue;
         }
         if (s->has_links()) {
             // The reader resolves linkedTo immediately, so write the eligible main first.
-            Spanner *main = to_spanner(s->main_linked_element());
+            const Spanner *main = to_spanner(s->main_linked_element());
             if (pending.erase(main)) {
                 TWrite::write_item(main, xml, ctx);
             }
@@ -783,12 +783,12 @@ void TWrite::write_score_spanners(const Score *score, track_idx_t start_track, t
     if (xml.has_error()) return;
     IF_ASSERT_FAILED(ctx.clipboardmode()) { LOGD() << "Should only be used in clipboard mode"; }
 
-    loia::Vec<Spanner *> spanners_to_write;
+    loia::Vec<const Spanner *> spanners_to_write;
     Fraction start_tick = start_segment->tick();
     Fraction end_tick = end_segment ? end_segment->tick() : score->end_tick();
-    const SpannerMap::IntervalList &spanners = score->spanner_map().find_contained(start_tick.ticks(), end_tick.ticks());
-    for (auto &i : spanners) {
-        Spanner *s = i.value;
+    const auto spanners = score->spanner_map().find_contained(start_tick.ticks(), end_tick.ticks());
+    for (const auto &i : spanners) {
+        const Spanner *s = i.value;
         if (s->generated() || s->track() < start_track || s->effective_track2() >= end_track) {
             continue;
         }
@@ -809,7 +809,7 @@ void TWrite::write_score_spanners(const Score *score, track_idx_t start_track, t
     }
 
     xml.start_element("SpannerMap");
-    for (Spanner *s : spanners_to_write) {
+    for (const Spanner *s : spanners_to_write) {
         if (xml.has_error()) return;
         TWrite::write_item(s, xml, ctx);
     }

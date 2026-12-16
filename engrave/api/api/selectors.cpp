@@ -55,7 +55,8 @@ bool matches(const EngravingItem &item, loia::StrView type) {
 }
 } // namespace
 
-Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const ElementAt &at, PitchDomain mode) {
+template <typename NotePtr>
+static Result<NotePtr> selected_note_impl(auto &chord, const ElementAt &at, PitchDomain mode) {
     const auto &notes = chord.notes();
     if (at.note_index) {
         if (static_cast<loia::usize>(*at.note_index) >= notes.size())
@@ -69,7 +70,7 @@ Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const
         auto pitch = entry_pitch(*at.pitch, staff, tick, mode, 0, false);
         if (!pitch) return loia::Unexpected(pitch.error());
         const bool apply_linked = !staff.is_drum_staff(tick) && (mode == PitchDomain::Concert || !at.pitch->spelled);
-        engrave::score::Note *found = nullptr;
+        NotePtr found = nullptr;
         for (auto *note : notes) {
             const int target_midi = pitch->pitch - (apply_linked ? note->linked_ottava_pitch_offset() : 0);
             if (note->pitch() != target_midi || (pitch->tpc && note->tpc1() != *pitch->tpc)) continue;
@@ -83,7 +84,7 @@ Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const
     }
     if (notes.size() == 1) return notes.front();
     loia::String list;
-    for (auto *note : notes) {
+    for (const auto *note : notes) {
         const auto pv = engrave::score::semantic::pitch_view(*note);
         const auto pitch = engrave::score::semantic::spell_pitch(pv.sounding, pv.tpc_concert);
         static constexpr loia::StrView accidentals[] = {"bbb", "bb", "b", "", "#", "##", "###"};
@@ -93,8 +94,18 @@ Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const
                            {SelectorError::Kind::NOTE_REQUIRED});
 }
 
-Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &measure, const ElementAt &ref, Selector selector,
-                                                     PitchDomain mode) {
+Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const ElementAt &at, PitchDomain mode) {
+    return selected_note_impl<engrave::score::Note *>(chord, at, mode);
+}
+
+Result<const engrave::score::Note *> selected_note(const engrave::score::Chord &chord, const ElementAt &at, PitchDomain mode) {
+    return selected_note_impl<const engrave::score::Note *>(chord, at, mode);
+}
+
+template <typename ObjectPtr>
+static Result<ObjectPtr> element_at_impl(auto &measure, const ElementAt &ref, Selector selector, PitchDomain mode) {
+    constexpr bool is_const = loia::is_const_v<loia::remove_pointer_t<ObjectPtr>>;
+    using ItemPtr = loia::conditional_t<is_const, const EngravingItem *, EngravingItem *>;
     const auto &at = ref.at;
     auto &score = *measure.score();
     const bool bad_staff = static_cast<loia::usize>(at.staff) >= score.nstaves();
@@ -112,7 +123,7 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
         return rejected("offset is outside the measure");
     const auto track = engrave::score::staff2track(at.staff, at.voice);
     auto *segment = measure.find_segment_r(engrave::score::SegmentType::CHORD_REST, offset);
-    auto *item = segment ? segment->element(track) : nullptr;
+    ItemPtr item = segment ? segment->element(track) : nullptr;
     auto *cr = item && item->is_chord_rest() ? engrave::score::to_chord_rest(item) : nullptr;
     auto *chord = cr && cr->is_chord() ? engrave::score::to_chord(cr) : nullptr;
     if (selector == Selector::NOTE || ref.note_index || ref.pitch || (ref.type && (*ref.type == "note" || *ref.type == "Note"))) {
@@ -126,8 +137,8 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
         return cr;
     }
 
-    loia::Vec<EngravingItem *> found;
-    auto collect = [&](EngravingItem *candidate) {
+    loia::Vec<ItemPtr> found;
+    auto collect = [&](ItemPtr candidate) {
         if (candidate && !candidate->generated() && matches(*candidate, *ref.type) &&
             loia::find(found.begin(), found.end(), candidate) == found.end())
             found.push_back(candidate);
@@ -138,7 +149,7 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
         engrave::score::semantic::marks_at(measure, offset, static_cast<engrave::score::staff_idx_t>(at.staff),
                                            static_cast<engrave::score::voice_idx_t>(at.voice), ref.voice_explicit, include_system);
     for (const auto &mark : marks) {
-        if (mark.item) collect(score.resolve(mark.item->dom_handle<EngravingItem>()));
+        if (mark.item) collect(score.resolve(mark.item->template dom_handle<EngravingItem>()));
     }
     if (cr) collect(cr);
     const auto sum = measure.tick() + offset;
@@ -150,15 +161,15 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
     const auto tick = *onset;
     const auto spans = score.spanner();
     for (auto it = spans.lower_bound(tick.ticks()); it != spans.end() && it->first == tick.ticks(); ++it) {
-        auto *span = it->second;
+        ItemPtr span = it->second;
         if (span->track() == track && span->tick() == tick) collect(span);
     }
-    for (auto *span : score.unmanaged_spanners())
+    for (ItemPtr span : score.unmanaged_spanners())
         if (span->track() == track && span->tick() == tick) collect(span);
     if (chord) {
-        for (auto *note : chord->notes()) {
+        for (const auto *note : chord->notes()) {
             collect(note->tie_for());
-            for (auto *span : note->spanner_for()) collect(span);
+            for (ItemPtr span : note->spanner_for()) collect(span);
         }
     }
     if (!ref.index && found.size() > 1) return rejected(loia::format("{} matching '{}' elements, specify index", found.size(), *ref.type));
@@ -167,5 +178,15 @@ Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &me
         return selection_error(loia::format("the requested '{}' is missing", *ref.type),
                                {SelectorError::Kind::ELEMENT_RANGE, ref.index.value_or(0), found.size()});
     return found[index];
+}
+
+Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &measure, const ElementAt &ref, Selector selector,
+                                                     PitchDomain mode) {
+    return element_at_impl<engrave::score::EngravingObject *>(measure, ref, selector, mode);
+}
+
+Result<const engrave::score::EngravingObject *> element_at(const engrave::score::Measure &measure, const ElementAt &ref, Selector selector,
+                                                           PitchDomain mode) {
+    return element_at_impl<const engrave::score::EngravingObject *>(measure, ref, selector, mode);
 }
 } // namespace engrave::api

@@ -203,7 +203,7 @@ private:
     void read_elision(loia::String &formatted_text);
     const LyricNumberHandler lyric_number_handler_;
     engrave::base::XmlStreamReader &e_;
-    const engrave::score::Score *score_ = nullptr; // the score
+    engrave::score::Score *score_ = nullptr; // the score
     const MusicXmlConfiguration &configuration_;
     MusicXmlLogger *logger_ = nullptr;                              // Error logger
     loia::BTreeMap<int, engrave::score::Lyrics *> numbered_lyrics_; // lyrics with valid number

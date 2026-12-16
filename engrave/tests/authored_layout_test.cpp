@@ -683,4 +683,62 @@ TEST("AuthoredLayout/LinkedReplacementPreservesExcerptAppearance") {
     CHECK(!e_rest1->visible());
     CHECK(!e_rest1->is_appearance_linked_to_master());
 }
+
+TEST("AuthoredLayout/CrossSystemSlurRemovalClearsCachedNoteLayoutLine") {
+    constexpr auto two_systems = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+<Measure><LayoutBreak><subtype>line</subtype></LayoutBreak><voice>
+<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+</voice></Measure>
+<Measure><voice>
+<Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+</voice></Measure>
+</Staff></Score></museScore>)";
+    auto doc = open_text(two_systems);
+    REQUIRE(doc);
+    auto added = (*doc)->edit(
+        engrave::harness::make_batch(engrave::AddSpanner{"Slur", engrave::RelativePosition{{0}}, engrave::RelativePosition{{1}}, {}}));
+    REQUIRE(added);
+    REQUIRE(!added->rejection);
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+
+    auto &score = master_of(**doc);
+    auto *m2 = score.first_measure()->next_measure();
+    REQUIRE(m2);
+    auto *note = to_chord(m2->first(SegmentType::CHORD_REST)->element(0))->notes().front();
+    REQUIRE(note);
+    const Slur *slur = nullptr;
+    for (const auto &[_, sp] : score.spanner()) {
+        if (sp->is_slur()) {
+            slur = to_slur(sp);
+            break;
+        }
+    }
+    REQUIRE(slur);
+
+    auto edited = (*doc)->edit(engrave::harness::make_batch(engrave::SetPitch{engine_id(*note), 76}, engrave::Remove{engine_id(*slur)}));
+    REQUIRE(edited);
+    REQUIRE(!edited->rejection);
+    CHECK(note->line() == 1);
+
+    auto warm_svg = (*doc)->render({.format = engrave::RenderFormat::SVG});
+    REQUIRE(warm_svg);
+    CHECK(note->line() == 1);
+    CHECK(note->ldata()->layout_line == invalid_line);
+
+    auto cold_doc = open_text(two_systems);
+    REQUIRE(cold_doc);
+    auto *cold_m2 = master_of(**cold_doc).first_measure()->next_measure();
+    REQUIRE(cold_m2);
+    auto *cold_note = to_chord(cold_m2->first(SegmentType::CHORD_REST)->element(0))->notes().front();
+    REQUIRE(cold_note);
+    auto cold_edited = (*cold_doc)->edit(engrave::harness::make_batch(engrave::SetPitch{engine_id(*cold_note), 76}));
+    REQUIRE(cold_edited);
+    REQUIRE(!cold_edited->rejection);
+    auto cold_svg = (*cold_doc)->render({.format = engrave::RenderFormat::SVG});
+    REQUIRE(cold_svg);
+    CHECK(warm_svg->pages == cold_svg->pages);
+}
 } // namespace

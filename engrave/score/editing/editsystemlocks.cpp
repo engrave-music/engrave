@@ -55,11 +55,10 @@ bool EditSystemLocks::add_system_lock(const RangeLock &lock) {
 
 void EditSystemLocks::remove_system_lock(const RangeLock &lock) { apply_remove_system_lock(lock); }
 
-loia::Vec<EditSystemLocks::PageLockChange> EditSystemLocks::page_lock_changes(const RangeLock &lock) {
+loia::Vec<EditSystemLocks::PageLockChange> EditSystemLocks::page_lock_changes(const MeasureBase *first, const MeasureBase *last) {
     // Work on the authored ranges. Display endpoints can belong to a collapsed MMRest.
     loia::Vec<PageLockChange> changes;
-    auto *first = lock.start_mb();
-    auto *last = lock.end_mb();
+    if (!first || !last) return changes;
     for (const auto &[_, page] : first->score()->page_locks()->entries()) {
         auto *start = page.start_mb();
         auto *end = page.end_mb();
@@ -70,10 +69,16 @@ loia::Vec<EditSystemLocks::PageLockChange> EditSystemLocks::page_lock_changes(co
             auto &change = changes.emplace_back(PageLockChange{page, {}});
             if (end->is_after(last) && last->next()) change.replacement.emplace(last->next(), end);
         } else if (end->is_before(last)) {
-            changes.push_back({page, RangeLock(start, last)});
+            if (MeasureBase *mut_last = start->score()->resolve(MeasureBaseId{last->dom_id()})) {
+                changes.push_back({page, RangeLock(start, mut_last)});
+            }
         }
     }
     return changes;
+}
+
+loia::Vec<EditSystemLocks::PageLockChange> EditSystemLocks::page_lock_changes(const RangeLock &lock) {
+    return page_lock_changes(lock.start_mb(), lock.end_mb());
 }
 
 bool EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &lock) {

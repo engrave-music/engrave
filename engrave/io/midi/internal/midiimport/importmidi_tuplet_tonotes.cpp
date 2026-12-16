@@ -93,7 +93,7 @@ bool have_tuplets_enough_elements(const Staff *staff) {
     const track_idx_t strack = staff->idx() * ::engrave::score::voices;
 
     for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
-        for (Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
+        for (const Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
             if (seg->segment_type() == SegmentType::CHORD_REST) {
                 const ChordRest *cr = to_chord_rest(seg->element(strack + voice));
                 if (!cr) {

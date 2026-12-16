@@ -153,7 +153,7 @@ static bool does_clef_break_tie(const Staff *staff) {
 
     for (loia::usize voice = 0; voice < ::engrave::score::voices; ++voice) {
         bool current_tie = false;
-        for (Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
+        for (const Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
             if (seg->segment_type() == SegmentType::CHORD_REST) {
                 if (MidiTie::is_tied_back(seg, strack, voice)) {
                     current_tie = false;

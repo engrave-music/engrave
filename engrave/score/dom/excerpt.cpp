@@ -214,7 +214,7 @@ void Excerpt::set_tracks_mapping(const TracksMap &tracks_mapping) {
 }
 
 void Excerpt::sync_voice_visibility() {
-    const Score *score = excerpt_score();
+    Score *score = excerpt_score();
     if (!score) {
         return;
     }

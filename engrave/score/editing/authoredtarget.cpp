@@ -9,14 +9,34 @@ import engrave.score.dom;
 namespace engrave::score {
 namespace {
 
+const EngravingObject *resolve_source(const Score &score, SourceHandle handle) {
+    const auto *item = score.master_score()->eid_register()->live_item(handle);
+    return item && item->score() == &score ? item : nullptr;
+}
+
 EngravingObject *resolve_source(Score &score, SourceHandle handle) {
     auto *item = score.master_score()->eid_register()->live_item(handle);
     return item && item->score() == &score ? item : nullptr;
 }
 
+const Measure *measure_of(const Score &score, SourceHandle handle) {
+    const auto *object = resolve_source(score, handle);
+    return object && object->is_measure() ? to_measure(object) : nullptr;
+}
+
 Measure *measure_of(Score &score, SourceHandle handle) {
     auto *object = resolve_source(score, handle);
     return object && object->is_measure() ? to_measure(object) : nullptr;
+}
+
+const Beam *group_owner(loia::Span<const ChordRest *const> group, const ChordRest &member) {
+    const Beam *beam = nullptr;
+    for (const auto *cr : group) {
+        if (cr->authored_beam()) beam = cr->authored_beam();
+        if (cr == &member && beam) return beam;
+        if (beam && cr->tick() > member.tick()) return beam;
+    }
+    return beam;
 }
 
 Beam *group_owner(const loia::Vec<ChordRest *> &group, ChordRest &member) {
@@ -29,17 +49,15 @@ Beam *group_owner(const loia::Vec<ChordRest *> &group, ChordRest &member) {
     return beam;
 }
 
-EngravingItem *child_owner(Score &score, const ChildOverride &target, bool promote) {
-    auto *object = resolve_source(score, target.owner);
+const EngravingItem *const_child_owner(const Score &score, const ChildOverride &target) {
+    const auto *object = resolve_source(score, target.owner);
     if (!object || !object->is_engraving_item()) return nullptr;
-    auto *item = to_engraving_item(object);
+    const auto *item = to_engraving_item(object);
     if (target.key.role != AuthoredChildRole::BEAM_FRAGMENT || !item->is_chord_rest()) return item;
-    auto &member = *to_chord_rest(item);
-    if (auto *beam = member.authored_beam()) return beam;
+    const auto &member = *to_chord_rest(item);
+    if (const auto *beam = member.authored_beam()) return beam;
     const auto group = compute_beam_group(member);
-    if (auto *beam = group_owner(group, member)) return beam;
-    if (!promote || target.key.direction > 1 || target.key.subordinal || target.key.ordinal >= beam_fragment_bound(group)) return nullptr;
-    return EditBeam::promote_group(member);
+    return group_owner(group, member);
 }
 
 bool starts_system(const Measure &measure) {
@@ -53,6 +71,56 @@ loia::usize source_system_index(const Measure &start) {
     for (auto *m = start.prev_measure(); m; m = m->prev_measure())
         if (starts_system(*m)) ++index;
     return index;
+}
+
+const EngravingItem *const_decoration_item(const Score &score, const AuthoredTarget &target) {
+    if (const auto *bracket = loia::get_if<StaffBracket>(&target)) {
+        const auto *staff = resolve_source(score, bracket->staff);
+        if (!staff || !staff->is_staff()) return nullptr;
+        for (const auto *item : score.brackets(to_staff(staff)->idx()))
+            if (item->column() == bracket->column && item->bracket_type() != BracketType::NO_BRACKET) return item;
+    }
+    if (const auto *system = loia::get_if<SystemDecoration>(&target)) {
+        const auto *start = measure_of(score, system->start_measure);
+        if (!start || !starts_system(*start)) return nullptr;
+        const auto idx = source_system_index(*start);
+        const auto type = system->slot == SystemDecorationSlot::DividerLeft ? SystemDividerType::LEFT : SystemDividerType::RIGHT;
+        return score.system_divider(idx, type);
+    }
+    const auto *label = loia::get_if<MeasureDecoration>(&target);
+    if (!label) return nullptr;
+    const auto *measure = measure_of(score, label->measure);
+    if (!measure || label->staff >= measure->mstaves().size()) return nullptr;
+    const auto &row = measure->mstaves()[label->staff];
+    const EngravingItem *item = nullptr;
+    switch (label->slot) {
+        case MeasureDecorationSlot::MeasureNumber: item = row.measure_number(); break;
+        case MeasureDecorationSlot::MMRestRange: item = row.mm_range_text(); break;
+        case MeasureDecorationSlot::SpacerUp: item = row.vspacer_up(); break;
+        case MeasureDecorationSlot::SpacerDown: item = row.vspacer_down(); break;
+    }
+    return item && !item->generated() ? item : nullptr;
+}
+
+const MMRestDecoration *const_range_record(const Score &score, const MMRestDecorationTarget &target) {
+    const auto *first = measure_of(score, target.first);
+    const auto *last = measure_of(score, target.last);
+    if (!first || !last || first->is_after(last) || target.staff >= first->mstaves().size()) return nullptr;
+    const auto &row = first->mstaves()[target.staff];
+    return row.decoration(EngravingObject::dom_handle(last));
+}
+
+EngravingItem *child_owner(Score &score, const ChildOverride &target, bool promote) {
+    auto *object = resolve_source(score, target.owner);
+    if (!object || !object->is_engraving_item()) return nullptr;
+    auto *item = to_engraving_item(object);
+    if (target.key.role != AuthoredChildRole::BEAM_FRAGMENT || !item->is_chord_rest()) return item;
+    auto &member = *to_chord_rest(item);
+    if (auto *beam = member.authored_beam()) return beam;
+    const auto group = compute_beam_group(member);
+    if (auto *beam = group_owner(group, member)) return beam;
+    if (!promote || target.key.direction > 1 || target.key.subordinal || target.key.ordinal >= beam_fragment_bound(group)) return nullptr;
+    return EditBeam::promote_group(member);
 }
 
 EngravingItem *decoration_item(Score &score, const AuthoredTarget &target, bool create) {
@@ -228,13 +296,13 @@ Beam *EditBeam::promote_group(ChordRest &member) {
     return beam;
 }
 
-loia::Optional<PropertyValue> get_authored(Score &score, const AuthoredTarget &target, Pid pid) {
+loia::Optional<PropertyValue> get_authored(const Score &score, const AuthoredTarget &target, Pid pid) {
     LayoutReadBarrier barrier;
     if (pid < Pid::SUBTYPE || pid >= Pid::END) return loia::nullopt;
     if (auto *child = loia::get_if<ChildOverride>(&target)) {
-        if (auto *owner = child_owner(score, *child, false)) return child_override(*owner, child->key, pid);
+        if (const auto *owner = const_child_owner(score, *child)) return child_override(*owner, child->key, pid);
     } else if (auto *range = loia::get_if<MMRestDecorationTarget>(&target)) {
-        auto *record = range_record(score, *range, false);
+        const auto *record = const_range_record(score, *range);
         if (!record) return loia::nullopt;
         if (range->slot == MMRestDecorationSlot::Rest) {
             if (auto *entry = record->authored.find({}, pid)) {
@@ -248,7 +316,7 @@ loia::Optional<PropertyValue> get_authored(Score &score, const AuthoredTarget &t
             const auto &gap = up ? record->up : record->down;
             if (gap) return PropertyValue(*gap);
         }
-    } else if (auto *item = decoration_item(score, target, false)) {
+    } else if (const auto *item = const_decoration_item(score, target)) {
         auto value = item->get_property(pid);
         if (value.is_valid()) return value;
     }

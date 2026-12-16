@@ -416,6 +416,7 @@ struct BeamGroupStep {
 // Source-only transitions shared by rendering and authored-beam edits. END closes
 // an established beam, but does not close the initial pair or a pending rest.
 loia::Vec<ChordRest *> compute_beam_group(ChordRest &anchor);
+loia::Vec<const ChordRest *> compute_beam_group(const ChordRest &anchor);
 loia::usize beam_fragment_bound(loia::Span<ChordRest *const> members);
 
 inline BeamGroupStep beam_group_step(const ChordRest *pending, bool active, const ChordRest *cr, BeamMode mode, bool grace) {

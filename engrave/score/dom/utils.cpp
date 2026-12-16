@@ -54,7 +54,7 @@ import :score;
 namespace engrave::score {
 RectF handle_rect(const PointF &pos) { return RectF(pos.x() - 4, pos.y() - 4, 8, 8); }
 
-Measure *Score::tick2measure(const Fraction &tick) const {
+Measure *Score::tick2measure(const Fraction &tick) {
     if (tick == Fraction(-1, 1)) { // special number
         return last_measure();
     }
@@ -65,7 +65,18 @@ Measure *Score::tick2measure(const Fraction &tick) const {
     return measures_.measure_by_tick(tick.ticks());
 }
 
-Measure *Score::tick2measure_mm(const Fraction &t) const {
+const Measure *Score::tick2measure(const Fraction &tick) const {
+    if (tick == Fraction(-1, 1)) { // special number
+        return last_measure();
+    }
+    if (tick <= Fraction(0, 1)) {
+        return first_measure();
+    }
+
+    return measures_.measure_by_tick(tick.ticks());
+}
+
+Measure *Score::tick2measure_mm(const Fraction &t) {
     Fraction tick(t);
     if (tick == Fraction(-1, 1)) {
         return last_measure_mm();
@@ -83,7 +94,25 @@ Measure *Score::tick2measure_mm(const Fraction &t) const {
     return measure->covering_mm_rest_or_this();
 }
 
-MeasureBase *Score::tick2measure_base(const Fraction &tick) const {
+const Measure *Score::tick2measure_mm(const Fraction &t) const {
+    Fraction tick(t);
+    if (tick == Fraction(-1, 1)) {
+        return last_measure_mm();
+    }
+    if (tick < Fraction(0, 1)) {
+        tick = Fraction(0, 1);
+    }
+
+    const Measure *measure = measures_.measure_by_tick(t.ticks());
+    if (!measure) {
+        LOGD("tick2measureMM %d not found", tick.ticks());
+        return nullptr;
+    }
+
+    return measure->covering_mm_rest_or_this();
+}
+
+MeasureBase *Score::tick2measure_base(const Fraction &tick) {
     if (tick == Fraction(-1, 1)) { // special number
         return measures_.last();
     }
@@ -94,13 +123,32 @@ MeasureBase *Score::tick2measure_base(const Fraction &tick) const {
     return measures_.first_measure_base_at_tick(tick.ticks());
 }
 
-Segment *Score::tick2segment_mm(const Fraction &tick, bool first, SegmentType st) const { return tick2segment(tick, first, st, true); }
+const MeasureBase *Score::tick2measure_base(const Fraction &tick) const {
+    if (tick == Fraction(-1, 1)) { // special number
+        return measures_.last();
+    }
+    if (tick <= Fraction(0, 1)) {
+        return measures_.first();
+    }
 
-Segment *Score::tick2segment_mm(const Fraction &tick) const { return tick2segment(tick, false, SegmentType::ALL, true); }
+    return measures_.first_measure_base_at_tick(tick.ticks());
+}
 
-Segment *Score::tick2segment_mm(const Fraction &tick, bool first) const { return tick2segment(tick, first, SegmentType::ALL, true); }
+Segment *Score::tick2segment_mm(const Fraction &tick, bool first, SegmentType st) { return tick2segment(tick, first, st, true); }
 
-Segment *Score::tick2segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) const {
+const Segment *Score::tick2segment_mm(const Fraction &tick, bool first, SegmentType st) const {
+    return tick2segment(tick, first, st, true);
+}
+
+Segment *Score::tick2segment_mm(const Fraction &tick) { return tick2segment(tick, false, SegmentType::ALL, true); }
+
+const Segment *Score::tick2segment_mm(const Fraction &tick) const { return tick2segment(tick, false, SegmentType::ALL, true); }
+
+Segment *Score::tick2segment_mm(const Fraction &tick, bool first) { return tick2segment(tick, first, SegmentType::ALL, true); }
+
+const Segment *Score::tick2segment_mm(const Fraction &tick, bool first) const { return tick2segment(tick, first, SegmentType::ALL, true); }
+
+Segment *Score::tick2segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) {
     Fraction tick(t);
     Measure *m;
     if (use_m_mrest) {
@@ -143,23 +191,88 @@ Segment *Score::tick2segment(const Fraction &t, bool first, SegmentType st, bool
     return prev_match < n ? items[prev_match] : nullptr;
 }
 
-Segment *Score::tick2segment(const Fraction &tick) const { return tick2segment(tick, false, SegmentType::ALL, false); }
+const Segment *Score::tick2segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) const {
+    Fraction tick(t);
+    const Measure *m;
+    if (use_m_mrest) {
+        m = tick2measure_mm(tick);
+        if (m && m->is_mm_rest() && tick != m->end_tick()) {
+            tick = m->tick();
+        }
+    } else {
+        m = tick2measure(tick);
+    }
 
-Segment *Score::tick2segment(const Fraction &tick, bool first) const { return tick2segment(tick, first, SegmentType::ALL, false); }
+    if (m == 0) {
+        LOGD() << "no measure for tick " << tick.ticks();
+        return nullptr;
+    }
+    const Fraction mtick = m->tick();
+    const auto &keys = m->segments().keys();
+    const auto &items = m->segments().items();
+    const loia::usize n = keys.size();
+    loia::usize prev_match = n;
+    for (loia::usize i = 0; i < n; ++i) {
+        if (!(keys[i].type & st)) {
+            continue;
+        }
+        const Fraction t1 = mtick + keys[i].rtick;
+        if (prev_match < n) {
+            if (tick < t1) {
+                return items[prev_match];
+            }
+            prev_match = n;
+        }
+        if (tick == t1) {
+            if (first) {
+                return items[i];
+            }
+            prev_match = i;
+        }
+    }
+    return prev_match < n ? items[prev_match] : nullptr;
+}
+
+Segment *Score::tick2segment(const Fraction &tick) { return tick2segment(tick, false, SegmentType::ALL, false); }
+
+const Segment *Score::tick2segment(const Fraction &tick) const { return tick2segment(tick, false, SegmentType::ALL, false); }
+
+Segment *Score::tick2segment(const Fraction &tick, bool first) { return tick2segment(tick, first, SegmentType::ALL, false); }
+
+const Segment *Score::tick2segment(const Fraction &tick, bool first) const { return tick2segment(tick, first, SegmentType::ALL, false); }
 
 /// return the segment at this tick position if any or
 /// the first segment *before* this tick position
 
-Segment *Score::tick2left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
+Segment *Score::tick2left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) {
     Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
     if (m == 0) {
         LOGD("tick2leftSegment(): not found tick %d", tick.ticks());
-        return 0;
+        return nullptr;
     }
 
     // loop over all segments
-    Segment *ps = 0;
+    Segment *ps = nullptr;
     for (auto *s : m->segments_view(seg_type)) {
+        if (tick < s->tick()) {
+            return ps;
+        } else if (tick == s->tick()) {
+            return s;
+        }
+        ps = s;
+    }
+    return ps;
+}
+
+const Segment *Score::tick2left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
+    const Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
+    if (m == 0) {
+        LOGD("tick2leftSegment(): not found tick %d", tick.ticks());
+        return nullptr;
+    }
+
+    const Segment *ps = nullptr;
+    for (const auto *s : m->segments_view(seg_type)) {
         if (tick < s->tick()) {
             return ps;
         } else if (tick == s->tick()) {
@@ -173,23 +286,34 @@ Segment *Score::tick2left_segment(const Fraction &tick, bool use_m_mrest, Segmen
 /// return the segment at this tick position if any or
 /// the first segment *after* this tick position
 
-Segment *Score::tick2right_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
+Segment *Score::tick2right_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) {
     Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
     if (m == 0) {
-        //LOGD("tick2nearestSegment(): not found tick %d", tick.ticks());
-        return 0;
+        return nullptr;
     }
-    // loop over all segments
     for (Segment *s = m->first(seg_type); s; s = s->next1(seg_type)) {
         if (tick <= s->tick()) {
             return s;
         }
     }
-    return 0;
+    return nullptr;
+}
+
+const Segment *Score::tick2right_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
+    const Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
+    if (m == 0) {
+        return nullptr;
+    }
+    for (const Segment *s = m->first(seg_type); s; s = s->next1(seg_type)) {
+        if (tick <= s->tick()) {
+            return s;
+        }
+    }
+    return nullptr;
 }
 
 BeatType Score::tick2beat_type(const Fraction &tick) const {
-    Measure *m = tick2measure(tick);
+    const Measure *m = tick2measure(tick);
     Fraction msr_tick = m->tick();
     TimeSigFrac time_sig = sigmap()->timesig(msr_tick).nominal();
 
@@ -998,7 +1122,7 @@ void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, l
     }
 }
 
-loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia::Vec<Staff *> &staves) {
+loia::Vec<EngravingItem *> collect_system_objects(Score *score, const loia::Vec<Staff *> &staves) {
 
     loia::Vec<EngravingItem *> result;
 
@@ -1362,7 +1486,7 @@ loia::Vec<const Measure *> find_following_repeat_measures(const Measure *measure
     return measures;
 }
 
-loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure) {
+loia::Vec<const Measure *> find_previous_repeat_measures(const Measure *measure) {
     const MasterScore *master = measure->master_score();
     const Score *score = measure->score();
 
@@ -1370,7 +1494,7 @@ loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure) {
 
     const RepeatList &repeat_list = master->repeat_list(true);
 
-    loia::Vec<Measure *> measures;
+    loia::Vec<const Measure *> measures;
 
     if (repeat_list.empty()) {
         return measures;
@@ -1386,7 +1510,7 @@ loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure) {
         // Get next segment
         const RepeatSegment *prev_seg = *prev_seg_it;
         const Measure *last_master_measure = prev_seg->last_measure();
-        Measure *last_measure = last_master_measure ? score->tick2measure_mm(last_master_measure->tick()) : nullptr;
+        const Measure *last_measure = last_master_measure ? score->tick2measure_mm(last_master_measure->tick()) : nullptr;
         if (!last_measure) {
             continue;
         }
@@ -1402,8 +1526,7 @@ bool repeat_has_partial_lyric_line(const Measure *end_repeat_measure) {
     const Score *score = end_repeat_measure->score();
 
     for (const Measure *measure : measures) {
-        const SpannerMap::IntervalList &spanners =
-            score->spanner_map().find_overlapping(measure->tick().ticks(), measure->end_tick().ticks());
+        const auto spanners = score->spanner_map().find_overlapping(measure->tick().ticks(), measure->end_tick().ticks());
 
         for (auto &spanner : spanners) {
             if (spanner.value->is_partial_lyrics_line() && spanner.start == measure->tick().ticks()) {
@@ -1685,9 +1808,14 @@ void update_percussion_notes(Chord *c, const Drumset *drumset) {
 } // namespace engrave::score
 
 namespace engrave::score {
-Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) const {
+Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) {
+    const Segment *seg = static_cast<const Score *>(this)->find_rendered_segment(t, first, st, use_m_mrest);
+    return seg ? resolve(SegmentId{seg->dom_id()}) : nullptr;
+}
+
+const Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType st, bool use_m_mrest) const {
     Fraction tick(t);
-    Measure *m;
+    const Measure *m;
     if (use_m_mrest) {
         m = tick2measure_mm(tick);
         // When mmRest force tick to the first segment of mmRest.
@@ -1700,10 +1828,10 @@ Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType
 
     if (m == 0) {
         LOGD() << "no measure for tick " << tick.ticks();
-        return 0;
+        return nullptr;
     }
-    Segment *match = nullptr;
-    for (auto *segment : m->rendered().segments(st)) {
+    const Segment *match = nullptr;
+    for (const auto *segment : m->rendered().segments(st)) {
         if (segment->tick() > tick) break;
         if (segment->tick() == tick) {
             if (first) return segment;
@@ -1713,15 +1841,20 @@ Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType
     return match;
 }
 
-Segment *Score::find_rendered_left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
-    Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
+Segment *Score::find_rendered_left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) {
+    const Segment *seg = static_cast<const Score *>(this)->find_rendered_left_segment(tick, use_m_mrest, seg_type);
+    return seg ? resolve(SegmentId{seg->dom_id()}) : nullptr;
+}
+
+const Segment *Score::find_rendered_left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
+    const Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
     if (m == 0) {
         LOGD("tick2leftSegment(): not found tick %d", tick.ticks());
-        return 0;
+        return nullptr;
     }
 
-    Segment *ps = 0;
-    for (auto *s : m->rendered().segments(seg_type)) {
+    const Segment *ps = nullptr;
+    for (const auto *s : m->rendered().segments(seg_type)) {
         if (tick < s->tick()) {
             return ps;
         } else if (tick == s->tick()) {
@@ -1732,18 +1865,22 @@ Segment *Score::find_rendered_left_segment(const Fraction &tick, bool use_m_mres
     return ps;
 }
 
-Segment *Score::find_rendered_right_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
-    Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
+Segment *Score::find_rendered_right_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) {
+    const Segment *seg = static_cast<const Score *>(this)->find_rendered_right_segment(tick, use_m_mrest, seg_type);
+    return seg ? resolve(SegmentId{seg->dom_id()}) : nullptr;
+}
+
+const Segment *Score::find_rendered_right_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
+    const Measure *m = use_m_mrest ? tick2measure_mm(tick) : tick2measure(tick);
     if (m == 0) {
-        //LOGD("tick2nearestSegment(): not found tick %d", tick.ticks());
-        return 0;
+        return nullptr;
     }
-    for (Segment *s = m->rendered().first(seg_type); s; s = rendered_next1(*s)) {
+    for (const Segment *s = m->rendered().first(seg_type); s; s = rendered_next1(*s)) {
         if ((s->segment_type() & seg_type) && tick <= s->tick()) {
             return s;
         }
     }
-    return 0;
+    return nullptr;
 }
 
 int jianpu_augmentation_lines_for_duration(const TDuration &duration) {

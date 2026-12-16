@@ -245,12 +245,12 @@ Result<Target> TargetContext::target(const MarkAnchor &anchor, loia::StrView fie
     return made;
 }
 
-Result<EngravingObject *> TargetContext::narrowed(const Target &target, EngravingObject *object) const {
+Result<const EngravingObject *> TargetContext::narrowed(const Target &target, const EngravingObject *object) const {
     if (!target.grace || !object) return object;
     if (!object->is_chord()) return fail(ErrorCode::EDIT_REJECTED, "a grace attachment requires a principal chord");
     const auto *chord = engrave::score::to_chord(object);
     int ordinal = 0;
-    for (auto *grace : target.grace->after ? chord->grace_notes_after() : chord->grace_notes_before())
+    for (const auto *grace : target.grace->after ? chord->grace_notes_after() : chord->grace_notes_before())
         if (ordinal++ == target.grace->ordinal) return grace;
     return fail(ErrorCode::EDIT_REJECTED, "the requested grace chord is missing on that side");
 }
@@ -261,7 +261,7 @@ Result<void> TargetContext::check_scope(const EngravingObject &object) const {
     return {};
 }
 
-Result<engrave::score::Measure *> TargetContext::measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score) {
+Result<const engrave::score::Measure *> TargetContext::const_measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score) {
     const auto &score = target_score(ordinal_score);
     auto &cache = measures_[score.dom_id()];
     if (cache.version != score.measure_membership_version) {
@@ -271,15 +271,15 @@ Result<engrave::score::Measure *> TargetContext::measure_at(MeasureIndex index, 
     auto &measures = cache.prefix;
     const auto ordinal = static_cast<loia::usize>(index.index);
     while (measures.size() <= ordinal) {
-        auto *next = measures.empty() ? score.first_measure() : measures.back()->next_measure();
+        const auto *next = measures.empty() ? score.first_measure() : measures.back()->next_measure();
         if (!next) return past_end(PositionError::Kind::MEASURE, index.index, measures.size(), ErrorCode::EDIT_REJECTED);
         measures.push_back(next);
     }
     return measures[ordinal];
 }
 
-Result<Position> TargetContext::position(const Target &target) {
-    const auto locate = [&]() -> Result<Position> {
+Result<ConstPosition> TargetContext::const_position(const Target &target) {
+    const auto locate = [&]() -> Result<ConstPosition> {
         if (const auto *address = loia::get_if<SegmentAddress>(&target.ref)) {
             const auto measure = segment_measure(source_, *address);
             if (!measure) return loia::Unexpected(measure.error());
@@ -288,11 +288,11 @@ Result<Position> TargetContext::position(const Target &target) {
                 return fail(ErrorCode::INVALID_ARGUMENT, "the measure cannot be edited");
             if (const auto staves = (*measure)->score()->nstaves(); static_cast<loia::usize>(address->staff) >= staves)
                 return past_end(PositionError::Kind::STAFF, address->staff, staves, ErrorCode::INVALID_ARGUMENT);
-            return Position{*address, *measure};
+            return ConstPosition{*address, *measure};
         }
 
         RelativePosition relative;
-        Result<engrave::score::Measure *> measure = nullptr;
+        Result<const engrave::score::Measure *> measure = nullptr;
         if (const auto *named = loia::get_if<MeasurePosition>(&target.ref)) {
             relative = {{}, named->staff, named->voice, named->offset};
             const auto found = resolve(source_, named->measure);
@@ -303,7 +303,7 @@ Result<Position> TargetContext::position(const Target &target) {
             measure = engrave::score::to_measure(found->object);
         } else {
             relative = loia::get<RelativePosition>(target.ref);
-            measure = measure_at(relative.measure);
+            measure = const_measure_at(relative.measure);
         }
         if (!measure) return loia::Unexpected(measure.error());
         if (const auto staves = (*measure)->score()->nstaves(); static_cast<loia::usize>(relative.staff) >= staves)
@@ -326,7 +326,7 @@ Result<Position> TargetContext::position(const Target &target) {
             return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED,
                                           .message = "offset produces an unrepresentable score position",
                                           .reason = Reason::UNREPRESENTABLE_TIME});
-        return Position{
+        return ConstPosition{
             {from_engine((*measure)->eid()), relative.staff, relative.voice, {tick->numerator64(), tick->denominator64()}, "ChordRest"},
             *measure};
     };
@@ -340,11 +340,12 @@ Result<Position> TargetContext::position(const Target &target) {
     return result;
 }
 
-Result<engrave::score::Segment *> TargetContext::segment(const Position &position, const Target &target, bool allow_missing) const {
-    const auto locate = [&]() -> Result<engrave::score::Segment *> {
+Result<const engrave::score::Segment *> TargetContext::const_segment(const ConstPosition &position, const Target &target,
+                                                                     bool allow_missing) const {
+    const auto locate = [&]() -> Result<const engrave::score::Segment *> {
         const bool relative = !loia::holds_alternative<SegmentAddress>(target.ref);
         bool ambiguous = false;
-        auto *segment = find_segment(*position.measure, position.address, &ambiguous);
+        const auto *segment = find_segment(*position.measure, position.address, &ambiguous);
         if (ambiguous)
             return fail(ErrorCode::EDIT_REJECTED, loia::format("more than one {} segment matches this onset", position.address.kind));
         if (!segment) {
@@ -360,42 +361,21 @@ Result<engrave::score::Segment *> TargetContext::segment(const Position &positio
     return in_field(locate(), target.field);
 }
 
-Result<SegmentTrack> TargetContext::segment_track(const Target &target) {
-    const auto at = position(target);
+Result<ConstSegmentTrack> TargetContext::const_segment_track(const Target &target) {
+    const auto at = const_position(target);
     if (!at) return loia::Unexpected(at.error());
-    const auto found = segment(*at, target);
+    const auto found = const_segment(*at, target);
     if (!found) return loia::Unexpected(found.error());
-    return SegmentTrack{*found, engrave::score::staff2track(at->address.staff, at->address.voice)};
+    return ConstSegmentTrack{*found, engrave::score::staff2track(at->address.staff, at->address.voice)};
 }
 
-Result<engrave::score::ChordRest *> TargetContext::chord_rest_at(const Target &target) {
-    EngravingObject *item = nullptr;
+Result<const EngravingObject *> TargetContext::const_object(const Target &target, const engrave::score::Score *ordinal_score) {
     if (target.is_position()) {
-        const auto at = segment_track(target);
-        if (!at) return loia::Unexpected(at.error());
-        item = at->segment->element(at->track);
-    } else {
-        const auto found = object(target);
-        if (!found) return loia::Unexpected(found.error());
-        item = *found;
-        if (item->is_note()) item = engrave::score::to_note(item)->chord();
-    }
-    if (item && item->is_chord_rest()) {
-        const auto found = in_field(narrowed(target, item), target.field);
-        if (!found) return loia::Unexpected(found.error());
-        return engrave::score::to_chord_rest(*found);
-    }
-    const auto code = target.is_position() ? ErrorCode::EDIT_REJECTED : ErrorCode::INVALID_ARGUMENT;
-    return fail(code, loia::format("{}: a chord or rest is required at the requested position", target.field));
-}
-
-Result<EngravingObject *> TargetContext::object(const Target &target, engrave::score::Score *ordinal_score) {
-    if (target.is_position()) {
-        const auto found = segment_track(target);
+        const auto found = const_segment_track(target);
         if (!found) return loia::Unexpected(found.error());
         return found->segment;
     }
-    const auto locate = [&]() -> Result<EngravingObject *> {
+    const auto locate = [&]() -> Result<const EngravingObject *> {
         if (const auto *part = loia::get_if<PartIndex>(&target.ref)) {
             const auto &parts = target_score(ordinal_score).parts();
             if (static_cast<loia::usize>(part->index) >= parts.size())
@@ -403,12 +383,12 @@ Result<EngravingObject *> TargetContext::object(const Target &target, engrave::s
             return parts[part->index];
         }
         if (const auto *element = loia::get_if<ElementAt>(&target.ref)) {
-            const auto measure = measure_at(element->at.measure);
+            const auto measure = const_measure_at(element->at.measure);
             if (!measure) return loia::Unexpected(measure.error());
             return element_at(**measure, *element, target.selector, target.pitch_mode);
         }
         if (const auto *measure = loia::get_if<MeasureIndex>(&target.ref)) {
-            const auto found = measure_at(*measure, ordinal_score);
+            const auto found = const_measure_at(*measure, ordinal_score);
             if (!found) return loia::Unexpected(found.error());
             return *found;
         }
@@ -423,14 +403,14 @@ Result<EngravingObject *> TargetContext::object(const Target &target, engrave::s
             if (made->item >= list.size()) {
                 return fail(ErrorCode::INVALID_ARGUMENT, "the earlier operation did not create the requested element");
             }
-            EngravingObject *object = source_.eid_register()->live_item(list[made->item]);
+            const EngravingObject *object = source_.eid_register()->live_item(list[made->item]);
             if (!object) {
                 return fail(ErrorCode::STALE_HANDLE, "the element created by the earlier operation is no longer part of the score");
             }
             return object;
         }
         if (target.epoch == epoch_) {
-            if (auto *object = source_.eid_register()->live_item(target.handle)) return object;
+            if (const auto *object = source_.eid_register()->live_item(target.handle)) return object;
             return fail(ErrorCode::STALE_HANDLE, "the prepared source element is no longer live");
         }
         const auto again = resolve(source_, loia::get<ElementId>(target.ref));
@@ -468,6 +448,70 @@ static auto checked_score(auto &master, const ScoreSel &selection) -> decltype(s
 Result<const engrave::score::Score *> TargetContext::score(const ScoreSel &selection) const { return checked_score(source_, selection); }
 
 Result<engrave::score::Score *> EditContext::score(const ScoreSel &selection) const { return checked_score(master_, selection); }
+
+EngravingObject *EditContext::mut_object(const EngravingObject *object) const {
+    if (!object) return nullptr;
+    if (object->is_score()) return master_.resolve_score_slot(object->dom_id());
+    if (const engrave::score::Score *sc = object->score()) {
+        if (engrave::score::Score *mut_sc = master_.resolve_score_slot(sc->dom_id())) {
+            return mut_sc->resolve_object(object->dom_id());
+        }
+    }
+    return nullptr;
+}
+
+Result<engrave::score::Measure *> EditContext::measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score) {
+    const auto found = const_measure_at(index, ordinal_score);
+    if (!found) return loia::Unexpected(found.error());
+    return engrave::score::to_measure(mut_object(*found));
+}
+
+Result<Position> EditContext::position(const Target &target) {
+    const auto found = const_position(target);
+    if (!found) return loia::Unexpected(found.error());
+    return Position{found->address, engrave::score::to_measure(mut_object(found->measure))};
+}
+
+Result<engrave::score::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
+    const auto found = const_segment(ConstPosition{position.address, position.measure}, target, allow_missing);
+    if (!found) return loia::Unexpected(found.error());
+    return engrave::score::to_segment(mut_object(*found));
+}
+
+Result<SegmentTrack> EditContext::segment_track(const Target &target) {
+    const auto at = position(target);
+    if (!at) return loia::Unexpected(at.error());
+    const auto found = segment(*at, target);
+    if (!found) return loia::Unexpected(found.error());
+    return SegmentTrack{*found, engrave::score::staff2track(at->address.staff, at->address.voice)};
+}
+
+Result<engrave::score::ChordRest *> EditContext::chord_rest_at(const Target &target) {
+    EngravingObject *item = nullptr;
+    if (target.is_position()) {
+        const auto at = segment_track(target);
+        if (!at) return loia::Unexpected(at.error());
+        item = at->segment->element(at->track);
+    } else {
+        const auto found = object(target);
+        if (!found) return loia::Unexpected(found.error());
+        item = *found;
+        if (item->is_note()) item = engrave::score::to_note(item)->chord();
+    }
+    if (item && item->is_chord_rest()) {
+        const auto found = in_field(narrowed(target, item), target.field);
+        if (!found) return loia::Unexpected(found.error());
+        return engrave::score::to_chord_rest(mut_object(*found));
+    }
+    const auto code = target.is_position() ? ErrorCode::EDIT_REJECTED : ErrorCode::INVALID_ARGUMENT;
+    return fail(code, loia::format("{}: a chord or rest is required at the requested position", target.field));
+}
+
+Result<EngravingObject *> EditContext::object(const Target &target, engrave::score::Score *ordinal_score) {
+    const auto found = const_object(target, ordinal_score);
+    if (!found) return loia::Unexpected(found.error());
+    return mut_object(*found);
+}
 
 void EditContext::created(EngravingObject *object) {
     created_[op_].push_back(object ? master_.eid_register()->enroll(*object) : engrave::score::SourceHandle{});

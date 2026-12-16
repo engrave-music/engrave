@@ -693,16 +693,17 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
     auto *measure = master.first_measure();
     REQUIRE(measure != nullptr);
     const auto &rendered = measure->ldata()->rendered;
+    const loia::Vec<const Segment *> expected_rendered(rendered.begin(), rendered.end());
     REQUIRE(rendered.size() >= 2u);
 
-    loia::Vec<Segment *> forward;
-    for (auto *s : measure->rendered()) forward.push_back(s);
-    CHECK(forward == rendered);
+    loia::Vec<const Segment *> forward;
+    for (const auto *s : measure->rendered()) forward.push_back(s);
+    CHECK(forward == expected_rendered);
 
-    loia::Vec<Segment *> reverse;
-    for (auto *s : measure->rendered().reversed()) reverse.push_back(s);
+    loia::Vec<const Segment *> reverse;
+    for (const auto *s : measure->rendered().reversed()) reverse.push_back(s);
     loia::reverse(reverse.begin(), reverse.end());
-    CHECK(reverse == rendered);
+    CHECK(reverse == expected_rendered);
 
     // An output segment inserted into the measure must update cached indices for all siblings.
     Segment *extra = nullptr;
@@ -712,14 +713,15 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
     }
     measure->add_output_segment(extra);
     const auto &after_insert = measure->ldata()->rendered;
+    const loia::Vec<const Segment *> expected_after_insert(after_insert.begin(), after_insert.end());
     REQUIRE(after_insert.size() == forward.size() + 1);
-    loia::Vec<Segment *> rebuilt_forward;
-    for (auto *s : measure->rendered()) rebuilt_forward.push_back(s);
-    CHECK(rebuilt_forward == after_insert);
-    loia::Vec<Segment *> rebuilt_reverse;
-    for (auto *s : measure->rendered().reversed()) rebuilt_reverse.push_back(s);
+    loia::Vec<const Segment *> rebuilt_forward;
+    for (const auto *s : measure->rendered()) rebuilt_forward.push_back(s);
+    CHECK(rebuilt_forward == expected_after_insert);
+    loia::Vec<const Segment *> rebuilt_reverse;
+    for (const auto *s : measure->rendered().reversed()) rebuilt_reverse.push_back(s);
     loia::reverse(rebuilt_reverse.begin(), rebuilt_reverse.end());
-    CHECK(rebuilt_reverse == after_insert);
+    CHECK(rebuilt_reverse == expected_after_insert);
 
     const auto view = measure->rendered();
     CHECK(view.find_segment_r(SegmentType::TIME_TICK, Fraction(1, 8)) == extra);
@@ -742,10 +744,10 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
 
     // Clearing rendered falls back to the source handle list.
     measure->mutldata()->rendered.clear();
-    loia::Vec<Segment *> source_forward;
-    for (auto *s : measure->rendered()) source_forward.push_back(s);
-    loia::Vec<Segment *> expected_source;
-    for (auto *s = measure->first(); s; s = s->next()) expected_source.push_back(s);
+    loia::Vec<const Segment *> source_forward;
+    for (const auto *s : measure->rendered()) source_forward.push_back(s);
+    loia::Vec<const Segment *> expected_source;
+    for (const auto *s = measure->first(); s; s = s->next()) expected_source.push_back(s);
     CHECK(source_forward == expected_source);
 }
 

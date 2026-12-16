@@ -75,7 +75,7 @@ public:
         align_ = a;
     }
 
-    inline DomHandleRange<EngravingItem> leafs() const noexcept { return DomHandleRange<EngravingItem>(score(), leafs_.as_span()); }
+    inline DomHandleRange<EngravingItem> leafs() const noexcept { return DomHandleRange<EngravingItem>(score_, leafs_.as_span()); }
 
     inline const loia::Vec<ItemId> &leaf_ids() const noexcept { return leafs_; }
 
@@ -405,7 +405,7 @@ public:
     Measure *next_measure_mm() const;
     Measure *prev_measure_mm() const;
 
-    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score_, el_.as_span()); }
 
     inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
@@ -618,19 +618,46 @@ struct IndexedView {
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);
 
-    inline MeasureBase *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.front()); }
+    inline MeasureBase *first() noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.front()); }
 
-    inline MeasureBase *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
+    inline const MeasureBase *first() const noexcept {
+        return items_.empty() ? nullptr : resolve_dom_handle(static_cast<const Score *>(owner_), items_.front());
+    }
 
-    inline DomHandleRange<MeasureBase> items() const noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
+    inline MeasureBase *last() noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
+
+    inline const MeasureBase *last() const noexcept {
+        return items_.empty() ? nullptr : resolve_dom_handle(static_cast<const Score *>(owner_), items_.back());
+    }
+
+    inline DomHandleRange<MeasureBase> items() noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
+
+    inline DomHandleRange<const MeasureBase> items() const noexcept {
+        return DomHandleRange<const MeasureBase>(static_cast<const Score *>(owner_), items_.as_span());
+    }
 
 private:
     friend struct Score;
     friend struct MeasureBase;
 
     template <typename T>
-    inline auto view() const noexcept {
+    inline auto view() noexcept {
         return IndexedView{[score = owner_, ids = items_.as_span()](loia::usize i) -> T * {
+                               const auto id = ids[i];
+                               if constexpr (loia::is_same_v<loia::remove_cv_t<T>, Measure>) {
+                                   if (id.type() != ElementType::MEASURE) return nullptr;
+                                   return resolve_dom_handle(score, MeasureId{id.id});
+                               } else {
+                                   return resolve_dom_handle(score, id);
+                               }
+                           },
+                           0u, items_.size()};
+    }
+
+    template <typename T>
+        requires loia::is_const_v<T>
+    inline auto view() const noexcept {
+        return IndexedView{[score = static_cast<const Score *>(owner_), ids = items_.as_span()](loia::usize i) -> T * {
                                const auto id = ids[i];
                                if constexpr (loia::is_same_v<loia::remove_cv_t<T>, Measure>) {
                                    if (id.type() != ElementType::MEASURE) return nullptr;
@@ -653,8 +680,10 @@ public:
 
     inline const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
 
-    inline MeasureBase *at(loia::usize idx) const noexcept {
-        return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr;
+    inline MeasureBase *at(loia::usize idx) noexcept { return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr; }
+
+    inline const MeasureBase *at(loia::usize idx) const noexcept {
+        return idx < items_.size() ? resolve_dom_handle(static_cast<const Score *>(owner_), items_[idx]) : nullptr;
     }
 
     void clear();
@@ -673,8 +702,10 @@ public:
     void sync_tick(loia::u32 idx, int tick);
     void update_tick_index();
 
-    Measure *measure_by_tick(int tick) const;
-    MeasureBase *first_measure_base_at_tick(int tick) const;
+    Measure *measure_by_tick(int tick);
+    const Measure *measure_by_tick(int tick) const;
+    MeasureBase *first_measure_base_at_tick(int tick);
+    const MeasureBase *first_measure_base_at_tick(int tick) const;
 
 private:
     friend struct TxAccess;

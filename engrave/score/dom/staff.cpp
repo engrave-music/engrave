@@ -123,8 +123,27 @@ void Staff::trigger_layout_impl() { score()->set_layout_all(idx(), this); }
 
 void Staff::trigger_layout(const Fraction &tick) { score()->set_layout(tick, idx()); }
 
-Staff *Staff::find_linked_in_score_impl(const Score *score) const {
-    for (Staff *staff : score->staves()) {
+Staff *Staff::find_linked_in_score_impl(const Score *target_score) {
+    if (!target_score || !score()) return nullptr;
+    Score *mut_target = nullptr;
+    for (Score *s : score()->master_score()->score_list()) {
+        if (s == target_score) {
+            mut_target = s;
+            break;
+        }
+    }
+    if (!mut_target) return nullptr;
+    for (Staff *staff : mut_target->staves()) {
+        if (staff->id() == id()) {
+            return staff;
+        }
+    }
+    return nullptr;
+}
+
+const Staff *Staff::find_linked_in_score_impl(const Score *score) const {
+    if (!score) return nullptr;
+    for (const Staff *staff : score->staves()) {
         if (staff->id() == id()) {
             return staff;
         }
@@ -153,7 +172,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
 
     track_idx_t ref_track = original_track;
     if (linked_staff->id() != id()) {
-        Staff *corresponding_staff_in_this_score = linked_staff->find_linked_in_score(this_score);
+        const Staff *corresponding_staff_in_this_score = linked_staff->find_linked_in_score(this_score);
         if (!corresponding_staff_in_this_score) {
             return engrave::base::nidx;
         }
@@ -523,7 +542,7 @@ const Groups &Staff::group(const Fraction &tick) const {
         }
         return Groups::endings(ts->sig());
     }
-    Measure *m = score()->tick2measure(tick);
+    const Measure *m = score()->tick2measure(tick);
     return Groups::endings(m ? m->timesig() : Fraction(4, 4));
 }
 

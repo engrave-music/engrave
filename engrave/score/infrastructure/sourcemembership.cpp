@@ -112,7 +112,7 @@ static void for_each_source_child(EngravingObject &item, const Function &adopt, 
             if (!owner) return;
             for (auto *ancestor = owner; ancestor; ancestor = ancestor->ownership_parent()) {
                 if (ancestor == &item) {
-                    if (EngravingItem *mut = child->score() ? child->score()->resolve(ItemId{child->dom_id()}) : nullptr) adopt(mut);
+                    if (EngravingItem *mut = item.score() ? item.score()->resolve(ItemId{child->dom_id()}) : nullptr) adopt(mut);
                     break;
                 }
             }

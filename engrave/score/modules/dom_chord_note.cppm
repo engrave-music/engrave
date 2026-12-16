@@ -830,7 +830,7 @@ struct GraceNotesView {
         using reference = Chord *;
         using pointer = Chord **;
 
-        const Score *score = nullptr;
+        Score *score = nullptr;
         const loia::Vec<ChordId> *source = nullptr;
         loia::usize index = 0;
         bool after = false;
@@ -850,7 +850,7 @@ struct GraceNotesView {
         void skip_unmatched();
     };
 
-    const Score *score;
+    Score *score;
     const loia::Vec<ChordId> *source;
     bool after;
     bool filter_unplayable;
@@ -937,7 +937,8 @@ struct NoteParenthesisInfo {
     inline bool generated() const noexcept { return generated_; }
 
     loia::SmallVec<Note *, 4> notes() const;
-    loia::SmallVec<Note *, 4> notes(const Score *score) const;
+    loia::SmallVec<Note *, 4> notes(Score *score) const;
+    loia::SmallVec<const Note *, 4> notes(const Score *score) const;
 
     inline const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
 
@@ -1108,7 +1109,7 @@ public:
     void set_beam_extension(double extension);
     void set_beam_extension(double extension, rendering::score::LayoutDataStore &store) const;
 
-    inline DomHandleRange<Note> notes() const noexcept { return DomHandleRange<Note>(score(), notes_.as_span()); }
+    inline DomHandleRange<Note> notes() const noexcept { return DomHandleRange<Note>(score_, notes_.as_span()); }
 
     inline const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
 
@@ -1249,7 +1250,7 @@ public:
     void set_slash(bool flag, bool stemless);
     void remove_markings_impl(bool keep_tremolo = false);
 
-    inline DomHandleRange<Chord> grace_notes() const noexcept { return DomHandleRange<Chord>(score(), grace_notes_.as_span()); }
+    inline DomHandleRange<Chord> grace_notes() const noexcept { return DomHandleRange<Chord>(score_, grace_notes_.as_span()); }
 
     inline const loia::Vec<ChordId> &grace_note_ids() const noexcept { return grace_notes_; }
 
@@ -1346,7 +1347,7 @@ public:
     TremoloChordType tremolo_chord_type() const;
 
     inline DomHandleRange<Articulation> articulations() const noexcept {
-        return DomHandleRange<Articulation>(score(), articulations_.as_span());
+        return DomHandleRange<Articulation>(score_, articulations_.as_span());
     }
 
     inline const loia::Vec<ArticulationId> &articulation_ids() const noexcept { return articulations_; }
@@ -1790,6 +1791,9 @@ public:
     inline void set_line(int n) {
         before_write();
         line_ = n;
+        if (!LayoutReadBarrier::active() && has_layout_data()) {
+            mutldata()->layout_line = invalid_line;
+        }
     }
 
     inline int fret() const { return fret_; }
@@ -1937,7 +1941,7 @@ public:
 
     NoteType note_type() const;
 
-    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score_, el_.as_span()); }
 
     inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 

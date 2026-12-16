@@ -48,11 +48,11 @@ loia::Optional<Fraction> address_tick(const engrave::score::Fraction &value) {
 using engrave::score::MeasureBase;
 
 template <typename Function>
-void visit_measure_base(MeasureBase *mb, const Function &visit) {
+void visit_measure_base(auto *mb, const Function &visit) {
     // scanElements skips what is on a hidden staff and never hands out a chord
     // itself (only its notes, stem and the rest), so a measure's own lists and
     // segments are walked as well, and a chord is reached through its parts.
-    const auto visit_item = [&visit](EngravingItem *item) {
+    const auto visit_item = [&visit](auto *item) {
         visit(item);
         if (item->is_note() && engrave::score::source_object(*item)) {
             const auto &note = *engrave::score::to_note(item);
@@ -61,16 +61,21 @@ void visit_measure_base(MeasureBase *mb, const Function &visit) {
             for (auto *spanner : note.spanner_for())
                 if (spanner->anchor() == Spanner::Anchor::NOTE) visit(spanner);
         }
-        EngravingObject *parent = item->parent();
+        auto *parent = item->parent();
         if (parent && parent->is_chord_rest()) visit(parent);
         // A beam is referred to by the chords it joins, not held by a measure.
         if (item->is_chord_rest()) visit(engrave::score::to_chord_rest(item)->authored_beam());
     };
-    const auto visit_tree = [&visit_item](EngravingItem *item) {
+    constexpr bool const_walk = loia::is_const_v<loia::remove_pointer_t<decltype(mb)>>;
+    const auto visit_tree = [&visit_item](auto *item) {
         visit_item(item);
-        item->scan_elements([&visit_item](const EngravingItem *scanned) {
-            if (EngravingItem *mut = scanned->score() ? scanned->score()->resolve(engrave::score::ItemId{scanned->dom_id()}) : nullptr)
-                visit_item(mut);
+        item->scan_elements([&visit_item, item](const EngravingItem *scanned) {
+            if constexpr (const_walk) {
+                visit_item(scanned);
+            } else {
+                if (EngravingItem *mut = item->score() ? item->score()->resolve(engrave::score::ItemId{scanned->dom_id()}) : nullptr)
+                    visit_item(mut);
+            }
         });
     };
     visit(mb);
@@ -78,9 +83,9 @@ void visit_measure_base(MeasureBase *mb, const Function &visit) {
         visit_tree(mb);
         return;
     }
-    Measure *measure = engrave::score::to_measure(mb);
+    auto *measure = engrave::score::to_measure(mb);
 
-    for (EngravingItem *item : measure->el()) visit_tree(item);
+    for (auto *item : measure->el()) visit_tree(item);
     for (const auto &staff : measure->mstaves()) {
         visit(staff.measure_number());
         visit(staff.mm_range_text());
@@ -90,10 +95,10 @@ void visit_measure_base(MeasureBase *mb, const Function &visit) {
         if (auto *spacer = staff.vspacer_down()) visit_tree(spacer);
     }
     for (auto *segment : measure->segments_view()) {
-        for (EngravingItem *item : segment->elist()) {
+        for (auto *item : segment->elist()) {
             if (item) visit_tree(item);
         }
-        for (EngravingItem *item : segment->annotations()) visit_tree(item);
+        for (auto *item : segment->annotations()) visit_tree(item);
     }
 }
 
@@ -105,8 +110,8 @@ void for_each_object(auto &master, const Function &func) {
     };
     for (auto *score : master.score_list()) {
         visit(score);
-        for (Part *part : score->parts()) visit(part);
-        for (Staff *staff : score->staves()) {
+        for (auto *part : score->parts()) visit(part);
+        for (auto *staff : score->staves()) {
             visit(staff);
             for (auto *bracket : score->brackets(staff->idx())) visit(bracket);
         }
@@ -177,8 +182,8 @@ loia::StrView segment_token(SegmentType type) {
     return "Invalid";
 }
 
-template <typename Items>
-Result<Resolved> resolve_at(const Items &items, loia::i32 index, loia::StrView what) {
+template <typename ResultType, typename Items>
+Result<ResultType> resolve_at(const Items &items, loia::i32 index, loia::StrView what) {
     if (index < 0 || static_cast<loia::usize>(index) >= items.size()) {
         return loia::Unexpected(
             Error{.code = ErrorCode::STALE_HANDLE,
@@ -186,7 +191,7 @@ Result<Resolved> resolve_at(const Items &items, loia::i32 index, loia::StrView w
                   .reason = Reason::INDEX_OUT_OF_RANGE,
                   .range = IndexRange{what == "page" ? IndexRange::Kind::PAGE : IndexRange::Kind::ELEMENT, index, items.size()}});
     }
-    return Resolved{items[static_cast<loia::usize>(index)], false};
+    return ResultType{items[static_cast<loia::usize>(index)], false};
 }
 
 } // namespace
@@ -470,23 +475,28 @@ IdDiff batch_id_diff(MasterScore &master) {
     return diff_ids(before.as_span(), after.as_span());
 }
 
-static Result<Resolved> resolve_id(const engrave::score::EIDRegister &registry, const ElementId &id) {
+template <typename ResultType>
+static Result<ResultType> resolve_id(auto &registry, const ElementId &id) {
     const engrave::score::EID eid = to_engine(id);
     const auto handle = registry.handle_from_eid(eid);
     if (!handle.is_valid()) return fail(ErrorCode::NOT_FOUND, loia::format("no element has id {}", to_string(id)));
-    EngravingObject *object = registry.live_item(handle);
+    auto *object = registry.live_item(handle);
     if (!object || !registry.published(handle)) {
         return fail(ErrorCode::STALE_HANDLE, loia::format("the element with id {} is not part of the score", to_string(id)));
     }
-    return Resolved{object, true};
+    return ResultType{object, true};
 }
 
 const EngravingObject *find_published_item(const MasterScore &master, const ElementId &id) {
-    const auto item = resolve_id(*master.eid_register(), id);
+    const auto item = resolve_id<ConstResolved>(*master.eid_register(), id);
     return item ? item->object : nullptr;
 }
 
-Result<Resolved> resolve(const MasterScore &master, const ElementId &id) { return resolve_id(*master.eid_register(), id); }
+Result<Resolved> resolve(MasterScore &master, const ElementId &id) { return resolve_id<Resolved>(*master.eid_register(), id); }
+
+Result<ConstResolved> resolve(const MasterScore &master, const ElementId &id) {
+    return resolve_id<ConstResolved>(*master.eid_register(), id);
+}
 
 ScoreSel selection_of(const Score &score) {
     ScoreSel selection;
@@ -495,10 +505,11 @@ ScoreSel selection_of(const Score &score) {
 }
 
 // The score a selection names.
-template <class ScoreType>
+template <typename ScoreType>
 static Result<ScoreType *> select_score_impl(auto &master, const ScoreSel &selection) {
     if (!selection.excerpt) return &master;
-    const Result<Resolved> found = resolve_id(*master.eid_register(), *selection.excerpt);
+    using ResolvedType = loia::conditional_t<loia::is_const_v<ScoreType>, ConstResolved, Resolved>;
+    const Result<ResolvedType> found = resolve_id<ResolvedType>(*master.eid_register(), *selection.excerpt);
     if (!found) return loia::Unexpected(found.error());
     if (found->object->type() != ElementType::SCORE) {
         return loia::Unexpected(
@@ -536,15 +547,25 @@ Result<void> validate_segment_address(const SegmentAddress &address) {
     return {};
 }
 
-Result<Measure *> segment_measure(const MasterScore &master, const SegmentAddress &address) {
+template <typename MeasureType>
+static Result<MeasureType *> segment_measure_impl(auto &master, const SegmentAddress &address) {
     const auto measure = resolve(master, address.measure);
     if (!measure) return loia::Unexpected(measure.error());
     if (!measure->object->is_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "a segment address names a measure");
     return engrave::score::to_measure(measure->object);
 }
 
-Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *ambiguous) {
-    Segment *found = nullptr;
+Result<Measure *> segment_measure(MasterScore &master, const SegmentAddress &address) {
+    return segment_measure_impl<Measure>(master, address);
+}
+
+Result<const Measure *> segment_measure(const MasterScore &master, const SegmentAddress &address) {
+    return segment_measure_impl<const Measure>(master, address);
+}
+
+template <typename SegmentTypePtr>
+static SegmentTypePtr find_segment_impl(auto &measure, const SegmentAddress &address, bool *ambiguous) {
+    SegmentTypePtr found = nullptr;
     const SegmentType kind = segment_type_of(address.kind);
     // Compare absolute positions to avoid overflow in the subtraction from the bar's start.
     for (auto *candidate : measure.segments_view()) {
@@ -563,6 +584,14 @@ Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *amb
     return found;
 }
 
+Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *ambiguous) {
+    return find_segment_impl<Segment *>(measure, address, ambiguous);
+}
+
+const Segment *find_segment(const Measure &measure, const SegmentAddress &address, bool *ambiguous) {
+    return find_segment_impl<const Segment *>(measure, address, ambiguous);
+}
+
 Error missing_segment(const SegmentAddress &address) {
     return {.code = ErrorCode::STALE_HANDLE,
             .message = loia::format("the {} segment no longer exists at this position", address.kind),
@@ -570,12 +599,12 @@ Error missing_segment(const SegmentAddress &address) {
 }
 
 Result<ResolvedSpannerSegment> resolve_spanner_segment(const MasterScore &master, const SpannerSegmentAddress &address) {
-    const Result<Resolved> spanner = resolve(master, address.spanner);
+    const Result<ConstResolved> spanner = resolve(master, address.spanner);
     if (!spanner) return loia::Unexpected(spanner.error());
     if (!spanner->object->is_spanner()) {
         return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
     }
-    Spanner *sp = engrave::score::to_spanner(spanner->object);
+    const Spanner *sp = engrave::score::to_spanner(spanner->object);
     if (address.index < 0 || static_cast<loia::usize>(address.index) >= sp->nsegments()) {
         return loia::Unexpected(Error{.code = ErrorCode::STALE_HANDLE,
                                       .message = "the requested segment is outside the spanner",
@@ -585,26 +614,27 @@ Result<ResolvedSpannerSegment> resolve_spanner_segment(const MasterScore &master
     return ResolvedSpannerSegment{sp, static_cast<loia::u32>(address.index), engrave::score::spanner_segment_type(sp->type())};
 }
 
-Result<Resolved> resolve(const MasterScore &master, const Address &address) {
+template <typename ResultType>
+static Result<ResultType> resolve_address_impl(auto &master, const Address &address) {
     return loia::visit(
-        [&master](const auto &value) -> Result<Resolved> {
+        [&master](const auto &value) -> Result<ResultType> {
             using T = loia::decay_t<decltype(value)>;
             if constexpr (loia::SameAs<T, SegmentAddress>) {
                 const auto measure = segment_measure(master, value);
                 if (!measure) return loia::Unexpected(measure.error());
                 if (auto valid = validate_segment_address(value); !valid) return loia::Unexpected(valid.error());
-                if (auto *segment = find_segment(**measure, value)) return Resolved{segment, id_class(*segment) != IdClass::LAYOUT};
+                if (auto *segment = find_segment(**measure, value)) return ResultType{segment, id_class(*segment) != IdClass::LAYOUT};
                 return loia::Unexpected(missing_segment(value));
             } else if constexpr (loia::SameAs<T, PageAddress>) {
                 const auto selected = select_score(master, value.score);
                 if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
-                return resolve_at((*selected)->pages(), value.index, "page");
+                return resolve_at<ResultType>((*selected)->pages(), value.index, "page");
             } else if constexpr (loia::SameAs<T, SystemAddress>) {
                 const auto selected = select_score(master, value.score);
                 if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
-                const Result<Resolved> page = resolve_at((*selected)->pages(), value.page, "page");
+                const Result<ResultType> page = resolve_at<ResultType>((*selected)->pages(), value.page, "page");
                 if (!page) return page;
-                return resolve_at(engrave::score::to_page(page->object)->systems(), value.index, "system");
+                return resolve_at<ResultType>(engrave::score::to_page(page->object)->systems(), value.index, "system");
             } else {
                 const Result<ResolvedSpannerSegment> segment = resolve_spanner_segment(master, value);
                 if (!segment) return loia::Unexpected(segment.error());
@@ -612,6 +642,12 @@ Result<Resolved> resolve(const MasterScore &master, const Address &address) {
             }
         },
         address);
+}
+
+Result<Resolved> resolve(MasterScore &master, const Address &address) { return resolve_address_impl<Resolved>(master, address); }
+
+Result<ConstResolved> resolve(const MasterScore &master, const Address &address) {
+    return resolve_address_impl<ConstResolved>(master, address);
 }
 
 loia::Optional<Address> address_of(const EngravingObject &object) {

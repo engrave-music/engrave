@@ -162,7 +162,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
     double grace_offset = 0.0;
     double clef_offset = 0.0;
 
-    Segment *segment = start ? line->start_segment() : line->end_segment();
+    const Segment *segment = start ? line->start_segment() : line->end_segment();
     if (!segment) {
         return PointF();
     }
@@ -173,10 +173,10 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
         return PointF(x, 0.0);
     }
 
-    Segment *clef_seg = segment->is_clef_type() ? segment : nullptr;
+    const Segment *clef_seg = segment->is_clef_type() ? segment : nullptr;
     Fraction cur_tick = segment->tick();
     while (true) {
-        Segment *prev_seg = rendered_prev1(*segment, mm_rest);
+        const Segment *prev_seg = rendered_prev1(*segment, mm_rest);
         if (prev_seg && prev_seg->tick() == cur_tick) {
             clef_seg = prev_seg->is_clef_type() ? prev_seg : clef_seg;
             segment = prev_seg;

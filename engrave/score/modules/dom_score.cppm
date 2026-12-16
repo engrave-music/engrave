@@ -349,7 +349,15 @@ struct ScoreSlotTable {
         }
     }
 
-    inline Score *get(DomId id) const noexcept {
+    inline Score *get(DomId id) noexcept {
+        if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return nullptr;
+        const loia::u32 idx = id.index();
+        if (idx >= slots.size()) return nullptr;
+        const Slot &slot = slots[idx];
+        return slot.score && slot.generation == id.generation() ? slot.score : nullptr;
+    }
+
+    inline const Score *get(DomId id) const noexcept {
         if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return nullptr;
         const loia::u32 idx = id.index();
         if (idx >= slots.size()) return nullptr;
@@ -428,10 +436,16 @@ public:
 
     bool source_anchors_only() const { return normalize_state.running || LayoutReadBarrier::active(); }
 
-    inline DummyParent *dummy() const { return resolve(dummy_); }
+    inline DummyParent *dummy() { return resolve(dummy_); }
 
-    inline DomHandleRange<EngravingObject> owned_children() const noexcept {
+    inline const DummyParent *dummy() const { return resolve(dummy_); }
+
+    inline DomHandleRange<EngravingObject> owned_children() noexcept {
         return DomHandleRange<EngravingObject>(this, owned_children_.as_span());
+    }
+
+    inline DomHandleRange<const EngravingObject> owned_children() const noexcept {
+        return DomHandleRange<const EngravingObject>(this, owned_children_.as_span());
     }
 
     inline const loia::Vec<ObjectId> &owned_child_ids() const noexcept { return owned_children_; }
@@ -463,7 +477,9 @@ public:
 
     void remove_chord_rest(ChordRest *cr, bool clear_segment);
 
-    inline DomHandleRange<Staff> staves() const noexcept { return DomHandleRange<Staff>(this, staves_.as_span()); }
+    inline DomHandleRange<Staff> staves() noexcept { return DomHandleRange<Staff>(this, staves_.as_span()); }
+
+    inline DomHandleRange<const Staff> staves() const noexcept { return DomHandleRange<const Staff>(this, staves_.as_span()); }
 
     inline const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
 
@@ -481,14 +497,17 @@ public:
 
     inline const Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
 
-    Staff *staff_by_id(const engrave::base::ID &staff_id) const;
-    Part *part_by_id(const engrave::base::ID &part_id) const;
+    Staff *staff_by_id(const engrave::base::ID &staff_id);
+    const Staff *staff_by_id(const engrave::base::ID &staff_id) const;
+    Part *part_by_id(const engrave::base::ID &part_id);
+    const Part *part_by_id(const engrave::base::ID &part_id) const;
 
     void clear_system_object_staves();
     void add_system_object_staff(Staff *staff, loia::usize position = engrave::base::nidx);
     void remove_system_object_staff(Staff *staff);
 
-    loia::Vec<Staff *> system_object_staves() const;
+    loia::Vec<Staff *> system_object_staves();
+    loia::Vec<const Staff *> system_object_staves() const;
 
     inline const loia::Vec<StaffId> &system_object_staff_ids() const noexcept { return system_object_staves_; }
 
@@ -560,13 +579,17 @@ public:
     void add_layout_flags(LayoutFlags);
     void set_instruments_changed(bool);
 
-    inline DomHandleRange<Part> parts() const noexcept { return DomHandleRange<Part>(this, parts_.as_span()); }
+    inline DomHandleRange<Part> parts() noexcept { return DomHandleRange<Part>(this, parts_.as_span()); }
+
+    inline DomHandleRange<const Part> parts() const noexcept { return DomHandleRange<const Part>(this, parts_.as_span()); }
 
     inline const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
 
     loia::usize visible_part_count() const;
-    loia::Vec<Part *> visible_parts() const;
-    loia::Vec<SharedPart *> shared_parts() const;
+    loia::Vec<Part *> visible_parts();
+    loia::Vec<const Part *> visible_parts() const;
+    loia::Vec<SharedPart *> shared_parts();
+    loia::Vec<const SharedPart *> shared_parts() const;
     bool has_shared_parts() const;
 
     using StaffAccepted = loia::Optional<loia::FnRef<bool(const Staff &)>>;
@@ -577,27 +600,45 @@ public:
     void sort_system_objects(loia::Vec<staff_idx_t> &dst);
     void sort_staves(loia::Vec<staff_idx_t> &dst);
 
-    Measure *tick2measure(const Fraction &tick) const;
-    Measure *tick2measure_mm(const Fraction &tick) const;
-    MeasureBase *tick2measure_base(const Fraction &tick) const;
-    Segment *tick2segment(const Fraction &tick, bool first, SegmentType st, bool use_m_mrest = false) const;
+    Measure *tick2measure(const Fraction &tick);
+    const Measure *tick2measure(const Fraction &tick) const;
+    Measure *tick2measure_mm(const Fraction &tick);
+    const Measure *tick2measure_mm(const Fraction &tick) const;
+    MeasureBase *tick2measure_base(const Fraction &tick);
+    const MeasureBase *tick2measure_base(const Fraction &tick) const;
+    Segment *tick2segment(const Fraction &tick, bool first, SegmentType st, bool use_m_mrest = false);
+    const Segment *tick2segment(const Fraction &tick, bool first, SegmentType st, bool use_m_mrest = false) const;
 
-    Segment *find_rendered_segment(const Fraction &tick, bool first, SegmentType type, bool use_mmrest = false) const;
+    Segment *find_rendered_segment(const Fraction &tick, bool first, SegmentType type, bool use_mmrest = false);
+    const Segment *find_rendered_segment(const Fraction &tick, bool first, SegmentType type, bool use_mmrest = false) const;
 
-    Segment *find_rendered_right_segment(const Fraction &tick, bool use_mmrest = false, SegmentType type = SegmentType::CHORD_REST) const;
+    Segment *find_rendered_right_segment(const Fraction &tick, bool use_mmrest = false, SegmentType type = SegmentType::CHORD_REST);
+    const Segment *find_rendered_right_segment(const Fraction &tick, bool use_mmrest = false,
+                                               SegmentType type = SegmentType::CHORD_REST) const;
 
-    Segment *tick2segment(const Fraction &tick) const;
-    Segment *tick2segment(const Fraction &tick, bool first) const;
-    Segment *tick2segment_mm(const Fraction &tick, bool first, SegmentType st) const;
-    Segment *tick2segment_mm(const Fraction &tick) const;
-    Segment *tick2segment_mm(const Fraction &tick, bool first) const;
-    Segment *tick2left_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST) const;
+    Segment *tick2segment(const Fraction &tick);
+    const Segment *tick2segment(const Fraction &tick) const;
+    Segment *tick2segment(const Fraction &tick, bool first);
+    const Segment *tick2segment(const Fraction &tick, bool first) const;
+    Segment *tick2segment_mm(const Fraction &tick, bool first, SegmentType st);
+    const Segment *tick2segment_mm(const Fraction &tick, bool first, SegmentType st) const;
+    Segment *tick2segment_mm(const Fraction &tick);
+    const Segment *tick2segment_mm(const Fraction &tick) const;
+    Segment *tick2segment_mm(const Fraction &tick, bool first);
+    const Segment *tick2segment_mm(const Fraction &tick, bool first) const;
+    Segment *tick2left_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST);
+    const Segment *tick2left_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST) const;
 
-    Segment *find_rendered_left_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType type = SegmentType::CHORD_REST) const;
+    Segment *find_rendered_left_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType type = SegmentType::CHORD_REST);
+    const Segment *find_rendered_left_segment(const Fraction &tick, bool use_m_mrest = false,
+                                              SegmentType type = SegmentType::CHORD_REST) const;
 
-    Segment *tick2right_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST) const;
+    Segment *tick2right_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST);
+    const Segment *tick2right_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST) const;
 
     inline Segment *tick2left_segment_mm(const Fraction &tick) { return tick2left_segment(tick, /* useMMRest */ true); }
+
+    inline const Segment *tick2left_segment_mm(const Fraction &tick) const { return tick2left_segment(tick, /* useMMRest */ true); }
 
     void update_ticks_and_time_sig_map(bool sync_mm_rests = true);
 
@@ -608,8 +649,10 @@ public:
 
     inline bool need_update_ticks_and_time_sig_map() const { return need_update_ticks_and_time_sig_map_; }
 
-    MeasureBase *get_next_prev_section_break(MeasureBase *, bool) const;
-    EngravingItem *get_score_element_of_measure_base(MeasureBase *) const;
+    MeasureBase *get_next_prev_section_break(MeasureBase *, bool);
+    const MeasureBase *get_next_prev_section_break(const MeasureBase *, bool) const;
+    EngravingItem *get_score_element_of_measure_base(MeasureBase *);
+    const EngravingItem *get_score_element_of_measure_base(const MeasureBase *) const;
 
     inline int file_division(int t) const {
         return static_cast<int>((static_cast<loia::i64>(t) * Constants::division + file_division_ / 2) / file_division_);
@@ -689,13 +732,15 @@ public:
 
     void cmd_concert_pitch_changed(bool);
 
-    TimeSigMap *sigmap() const;
+    TimeSigMap *sigmap();
+    const TimeSigMap *sigmap() const;
 
     BeatsPerSecond tempo(const Fraction &tick) const;
     BeatsPerSecond multiplied_tempo(const Fraction &tick) const;
     BeatsPerSecond multiplied_tempo_at_utick(int utick) const;
 
-    Text *get_text(TextStyleType subtype) const;
+    Text *get_text(TextStyleType subtype);
+    const Text *get_text(TextStyleType subtype) const;
 
     ScoreOrder score_order() const;
     void set_score_order(ScoreOrder order);
@@ -750,21 +795,33 @@ public:
 
     bool check_has_measures() const;
 
-    inline MeasureBase *first() const noexcept { return measures_.first(); }
+    inline MeasureBase *first() noexcept { return measures_.first(); }
 
-    inline MeasureBase *last() const noexcept { return measures_.last(); }
+    inline const MeasureBase *first() const noexcept { return measures_.first(); }
 
-    Measure *first_measure() const;
-    Measure *first_measure_mm() const;
-    Measure *last_measure() const;
-    Measure *last_measure_mm() const;
-    MeasureBase *measure(int idx) const;
-    Measure *cr_measure(int idx) const;
+    inline MeasureBase *last() noexcept { return measures_.last(); }
+
+    inline const MeasureBase *last() const noexcept { return measures_.last(); }
+
+    Measure *first_measure();
+    const Measure *first_measure() const;
+    Measure *first_measure_mm();
+    const Measure *first_measure_mm() const;
+    Measure *last_measure();
+    const Measure *last_measure() const;
+    Measure *last_measure_mm();
+    const Measure *last_measure_mm() const;
+    MeasureBase *measure(int idx);
+    const MeasureBase *measure(int idx) const;
+    Measure *cr_measure(int idx);
+    const Measure *cr_measure(int idx) const;
 
     Fraction end_tick() const;
 
-    Segment *first_segment(SegmentType s) const;
-    Segment *last_segment() const;
+    Segment *first_segment(SegmentType s);
+    const Segment *first_segment(SegmentType s) const;
+    Segment *last_segment();
+    const Segment *last_segment() const;
 
     void connect_ties(bool silent = false);
     void remove_stale_tie_jump_points(bool undo = true);
@@ -796,25 +853,44 @@ public:
 
     inline void mark_tearing_down() noexcept { master_tearing_down_ = true; }
 
-    inline DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
+    inline DomPoolStore *dom_pool() noexcept { return dom_pool_; }
 
-    inline DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
+    inline const DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
 
-    Score *resolve_score_slot(DomId id) const noexcept;
+    inline DomPoolStore *layout_dom_pool() noexcept { return layout_dom_pool_; }
+
+    inline const DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
+
+    Score *resolve_score_slot(DomId id) noexcept;
+    const Score *resolve_score_slot(DomId id) const noexcept;
 
     template <typename T>
-    T *resolve(DomHandle<T> h) const noexcept {
+    T *resolve(DomHandle<T> h) noexcept {
         return resolve_dom_handle(this, h);
     }
 
-    inline EngravingObject *resolve_object(DomId id) const noexcept {
+    template <typename T>
+    const T *resolve(DomHandle<T> h) const noexcept {
+        return resolve_dom_handle(this, h);
+    }
+
+    inline EngravingObject *resolve_object(DomId id) noexcept {
         if (id.is_null()) [[unlikely]] {
             return nullptr;
         }
         return resolve_dom_object(this, id);
     }
 
-    inline LinkGroupPool *link_pool() const noexcept { return link_pool_; }
+    inline const EngravingObject *resolve_object(DomId id) const noexcept {
+        if (id.is_null()) [[unlikely]] {
+            return nullptr;
+        }
+        return resolve_dom_object(this, id);
+    }
+
+    inline LinkGroupPool *link_pool() noexcept { return link_pool_; }
+
+    inline const LinkGroupPool *link_pool() const noexcept { return link_pool_; }
 
     NormalizeState normalize_state;
     LayoutVersions layout_versions;
@@ -943,29 +1019,38 @@ public:
 
     void append_measures(int num_measures);
 
-    inline SpannerMap::MapView spanner() const noexcept { return spanner_.map(); }
+    inline SpannerMap::MapView spanner() noexcept { return spanner_.map(); }
+
+    inline SpannerMap::ConstMapView spanner() const noexcept { return spanner_.map(); }
 
     inline SpannerMap &spanner_map() { return spanner_; }
 
     inline const SpannerMap &spanner_map() const { return spanner_; }
 
-    loia::Vec<Spanner *> spanner_list() const; // Return all spanners as a vector for Plugin API
+    loia::Vec<Spanner *> spanner_list(); // Return all spanners as a vector for Plugin API
+    loia::Vec<const Spanner *> spanner_list() const;
     bool is_spanner_start_end(const Fraction &tick, track_idx_t track) const;
     void remove_spanner(Spanner *);
     void add_spanner(Spanner *, bool compute_start_end = true);
     void check_spanner(const Fraction &start_tick, const Fraction &last_tick, bool remove_orphans = true);
 
-    loia::Vec<Spanner *> unmanaged_spanners() const;
+    loia::Vec<Spanner *> unmanaged_spanners();
+    loia::Vec<const Spanner *> unmanaged_spanners() const;
 
     inline const loia::Vec<SpannerId> &unmanaged_spanner_ids() const noexcept { return unmanaged_spanner_; }
 
     void add_unmanaged_spanner(Spanner *);
     void remove_unmanaged_spanner(Spanner *);
 
-    ChordRest *find_cr(Fraction tick, track_idx_t track) const;
-    ChordRest *find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx) const;
-    ChordRest *find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, voice_idx_t voice) const;
-    ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const;
+    ChordRest *find_cr(Fraction tick, track_idx_t track);
+    const ChordRest *find_cr(Fraction tick, track_idx_t track) const;
+    ChordRest *find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx);
+    const ChordRest *find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx) const;
+    ChordRest *find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, voice_idx_t voice);
+    const ChordRest *find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx,
+                                                                           voice_idx_t voice) const;
+    ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx);
+    const ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const;
     void insert_time(const Fraction &tick_pos, const Fraction &tick_len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
     inline EngravingFont *engraving_font() const {
@@ -990,7 +1075,8 @@ public:
 
     bool has_lyrics() const;
     int lyric_count() const;
-    loia::Vec<Lyrics *> lyrics() const;
+    loia::Vec<Lyrics *> lyrics();
+    loia::Vec<const Lyrics *> lyrics() const;
     loia::String extract_lyrics() const;
 
     int keysig() const;
@@ -1039,7 +1125,8 @@ public:
 
     BracketType bracket_type(staff_idx_t staff_idx, loia::usize idx) const;
     loia::usize bracket_span(staff_idx_t staff_idx, loia::usize idx) const;
-    DomHandleRange<BracketItem> brackets(staff_idx_t staff_idx) const;
+    DomHandleRange<BracketItem> brackets(staff_idx_t staff_idx);
+    DomHandleRange<const BracketItem> brackets(staff_idx_t staff_idx) const;
     loia::Vec<BracketItemId> &mut_bracket_ids(staff_idx_t staff_idx);
     loia::usize bracket_levels(staff_idx_t staff_idx) const;
 
@@ -1062,7 +1149,9 @@ private:
     friend struct write::Writer;
 
     ChordRest *find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, bool force_voice,
-                                                                     voice_idx_t voice) const;
+                                                                     voice_idx_t voice);
+    const ChordRest *find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, bool force_voice,
+                                                                           voice_idx_t voice) const;
 
     void check_score();
 
@@ -1081,7 +1170,8 @@ private:
 
     void update_staves_number_for_systems();
 
-    FBox *find_fret_box() const;
+    FBox *find_fret_box();
+    const FBox *find_fret_box() const;
 
     const EngravingServices &services_;
     const bool is_master_ = false;
@@ -1149,14 +1239,18 @@ private:
 struct ScopedLayoutAllocation {
     using Store = rendering::score::LayoutDataStore;
     explicit ScopedLayoutAllocation(const Score *score) noexcept;
+    explicit ScopedLayoutAllocation(Score *score) noexcept;
 
     inline explicit ScopedLayoutAllocation(const Score &score) noexcept : ScopedLayoutAllocation(&score) {}
+
+    inline explicit ScopedLayoutAllocation(Score &score) noexcept : ScopedLayoutAllocation(&score) {}
 
     explicit ScopedLayoutAllocation(Store &store) noexcept;
     ~ScopedLayoutAllocation() noexcept;
 
 private:
     const Store *previous_;
+    Store *previous_mut_;
     ScopedLayoutAllocation(const ScopedLayoutAllocation &) = delete;
     ScopedLayoutAllocation &operator=(const ScopedLayoutAllocation &) = delete;
 };
@@ -1186,7 +1280,8 @@ struct MidiMapping {
 
     inline const auto &bound() const noexcept { return bound_; }
 
-    InstrChannel *bound_channel() const noexcept;
+    InstrChannel *bound_channel() noexcept;
+    const InstrChannel *bound_channel() const noexcept;
 
     inline InstrChannel *articulation() { return articulation_ ? articulation_->get() : nullptr; }
 
@@ -1202,7 +1297,7 @@ private:
     friend struct TxAccess;
     friend struct MasterScore;
 
-    const MasterScore *master_score_ = nullptr;
+    MasterScore *master_score_ = nullptr;
     PartId part_{};
     loia::Optional<loia::Box<InstrChannel>> articulation_;
     signed char port_ = 0;

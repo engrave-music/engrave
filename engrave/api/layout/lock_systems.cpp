@@ -41,25 +41,25 @@ engrave::Position position_of(const MeasureBase *mb, const loia::HashMap<const M
     return pos;
 }
 
-Result<Measure *> resolve_measure_ref(TargetContext &context, const Target &target, const Score &expected_score) {
+Result<const Measure *> resolve_measure_ref(TargetContext &context, const Target &target, const Score &expected_score) {
     if (const auto *mi = loia::get_if<MeasureIndex>(&target.ref)) {
-        auto measure = context.measure_at(*mi, &expected_score);
+        auto measure = context.const_measure_at(*mi, &expected_score);
         if (!measure && measure.error().position) measure.error().position->field = target.field;
         return measure;
     }
-    auto obj = context.object(target);
+    auto obj = context.const_object(target);
     if (!obj) return loia::Unexpected(obj.error());
     if (!(*obj)->is_measure()) return invalid(loia::format("a {} is not a measure", (*obj)->type_name()));
-    auto *m = engrave::score::to_measure(*obj);
+    const auto *m = engrave::score::to_measure(*obj);
     if (m->score() != &expected_score) return invalid("the measure does not belong to the selected score");
     return m;
 }
 
-Result<loia::Pair<Measure *, Measure *>> resolve_bounds(const Score &score, TargetContext &context, const loia::Optional<Target> &first,
-                                                        const loia::Optional<Target> &last) {
-    Measure *first_m = score.first_measure();
-    Measure *last_m = score.last_measure();
-    if (!first_m || !last_m) return loia::Pair<Measure *, Measure *>{nullptr, nullptr};
+Result<loia::Pair<const Measure *, const Measure *>>
+resolve_bounds(const Score &score, TargetContext &context, const loia::Optional<Target> &first, const loia::Optional<Target> &last) {
+    const Measure *first_m = score.first_measure();
+    const Measure *last_m = score.last_measure();
+    if (!first_m || !last_m) return loia::Pair<const Measure *, const Measure *>{nullptr, nullptr};
     if (first) {
         auto resolved = resolve_measure_ref(context, *first, score);
         if (!resolved) return loia::Unexpected(resolved.error());
@@ -71,11 +71,12 @@ Result<loia::Pair<Measure *, Measure *>> resolve_bounds(const Score &score, Targ
         last_m = *resolved;
     }
     if (last_m->is_before(first_m)) return invalid("the range ends before it starts");
-    return loia::Pair<Measure *, Measure *>{first_m, last_m};
+    return loia::Pair<const Measure *, const Measure *>{first_m, last_m};
 }
 
-loia::Vec<loia::Pair<Measure *, Measure *>> current_layout_groups(const Score &score, Measure *first_m, Measure *last_m) {
-    loia::Vec<loia::Pair<Measure *, Measure *>> groups;
+loia::Vec<loia::Pair<const Measure *, const Measure *>> current_layout_groups(const Score &score, const Measure *first_m,
+                                                                              const Measure *last_m) {
+    loia::Vec<loia::Pair<const Measure *, const Measure *>> groups;
     if (!first_m || !last_m) return groups;
     for (const auto *page : score.pages()) {
         for (const auto *system : page->systems()) {
@@ -94,15 +95,13 @@ loia::Vec<loia::Pair<Measure *, Measure *>> current_layout_groups(const Score &s
             if (sys_last->is_before(first_m) || sys_first->is_after(last_m)) continue;
             const Measure *g_first = sys_first->is_before(first_m) ? first_m : sys_first;
             const Measure *g_last = sys_last->is_after(last_m) ? last_m : sys_last;
-            Measure *resolved_first = score.resolve(engrave::score::MeasureId{g_first->dom_id()});
-            Measure *resolved_last = score.resolve(engrave::score::MeasureId{g_last->dom_id()});
-            if (resolved_first && resolved_last) groups.emplace_back(resolved_first, resolved_last);
+            groups.emplace_back(g_first, g_last);
         }
     }
     return groups;
 }
 
-loia::Vec<LockConflict> collect_lock_conflicts(const Score &score, loia::Span<const loia::Pair<Measure *, Measure *>> groups) {
+loia::Vec<LockConflict> collect_lock_conflicts(const Score &score, loia::Span<const loia::Pair<const Measure *, const Measure *>> groups) {
     engrave::score::LayoutReadBarrier barrier;
     loia::Vec<LockConflict> conflicts;
     if (groups.empty()) return conflicts;
@@ -115,7 +114,7 @@ loia::Vec<LockConflict> collect_lock_conflicts(const Score &score, loia::Span<co
 
     for (const auto &[start_m, end_m] : groups) {
         if (!start_m || !end_m) continue;
-        for (MeasureBase *mb = start_m; mb && mb->is_before_or_equal(end_m); mb = mb->next()) {
+        for (const MeasureBase *mb = start_m; mb && mb->is_before_or_equal(end_m); mb = mb->next()) {
             if (mb->line_break()) {
                 conflicts.push_back({LockConflictKind::LINE_BREAK_REMOVED, position_of(mb, indices),
                                      loia::String("locking this system removes an existing line break")});
@@ -143,7 +142,7 @@ loia::Vec<LockConflict> collect_lock_conflicts(const Score &score, loia::Span<co
                                      loia::String("locking this system splits a multi-measure rest")});
             }
         }
-        for (const auto &change : EditSystemLocks::page_lock_changes(RangeLock(start_m, end_m))) {
+        for (const auto &change : EditSystemLocks::page_lock_changes(start_m, end_m)) {
             conflicts.push_back({LockConflictKind::EXISTING_LOCK_OVERLAP, position_of(change.original.start_mb(), indices),
                                  loia::String(change.replacement ? "locking this system changes an existing page lock" :
                                                                    "locking this system removes an existing page lock")});
@@ -226,11 +225,11 @@ Result<PreparedLockGroups> prepare_lock_request(const TargetContext &context, co
     return prepared;
 }
 
-Result<loia::Vec<loia::Pair<Measure *, Measure *>>> resolve_lock_groups(DocumentRead document, const Score &score, TargetContext &context,
-                                                                        const PreparedLockGroups &prepared) {
+Result<loia::Vec<loia::Pair<const Measure *, const Measure *>>>
+resolve_lock_groups(DocumentRead document, const Score &score, TargetContext &context, const PreparedLockGroups &prepared) {
     if (prepared.mode == LockSystems::Mode::EXPLICIT) {
         engrave::score::LayoutReadBarrier barrier;
-        loia::Vec<loia::Pair<Measure *, Measure *>> groups;
+        loia::Vec<loia::Pair<const Measure *, const Measure *>> groups;
         groups.reserve(prepared.explicit_groups.size());
         for (const auto &[g_first, g_last] : prepared.explicit_groups) {
             auto start_m = resolve_measure_ref(context, g_first, score);
@@ -345,7 +344,9 @@ Result<Step> prepare(EditContext &context, const LockSystems &op) {
         }
 
         for (const auto &[start_m, end_m] : *groups) {
-            if (!EditSystemLocks::add_system_lock(RangeLock(start_m, end_m)) ||
+            Measure *mut_start = score.resolve(engrave::score::MeasureId{start_m->dom_id()});
+            Measure *mut_end = score.resolve(engrave::score::MeasureId{end_m->dom_id()});
+            if (!mut_start || !mut_end || !EditSystemLocks::add_system_lock(RangeLock(mut_start, mut_end)) ||
                 score.mutation_session()->reject_after(engrave::score::RollbackPoint::LOCK_INSTALLED))
                 return fail(ErrorCode::EDIT_REJECTED, "rejected during system locking");
         }

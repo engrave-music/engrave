@@ -580,7 +580,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
             // Time signatures and tempo changes on Track 0
             if (staff_idx == 0) {
-                TimeSigMap *sigmap = master->sigmap();
+                const TimeSigMap *sigmap = master->sigmap();
                 for (const RepeatSegment *rs : repeats) {
                     const int start_tick = rs->tick;
                     const int end_tick = rs->end_tick();

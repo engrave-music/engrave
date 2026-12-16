@@ -545,7 +545,7 @@ AccidentalVal Measure::find_accidental(const Segment *s, staff_idx_t staff_idx, 
 double Measure::tick2pos(Fraction tck) const {
     tck -= ticks();
     if (is_mm_rest()) {
-        Segment *s = rendered().first(SegmentType::CHORD_REST);
+        const Segment *s = rendered().first(SegmentType::CHORD_REST);
         double x1 = s->x();
         double w = width() - x1;
         return x1 + (tck.ticks() * w) / (ticks().ticks() * mm_rest_count());
@@ -782,7 +782,7 @@ void Measure::add_generated_number(MeasureNumber *mn, staff_idx_t staff_idx, ren
 }
 
 Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick, rendering::score::LayoutDataStore &store) const {
-    if (auto *s = rendered().find_segment_r(type, rtick)) return s;
+    if (const auto *s = rendered().find_segment_r(type, rtick)) return score_->resolve(SegmentId{s->dom_id()});
     for (auto *s : ldata()->segments) {
         if (s->segment_type() == type && s->rtick() == rtick) {
             rebuild_rendered_segments(store);
@@ -792,7 +792,7 @@ Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick
     Segment *s = nullptr;
     {
         ScopedLayoutAllocation layout_alloc(store);
-        s = Factory::create_segment(score()->dummy(), type, rtick);
+        s = Factory::create_segment(store.layout_dummy(), type, rtick);
     }
     add_output_segment(s, store);
     return s;
@@ -802,14 +802,26 @@ Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick
     return get_rendered_segment_r(type, rtick, ensure_layout_store());
 }
 
-Segment *RenderedView::find_segment_r(SegmentType type, const Fraction &rtick) const {
+const Segment *RenderedView::find_segment_r(SegmentType type, const Fraction &rtick) const {
+    for (const auto *s : segments(type)) {
+        if (s->rtick() == rtick) return s;
+    }
+    return nullptr;
+}
+
+const Segment *RenderedView::find_first_r(SegmentType type, const Fraction &rtick) const {
+    const auto *s = first(type);
+    return s && s->rtick() <= rtick ? s : nullptr;
+}
+
+Segment *MutRenderedView::find_segment_r(SegmentType type, const Fraction &rtick) const {
     for (auto *s : segments(type)) {
         if (s->rtick() == rtick) return s;
     }
     return nullptr;
 }
 
-Segment *RenderedView::find_first_r(SegmentType type, const Fraction &rtick) const {
+Segment *MutRenderedView::find_first_r(SegmentType type, const Fraction &rtick) const {
     auto *s = first(type);
     return s && s->rtick() <= rtick ? s : nullptr;
 }
@@ -1463,7 +1475,7 @@ void Measure::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) 
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         const MStaff &ms = mstaves_[staff_idx];
-        MeasureNumber *measure_number = rendered().measure_number(staff_idx);
+        const MeasureNumber *measure_number = rendered().measure_number(staff_idx);
         if (measure_number && measure_number->system_flag() && show_measure_number_on_staff(staff_idx)) {
             func(measure_number);
         }
@@ -1772,7 +1784,7 @@ bool Measure::is_cutaway_clef(staff_idx_t staff_idx) const {
         etrack = strack + ::engrave::score::voices;
     }
     // find segment before EndBarLine
-    Segment *s = nullptr;
+    const Segment *s = nullptr;
     for (auto *ls : this->rendered().reversed()) {
         if (ls->segment_type() == SegmentType::END_BAR_LINE) {
             s = rendered_before(*ls).first();
@@ -2161,19 +2173,32 @@ void Measure::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
 //    this is a multi measure rest
 //    returns first measure of replaced sequence of empty measures
 
-Measure *Measure::mm_rest_first() const {
+Measure *Measure::mm_rest_first() {
     LOIA_DEBUG_ASSERT(is_mm_rest());
     const Measure *first = ldata()->mm_rest_first;
-    return first ? score()->resolve(MeasureId{first->dom_id()}) : nullptr;
+    return first ? score_->resolve(MeasureId{first->dom_id()}) : nullptr;
+}
+
+const Measure *Measure::mm_rest_first() const {
+    LOIA_DEBUG_ASSERT(is_mm_rest());
+    return ldata()->mm_rest_first;
 }
 
 //    this is a multi measure rest
 //    returns last measure of replaced sequence of empty measures
 
-Measure *Measure::mm_rest_last() const {
+Measure *Measure::mm_rest_last() {
     LOIA_DEBUG_ASSERT(is_mm_rest());
-    if (const Measure *last = ldata()->mm_rest_last) return score()->resolve(MeasureId{last->dom_id()});
+    if (const Measure *last = ldata()->mm_rest_last) return score_->resolve(MeasureId{last->dom_id()});
     Measure *last = mm_rest_first();
+    for (int i = 1; last && i < mm_rest_count() && last->next_measure(); ++i) last = last->next_measure();
+    return last;
+}
+
+const Measure *Measure::mm_rest_last() const {
+    LOIA_DEBUG_ASSERT(is_mm_rest());
+    if (const Measure *last = ldata()->mm_rest_last) return last;
+    const Measure *last = mm_rest_first();
     for (int i = 1; last && i < mm_rest_count() && last->next_measure(); ++i) last = last->next_measure();
     return last;
 }
@@ -2410,7 +2435,7 @@ double Measure::ending_x_for_open_ended_lines() const {
     double margin = style().style_absolute(Sid::LINE_END_TO_BARLINE_DISTANCE);
     double system_end_x = sys->ldata()->bbox().width();
 
-    Segment *last_seg = rendered().last();
+    const Segment *last_seg = rendered().last();
     while (last_seg && !last_seg->is_type(SegmentType::BAR_LINE_TYPES)) {
         last_seg = rendered_before(*last_seg).where([](const Segment &s) { return s.enabled(); }).first();
     }

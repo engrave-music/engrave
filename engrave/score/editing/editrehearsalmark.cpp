@@ -34,7 +34,7 @@ loia::String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, R
     Fraction tick = current->segment()->tick();
     RehearsalMark *before = 0;
     RehearsalMark *after = 0;
-    for (Segment *s = score->first_segment(SegmentType::ALL); s; s = s->next1()) {
+    for (const Segment *s = score->first_segment(SegmentType::ALL); s; s = s->next1()) {
         for (EngravingItem *e : s->annotations()) {
             if (e && e->is_rehearsal_mark()) {
                 if (s->tick() < tick) {

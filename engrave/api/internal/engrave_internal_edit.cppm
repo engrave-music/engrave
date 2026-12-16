@@ -108,7 +108,7 @@ struct MeasurePosition {
 struct Target {
     loia::Variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt, MeasurePosition> ref;
     loia::StrView field;
-    engrave::score::EngravingObject *object = nullptr;
+    const engrave::score::EngravingObject *object = nullptr;
     loia::usize epoch = 0;
     engrave::score::SourceHandle handle;
     Selector selector = Selector::NONE;
@@ -135,14 +135,28 @@ struct Position {
     engrave::score::Measure *measure;
 };
 
+struct ConstPosition {
+    SegmentAddress address;
+    const engrave::score::Measure *measure;
+};
+
 struct SegmentTrack {
     engrave::score::Segment *segment;
     engrave::score::track_idx_t track;
 };
 
+struct ConstSegmentTrack {
+    const engrave::score::Segment *segment;
+    engrave::score::track_idx_t track;
+};
+
 Result<engrave::score::EngravingObject *> element_at(engrave::score::Measure &measure, const ElementAt &at, Selector selector,
                                                      PitchDomain mode);
+Result<const engrave::score::EngravingObject *> element_at(const engrave::score::Measure &measure, const ElementAt &at, Selector selector,
+                                                           PitchDomain mode);
 Result<engrave::score::Note *> selected_note(engrave::score::Chord &chord, const ElementAt &at, PitchDomain mode = PitchDomain::Concert);
+Result<const engrave::score::Note *> selected_note(const engrave::score::Chord &chord, const ElementAt &at,
+                                                   PitchDomain mode = PitchDomain::Concert);
 
 struct BatchGuard;
 struct Step;
@@ -160,14 +174,15 @@ struct TargetContext {
     Result<Target> target(const MarkAnchor &anchor, loia::StrView field, Selector selector = Selector::POSITION) const;
     Result<Target> position_target(const EditAddress &at, bool chord_rest_only) const;
     Result<Target> position_target(const EntryAddress &at) const;
-    Result<Position> position(const Target &target);
-    Result<engrave::score::Segment *> segment(const Position &position, const Target &target, bool allow_missing = false) const;
-    Result<SegmentTrack> segment_track(const Target &target);
-    Result<engrave::score::ChordRest *> chord_rest_at(const Target &target);
+    Result<ConstPosition> const_position(const Target &target);
+    Result<const engrave::score::Segment *> const_segment(const ConstPosition &position, const Target &target,
+                                                          bool allow_missing = false) const;
+    Result<ConstSegmentTrack> const_segment_track(const Target &target);
     // While running: the live element. A target is resolved again when an earlier
     // operation changed more than properties, since it may have removed it.
-    Result<engrave::score::EngravingObject *> object(const Target &target, engrave::score::Score *ordinal_score = nullptr);
-    Result<engrave::score::Measure *> measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score = nullptr);
+    Result<const engrave::score::EngravingObject *> const_object(const Target &target,
+                                                                 const engrave::score::Score *ordinal_score = nullptr);
+    Result<const engrave::score::Measure *> const_measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score = nullptr);
     Result<void> check_scope(const engrave::score::EngravingObject &object) const;
     Result<ScoreSel> style_selection(const loia::Optional<ScoreSel> &selection) const;
     Result<const engrave::score::Score *> score(const ScoreSel &selection) const;
@@ -179,16 +194,17 @@ private:
         return source_;
     }
 
-    Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
     const engrave::score::MasterScore &source_;
 
 protected:
     friend struct BatchGuard;
 
+    Result<const engrave::score::EngravingObject *> narrowed(const Target &target, const engrave::score::EngravingObject *object) const;
+
     // Lazily extend each score prefix through the largest requested ordinal.
     struct MeasureCache {
         loia::u64 version = 0;
-        loia::Vec<engrave::score::Measure *> prefix;
+        loia::Vec<const engrave::score::Measure *> prefix;
     };
 
     loia::HashMap<engrave::score::DomId, MeasureCache> measures_;
@@ -205,6 +221,12 @@ struct EditContext : TargetContext {
     inline engrave::score::MasterScore &master() const { return master_; }
 
     Result<engrave::score::Score *> score(const ScoreSel &selection) const;
+    Result<Position> position(const Target &target);
+    Result<engrave::score::Segment *> segment(const Position &position, const Target &target, bool allow_missing = false) const;
+    Result<SegmentTrack> segment_track(const Target &target);
+    Result<engrave::score::ChordRest *> chord_rest_at(const Target &target);
+    Result<engrave::score::EngravingObject *> object(const Target &target, engrave::score::Score *ordinal_score = nullptr);
+    Result<engrave::score::Measure *> measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score = nullptr);
 
     // Records an element the running operation created, for OpRef and OpResult.
     void created(engrave::score::EngravingObject *object);
@@ -232,6 +254,7 @@ struct EditContext : TargetContext {
 private:
     friend struct BatchGuard;
 
+    engrave::score::EngravingObject *mut_object(const engrave::score::EngravingObject *object) const;
     Result<Step> prepare_op(const Op &op);
     DocumentState *document_ = nullptr;
     loia::Optional<loia::Vec<ScoreMix>> mixes_;

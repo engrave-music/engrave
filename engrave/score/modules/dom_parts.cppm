@@ -269,14 +269,16 @@ struct InstrumentOwnerRef {
     InstrumentOwnerKind kind;
     DomId owner_id;
     constexpr auto operator<=>(const InstrumentOwnerRef &) const noexcept = default;
-    Instrument *resolve(const DomPoolStore &pool) const noexcept;
+    Instrument *resolve(DomPoolStore &pool) const noexcept;
+    const Instrument *resolve(const DomPoolStore &pool) const noexcept;
 };
 
 struct ChannelRef {
     InstrumentOwnerRef owner;
     loia::u64 serial;
     constexpr auto operator<=>(const ChannelRef &) const noexcept = default;
-    InstrChannel *resolve(const DomPoolStore &pool) const noexcept;
+    InstrChannel *resolve(DomPoolStore &pool) const noexcept;
+    const InstrChannel *resolve(const DomPoolStore &pool) const noexcept;
 };
 
 struct ChannelEntry {
@@ -401,6 +403,7 @@ struct Instrument {
     inline ChannelRef channel_ref(loia::usize position) const { return {owner_, channel_[position].serial}; }
 
     InstrChannel *resolve_channel(loia::u64 serial);
+    const InstrChannel *resolve_channel(loia::u64 serial) const;
     void assign_owner(EngravingObject &owner, InstrumentOwnerKind kind);
 
     inline void detach_from_master() noexcept { master_ = nullptr; }

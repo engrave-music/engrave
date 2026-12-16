@@ -792,7 +792,7 @@ FretDiagram *FretDiagram::make_from_harmony_or_fret_diagram(const EngravingItem 
     if (harmony_or_fret_diagram->is_harmony() && !harmony_or_fret_diagram->ownership_parent()->is_fret_diagram()) {
         Harmony *harmony = to_harmony(harmony_or_fret_diagram)->clone();
 
-        fret_diagram = Factory::create_fret_diagram(harmony_or_fret_diagram->score()->dummy());
+        fret_diagram = Factory::create_fret_diagram(harmony->score()->dummy());
 
         fret_diagram->update_diagram(harmony->plain_text());
 

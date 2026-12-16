@@ -1079,7 +1079,7 @@ static void find_trills(const Measure *const measure, track_idx_t strack, track_
     Fraction etick = measure->end_tick();
     for (auto it = measure->score()->spanner().lower_bound(stick.ticks()); it != measure->score()->spanner().upper_bound(etick.ticks());
          ++it) {
-        EngravingItem *e = it->second;
+        const EngravingItem *e = it->second;
         //LOGD("1 trill %p type %d track %d tick %s", e, e->type(), e->track(), e->tick().print().c_str());
         if (e->is_trill() && strack <= e->track() && e->track() < etrack && e->tick() >= measure->tick() &&
             e->tick() < measure->end_tick()) {
@@ -1662,20 +1662,20 @@ static loia::String tick2xml(const Fraction &ticks, int *dots) {
 //   findVolta -- find volta starting in measure m
 //---------------------------------------------------------
 
-static Volta *find_volta(const Measure *const m, bool left, const track_idx_t track) {
+static const Volta *find_volta(const Measure *const m, bool left, const track_idx_t track) {
     Fraction stick = m->tick();
     Fraction etick = m->end_tick();
     auto spanners = m->score()->spanner_map().find_overlapping(stick.ticks(), etick.ticks());
     for (auto i : spanners) {
-        Spanner *el = i.value;
+        const Spanner *el = i.value;
         if (!el->is_volta() || track2staff(el->track()) != track2staff(track)) {
             continue;
         }
         if (left && el->tick() == stick) {
-            return (Volta *) el;
+            return to_volta(el);
         }
         if (!left && el->tick2() == etick) {
-            return (Volta *) el;
+            return to_volta(el);
         }
     }
     return nullptr;
@@ -1685,7 +1685,7 @@ static Volta *find_volta(const Measure *const m, bool left, const track_idx_t tr
 //   ending
 //---------------------------------------------------------
 
-static void ending(XmlWriter &xml, Volta *v, bool left) {
+static void ending(XmlWriter &xml, const Volta *v, bool left) {
     loia::String number;
     loia::String type;
     for (int i : v->endings()) {
@@ -1723,7 +1723,7 @@ static void ending(XmlWriter &xml, Volta *v, bool left) {
 
 void ExportMusicXml::barline_left(const Measure *const m, const track_idx_t track) {
     bool rs = m->repeat_start();
-    Volta *volta = find_volta(m, true, track);
+    const Volta *volta = find_volta(m, true, track);
     if (!rs && !volta) {
         return;
     }
@@ -1914,7 +1914,7 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
     loia::String color;
 
     bool need_bar_style = (bst != BarLineType::NORMAL && bst != BarLineType::START_REPEAT) || !visible;
-    Volta *volta = find_volta(m, false, strack);
+    const Volta *volta = find_volta(m, false, strack);
     // detect short and tick barlines
     loia::String special;
     const BarLine *bl = m->rendered().end_bar_line();
@@ -5962,7 +5962,7 @@ void ExportMusicXml::work(const MeasureBase * /*measure*/) {
 //---------------------------------------------------------
 
 static void measure_repeat(XmlWriter &xml, Attributes &attr, const Measure *const m, const int part_index) {
-    Part *part = m->score()->parts()[part_index];
+    const Part *part = m->score()->parts()[part_index];
     const staff_idx_t score_rel_staff = m->score()->staff_idx(part);
     for (loia::usize i = 0; i < part->nstaves(); ++i) {
         staff_idx_t staff_idx = score_rel_staff + i;
@@ -7017,10 +7017,10 @@ void ExportMusicXml::find_and_export_clef(const Measure *const m, const int stav
     Measure *prev_measure = m->prev_measure();
     Measure *mm_r = m->mm_rest(); // the replacing measure in a multi-measure rest
     Fraction tick = m->tick();
-    Segment *cs1;
-    Segment *cs2 = m->rendered().find_segment(SegmentType::CLEF, tick);
-    Segment *cs3;
-    Segment *seg = 0;
+    const Segment *cs1;
+    const Segment *cs2 = m->rendered().find_segment(SegmentType::CLEF, tick);
+    const Segment *cs3;
+    const Segment *seg = nullptr;
 
     if (prev_measure) {
         cs1 = prev_measure->rendered().find_segment(SegmentType::CLEF, tick);
@@ -8019,7 +8019,7 @@ void ExportMusicXml::write_measure(const Measure *const m, const int part_index,
     if (start_measure->is_mm_rest()) {
         // Write annotations on first chordrest
         // rehearsal marks etc.
-        Segment *annotation_seg = start_measure->rendered().find_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+        const Segment *annotation_seg = start_measure->rendered().find_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
         if (annotation_seg) {
             for (track_idx_t track = strack; track < etrack; ++track) {
                 const staff_idx_t xml_staff = staves > 1 ? (track2staff(track) - track2staff(strack) + 1) : 0;

@@ -564,7 +564,7 @@ FiguredBass *FiguredBass::next_figured_bass() const {
     if (ticks_ <= Fraction(0, 1)) { // if _ticks unset, no clear idea of when 'this' ends
         return 0;
     }
-    Segment *next_segm;                              // the Segment beyond this' segment
+    const Segment *next_segm;                        // the Segment beyond this' segment
     Fraction next_tick = segment()->tick() + ticks_; // the tick beyond this' duration
 
     // locate the ChordRest segment right after this' end

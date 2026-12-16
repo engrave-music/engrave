@@ -29,15 +29,20 @@ import :score;
 
 namespace engrave::score {
 
-LinkGroupPool::LinkGroupPool(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
+LinkGroupPool::LinkGroupPool(DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
     groups_.emplace_back(); // slot 0 is reserved for unlinked
 }
 
 LinkGroupPool::~LinkGroupPool() noexcept { LOIA_DEBUG_ASSERT(live_group_count_ == 0); }
 
-EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept {
+EngravingObject *LinkGroupPool::resolve(DomId id) noexcept {
     LOIA_DEBUG_ASSERT(id.is_null() || !id.is_layout_pool());
     return dom_pool_ ? dom_pool_->get_object(id) : nullptr;
+}
+
+const EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept {
+    LOIA_DEBUG_ASSERT(id.is_null() || !id.is_layout_pool());
+    return dom_pool_ ? static_cast<const DomPoolStore *>(dom_pool_)->get_object(id) : nullptr;
 }
 
 void LinkGroupPool::before_group(loia::u32 id) {
@@ -184,7 +189,7 @@ bool LinkGroupPool::contains(loia::u32 group_id, DomId member) const noexcept {
     return false;
 }
 
-SmallLinkList LinkGroupPool::members(loia::u32 group_id) const {
+SmallLinkList LinkGroupPool::members(loia::u32 group_id) {
     SmallLinkList result;
     if (group_id == 0 || group_id >= groups_.size()) {
         return result;
@@ -197,16 +202,30 @@ SmallLinkList LinkGroupPool::members(loia::u32 group_id) const {
     return result;
 }
 
-EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const {
-    const SmallLinkList list = members(group_id);
+ConstLinkList LinkGroupPool::members(loia::u32 group_id) const {
+    ConstLinkList result;
+    if (group_id == 0 || group_id >= groups_.size()) {
+        return result;
+    }
+    for (DomId id : groups_[group_id].members) {
+        if (const EngravingObject *obj = resolve(id)) {
+            result.push_back(obj);
+        }
+    }
+    return result;
+}
+
+namespace {
+template <typename LinkList>
+auto main_element_from_list(const LinkList &list) -> typename LinkList::value_type {
     if (list.empty()) {
         return nullptr;
     }
-    MasterScore *ms = list.front()->score()->master_score();
+    const MasterScore *ms = list.front()->score()->master_score();
     const bool elements = list.front()->is_engraving_item();
     const bool staves = list.front()->is_staff();
 
-    const auto earlier = [ms, elements, staves](EngravingObject *s1, EngravingObject *s2) -> bool {
+    const auto earlier = [ms, elements, staves](const EngravingObject *s1, const EngravingObject *s2) -> bool {
         if (s1->score() == ms && s2->score() != ms) {
             return true;
         }
@@ -217,16 +236,16 @@ EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const {
             return to_staff(s1)->idx() < to_staff(s2)->idx();
         }
         if (elements) {
-            EngravingItem *e1 = to_engraving_item(s1);
-            EngravingItem *e2 = to_engraving_item(s2);
+            const EngravingItem *e1 = to_engraving_item(s1);
+            const EngravingItem *e2 = to_engraving_item(s2);
             const track_idx_t tr1 = e1->track();
             const track_idx_t tr2 = e2->track();
             if (tr1 == tr2) {
                 const Fraction tick1 = e1->tick();
                 const Fraction tick2 = e2->tick();
                 if (tick1 == tick2) {
-                    Measure *m1 = e1->find_measure();
-                    Measure *m2 = e2->find_measure();
+                    const Measure *m1 = e1->find_measure();
+                    const Measure *m2 = e2->find_measure();
                     if (!m1 || !m2) {
                         return false;
                     }
@@ -260,7 +279,7 @@ EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const {
         return false;
     };
 
-    EngravingObject *best = list.front();
+    auto best = list.front();
     for (loia::usize i = 1; i < list.size(); ++i) {
         if (earlier(list[i], best)) {
             best = list[i];
@@ -268,5 +287,10 @@ EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const {
     }
     return best;
 }
+} // namespace
+
+EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) { return main_element_from_list(members(group_id)); }
+
+const EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const { return main_element_from_list(members(group_id)); }
 
 } // namespace engrave::score

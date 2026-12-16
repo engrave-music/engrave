@@ -1444,7 +1444,7 @@ bool Note::should_force_show_fret() const {
     auto has_vibrato_line = [&]() {
         auto spanners = score()->spanner_map().find_overlapping(tick().ticks(), ch->end_tick().ticks());
         for (auto interval : spanners) {
-            Spanner *sp = interval.value;
+            const Spanner *sp = interval.value;
             if (sp->is_vibrato() && sp->start_element() == ch) {
                 return true;
             }

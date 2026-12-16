@@ -923,7 +923,7 @@ extern bool move_down_when_adding_staves(EngravingItem *item, staff_idx_t start_
 
 extern void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, loia::Vec<Chord *> &chords, loia::Vec<Rest *> &rests);
 extern void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, loia::Vec<Chord *> &chords);
-extern loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia::Vec<Staff *> &staves = {});
+extern loia::Vec<EngravingItem *> collect_system_objects(Score *score, const loia::Vec<Staff *> &staves = {});
 extern loia::HashSet<EngravingItem *> collect_elements_anchored_to_chord_rest(const ChordRest *cr);
 extern loia::HashSet<EngravingItem *> collect_elements_anchored_to_note(const Note *cr, bool include_forward_ties_spanners,
                                                                         bool include_backward_ties_spanners);
@@ -952,7 +952,7 @@ struct BoundarySegmentMoves {
 BoundarySegmentMoves boundary_segment_moves(const Measure &measure, const Measure &next, bool rendered);
 
 extern loia::Vec<const Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests = true);
-extern loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure);
+extern loia::Vec<const Measure *> find_previous_repeat_measures(const Measure *measure);
 extern bool repeat_has_partial_lyric_line(const Measure *end_repeat_measure);
 extern bool segments_are_adjacent(const Segment *first_seg, const Segment *second_seg);
 extern bool segments_are_in_different_repeat_segments(const Segment *first_seg, const Segment *second_seg);

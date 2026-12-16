@@ -687,9 +687,9 @@ void EngravingObject::for_each_property_target(Pid property_id, loia::FnRef<void
 
     EngravingItem *item = to_engraving_item(this);
     if (!item->is_layout_owned()) return;
-    for (EngravingItem *origin_item : item->origin_items()) {
+    for (const EngravingItem *origin_item : item->origin_items()) {
         // This is a shared item: propagate to all origin items
-        apply(origin_item);
+        if (EngravingItem *mut = score_->resolve(ItemId{origin_item->dom_id()})) apply(mut);
     }
     if (EngravingItem *shared_item = item->shared_item(); shared_item && shared_item->origin_items().front() == item) {
         // This is the first origin item of the shared item: propagate to shared item
@@ -842,7 +842,7 @@ EngravingObject *EngravingObject::main_linked_element() const {
     if (link_group_id_ == 0) {
         return nullptr;
     }
-    const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr;
+    LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr;
     return pool ? pool->main_element(link_group_id_) : nullptr;
 }
 
@@ -857,6 +857,8 @@ void EngravingObject::unlink_tracked_impl() {
         mutate_unlink_object(this);
     }
 }
+
+LinkGroupPool *EngravingObject::linked_pool() noexcept { return link_group_id_ && score_ ? score_->link_pool() : nullptr; }
 
 const LinkGroupPool *EngravingObject::linked_pool() const noexcept { return link_group_id_ && score_ ? score_->link_pool() : nullptr; }
 

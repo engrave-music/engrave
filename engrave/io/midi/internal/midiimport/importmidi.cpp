@@ -662,7 +662,7 @@ loia::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
     return tracks;
 }
 
-Measure *bar_from_index(const Score *score, int bar_index) {
+const Measure *bar_from_index(const Score *score, int bar_index) {
     const int tick = score->sigmap()->bar2tick(bar_index, 0);
     return score->tick2measure(Fraction::from_ticks(tick));
 }

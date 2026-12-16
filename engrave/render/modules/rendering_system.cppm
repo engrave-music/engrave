@@ -152,11 +152,12 @@ private:
         bool track_map_changed = false;
         Fraction s_tick = Fraction(0, 1);
         Fraction e_tick = Fraction(0, 1);
-        loia::Vec<Segment *> all_segments;
-        loia::Vec<Segment *> cr_segments;
-        loia::Vec<Segment *> segments_to_update;
-        loia::Vec<Segment *> cr_segments_to_update;
-        loia::Vec<Spanner *> overlapping_spanners;
+        loia::Vec<const Segment *> all_segments;
+        loia::Vec<const Segment *> cr_segments;
+        loia::Vec<const Segment *> segments_to_update;
+        loia::Vec<const Segment *> cr_segments_to_update;
+        loia::Vec<const Spanner *> overlapping_authored_spanners;
+        loia::Vec<Spanner *> overlapping_shared_spanners;
 
         const SharedPart *cur_shared_part = nullptr;
         loia::HashSet<Note *> shared_unison_notes;
@@ -168,7 +169,7 @@ private:
         const MStyle &style;
 
         StaveSharingContext(const MeasureBase *first, const MeasureBase *last, LayoutContext &ctx, bool display_measures = false);
-        loia::Span<Segment *const> segments_in_range(loia::Span<Segment *const> segments) const;
+        loia::Span<const Segment *const> segments_in_range(loia::Span<const Segment *const> segments) const;
         const SharedTrackMap &map_at_tick(const Fraction &tick) const;
         void collect_overlapping_spanners();
     };
@@ -206,15 +207,15 @@ private:
     static void disconnect_all(StaveSharingContext &ctx);
 
     static EngravingItem *make_shared_item(EngravingItem *origin_item, EngravingItem *possible_shared_item, track_idx_t shared_track,
-                                           EngravingObject *shared_parent,
+                                           const EngravingObject *shared_parent, LayoutDataStore &store,
                                            loia::FnRef<bool(const EngravingItem *, const EngravingItem *)> is_equal);
 
     static void make_shared_notation(StaveSharingContext &ctx);
     static void make_shared_clef_key_time_sigs(StaveSharingContext &ctx);
     static void make_shared_chord_rests(StaveSharingContext &ctx);
     static void make_shared_breaths(StaveSharingContext &ctx);
-    static void make_shared_articulations(const Chord *origin_chord, Chord *shared_chord);
-    static void make_shared_ties_and_note_spanners(const Note *origin_note, Note *shared_note);
+    static void make_shared_articulations(const Chord *origin_chord, Chord *shared_chord, LayoutDataStore &store);
+    static void make_shared_ties_and_note_spanners(const Note *origin_note, Note *shared_note, LayoutDataStore &store);
     static void make_shared_annotations(StaveSharingContext &ctx);
     static void make_shared_spanners(StaveSharingContext &ctx);
 

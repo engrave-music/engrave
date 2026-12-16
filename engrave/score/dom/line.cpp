@@ -455,7 +455,7 @@ PointF SLine::line_pos_impl(Grip grip, System **system) const {
         }
         case Spanner::Anchor::CHORDREST:
         case Spanner::Anchor::SEGMENT: {
-            Segment *segment = start ? start_segment() : end_segment();
+            const Segment *segment = start ? start_segment() : end_segment();
             if (!segment) {
                 return PointF();
             }
@@ -465,7 +465,7 @@ PointF SLine::line_pos_impl(Grip grip, System **system) const {
             if (!start) {
                 Fraction cur_tick = segment->tick();
                 while (true) {
-                    Segment *prev_seg = rendered_prev1(*segment, mm_rest);
+                    const Segment *prev_seg = rendered_prev1(*segment, mm_rest);
                     if (prev_seg && prev_seg->tick() == cur_tick) {
                         segment = prev_seg;
                     } else {
@@ -478,7 +478,7 @@ PointF SLine::line_pos_impl(Grip grip, System **system) const {
             return PointF(x, 0.0);
         }
         case Spanner::Anchor::MEASURE: {
-            Measure *measure = score()->tick2measure_mm(start ? tick() : tick2());
+            const Measure *measure = score()->tick2measure_mm(start ? tick() : tick2());
             if (!measure) {
                 return PointF();
             }
@@ -617,7 +617,7 @@ Note *SLine::guess_final_note(Note *start_note) {
         return 0;
     }
 
-    Segment *segm = chord->score()->tick2right_segment(chord->end_tick());
+    const Segment *segm = chord->score()->tick2right_segment(chord->end_tick());
     while (segm && !segm->is_chord_rest_type()) {
         segm = segm->next1();
     }

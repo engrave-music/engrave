@@ -294,6 +294,174 @@ _MUT_DOM_SCORE_RE = re.compile(r"\bmut_dom\s*\(\s*\)\s*(?:\.|->)\s*score\s*\(")
 _MUT_SCORE_PARAM_RE = re.compile(
     r"(?<=[(,])\s*(?:\[\[[^]]*\]\]\s*)*(?:(?:struct|volatile)\s+)*(?:::)?(?:\w+\s*::\s*)*(?:Master)?Score(?:\s+volatile)?\s*\*"
 )
+# Purely authored DOM types must never be passed as non-const pointers into render code.
+_PURE_AUTHORED_DOM_TYPES = (
+    "Accidental",
+    "Ambitus",
+    "Arpeggio",
+    "Articulation",
+    "BagpipeEmbellishment",
+    "BarLine",
+    "Bend",
+    "Box",
+    "BracketItem",
+    "Breath",
+    "BSymbol",
+    "Capo",
+    "ChordBracket",
+    "ChordLine",
+    "ChordRest",
+    "Clef",
+    "DeadSlapped",
+    "DurationElement",
+    "Dynamic",
+    "Expression",
+    "FBox",
+    "Fermata",
+    "FiguredBass",
+    "FiguredBassItem",
+    "Fingering",
+    "FretDiagram",
+    "FSymbol",
+    "Glissando",
+    "GradualTempoChange",
+    "GuitarBend",
+    "Hairpin",
+    "HammerOnPullOff",
+    "HarmonicMark",
+    "Harmony",
+    "HarpPedalDiagram",
+    "HBox",
+    "Image",
+    "InstrumentChange",
+    "Jump",
+    "KeySig",
+    "LaissezVib",
+    "LayoutBreak",
+    "LetRing",
+    "Lyrics",
+    "Marker",
+    "MeasureBase",
+    "MeasureRepeat",
+    "MMRest",
+    "MMRestRange",
+    "NoteHead",
+    "NoteLine",
+    "Ornament",
+    "Ottava",
+    "PalmMute",
+    "Part",
+    "PartialLyricsLine",
+    "PartialTie",
+    "Pedal",
+    "PickScrape",
+    "PlayCountText",
+    "PlayTechAnnotation",
+    "Rasgueado",
+    "RehearsalMark",
+    "Rest",
+    "SharedPart",
+    "Slur",
+    "SlurTie",
+    "SoundFlag",
+    "Spacer",
+    "Staff",
+    "StaffState",
+    "StaffText",
+    "StaffTypeChange",
+    "StaveSharingLabel",
+    "Sticking",
+    "StringTunings",
+    "Symbol",
+    "Tapping",
+    "TBox",
+    "TempoText",
+    "TextBase",
+    "TextLine",
+    "TextLineBase",
+    "Tie",
+    "TimeSig",
+    "TimeTickAnchor",
+    "TremoloBar",
+    "TremoloSingleChord",
+    "TremoloTwoChord",
+    "Trill",
+    "TripletFeel",
+    "Tuplet",
+    "VBox",
+    "Vibrato",
+    "Volta",
+    "WhammyBar",
+)
+# Category B DOM types: non-const pointer params are confined to layout-builder / boundary files.
+_RENDER_MUT_CATB_DOM_TYPES = (
+    "Chord",
+    "EngravingItem",
+    "EngravingObject",
+    "Measure",
+    "Note",
+    "Segment",
+    "SLine",
+    "Spanner",
+    "Text",
+)
+_RENDER_MUT_CATB_PARAM_ALLOWLIST = frozenset(
+    {
+        "engrave/render/modules/rendering_api.cppm",
+        "engrave/render/modules/rendering_system.cppm",
+        "engrave/render/score/headerfooterlayout.cpp",
+        "engrave/render/score/mmrestlayout.cpp",
+        "engrave/render/score/scorerenderer.cpp",
+        "engrave/render/score/stavesharinglayout.cpp",
+    }
+)
+_RENDER_MUT_PURE_DOM_PARAM_RE = re.compile(
+    r"(?<=[(,])\s*(?:\[\[[^]]*\]\]\s*)*(?:(?:struct|volatile)\s+)*(?:::)?(?:\w+\s*::\s*)*("
+    + "|".join(sorted(_PURE_AUTHORED_DOM_TYPES, key=len, reverse=True))
+    + r")(?:\s+volatile)?\s*\*"
+)
+_RENDER_MUT_CATB_DOM_PARAM_RE = re.compile(
+    r"(?<=[(,])\s*(?:\[\[[^]]*\]\]\s*)*(?:(?:struct|volatile)\s+)*(?:::)?(?:\w+\s*::\s*)*("
+    + "|".join(sorted(_RENDER_MUT_CATB_DOM_TYPES, key=len, reverse=True))
+    + r")(?:\s+volatile)?\s*\*"
+)
+_NON_PARAM_PAREN_KEYWORDS_RE = re.compile(
+    r"\b(?:if|for|while|switch|return|sizeof|alignof|decltype|static_assert|catch|typeid|requires)\s*$"
+)
+_OPERATOR_CALL_PREFIX_RE = re.compile(r"\boperator\s*[^A-Za-z0-9_\s]+\s*$")
+
+# DOM pool / handle const-stripping bans in engrave/score/.
+_DECL_BOUNDARY_RE = re.compile(
+    r"(?:\A|[;{}]|(?<!:):(?!:)|(?<!-)>|(?<=\n)[ \t]*#[^\n]*\n|\A[ \t]*#[^\n]*\n)"
+    r"(?:\s*(?:\[\[[^]]*\]\]|(?:export|extern|static|inline|constexpr|friend|template|struct|volatile)\b))*"
+    r"\s*(?:::)?(?:\w+\s*::\s*)*$"
+)
+_NON_CONST_RET_TYPE_RE = re.compile(
+    r"(?:\A|[;{}]|(?<!:):(?!:)|(?<!-)>|(?<=\n)[ \t]*#[^\n]*\n|\A[ \t]*#[^\n]*\n)"
+    r"(?:\s*(?:\[\[[^]]*\]\]|(?:export|extern|static|inline|constexpr|friend|template|struct|volatile)\b))*"
+    r"\s*(?:::)?(?:\w+\s*::\s*)*(?!const\b)[A-Za-z_]\w*(?:\s+volatile)?\s*$"
+)
+_CONST_SCORE_MUT_RESOLVE_RE = re.compile(
+    r"\*(?:\s*(?:const|volatile)\b)*\s*"
+    r"resolve_dom_(?:handle|object|score|master_score|leaf)\s*(?:<[^<>]*>)?\s*\(\s*"
+    r"(?:\[\[[^]]*\]\]\s*)*(?:const\s+(?:volatile\s+)?(?:::)?(?:\w+\s*::\s*)*Score"
+    r"|(?:::)?(?:\w+\s*::\s*)*Score\s+const(?:\s+volatile)?)\s*\*"
+)
+_CONST_MUT_POOL_GETTER_RE = re.compile(
+    r"\b(?:DomPoolStore|LinkGroupPool)(?:\s+volatile)?\s*\*(?:\s*(?:const|volatile)\b)*\s*"
+    r"(?:(?:::)?(?:\w+\s*::\s*)*)?(?:layout_)?(?:dom_pool|link_pool)\s*\(\s*\)\s*const\b"
+)
+_CONST_MUT_POOL_LOOKUP_RE = re.compile(
+    r"\b(?:T|EngravingObject)(?:\s+volatile)?\s*\*(?:\s*(?:const|volatile)\b)*\s*"
+    r"(?P<qual>(?:(?:::)?(?:\w+\s*::\s*)*)?DomPoolStore\s*::\s*)?"
+    r"(?P<fn>get(?:_unchecked|_object|_object_unchecked|_concrete)?)\s*\([^)]*\)\s*const\b"
+)
+_CONST_MUT_SCORE_RESOLVE_RE = re.compile(
+    r"\b(?:T|EngravingObject|Score)(?:\s+volatile)?\s*\*(?:\s*(?:const|volatile)\b)*\s*"
+    r"(?P<qual>(?:(?:::)?(?:\w+\s*::\s*)*)?Score\s*::\s*)?"
+    r"(?P<fn>resolve(?:_object|_score_slot)?)\s*\([^)]*\)\s*const\b"
+)
+_STRUCT_HEAD_RE = re.compile(r"\b(?:struct|class)\s+([A-Za-z_]\w*)\b[^{};]*$")
 _CONST_CAST_ALLOWLIST = {
     "engrave/base/global/serialization/internal/zipcontainer.cpp",  # zlib input buffers
     "engrave/tests/test_environment.cpp",  # C argv
@@ -481,6 +649,82 @@ def _matches(regex: re.Pattern[str], text: str, needle: str) -> Iterable[re.Matc
     return regex.finditer(text) if needle in text else ()
 
 
+def _is_function_param(stripped: str, match_start: int) -> bool:
+    """True when a match right after `(` or `,` sits in a function/lambda parameter list."""
+    paren_depth = 0
+    angle_depth = 0
+    i = match_start - 1
+    while i >= 0:
+        c = stripped[i]
+        if c == ")":
+            paren_depth += 1
+        elif c == "(":
+            if paren_depth == 0:
+                prefix = stripped[max(0, i - 64) : i]
+                if _NON_PARAM_PAREN_KEYWORDS_RE.search(prefix):
+                    return False
+                prev = prefix.rstrip()
+                if not prev:
+                    return False
+                if prev[-1] in "=(,;?:{!&|^+-*/%~" and not _OPERATOR_CALL_PREFIX_RE.search(prefix):
+                    return False
+                return True
+            paren_depth -= 1
+        elif paren_depth == 0:
+            if c == ">":
+                if not (i > 0 and stripped[i - 1] == "-"):
+                    angle_depth += 1
+            elif c == "<":
+                is_op = (i > 0 and stripped[i - 1] == "<") or (i + 1 < len(stripped) and stripped[i + 1] in "<=")
+                if not is_op:
+                    if angle_depth == 0:
+                        return False
+                    angle_depth -= 1
+            elif c in "{};":
+                return False
+        i -= 1
+    return False
+
+
+def _decl_window(stripped: str, pos: int) -> str:
+    """Slice ending at `pos`; prepend a sentinel when not at offset 0 so \\A only matches file start."""
+    if pos <= 256:
+        return stripped[:pos]
+    nl = stripped.rfind("\n", 0, pos - 256)
+    return stripped[:pos] if nl < 0 else "@" + stripped[nl:pos]
+
+
+def _has_non_const_decl_prefix(stripped: str, pos: int) -> bool:
+    return _DECL_BOUNDARY_RE.search(_decl_window(stripped, pos)) is not None
+
+
+def _has_non_const_ret_prefix(stripped: str, pos: int) -> bool:
+    return _NON_CONST_RET_TYPE_RE.search(_decl_window(stripped, pos)) is not None
+
+
+def _enclosing_struct_name(stripped: str, pos: int) -> str | None:
+    """Return the innermost enclosing struct/class name at `pos`, or None at namespace/file scope."""
+    depth = 0
+    i = pos - 1
+    while i >= 0:
+        c = stripped[i]
+        if c == "}":
+            depth += 1
+        elif c == "{":
+            if depth > 0:
+                depth -= 1
+            else:
+                chunk_start = max(stripped.rfind(";", 0, i), stripped.rfind("{", 0, i), stripped.rfind("}", 0, i)) + 1
+                header = stripped[chunk_start:i]
+                match = _STRUCT_HEAD_RE.search(header)
+                if match:
+                    return match.group(1)
+                if re.search(r"\bnamespace\b", header):
+                    return None
+        i -= 1
+    return None
+
+
 def audit_error_literals(rel: str, text: str, stripped: str, operations: set[str]) -> list[str]:
     errors = []
     for call in re.finditer(r"\b(?:invalid|rejected|fail)\s*\(", stripped):
@@ -537,6 +781,20 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
                         rel, stripped, match, "render score pointer parameters must point to const Score or MasterScore"
                     )
                 )
+            for match in _RENDER_MUT_PURE_DOM_PARAM_RE.finditer(stripped):
+                if _is_function_param(stripped, match.start()):
+                    errors.append(
+                        f"{rel}:{_line_number(stripped, match.start(1))}: "
+                        f"render parameter must point to const {match.group(1)} (authored DOM type)"
+                    )
+            if rel not in _RENDER_MUT_CATB_PARAM_ALLOWLIST:
+                for match in _RENDER_MUT_CATB_DOM_PARAM_RE.finditer(stripped):
+                    if _is_function_param(stripped, match.start()):
+                        errors.append(
+                            f"{rel}:{_line_number(stripped, match.start(1))}: "
+                            f"render parameter must point to const {match.group(1)} "
+                            "outside Category B layout-builder files"
+                        )
 
         if rel not in _CONST_CAST_ALLOWLIST:
             for match in _matches(_CONST_CAST_RE, stripped, "const_cast"):
@@ -589,6 +847,46 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         if rel.startswith(("engrave/io/mscx/write/", "engrave/score/editing/")):
             for match in re.finditer(r"\b(?:ldata|mm_rest|ensure_layout)\s*\(", stripped):
                 errors.append(_at(rel, stripped, match, "computed layout read in source editing or native export"))
+
+        if rel.startswith("engrave/score/"):
+            for match in _matches(_CONST_SCORE_MUT_RESOLVE_RE, stripped, "resolve_dom_"):
+                if _has_non_const_ret_prefix(stripped, match.start()):
+                    errors.append(
+                        _at(rel, stripped, match, "resolve_dom_* taking const Score * must return a pointer to const")
+                    )
+            if "dom_pool" in stripped or "link_pool" in stripped:
+                for match in _CONST_MUT_POOL_GETTER_RE.finditer(stripped):
+                    if _has_non_const_decl_prefix(stripped, match.start()):
+                        errors.append(
+                            _at(
+                                rel,
+                                stripped,
+                                match,
+                                "const dom_pool()/link_pool() getter must return a pointer to const",
+                            )
+                        )
+            for match in _matches(_CONST_MUT_POOL_LOOKUP_RE, stripped, "get"):
+                if not _has_non_const_decl_prefix(stripped, match.start()):
+                    continue
+                if (
+                    not match.group("qual")
+                    and match.group("fn") == "get"
+                    and _enclosing_struct_name(stripped, match.start()) not in (None, "DomPoolStore")
+                ):
+                    continue
+                errors.append(
+                    _at(rel, stripped, match, "const DomPoolStore::get* lookup must return a pointer to const")
+                )
+            for match in _matches(_CONST_MUT_SCORE_RESOLVE_RE, stripped, "resolve"):
+                if not _has_non_const_decl_prefix(stripped, match.start()):
+                    continue
+                if (
+                    not match.group("qual")
+                    and match.group("fn") == "resolve"
+                    and _enclosing_struct_name(stripped, match.start()) not in (None, "Score")
+                ):
+                    continue
+                errors.append(_at(rel, stripped, match, "const Score::resolve* method must return a pointer to const"))
 
         is_interface = suffix in CPP_INTERFACE_EXTENSIONS
         if suffix in CPP_MODULE_INTERFACE_EXTENSIONS:

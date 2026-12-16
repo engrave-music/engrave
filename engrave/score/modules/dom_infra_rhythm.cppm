@@ -769,7 +769,7 @@ private:
 
 loia::Vec<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots = 4, bool print_rest_remains = true);
 loia::Vec<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
-                                               Measure *msr, int max_dots, const Fraction &time_stretch = Fraction(1, 1));
+                                               const Measure *msr, int max_dots, const Fraction &time_stretch = Fraction(1, 1));
 
 bool force_rhythmic_split(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed, BeatType strongest_beat_crossed,
                           const TimeSigFrac &nominal);

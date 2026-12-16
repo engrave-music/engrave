@@ -388,11 +388,12 @@ bool Beam::can_continue_across_measure(const ChordRest *prev, const ChordRest *n
            measure->end_tick() == next->measure()->tick() && !(prev->is_chord() && prev->duration_type().type() <= DurationType::V_QUARTER);
 }
 
-loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
-    auto *anchor = &member;
-    loia::Vec<ChordRest *> result;
-    ChordRest *pending = nullptr;
-    loia::Vec<ChordRest *> group;
+template <typename CR>
+static loia::Vec<CR *> compute_beam_group_impl(CR &member) {
+    CR *anchor = &member;
+    loia::Vec<CR *> result;
+    CR *pending = nullptr;
+    loia::Vec<CR *> group;
     bool found = false;
     const auto finish = [&] {
         const auto at = loia::find(group.begin(), group.end(), anchor);
@@ -402,7 +403,7 @@ loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
         }
         group.clear();
     };
-    const auto consume = [&](ChordRest *cr, BeamMode mode, bool grace) {
+    const auto consume = [&](CR *cr, BeamMode mode, bool grace) {
         const auto step = beam_group_step(pending, !group.empty(), cr, mode, grace);
         if (step.finish_before) finish();
         if (step.first) group.push_back(step.first == cr ? cr : pending);
@@ -414,17 +415,17 @@ loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
         auto *main = to_chord(anchor->ownership_parent());
         for (const auto &notes : loia::Array{main->grace_notes_before(), main->grace_notes_after()}) {
             if (loia::find(notes.begin(), notes.end(), anchor) == notes.end()) continue;
-            for (auto *cr : notes) consume(cr, Groups::grace_beam_mode(cr), true);
+            for (CR *cr : notes) consume(cr, Groups::grace_beam_mode(cr), true);
             finish();
         }
     } else if (anchor->segment()) {
-        ChordRest *previous_measure_last = nullptr;
+        CR *previous_measure_last = nullptr;
         for (auto *measure : anchor->score()->measures_view()) {
             if (found) break;
             const ChordRest *prev = nullptr;
             bool first = true;
             for (auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
-                auto *cr = to_chord_rest(segment->element(anchor->track()));
+                CR *cr = to_chord_rest(segment->element(anchor->track()));
                 if (!cr) continue;
                 if (first && (!previous_measure_last || !Beam::can_continue_across_measure(previous_measure_last, cr))) {
                     finish();
@@ -445,6 +446,10 @@ loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
     }
     return result;
 }
+
+loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) { return compute_beam_group_impl(member); }
+
+loia::Vec<const ChordRest *> compute_beam_group(const ChordRest &member) { return compute_beam_group_impl(member); }
 
 // A system boundary can split a group only between member measures.
 loia::usize beam_fragment_bound(loia::Span<ChordRest *const> members) {

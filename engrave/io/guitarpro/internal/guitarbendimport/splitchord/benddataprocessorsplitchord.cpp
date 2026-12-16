@@ -35,7 +35,7 @@ using namespace engrave::score;
 namespace engrave::io::guitarpro {
 static void create_split_duration_bends(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Score *score);
 static void create_split_duration_bends_for_chord(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Chord *chord);
-static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, const engrave::score::Score *score);
+static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Score *score);
 
 BendDataProcessorSplitChord::BendDataProcessorSplitChord(engrave::score::Score *score) : score_(score) {}
 
@@ -53,7 +53,7 @@ static void create_split_duration_bends(const BendDataContextSplitChord &bend_da
             }
 
             Fraction main_tick_fr = Fraction::from_ticks(main_tick);
-            const Measure *main_chord_measure = score->tick2measure(main_tick_fr);
+            Measure *main_chord_measure = score->tick2measure(main_tick_fr);
 
             if (!main_chord_measure) {
                 LOGE() << "bend import error : no valid measure for track " << track << ", tick " << main_tick;
@@ -138,7 +138,7 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
     }
 
     const BendChordData &bend_chord_data = current_track_data.at(chord_ticks);
-    const Measure *start_measure = score->tick2measure(bend_chord_data.start_tick);
+    Measure *start_measure = score->tick2measure(bend_chord_data.start_tick);
     IF_ASSERT_FAILED(start_measure) {
         LOGE() << "bend import error : no valid measure for track " << chord->track() << ", tick " << bend_chord_data.start_tick.ticks();
         return;
@@ -217,10 +217,10 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
     }
 }
 
-static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, const engrave::score::Score *score) {
+static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_ctx, engrave::score::Score *score) {
     for (const auto &[track, track_info] : bend_data_ctx.reduntant_chord_ticks) {
         for (const Fraction &tick : track_info) {
-            const Measure *current_measure = score->tick2measure(tick);
+            Measure *current_measure = score->tick2measure(tick);
             IF_ASSERT_FAILED(current_measure) {
                 LOGE() << "bend import error : couldn't remove invalid chord, no valid measure for track " << track << ", tick "
                        << tick.ticks();

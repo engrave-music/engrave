@@ -184,7 +184,7 @@ loia::usize Part::layout_visible_staves_count() const {
     return static_cast<loia::usize>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
 }
 
-DomHandleRange<Staff> Part::staves() const noexcept { return DomHandleRange<Staff>(score(), staves_.as_span()); }
+DomHandleRange<Staff> Part::staves() const noexcept { return DomHandleRange<Staff>(score_, staves_.as_span()); }
 
 loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
     loia::FlatSet<staff_idx_t> result;
@@ -402,7 +402,7 @@ void Part::remove_instrument(Instrument *instr, const Fraction &tick) {
 //   instrument
 //---------------------------------------------------------
 
-Instrument *InstrumentOwnerRef::resolve(const DomPoolStore &pool) const noexcept {
+Instrument *InstrumentOwnerRef::resolve(DomPoolStore &pool) const noexcept {
     switch (kind) {
         case InstrumentOwnerKind::PRIMARY: {
             auto *obj = pool.get_object(owner_id);
@@ -415,6 +415,25 @@ Instrument *InstrumentOwnerRef::resolve(const DomPoolStore &pool) const noexcept
         }
         case InstrumentOwnerKind::STAFF_STATE: {
             auto *state = pool.get_concrete<StaffState>(owner_id);
+            return state ? state->instrument() : nullptr;
+        }
+    }
+    return nullptr;
+}
+
+const Instrument *InstrumentOwnerRef::resolve(const DomPoolStore &pool) const noexcept {
+    switch (kind) {
+        case InstrumentOwnerKind::PRIMARY: {
+            const auto *obj = pool.get_object(owner_id);
+            if (!obj || (!obj->is_part() && !obj->is_shared_part())) return nullptr;
+            return static_cast<const Part *>(obj)->primary_instrument();
+        }
+        case InstrumentOwnerKind::INSTRUMENT_CHANGE: {
+            const auto *change = pool.get_concrete<InstrumentChange>(owner_id);
+            return change ? change->instrument() : nullptr;
+        }
+        case InstrumentOwnerKind::STAFF_STATE: {
+            const auto *state = pool.get_concrete<StaffState>(owner_id);
             return state ? state->instrument() : nullptr;
         }
     }
@@ -965,7 +984,7 @@ int Part::harmony_count() const {
         return 0;
     }
 
-    Measure *first_m = score()->first_measure();
+    const Measure *first_m = score()->first_measure();
     if (!first_m) {
         return 0;
     }

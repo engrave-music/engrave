@@ -164,7 +164,7 @@ bool Pedal::set_property_impl(Pid property_id, const PropertyValue &v) {
 
 Pedal *Pedal::find_next_in_staff() const {
     Fraction end_tick = tick2();
-    auto spanners = score()->spanner_map().find_overlapping(end_tick.ticks(), score()->end_tick().ticks());
+    auto spanners = score_->spanner_map().find_overlapping(end_tick.ticks(), score_->end_tick().ticks());
     for (auto element : spanners) {
         Spanner *spanner = element.value;
         if (spanner->is_pedal() && spanner != this && spanner->staff_idx() == staff_idx() && spanner->tick() == end_tick) {
@@ -216,7 +216,7 @@ PointF Pedal::line_pos_impl(Grip grip, System **sys) const {
         return PointF(x, 0.0);
     }
 
-    Segment *end_seg = end_segment();
+    const Segment *end_seg = end_segment();
     if (!end_seg) {
         return PointF();
     }
@@ -237,7 +237,7 @@ PointF Pedal::line_pos_impl(Grip grip, System **sys) const {
     }
 
     if (end_seg->rtick() == Fraction(0, 1)) {
-        Segment *prev_seg = rendered_prev1(*end_seg, SegmentType::END_BAR_LINE);
+        const Segment *prev_seg = rendered_prev1(*end_seg, SegmentType::END_BAR_LINE);
         if (prev_seg) {
             end_seg = prev_seg;
         }

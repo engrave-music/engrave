@@ -459,7 +459,7 @@ loia::Pair<loia::i32, loia::i32> staff_and_voice(const EngravingObject &object) 
 // The nearest element above this one that has an id.  The score itself is not one:
 // it is the document, not the element's parent.
 loia::Optional<ElementId> parent_of(const EngravingObject &object) {
-    for (EngravingObject *parent = object.ownership_parent(); parent; parent = parent->ownership_parent()) {
+    for (const EngravingObject *parent = object.ownership_parent(); parent; parent = parent->ownership_parent()) {
         if (parent->type() == engrave::score::ElementType::SCORE) return loia::nullopt;
         if (parent->eid().is_valid()) return from_engine(parent->eid());
     }
@@ -511,12 +511,12 @@ loia::i32 part_index(const Score &score, const Part *part) {
 }
 
 void fill_parts(Outline &outline, const Score &score) {
-    for (Part *part : score.parts()) {
+    for (const Part *part : score.parts()) {
         PartInfo info;
         if (part->eid().is_valid()) info.id = from_engine(part->eid());
         info.name = plain_text(part->long_name());
         info.instrument_id = part->instrument_id();
-        for (Staff *staff : part->staves()) {
+        for (const Staff *staff : part->staves()) {
             StaffInfo row;
             if (staff->eid().is_valid()) row.id = from_engine(staff->eid());
             row.index = static_cast<loia::i32>(staff->idx());
@@ -550,7 +550,7 @@ void fill_signatures(Outline &outline, const Score &score) {
     for (auto *measure : score.measures_view()) {
         for (auto *segment : measure->segments_view()) {
             if (segment->is_time_sig_type() || segment->is_key_sig_type()) {
-                for (EngravingItem *item : segment->elist()) {
+                for (const EngravingItem *item : segment->elist()) {
                     if (!item || item->generated()) continue;
                     SignatureInfo info;
                     if (item->is_time_sig()) {
@@ -572,7 +572,7 @@ void fill_signatures(Outline &outline, const Score &score) {
                     outline.signatures.push_back(loia::move(info));
                 }
             }
-            for (EngravingItem *item : segment->annotations()) {
+            for (const EngravingItem *item : segment->annotations()) {
                 if (!item || item->generated() || !item->is_tempo_text()) continue;
                 const auto *tempo = engrave::score::to_tempo_text(item);
                 SignatureInfo info;
@@ -631,7 +631,7 @@ Result<MeasureWindow> measure_window(const Query &request, const Score &score, c
         return window; // the whole score
     }
     const auto index_of = [&](const ElementId &id, loia::StrView what) -> Result<loia::i32> {
-        const Result<Resolved> found = resolve(master, id);
+        const Result<ConstResolved> found = resolve(master, id);
         if (!found) return loia::Unexpected(found.error());
         if (found->object->type() != engrave::score::ElementType::MEASURE) {
             return fail(ErrorCode::INVALID_ARGUMENT, loia::format("{} is not a measure", what));
@@ -924,9 +924,9 @@ static Result<loia::Vec<PropertyRead>> read_get(DocumentRead document, const Ref
             return reads;
         }
     }
-    const auto read_target = [&]() -> Result<Resolved> {
+    const auto read_target = [&]() -> Result<ConstResolved> {
         return loia::visit(
-            [&](const auto &value) -> Result<Resolved> {
+            [&](const auto &value) -> Result<ConstResolved> {
                 using T = loia::decay_t<decltype(value)>;
                 if constexpr (loia::SameAs<T, OpRef>) {
                     return fail(ErrorCode::INVALID_ARGUMENT, "a batch reference can only be used within its edit");
@@ -952,9 +952,9 @@ static Result<loia::Vec<PropertyRead>> read_get(DocumentRead document, const Ref
                         api::TargetContext context(master);
                         auto prepared = context.property_target(target);
                         if (!prepared) return loia::Unexpected(prepared.error());
-                        auto found = context.object(*prepared);
+                        auto found = context.const_object(*prepared);
                         if (!found) return loia::Unexpected(found.error());
-                        return Resolved{*found};
+                        return ConstResolved{*found};
                     } else {
                         return fail(ErrorCode::INVALID_ARGUMENT, "relative positions are only available in edit batches");
                     }
@@ -962,7 +962,7 @@ static Result<loia::Vec<PropertyRead>> read_get(DocumentRead document, const Ref
             },
             target);
     };
-    Result<Resolved> resolved = read_target();
+    Result<ConstResolved> resolved = read_target();
     if (!resolved) return loia::Unexpected(resolved.error());
     const loia::Vec<Pid> known = api::pids_of(resolved->object->type_name());
     Result<loia::Vec<Pid>> named = props.empty() ? Result<loia::Vec<Pid>>(known) : named_pids(props);

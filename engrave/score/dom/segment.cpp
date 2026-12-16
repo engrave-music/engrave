@@ -199,31 +199,31 @@ void Segment::remove_generated(EngravingItem *item, rendering::score::LayoutData
 
 void Segment::remove_generated(EngravingItem *item) { remove_generated(item, ensure_layout_store()); }
 
-Segment *rendered_next1(const Segment &s) {
+const Segment *rendered_next1(const Segment &s) {
     const auto *measure = s.measure();
-    if (auto *next = measure->rendered().after(s).first()) return next;
-    auto *m = measure->next_measure();
+    if (const auto *next = measure->rendered().after(s).first()) return next;
+    const auto *m = measure->next_measure();
     return m ? m->rendered().first() : nullptr;
 }
 
-Segment *rendered_prev1(const Segment &s, bool mm) {
+const Segment *rendered_prev1(const Segment &s, bool mm) {
     const auto *measure = s.measure();
-    if (auto *prev = measure->rendered().before(s).first()) return prev;
-    auto *m = mm ? measure->prev_measure_mm() : measure->prev_measure();
+    if (const auto *prev = measure->rendered().before(s).first()) return prev;
+    const auto *m = mm ? measure->prev_measure_mm() : measure->prev_measure();
     return m ? m->rendered().last() : nullptr;
 }
 
-Segment *rendered_prev1(const Segment &s, SegmentType types) {
-    if (auto *prev = rendered_before(s, types).first()) return prev;
-    for (auto *m = s.measure()->prev_measure(); m; m = m->prev_measure()) {
+const Segment *rendered_prev1(const Segment &s, SegmentType types) {
+    if (const auto *prev = rendered_before(s, types).first()) return prev;
+    for (const auto *m = s.measure()->prev_measure(); m; m = m->prev_measure()) {
         const auto view = m->rendered();
-        if (auto *prev = view.last(types)) return prev;
+        if (const auto *prev = view.last(types)) return prev;
         if (!view.first()) break;
     }
     return nullptr;
 }
 
-Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff) {
+const Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff) {
     track_idx_t strack = track;
     track_idx_t etrack;
     if (same_staff) {
@@ -232,7 +232,7 @@ Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff) 
     } else {
         etrack = strack + 1;
     }
-    for (Segment *seg = rendered_next1(s); seg; seg = rendered_next1(*seg)) {
+    for (const Segment *seg = rendered_next1(s); seg; seg = rendered_next1(*seg)) {
         if (seg->is_chord_rest_type()) {
             if (track == engrave::base::nidx) {
                 return seg;
@@ -244,23 +244,23 @@ Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff) 
             }
         }
     }
-    return 0;
+    return nullptr;
 }
 
-Segment *rendered_next1_enabled(const Segment &s) {
-    auto *next = rendered_next1(s);
+const Segment *rendered_next1_enabled(const Segment &s) {
+    const auto *next = rendered_next1(s);
     while (next && !next->enabled()) next = rendered_next1(*next);
     return next;
 }
 
-Segment *rendered_prev1_enabled(const Segment &s, bool mm) {
-    auto *prev = rendered_prev1(s, mm);
+const Segment *rendered_prev1_enabled(const Segment &s, bool mm) {
+    const auto *prev = rendered_prev1(s, mm);
     while (prev && !prev->enabled()) prev = rendered_prev1(*prev, mm);
     return prev;
 }
 
-Segment *rendered_next1_with_elems_on_staff(const Segment &s, staff_idx_t staff, SegmentType type) {
-    for (auto *next = rendered_next1(s); next; next = rendered_next1(*next)) {
+const Segment *rendered_next1_with_elems_on_staff(const Segment &s, staff_idx_t staff, SegmentType type) {
+    for (const auto *next = rendered_next1(s); next; next = rendered_next1(*next)) {
         if ((next->segment_type() & type) && next->has_effective_elements(staff)) return next;
     }
     return nullptr;
@@ -1354,7 +1354,7 @@ double Segment::width_in_staff(staff_idx_t staff_idx, SegmentType next_seg_type)
     if (next_seg) {
         next_seg_x = next_seg->x();
     } else {
-        Segment *last_seg = measure()->rendered().enabled().last();
+        const Segment *last_seg = measure()->rendered().enabled().last();
         if (last_seg->segment_type() & next_seg_type) {
             next_seg_x = last_seg->x() + last_seg->width();
         } else {
@@ -1504,7 +1504,7 @@ bool Segment::all_elements_invisible() const {
 
     System *sys = system();
     for (staff_idx_t staff_idx = 0; staff_idx < score()->nstaves(); ++staff_idx) {
-        Staff *staff = score()->staves()[staff_idx];
+        const Staff *staff = score()->staves()[staff_idx];
         if (!staff->visible()) {
             continue;
         }
@@ -1931,7 +1931,7 @@ bool Segment::can_write_spanner_start_end(track_idx_t track, const Spanner *span
     }
 
     if (is_time_tick_type()) {
-        Segment *cr_seg_at_same_tick =
+        const Segment *cr_seg_at_same_tick =
             score()->tick2segment(tick(), true, SegmentType::CHORD_REST, style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS));
         if (!cr_seg_at_same_tick || !cr_seg_at_same_tick->can_write_spanner_start_end(track, spanner)) {
             return true;

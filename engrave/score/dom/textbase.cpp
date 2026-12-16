@@ -1586,9 +1586,9 @@ void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlag
 
     // Shared display items are rebuilt from the changed source at layout.
     if (LayoutReadBarrier::active()) return;
-    for (EngravingItem *origin_item : origin_items()) {
+    for (const EngravingItem *origin_item : origin_items()) {
         // This is a shared item: propagate to all origin items
-        mutate_text_format(*to_text_base(origin_item), id, v, ps);
+        if (EngravingItem *mut = score_->resolve(ItemId{origin_item->dom_id()})) mutate_text_format(*to_text_base(mut), id, v, ps);
     }
     if (EngravingItem *shared_el = shared_item(); shared_el && shared_el->origin_items().front() == this) {
         // This is the first origin item of the shared item: propagate to shared item

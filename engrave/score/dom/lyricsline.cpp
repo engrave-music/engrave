@@ -40,7 +40,8 @@ LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(Element
 }
 
 LyricsLine::LyricsLine(const EngravingItem *parent)
-    : LyricsLine(ElementType::LYRICSLINE, parent && parent->score() ? parent->score()->dummy() : nullptr) {
+    : LyricsLine(ElementType::LYRICSLINE,
+                 parent && parent->score() ? rendering::score::LayoutDataStore::active_layout_dummy(parent->score()) : nullptr) {
     if (parent) {
         set_layout_owner(*parent);
     }
@@ -312,7 +313,7 @@ void PartialLyricsLine::do_compute_end_element_impl() {
 }
 
 Lyrics *PartialLyricsLine::find_lyrics_in_previous_repeat_seg() const {
-    const loia::Vec<Measure *> measures = find_previous_repeat_measures(find_start_measure());
+    const loia::Vec<const Measure *> measures = find_previous_repeat_measures(find_start_measure());
 
     for (const Measure *measure : measures) {
         Lyrics *prev = Navigation::last_lyrics_in_measure(measure->last(SegmentType::CHORD_REST), staff_idx(), verse(), placement());
@@ -339,7 +340,7 @@ Lyrics *PartialLyricsLine::find_adjacent_lyrics_or_default() const {
     }
 
     // If there are no adjacent lyrics, create dummy lyrics using the odd lyrics text style to get font information
-    Lyrics *dummy_lyr = Factory::create_lyrics(score()->dummy());
+    Lyrics *dummy_lyr = Factory::create_lyrics(score_->dummy());
     dummy_lyr->set_text_style_type(TextStyleType::LYRICS_ODD);
     return dummy_lyr;
 }
