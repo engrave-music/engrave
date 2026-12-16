@@ -1438,7 +1438,7 @@ void MnxImporter::create_measure_repeats(loia::usize part_index) {
                 const track_idx_t track = staff2track(staff_idx);
 
                 // Clear the rests pass1 left behind before taking over the measure.
-                score_->make_gap(measure->first(SegmentType::CHORD_REST), track, measure->stretched_len(score_->staff(staff_idx)), 0);
+                clear_measure_track(*measure, track);
 
                 if (offset == anchor_offset) {
                     EditMeasureRepeat::add_measure_repeat(score_, measure->tick(), track, num_measures);

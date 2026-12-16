@@ -1198,7 +1198,7 @@ void EngravingItem::manage_exclusion_from_parts_impl(bool exclude) {
             linked_item->unlink_tracked();
         }
     } else {
-        score()->add_element_linked(this, /*addToLinkedStaves*/ true, /*ctrlModifier*/ false, this);
+        score()->add_element_linked(this, /*addToLinkedStaves*/ true, this);
     }
 }
 

@@ -33,6 +33,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.base;
 import engrave.score.dom;
 
@@ -212,9 +213,9 @@ int find_pitch_penalty_for_clef(int pitch, int clef_index) {
     return 0;
 }
 
-static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *seg, track_idx_t strack) {
+static loia::Pair<ElementType, Fraction> find_chord_rest(const Segment *seg, track_idx_t strack) {
     ElementType el_type = ElementType::INVALID;
-    ReducedFraction new_rest_len(0, 1);
+    Fraction new_rest_len(0, 1);
     for (loia::usize voice = 0; voice < ::engrave::score::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (!cr) {
@@ -225,7 +226,7 @@ static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *s
             break;
         } else if (cr->is_rest()) {
             el_type = ElementType::REST;
-            new_rest_len = loia::max(new_rest_len, ReducedFraction(cr->global_ticks()));
+            new_rest_len = loia::max(new_rest_len, cr->global_ticks());
         }
     }
     return {el_type, new_rest_len};
@@ -243,11 +244,11 @@ int find_clef_change_penalty(int pos, int clef_index, const loia::Vec<loia::Vec<
     const int notes_between_clefs = 5; // should be >= 2
 
     int j = pos;
-    ReducedFraction total_rest_len(0, 1);
+    Fraction total_rest_len(0, 1);
     int penalty = 0;
     const track_idx_t strack = staff->idx() * ::engrave::score::voices;
-    const auto bar_fraction = ReducedFraction(staff->score()->sigmap()->timesig(segment->tick()).timesig());
-    const ReducedFraction beat_len = Meter::beat_length(bar_fraction);
+    const auto bar_fraction = staff->score()->sigmap()->timesig(segment->tick()).timesig();
+    const Fraction beat_len = Meter::beat_length(bar_fraction);
 
     // find backward penalty
     for (const Segment *seg_prev = segment->prev1(SegmentType::CHORD_REST);; seg_prev = seg_prev->prev1(SegmentType::CHORD_REST)) {

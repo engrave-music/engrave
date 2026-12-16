@@ -31,12 +31,13 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.score.dom;
 
 using namespace engrave::score;
 
 namespace engrave::io::midi { namespace Simplify {
-bool has_complex_beamed_durations(const loia::Vec<loia::Pair<ReducedFraction, TDuration>> &list) {
+bool has_complex_beamed_durations(const loia::Vec<loia::Pair<Fraction, TDuration>> &list) {
     for (const auto &d : list) {
         if (d.second == DurationType::V_16TH || d.second == DurationType::V_32ND || d.second == DurationType::V_64TH ||
             d.second == DurationType::V_128TH || d.second == DurationType::V_256TH || d.second == DurationType::V_512TH ||
@@ -47,9 +48,9 @@ bool has_complex_beamed_durations(const loia::Vec<loia::Pair<ReducedFraction, TD
     return false;
 }
 
-void lengthen_note(MidiNote &note, int voice, const ReducedFraction &note_on_time, const ReducedFraction &duration_start,
-                   const ReducedFraction &end_time, const ReducedFraction &bar_start, const ReducedFraction &bar_fraction,
-                   const MidiTimeline<MidiTuplet::TupletData> &tuplets, bool is_drum_track) {
+void lengthen_note(MidiNote &note, int voice, const Fraction &note_on_time, const Fraction &duration_start, const Fraction &end_time,
+                   const Fraction &bar_start, const Fraction &bar_fraction, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                   bool is_drum_track) {
     if (end_time <= note.off_time) {
         return;
     }
@@ -61,7 +62,7 @@ void lengthen_note(MidiNote &note, int voice, const ReducedFraction &note_on_tim
     const auto tuplets_for_duration =
         MidiTuplet::find_tuplets_in_bar_for_duration(voice, bar_start, note.off_time, end_time - note.off_time, tuplets);
 
-    LOIA_DEBUG_ASSERT(note.off_time_quant != ReducedFraction(-1, 1));
+    LOIA_DEBUG_ASSERT(note.off_time_quant != Fraction(-1, 1));
 
     const auto orig_note_durations = Meter::to_duration_list(duration_start - bar_start, note.off_time - bar_start, bar_fraction,
                                                              tuplets_for_duration, Meter::DurationType::NOTE, use_dots, false);
@@ -73,9 +74,9 @@ void lengthen_note(MidiNote &note, int voice, const ReducedFraction &note_on_tim
     double min_note_duration_count = MidiDuration::duration_count(orig_note_durations);
     double min_rest_duration_count = MidiDuration::duration_count(orig_rest_durations);
 
-    ReducedFraction best_off_time(-1, 1);
+    Fraction best_off_time(-1, 1);
 
-    for (ReducedFraction off_time = note.off_time + note.off_time_quant; off_time <= end_time; off_time += note.off_time_quant) {
+    for (Fraction off_time = note.off_time + note.off_time_quant; off_time <= end_time; off_time += note.off_time_quant) {
         double note_duration_count = 0;
         double rest_duration_count = 0;
 
@@ -100,7 +101,7 @@ void lengthen_note(MidiNote &note, int voice, const ReducedFraction &note_on_tim
         }
     }
 
-    if (best_off_time == ReducedFraction(-1, 1)) {
+    if (best_off_time == Fraction(-1, 1)) {
         return;
     }
 
@@ -160,7 +161,7 @@ void shorten_drum_note(MidiNote &note, MidiEventId it, const MidiTimeline<MidiCh
             if (next_entry.event.voice != chord.voice) {
                 continue;
             }
-            const auto len = ReducedFraction::from_ticks(Constants::division) / 8; // 1/32
+            const auto len = from_midi_ticks(Constants::division) / 8; // 1/32
             auto new_off_time = on_time + len;
             const auto &next_chord = next_entry.event;
             if (next_chord.is_in_tuplet) {
@@ -190,7 +191,7 @@ void minimize_number_of_rests(MidiTimeline<MidiChord> &chords, const TimeSigMap 
             }
 
             const auto bar_start = MidiBar::find_bar_start(note.off_time, sigmap);
-            const auto bar_fraction = ReducedFraction(sigmap->timesig(bar_start.ticks()).timesig());
+            const auto bar_fraction = sigmap->timesig(to_midi_ticks(bar_start)).timesig();
             auto duration_start = (on_time > bar_start) ? on_time : bar_start;
 
             if (chord.is_in_tuplet) {

@@ -112,7 +112,9 @@ Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, const Fraction &rat
 
     // Clear the rest of the time the tuplet will take
     if (destination_chord_rest->ticks() < f) {
-        make_gap(destination_chord_rest->segment(), destination_chord_rest->track(), f, ot, /*keepChord*/ true);
+        const auto start = destination_chord_rest->tick();
+        const auto stop = start + elapsed_duration({f}, ot, *destination_chord_rest->staff(), start).value;
+        clear_track_span(*destination_chord_rest->segment(), destination_chord_rest->track(), stop, ot, destination_chord_rest);
     }
 
     Tuplet *tuplet = Factory::create_tuplet(measure);

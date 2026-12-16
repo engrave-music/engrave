@@ -33,15 +33,16 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.base;
 import engrave.score.dom;
 
 using namespace engrave::score;
 
 namespace engrave::io::midi { namespace Quantize {
-ReducedFraction quant_value_to_fraction(MidiOperations::QuantValue quant_value) {
-    const auto division = ReducedFraction::from_ticks(Constants::division);
-    ReducedFraction fraction;
+Fraction quant_value_to_fraction(MidiOperations::QuantValue quant_value) {
+    const auto division = from_midi_ticks(Constants::division);
+    Fraction fraction;
 
     switch (quant_value) {
         case MidiOperations::QuantValue::Q_4: fraction = division; break;
@@ -59,8 +60,8 @@ ReducedFraction quant_value_to_fraction(MidiOperations::QuantValue quant_value) 
     return fraction;
 }
 
-MidiOperations::QuantValue fraction_to_quant_value(const ReducedFraction &fraction) {
-    const auto division = ReducedFraction::from_ticks(Constants::division);
+MidiOperations::QuantValue fraction_to_quant_value(const Fraction &fraction) {
+    const auto division = from_midi_ticks(Constants::division);
     MidiOperations::QuantValue quant_value = MidiOperations::QuantValue::Q_4;
 
     if (fraction == division) {
@@ -93,7 +94,7 @@ MidiOperations::QuantValue fraction_to_quant_value(const ReducedFraction &fracti
 MidiOperations::QuantValue default_quant_value_from_preferences() {
     // The engine has no MIDI import preferences: the upstream default, a 16th.
     int ticks = Constants::division / 4;
-    const auto fraction = ReducedFraction::from_ticks(ticks);
+    const auto fraction = from_midi_ticks(ticks);
     MidiOperations::QuantValue quant_value = fraction_to_quant_value(fraction);
     if (quant_value == MidiOperations::QuantValue::Q_INVALID) {
         LOGD("Unknown shortestNote value %d in preferences, defaulting to 16th.", ticks);
@@ -102,8 +103,8 @@ MidiOperations::QuantValue default_quant_value_from_preferences() {
     return quant_value;
 }
 
-ReducedFraction shortest_quantized_note_in_range(const MidiTimeline<MidiChord> &chords, MidiEventId beg, MidiEventId end) {
-    const auto division = ReducedFraction::from_ticks(Constants::division);
+Fraction shortest_quantized_note_in_range(const MidiTimeline<MidiChord> &chords, MidiEventId beg, MidiEventId end) {
+    const auto division = from_midi_ticks(Constants::division);
     auto min_duration = division;
     for (const auto entry : chords.entries(beg, end)) {
         const auto &on_time = entry.tick;
@@ -123,7 +124,7 @@ ReducedFraction shortest_quantized_note_in_range(const MidiTimeline<MidiChord> &
     return shortest;
 }
 
-ReducedFraction reduce_quant_if_dotted_note(const ReducedFraction &note_len, const ReducedFraction &raster) {
+Fraction reduce_quant_if_dotted_note(const Fraction &note_len, const Fraction &raster) {
     auto new_raster = raster;
     const auto div = note_len / raster;
     const double ratio = div.to_double();
@@ -133,17 +134,17 @@ ReducedFraction reduce_quant_if_dotted_note(const ReducedFraction &note_len, con
     return new_raster;
 }
 
-ReducedFraction quantize_value(const ReducedFraction &value, const ReducedFraction &quant) {
+Fraction quantize_value(const Fraction &value, const Fraction &quant) {
     const auto value_reduced = value.reduced();
     const auto raster_reduced = quant.reduced();
-    int val_num = value_reduced.numerator() * raster_reduced.denominator();
-    const int rast_num = raster_reduced.numerator() * value_reduced.denominator();
-    const int common_den = value_reduced.denominator() * raster_reduced.denominator();
-    val_num = ((val_num + rast_num / 2) / rast_num) * rast_num;
-    return ReducedFraction(val_num, common_den).reduced();
+    const auto val_num = value_reduced.numerator64() * raster_reduced.denominator64();
+    const auto rast_num = raster_reduced.numerator64() * value_reduced.denominator64();
+    const auto units = (val_num + rast_num / 2) / rast_num;
+    LOIA_DEBUG_ASSERT(units >= loia::min_value<int>() && units <= loia::max_value<int>());
+    return (raster_reduced * static_cast<int>(units)).reduced();
 }
 
-ReducedFraction quant_for_len(const ReducedFraction &note_len, const ReducedFraction &basic_quant) {
+Fraction quant_for_len(const Fraction &note_len, const Fraction &basic_quant) {
     auto quant = basic_quant;
     while (quant > note_len && quant >= MChord::min_allowed_duration() * 2) {
         quant /= 2;
@@ -156,7 +157,7 @@ ReducedFraction quant_for_len(const ReducedFraction &note_len, const ReducedFrac
     return quant;
 }
 
-ReducedFraction quant_for_tuplet(const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio) {
+Fraction quant_for_tuplet(const Fraction &tuplet_len, const Fraction &tuplet_ratio) {
     const auto quant = tuplet_len / tuplet_ratio.numerator();
 
     LOIA_DEBUG_ASSERT(quant >= MChord::min_allowed_duration());
@@ -168,19 +169,19 @@ ReducedFraction quant_for_tuplet(const ReducedFraction &tuplet_len, const Reduce
     return quant;
 }
 
-ReducedFraction find_min_quant(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant) {
-    ReducedFraction min_quant(-1, 1);
+Fraction find_min_quant(const Fraction &on_time, const MidiChord &chord, const Fraction &basic_quant) {
+    Fraction min_quant(-1, 1);
     for (const auto &note : chord.notes) {
         const auto quant = quant_for_len(note.off_time - on_time, basic_quant);
-        if (min_quant == ReducedFraction(-1, 1) || quant < min_quant) {
+        if (min_quant == Fraction(-1, 1) || quant < min_quant) {
             min_quant = quant;
         }
     }
     return min_quant;
 }
 
-ReducedFraction find_quantized_tuplet_chord_on_time(const ReducedFraction &on_time, const ReducedFraction &tuplet_len,
-                                                    const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start) {
+Fraction find_quantized_tuplet_chord_on_time(const Fraction &on_time, const Fraction &tuplet_len, const Fraction &tuplet_ratio,
+                                             const Fraction &range_start) {
     if (on_time <= range_start) {
         return range_start;
     }
@@ -188,19 +189,19 @@ ReducedFraction find_quantized_tuplet_chord_on_time(const ReducedFraction &on_ti
     return range_start + quantize_value(on_time - range_start, quant);
 }
 
-ReducedFraction find_quantized_chord_on_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant) {
-    const ReducedFraction quant = find_min_quant(on_time, chord, basic_quant);
+Fraction find_quantized_chord_on_time(const Fraction &on_time, const MidiChord &chord, const Fraction &basic_quant) {
+    const Fraction quant = find_min_quant(on_time, chord, basic_quant);
     return quantize_value(on_time, quant);
 }
 
-loia::Pair<ReducedFraction, ReducedFraction>
-find_quantized_tuplet_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time, const ReducedFraction &tuplet_len,
-                                    const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start) {
+loia::Pair<Fraction, Fraction> find_quantized_tuplet_note_off_time(const Fraction &on_time, const Fraction &off_time,
+                                                                   const Fraction &tuplet_len, const Fraction &tuplet_ratio,
+                                                                   const Fraction &range_start) {
     if (off_time <= range_start) {
         return {range_start, tuplet_len};
     }
 
-    ReducedFraction q_off_time;
+    Fraction q_off_time;
     auto quant = quant_for_tuplet(tuplet_len, tuplet_ratio);
 
     while (true) {
@@ -217,9 +218,9 @@ find_quantized_tuplet_note_off_time(const ReducedFraction &on_time, const Reduce
     return {q_off_time, quant};
 }
 
-loia::Pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                                                          const ReducedFraction &basic_quant) {
-    ReducedFraction q_off_time;
+loia::Pair<Fraction, Fraction> find_quantized_note_off_time(const Fraction &on_time, const Fraction &off_time,
+                                                            const Fraction &basic_quant) {
+    Fraction q_off_time;
     auto quant = quant_for_len(off_time - on_time, basic_quant);
 
     while (true) {
@@ -236,22 +237,21 @@ loia::Pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const 
     return {q_off_time, quant};
 }
 
-ReducedFraction find_min_quantized_on_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant) {
-    ReducedFraction min_on_time(-1, 1);
+Fraction find_min_quantized_on_time(const Fraction &on_time, const MidiChord &chord, const Fraction &basic_quant) {
+    Fraction min_on_time(-1, 1);
     for (const auto &note : chord.notes) {
         const auto quant = quant_for_len(note.off_time - on_time, basic_quant);
         const auto q_on_time = quantize_value(on_time, quant);
-        if (min_on_time == ReducedFraction(-1, 1) || q_on_time < min_on_time) {
+        if (min_on_time == Fraction(-1, 1) || q_on_time < min_on_time) {
             min_on_time = q_on_time;
         }
     }
     return min_on_time;
 }
 
-ReducedFraction find_max_quantized_tuplet_off_time(const ReducedFraction &on_time, const MidiChord &chord,
-                                                   const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio,
-                                                   const ReducedFraction &range_start) {
-    ReducedFraction max_off_time(0, 1);
+Fraction find_max_quantized_tuplet_off_time(const Fraction &on_time, const MidiChord &chord, const Fraction &tuplet_len,
+                                            const Fraction &tuplet_ratio, const Fraction &range_start) {
+    Fraction max_off_time(0, 1);
     for (const auto &note : chord.notes) {
         if (note.off_time <= range_start) {
             continue;
@@ -264,8 +264,8 @@ ReducedFraction find_max_quantized_tuplet_off_time(const ReducedFraction &on_tim
     return max_off_time;
 }
 
-ReducedFraction find_max_quantized_off_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant) {
-    ReducedFraction max_off_time(0, 1);
+Fraction find_max_quantized_off_time(const Fraction &on_time, const MidiChord &chord, const Fraction &basic_quant) {
+    Fraction max_off_time(0, 1);
     for (const auto &note : chord.notes) {
         const auto off_time = find_quantized_note_off_time(on_time, note.off_time, basic_quant).first;
         if (off_time > max_off_time) {
@@ -275,32 +275,29 @@ ReducedFraction find_max_quantized_off_time(const ReducedFraction &on_time, cons
     return max_off_time;
 }
 
-ReducedFraction find_on_time_tuplet_quant_error(const ReducedFraction &on_time, const ReducedFraction &tuplet_len,
-                                                const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start) {
+Fraction find_on_time_tuplet_quant_error(const Fraction &on_time, const Fraction &tuplet_len, const Fraction &tuplet_ratio,
+                                         const Fraction &range_start) {
     const auto q_on_time = find_quantized_tuplet_chord_on_time(on_time, tuplet_len, tuplet_ratio, range_start);
     return (on_time - q_on_time).abs_value();
 }
 
-ReducedFraction find_on_time_quant_error(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant) {
+Fraction find_on_time_quant_error(const Fraction &on_time, const MidiChord &chord, const Fraction &basic_quant) {
     const auto q_on_time = find_quantized_chord_on_time(on_time, chord, basic_quant);
     return (on_time - q_on_time).abs_value();
 }
 
-ReducedFraction find_off_time_tuplet_quant_error(const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                                 const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio,
-                                                 const ReducedFraction &range_start) {
+Fraction find_off_time_tuplet_quant_error(const Fraction &on_time, const Fraction &off_time, const Fraction &tuplet_len,
+                                          const Fraction &tuplet_ratio, const Fraction &range_start) {
     const auto q_off_time = find_quantized_tuplet_note_off_time(on_time, off_time, tuplet_len, tuplet_ratio, range_start).first;
     return (off_time - q_off_time).abs_value();
 }
 
-ReducedFraction find_off_time_quant_error(const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                          const ReducedFraction &basic_quant) {
+Fraction find_off_time_quant_error(const Fraction &on_time, const Fraction &off_time, const Fraction &basic_quant) {
     const auto q_off_time = find_quantized_note_off_time(on_time, off_time, basic_quant).first;
     return (off_time - q_off_time).abs_value();
 }
 
-ReducedFraction find_quant_for_range(const MidiTimeline<MidiChord> &chords, MidiEventId beg, MidiEventId end,
-                                     const ReducedFraction &basic_quant) {
+Fraction find_quant_for_range(const MidiTimeline<MidiChord> &chords, MidiEventId beg, MidiEventId end, const Fraction &basic_quant) {
     const auto shortest_len = shortest_quantized_note_in_range(chords, beg, end);
     return quant_for_len(shortest_len, basic_quant);
 }
@@ -312,11 +309,11 @@ bool is_human_performance(const MidiTimeline<MidiChord> &chords, const TimeSigMa
         return false;
     }
 
-    const auto basic_quant = ReducedFraction::from_ticks(Constants::division) / 4; // 1/16
+    const auto basic_quant = from_midi_ticks(Constants::division) / 4; // 1/16
     int matches = 0;
     int count = 0;
 
-    loia::BTreeSet<ReducedFraction> used_on_times;
+    loia::BTreeSet<Fraction> used_on_times;
 
     for (const auto entry : chords.entries()) {
         const auto &chord_tick = entry.tick;
@@ -324,10 +321,10 @@ bool is_human_performance(const MidiTimeline<MidiChord> &chords, const TimeSigMa
         const auto quant = loia::min(basic_quant, quant_for_len(MChord::max_note_len(chord_tick, chord), basic_quant));
         const auto on_time = quantize_value(chord_tick, quant);
         int bar_index, beat, tick;
-        sigmap->tick_values(on_time.ticks(), &bar_index, &beat, &tick);
+        sigmap->tick_values(to_midi_ticks(on_time), &bar_index, &beat, &tick);
 
-        const auto bar_start = ReducedFraction::from_ticks(sigmap->bar2tick(bar_index, 0));
-        const auto bar_fraction = ReducedFraction(sigmap->timesig(bar_start.ticks()).timesig());
+        const auto bar_start = from_midi_ticks(sigmap->bar2tick(bar_index, 0));
+        const auto bar_fraction = sigmap->timesig(to_midi_ticks(bar_start)).timesig();
         const auto beat_len = Meter::beat_length(bar_fraction);
 
         if (((on_time - bar_start) / beat_len).reduced().denominator() == 1 && used_on_times.find(on_time) == used_on_times.end()) {
@@ -389,8 +386,8 @@ void set_if_human_performance(const loia::BTreeMultiMap<int, MTrack> &tracks, Ti
 
 // remove small intersection with the next chord
 
-void preserve_legato(ReducedFraction &off_time, bool is_off_time_in_tuplet, MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
-                     const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &basic_quant) {
+void preserve_legato(Fraction &off_time, bool is_off_time_in_tuplet, MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
+                     const MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &basic_quant) {
     const auto &chord = chords.event(chord_id);
     const auto &chord_tick = chords.tick(chord_id);
     for (const auto next_entry : chords.entries(chords.next(chord_id))) {
@@ -407,11 +404,11 @@ void preserve_legato(ReducedFraction &off_time, bool is_off_time_in_tuplet, Midi
             // note intersections smaller than tuplet note length
             const auto &tuplet = tuplets.event(next_chord.tuplet);
             const auto tuplet_note_len = tuplet.len / tuplet.tuplet_number;
-            if (cross > ReducedFraction(0, 1) && cross < tuplet_note_len) {
+            if (cross > Fraction(0, 1) && cross < tuplet_note_len) {
                 off_time = next_tick;
             }
         } else if (!next_chord.is_in_tuplet && !is_off_time_in_tuplet) {
-            if (cross > ReducedFraction(0, 1) && cross < ioi / 2 && cross < basic_quant / 2) {
+            if (cross > Fraction(0, 1) && cross < ioi / 2 && cross < basic_quant / 2) {
                 off_time = next_tick;
             }
         }
@@ -419,11 +416,10 @@ void preserve_legato(ReducedFraction &off_time, bool is_off_time_in_tuplet, Midi
     }
 }
 
-loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_tuplet(const ReducedFraction &note_off_time, MidiEventId chord_id,
-                                                                          const MidiTimeline<MidiChord> &chords,
-                                                                          const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                                                          const ReducedFraction &basic_quant,
-                                                                          const MidiTuplet::TupletData &tuplet) {
+loia::Pair<Fraction, Fraction> quantize_off_time_for_tuplet(const Fraction &note_off_time, MidiEventId chord_id,
+                                                            const MidiTimeline<MidiChord> &chords,
+                                                            const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                                                            const Fraction &basic_quant, const MidiTuplet::TupletData &tuplet) {
     const auto &chord_tick = chords.tick(chord_id);
     LOIA_DEBUG_ASSERT(chord_tick < note_off_time);
 
@@ -446,10 +442,10 @@ loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_tuplet(const 
     return {off_time, quant};
 }
 
-loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_non_tuplet(const ReducedFraction &note_off_time, MidiEventId chord_id,
-                                                                              const MidiTimeline<MidiChord> &chords,
-                                                                              const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                                                              const ReducedFraction &basic_quant) {
+loia::Pair<Fraction, Fraction> quantize_off_time_for_non_tuplet(const Fraction &note_off_time, MidiEventId chord_id,
+                                                                const MidiTimeline<MidiChord> &chords,
+                                                                const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                                                                const Fraction &basic_quant) {
     const auto &chord_tick = chords.tick(chord_id);
     LOIA_DEBUG_ASSERT(chord_tick < note_off_time);
 
@@ -490,7 +486,7 @@ loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_non_tuplet(co
 }
 
 struct QuantPos {
-    ReducedFraction time;
+    Fraction time;
     int metrical_level;
     double penalty;
     int prev_pos;
@@ -498,10 +494,10 @@ struct QuantPos {
 
 struct QuantData {
     MidiEventId chord;
-    ReducedFraction quant;
-    ReducedFraction quant_for_len;
-    ReducedFraction chord_range_start;
-    ReducedFraction chord_range_end;
+    Fraction quant;
+    Fraction quant_for_len;
+    Fraction chord_range_start;
+    Fraction chord_range_end;
     // if inter on time interval with previous chord
     // is less than min allowed duration
     // then chord can be merged with previous chord
@@ -548,7 +544,7 @@ bool not_less_than_prev(const loia::Vec<QuantData>::iterator &it, const loia::Ve
     return true;
 }
 
-bool is_tuplet_range_correct(const MidiTuplet::TupletData &tuplet, const ReducedFraction &range_start, const ReducedFraction &range_end) {
+bool is_tuplet_range_correct(const MidiTuplet::TupletData &tuplet, const Fraction &range_start, const Fraction &range_end) {
     return range_start == tuplet.on_time && range_end == tuplet.on_time + tuplet.len;
 }
 
@@ -599,7 +595,7 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
 }
 
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
-    loia::BTreeSet<loia::Tuple<ReducedFraction, int, int>> on_time_voices_bars;
+    loia::BTreeSet<loia::Tuple<Fraction, int, int>> on_time_voices_bars;
     for (const auto entry : chords.entries()) {
         const auto &c = entry.event;
         const auto tuple = loia::make_tuple(entry.tick, c.voice, c.bar_index);
@@ -665,7 +661,7 @@ bool are_chords_sorted_by_on_time(const loia::Ring<MidiEventId> &chord_ids, cons
 
 #endif
 
-ReducedFraction quantize_to_large(const ReducedFraction &time, const ReducedFraction &quant) {
+Fraction quantize_to_large(const Fraction &time, const Fraction &quant) {
     const auto ratio = time / quant;
     auto quantized = quant * (ratio.numerator() / ratio.denominator());
     if (quantized < time) {
@@ -674,7 +670,7 @@ ReducedFraction quantize_to_large(const ReducedFraction &time, const ReducedFrac
     return quantized;
 }
 
-ReducedFraction quantize_to_small(const ReducedFraction &time, const ReducedFraction &quant) {
+Fraction quantize_to_small(const Fraction &time, const Fraction &quant) {
     const auto ratio = time / quant;
     auto quantized = quant * (ratio.numerator() / ratio.denominator());
     if (quantized >= time) {
@@ -684,10 +680,10 @@ ReducedFraction quantize_to_small(const ReducedFraction &time, const ReducedFrac
 }
 
 void find_metrical_levels(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
-                          const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &tuplet_quant,
-                          const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
+                          const MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &tuplet_quant, const Fraction &bar_start,
+                          const Fraction &bar_fraction) {
     const auto divs_info =
-        (tuplet_quant != ReducedFraction(-1, 1)) ?
+        (tuplet_quant != Fraction(-1, 1)) ?
             Meter::division_info(bar_fraction,
                                  loia::Vec<MidiTuplet::TupletData>::of(tuplets.event(chords.event(chord_ids.front()).tuplet))) :
             Meter::division_info(bar_fraction, {});
@@ -724,9 +720,8 @@ void find_metrical_levels(loia::Vec<QuantData> &data, const loia::Ring<MidiEvent
     }
 }
 
-void find_chord_range_ends(loia::Vec<QuantData> &data, const MidiTimeline<MidiChord> &chords,
-                           [[maybe_unused]] const ReducedFraction &range_start, const ReducedFraction &range_end,
-                           const ReducedFraction &bar_start, const ReducedFraction &beat_len) {
+void find_chord_range_ends(loia::Vec<QuantData> &data, const MidiTimeline<MidiChord> &chords, [[maybe_unused]] const Fraction &range_start,
+                           const Fraction &range_end, const Fraction &bar_start, const Fraction &beat_len) {
     for (loia::usize i = data.size(); i-- > 0;) {
         QuantData &d = data[i];
         const auto &chord_tick = chords.tick(d.chord);
@@ -757,8 +752,8 @@ void find_chord_range_ends(loia::Vec<QuantData> &data, const MidiTimeline<MidiCh
     }
 }
 
-void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<MidiChord> &chords, const ReducedFraction &range_start,
-                             const ReducedFraction &range_end, const ReducedFraction &bar_start, const ReducedFraction &beat_len) {
+void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<MidiChord> &chords, const Fraction &range_start,
+                             const Fraction &range_end, const Fraction &bar_start, const Fraction &beat_len) {
     for (auto it = data.begin(); it != data.end(); ++it) {
         QuantData &d = *it;
         const auto &chord_tick = chords.tick(d.chord);
@@ -801,8 +796,8 @@ void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<Midi
 }
 
 void find_quants(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
-                 const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start, const ReducedFraction &range_end,
-                 const ReducedFraction &basic_quant, const ReducedFraction &tuplet_quant, const ReducedFraction &bar_fraction) {
+                 const MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &range_start, const Fraction &range_end,
+                 const Fraction &basic_quant, const Fraction &tuplet_quant, const Fraction &bar_fraction) {
     for (auto it = chord_ids.begin(); it != chord_ids.end(); ++it) {
         const MidiEventId chord_id = *it;
         const auto &chord_tick = chords.tick(chord_id);
@@ -822,7 +817,7 @@ void find_quants(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chor
                 d.can_merge_with_prev = true;
             }
         }
-        if (tuplet_quant != ReducedFraction(-1, 1)) {
+        if (tuplet_quant != Fraction(-1, 1)) {
             const MidiTuplet::TupletData &tuplet = tuplets.event(chords.event(chord_ids.front()).tuplet);
             d.quant = tuplet_quant;
             d.quant_for_len = tuplet.len / tuplet.tuplet_number;
@@ -841,9 +836,9 @@ void find_quants(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chor
     }
 }
 
-ReducedFraction find_tuplet_quant(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
-                                  const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    ReducedFraction tuplet_quant(-1, 1);
+Fraction find_tuplet_quant(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+                           const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
+    Fraction tuplet_quant(-1, 1);
     const auto &first_chord = chords.event(chord_ids.front());
     if (first_chord.is_in_tuplet) {
         const MidiTuplet::TupletData &tuplet = tuplets.event(first_chord.tuplet);
@@ -855,9 +850,9 @@ ReducedFraction find_tuplet_quant(const loia::Ring<MidiEventId> &chord_ids, cons
 }
 
 loia::Vec<QuantData> find_quant_data(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
-                                     const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start,
-                                     const ReducedFraction &range_end, const ReducedFraction &basic_quant, const ReducedFraction &bar_start,
-                                     const ReducedFraction &bar_fraction) {
+                                     const MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &range_start,
+                                     const Fraction &range_end, const Fraction &basic_quant, const Fraction &bar_start,
+                                     const Fraction &bar_fraction) {
     LOIA_DEBUG_ASSERT(!chord_ids.empty());
 
     loia::Vec<QuantData> data;
@@ -873,7 +868,7 @@ loia::Vec<QuantData> find_quant_data(const loia::Ring<MidiEventId> &chord_ids, c
 }
 
 struct QuantInfo {
-    ReducedFraction on_time;
+    Fraction on_time;
     double penalty = 0.0;
     MidiEventId chord;
 };
@@ -960,8 +955,8 @@ void apply_dynamic_programming(loia::Vec<QuantData> &quant_data, const MidiTimel
 
 void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                                 const MidiTimeline<MidiTuplet::TupletData> &tuplets, loia::HashMap<MidiEventId, QuantInfo> &found_on_times,
-                                const ReducedFraction &range_start, const ReducedFraction &range_end, const ReducedFraction &basic_quant,
-                                const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
+                                const Fraction &range_start, const Fraction &range_end, const Fraction &basic_quant,
+                                const Fraction &bar_start, const Fraction &bar_fraction) {
 #ifndef NDEBUG
     LOIA_DEBUG_ASSERT(!chord_ids.empty());
     LOIA_DEBUG_ASSERT(are_all_voices_same(chord_ids, chords));
@@ -969,7 +964,7 @@ void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const 
     LOIA_DEBUG_ASSERT(are_tuplet_chords_consistent(chord_ids, chords));
     LOIA_DEBUG_ASSERT(are_chords_sorted_by_on_time(chord_ids, chords));
 
-    LOIA_DEBUG_ASSERT(range_start != ReducedFraction(-1, 1) && range_end != ReducedFraction(-1, 1) && range_start < range_end);
+    LOIA_DEBUG_ASSERT(range_start != Fraction(-1, 1) && range_end != Fraction(-1, 1) && range_start < range_end);
 
     LOIA_DEBUG_ASSERT((chords.event(chord_ids.front()).is_in_tuplet) ?
                           is_tuplet_range_correct(tuplets.event(chords.event(chord_ids.front()).tuplet), range_start, range_end) :
@@ -1026,7 +1021,7 @@ void apply_tuplet_staccato(MidiTimeline<MidiChord> &chords, const MidiTimeline<M
 }
 
 void quantize_off_times(MidiTimeline<MidiChord> &quantized_chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                        const ReducedFraction &basic_quant) {
+                        const Fraction &basic_quant) {
     for (auto entry : quantized_chords.entries()) {
         const MidiEventId chord_id = entry.id;
         const auto &chord_tick = entry.tick;
@@ -1054,8 +1049,8 @@ void quantize_off_times(MidiTimeline<MidiChord> &quantized_chords, const MidiTim
 }
 
 void add_chords_from_prev_range(loia::Ring<MidiEventId> &chords_to_quant, const MidiTimeline<MidiChord> &chords, bool currently_in_tuplet,
-                                int current_bar_index, int voice, const ReducedFraction &bar_start, const ReducedFraction &range_start,
-                                const ReducedFraction &basic_quant) {
+                                int current_bar_index, int voice, const Fraction &bar_start, const Fraction &range_start,
+                                const Fraction &basic_quant) {
     if (currently_in_tuplet) {
         return;
     }
@@ -1089,15 +1084,14 @@ void add_chords_from_prev_range(loia::Ring<MidiEventId> &chords_to_quant, const 
 }
 
 void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                       loia::HashMap<MidiEventId, QuantInfo> &found_on_times, const ReducedFraction &basic_quant,
-                       const TimeSigMap *sigmap) {
+                       loia::HashMap<MidiEventId, QuantInfo> &found_on_times, const Fraction &basic_quant, const TimeSigMap *sigmap) {
     int max_voice = 0;
     for (int voice = 0; voice <= max_voice; ++voice) {
         int current_bar_index = -1;
-        ReducedFraction range_start(-1, 1);
-        ReducedFraction range_end(-1, 1);
-        ReducedFraction bar_fraction(-1, 1);
-        ReducedFraction bar_start(-1, 1);
+        Fraction range_start(-1, 1);
+        Fraction range_end(-1, 1);
+        Fraction bar_fraction(-1, 1);
+        Fraction bar_start(-1, 1);
         bool currently_in_tuplet = false;
         loia::Ring<MidiEventId> chords_to_quant;
 
@@ -1117,8 +1111,8 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
                 currently_in_tuplet = chord.is_in_tuplet;
                 if (current_bar_index != chord.bar_index) {
                     current_bar_index = chord.bar_index;
-                    bar_start = ReducedFraction::from_ticks(sigmap->bar2tick(current_bar_index, 0));
-                    bar_fraction = ReducedFraction(sigmap->timesig(bar_start.ticks()).timesig());
+                    bar_start = from_midi_ticks(sigmap->bar2tick(current_bar_index, 0));
+                    bar_fraction = sigmap->timesig(to_midi_ticks(bar_start)).timesig();
                     if (!currently_in_tuplet) {
                         range_start = bar_start;
                     }
@@ -1144,12 +1138,12 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
                 if (!currently_in_tuplet) {
                     if (next_chord) {
                         if (next_chord->bar_index != current_bar_index) {
-                            range_end = ReducedFraction::from_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
+                            range_end = from_midi_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
                         } else if (next_chord->is_in_tuplet) {
                             range_end = tuplets.event(next_chord->tuplet).on_time;
                         }
                     } else {
-                        range_end = ReducedFraction::from_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
+                        range_end = from_midi_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
                     }
                 }
 
@@ -1167,7 +1161,7 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
 // if on time after quantization become >= note off time
 // then shift note off time preserving old note length
 
-void move_off_times(const ReducedFraction &old_on_time, const ReducedFraction &new_on_time, loia::Vec<MidiNote> &notes) {
+void move_off_times(const Fraction &old_on_time, const Fraction &new_on_time, loia::Vec<MidiNote> &notes) {
     for (auto &note : notes) {
         if (new_on_time >= note.off_time) {
             LOIA_DEBUG_ASSERT(new_on_time > old_on_time);
@@ -1245,7 +1239,7 @@ void remove_useless_tuplet_references(MidiTimeline<MidiChord> &chords, const Mid
 }
 
 void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets, const TimeSigMap *sigmap,
-                     const ReducedFraction &basic_quant) {
+                     const Fraction &basic_quant) {
 #ifndef NDEBUG
     LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_references_valid(chords, tuplets));
     LOIA_DEBUG_ASSERT(are_on_time_values_different(chords));

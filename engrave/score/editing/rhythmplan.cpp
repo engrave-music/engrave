@@ -75,6 +75,31 @@ engrave::Result<void> check_tuplet_capacity(const Tuplet &tuplet, const Staff &s
     return {};
 }
 
+loia::Vec<TDuration> exact_pieces(Fraction span) {
+    if (span.numerator64() <= 0 || span.denominator64() <= 0) return {};
+    auto pieces = to_duration_list(span, true);
+    Fraction sum;
+    for (const auto &d : pieces) sum += d.fraction();
+    if (sum != span) return {};
+    return pieces;
+}
+
+engrave::Result<RhythmSlice> plan_slice(Measure &bar, const Staff &staff, Tuplet *tuplet, Fraction cursor, Fraction remaining) {
+    const auto room = (bar.end_tick() - cursor).reduced();
+    const auto needed = elapsed_duration({remaining}, tuplet, staff, cursor);
+    if (room <= Fraction{} || needed.value <= Fraction{}) return rejected("the measure has no room for this entry");
+    WrittenDuration written{remaining};
+    if (needed.value > room) {
+        const auto converted = written_duration_from_elapsed({room}, tuplet, staff, cursor);
+        if (!converted) return rejected("the duration cannot be notated within the measure");
+        written = *converted;
+    }
+    auto pieces = exact_pieces(written.value);
+    if (pieces.empty()) return rejected("the duration cannot be notated within the measure");
+    const ElapsedDuration elapsed{loia::min(room, needed.value)};
+    return RhythmSlice{&bar, cursor, (cursor + elapsed.value).reduced(), written, elapsed, loia::move(pieces)};
+}
+
 engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, bool &local_ok, bool &exhausted_score) {
     Fraction cursor = plan.tick;
     Fraction remaining = plan.duration.value;
@@ -82,21 +107,10 @@ engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, b
     exhausted_score = false;
 
     for (auto *bar : plan.score->measures_view().from(plan.measure->list_index())) {
-        const auto room = (bar->end_tick() - cursor).reduced();
-        const auto needed = elapsed_duration(WrittenDuration{remaining}, plan.tuplet, staff, cursor).value;
-        const bool fits_in_bar = needed <= room;
-        const auto stop = fits_in_bar ? (cursor + needed).reduced() : bar->end_tick();
-
-        WrittenDuration bar_written;
-        if (fits_in_bar) {
-            bar_written = WrittenDuration{remaining};
-        } else {
-            const auto converted = written_duration_from_elapsed(ElapsedDuration{room}, plan.tuplet, staff, cursor);
-            if (!converted) return rejected("the duration cannot be notated within the measure");
-            bar_written = *converted;
-        }
-        if (!is_exact_duration_list(bar_written.value)) return rejected("the duration cannot be notated within the measure");
-
+        auto slice = plan_slice(*bar, staff, plan.tuplet, cursor, remaining);
+        if (!slice) return loia::Unexpected(slice.error());
+        const auto stop = slice->stop;
+        const auto bar_written = slice->written;
         for (auto *segment : bar->segments_view(SegmentType::CHORD_REST)) {
             if (segment->tick() >= stop) break;
             const auto *item = segment->element(plan.track);
@@ -121,11 +135,10 @@ engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, b
             }
         }
 
-        const ElapsedDuration slice_elapsed{fits_in_bar ? needed : room};
-        plan.slices.push_back(RhythmSlice{bar, cursor, stop, bar_written, slice_elapsed});
-        total_elapsed = (total_elapsed + slice_elapsed.value).reduced();
+        total_elapsed = (total_elapsed + slice->elapsed.value).reduced();
+        plan.slices.push_back(loia::move(*slice));
 
-        if (fits_in_bar) {
+        if (remaining == bar_written.value) {
             plan.total_elapsed = ElapsedDuration{total_elapsed};
             return {};
         }
@@ -413,62 +426,87 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
         for (auto *lyric : to_rest(old)->lyrics().to_vec()) score->remove_element_linked(lyric);
     }
 
-    auto mapped_value = [](NoteVal value) { return value; };
-    const NoteVal first = plan.notes.empty() ? NoteVal() : mapped_value(plan.notes.front());
-    const auto stem = plan.kit && !plan.notes.empty() ? plan.kit->stem_direction(first.pitch) : DirectionV::AUTO;
-    EngravingItem *last = nullptr;
-    score->set_note_rest_at(start, track, first, plan.duration.value, stem, false, {}, false, &last);
-
-    const auto piece_at = [&](const Fraction &offset) -> ChordRest * {
-        auto *current = plan.measure;
-        while (current && offset >= current->end_tick()) current = current->next_measure();
-        auto *segment = current ? current->find_segment(SegmentType::CHORD_REST, offset) : nullptr;
-        auto *item = segment ? segment->element(track) : nullptr;
-        return item && item->is_chord_rest() ? to_chord_rest(item) : nullptr;
-    };
-    auto *piece = piece_at(plan.tick);
-    if (!piece || !last) return rejected("the engine left no chord or rest at this position");
-
-    if (!carried_lyrics.empty()) {
-        for (Lyrics *lyric : carried_lyrics) score->change_parent(lyric, piece, piece->staff_idx());
+    if (!plan.notes.empty() && carried_lyrics.empty()) {
+        if (auto *old = to_chord_rest(start->element(track))) carried_lyrics = old->lyrics().to_vec();
     }
 
+    const bool target_is_rest = !start->element(track) || start->element(track)->is_rest();
     loia::Vec<Note *> previous(plan.notes.size());
-    Fraction remaining = plan.duration.value;
-    for (;;) {
-        applied.chord_rests.push_back(piece);
-        applied.created.push_back(piece);
-        remaining -= piece->ticks();
-        if (!plan.notes.empty()) {
-            auto *chord = piece->is_chord() ? to_chord(piece) : nullptr;
-            Note *lead = chord ? chord->find_note(first.pitch) : nullptr;
-            if (!lead || (previous.front() && (!previous.front()->tie_for() || previous.front()->tie_for()->end_note() != lead)))
-                return rejected("the engine did not connect the entered chord pieces");
-            applied.notes.push_back(lead);
-            applied.created.push_back(lead);
-            previous.front() = lead;
-            for (loia::usize i = 1; i < plan.notes.size(); ++i) {
-                Note *note = NoteInput::add_note_to_chord(score, chord, mapped_value(plan.notes[i]));
-                if (previous[i]) {
-                    auto *tie = Factory::create_tie(previous[i]);
-                    tie->set_note_span(previous[i], note);
-                    score->add_element_linked(tie);
+    const auto enter_slice = [&](const RhythmSlice &slice, Segment &onset) {
+        if (track2voice(track)) score->expand_voice(&onset, track);
+        auto *old = onset.element(track);
+        loia::Vec<Chord *> graces;
+        if (old && old->is_chord() && !plan.notes.empty() && plan.graces == GracePolicy::KEEP_ON_SUCCESSOR)
+            graces = to_chord(old)->grace_notes().to_vec();
+
+        clear_track_span(onset, track, slice.stop, plan.tuplet, nullptr, target_is_rest);
+        auto tick = slice.start;
+        for (const auto &duration : slice.pieces) {
+            ChordRest *piece;
+            if (plan.notes.empty()) {
+                piece = score->add_rest(tick, track, duration, plan.tuplet);
+                applied.created.push_back(piece);
+            } else {
+                auto *chord = Factory::create_chord(score->dummy());
+                chord->set_track(track);
+                chord->set_duration_type(duration);
+                chord->set_ticks(duration.fraction());
+                chord->set_tuplet(plan.tuplet);
+                if (plan.kit) chord->set_stem_direction(plan.kit->stem_direction(plan.notes.front().pitch));
+                auto *lead = Factory::create_note(chord);
+                chord->add(lead);
+                lead->set_nval(plan.notes.front(), tick);
+                score->add_cr(chord, slice.measure, tick);
+                piece = chord;
+                applied.created.push_back(chord);
+
+                // Both endpoints now have linked owners. Use the request's
+                // pitch order even if the chord sorts notes by staff line.
+                for (loia::usize i = 0; i < plan.notes.size(); ++i) {
+                    auto *note = i == 0 ? lead : NoteInput::add_note_to_chord(score, chord, plan.notes[i]);
+                    if (previous[i]) {
+                        auto *tie = Factory::create_tie(previous[i]);
+                        tie->set_note_span(previous[i], note);
+                        score->add_element_linked(tie);
+                    }
+                    previous[i] = note;
+                    applied.notes.push_back(note);
+                    applied.created.push_back(note);
                 }
-                applied.notes.push_back(note);
-                applied.created.push_back(note);
-                previous[i] = note;
+                for (auto *grace : graces) score->change_parent(grace, chord, chord->staff_idx());
+                graces.clear();
+                if (plan.kit) update_percussion_notes(chord, plan.kit);
             }
-            if (plan.kit) update_percussion_notes(chord, plan.kit);
+            for (auto *lyric : carried_lyrics) score->change_parent(lyric, piece, piece->staff_idx());
+            carried_lyrics.clear();
+            applied.chord_rests.push_back(piece);
+            tick += piece->actual_ticks();
         }
-        if (last == piece || (!previous.empty() && last == previous.front())) {
-            if (remaining.is_zero()) return applied;
-            break;
-        }
-        if (remaining <= Fraction(0, 1)) break;
-        piece = piece_at(piece->end_tick());
-        if (!piece) break;
+        LOIA_DEBUG_ASSERT(tick == slice.stop);
+    };
+
+    Fraction remaining = plan.duration.value;
+    for (const auto &slice : plan.slices) {
+        auto *onset = slice.measure == plan.measure ? start : slice.measure->ensure_segment(SegmentType::CHORD_REST, slice.start);
+        enter_slice(slice, *onset);
+        remaining -= slice.written.value;
     }
-    return rejected("the engine did not fill the requested duration");
+    // A new measure's actual length and local stretch are available only
+    // after insertion. Plan it with the same rules as the existing bars.
+    while (plan.appends_measures && remaining > Fraction{}) {
+        const auto cursor = score->end_tick();
+        score->append_measures(1);
+        auto *bar = score->last_measure();
+        if (!bar || bar->tick() != cursor) return rejected("could not append a measure for the entry");
+        auto slice = plan_slice(*bar, *score->staff(track2staff(track)), nullptr, cursor, remaining);
+        if (!slice) return loia::Unexpected(slice.error());
+        auto *onset = bar->ensure_segment(SegmentType::CHORD_REST, cursor);
+        if (!onset->element(track)) score->add_rest(onset, track, TDuration(DurationType::V_MEASURE), nullptr);
+        enter_slice(*slice, *onset);
+        remaining -= slice->written.value;
+    }
+    LOIA_DEBUG_ASSERT(remaining.is_zero());
+    return applied;
 }
 
 } // namespace
@@ -499,14 +537,7 @@ loia::Optional<WrittenDuration> written_duration_from_elapsed(ElapsedDuration du
     return WrittenDuration{*cur};
 }
 
-bool is_exact_duration_list(const Fraction &span) {
-    if (span.numerator64() <= 0 || span.denominator64() <= 0) return false;
-    const auto durations = to_duration_list(span, true);
-    if (durations.empty()) return false;
-    Fraction sum(0, 1);
-    for (const auto &d : durations) sum += d.fraction();
-    return sum == span;
-}
+bool is_exact_duration_list(const Fraction &span) { return !exact_pieces(span).empty(); }
 
 engrave::Result<RhythmPlan> plan_rhythm(const RhythmRequest &request) {
     switch (request.kind) {

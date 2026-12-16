@@ -31,6 +31,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.score.dom;
 
 using namespace engrave::score;
@@ -78,7 +79,7 @@ bool are_notes_sorted_by_off_time_in_asc_order(const loia::Vec<MidiNote> &notes)
     return true;
 }
 
-bool does_tuplet_already_exist(const ReducedFraction &tuplet_on_time, int voice, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
+bool does_tuplet_already_exist(const Fraction &tuplet_on_time, int voice, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
     for (const auto entry : tuplets.entries_at(tuplet_on_time)) {
         if (entry.event.voice == voice) {
             return true;
@@ -114,7 +115,7 @@ bool all_notes_have_equal_length(const loia::Vec<MidiNote> &notes) {
     return true;
 }
 
-int find_duration_count_in_group(const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes, int voice,
+int find_duration_count_in_group(const Fraction &chord_on_time, const loia::Vec<MidiNote> &notes, int voice,
                                  const loia::Vec<int> &group_of_indexes, const TimeSigMap *sigmap,
                                  const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
 #ifndef NDEBUG
@@ -127,7 +128,7 @@ int find_duration_count_in_group(const ReducedFraction &chord_on_time, const loi
     int count = 0;
     auto on_time = chord_on_time;
     auto on_time_bar_start = MidiBar::find_bar_start(on_time, sigmap);
-    auto on_time_bar_fraction = ReducedFraction(sigmap->timesig(on_time_bar_start.ticks()).timesig());
+    auto on_time_bar_fraction = sigmap->timesig(to_midi_ticks(on_time_bar_start)).timesig();
 
     for (int i : group_of_indexes) {
         const auto &off_time = notes[i].off_time;
@@ -137,7 +138,7 @@ int find_duration_count_in_group(const ReducedFraction &chord_on_time, const loi
         const auto off_time_bar_start = MidiBar::find_bar_start(off_time, sigmap);
 
         if (off_time_bar_start != on_time_bar_start) {
-            const auto off_time_bar_fraction = ReducedFraction(sigmap->timesig(off_time_bar_start.ticks()).timesig());
+            const auto off_time_bar_fraction = sigmap->timesig(to_midi_ticks(off_time_bar_start)).timesig();
 
             const auto tuplets_for_duration =
                 MidiTuplet::find_tuplets_in_bar_for_duration(voice, on_time_bar_start, on_time, off_time_bar_start - on_time, tuplets);
@@ -169,7 +170,7 @@ int find_duration_count_in_group(const ReducedFraction &chord_on_time, const loi
 
 // count of resulting durations in music notation
 
-int find_duration_count(const loia::Vec<MidiNote> &notes, int voice, int split_point, const ReducedFraction &chord_on_time,
+int find_duration_count(const loia::Vec<MidiNote> &notes, int voice, int split_point, const Fraction &chord_on_time,
                         const TimeSigMap *sigmap, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
     loia::Vec<int> low_group;
     loia::Vec<int> high_group;
@@ -244,9 +245,9 @@ struct VoiceSplit {
     int voice = -1;
 };
 
-loia::BTreeMultiMap<ReducedFraction, MidiEventId>::const_iterator
-find_inserted_tuplet(const ReducedFraction &on_time, int voice, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                     const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets) {
+loia::BTreeMultiMap<Fraction, MidiEventId>::const_iterator
+find_inserted_tuplet(const Fraction &on_time, int voice, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                     const loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets) {
     const auto range = inserted_tuplets.equal_range(on_time);
     for (auto it = range.first; it != range.second; ++it) {
         if (tuplets.event(it->second).voice == voice) {
@@ -260,10 +261,9 @@ find_inserted_tuplet(const ReducedFraction &on_time, int voice, const MidiTimeli
 // due to some previous chord separation - then it is not an intersection:
 // the new chord belongs to this tuplet
 
-bool has_intersection_with_tuplets(int voice, const ReducedFraction &on_time, const ReducedFraction &off_time,
+bool has_intersection_with_tuplets(int voice, const Fraction &on_time, const Fraction &off_time,
                                    const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                   const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets,
-                                   const ReducedFraction &tuplet_on_time) {
+                                   const loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets, const Fraction &tuplet_on_time) {
     const auto found_tuplets = MidiTuplet::find_tuplets_for_time_range(voice, on_time, off_time - on_time, tuplets, true);
     for (const MidiEventId tuplet_id : found_tuplets) {
         const auto ins = find_inserted_tuplet(tuplets.tick(tuplet_id), voice, tuplets, inserted_tuplets);
@@ -276,10 +276,10 @@ bool has_intersection_with_tuplets(int voice, const ReducedFraction &on_time, co
     return false;
 }
 
-void add_group_splits(loia::Vec<VoiceSplit> &splits, const ReducedFraction &max_chord_length, const MidiTimeline<MidiChord> &chords,
+void add_group_splits(loia::Vec<VoiceSplit> &splits, const Fraction &max_chord_length, const MidiTimeline<MidiChord> &chords,
                       const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                      const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const ReducedFraction &tuplet_on_time,
-                      const ReducedFraction &on_time, const ReducedFraction &group_off_time, int orig_voice, MovedVoiceGroup group_type,
+                      const loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets, const Fraction &tuplet_on_time,
+                      const Fraction &on_time, const Fraction &group_off_time, int orig_voice, MovedVoiceGroup group_type,
                       int max_occupied_voice) {
     const int limit = voice_limit();
     bool split_added = false;
@@ -307,8 +307,7 @@ void add_group_splits(loia::Vec<VoiceSplit> &splits, const ReducedFraction &max_
     }
 }
 
-ReducedFraction maximize_off_time(const MidiNote &note, const ReducedFraction &off_time,
-                                  const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
+Fraction maximize_off_time(const MidiNote &note, const Fraction &off_time, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
     auto result = off_time;
     if (note.off_time > off_time) {
         result = note.off_time;
@@ -324,13 +323,13 @@ ReducedFraction maximize_off_time(const MidiNote &note, const ReducedFraction &o
 
 loia::Vec<VoiceSplit> find_possible_voice_splits(int orig_voice, MidiEventId chord_id, int split_point,
                                                  const MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                                 const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets,
+                                                 const loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets,
                                                  int max_occupied_voice) {
     loia::Vec<VoiceSplit> splits;
 
-    ReducedFraction on_time = chords.tick(chord_id);
-    ReducedFraction low_group_off_time(0, 1);
-    ReducedFraction high_group_off_time(0, 1);
+    Fraction on_time = chords.tick(chord_id);
+    Fraction low_group_off_time(0, 1);
+    Fraction high_group_off_time(0, 1);
 
     const auto &chord = chords.event(chord_id);
     const auto &notes = chord.notes;
@@ -341,7 +340,7 @@ loia::Vec<VoiceSplit> find_possible_voice_splits(int orig_voice, MidiEventId cho
         high_group_off_time = maximize_off_time(notes[i], high_group_off_time, tuplets);
     }
 
-    ReducedFraction tuplet_on_time(-1, 1);
+    Fraction tuplet_on_time(-1, 1);
     if (chord.is_in_tuplet) {
         const auto &tuplet = tuplets.event(chord.tuplet);
         tuplet_on_time = tuplet.on_time;
@@ -356,7 +355,7 @@ loia::Vec<VoiceSplit> find_possible_voice_splits(int orig_voice, MidiEventId cho
         }
     }
 
-    const ReducedFraction max_chord_length = MChord::find_max_chord_length(chords);
+    const Fraction max_chord_length = MChord::find_max_chord_length(chords);
 
     if (split_point > 0) {
         add_group_splits(splits, max_chord_length, chords, tuplets, inserted_tuplets, tuplet_on_time, on_time, low_group_off_time,
@@ -465,8 +464,8 @@ VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &
     return possible_splits[best_split];
 }
 
-void insert_new_tuplet(MidiEventId &tuplet_id, const ReducedFraction &tuplet_on_time, int new_voice, MidiTimeline<MidiChord> &chords,
-                       MidiTimeline<MidiTuplet::TupletData> &tuplets, loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets) {
+void insert_new_tuplet(MidiEventId &tuplet_id, const Fraction &tuplet_on_time, int new_voice, MidiTimeline<MidiChord> &chords,
+                       MidiTimeline<MidiTuplet::TupletData> &tuplets, loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets) {
     MidiTuplet::TupletData new_tuplet = tuplets.event(tuplet_id);
     new_tuplet.voice = new_voice;
 #ifndef NDEBUG
@@ -487,9 +486,9 @@ void insert_new_tuplet(MidiEventId &tuplet_id, const ReducedFraction &tuplet_on_
     }
 }
 
-bool can_split_tuplet(MidiEventId tuplet_id, int new_voice, const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes,
-                      const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const MidiTimeline<MidiChord> &chords,
-                      const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &max_chord_length) {
+bool can_split_tuplet(MidiEventId tuplet_id, int new_voice, const Fraction &chord_on_time, const loia::Vec<MidiNote> &notes,
+                      const loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets, const MidiTimeline<MidiChord> &chords,
+                      const MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &max_chord_length) {
     const auto tuplet_on_time = tuplets.tick(tuplet_id);
     const auto &t = tuplets.event(tuplet_id);
     const auto inserted_tuplet = find_inserted_tuplet(tuplet_on_time, new_voice, tuplets, inserted_tuplets);
@@ -511,9 +510,9 @@ bool can_split_tuplet(MidiEventId tuplet_id, int new_voice, const ReducedFractio
     return true;
 }
 
-void split_tuplet(MidiEventId &tuplet_id, int new_voice, const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes,
-                  bool &is_in_tuplet, loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, MidiTimeline<MidiChord> &chords,
-                  MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &max_chord_length, bool allow_parallel_tuplets,
+void split_tuplet(MidiEventId &tuplet_id, int new_voice, const Fraction &chord_on_time, const loia::Vec<MidiNote> &notes,
+                  bool &is_in_tuplet, loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets, MidiTimeline<MidiChord> &chords,
+                  MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &max_chord_length, bool allow_parallel_tuplets,
                   loia::Vec<MidiEventId> &tuplets_to_remove) {
     LOIA_DEBUG_ASSERT(is_in_tuplet);
 
@@ -561,9 +560,8 @@ void split_tuplet(MidiEventId &tuplet_id, int new_voice, const ReducedFraction &
     LOIA_DEBUG_ASSERT(allow_parallel_tuplets || !need_insert_tuplet || need_delete_old_tuplet);
 }
 
-bool update_chord_tuplets(MidiChord &chord, const ReducedFraction &on_time,
-                          loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, MidiTimeline<MidiChord> &chords,
-                          MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &max_chord_length,
+bool update_chord_tuplets(MidiChord &chord, const Fraction &on_time, loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets,
+                          MidiTimeline<MidiChord> &chords, MidiTimeline<MidiTuplet::TupletData> &tuplets, const Fraction &max_chord_length,
                           bool allow_parallel_tuplets) {
     if (!allow_parallel_tuplets) {
         bool can_do_split = true;
@@ -638,15 +636,14 @@ int find_max_occupied_voice_in_bar(MidiEventId chord_id, const MidiTimeline<Midi
 }
 
 bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes_to_move, int new_voice, MidiTimeline<MidiChord> &chords,
-                          MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                          loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const ReducedFraction &max_chord_length,
-                          bool allow_parallel_tuplets) {
+                          MidiTimeline<MidiTuplet::TupletData> &tuplets, loia::BTreeMultiMap<Fraction, MidiEventId> &inserted_tuplets,
+                          const Fraction &max_chord_length, bool allow_parallel_tuplets) {
     if (notes_to_move.empty()) {
         return false;
     }
 
     bool split_done = true;
-    const ReducedFraction on_time = chords.tick(chord_id);
+    const Fraction on_time = chords.tick(chord_id);
     MidiChord &chord = chords.event(chord_id);
     auto &notes = chord.notes;
 #ifndef NDEBUG
@@ -729,8 +726,8 @@ bool do_voice_separation(MidiTimeline<MidiChord> &chords, const TimeSigMap *sigm
     LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
 #endif
     MChord::sort_notes_by_length(chords);
-    loia::BTreeMultiMap<ReducedFraction, MidiEventId> inserted_tuplets;
-    const ReducedFraction max_chord_length = MChord::find_max_chord_length(chords);
+    loia::BTreeMultiMap<Fraction, MidiEventId> inserted_tuplets;
+    const Fraction max_chord_length = MChord::find_max_chord_length(chords);
 
     bool changed = false;
     loia::HashMap<int, int> max_occupied_voices; // <bar index, max occupied voice>
@@ -771,9 +768,9 @@ bool do_voice_separation(MidiTimeline<MidiChord> &chords, const TimeSigMap *sigm
     return changed;
 }
 
-int find_bar_index_for_off_time(const ReducedFraction &off_time, const TimeSigMap *sigmap) {
+int find_bar_index_for_off_time(const Fraction &off_time, const TimeSigMap *sigmap) {
     int bar_index, beat, tick;
-    sigmap->tick_values(off_time.ticks(), &bar_index, &beat, &tick);
+    sigmap->tick_values(to_midi_ticks(off_time), &bar_index, &beat, &tick);
     if (beat == 0 && tick == 0) {
         --bar_index;
     }

@@ -40,7 +40,7 @@ import engrave.score.dom;
 using namespace engrave::score;
 
 namespace engrave::io::midi { namespace MidiTempo {
-ReducedFraction time2_tick(double time, double ticks_per_sec) { return ReducedFraction::from_ticks(int(ticks_per_sec * time)); }
+Fraction time2_tick(double time, double ticks_per_sec) { return from_midi_ticks(int(ticks_per_sec * time)); }
 
 // tempo in beats per second
 
@@ -136,7 +136,7 @@ static void apply_all_tempo_events(const loia::BTreeMultiMap<int, MTrack> &track
                     const loia::u8 *data = (loia::u8 *) e.edata();
                     const unsigned tempo = data[2] + (data[1] << 8) + (data[0] << 16);
                     const double beats_per_second = round_tempo ? round_to_bpm(1000000.0 / tempo) : (1000000.0 / tempo);
-                    tempo_events.emplace(tick.ticks(), beats_per_second);
+                    tempo_events.emplace(to_midi_ticks(tick), beats_per_second);
                 }
             }
         }
@@ -153,7 +153,7 @@ void set_tempo(const loia::BTreeMultiMap<int, MTrack> &tracks, Score *score) {
     const bool round_tempo = true;
 
     auto *midi_data = midi_import_operations.data();
-    loia::BTreeSet<ReducedFraction> beats = midi_data->human_beat_data.beat_set; // copy
+    loia::BTreeSet<Fraction> beats = midi_data->human_beat_data.beat_set; // copy
 
     if (beats.empty()) {
         // it's most likely not a human performance;
@@ -170,7 +170,7 @@ void set_tempo(const loia::BTreeMultiMap<int, MTrack> &tracks, Score *score) {
         int counter = 0;
         auto it = beats.begin();
         auto beat_start = *it;
-        const auto new_beat_len = ReducedFraction::from_ticks(Constants::division);
+        const auto new_beat_len = from_midi_ticks(Constants::division);
 
         for (++it; it != beats.end(); ++it) {
             const auto &beat_end = *it;

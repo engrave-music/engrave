@@ -27,6 +27,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.score.dom;
 import engrave.score.editing;
 
@@ -648,7 +649,7 @@ void create_instruments(Score *score, loia::Vec<MTrack> &tracks) {
         // are defined, or the single volume is not defined on tick 0.
         if (track.volumes.size() == 1) {
             for (auto &i : track.volumes) {
-                if (i.first == ReducedFraction(0, 1)) {
+                if (i.first == Fraction(0, 1)) {
                     part->instrument()->channel(0)->set_volume(i.second);
                 }
             }

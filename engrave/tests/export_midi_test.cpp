@@ -590,11 +590,11 @@ TEST("ExportMidi/MultiPortArticulationChannelRoutesToMatchingPortTrack") {
 namespace {
 
 TEST("MidiTupletVoice/SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminates") {
-    const ReducedFraction bar_start(1, 1);
-    const ReducedFraction basic_quant(1, 4);
+    const Fraction bar_start(1, 1);
+    const Fraction basic_quant(1, 4);
 
     MidiTimeline<MidiChord> chords;
-    auto add_chord = [&](ReducedFraction on, ReducedFraction off, int pitch, int voice, int bar) {
+    auto add_chord = [&](Fraction on, Fraction off, int pitch, int voice, int bar) {
         MidiChord c;
         c.voice = voice;
         c.bar_index = bar;
@@ -605,11 +605,11 @@ TEST("MidiTupletVoice/SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
     const auto t1_id = add_chord({1, 1}, {3, 2}, 64, 0, 1);
     const auto t2_id = add_chord({3, 2}, {2, 1}, 67, 0, 1);
 
-    auto make_tuplet = [&](int id, ReducedFraction on, MidiEventId cid) {
+    auto make_tuplet = [&](int id, Fraction on, MidiEventId cid) {
         MidiTuplet::TupletInfo t;
         t.id = id;
         t.on_time = on;
-        t.len = ReducedFraction(1, 2);
+        t.len = Fraction(1, 2);
         t.tuplet_number = 3;
         t.chords.insert({chords.tick(cid), cid});
         return t;
@@ -618,8 +618,8 @@ TEST("MidiTupletVoice/SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
     const int pending_ids[] = {1, 2};
     auto pending_tuplets = loia::BTreeSet<int>::from_span(pending_ids);
     loia::HashSet<engrave::io::midi::MidiEventId> pending_non_tuplets;
-    loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
-    loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
+    loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>> tuplet_intervals;
+    loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>> back_tuplet_intervals;
 
     // Place the unresolved connected entry (tuplet 2, tied to tuplet 1's chord) BEFORE
     // tuplet 1 (voice 1 from previous bar) so a second pass is required to propagate voice 1.

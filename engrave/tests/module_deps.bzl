@@ -676,6 +676,7 @@ SRC_IMPORTS = {
         ],
         "midi_timeline_test.cpp": [
             "engrave.io.midi",
+            "engrave.score.types",
             "loia",
             "loia.initializer_list",
             "loia.test",
@@ -993,6 +994,7 @@ SRC_IMPORTS = {
             "loia.test",
         ],
         "score/parts_tests.cpp": [
+            "engrave",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.test_utils",

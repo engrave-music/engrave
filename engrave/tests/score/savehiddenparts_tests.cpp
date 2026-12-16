@@ -43,7 +43,13 @@ loia::Box<MasterScore> make_score_with_hidden_part(int hidden_note_measure) {
     score->mutation_session()->run([&] {
         auto add_note = [&](int measure_number, staff_idx_t staff_idx) {
             Segment *seg = score->cr_measure(measure_number - 1)->first(SegmentType::CHORD_REST);
-            score->set_note_rest(seg, staff_idx * ::engrave::score::voices, NoteVal(60), Fraction(1, 4));
+            const auto plan = plan_rhythm({.score = score.get(),
+                                           .track = staff2track(staff_idx),
+                                           .tick = seg->tick(),
+                                           .duration = {{1, 4}},
+                                           .notes = loia::Vec<NoteVal>::of(NoteVal(60))});
+            REQUIRE(plan);
+            REQUIRE(apply_rhythm(*plan, *score->mutation_session()));
         };
         add_note(1, 0);
         add_note(k_num_measures, 0);

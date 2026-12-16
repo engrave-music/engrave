@@ -989,6 +989,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "dom/guitarbend.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom",

@@ -19,7 +19,88 @@ loia::Optional<Fraction> reduce_engine_fraction(loia::i64 num, loia::i64 den) {
     return Fraction(static_cast<int>(num), static_cast<int>(den));
 }
 
+// The entry onset keeps its anchors. Remove only annotations and slur
+// endpoints on displaced segments strictly inside the cleared span.
+void clear_interior_anchors(Score &score, track_idx_t track, Fraction begin, Fraction stop) {
+    if (begin >= stop) return;
+    auto *first = score.tick2right_segment(begin);
+    auto *last = score.tick2right_segment(stop);
+    if (first && last && *first < *last) {
+        for (auto *seg = first, *next = first; seg && seg != last; seg = next) {
+            next = seg->next1();
+            for (auto *item : seg->annotations().to_vec()) {
+                if (item->track() == track && !item->system_flag() && !item->allow_time_anchor()) loia::ignore = score.delete_item(item);
+            }
+        }
+    }
+
+    const auto inside = [&](Fraction tick) { return begin <= tick && tick < stop; };
+    const auto spanners = score.spanner_map().find_overlapping(begin.ticks(), stop.ticks() - 1);
+    for (const auto &entry : spanners) {
+        auto *sp = entry.value;
+        if (sp->is_slur() && sp->track() == track && (inside(sp->tick()) || inside(sp->tick2()))) score.remove_element_linked(sp);
+    }
+}
+
+void restore_tail(ChordRest &source, Tuplet *scope, Fraction start, Fraction end, bool removed_tuplet) {
+    auto &score = *source.score();
+    auto &staff = *source.staff();
+    auto *measure = source.measure();
+    const auto written = written_duration_from_elapsed({end - start}, scope, staff, start);
+    if (!written) return;
+    loia::Vec<TDuration> durations;
+    if (scope) {
+        durations = to_duration_list(written->value, false);
+        loia::reverse(durations.begin(), durations.end());
+    } else {
+        auto *sig = staff.time_sig(start);
+        const auto stretch = staff.time_stretch(start);
+        durations = to_rhythmic_duration_list(written->value, true, (start - measure->tick()) * stretch,
+                                              sig ? sig->sig() : score.sigmap()->timesig(start).nominal(), measure, 0, stretch);
+    }
+    for (const auto &duration : durations) {
+        // A removed tuplet cannot own the new tail. Otherwise retain the
+        // uncovered portion of the original chord/rest, including appearance.
+        auto *piece = removed_tuplet ? score.add_rest(start, source.track(), duration, scope) : score.add_clone(&source, start, duration);
+        start += piece->actual_ticks();
+    }
+}
+
 } // namespace
+
+void clear_track_span(Segment &start, track_idx_t track, Fraction stop, Tuplet *scope, ChordRest *retain, bool tail_as_rest) {
+    auto &score = *start.score();
+    const auto interior = start.tick() + start.ticks();
+    stop = loia::min(stop, scope ? scope->end_tick() : start.measure()->end_tick());
+    // Walk actual onsets. Empty slots on secondary voices consume no events.
+    for (auto *seg = &start, *next = &start; seg && seg->tick() < stop; seg = next) {
+        next = seg->next(SegmentType::CHORD_REST);
+        auto *cr = to_chord_rest(seg->element(track));
+        if (!cr) continue;
+        auto *nested = cr->tuplet();
+        if (nested != scope) {
+            while (nested && nested->tuplet() != scope) nested = nested->tuplet();
+            if (!nested) break;
+        }
+        if (cr->is_chord()) {
+            if (auto *tremolo = to_chord(cr)->tremolo_two_chord()) score.remove_element_linked(tremolo);
+        }
+        const bool remove_group = nested != scope;
+        const auto end = remove_group ? nested->end_tick() : cr->end_tick();
+        if (remove_group) {
+            while (next && next->tick() < end) next = next->next(SegmentType::CHORD_REST);
+            score.cmd_delete_tuplet(nested, false);
+        } else if (cr != retain) {
+            score.remove_element_linked(cr);
+        }
+        if (end > stop) restore_tail(*cr, scope, stop, end, remove_group || tail_as_rest);
+    }
+    clear_interior_anchors(score, track, interior, stop);
+}
+
+void clear_measure_track(Measure &measure, track_idx_t track) {
+    if (auto *first = measure.first(SegmentType::CHORD_REST)) clear_track_span(*first, track, measure.end_tick(), nullptr);
+}
 
 bool EditRests::has_authored_attachments(const Rest &target) {
     for (const auto *link : target.link_list()) {
@@ -61,7 +142,6 @@ engrave::Result<SplitRests> EditRests::split_at(Measure &measure, const Fraction
     if (!leading || !trailing)
         return loia::Unexpected(
             engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "the entry position does not split into notated rests"});
-    // make_gap visits only the chord/rests at and after its start.
     const auto originals = covering ? covering->link_list() : SmallLinkList{};
     if (covering) score->remove_element_linked(covering);
     auto left = score->set_rests(begin, track, *leading, true, tuplet);

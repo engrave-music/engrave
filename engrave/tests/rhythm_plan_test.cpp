@@ -250,6 +250,120 @@ TEST("RhythmPlan/RegularPickupCrossBarlineAndStretchedStaff") {
     }
 }
 
+TEST("RhythmPlan/LinkedCrossBarEntryTiesEachPitchAndPreservesRestEdges") {
+    auto doc = blank_bars();
+    auto setup = doc->edit(make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::PartIndex{0})}));
+    REQUIRE((setup && !setup->rejection));
+    auto &master = master_of(*doc);
+    REQUIRE(!master.excerpts().empty());
+    auto *part = master.excerpts().front()->excerpt_score();
+    auto *session = master.mutation_session();
+    session->begin();
+    auto plan =
+        plan_rhythm({.score = &master, .tick = {3, 4}, .duration = {{7, 8}}, .notes = loia::Vec<NoteVal>::of(NoteVal(67), NoteVal(60))});
+    REQUIRE(plan);
+    REQUIRE(plan->slices.size() == 2u);
+    CHECK(plan->slices[0].pieces.size() == 1u);
+    CHECK(plan->slices[1].pieces.size() == 2u);
+    auto applied = apply_rhythm(*plan, *session);
+    REQUIRE(applied);
+    REQUIRE(applied->notes.size() == 6u);
+    REQUIRE(applied->created.size() == 9u);
+    for (loia::usize i = 0; i < 3; ++i) {
+        CHECK(applied->created[i * 3] == applied->chord_rests[i]);
+        CHECK(applied->notes[i * 2]->pitch() == 67);
+        CHECK(applied->notes[i * 2 + 1]->pitch() == 60);
+    }
+    REQUIRE(session->prepare_commit());
+    REQUIRE(session->commit_prepared());
+    for (auto *score : loia::Array<Score *, 2>{&master, part}) {
+        auto *first = chord_at(*score, {3, 4});
+        auto *second = chord_at(*score, {1, 1});
+        auto *third = chord_at(*score, {3, 2});
+        REQUIRE((first && second && third));
+        CHECK(third->end_tick() == Fraction(13, 8));
+        for (int pitch : loia::Array{60, 67}) {
+            auto *a = first->find_note(pitch);
+            auto *b = second->find_note(pitch);
+            auto *c = third->find_note(pitch);
+            REQUIRE((a && b && c && a->tie_for() && b->tie_for()));
+            CHECK(a->tie_for()->end_note() == b);
+            CHECK(b->tie_back() == a->tie_for());
+            CHECK(b->tie_for()->end_note() == c);
+            CHECK(c->tie_back() == b->tie_for());
+            CHECK(!c->tie_for());
+        }
+        Fraction cursor;
+        for (auto *bar : score->measures_view()) {
+            for (auto *segment : bar->segments_view(SegmentType::CHORD_REST)) {
+                auto *cr = segment->cr(0);
+                if (!cr) continue;
+                CHECK(cr->tick() == cursor);
+                if (cursor < Fraction(3, 4) || cursor >= Fraction(13, 8)) CHECK(cr->is_rest());
+                cursor = cr->end_tick();
+            }
+        }
+        CHECK(cursor == Fraction(2, 1));
+    }
+    CHECK(applied->chord_rests.front()->find_linked_in_score(part) == chord_at(*part, {3, 4}));
+    CHECK(verify_structure(master).empty());
+}
+
+TEST("RhythmPlan/AppendedMeasureAndInteriorRestEntry") {
+    auto doc = blank_bars(1);
+    auto &score = master_of(*doc);
+    auto *session = score.mutation_session();
+    session->begin();
+    auto plan = plan_rhythm({.score = &score, .tick = {3, 4}, .duration = {{1, 2}}, .notes = single_note(64)});
+    REQUIRE(plan);
+    CHECK(plan->appends_measures);
+    CHECK(score.end_tick() == Fraction(1, 1));
+    auto entered = apply_rhythm(*plan, *session);
+    REQUIRE(entered);
+    REQUIRE(entered->notes.size() == 2u);
+    REQUIRE(entered->notes.front()->tie_for());
+    CHECK(entered->notes.front()->tie_for()->end_note() == entered->notes.back());
+    CHECK(entered->notes.back()->tick() == Fraction(1, 1));
+    auto rest_plan = plan_rhythm({.score = &score, .tick = {1, 8}, .duration = {{1, 4}}});
+    REQUIRE(rest_plan);
+    auto rests = apply_rhythm(*rest_plan, *session);
+    REQUIRE(rests);
+    REQUIRE(rests->chord_rests.size() == 1u);
+    CHECK(rests->notes.empty());
+    CHECK(rests->chord_rests.front()->is_rest());
+    CHECK(rests->chord_rests.front()->end_tick() == Fraction(3, 8));
+    auto *left = score.find_cr({0, 1}, 0);
+    auto *right = score.find_cr({3, 8}, 0);
+    REQUIRE((left && left->is_rest() && right && right->is_rest()));
+    CHECK(left->end_tick() == Fraction(1, 8));
+    REQUIRE(session->prepare_commit());
+    REQUIRE(session->commit_prepared());
+    CHECK(verify_structure(score).empty());
+}
+
+TEST("RhythmPlan/BendDestinationUsesTheFollowingRestAndLeavesItsTail") {
+    auto doc = blank_bars(1);
+    auto &score = master_of(*doc);
+    auto *session = score.mutation_session();
+    session->begin();
+    auto plan = plan_rhythm({.score = &score, .tick = {0, 1}, .duration = {{1, 8}}, .notes = single_note(60)});
+    REQUIRE(plan);
+    auto applied = apply_rhythm(*plan, *session);
+    REQUIRE(applied);
+    auto *rest = score.find_cr({1, 8}, 0);
+    REQUIRE((rest && rest->is_rest()));
+    auto *end = GuitarBend::create_end_note(applied->notes.front());
+    REQUIRE(end);
+    CHECK(end->chord() == chord_at(score, {1, 8}));
+    CHECK(end->chord()->ticks() == Fraction(1, 8));
+    CHECK(end->pitch() == 62);
+    auto *tail = score.find_cr({1, 4}, 0);
+    REQUIRE((tail && tail->is_rest()));
+    REQUIRE(session->prepare_commit());
+    REQUIRE(session->commit_prepared());
+    CHECK(verify_structure(score).empty());
+}
+
 TEST("RhythmPlan/TupletsNestedTupletsAndCompoundShortening") {
     // 1. Tuplet and nested tuplet planning + capacity checks.
     {
@@ -306,6 +420,18 @@ TEST("RhythmPlan/TupletsNestedTupletsAndCompoundShortening") {
         CHECK(applied->chord_rests.size() == 1u);
         CHECK(applied->chord_rests[0]->ticks() == Fraction(1, 8));
         CHECK(applied->chord_rests[0]->actual_ticks() == Fraction(1, 18));
+        CHECK(applied->chord_rests[0]->tuplet() == inner);
+        auto split = plan_rhythm({.score = &master, .tick = {1, 18}, .duration = {{1, 16}}, .notes = single_note(65)});
+        REQUIRE(split);
+        auto entered = apply_rhythm(*split, *session);
+        REQUIRE(entered);
+        auto *piece = entered->chord_rests.front();
+        CHECK(piece->tuplet() == inner);
+        CHECK(piece->end_tick() == Fraction(1, 12));
+        auto *tail = master.find_cr({1, 12}, 0);
+        REQUIRE((tail && tail->is_rest()));
+        CHECK(tail->tuplet() == inner);
+        CHECK(tail->ticks() == Fraction(1, 16));
         CHECK(session->prepare_commit());
         CHECK(session->commit_prepared());
         CHECK(verify_structure(master).empty());
@@ -851,4 +977,74 @@ TEST("IncrementalVerify/MeasureSpliceRechecksOldAndNewPredecessors") {
     CHECK(master.rhythm_baseline.nonempty.empty());
     check_rhythm_edit(master, [&] { bars->remove(moved); }, false);
     check_rhythm_edit(master, [&] { bars->insert_before(original_next, moved); }, true);
+}
+
+TEST("RhythmPlan/CrossBarRestTargetLeavesUncoveredContinuationAsRest") {
+    auto doc = blank_bars(2);
+    auto &master = master_of(*doc);
+    // Bar 2 starts with a half-note G4; bar 1 is a whole-measure rest.
+    {
+        auto plan = plan_rhythm({.score = &master,
+                                 .track = 0,
+                                 .tick = Fraction(1, 1),
+                                 .duration = {Fraction(1, 2)},
+                                 .notes = loia::Vec<NoteVal>::of(NoteVal(67))});
+        REQUIRE(plan);
+        auto *session = master.mutation_session();
+        session->run([&] { REQUIRE(apply_rhythm(*plan, *session)); });
+    }
+    // Enter a half-note C4 at beat 4 of bar 1 crossing into beat 1 of bar 2.
+    {
+        auto plan = plan_rhythm({.score = &master,
+                                 .track = 0,
+                                 .tick = Fraction(3, 4),
+                                 .duration = {Fraction(1, 2)},
+                                 .notes = loia::Vec<NoteVal>::of(NoteVal(60)),
+                                 .may_cross_barline = true});
+        REQUIRE(plan);
+        auto *session = master.mutation_session();
+        session->run([&] { REQUIRE(apply_rhythm(*plan, *session)); });
+    }
+    auto *bar2 = master.first_measure()->next_measure();
+    REQUIRE(bar2);
+    auto *beat2_seg = bar2->find_segment(SegmentType::CHORD_REST, Fraction(5, 4));
+    REQUIRE(beat2_seg);
+    auto *tail = beat2_seg->element(0);
+    REQUIRE(tail);
+    CHECK(tail->is_rest());
+}
+
+TEST("RhythmPlan/GuitarBendTiedDestinationAnchorsFrontAndTransposesAllPieces") {
+    auto doc = blank_bars(2);
+    auto &master = master_of(*doc);
+    // Enter a whole-note C4 in bar 1, then set bar 2 to 5/8 so a whole-note bend destination splits into 1/2 + 1/8.
+    auto *bar2 = master.first_measure()->next_measure();
+    REQUIRE(bar2);
+    {
+        auto *session = master.mutation_session();
+        session->run([&] {
+            auto plan = plan_rhythm({.score = &master,
+                                     .track = 0,
+                                     .tick = Fraction(0, 1),
+                                     .duration = {Fraction(1, 1)},
+                                     .notes = loia::Vec<NoteVal>::of(NoteVal(60))});
+            REQUIRE(plan);
+            REQUIRE(apply_rhythm(*plan, *session));
+            mutate_measure_timesig(*bar2, Fraction(5, 8));
+            mutate_measure_ticks(*bar2, Fraction(5, 8));
+            auto *r = to_rest(bar2->first(SegmentType::CHORD_REST)->element(0));
+            REQUIRE(r);
+            r->set_ticks(Fraction(5, 8));
+            r->set_duration_type(DurationType::V_MEASURE);
+        });
+    }
+    auto *start_chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
+    REQUIRE(start_chord);
+    Note *end_note = GuitarBend::create_end_note(start_chord->notes().front(), GuitarBendType::BEND);
+    REQUIRE(end_note);
+    CHECK(end_note->tick() == bar2->tick());
+    CHECK(end_note->pitch() == 62);
+    REQUIRE(end_note->tie_for());
+    REQUIRE(end_note->tie_for()->end_note());
+    CHECK(end_note->tie_for()->end_note()->pitch() == 62);
 }

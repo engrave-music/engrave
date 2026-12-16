@@ -136,7 +136,7 @@ void set_chord_voice(MidiChord &chord, int voice, MidiTimeline<MidiTuplet::Tuple
     }
 }
 
-void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const ReducedFraction &basic_quant) {
+void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Fraction &basic_quant) {
     const loia::usize drum_voice_count = 2;
     // drum track has 2 voices (stem up and stem down),
     // and tuplet detection is applicable for single voice drum tracks,
@@ -185,7 +185,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     // note: temporary local tuplets and chords are deleted here
 }
 
-void quantize_all_tracks(loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *sigmap, const ReducedFraction &last_tick) {
+void quantize_all_tracks(loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *sigmap, const Fraction &last_tick) {
     auto &opers = midi_import_operations;
 
     for (auto &track : tracks) {
@@ -313,11 +313,10 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
     }
 }
 
-loia::Vec<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const Measure *measure, int voice,
-                                                                           const ReducedFraction &start_tick, const ReducedFraction &len,
-                                                                           Meter::DurationType duration_type) {
+loia::Vec<loia::Pair<Fraction, TDuration>> MTrack::to_duration_list(const Measure *measure, int voice, const Fraction &start_tick,
+                                                                    const Fraction &len, Meter::DurationType duration_type) {
     // find tuplets over which duration goes
-    auto bar_tick = ReducedFraction(measure->tick());
+    auto bar_tick = measure->tick();
     auto tuplets_data = MidiTuplet::find_tuplets_in_bar_for_duration(voice, bar_tick, start_tick, len, tuplets);
 
     struct {
@@ -327,17 +326,16 @@ loia::Vec<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const
     // sort by tuplet length in desc order
     loia::sort(tuplets_data.begin(), tuplets_data.end(), comparator);
 
-    const ReducedFraction start_tick_in_bar = start_tick - bar_tick;
-    const ReducedFraction end_tick_in_bar = start_tick_in_bar + len;
+    const Fraction start_tick_in_bar = start_tick - bar_tick;
+    const Fraction end_tick_in_bar = start_tick_in_bar + len;
 
     const auto &opers = midi_import_operations;
     const bool use_dots = opers.data()->track_opers.use_dots.value(index_of_operation);
-    return Meter::to_duration_list(start_tick_in_bar, end_tick_in_bar, ReducedFraction(measure->timesig()), tuplets_data, duration_type,
-                                   use_dots);
+    return Meter::to_duration_list(start_tick_in_bar, end_tick_in_bar, measure->timesig(), tuplets_data, duration_type, use_dots);
 }
 
-ReducedFraction split_duration_on_bar_boundary(const ReducedFraction &len, const ReducedFraction &on_time, const Measure *measure) {
-    const ReducedFraction bar_limit = ReducedFraction(measure->end_tick());
+Fraction split_duration_on_bar_boundary(const Fraction &len, const Fraction &on_time, const Measure *measure) {
+    const Fraction bar_limit = measure->end_tick();
     if (on_time + len > bar_limit) {
         return bar_limit - on_time;
     }
@@ -346,27 +344,27 @@ ReducedFraction split_duration_on_bar_boundary(const ReducedFraction &len, const
 
 // fill the gap between successive chords with rests
 
-void MTrack::fill_gap_with_rests(Score *score, int voice, const ReducedFraction &start_chord_tick_frac, const ReducedFraction &rest_length,
+void MTrack::fill_gap_with_rests(Score *score, int voice, const Fraction &start_chord_tick_frac, const Fraction &rest_length,
                                  track_idx_t track) {
-    ReducedFraction start_chord_tick = start_chord_tick_frac;
-    ReducedFraction rest_len = rest_length;
-    while (rest_len > ReducedFraction(0, 1)) {
-        ReducedFraction len = rest_len;
-        Measure *measure = score->tick2measure(start_chord_tick.fraction());
-        if (start_chord_tick >= ReducedFraction(measure->end_tick())) {
-            LOGD("tick2measure: %d end of score?", start_chord_tick.ticks());
+    Fraction start_chord_tick = start_chord_tick_frac;
+    Fraction rest_len = rest_length;
+    while (rest_len > Fraction(0, 1)) {
+        Fraction len = rest_len;
+        Measure *measure = score->tick2measure(start_chord_tick);
+        if (start_chord_tick >= measure->end_tick()) {
+            LOGD("tick2measure: %d end of score?", to_midi_ticks(start_chord_tick));
             start_chord_tick += rest_len;
-            rest_len = ReducedFraction(0, 1);
+            rest_len = Fraction(0, 1);
             break;
         }
         len = split_duration_on_bar_boundary(len, start_chord_tick, measure);
 
-        if (len >= ReducedFraction(measure->ticks())) {
+        if (len >= measure->ticks()) {
             // rest to the whole measure
-            len = ReducedFraction(measure->ticks());
+            len = measure->ticks();
             if (voice == 0) {
                 TDuration duration(DurationType::V_MEASURE);
-                Segment *s = measure->get_segment(SegmentType::CHORD_REST, start_chord_tick.fraction());
+                Segment *s = measure->get_segment(SegmentType::CHORD_REST, start_chord_tick);
                 Rest *rest = Factory::create_rest(s, duration);
                 rest->set_ticks(measure->ticks());
                 rest->set_track(track);
@@ -377,15 +375,15 @@ void MTrack::fill_gap_with_rests(Score *score, int voice, const ReducedFraction 
         } else {
             const auto dl = to_duration_list(measure, voice, start_chord_tick, len, Meter::DurationType::REST);
             if (dl.empty()) {
-                LOGD("cannot create duration list for len %d", len.ticks());
-                rest_len = ReducedFraction(0, 1); // fake
+                LOGD("cannot create duration list for len %d", to_midi_ticks(len));
+                rest_len = Fraction(0, 1); // fake
                 break;
             }
             for (const auto &duration_pair : dl) {
                 const TDuration &duration = duration_pair.second;
-                const ReducedFraction &tuplet_ratio = duration_pair.first;
-                len = ReducedFraction(duration.fraction()) / tuplet_ratio;
-                Segment *s = measure->get_segment(SegmentType::CHORD_REST, start_chord_tick.fraction());
+                const Fraction &tuplet_ratio = duration_pair.first;
+                len = duration.fraction() / tuplet_ratio;
+                Segment *s = measure->get_segment(SegmentType::CHORD_REST, start_chord_tick);
                 Rest *rest = Factory::create_rest(s, duration);
                 rest->set_ticks(duration.fraction());
                 rest->set_track(track);
@@ -443,8 +441,8 @@ void set_ties(Chord *chord, loia::Vec<MidiNote> &midi_notes) {
 // convert midiChords with the same onTime value to music notation
 // and fill the remaining empty duration with rests
 
-void MTrack::process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const ReducedFraction &start_chord_tick_frac,
-                                   const ReducedFraction &next_chord_tick) {
+void MTrack::process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const Fraction &start_chord_tick_frac,
+                                   const Fraction &next_chord_tick) {
     Score *score = staff->score();
     const track_idx_t track = staff->idx() * ::engrave::score::voices + voice;
     const Drumset *drumset = staff->part()->instrument()->drumset();
@@ -455,15 +453,15 @@ void MTrack::process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice,
 
     // all midiChords here should have the same onTime value
     // and all notes in each midiChord should have the same duration
-    ReducedFraction start_chord_tick = start_chord_tick_frac;
+    Fraction start_chord_tick = start_chord_tick_frac;
     while (!midi_chords.empty()) {
-        const ReducedFraction tick = start_chord_tick;
-        ReducedFraction len = next_chord_tick - tick;
-        if (len <= ReducedFraction(0, 1)) {
+        const Fraction tick = start_chord_tick;
+        Fraction len = next_chord_tick - tick;
+        if (len <= Fraction(0, 1)) {
             break;
         }
         len = MChord::find_min_duration(tick, midi_chords, len);
-        Measure *measure = score->tick2measure(tick.fraction());
+        Measure *measure = score->tick2measure(tick);
         len = split_duration_on_bar_boundary(len, tick, measure);
 
         const auto dl = to_duration_list(measure, voice, tick, len, Meter::DurationType::NOTE);
@@ -471,10 +469,10 @@ void MTrack::process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice,
             break;
         }
         const TDuration &d = dl[0].second;
-        const ReducedFraction &tuplet_ratio = dl[0].first;
-        len = ReducedFraction(d.fraction()) / tuplet_ratio;
+        const Fraction &tuplet_ratio = dl[0].first;
+        len = d.fraction() / tuplet_ratio;
 
-        Segment *s = measure->get_segment(SegmentType::CHORD_REST, tick.fraction());
+        Segment *s = measure->get_segment(SegmentType::CHORD_REST, tick);
         Chord *chord = Factory::create_chord(s);
         chord->set_track(track);
         chord->set_duration_type(d);
@@ -529,12 +527,12 @@ void MTrack::create_keys(Key default_key, const KeyList &all_key_list) {
     }
 }
 
-void MTrack::create_notes(const ReducedFraction &last_tick) {
+void MTrack::create_notes(const Fraction &last_tick) {
     for (int voice = 0; voice < static_cast<int>(::engrave::score::voices); ++voice) {
         // startChordTick is onTime value of all simultaneous notes
         // chords here are consist of notes with equal durations
         // several chords may have the same onTime value
-        ReducedFraction start_chord_tick;
+        Fraction start_chord_tick;
         loia::Vec<MidiChord> midi_chords;
 
         for (MidiEventId it = chords.first(); it;) {
@@ -612,14 +610,14 @@ loia::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
             if ((e.type() == ME_META) && (e.meta_type() == META_TIME_SIGNATURE)) {
                 Fraction ts = meta_time_signature(e);
                 if (!ts.is_valid() || ts <= Fraction(0, 1)) {
-                    LOGW() << "skipping invalid time signature event from MIDI file at tick " << tick.ticks();
+                    LOGW() << "skipping invalid time signature event from MIDI file at tick " << to_midi_ticks(tick);
                     continue;
                 }
                 // because file can have incorrect data
                 // like time sig event not at the beginning of bar
                 // we need to round tick value to integral bar count
                 int bars, beats, ticks;
-                sigmap->tick_values(tick.ticks(), &bars, &beats, &ticks);
+                sigmap->tick_values(to_midi_ticks(tick), &bars, &beats, &ticks);
                 sigmap->add(sigmap->bar2tick(bars, 0), ts);
             } else if (e.type() == ME_NOTE) {
                 has_notes = true;
@@ -673,9 +671,8 @@ bool is_pickup_with_less_time_sig(const Fraction &first_bar_time_sig, const Frac
     return first_bar_time_sig < second_bar_time_sig;
 }
 
-bool is_pickup_with_greater_time_sig(const Fraction &first_bar_time_sig, const Fraction &second_bar_time_sig,
-                                     const ReducedFraction &first_tick) {
-    return first_bar_time_sig == second_bar_time_sig * 2 && first_bar_time_sig.numerator() % 3 != 0 && first_tick > ReducedFraction(0, 1);
+bool is_pickup_with_greater_time_sig(const Fraction &first_bar_time_sig, const Fraction &second_bar_time_sig, const Fraction &first_tick) {
+    return first_bar_time_sig == second_bar_time_sig * 2 && first_bar_time_sig.numerator() % 3 != 0 && first_tick > Fraction(0, 1);
 }
 
 // search for pickup measure only if next 3 bars have equal time signatures
@@ -694,7 +691,7 @@ bool are_next_bars_equal(const Score *score, int bar_count) {
     return true;
 }
 
-void try_create_pickup_measure(const ReducedFraction &first_tick, Score *score, int *beg_bar_index, int *bar_count) {
+void try_create_pickup_measure(const Fraction &first_tick, Score *score, int *beg_bar_index, int *bar_count) {
     const int first_bar_tick = score->sigmap()->bar2tick(0, 0);
     const int second_bar_tick = score->sigmap()->bar2tick(1, 0);
     const Fraction first_time_sig = score->sigmap()->timesig(first_bar_tick).timesig();
@@ -735,9 +732,9 @@ void try_create_pickup_measure(const ReducedFraction &first_tick, Score *score, 
     }
 }
 
-void create_measures(const ReducedFraction &first_tick, ReducedFraction &last_tick, Score *score) {
+void create_measures(const Fraction &first_tick, Fraction &last_tick, Score *score) {
     int bar_count, beat, tick;
-    score->sigmap()->tick_values(last_tick.ticks(), &bar_count, &beat, &tick);
+    score->sigmap()->tick_values(to_midi_ticks(last_tick), &bar_count, &beat, &tick);
     if (beat > 0 || tick > 0) {
         ++bar_count; // convert bar index to number of bars
     }
@@ -769,7 +766,7 @@ void create_measures(const ReducedFraction &first_tick, ReducedFraction &last_ti
     const Measure *m = score->last_measure();
     if (m) {
         score->update_ticks_and_time_sig_map();
-        last_tick = ReducedFraction(m->end_tick());
+        last_tick = m->end_tick();
     }
 }
 
@@ -849,7 +846,7 @@ void process_meta(MTrack &mt, bool is_lyric) {
         const MidiEvent &e = ie.second;
         const auto tick = to_score_ticks(ie.first, mt.division, mt.is_division_in_tps);
         if ((e.type() == ME_META) && ((e.meta_type() == META_LYRIC) == is_lyric)) {
-            mt.process_meta(tick.ticks(), e);
+            mt.process_meta(to_midi_ticks(tick), e);
         }
     }
 }
@@ -868,7 +865,7 @@ KeyList find_all_key_list(const loia::Vec<MTrack> &tracks) {
     return kl;
 }
 
-void create_notes(const ReducedFraction &last_tick, loia::Vec<MTrack> &tracks) {
+void create_notes(const Fraction &last_tick, loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
         mt.create_notes(last_tick);
@@ -953,25 +950,25 @@ void set_left_right_hand_split(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     }
 }
 
-ReducedFraction find_first_chord_tick(const loia::Vec<MTrack> &tracks) {
-    ReducedFraction first_tick(0, 1);
+Fraction find_first_chord_tick(const loia::Vec<MTrack> &tracks) {
+    Fraction first_tick(0, 1);
     for (const auto &track : tracks) {
         if (track.chords.empty()) {
             continue;
         }
         const auto &chord_tick = track.chords.tick(track.chords.first());
 
-        LOIA_DEBUG_ASSERT(chord_tick >= ReducedFraction(0, 1));
+        LOIA_DEBUG_ASSERT(chord_tick >= Fraction(0, 1));
 
-        if (first_tick == ReducedFraction(0, 1) || chord_tick < first_tick) {
+        if (first_tick == Fraction(0, 1) || chord_tick < first_tick) {
             first_tick = chord_tick;
         }
     }
     return first_tick;
 }
 
-ReducedFraction find_last_chord_tick(const loia::BTreeMultiMap<int, MTrack> &tracks) {
-    ReducedFraction last_tick(0, 1);
+Fraction find_last_chord_tick(const loia::BTreeMultiMap<int, MTrack> &tracks) {
+    Fraction last_tick(0, 1);
     for (const auto &track : tracks) {
         for (const auto entry : track.second.chords.entries()) {
             const auto off_time = MChord::max_note_off_time(entry.event.notes);
@@ -1014,8 +1011,7 @@ loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
 
     LOIA_DEBUG_ASSERT((opers.data()->track_opers.is_human_performance.value()) ?
                           Meter::user_time_sig_to_fraction(opers.data()->track_opers.time_sig_numerator.value(),
-                                                           opers.data()->track_opers.time_sig_denominator.value()) !=
-                              ReducedFraction(0, 1) :
+                                                           opers.data()->track_opers.time_sig_denominator.value()) != Fraction(0, 1) :
                           true);
 
     MChord::collect_chords(tracks, {2, 1}, {1, 2});
@@ -1034,7 +1030,7 @@ loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
     LRHand::split_into_left_right_hands(tracks);
     MidiDrum::split_drum_voices(tracks);
     MidiDrum::split_drum_tracks(tracks);
-    ReducedFraction last_tick = find_last_chord_tick(tracks);
+    Fraction last_tick = find_last_chord_tick(tracks);
     quantize_all_tracks(tracks, sigmap, last_tick);
     MChord::remove_overlapping_notes(tracks);
 #ifndef NDEBUG

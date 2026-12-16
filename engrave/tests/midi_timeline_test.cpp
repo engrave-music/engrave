@@ -3,6 +3,7 @@
 #include <loia/macros/test.h>
 
 import loia;
+import engrave.score.types;
 import loia.initializer_list;
 import loia.test;
 import engrave.io.midi;
@@ -11,7 +12,7 @@ namespace {
 
 using engrave::io::midi::MidiEventId;
 using engrave::io::midi::MidiTimeline;
-using engrave::io::midi::ReducedFraction;
+using engrave::score::Fraction;
 
 struct TestPayload {
     int val = 0;
@@ -19,7 +20,7 @@ struct TestPayload {
 };
 
 struct ModelEntry {
-    ReducedFraction tick;
+    Fraction tick;
     MidiEventId id;
     const TestPayload *ptr = nullptr;
     int val = 0;
@@ -71,11 +72,11 @@ void verify(const MidiTimeline<TestPayload> &tl, const loia::Vec<ModelEntry> &mo
         for (MidiEventId s : stale) CHECK(!tl.is_live(s));
 
     for (int num : {-1, 0, 5, 16, 33, 66, 70}) {
-        const ReducedFraction t(num, 16);
-        const auto lo = loia::lower_bound(model.begin(), model.end(), t,
-                                          [](const ModelEntry &e, const ReducedFraction &k) noexcept { return e.tick < k; });
-        const auto hi = loia::upper_bound(model.begin(), model.end(), t,
-                                          [](const ReducedFraction &k, const ModelEntry &e) noexcept { return k < e.tick; });
+        const Fraction t(num, 16);
+        const auto lo =
+            loia::lower_bound(model.begin(), model.end(), t, [](const ModelEntry &e, const Fraction &k) noexcept { return e.tick < k; });
+        const auto hi =
+            loia::upper_bound(model.begin(), model.end(), t, [](const Fraction &k, const ModelEntry &e) noexcept { return k < e.tick; });
         if (check_ids) {
             const MidiEventId lo_id = lo == model.end() ? MidiEventId{} : lo->id;
             const MidiEventId hi_id = hi == model.end() ? MidiEventId{} : hi->id;
@@ -93,6 +94,24 @@ void verify(const MidiTimeline<TestPayload> &tl, const loia::Vec<ModelEntry> &mo
     }
 }
 
+TEST("MidiTimelineTest/SignedTicksRoundingAndDivisionConversion") {
+    using engrave::io::midi::from_midi_ticks;
+    using engrave::io::midi::to_midi_ticks;
+    using engrave::io::midi::to_score_ticks;
+    constexpr int whole = engrave::score::Constants::division * 4;
+    CHECK(from_midi_ticks(-1).identical(Fraction(-1, whole)));
+    CHECK(to_midi_ticks({-1, 1}) == -whole);
+    CHECK(to_midi_ticks({-1, 4}) == 1 - whole / 4);
+    CHECK(to_midi_ticks({1, whole * 2}) == 1);
+    CHECK(to_midi_ticks({1, whole * 2 + 1}) == 0);
+    CHECK(to_midi_ticks({-1, whole * 2}) == 0);
+    CHECK(to_score_ticks(-1, 0, true) == from_midi_ticks(-1));
+    CHECK(to_score_ticks(1, whole / 2, false) == from_midi_ticks(1));
+    CHECK(to_score_ticks(123456789, 960, false) == from_midi_ticks(61728395));
+    CHECK(to_midi_ticks(from_midi_ticks(loia::max_value<int>())) == loia::max_value<int>());
+    CHECK(to_midi_ticks({10000000, 20000001}) == whole / 2);
+}
+
 TEST("MidiTimelineTest/DeterministicModelCheck") {
     MidiTimeline<TestPayload> tl;
     loia::Vec<ModelEntry> model;
@@ -103,18 +122,18 @@ TEST("MidiTimelineTest/DeterministicModelCheck") {
     CHECK(collect_ids(tl.entries(MidiEventId{})).empty());
     CHECK(collect_ids(tl.entries(MidiEventId{}, MidiEventId{})).empty());
 
-    auto model_insert = [&](ReducedFraction tick, int val) -> MidiEventId {
+    auto model_insert = [&](Fraction tick, int val) -> MidiEventId {
         const MidiEventId id = tl.insert(tick, TestPayload{val, loia::format("ev-{}", val)});
         CHECK(tl.is_live(id));
-        const auto pos = loia::upper_bound(model.begin(), model.end(), tick,
-                                           [](const ReducedFraction &k, const ModelEntry &e) noexcept { return k < e.tick; });
+        const auto pos =
+            loia::upper_bound(model.begin(), model.end(), tick, [](const Fraction &k, const ModelEntry &e) noexcept { return k < e.tick; });
         model.insert(pos, ModelEntry{tick, id, &tl.event(id), val});
         return id;
     };
 
     // Multi-page growth (>2*256 slots) with out-of-order and equal-tick collisions.
     for (int i = 0; i < 600; ++i) {
-        model_insert(ReducedFraction((i * 97) % 67, 16), i);
+        model_insert(Fraction((i * 97) % 67, 16), i);
         if (i == 0 || i == 9 || i == 299) verify(tl, model, stale);
     }
     verify(tl, model, stale);
@@ -127,7 +146,7 @@ TEST("MidiTimelineTest/DeterministicModelCheck") {
     CHECK(collect_ids(tl.entries(model[597].id, model[10].id)).size() == 3u);
     for (auto e : tl.entries(model[10].id, model[25].id)) e.event.val += 1000;
     for (loia::usize i = 10; i < 25; ++i) model[i].val += 1000;
-    const ReducedFraction first_tick = model.front().tick;
+    const Fraction first_tick = model.front().tick;
     for (auto e : tl.entries_at(first_tick)) e.event.val += 500;
     for (auto &m : model)
         if (m.tick == first_tick) m.val += 500;
@@ -163,12 +182,12 @@ TEST("MidiTimelineTest/DeterministicModelCheck") {
         rng = rng * 1664525u + 1013904223u;
         const loia::u32 kind = rng % 3;
         if (kind == 0 || model.empty()) {
-            if (model_insert(ReducedFraction(static_cast<int>((rng >> 8) % 67), 16), next_val++).generation > 0) ++reused_gen_gt0;
+            if (model_insert(Fraction(static_cast<int>((rng >> 8) % 67), 16), next_val++).generation > 0) ++reused_gen_gt0;
         } else if (kind == 1) {
             const loia::usize idx = (rng >> 8) % model.size();
             tl.event(model[idx].id).val ^= 0x55;
             model[idx].val ^= 0x55;
-            model_insert(model[idx].tick + ReducedFraction(1, 32), next_val++);
+            model_insert(model[idx].tick + Fraction(1, 32), next_val++);
         } else {
             const loia::usize idx = (rng >> 8) % model.size();
             const MidiEventId expected_next = (idx + 1 < model.size()) ? model[idx + 1].id : MidiEventId{};
@@ -193,7 +212,7 @@ TEST("MidiTimelineTest/DeterministicModelCheck") {
     model.clear();
     verify(tl, model, stale);
     stale = loia::Vec<MidiEventId>::of(MidiEventId{}, MidiEventId{999999u, 0u});
-    model_insert(ReducedFraction(1, 2), next_val++);
+    model_insert(Fraction(1, 2), next_val++);
     verify(tl, model, stale);
 }
 

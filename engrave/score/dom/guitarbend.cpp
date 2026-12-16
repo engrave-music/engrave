@@ -4,6 +4,7 @@ module;
 module engrave.score.dom;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -393,21 +394,37 @@ Note *GuitarBend::create_end_note(Note *start_note, GuitarBendType bend_type) {
     Score *score = start_note->score();
     NoteVal note_val = start_note->note_val();
     Note *end_note = nullptr;
+    loia::Vec<Note *> transpose_notes;
 
     if (item->is_rest()) {
         Rest *rest = to_rest(item);
         Fraction duration = loia::min(start_chord->ticks(), rest->ticks());
 
-        end_segment = score->set_note_rest(end_segment, track, note_val, duration);
-        Chord *end_chord = end_segment ? to_chord(end_segment->element(track)) : nullptr;
-        end_note = end_chord ? end_chord->up_note() : nullptr;
+        auto plan = plan_rhythm({.score = score,
+                                 .track = track,
+                                 .tick = rest->tick(),
+                                 .duration = {duration},
+                                 .notes = loia::Vec<NoteVal>::of(note_val),
+                                 .attachments = AttachmentPolicy::CARRY_COMPATIBLE,
+                                 .may_cross_barline = false});
+        if (!plan) return nullptr;
+        auto *session = score->mutation_session();
+        session->run([&] {
+            auto applied = apply_rhythm(*plan, *session);
+            if (applied && !applied->notes.empty()) {
+                end_note = applied->notes.front();
+                transpose_notes = loia::move(applied->notes);
+            }
+        });
     } else if (item->is_chord()) {
         Chord *chord = to_chord(item);
         end_note = NoteInput::add_note_to_chord(score, chord, note_val);
+        if (end_note) transpose_notes.push_back(end_note);
     }
 
-    if (end_note) {
-        end_note->transpose_diatonic(bend_type == GuitarBendType::BEND ? 1 : -1, true, false);
+    const int step = bend_type == GuitarBendType::BEND ? 1 : -1;
+    for (Note *note : transpose_notes) {
+        note->transpose_diatonic(step, true, false);
     }
 
     return end_note;

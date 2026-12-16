@@ -33,6 +33,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.base;
 import engrave.score.dom;
 
@@ -103,8 +104,8 @@ bool is_grand_staff_program(GM1Program program) {
     return engrave::base::contains(grand_staff_programs, program);
 }
 
-MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
-                                      const ReducedFraction &end_range_tick) {
+MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const Fraction &start_range_tick,
+                                      const Fraction &end_range_tick) {
     MidiEventId id = chords.lower_bound(start_range_tick);
     if (id && chords.tick(id) >= end_range_tick) {
         id = {};
@@ -112,8 +113,8 @@ MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, con
     return id;
 }
 
-MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
-                                      const ReducedFraction &end_range_tick, MidiEventId start_chord_id, MidiEventId end_chord_id) {
+MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const Fraction &start_range_tick,
+                                      const Fraction &end_range_tick, MidiEventId start_chord_id, MidiEventId end_chord_id) {
     for (const auto entry : chords.entries(start_chord_id, end_chord_id)) {
         if (entry.tick >= start_range_tick) {
             return (entry.tick >= end_range_tick) ? end_chord_id : entry.id;
@@ -122,8 +123,8 @@ MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, con
     return end_chord_id;
 }
 
-MidiEventId find_end_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &end_range_tick,
-                                    MidiEventId start_chord_id, MidiEventId end_chord_id) {
+MidiEventId find_end_chord_in_range(const MidiTimeline<MidiChord> &chords, const Fraction &end_range_tick, MidiEventId start_chord_id,
+                                    MidiEventId end_chord_id) {
     for (const auto entry : chords.entries(start_chord_id, end_chord_id)) {
         if (entry.tick >= end_range_tick) {
             return entry.id;
@@ -132,17 +133,17 @@ MidiEventId find_end_chord_in_range(const MidiTimeline<MidiChord> &chords, const
     return end_chord_id;
 }
 
-const ReducedFraction &min_allowed_duration() {
-    const static auto min_duration = ReducedFraction::from_ticks(engrave::score::Constants::division) / 32;
+const Fraction &min_allowed_duration() {
+    const static auto min_duration = from_midi_ticks(engrave::score::Constants::division) / 32;
     return min_duration;
 }
 
-ReducedFraction min_note_off_time(const loia::Vec<MidiNote> &notes) {
+Fraction min_note_off_time(const loia::Vec<MidiNote> &notes) {
     if (notes.empty()) {
         return {0, 1};
     }
     auto it = notes.begin();
-    ReducedFraction min_off_time = it->off_time;
+    Fraction min_off_time = it->off_time;
     for (++it; it != notes.end(); ++it) {
         if (it->off_time < min_off_time) {
             min_off_time = it->off_time;
@@ -151,8 +152,8 @@ ReducedFraction min_note_off_time(const loia::Vec<MidiNote> &notes) {
     return min_off_time;
 }
 
-ReducedFraction max_note_off_time(const loia::Vec<MidiNote> &notes) {
-    ReducedFraction max_off_time(0, 1);
+Fraction max_note_off_time(const loia::Vec<MidiNote> &notes) {
+    Fraction max_off_time(0, 1);
     for (const auto &note : notes) {
         if (note.off_time > max_off_time) {
             max_off_time = note.off_time;
@@ -161,12 +162,12 @@ ReducedFraction max_note_off_time(const loia::Vec<MidiNote> &notes) {
     return max_off_time;
 }
 
-ReducedFraction min_note_len(const ReducedFraction &on_time, const MidiChord &chord) {
+Fraction min_note_len(const Fraction &on_time, const MidiChord &chord) {
     const auto min_off_time = min_note_off_time(chord.notes);
     return min_off_time - on_time;
 }
 
-ReducedFraction max_note_len(const ReducedFraction &on_time, const MidiChord &chord) {
+Fraction max_note_len(const Fraction &on_time, const MidiChord &chord) {
     const auto max_off_time = max_note_off_time(chord.notes);
     return max_off_time - on_time;
 }
@@ -265,7 +266,7 @@ void remove_overlapping_notes(loia::BTreeMultiMap<int, MTrack> &tracks) {
 
 // check for equal on time values with the same voice that is invalid
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
-    loia::BTreeMap<ReducedFraction, int> on_time_voices;
+    loia::BTreeMap<Fraction, int> on_time_voices;
     for (const auto entry : chords.entries()) {
         const auto &on_time = entry.tick;
         const int voice = entry.event.voice;
@@ -303,7 +304,7 @@ bool are_bar_indexes_successive(const MidiTimeline<MidiChord> &chords) {
     return true;
 }
 
-bool is_last_tick_valid(const ReducedFraction &last_tick, const MidiTimeline<MidiChord> &chords) {
+bool is_last_tick_valid(const Fraction &last_tick, const MidiTimeline<MidiChord> &chords) {
     for (const auto entry : chords.entries()) {
         if (max_note_off_time(entry.event.notes) > last_tick) {
             return false;
@@ -312,7 +313,7 @@ bool is_last_tick_valid(const ReducedFraction &last_tick, const MidiTimeline<Mid
     return true;
 }
 
-bool is_last_tick_valid(const ReducedFraction &last_tick, const loia::BTreeMultiMap<int, MTrack> &tracks) {
+bool is_last_tick_valid(const Fraction &last_tick, const loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (const auto &track : tracks) {
         if (!(is_last_tick_valid(last_tick, track.second.chords))) {
             return false;
@@ -332,10 +333,10 @@ bool are_bar_indexes_set(const MidiTimeline<MidiChord> &chords) {
 
 #endif
 
-void set_to_negative(ReducedFraction &v1, ReducedFraction &v2, ReducedFraction &v3) {
-    v1 = ReducedFraction(-1, 1);
-    v2 = ReducedFraction(-1, 1);
-    v3 = ReducedFraction(-1, 1);
+void set_to_negative(Fraction &v1, Fraction &v2, Fraction &v3) {
+    v1 = Fraction(-1, 1);
+    v2 = Fraction(-1, 1);
+    v3 = Fraction(-1, 1);
 }
 
 bool has_notes_with_equal_pitch(const MidiChord &chord1, const MidiChord &chord2) {
@@ -351,8 +352,7 @@ bool has_notes_with_equal_pitch(const MidiChord &chord1, const MidiChord &chord2
     return false;
 }
 
-void collect_chords(loia::BTreeMultiMap<int, MTrack> &tracks, const ReducedFraction &human_tol_coeff,
-                    const ReducedFraction &non_human_tol_coeff) {
+void collect_chords(loia::BTreeMultiMap<int, MTrack> &tracks, const Fraction &human_tol_coeff, const Fraction &non_human_tol_coeff) {
     for (auto &track : tracks) {
         collect_chords(track.second, human_tol_coeff, non_human_tol_coeff);
     }
@@ -382,7 +382,7 @@ void collect_chords(loia::BTreeMultiMap<int, MTrack> &tracks, const ReducedFract
 // ------x-------------------------------|----------------|---------------------|------
 //       |<-----------------thresh time------------------>|<--thresh ext time-->|
 //
-void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const ReducedFraction &non_human_tol_coeff) {
+void collect_chords(MTrack &track, const Fraction &human_tol_coeff, const Fraction &non_human_tol_coeff) {
     auto &chords = track.chords;
     if (chords.empty()) {
         return;
@@ -399,11 +399,11 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
     const auto fudge_time = thresh_time / 4;
     const auto thresh_ext_time = thresh_time / 2;
 
-    ReducedFraction current_chord_start;
-    ReducedFraction cur_thresh_time;
+    Fraction current_chord_start;
+    Fraction cur_thresh_time;
     // if note onTime goes after max chord offTime
     // then this is not a chord but arpeggio
-    ReducedFraction max_off_time;
+    Fraction max_off_time;
 
     set_to_negative(current_chord_start, cur_thresh_time, max_off_time); // invalidate
 
@@ -488,7 +488,7 @@ void sort_notes_by_length(MidiTimeline<MidiChord> &chords) {
 
 void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
-        loia::Vec<loia::Pair<ReducedFraction, MidiChord>> new_chord_events;
+        loia::Vec<loia::Pair<Fraction, MidiChord>> new_chord_events;
         auto &chords = track.second.chords;
         if (chords.empty()) {
             continue;
@@ -498,12 +498,12 @@ void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
             auto &chord = entry.event;
             const auto &on_time = entry.tick;
             auto &notes = chord.notes;
-            ReducedFraction off_time;
+            Fraction off_time;
             for (auto it = notes.begin(); it != notes.end();) {
                 if (it == notes.begin()) {
                     off_time = it->off_time;
                 } else {
-                    ReducedFraction new_off_time = it->off_time;
+                    Fraction new_off_time = it->off_time;
                     if (new_off_time != off_time) {
                         MidiChord new_chord(chord);
                         new_chord.notes.clear();
@@ -524,11 +524,11 @@ void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
     }
 }
 
-ReducedFraction find_min_duration(const ReducedFraction &on_time, const loia::Vec<MidiChord> &midi_chords, const ReducedFraction &length) {
-    ReducedFraction len = length;
+Fraction find_min_duration(const Fraction &on_time, const loia::Vec<MidiChord> &midi_chords, const Fraction &length) {
+    Fraction len = length;
     for (const auto &chord : midi_chords) {
         for (const auto &note : chord.notes) {
-            if ((note.off_time - on_time < len) && (note.off_time - on_time != ReducedFraction(0, 1))) {
+            if ((note.off_time - on_time < len) && (note.off_time - on_time != Fraction(0, 1))) {
                 len = note.off_time - on_time;
             }
         }
@@ -543,7 +543,7 @@ void merge_chords_with_equal_on_time_and_voice(loia::BTreeMultiMap<int, MTrack> 
             continue;
         }
         // the key is pair<onTime, voice>
-        loia::BTreeMap<loia::Pair<ReducedFraction, int>, MidiEventId> on_times;
+        loia::BTreeMap<loia::Pair<Fraction, int>, MidiEventId> on_times;
 
         for (MidiEventId it = chords.first(); it;) {
             const auto &on_time = chords.tick(it);
@@ -584,8 +584,8 @@ int chord_average_pitch(const loia::Vec<MidiNote> &notes) {
 // with (on time + max chord len) < given time moment
 // because chord cannot be longer than found max length
 
-ReducedFraction find_max_chord_length(const MidiTimeline<MidiChord> &chords) {
-    ReducedFraction max_chord_length;
+Fraction find_max_chord_length(const MidiTimeline<MidiChord> &chords) {
+    Fraction max_chord_length;
 
     for (const auto entry : chords.entries()) {
         const auto off_time = max_note_off_time(entry.event.notes);
@@ -596,8 +596,8 @@ ReducedFraction find_max_chord_length(const MidiTimeline<MidiChord> &chords) {
     return max_chord_length;
 }
 
-loia::Vec<MidiEventId> find_chords_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                                  const MidiTimeline<MidiChord> &chords, const ReducedFraction &max_chord_length) {
+loia::Vec<MidiEventId> find_chords_for_time_range(int voice, const Fraction &on_time, const Fraction &off_time,
+                                                  const MidiTimeline<MidiChord> &chords, const Fraction &max_chord_length) {
     loia::Vec<MidiEventId> result;
 
     if (chords.empty()) {
@@ -626,14 +626,14 @@ loia::Vec<MidiEventId> find_chords_for_time_range(int voice, const ReducedFracti
     return result;
 }
 
-void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &last_tick,
+void set_bar_indexes(MidiTimeline<MidiChord> &chords, const Fraction &basic_quant, const Fraction &last_tick,
                      const engrave::score::TimeSigMap *sigmap) {
     if (chords.empty()) {
         return;
     }
     MidiEventId it = chords.first();
     for (int bar_index = 0;; ++bar_index) { // iterate over all measures by indexes
-        const auto end_bar_tick = ReducedFraction::from_ticks(sigmap->bar2tick(bar_index + 1, 0));
+        const auto end_bar_tick = from_midi_ticks(sigmap->bar2tick(bar_index + 1, 0));
         if (end_bar_tick <= chords.tick(it)) {
             continue;
         }
@@ -642,7 +642,7 @@ void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &bas
             MidiChord &chord = chords.event(it);
             const auto on_time = Quantize::find_quantized_chord_on_time(tick, chord, basic_quant);
 #ifndef NDEBUG
-            const auto bar_start = ReducedFraction::from_ticks(sigmap->bar2tick(bar_index, 0));
+            const auto bar_start = from_midi_ticks(sigmap->bar2tick(bar_index, 0));
             LOIA_DEBUG_ASSERT(!(tick >= bar_start && on_time < bar_start));
 #endif
             if (on_time < end_bar_tick) {

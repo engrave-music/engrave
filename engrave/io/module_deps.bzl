@@ -146,6 +146,7 @@ MODULE_DEPS = {
         ":iex_midi_fraction_iface",
         ":iex_midi_timeline_iface",
         "//engrave/score:engraving_dom_iface",
+        "//engrave/score:engraving_types_iface",
         "@loia",
     ],
     "iex_midi_file_iface": [
@@ -209,6 +210,7 @@ MODULE_DEPS = {
     ],
     "iex_midi_timeline_iface": [
         ":iex_midi_fraction_iface",
+        "//engrave/score:engraving_types_iface",
         "@loia",
     ],
     "iex_midi_tuplet_iface": [
@@ -216,6 +218,7 @@ MODULE_DEPS = {
         ":iex_midi_fraction_iface",
         ":iex_midi_timeline_iface",
         "//engrave/score:engraving_dom_iface",
+        "//engrave/score:engraving_types_iface",
         "@loia",
     ],
     "iex_mnx_iface": [
@@ -874,6 +877,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_chord.cpp": [
@@ -883,6 +887,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_chordname.cpp": [
@@ -901,6 +906,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_drum.cpp": [
@@ -914,7 +920,7 @@ SRC_IMPORTS = {
         ],
         "midi/internal/midiimport/importmidi_fraction.cpp": [
             "engrave.io.midi",
-            "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_inner.cpp": [
@@ -923,6 +929,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:meter_quant",
             "engrave.io.midi:operations",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_instrument.cpp": [
@@ -932,6 +939,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:passes",
             "engrave.score.dom",
             "engrave.score.editing",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_key.cpp": [
@@ -947,6 +955,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:meter_quant",
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_lyrics.cpp": [
@@ -964,6 +973,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:meter_quant",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_operations.cpp": [
@@ -981,6 +991,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_simplify.cpp": [
@@ -989,6 +1000,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_swing.cpp": [
@@ -997,6 +1009,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_tempo.cpp": [
@@ -1023,6 +1036,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_tuplet_detect.cpp": [
@@ -1030,12 +1044,14 @@ SRC_IMPORTS = {
             "engrave.io.midi:meter_quant",
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_tuplet_filter.cpp": [
             "engrave.io.midi",
             "engrave.io.midi:meter_quant",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_tuplet_tonotes.cpp": [
@@ -1051,6 +1067,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midiimport/importmidi_voice.cpp": [
@@ -1059,6 +1076,7 @@ SRC_IMPORTS = {
             "engrave.io.midi:operations",
             "engrave.io.midi:passes",
             "engrave.score.dom",
+            "engrave.score.types",
             "loia",
         ],
         "midi/internal/midishared/generalmidi.cpp": [

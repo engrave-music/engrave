@@ -6,6 +6,7 @@ module;
 export module engrave.io.midi:timeline;
 
 import loia;
+import engrave.score.types;
 import :fraction;
 
 export namespace engrave::io::midi {
@@ -27,7 +28,7 @@ struct MidiEventId {
 // MidiEventId handles catch stale references after erasure and slot reuse.
 template <typename Event>
 struct MidiTimeline {
-    using key_type = ReducedFraction;
+    using key_type = Fraction;
 
     static constexpr loia::u32 page_shift = 8;
     static constexpr loia::u32 page_size = 1u << page_shift;
@@ -76,7 +77,7 @@ struct MidiTimeline {
         return s.value.has_value() && s.generation == id.generation;
     }
 
-    [[nodiscard]] const ReducedFraction &tick(MidiEventId id) const {
+    [[nodiscard]] const Fraction &tick(MidiEventId id) const {
         LOIA_DEBUG_ASSERT(is_live(id));
         return slot_at(id.index).tick;
     }
@@ -113,17 +114,17 @@ struct MidiTimeline {
         return prev_s ? make_id(*prev_s) : MidiEventId{};
     }
 
-    [[nodiscard]] MidiEventId lower_bound(const ReducedFraction &time) const {
+    [[nodiscard]] MidiEventId lower_bound(const Fraction &time) const {
         const auto pos = index_.lower_bound(time);
         return (pos == index_.end()) ? MidiEventId{} : make_id(slot_at(pos->second));
     }
 
-    [[nodiscard]] MidiEventId upper_bound(const ReducedFraction &time) const {
+    [[nodiscard]] MidiEventId upper_bound(const Fraction &time) const {
         const auto pos = index_.upper_bound(time);
         return (pos == index_.end()) ? MidiEventId{} : make_id(slot_at(pos->second));
     }
 
-    [[nodiscard]] loia::Pair<MidiEventId, MidiEventId> equal_range(const ReducedFraction &time) const {
+    [[nodiscard]] loia::Pair<MidiEventId, MidiEventId> equal_range(const Fraction &time) const {
         const auto [lo, hi] = index_.equal_range(time);
         return {
             (lo == index_.end()) ? MidiEventId{} : make_id(slot_at(lo->second)),
@@ -131,9 +132,9 @@ struct MidiTimeline {
         };
     }
 
-    MidiEventId insert(const ReducedFraction &tick, const Event &event) { return insert_impl(tick, event); }
+    MidiEventId insert(const Fraction &tick, const Event &event) { return insert_impl(tick, event); }
 
-    MidiEventId insert(const ReducedFraction &tick, Event &&event) { return insert_impl(tick, loia::move(event)); }
+    MidiEventId insert(const Fraction &tick, Event &&event) { return insert_impl(tick, loia::move(event)); }
 
     MidiEventId erase(MidiEventId id) {
         LOIA_DEBUG_ASSERT(is_live(id));
@@ -194,7 +195,7 @@ private:
     struct Slot {
         Slot *next = nullptr;
         Slot *prev = nullptr;
-        ReducedFraction tick;
+        Fraction tick;
         loia::u32 self_idx = null_index;
         loia::u32 generation = 0;
         loia::Optional<Event> value;
@@ -207,13 +208,13 @@ private:
 public:
     struct EntryRef {
         MidiEventId id;
-        const ReducedFraction &tick;
+        const Fraction &tick;
         Event &event;
     };
 
     struct ConstEntryRef {
         MidiEventId id;
-        const ReducedFraction &tick;
+        const Fraction &tick;
         const Event &event;
     };
 
@@ -278,7 +279,7 @@ public:
         };
     }
 
-    [[nodiscard]] EntryRange<false> entries_at(const ReducedFraction &time) {
+    [[nodiscard]] EntryRange<false> entries_at(const Fraction &time) {
         const auto [lo, hi] = index_.equal_range(time);
         return EntryRange<false>{
             (lo == index_.end()) ? nullptr : &slot_at(lo->second),
@@ -286,7 +287,7 @@ public:
         };
     }
 
-    [[nodiscard]] EntryRange<true> entries_at(const ReducedFraction &time) const {
+    [[nodiscard]] EntryRange<true> entries_at(const Fraction &time) const {
         const auto [lo, hi] = index_.equal_range(time);
         return EntryRange<true>{
             (lo == index_.end()) ? nullptr : &slot_at(lo->second),
@@ -317,7 +318,7 @@ private:
     }
 
     template <typename E>
-    MidiEventId insert_impl(const ReducedFraction &tick, E &&event) {
+    MidiEventId insert_impl(const Fraction &tick, E &&event) {
         auto pos = index_.upper_bound(tick);
         Slot *next_s = (pos == index_.end()) ? nullptr : &slot_at(pos->second);
         Slot &s = allocate_slot();
@@ -361,7 +362,7 @@ private:
     }
 
     loia::Vec<loia::Box<SlotPage>> pages_;
-    loia::BTreeMultiMap<ReducedFraction, loia::u32> index_;
+    loia::BTreeMultiMap<Fraction, loia::u32> index_;
     Slot *head_ = nullptr;
     Slot *tail_ = nullptr;
     Slot *free_head_ = nullptr;

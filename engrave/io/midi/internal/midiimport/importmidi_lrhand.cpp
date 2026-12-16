@@ -31,6 +31,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 
 namespace engrave::io::midi { namespace LRHand {
 bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_program, bool is_drum_track) {
@@ -111,7 +112,7 @@ void split_chords(const loia::Vec<ChordSplitData> &splits, MidiTimeline<MidiChor
 
     for (loia::usize pos = splits.size() - 1;; --pos) {
         const MidiEventId chord_id = splits[pos].chord;
-        const ReducedFraction on_time = chords.tick(chord_id);
+        const Fraction on_time = chords.tick(chord_id);
         MidiChord &old_chord = chords.event(chord_id);
         MidiChord new_chord(old_chord);
 
@@ -217,7 +218,7 @@ bool are_off_times_equal(const loia::Vec<MidiNote> &notes, int beg, int end) {
     LOIA_DEBUG_ASSERT(end > 0 && beg >= 0 && end > beg);
 
     bool are_equal = true;
-    const ReducedFraction first_off_time = notes[beg].off_time;
+    const Fraction first_off_time = notes[beg].off_time;
     for (int i = beg + 1; i < end; ++i) {
         if (notes[i].off_time != first_off_time) {
             are_equal = false;
@@ -250,9 +251,9 @@ int find_note_count_penalty(const loia::Vec<MidiNote> &notes, int split_point) {
     return 0;
 }
 
-int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_pos, int prev_split_point,
-                              const ReducedFraction &max_chord_len, const loia::Vec<ChordSplitData> &splits,
-                              const MidiTimeline<MidiChord> &chords, bool has_low_notes, bool has_high_notes) {
+int find_intersection_penalty(const Fraction &current_on_time, int prev_pos, int prev_split_point, const Fraction &max_chord_len,
+                              const loia::Vec<ChordSplitData> &splits, const MidiTimeline<MidiChord> &chords, bool has_low_notes,
+                              bool has_high_notes) {
     int penalty = 0;
     int pos = prev_pos;
     int split_point = prev_split_point;
@@ -261,7 +262,7 @@ int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_p
         const MidiChord &chord = chords.event(splits[pos].chord);
 
         if (has_low_notes) {
-            ReducedFraction max_note_off_time;
+            Fraction max_note_off_time;
             for (int i = 0; i != split_point; ++i) {
                 if (chord.notes[i].off_time > max_note_off_time) {
                     max_note_off_time = chord.notes[i].off_time;
@@ -272,7 +273,7 @@ int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_p
             }
         }
         if (has_high_notes) {
-            ReducedFraction max_note_off_time;
+            Fraction max_note_off_time;
             for (int i = split_point; i != chord.notes.size(); ++i) {
                 if (chord.notes[i].off_time > max_note_off_time) {
                     max_note_off_time = chord.notes[i].off_time;
@@ -297,7 +298,7 @@ int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_p
 loia::Vec<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
     loia::Vec<ChordSplitData> splits;
     int pos = 0;
-    ReducedFraction max_chord_len;
+    Fraction max_chord_len;
 
     const loia::Vec<MidiNote> *prev_notes_ptr = nullptr;
     for (const auto entry : chords.entries()) {

@@ -4,6 +4,7 @@
 #include <loia/macros/test.h>
 
 import loia;
+import engrave;
 import loia.initializer_list;
 import loia.test;
 import engrave.score.types;
@@ -288,9 +289,14 @@ TEST("EngravingPartsTests/inputFromParts") {
         }
         Segment *part_segment = measure->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
         REQUIRE(part_segment, "{}", c.name);
-        part->set_note_rest(part_segment, c.voice, NoteVal(60), Fraction(1, 1));
+        const auto tick = part_segment->tick();
+        const auto plan = plan_rhythm(
+            {.score = part, .track = c.voice, .tick = tick, .duration = {{1, 1}}, .notes = loia::Vec<NoteVal>::of(NoteVal(60))});
+        REQUIRE(plan, "{}", c.name);
+        auto *session = part->mutation_session();
+        session->run([&] { REQUIRE(apply_rhythm(*plan, *session), "{}", c.name); });
 
-        Segment *score_segment = score->tick2segment(part_segment->tick(), true, SegmentType::CHORD_REST);
+        Segment *score_segment = score->tick2segment(tick, true, SegmentType::CHORD_REST);
         REQUIRE(score_segment, "{}", c.name);
         CHECK(to_chord(score_segment->element(staff2track(c.staff) + c.voice)), "{}", c.name);
     }

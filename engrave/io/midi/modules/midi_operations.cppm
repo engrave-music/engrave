@@ -36,20 +36,19 @@ struct MTrack {
     bool is_division_in_tps = false; // ticks per second
     bool had_initial_notes = false;
 
-    loia::BTreeMultiMap<ReducedFraction, int> volumes;
+    loia::BTreeMultiMap<Fraction, int> volumes;
     MidiTimeline<MidiChord> chords;
     MidiTimeline<MidiTuplet::TupletData> tuplets; // <tupletOnTime, ...>
 
-    void create_notes(const ReducedFraction &last_tick);
-    void process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const ReducedFraction &start_chord_tick_frac,
-                               const ReducedFraction &next_chord_tick);
+    void create_notes(const Fraction &last_tick);
+    void process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const Fraction &start_chord_tick_frac,
+                               const Fraction &next_chord_tick);
     void process_meta(int tick, const MidiEvent &mm);
-    void fill_gap_with_rests(engrave::score::Score *score, int voice, const ReducedFraction &start_chord_tick_frac,
-                             const ReducedFraction &rest_length, engrave::score::track_idx_t track);
-    loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> to_duration_list(const engrave::score::Measure *measure, int voice,
-                                                                                       const ReducedFraction &start_tick,
-                                                                                       const ReducedFraction &len,
-                                                                                       Meter::DurationType duration_type);
+    void fill_gap_with_rests(engrave::score::Score *score, int voice, const Fraction &start_chord_tick_frac, const Fraction &rest_length,
+                             engrave::score::track_idx_t track);
+    loia::Vec<loia::Pair<Fraction, engrave::score::TDuration>> to_duration_list(const engrave::score::Measure *measure, int voice,
+                                                                                const Fraction &start_tick, const Fraction &len,
+                                                                                Meter::DurationType duration_type);
     void create_keys(engrave::score::Key default_key, const engrave::score::KeyList &all_key_list);
     void update_tuplets_from_chords(const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
     void update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
@@ -186,13 +185,13 @@ struct Opers {
 };
 
 struct HumanBeatData {
-    loia::BTreeSet<ReducedFraction> beat_set;
+    loia::BTreeSet<Fraction> beat_set;
     // to adapt human beats to a different time sig, if necessary
     int added_first_beats = 0;
     int added_last_beats = 0;
-    ReducedFraction first_chord_tick;
-    ReducedFraction last_chord_tick;
-    ReducedFraction time_sig;
+    Fraction first_chord_tick;
+    Fraction last_chord_tick;
+    Fraction time_sig;
     bool measure_count2x_less = false;
 };
 
@@ -210,8 +209,8 @@ struct FileData {
     // tracks of <tick, lyric fragment> from karaoke files: there can be
     // multiple lyric tracks, and lyric track count != MIDI track count in
     // general.
-    loia::Vec<loia::BTreeMultiMap<ReducedFraction, loia::String>> lyric_tracks;
-    loia::BTreeMultiMap<ReducedFraction, loia::String> chord_names;
+    loia::Vec<loia::BTreeMultiMap<Fraction, loia::String>> lyric_tracks;
+    loia::BTreeMultiMap<Fraction, loia::String> chord_names;
     HumanBeatData human_beat_data;
 };
 

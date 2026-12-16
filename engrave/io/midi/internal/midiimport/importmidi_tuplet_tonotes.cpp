@@ -36,7 +36,7 @@ import engrave.score.dom;
 using namespace engrave::score;
 
 namespace engrave::io::midi { namespace MidiTuplet {
-void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const ReducedFraction &len, DurationElement *el,
+void add_element_to_tuplet(int voice, const Fraction &on_time, const Fraction &len, DurationElement *el,
                            MidiTimeline<TupletData> &tuplets) {
     const auto found_tuplets = find_tuplets_for_time_range(voice, on_time, len, tuplets, true);
 
@@ -63,17 +63,17 @@ void create_tuplet_notes(Staff *staff, const MidiTimeline<TupletData> &tuplets) 
             continue;
         }
 
-        Measure *measure = score->tick2measure(tuplet_data.on_time.fraction());
+        Measure *measure = score->tick2measure(tuplet_data.on_time);
         Tuplet *tuplet = Factory::create_tuplet(measure);
         const auto &tuplet_ratio = tuplet_limits(tuplet_data.tuplet_number).ratio;
-        tuplet->set_ratio(tuplet_ratio.fraction());
+        tuplet->set_ratio(tuplet_ratio);
 
-        tuplet->set_ticks(tuplet_data.len.fraction());
-        const TDuration base_len = tuplet_data.len.fraction() / Fraction(tuplet_ratio.denominator(), 1);
+        tuplet->set_ticks(tuplet_data.len);
+        const TDuration base_len = tuplet_data.len / Fraction(tuplet_ratio.denominator(), 1);
         tuplet->set_base_len(base_len);
 
         tuplet->set_track(track);
-        tuplet->set_tick(tuplet_data.on_time.fraction());
+        tuplet->set_tick(tuplet_data.on_time);
         tuplet->set_voice(tuplet_data.voice);
 
         for (DurationElement *el : tuplet_data.elements) {

@@ -26,45 +26,46 @@ import :meter_quant;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.score.dom;
 
 namespace engrave::io::midi { namespace Meter {
-bool is_simple(const ReducedFraction &bar_fraction) // 2/2, 3/4, 4/4, ...
+bool is_simple(const Fraction &bar_fraction) // 2/2, 3/4, 4/4, ...
 {
     return bar_fraction.numerator() < 5;
 }
 
-bool is_compound(const ReducedFraction &bar_fraction) // 6/8, 12/4, ...
+bool is_compound(const Fraction &bar_fraction) // 6/8, 12/4, ...
 {
     return bar_fraction.numerator() % 3 == 0 && bar_fraction.numerator() > 3;
 }
 
-bool is_complex(const ReducedFraction &bar_fraction) // 5/4, 7/8, ...
+bool is_complex(const Fraction &bar_fraction) // 5/4, 7/8, ...
 {
     return bar_fraction.numerator() == 5 || bar_fraction.numerator() == 7;
 }
 
-bool is_duple(const ReducedFraction &bar_fraction) // 2/2, 6/8, ...
+bool is_duple(const Fraction &bar_fraction) // 2/2, 6/8, ...
 {
     return bar_fraction.numerator() == 2 || bar_fraction.numerator() == 6;
 }
 
-bool is_triple(const ReducedFraction &bar_fraction) // 3/4, 9/4, ...
+bool is_triple(const Fraction &bar_fraction) // 3/4, 9/4, ...
 {
     return bar_fraction.numerator() == 3 || bar_fraction.numerator() == 9;
 }
 
-bool is_quadruple(const ReducedFraction &bar_fraction) // 4/4, 12/8, ...
+bool is_quadruple(const Fraction &bar_fraction) // 4/4, 12/8, ...
 {
     return bar_fraction.numerator() % 4 == 0;
 }
 
-bool is_quintuple(const ReducedFraction &bar_fraction) // 5/4, 15/8, ...
+bool is_quintuple(const Fraction &bar_fraction) // 5/4, 15/8, ...
 {
     return bar_fraction.numerator() % 5 == 0;
 }
 
-bool is_septuple(const ReducedFraction &bar_fraction) // 7/8, 21/8, ...
+bool is_septuple(const Fraction &bar_fraction) // 7/8, 21/8, ...
 {
     return bar_fraction.numerator() % 7 == 0;
 }
@@ -73,7 +74,7 @@ bool is_septuple(const ReducedFraction &bar_fraction) // 7/8, 21/8, ...
 // and its corresponding levels
 // tuplets are not taken into account here
 
-DivisionInfo metric_divisions_of_bar(const ReducedFraction &bar_fraction) {
+DivisionInfo metric_divisions_of_bar(const Fraction &bar_fraction) {
     DivisionInfo bar_div_info;
     bar_div_info.len = bar_fraction;
     // first value of each element in list is a length (in ticks) of every part of bar
@@ -125,7 +126,7 @@ DivisionInfo metric_divisions_of_tuplet(const MidiTuplet::TupletData &tuplet, in
     return tuplet_div_info;
 }
 
-ReducedFraction beat_length(const ReducedFraction &bar_fraction) {
+Fraction beat_length(const Fraction &bar_fraction) {
     auto beat_len = bar_fraction / 4;
     if (is_duple(bar_fraction)) {
         beat_len = bar_fraction / 2;
@@ -139,9 +140,9 @@ ReducedFraction beat_length(const ReducedFraction &bar_fraction) {
     return beat_len;
 }
 
-loia::Vec<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &bar_fraction) {
+loia::Vec<Fraction> divisions_of_bar_for_tuplets(const Fraction &bar_fraction) {
     const DivisionInfo info = metric_divisions_of_bar(bar_fraction);
-    loia::Vec<ReducedFraction> div_lengths;
+    loia::Vec<Fraction> div_lengths;
     const auto beat_len = beat_length(bar_fraction);
     for (const auto &i : info.div_lengths) {
         // in compound or complex meter
@@ -156,7 +157,7 @@ loia::Vec<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &b
 
 // result in vector: first elements - all tuplets info, one at the end - bar division info
 
-loia::Vec<DivisionInfo> division_info(const ReducedFraction &bar_fraction, const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
+loia::Vec<DivisionInfo> division_info(const Fraction &bar_fraction, const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
     loia::Vec<DivisionInfo> divs_info;
 
     const auto bar_division_info = metric_divisions_of_bar(bar_fraction);
@@ -177,7 +178,7 @@ loia::Vec<DivisionInfo> division_info(const ReducedFraction &bar_fraction, const
 
 // tick is counted from the beginning of bar
 
-int level_of_tick(const ReducedFraction &tick, const loia::Vec<DivisionInfo> &divs_info) {
+int level_of_tick(const Fraction &tick, const loia::Vec<DivisionInfo> &divs_info) {
     for (const auto &div_info : divs_info) {
         if (tick < div_info.on_time || tick > div_info.on_time + div_info.len) {
             continue;
@@ -192,10 +193,9 @@ int level_of_tick(const ReducedFraction &tick, const loia::Vec<DivisionInfo> &di
     return 0;
 }
 
-loia::Vec<int> metric_levels_of_bar(const ReducedFraction &bar_fraction, const loia::Vec<DivisionInfo> &divs_info,
-                                    const ReducedFraction &min_duration) {
+loia::Vec<int> metric_levels_of_bar(const Fraction &bar_fraction, const loia::Vec<DivisionInfo> &divs_info, const Fraction &min_duration) {
     loia::Vec<int> levels;
-    for (ReducedFraction tick(0, 1); tick < bar_fraction; tick += min_duration) {
+    for (Fraction tick(0, 1); tick < bar_fraction; tick += min_duration) {
         levels.push_back(level_of_tick(tick, divs_info));
     }
     return levels;
@@ -203,12 +203,11 @@ loia::Vec<int> metric_levels_of_bar(const ReducedFraction &bar_fraction, const l
 
 // return level with pos == Fraction(-1, 1) if undefined - see MaxLevel class
 
-Meter::MaxLevel max_level_between(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar,
-                                  const DivisionInfo &div_info) {
+Meter::MaxLevel max_level_between(const Fraction &start_tick_in_bar, const Fraction &end_tick_in_bar, const DivisionInfo &div_info) {
     MaxLevel level;
     const auto start_tick_in_div = start_tick_in_bar - div_info.on_time;
     const auto end_tick_in_div = end_tick_in_bar - div_info.on_time;
-    if (start_tick_in_div >= end_tick_in_div || start_tick_in_div < ReducedFraction(0, 1) || end_tick_in_div > div_info.len) {
+    if (start_tick_in_div >= end_tick_in_div || start_tick_in_div < Fraction(0, 1) || end_tick_in_div > div_info.len) {
         return level;
     }
 
@@ -240,7 +239,7 @@ Meter::MaxLevel max_level_between(const ReducedFraction &start_tick_in_bar, cons
 // here we use levelCount = 1 always for simplicity
 // because TUPLET_BOUNDARY_LEVEL is 'max enough'
 
-Meter::MaxLevel find_max_level_between(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar,
+Meter::MaxLevel find_max_level_between(const Fraction &start_tick_in_bar, const Fraction &end_tick_in_bar,
                                        const loia::Vec<DivisionInfo> &divs_info) {
     MaxLevel level;
 
@@ -271,7 +270,7 @@ Meter::MaxLevel find_max_level_between(const ReducedFraction &start_tick_in_bar,
     return level;
 }
 
-int tuplet_number_for_duration(const ReducedFraction &start_tick, const ReducedFraction &end_tick,
+int tuplet_number_for_duration(const Fraction &start_tick, const Fraction &end_tick,
                                const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
     for (const auto &tuplet_data : tuplets_in_bar) {
         if (start_tick >= tuplet_data.on_time && end_tick <= tuplet_data.on_time + tuplet_data.len) {
@@ -283,10 +282,10 @@ int tuplet_number_for_duration(const ReducedFraction &start_tick, const ReducedF
 
 bool is_power_of_two(unsigned int x) { return x && !(x & (x - 1)); }
 
-bool is_simple_note_duration(const ReducedFraction &duration) {
-    const auto division = ReducedFraction::from_ticks(engrave::score::Constants::division);
+bool is_simple_note_duration(const Fraction &duration) {
+    const auto division = from_midi_ticks(engrave::score::Constants::division);
     auto div = (duration > division) ? duration / division : division / duration;
-    if (div > ReducedFraction(0, 1)) {
+    if (div > Fraction(0, 1)) {
         div.reduce();
         int min_val = loia::min(div.numerator(), div.denominator());
         int max_val = loia::max(div.numerator(), div.denominator());
@@ -295,13 +294,12 @@ bool is_simple_note_duration(const ReducedFraction &duration) {
     return false;
 }
 
-bool is_quarter_duration(const ReducedFraction &ticks) { return ticks.numerator() == 1 && ticks.denominator() == 4; }
+bool is_quarter_duration(const Fraction &ticks) { return ticks.numerator() == 1 && ticks.denominator() == 4; }
 
 // If last 2/3 of beat in compound meter is rest,
 // it should be split into 2 rests
 
-bool is23_end_of_beat_in_compound_meter(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar,
-                                        const ReducedFraction &bar_fraction) {
+bool is23_end_of_beat_in_compound_meter(const Fraction &start_tick_in_bar, const Fraction &end_tick_in_bar, const Fraction &bar_fraction) {
     if (end_tick_in_bar <= start_tick_in_bar) {
         return false;
     }
@@ -320,12 +318,11 @@ bool is23_end_of_beat_in_compound_meter(const ReducedFraction &start_tick_in_bar
     return false;
 }
 
-bool is2of3_rest_in_triple_meter(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar,
-                                 const ReducedFraction &bar_fraction) {
-    if (end_tick_in_bar - start_tick_in_bar <= ReducedFraction(0, 1)) {
+bool is2of3_rest_in_triple_meter(const Fraction &start_tick_in_bar, const Fraction &end_tick_in_bar, const Fraction &bar_fraction) {
+    if (end_tick_in_bar - start_tick_in_bar <= Fraction(0, 1)) {
         return false;
     }
-    if (is_triple(bar_fraction) && (start_tick_in_bar == ReducedFraction(0, 1) || end_tick_in_bar == bar_fraction) &&
+    if (is_triple(bar_fraction) && (start_tick_in_bar == Fraction(0, 1) || end_tick_in_bar == bar_fraction) &&
         end_tick_in_bar - start_tick_in_bar == (bar_fraction * 2) / 3) {
         return true;
     }
@@ -345,9 +342,8 @@ struct Node {
 // if node duration is completely inside some tuplet
 // then assign to the node tuplet-to-regular-duration conversion coefficient
 
-ReducedFraction find_tuplet_ratio(const ReducedFraction &start_pos, const ReducedFraction &end_pos,
-                                  const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
-    ReducedFraction tuplet_ratio = {2, 2};
+Fraction find_tuplet_ratio(const Fraction &start_pos, const Fraction &end_pos, const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
+    Fraction tuplet_ratio = {2, 2};
     int tuplet_number = tuplet_number_for_duration(start_pos, end_pos, tuplets_in_bar);
     if (tuplet_number != -1) {
         tuplet_ratio = MidiTuplet::tuplet_limits(tuplet_number).ratio;
@@ -356,10 +352,10 @@ ReducedFraction find_tuplet_ratio(const ReducedFraction &start_pos, const Reduce
     return tuplet_ratio;
 }
 
-loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
-                                                                                    const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar,
-                                                                                    bool use_dots, bool print_rest_remains) {
-    loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> result_durations;
+loia::Vec<loia::Pair<Fraction, engrave::score::TDuration>> collect_durations(const loia::BTreeMap<Fraction, Node> &nodes,
+                                                                             const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar,
+                                                                             bool use_dots, bool print_rest_remains) {
+    loia::Vec<loia::Pair<Fraction, engrave::score::TDuration>> result_durations;
 
     for (auto it1 = nodes.begin(); it1 != nodes.end(); ++it1) {
         auto it2 = it1;
@@ -369,7 +365,7 @@ loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> collect_durati
         }
         const auto tuplet_ratio = find_tuplet_ratio(it1->first, it2->first, tuplets_in_bar);
         const auto duration = tuplet_ratio * (it2->first - it1->first);
-        auto list = engrave::score::to_duration_list(duration.fraction(), use_dots, 1, print_rest_remains);
+        auto list = engrave::score::to_duration_list(duration, use_dots, 1, print_rest_remains);
         for (const auto &dur : list) {
             result_durations.push_back({tuplet_ratio, dur});
         }
@@ -380,15 +376,15 @@ loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> collect_durati
 
 bool bad_level_condition(int start_level_diff, int end_level_diff, int tol) { return start_level_diff > tol || end_level_diff > tol; }
 
-int note_count(const ReducedFraction &duration, bool use_dots) {
-    return int(engrave::score::to_duration_list(duration.fraction(), use_dots, 1, false).size());
+int note_count(const Fraction &duration, bool use_dots) {
+    return int(engrave::score::to_duration_list(duration, use_dots, 1, false).size());
 }
 
-bool is_less_note_count(const ReducedFraction &t1, const ReducedFraction &t2, const ReducedFraction &t3, bool use_dots) {
+bool is_less_note_count(const Fraction &t1, const Fraction &t2, const Fraction &t3, bool use_dots) {
     return note_count(t3 - t1, use_dots) < note_count(t2 - t1, use_dots) + note_count(t3 - t2, use_dots);
 }
 
-void exclude_nodes(loia::BTreeMap<ReducedFraction, Node> &nodes, int tol, bool use_dots) {
+void exclude_nodes(loia::BTreeMap<Fraction, Node> &nodes, int tol, bool use_dots) {
     if (tol == 0) { // no nodes can be excluded
         return;
     }
@@ -445,18 +441,19 @@ int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const loia::
 // tol - max allowed difference between start/end level of duration and split point level
 //    1 for notes, 0 for rests
 
-loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>>
-to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
-                 const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
-                 bool print_rest_remains) {
-    if (start_tick_in_bar < ReducedFraction(0, 1) || end_tick_in_bar <= start_tick_in_bar || end_tick_in_bar > bar_fraction) {
+loia::Vec<loia::Pair<Fraction, engrave::score::TDuration>> to_duration_list(const Fraction &start_tick_in_bar,
+                                                                            const Fraction &end_tick_in_bar, const Fraction &bar_fraction,
+                                                                            const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar,
+                                                                            DurationType duration_type, bool use_dots,
+                                                                            bool print_rest_remains) {
+    if (start_tick_in_bar < Fraction(0, 1) || end_tick_in_bar <= start_tick_in_bar || end_tick_in_bar > bar_fraction) {
         return {};
     }
 
     const auto div_info = division_info(bar_fraction, tuplets_in_bar); // metric structure of bar
     const auto min_duration = MChord::min_allowed_duration() * 2;      // >= minAllowedDuration() after subdivision
 
-    loia::BTreeMap<ReducedFraction, Node> nodes; // <onTime, Node>
+    loia::BTreeMap<Fraction, Node> nodes; // <onTime, Node>
     {
         int level = level_of_tick(start_tick_in_bar, div_info);
         nodes.emplace(start_tick_in_bar, Node(level, level));
@@ -464,7 +461,7 @@ to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction
         nodes.emplace(end_tick_in_bar, Node(level, level));
     }
 
-    loia::Ring<loia::Pair<ReducedFraction, ReducedFraction>> gaps_to_process;
+    loia::Ring<loia::Pair<Fraction, Fraction>> gaps_to_process;
     gaps_to_process.push_back({start_tick_in_bar, end_tick_in_bar});
 
     while (!gaps_to_process.empty()) {
@@ -477,7 +474,7 @@ to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction
         const auto split_point = find_max_level_between(gap.first, gap.second, div_info);
         // sum levels if there are several positions (beats) with max level value
         // for example, 8th + half duration + 8th in 3/4, and half is over two beats
-        if (split_point.pos == ReducedFraction(-1, 1)) { // undefined
+        if (split_point.pos == Fraction(-1, 1)) { // undefined
             continue;
         }
         const int effective_level = split_point.level + split_point.level_count - 1;

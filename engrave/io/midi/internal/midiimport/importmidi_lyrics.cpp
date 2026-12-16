@@ -47,9 +47,8 @@ bool is_lyric_text(loia::StrView text) { return !is_meta_text(text) || text.star
 
 bool is_lyric_event(const MidiEvent &e) { return e.type() == ME_META && (e.meta_type() == META_TEXT || e.meta_type() == META_LYRIC); }
 
-loia::BTreeMultiMap<ReducedFraction, loia::String> extract_lyrics_from_track(const MidiTrack &track, int division,
-                                                                             bool is_division_in_tps) {
-    loia::BTreeMultiMap<ReducedFraction, loia::String> lyrics;
+loia::BTreeMultiMap<Fraction, loia::String> extract_lyrics_from_track(const MidiTrack &track, int division, bool is_division_in_tps) {
+    loia::BTreeMultiMap<Fraction, loia::String> lyrics;
 
     for (const auto &i : track.events()) {
         const auto &e = i.second;
@@ -96,13 +95,13 @@ bool are_equal_indexes_successive(const loia::Vec<MTrack> &tracks) {
 struct BestTrack {
     int index = -1;
     // <orig time, current time - after quantization>
-    loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
+    loia::Vec<loia::Pair<Fraction, Fraction>> matched_lyric_times;
 };
 
 // find track to insert lyrics
 // it will be the track with max onTime match cases, except drum tracks
 
-BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
+BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMultiMap<Fraction, loia::String> &lyric_track,
                           const loia::HashSet<int> &used_tracks) {
     BestTrack best_track;
     int max_matches = 0;
@@ -172,37 +171,37 @@ loia::String remove_slashes(loia::StrView text) {
     return str;
 }
 
-void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track, Score *score) {
+void add_title_if_any(const loia::BTreeMultiMap<Fraction, loia::String> &lyric_track, Score *score) {
     int text_counter = 0;
     for (const auto &lyric : lyric_track) {
-        if (lyric.first == ReducedFraction(0, 1)) {
+        if (lyric.first == Fraction(0, 1)) {
             loia::String text = MidiCharset::convert_to_charset(lyric.second);
             if (is_title_prefix(text)) {
                 ++text_counter;
                 add_title_to_score(score, text, text_counter);
             }
-        } else if (lyric.first > ReducedFraction(0, 1)) {
+        } else if (lyric.first > Fraction(0, 1)) {
             break;
         }
     }
 }
 
-void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
-                         const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, Staff *staff_add_to) {
+void add_lyrics_to_score(const loia::BTreeMultiMap<Fraction, loia::String> &lyric_track,
+                         const loia::Vec<loia::Pair<Fraction, Fraction>> &matched_lyric_times, Staff *staff_add_to) {
     Score *score = staff_add_to->score();
 
     add_title_if_any(lyric_track, score);
 
     for (const auto &time_pair : matched_lyric_times) {
-        const ReducedFraction quantized_time = time_pair.first;
-        const ReducedFraction original_time = time_pair.second;
+        const Fraction quantized_time = time_pair.first;
+        const Fraction original_time = time_pair.second;
         const auto it = lyric_track.find(original_time);
 
         LOIA_DEBUG_ASSERT(it != lyric_track.end());
 
         loia::String text = MidiCharset::convert_to_charset(it->second);
-        if (original_time != ReducedFraction(0, 1) || !is_title_prefix(text)) { // not title
-            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), remove_slashes(text));
+        if (original_time != Fraction(0, 1) || !is_title_prefix(text)) { // not title
+            score->add_lyrics(quantized_time, staff_add_to->idx(), remove_slashes(text));
         }
     }
 }
@@ -234,10 +233,10 @@ void set_initial_lyrics_from_midi_data(const loia::Vec<MTrack> &tracks) {
     }
 }
 
-loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>
-find_matched_lyric_times(const MidiTimeline<MidiChord> &chords, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track) {
+loia::Vec<loia::Pair<Fraction, Fraction>> find_matched_lyric_times(const MidiTimeline<MidiChord> &chords,
+                                                                   const loia::BTreeMultiMap<Fraction, loia::String> &lyric_track) {
     // <chord quantized on time, chord original on time>
-    loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
+    loia::Vec<loia::Pair<Fraction, Fraction>> matched_lyric_times;
 
     for (const auto entry : chords.entries()) {
         for (const auto &note : entry.event.notes) {

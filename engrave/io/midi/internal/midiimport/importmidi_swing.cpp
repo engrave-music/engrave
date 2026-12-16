@@ -27,6 +27,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.score.dom;
 
 using namespace engrave::score;
@@ -41,8 +42,8 @@ struct SwingDetector {
 
 private:
     loia::Vec<ChordRest *> elements;
-    ReducedFraction sum_len;
-    const ReducedFraction full_len = {1, 4};
+    Fraction sum_len;
+    const Fraction full_len = {1, 4};
     MidiOperations::Swing swing_type;
     bool swing_applied = false;
 
@@ -59,7 +60,7 @@ SwingDetector::SwingDetector(MidiOperations::Swing st) : swing_type(st) {}
 
 void SwingDetector::add(ChordRest *cr) {
     if (elements.empty()) {
-        if (ReducedFraction(cr->global_ticks()) >= full_len) {
+        if (cr->global_ticks() >= full_len) {
             return;
         }
         const int tick_in_bar = (cr->tick() - cr->measure()->tick()).ticks();
@@ -67,7 +68,7 @@ void SwingDetector::add(ChordRest *cr) {
             append(cr);
         }
     } else {
-        if (sum_len + ReducedFraction(cr->global_ticks()) > full_len) {
+        if (sum_len + cr->global_ticks() > full_len) {
             reset();
             return;
         }
@@ -86,13 +87,13 @@ void SwingDetector::add(ChordRest *cr) {
 
 void SwingDetector::reset() {
     elements.clear();
-    sum_len = ReducedFraction(Fraction(0, 1));
+    sum_len = Fraction(Fraction(0, 1));
 }
 
 void SwingDetector::append(ChordRest *cr) {
     if (cr->is_chord() || cr->is_rest()) {
         elements.push_back(cr);
-        sum_len += ReducedFraction(cr->global_ticks());
+        sum_len += cr->global_ticks();
     }
 }
 

@@ -141,7 +141,7 @@ loia::String read_chord_name(const MidiEvent &e) {
     return chord_name;
 }
 
-loia::String find_chord_name(const loia::Vec<MidiNote> &notes, const loia::BTreeMultiMap<ReducedFraction, loia::String> &chord_names) {
+loia::String find_chord_name(const loia::Vec<MidiNote> &notes, const loia::BTreeMultiMap<Fraction, loia::String> &chord_names) {
     for (const MidiNote &note : notes) {
         const auto range = chord_names.equal_range(note.orig_on_time);
         if (range.second == range.first) {
@@ -169,7 +169,7 @@ void find_chord_names(const loia::BTreeMultiMap<int, MTrack> &tracks) {
             const MidiEvent &e = event.second;
             const loia::String chord_name = read_chord_name(e);
             if (!chord_name.empty()) {
-                const auto time = ReducedFraction::from_ticks(event.first);
+                const auto time = from_midi_ticks(event.first);
                 data.chord_names.emplace(time, chord_name);
             }
         }
@@ -187,11 +187,11 @@ void set_chord_names(loia::Vec<MTrack> &tracks) {
     // chords here can have on time very different from the original one
     // before quantization, so we look for original on times
     // that are stored in notes
-    loia::BTreeSet<ReducedFraction> used_times; // don't use one tick for chord name twice
+    loia::BTreeSet<Fraction> used_times; // don't use one tick for chord name twice
 
     for (MTrack &track : tracks) {
         for (const auto entry : track.chords.entries()) {
-            const ReducedFraction &on_time = entry.tick;
+            const Fraction &on_time = entry.tick;
             if (used_times.find(on_time) != used_times.end()) {
                 continue;
             }
@@ -207,8 +207,8 @@ void set_chord_names(loia::Vec<MTrack> &tracks) {
             Score *score = staff->score();
             used_times.insert(on_time);
 
-            Measure *measure = score->tick2measure(on_time.fraction());
-            Segment *seg = measure->get_segment(SegmentType::CHORD_REST, on_time.fraction());
+            Measure *measure = score->tick2measure(on_time);
+            Segment *seg = measure->get_segment(SegmentType::CHORD_REST, on_time);
             const track_idx_t t = staff->idx() * ::engrave::score::voices;
 
             Harmony *h = engrave::score::Factory::create_harmony(seg);

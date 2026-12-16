@@ -29,6 +29,7 @@ module engrave.io.midi;
 import :meter_quant;
 
 import loia;
+import engrave.score.types;
 import engrave.score.dom;
 
 namespace engrave::io::midi { namespace MidiTuplet {
@@ -37,8 +38,7 @@ bool is_more_tuplet_voices_allowed(int voices_in_use, int available_voices) {
 }
 
 struct TupletErrorResult {
-    TupletErrorResult(double t = 0.0, double rel_places = 0.0, const ReducedFraction &r = ReducedFraction(0, 1), loia::usize vc = 0,
-                      loia::usize tc = 0)
+    TupletErrorResult(double t = 0.0, double rel_places = 0.0, const Fraction &r = Fraction(0, 1), loia::usize vc = 0, loia::usize tc = 0)
         : tuplet_average_error(t), relative_used_chord_places(rel_places), sum_length_of_rests(r), voice_count(vc), tuplet_count(tc) {}
 
     bool is_initialized() const { return tuplet_count != 0; }
@@ -63,7 +63,7 @@ private:
 
     double tuplet_average_error;
     double relative_used_chord_places;
-    ReducedFraction sum_length_of_rests;
+    Fraction sum_length_of_rests;
     loia::usize voice_count;
     loia::usize tuplet_count;
 };
@@ -125,7 +125,7 @@ void remove_useless_tuplets(loia::Vec<TupletInfo> &tuplets) {
 }
 
 loia::BTreeSet<int> find_longest_uncommon_group(const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
-                                                const ReducedFraction &basic_quant) {
+                                                const Fraction &basic_quant) {
     struct TInfo {
         bool operator<(const TInfo &other) const noexcept {
             if (off_time < other.off_time) {
@@ -139,8 +139,8 @@ loia::BTreeSet<int> find_longest_uncommon_group(const loia::Vec<TupletInfo> &tup
 
         bool operator==(const TInfo &other) const noexcept { return off_time == other.off_time; }
 
-        ReducedFraction on_time;
-        ReducedFraction off_time;
+        Fraction on_time;
+        Fraction off_time;
         int index;
     };
 
@@ -229,9 +229,9 @@ bool is_in_common_indexes(int index_to_check, const loia::Vec<int> &selected_tup
 }
 
 TupletErrorResult find_tuplet_error(const loia::Vec<int> &tuplet_indexes, const loia::Vec<TupletInfo> &tuplets,
-                                    const MidiTimeline<MidiChord> &chords, loia::usize voice_count, const ReducedFraction &basic_quant) {
-    ReducedFraction sum_error{0, 1};
-    ReducedFraction sum_length_of_rests{0, 1};
+                                    const MidiTimeline<MidiChord> &chords, loia::usize voice_count, const Fraction &basic_quant) {
+    Fraction sum_error{0, 1};
+    Fraction sum_length_of_rests{0, 1};
     loia::usize sum_chord_count = 0;
     int sum_chord_places = 0;
     loia::HashSet<MidiEventId> used_chords;
@@ -298,8 +298,8 @@ bool are_commons_uncommon(const loia::Vec<int> &selected_commons, const loia::Ve
 
 #endif
 
-int find_available_voice(loia::usize tuplet_index, const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
-                         const loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> &voice_intervals) {
+int find_available_voice(loia::usize tuplet_index, const loia::Vec<loia::Pair<Fraction, Fraction>> &tuplet_intervals,
+                         const loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>> &voice_intervals) {
     int voice = 0;
     while (true) {
         const auto it = voice_intervals.find(voice);
@@ -345,8 +345,8 @@ loia::Vec<int> find_unused_indexes(const loia::Vec<int> &selected_tuplets) {
 }
 
 bool can_use_index(int index_to_check, const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
-                   const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
-                   const loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
+                   const loia::Vec<loia::Pair<Fraction, Fraction>> &tuplet_intervals,
+                   const loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>> &voice_intervals,
                    const loia::HashMap<MidiEventId, int> &used_first_chords) {
     const auto &tuplet = tuplets[index_to_check];
     // check tuplets for common 1st chord
@@ -408,8 +408,8 @@ bool validate_selected_tuplets(Iter begin_it, Iter end_it, const loia::Vec<Tuple
 void try_update_best_indexes(loia::Vec<int> &best_tuplet_indexes, TupletErrorResult &min_current_error,
                              const loia::Vec<int> &selected_tuplets, const loia::Vec<TupletInfo> &tuplets,
                              const MidiTimeline<MidiChord> &chords,
-                             const loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
-                             const ReducedFraction &basic_quant) {
+                             const loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>> &voice_intervals,
+                             const Fraction &basic_quant) {
     const loia::usize voice_count = voice_intervals.size();
     const auto error = find_tuplet_error(selected_tuplets, tuplets, chords, voice_count, basic_quant);
     if (!min_current_error.is_initialized() || error < min_current_error) {
@@ -418,11 +418,10 @@ void try_update_best_indexes(loia::Vec<int> &best_tuplet_indexes, TupletErrorRes
     }
 }
 
-loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>>
-prepare_voice_intervals(const loia::Vec<int> &selected_tuplets,
-                        const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals) {
+loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>>
+prepare_voice_intervals(const loia::Vec<int> &selected_tuplets, const loia::Vec<loia::Pair<Fraction, Fraction>> &tuplet_intervals) {
     // <voice, intervals>
-    loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> voice_intervals;
+    loia::BTreeMap<int, loia::Vec<loia::Pair<Fraction, Fraction>>> voice_intervals;
     for (int i : selected_tuplets) {
         int voice = find_available_voice(i, tuplet_intervals, voice_intervals);
         voice_intervals[voice].push_back(tuplet_intervals[i]);
@@ -488,8 +487,8 @@ private:
 void find_next_tuplet(loia::Vec<int> &selected_tuplets, ValidTuplets &valid_tuplets, loia::Vec<int> &best_tuplet_indexes,
                       TupletErrorResult &min_current_error, const loia::Vec<TupletCommon> &tuplet_commons,
                       const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
-                      const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals, loia::usize commons_size,
-                      const ReducedFraction &basic_quant) {
+                      const loia::Vec<loia::Pair<Fraction, Fraction>> &tuplet_intervals, loia::usize commons_size,
+                      const Fraction &basic_quant) {
     while (!valid_tuplets.empty()) {
         loia::usize index = valid_tuplets.first();
 
@@ -587,7 +586,7 @@ void move_uncommon_tuplets_to_end(loia::Vec<TupletInfo> &tuplets, loia::BTreeSet
 }
 
 loia::Vec<int> find_best_tuplets(const loia::Vec<TupletCommon> &tuplet_commons, const loia::Vec<TupletInfo> &tuplets,
-                                 const MidiTimeline<MidiChord> &chords, loia::usize commons_size, const ReducedFraction &basic_quant) {
+                                 const MidiTimeline<MidiChord> &chords, loia::usize commons_size, const Fraction &basic_quant) {
     loia::Vec<int> best_tuplet_indexes;
     loia::Vec<int> selected_tuplets;
     TupletErrorResult min_current_error;
@@ -632,7 +631,7 @@ void remove_extra_tuplets(loia::Vec<TupletInfo> &tuplets) {
 // in the case if there are enough notes in this first chord
 // to be split into different voices
 
-void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant) {
+void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const Fraction &basic_quant) {
     if (tuplets.empty()) {
         return;
     }

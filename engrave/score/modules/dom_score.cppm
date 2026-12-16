@@ -435,8 +435,7 @@ public:
 
     loia::Vec<Staff *> system_object_staves_with_top_staff();
 
-    void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true, bool ctrl_modifier = false,
-                            EngravingItem *element_to_relink = nullptr);
+    void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true, EngravingItem *element_to_relink = nullptr);
     void add_cr(ChordRest *element, Measure *, const Fraction &tick);
     void remove_element_linked(EngravingItem *element, bool remove_linked = true);
     void change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element);
@@ -465,15 +464,8 @@ public:
 
     GuitarBend *add_guitar_bend(GuitarBendType type, Note *note, Note *end_note = nullptr);
 
-    Segment *set_note_rest_at(Segment *, track_idx_t track, NoteVal nval, Fraction, DirectionV stem_direction = DirectionV::AUTO,
-                              bool force_accidental = false, const loia::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false,
-                              EngravingItem **last_entered = nullptr);
-    Segment *set_note_rest(Segment *, track_idx_t track, NoteVal nval, Fraction, DirectionV stem_direction = DirectionV::AUTO,
-                           bool force_accidental = false, const loia::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false);
     void change_c_rlen(ChordRest *cr, const TDuration &);
     void change_c_rlen(ChordRest *cr, const Fraction &, bool fill_with_rest = true);
-
-    Fraction make_gap(Segment *, track_idx_t track, const Fraction &, Tuplet *, bool keep_chord = false, bool delete_annotations = true);
 
     Rest *add_rest(const Fraction &tick, track_idx_t track, TDuration, Tuplet *);
     Rest *add_rest(Segment *seg, track_idx_t track, TDuration d, Tuplet *);
@@ -978,8 +970,6 @@ private:
 
     void remove_stale_tie_jump_point(Tie *tie, bool undo = true);
     void reset_partial_slur(Slur *slur, bool undo);
-
-    void delete_slurs_from_range(const Fraction &t1, const Fraction &t2, track_idx_t track_start, track_idx_t track_end);
 
     engrave::base::ID new_staff_id() const;
     engrave::base::ID new_part_id() const;

@@ -314,7 +314,7 @@ static void propagate_section_break(LayoutBreak *lb, MeasureBase *target_mb) {
     score->add_element_tracked(e);
 }
 
-void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves, bool ctrl_modifier, EngravingItem *element_to_relink) {
+void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves, EngravingItem *element_to_relink) {
     Staff *ostaff = element->staff();
     track_idx_t strack = element->track();
 
@@ -334,9 +334,6 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
 
         if (!add_to_linked_staves) {
             staff_list.push_back(element->staff());
-        } else if (ctrl_modifier && is_system_line) {
-            staff_list = ostaff->staff_list();
-            element->set_system_flag(false);
         } else {
             for (Score *s : score_list_view()) {
                 staff_list.push_back(s->staff(0)); // system objects always appear on the top staff
@@ -367,7 +364,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
             EngravingItem *ne;
 
             // The original must attach to the originating score, even when another score was visited first.
-            if (!element_to_relink && !original_added && score == origin && (!is_system_line || !ctrl_modifier || staff == ostaff)) {
+            if (!element_to_relink && !original_added && score == origin) {
                 ne = element;
                 original_added = true;
             } else {

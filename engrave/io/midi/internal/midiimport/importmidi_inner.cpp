@@ -32,6 +32,7 @@ import :meter_quant;
 import :operations;
 
 import loia;
+import engrave.score.types;
 import engrave.base;
 import engrave.score.dom;
 
@@ -85,8 +86,8 @@ void MTrack::update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet
 }
 
 namespace Meter {
-ReducedFraction user_time_sig_to_fraction(MidiOperations::TimeSigNumerator time_sig_numerator,
-                                          MidiOperations::TimeSigDenominator time_sig_denominator) {
+Fraction user_time_sig_to_fraction(MidiOperations::TimeSigNumerator time_sig_numerator,
+                                   MidiOperations::TimeSigDenominator time_sig_denominator) {
     int numerator = 4;
     int denominator = 4;
 
@@ -113,7 +114,7 @@ ReducedFraction user_time_sig_to_fraction(MidiOperations::TimeSigNumerator time_
         default: break;
     }
 
-    return ReducedFraction(numerator, denominator);
+    return Fraction(numerator, denominator);
 }
 
 MidiOperations::TimeSigNumerator fraction_numerator_to_user_value(int n) {
@@ -168,16 +169,16 @@ MidiOperations::TimeSigDenominator fraction_denominator_to_user_value(int z) {
 } // namespace Meter
 
 namespace MidiTuplet {
-bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval1,
-                       const loia::Pair<ReducedFraction, ReducedFraction> &interval2, bool strict_comparison) {
+bool have_intersection(const loia::Pair<Fraction, Fraction> &interval1, const loia::Pair<Fraction, Fraction> &interval2,
+                       bool strict_comparison) {
     if (strict_comparison) {
         return interval1.second > interval2.first && interval1.first < interval2.second;
     }
     return interval1.second >= interval2.first && interval1.first <= interval2.second;
 }
 
-bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval,
-                       const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison) {
+bool have_intersection(const loia::Pair<Fraction, Fraction> &interval, const loia::Vec<loia::Pair<Fraction, Fraction>> &intervals,
+                       bool strict_comparison) {
     for (const auto &i : intervals) {
         if (have_intersection(i, interval, strict_comparison)) {
             return true;
@@ -269,15 +270,15 @@ loia::String from_uchar(const unsigned char *text) { return text ? loia::String(
 } // namespace MidiCharset
 
 namespace MidiBar {
-ReducedFraction find_bar_start(const ReducedFraction &time, const engrave::score::TimeSigMap *sigmap) {
+Fraction find_bar_start(const Fraction &time, const engrave::score::TimeSigMap *sigmap) {
     int bar_index, beat, tick;
-    sigmap->tick_values(time.ticks(), &bar_index, &beat, &tick);
-    return ReducedFraction::from_ticks(sigmap->bar2tick(bar_index, 0));
+    sigmap->tick_values(to_midi_ticks(time), &bar_index, &beat, &tick);
+    return from_midi_ticks(sigmap->bar2tick(bar_index, 0));
 }
 } // namespace MidiBar
 
 namespace MidiDuration {
-double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engrave::score::TDuration>> &durations) {
+double duration_count(const loia::Vec<loia::Pair<Fraction, engrave::score::TDuration>> &durations) {
     double count = durations.size();
     for (const auto &d : durations) {
         if (d.second.dots()) {

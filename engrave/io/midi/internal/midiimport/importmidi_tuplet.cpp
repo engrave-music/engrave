@@ -33,6 +33,7 @@ import :operations;
 import :passes;
 
 import loia;
+import engrave.score.types;
 import engrave.base;
 import engrave.score.dom;
 
@@ -68,8 +69,8 @@ const TupletInfo &tuplet_from_id(int id, const loia::Vec<TupletInfo> &tuplets) {
 
 TupletInfo &tuplet_from_id(int id, loia::Vec<TupletInfo> &tuplets) { return find_tuplet(id, tuplets); }
 
-bool has_non_trivial_chord(const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes, const ReducedFraction &tuplet_on_time,
-                           const ReducedFraction &tuplet_len) {
+bool has_non_trivial_chord(const Fraction &chord_on_time, const loia::Vec<MidiNote> &notes, const Fraction &tuplet_on_time,
+                           const Fraction &tuplet_len) {
     if (chord_on_time == tuplet_on_time) {
         for (const auto &note : notes) {
             if (note.off_time - chord_on_time < tuplet_len) {
@@ -95,7 +96,7 @@ bool has_non_trivial_chord(const ReducedFraction &chord_on_time, const loia::Vec
     return false;
 }
 
-bool is_tuplet_useless(int voice, const ReducedFraction &on_time, const ReducedFraction &len, const ReducedFraction &max_chord_length,
+bool is_tuplet_useless(int voice, const Fraction &on_time, const Fraction &len, const Fraction &max_chord_length,
                        const MidiTimeline<MidiChord> &chords) {
     bool have_intersection_with_chord = false;
     const auto found_chords = MChord::find_chords_for_time_range(voice, on_time, on_time + len, chords, max_chord_length);
@@ -111,7 +112,7 @@ bool is_tuplet_useless(int voice, const ReducedFraction &on_time, const ReducedF
     return !have_intersection_with_chord;
 }
 
-MidiEventId remove_tuplet(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const ReducedFraction &max_chord_length,
+MidiEventId remove_tuplet(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const Fraction &max_chord_length,
                           MidiTimeline<MidiChord> &chords) {
     // remove references to this tuplet in chords and notes
     const auto &tuplet_tick = tuplets.tick(tuplet_id);
@@ -136,7 +137,7 @@ MidiEventId remove_tuplet(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuple
     return tuplets.erase(tuplet_id);
 }
 
-MidiEventId remove_tuplet_if_empty(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const ReducedFraction &max_chord_length,
+MidiEventId remove_tuplet_if_empty(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const Fraction &max_chord_length,
                                    MidiTimeline<MidiChord> &chords) {
     MidiEventId result_id = tuplet_id;
     const auto &tuplet = tuplets.event(tuplet_id);
@@ -160,7 +161,7 @@ void remove_empty_tuplets(MTrack &track) {
         return;
     }
     auto &chords = track.chords;
-    const ReducedFraction max_chord_length = MChord::find_max_chord_length(chords);
+    const Fraction max_chord_length = MChord::find_max_chord_length(chords);
 
     for (MidiEventId tuplet_id = tuplets.first(); tuplet_id;) {
         const MidiEventId next_id = tuplets.next(tuplet_id);
@@ -169,7 +170,7 @@ void remove_empty_tuplets(MTrack &track) {
     }
 }
 
-int average_pitch(const loia::BTreeMap<ReducedFraction, MidiEventId> &tuplet_chords, const MidiTimeline<MidiChord> &chords) {
+int average_pitch(const loia::BTreeMap<Fraction, MidiEventId> &tuplet_chords, const MidiTimeline<MidiChord> &chords) {
     if (tuplet_chords.empty()) {
         return -1;
     }
@@ -204,9 +205,9 @@ void sort_tuplets_by_average_pitch(loia::Vec<TupletInfo> &tuplets, const MidiTim
     });
 }
 
-loia::Pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
-                                                             const ReducedFraction &basic_quant) {
-    ReducedFraction tuplet_end = tuplet.on_time + tuplet.len;
+loia::Pair<Fraction, Fraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
+                                               const Fraction &basic_quant) {
+    Fraction tuplet_end = tuplet.on_time + tuplet.len;
 
     for (const auto &chord : tuplet.chords) {
         const auto off_time = Quantize::find_max_quantized_off_time(chords.tick(chord.second), chords.event(chord.second), basic_quant);
@@ -220,9 +221,9 @@ loia::Pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &t
     return loia::Pair{tuplet.on_time, tuplet_end};
 }
 
-loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>
-find_tuplet_intervals(const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant) {
-    loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> tuplet_intervals;
+loia::Vec<loia::Pair<Fraction, Fraction>> find_tuplet_intervals(const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
+                                                                const Fraction &basic_quant) {
+    loia::Vec<loia::Pair<Fraction, Fraction>> tuplet_intervals;
     for (const auto &tuplet : tuplets) {
         tuplet_intervals.push_back(tuplet_interval(tuplet, chords, basic_quant));
     }
@@ -232,9 +233,8 @@ find_tuplet_intervals(const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<M
 
 // find tuplets over which duration lies
 
-loia::Vec<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedFraction &bar_start_tick,
-                                                       const ReducedFraction &duration_on_time, const ReducedFraction &duration_len,
-                                                       const MidiTimeline<TupletData> &tuplet_events) {
+loia::Vec<TupletData> find_tuplets_in_bar_for_duration(int voice, const Fraction &bar_start_tick, const Fraction &duration_on_time,
+                                                       const Fraction &duration_len, const MidiTimeline<TupletData> &tuplet_events) {
     loia::Vec<TupletData> tuplets_data;
     if (tuplet_events.empty()) {
         return tuplets_data;
@@ -255,9 +255,9 @@ loia::Vec<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedF
     return tuplets_data;
 }
 
-loia::Vec<MidiEventId> find_tuplets_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &len,
+loia::Vec<MidiEventId> find_tuplets_for_time_range(int voice, const Fraction &on_time, const Fraction &len,
                                                    const MidiTimeline<TupletData> &tuplet_events, bool strict_comparison) {
-    LOIA_DEBUG_ASSERT(len >= ReducedFraction(0, 1));
+    LOIA_DEBUG_ASSERT(len >= Fraction(0, 1));
 
     loia::Vec<MidiEventId> result;
 
@@ -284,9 +284,9 @@ loia::Vec<MidiEventId> find_tuplets_for_time_range(int voice, const ReducedFract
     return result;
 }
 
-MidiEventId find_tuplet_containing_time(int voice, const ReducedFraction &time, const MidiTimeline<TupletData> &tuplet_events,
+MidiEventId find_tuplet_containing_time(int voice, const Fraction &time, const MidiTimeline<TupletData> &tuplet_events,
                                         bool strict_comparison) {
-    const auto tuplets = find_tuplets_for_time_range(voice, time, ReducedFraction(0, 1), tuplet_events, strict_comparison);
+    const auto tuplets = find_tuplets_for_time_range(voice, time, Fraction(0, 1), tuplet_events, strict_comparison);
     if (tuplets.empty()) {
         return {};
     }
@@ -365,7 +365,7 @@ void split_first_tuplet_chords(loia::Vec<TupletInfo> &tuplets, MidiTimeline<Midi
 //             we should leave at least one note in the first chord
 
 void minimize_off_time_error(loia::Vec<TupletInfo> &tuplets, MidiTimeline<MidiChord> &chords, loia::Vec<MidiEventId> &non_tuplets,
-                             const ReducedFraction &start_bar_tick, const ReducedFraction &basic_quant) {
+                             const Fraction &start_bar_tick, const Fraction &basic_quant) {
     for (auto it = tuplets.begin(); it != tuplets.end();) {
         TupletInfo &tuplet_info = *it;
         const auto first_chord = tuplet_info.chords.begin();
@@ -435,8 +435,7 @@ void minimize_off_time_error(loia::Vec<TupletInfo> &tuplets, MidiTimeline<MidiCh
 }
 
 void add_chords_between_tuplet_notes(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId> &non_tuplets,
-                                     const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_bar_tick,
-                                     const ReducedFraction &basic_quant) {
+                                     const MidiTimeline<MidiChord> &chords, const Fraction &start_bar_tick, const Fraction &basic_quant) {
     for (TupletInfo &tuplet : tuplets) {
         for (auto it = non_tuplets.begin(); it != non_tuplets.end();) {
             const MidiEventId chord_id = *it;
@@ -507,7 +506,7 @@ bool check_tuplets_for_existence(const MidiTimeline<MidiChord> &chords, const Mi
 // check - do all tuplets have references from some chords
 
 bool check_for_dangling_tuplets(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplet_events) {
-    const ReducedFraction max_chord_length = MChord::find_max_chord_length(chords);
+    const Fraction max_chord_length = MChord::find_max_chord_length(chords);
 
     for (const auto entry : tuplet_events.entries()) {
         const MidiEventId tuplet_id = entry.id;
@@ -549,7 +548,7 @@ bool check_for_dangling_tuplets(const MidiTimeline<MidiChord> &chords, const Mid
 // check tuplet events for uniqueness
 
 bool check_are_tuplets_unique(const MidiTimeline<TupletData> &tuplet_events) {
-    loia::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
+    loia::BTreeSet<loia::Pair<Fraction, int>> referenced_tuplets; // <onTime, voice>
     for (const auto entry : tuplet_events.entries()) {
         const auto &t = entry.event;
         const auto result = referenced_tuplets.emplace(t.on_time, t.voice);
@@ -565,7 +564,7 @@ bool check_are_tuplets_unique(const MidiTimeline<TupletData> &tuplet_events) {
 // check is referenced tuplet count equal to tuplet event count
 
 bool check_for_equal_tuplet_count(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplet_events) {
-    loia::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
+    loia::BTreeSet<loia::Pair<Fraction, int>> referenced_tuplets; // <onTime, voice>
     for (const auto entry : chords.entries()) {
         const MidiChord &c = entry.event;
         if (c.is_in_tuplet) {
@@ -614,7 +613,7 @@ bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords, const Mi
                 return false;
             }
             const auto &tuplet = tuplet_events.event(c.tuplet);
-            if (tuplet.on_time < ReducedFraction(0, 1) || tuplet.len < ReducedFraction(0, 1)) {
+            if (tuplet.on_time < Fraction(0, 1) || tuplet.len < Fraction(0, 1)) {
                 return false;
             }
         }
@@ -624,7 +623,7 @@ bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords, const Mi
                     return false;
                 }
                 const auto &tuplet = tuplet_events.event(note.tuplet);
-                if (tuplet.on_time < ReducedFraction(0, 1) || tuplet.len < ReducedFraction(0, 1)) {
+                if (tuplet.on_time < Fraction(0, 1) || tuplet.len < Fraction(0, 1)) {
                     return false;
                 }
             }
@@ -649,8 +648,8 @@ bool are_tuplet_non_tuplet_chords_distinct(const loia::Vec<TupletInfo> &tuplets,
     return true;
 }
 
-bool is_tuplet_range_ok(const ReducedFraction &chord_on_time, const MidiChord &c, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    const auto found_tuplets = find_tuplets_for_time_range(c.voice, chord_on_time, ReducedFraction(0, 1), tuplets, false);
+bool is_tuplet_range_ok(const Fraction &chord_on_time, const MidiChord &c, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
+    const auto found_tuplets = find_tuplets_for_time_range(c.voice, chord_on_time, Fraction(0, 1), tuplets, false);
     if (c.is_in_tuplet && found_tuplets.empty()) {
         LOGD() << "Tuplet chord is actually outside tuplets, "
                   "bar number (from 1):"
@@ -670,7 +669,7 @@ bool is_tuplet_range_ok(const ReducedFraction &chord_on_time, const MidiChord &c
         }
     }
     for (const auto &note : c.notes) {
-        const auto found_tuplets1 = find_tuplets_for_time_range(c.voice, note.off_time, ReducedFraction(0, 1), tuplets, false);
+        const auto found_tuplets1 = find_tuplets_for_time_range(c.voice, note.off_time, Fraction(0, 1), tuplets, false);
         if (note.is_in_tuplet && found_tuplets1.empty()) {
             LOGD() << "Tuplet note off time is actually outside tuplets, "
                       "bar number (from 1):"
@@ -706,7 +705,7 @@ bool are_tuplet_ranges_ok(const MidiTimeline<MidiChord> &chords, const MidiTimel
 }
 
 bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets) {
-    loia::BTreeSet<loia::Pair<ReducedFraction, int>> tuplets_set; // <on time, voice>
+    loia::BTreeSet<loia::Pair<Fraction, int>> tuplets_set; // <on time, voice>
     for (const auto entry : tuplets.entries()) {
         const auto result = tuplets_set.emplace(entry.tick, entry.event.voice);
         const bool is_already_in_set = !result.second;
@@ -799,9 +798,9 @@ void clean_staccato_of_non_tuplets(loia::Vec<MidiEventId> &non_tuplets, MidiTime
 // chord on time shouldn't go before previous chord on time or after next chord on time
 // this function finds such on time value between previous and next chords
 
-ReducedFraction find_on_time_between_chords(MidiEventId target_chord_id, const MidiTimeline<MidiChord> &chords,
-                                            const ReducedFraction &basic_quant, const ReducedFraction &bar_start) {
-    ReducedFraction on_time(-1, 1);
+Fraction find_on_time_between_chords(MidiEventId target_chord_id, const MidiTimeline<MidiChord> &chords, const Fraction &basic_quant,
+                                     const Fraction &bar_start) {
+    Fraction on_time(-1, 1);
     auto quant = basic_quant;
 
     const auto &target_tick = chords.tick(target_chord_id);
@@ -872,15 +871,15 @@ ReducedFraction find_on_time_between_chords(MidiEventId target_chord_id, const M
         }
     }
 
-    LOIA_DEBUG_ASSERT(on_time != ReducedFraction(-1, 1));
+    LOIA_DEBUG_ASSERT(on_time != Fraction(-1, 1));
 
     return on_time;
 }
 
-ReducedFraction find_prev_bar_start(const ReducedFraction &bar_start, const ReducedFraction &bar_len) {
+Fraction find_prev_bar_start(const Fraction &bar_start, const Fraction &bar_len) {
     auto prev_bar_start = bar_start - bar_len;
-    if (prev_bar_start < ReducedFraction(0, 1)) {
-        prev_bar_start = ReducedFraction(0, 1);
+    if (prev_bar_start < Fraction(0, 1)) {
+        prev_bar_start = Fraction(0, 1);
     }
     return prev_bar_start;
 }
@@ -904,7 +903,7 @@ void set_bar_indexes_of_next_bar_chords(loia::Vec<TupletInfo> &tuplets, loia::Ve
 // indexes of each new bar should be -1 except possibly chords at the end of prev bar
 
 void find_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, MidiTimeline<MidiChord> &chords,
-                  const ReducedFraction &basic_quant, MidiTimeline<TupletData> &tuplet_events, const engrave::score::TimeSigMap *sigmap,
+                  const Fraction &basic_quant, MidiTimeline<TupletData> &tuplet_events, const engrave::score::TimeSigMap *sigmap,
                   int bar_index) {
     if (chords.empty() || start_bar_chord_id == end_bar_chord_id) {
         return;
@@ -917,10 +916,10 @@ void find_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, 
     }
 
     const int start_bar_idx = chords.event(start_bar_chord_id).bar_index;
-    const auto start_bar_tick = ReducedFraction::from_ticks(sigmap->bar2tick(start_bar_idx, 0));
-    const auto end_bar_tick = ReducedFraction::from_ticks(sigmap->bar2tick(start_bar_idx + 1, 0));
+    const auto start_bar_tick = from_midi_ticks(sigmap->bar2tick(start_bar_idx, 0));
+    const auto end_bar_tick = from_midi_ticks(sigmap->bar2tick(start_bar_idx + 1, 0));
 
-    const auto bar_fraction = ReducedFraction(sigmap->timesig(start_bar_tick.ticks()).timesig());
+    const auto bar_fraction = sigmap->timesig(to_midi_ticks(start_bar_tick)).timesig();
     loia::Vec<TupletInfo> tuplets =
         detect_tuplets(start_bar_chord_id, end_bar_chord_id, start_bar_tick, bar_fraction, chords, basic_quant, bar_index);
     if (tuplets.empty()) {
@@ -970,7 +969,7 @@ void set_all_tuplet_off_times(MidiTimeline<TupletData> &tuplet_events, MidiTimel
             if (note.is_in_tuplet) {
                 continue;
             }
-            const auto bar_end = ReducedFraction::from_ticks(sigmap->bar2tick(chord.bar_index + 1, 0));
+            const auto bar_end = from_midi_ticks(sigmap->bar2tick(chord.bar_index + 1, 0));
             if (note.off_time > bar_end) {
                 const MidiEventId tuplet_id = find_tuplet_containing_time(chord.voice, note.off_time, tuplet_events, true);
                 if (tuplet_id) {
@@ -983,7 +982,7 @@ void set_all_tuplet_off_times(MidiTimeline<TupletData> &tuplet_events, MidiTimel
 }
 
 void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord> &chords, const engrave::score::TimeSigMap *sigmap,
-                      const ReducedFraction &basic_quant) {
+                      const Fraction &basic_quant) {
     if (chords.empty()) {
         return;
     }
@@ -1011,7 +1010,7 @@ void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord>
 #ifndef NDEBUG
                     bool next_bar_found = false;
 #endif
-                    const auto end_bar_tick = ReducedFraction::from_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
+                    const auto end_bar_tick = from_midi_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
                     for (MidiEventId it = end_bar_id; it && chords.tick(it) < end_bar_tick; it = chords.next(it)) {
                         if (chords.event(it).bar_index == current_bar_index) {
 #ifndef NDEBUG

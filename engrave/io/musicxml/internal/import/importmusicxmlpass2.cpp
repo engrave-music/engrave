@@ -3036,7 +3036,7 @@ void MusicXmlParserPass2::set_measure_repeats(const staff_idx_t score_rel_staff,
         track_idx_t track = staff2track(staff_idx);
         if (measure_repeat_num_measures_[i]) {
             // delete anything already added to measure
-            score_->make_gap(measure->first(SegmentType::CHORD_REST), track, measure->stretched_len(score_->staff(staff_idx)), 0);
+            clear_measure_track(*measure, track);
 
             if (measure_repeat_count_[i] == measure_repeat_num_measures_[i]) {
                 // starting a new one, not continuing a multi-measure group
