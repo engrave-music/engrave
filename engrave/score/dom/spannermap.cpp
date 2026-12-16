@@ -73,7 +73,8 @@ SpannerMap::IntervalList SpannerMap::resolve_intervals(const IdIntervalList &ids
 //   updates the internal lookup tree, not the map itself
 //---------------------------------------------------------
 
-void SpannerMap::update() {
+void SpannerMap::publish_index() {
+    if (!dirty_) return;
     IdIntervalList regular_intervals;
     IdIntervalList collision_free_intervals;
 
@@ -81,6 +82,7 @@ void SpannerMap::update() {
 
     index_.build(loia::move(regular_intervals));
     collision_free_index_.build(loia::move(collision_free_intervals));
+    dirty_ = false;
 }
 
 //---------------------------------------------------------
@@ -88,6 +90,7 @@ void SpannerMap::update() {
 //---------------------------------------------------------
 
 SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool exclude_collisions) const {
+    LOIA_DEBUG_ASSERT(!dirty_);
     IdIntervalList ids;
     (exclude_collisions ? collision_free_index_ : index_).find_contained(start, stop, ids);
     return resolve_intervals(ids);
@@ -98,60 +101,49 @@ SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool ex
 //---------------------------------------------------------
 
 SpannerMap::IntervalList SpannerMap::find_overlapping(int start, int stop, bool exclude_collisions) const {
-    IdIntervalList ids;
-    (exclude_collisions ? collision_free_index_ : index_).find_overlapping(start, stop, ids);
-    return resolve_intervals(ids);
+    LOIA_DEBUG_ASSERT(!dirty_);
+    IntervalList results;
+    for_each_overlapping(start, stop, [&](const Interval &iv) { results.push_back(iv); }, exclude_collisions);
+    return results;
 }
 
 void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdIntervalList &collision_free_intervals) const {
-    using IntervalsByType = loia::BTreeMap<ElementType, IdIntervalList>;
-    using IntervalsByPart = loia::BTreeMap<ID, IntervalsByType>;
+    struct GroupEntry {
+        ID part;
+        ElementType type;
+        loia::usize ordinal;
+        Spanner *spanner;
+    };
 
-    IntervalsByPart intervals_by_part;
-
-    //!Note Because of the current UX of spanners adjustments spanners collision is a regular thing,
-    //!     so we have to manage those cases when two similar spanners (e.g. Pedal line) are overlapping
-    //!     with each other.
-    constexpr int colliding_spanners_padding = 1;
-
+    loia::Vec<GroupEntry> groups;
+    groups.reserve(map_.size());
+    regular_intervals.reserve(map_.size());
+    collision_free_intervals.reserve(map_.size());
     for (const auto &pair : map_) {
-        Spanner *spanner = resolve_spanner(score_, pair.second);
-        if (!spanner) {
-            continue;
+        auto *sp = resolve_spanner(score_, pair.second);
+        if (!sp) continue;
+        regular_intervals.emplace_back(sp->tick().ticks(), sp->tick2().ticks(), pair.second);
+        if (const auto *part = sp->part()) {
+            groups.push_back({part->id(), sp->type(), regular_intervals.size() - 1, sp});
+        } else {
+            collision_free_intervals.push_back(regular_intervals.back());
         }
-
-        int new_spanner_start_tick = spanner->tick().ticks();
-        int new_spanner_end_tick = spanner->tick2().ticks();
-
-        // Registration can precede staff assignment during import or editing.
-        const Part *part = spanner->part();
-        if (!part) {
-            regular_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
-            collision_free_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
-            continue;
-        }
-        IntervalsByType &intervals_by_type = intervals_by_part[part->id()];
-        IdIntervalList &interval_list = intervals_by_type[spanner->type()];
-
-        if (!interval_list.empty()) {
-            auto &last_interval = interval_list.back();
-            if (last_interval.stop >= new_spanner_start_tick) {
-                Spanner *last_spanner = resolve_spanner(score_, last_interval.value);
-                if (!last_spanner || !last_spanner->is_linked(spanner)) {
-                    last_interval.stop = new_spanner_start_tick - colliding_spanners_padding;
-                }
-            }
-        }
-
-        interval_list.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
-
-        regular_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
     }
-
-    for (const auto &pair : intervals_by_part) {
-        for (const auto &intervals : pair.second) {
-            collision_free_intervals.append_range(intervals.second.as_span());
+    // Preserve multimap traversal order within each part/type, including equal ticks.
+    loia::sort(groups.begin(), groups.end(), [](const GroupEntry &a, const GroupEntry &b) noexcept {
+        if (a.part != b.part) return a.part < b.part;
+        if (a.type != b.type) return a.type < b.type;
+        return a.ordinal < b.ordinal;
+    });
+    const GroupEntry *prev = nullptr;
+    for (const auto &entry : groups) {
+        if (prev && prev->part == entry.part && prev->type == entry.type) {
+            auto &last = collision_free_intervals.back();
+            const int tick = entry.spanner->tick().ticks();
+            if (last.stop >= tick && !prev->spanner->is_linked(entry.spanner)) last.stop = tick - 1;
         }
+        collision_free_intervals.push_back(regular_intervals[entry.ordinal]);
+        prev = &entry;
     }
 }
 

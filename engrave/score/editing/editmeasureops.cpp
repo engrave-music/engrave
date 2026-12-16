@@ -87,7 +87,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
     Fraction start_tick = mb_start->tick();
     Fraction end_tick = mb_end->tick();
 
-    for (Score *score : score_list()) {
+    for (Score *score : score_list_view()) {
         Measure *start_measure = score->tick2measure(start_tick);
         Measure *end_measure = score->tick2measure(end_tick);
         Measure *m_before_sel = start_measure ? start_measure->prev_measure() : nullptr;
@@ -360,7 +360,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
         const Measure *prev = m->prev_measure();
         if (!prev || ends_authored_system(*prev)) {
             if (bar_type != BarLineType::END_REPEAT) {
-                for (Score *lscore : m->score()->score_list()) {
+                for (Score *lscore : m->score()->score_list_view()) {
                     Measure *lmeasure = lscore->tick2measure(m->tick());
                     if (lmeasure) {
                         lmeasure->change_property(Pid::REPEAT_START, false);
@@ -501,7 +501,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                     }
                 }
             } else if (segment_type == SegmentType::BEGIN_BAR_LINE) {
-                for (Score *lscore : m2->score()->score_list()) {
+                for (Score *lscore : m2->score()->score_list_view()) {
                     Measure *lmeasure = lscore->tick2measure(m2->tick());
                     Segment *segment1 = lmeasure->ensure_segment_r(SegmentType::BEGIN_BAR_LINE, Fraction(0, 1));
                     for (EngravingItem *e : segment1->elist()) {
@@ -521,7 +521,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                     return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
-            for (Score *lscore : m2->score()->score_list()) {
+            for (Score *lscore : m2->score()->score_list_view()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
                     lmeasure->change_property(Pid::REPEAT_START, true);
@@ -538,7 +538,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                     return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
-            for (Score *lscore : m2->score()->score_list()) {
+            for (Score *lscore : m2->score()->score_list_view()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
                     lmeasure->change_property(Pid::REPEAT_END, true);
@@ -555,7 +555,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
                     return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
-            for (Score *lscore : m2->score()->score_list()) {
+            for (Score *lscore : m2->score()->score_list_view()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
                     lmeasure->change_property(Pid::REPEAT_END, true);
@@ -579,6 +579,9 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
         return;
     }
 
+    loia::Vec<SpannerMapBatchScope> scopes;
+    for (auto *linked : score_list_view()) scopes.emplace_back(linked->spanner_map());
+    loia::HashSet<const EngravingObject *> selected;
     loia::Vec<Spanner *> spanners_to_adjust;
     for (const auto &i : spanner_.map()) {
         Spanner *s = i.second;
@@ -609,13 +612,8 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
                 append = true;
             }
         }
-        for (const Spanner *ss : spanners_to_adjust) {
-            if (engrave::base::contains(ss->link_list(), static_cast<EngravingObject *>(s))) {
-                append = false;
-                break;
-            }
-        }
-        if (append) {
+        if (append && !selected.contains(s)) {
+            s->for_each_linked([&](const EngravingObject *peer) { selected.insert(peer); });
             spanners_to_adjust.push_back(s);
         }
     }

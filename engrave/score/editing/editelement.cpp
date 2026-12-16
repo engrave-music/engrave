@@ -635,7 +635,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
             } else {
                 if (bl->bar_line_type() == BarLineType::START_REPEAT) {
                     Measure *m2 = m->is_mm_rest() ? m->mm_rest_first() : m;
-                    for (Score *lscore : score()->score_list()) {
+                    for (Score *lscore : score()->score_list_view()) {
                         Measure *lmeasure = lscore->tick2measure(m2->tick());
                         if (lmeasure) {
                             lmeasure->change_property(Pid::REPEAT_START, false);
@@ -647,7 +647,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                     }
                 } else if (bl->bar_line_type() == BarLineType::END_REPEAT) {
                     Measure *m2 = m->is_mm_rest() ? m->mm_rest_last() : m;
-                    for (Score *lscore : score()->score_list()) {
+                    for (Score *lscore : score()->score_list_view()) {
                         Measure *lmeasure = lscore->tick2measure(m2->tick());
                         if (lmeasure) {
                             lmeasure->change_property(Pid::REPEAT_END, false);

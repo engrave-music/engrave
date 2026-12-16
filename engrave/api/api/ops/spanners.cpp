@@ -29,14 +29,14 @@ loia::Unexpected<Error> rejected(loia::String message, Reason reason = Reason::N
     return loia::Unexpected(Error{.code = ErrorCode::EDIT_REJECTED, .message = loia::move(message), .reason = reason});
 }
 
-Result<engrave::score::Measure *> measure_endpoint(const EditContext &context, const Target &target) {
+Result<engrave::score::Measure *> measure_endpoint(EditContext &context, const Target &target) {
     auto object = context.object(target);
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_measure()) return invalid(loia::format("{}: a measure is required", target.field));
     return engrave::score::to_measure(*object);
 }
 
-Result<Note *> gliss_endpoint(const EditContext &context, const Target &target) {
+Result<Note *> gliss_endpoint(EditContext &context, const Target &target) {
     const ElementAt note{.note_index = target.note};
     if (target.is_position()) {
         auto cr = context.chord_rest_at(target);
@@ -51,7 +51,7 @@ Result<Note *> gliss_endpoint(const EditContext &context, const Target &target) 
     return rejected("a glissando requires two notes");
 }
 
-Result<SegmentTrack> line_endpoint(const EditContext &context, const Target &target) {
+Result<SegmentTrack> line_endpoint(EditContext &context, const Target &target) {
     if (target.is_position()) return context.segment_track(target);
     const auto rest = context.chord_rest_at(target);
     if (!rest) return loia::Unexpected(rest.error());

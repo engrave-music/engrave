@@ -54,7 +54,7 @@ engrave::Result<void> tuplets_fit_rewrite(Score *score, Measure *first, const Fr
             break;
         after_frame = false;
         // Linked staves can contain independent voices absent from the master.
-        for (Score *linked : score->score_list()) {
+        for (Score *linked : score->score_list_view()) {
             auto *lm = linked->tick2measure(m->tick());
             for (Segment *seg = lm->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
                 for (track_idx_t track = 0; track < linked->ntracks(); ++track) {
@@ -208,7 +208,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
     Fraction fill = new_duration - ticks;
     range.fill(fill);
 
-    for (Score *s : score->score_list()) {
+    for (Score *s : score->score_list_view()) {
         Measure *m1 = s->tick2measure(start_measure->tick());
         Measure *m2 = s->tick2measure(end_measure->tick());
 
@@ -260,7 +260,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
         return written;
     }
 
-    for (Score *s : score->score_list()) {
+    for (Score *s : score->score_list_view()) {
         s->connect_ties(true);
     }
 
@@ -524,7 +524,7 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
         //
         TimeSig *nts = score->staff(staff_idx)->next_time_sig(tick + Fraction::eps());
         const Fraction lm_tick = nts ? nts->segment()->tick() : Fraction(-1, 1);
-        for (Score *lscore : score->score_list()) {
+        for (Score *lscore : score->score_list_view()) {
             Measure *mf = lscore->tick2measure(tick);
             Measure *lm = (lm_tick != Fraction(-1, 1)) ? lscore->tick2measure(lm_tick) : nullptr;
             for (Measure *m = mf; m != lm; m = m->next_measure()) {
@@ -591,7 +591,7 @@ engrave::Result<void> EditTimeSig::add_time_sig(Score *score, Measure *fm, staff
         }
         // add the time signatures
         loia::HashMap<track_idx_t, TimeSig *> master_time_sigs;
-        for (Score *lscore : score->score_list()) {
+        for (Score *lscore : score->score_list_view()) {
             Measure *nfm = lscore->tick2measure(tick);
             seg = nfm->ensure_segment(SegmentType::TIME_SIG, nfm->tick());
             loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);

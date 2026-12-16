@@ -145,13 +145,14 @@ struct TargetContext {
     Result<Target> target(const MarkAnchor &anchor, loia::StrView field, Selector selector = Selector::POSITION) const;
     Result<Target> position_target(const EditAddress &at, bool chord_rest_only) const;
     Result<Target> position_target(const EntryAddress &at) const;
-    Result<Position> position(const Target &target) const;
+    Result<Position> position(const Target &target);
     Result<engrave::score::Segment *> segment(const Position &position, const Target &target, bool allow_missing = false) const;
-    Result<SegmentTrack> segment_track(const Target &target) const;
-    Result<engrave::score::ChordRest *> chord_rest_at(const Target &target) const;
+    Result<SegmentTrack> segment_track(const Target &target);
+    Result<engrave::score::ChordRest *> chord_rest_at(const Target &target);
     // While running: the live element. A target is resolved again when an earlier
     // operation changed more than properties, since it may have removed it.
-    Result<engrave::score::EngravingObject *> object(const Target &target, engrave::score::Score *ordinal_score = nullptr) const;
+    Result<engrave::score::EngravingObject *> object(const Target &target, engrave::score::Score *ordinal_score = nullptr);
+    Result<engrave::score::Measure *> measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score = nullptr);
     Result<void> check_scope(const engrave::score::EngravingObject &object) const;
     Result<ScoreSel> style_selection(const loia::Optional<ScoreSel> &selection) const;
     Result<const engrave::score::Score *> score(const ScoreSel &selection) const;
@@ -163,12 +164,13 @@ private:
         return source_;
     }
 
-    Result<engrave::score::Measure *> measure_at(MeasureIndex index, engrave::score::Score *ordinal_score = nullptr) const;
     Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
     const engrave::score::MasterScore &source_;
 
 protected:
     friend struct BatchGuard;
+    // Lazily extend each score prefix through the largest requested ordinal.
+    loia::HashMap<const engrave::score::Score *, loia::Vec<engrave::score::Measure *>> measures_;
     loia::Optional<ScoreSel> scope_;
     engrave::score::Score *scoped_score_ = nullptr;
     loia::usize op_ = 0;
@@ -278,10 +280,16 @@ Result<Step> prepare_clef(EditContext &context, Target target, loia::String clef
 // A slur, a glissando or a segment line from start to end; with to_bar_end the end names a measure.
 Result<Step> prepare_spanner(EditContext &context, loia::StrView type, Target start, Target end, const Props &props, bool to_bar_end);
 
+struct OperationPolicy {
+    bool classified = false;
+    bool source_only = false;
+    bool changes_measures = false;
+};
+
 struct EditContext::Nested {
     ScoreSel score;
     loia::Vec<Step> steps;
-    loia::Vec<bool> classified;
+    loia::Vec<OperationPolicy> policies;
 };
 
 // Owns references to the current score throughout a single edit transaction.
@@ -300,8 +308,7 @@ private:
 
     Document &document_;
     EditContext context_;
-    // Per operation: whether its mutations are classified for scoped normalization.
-    loia::Vec<bool> classified_;
+    loia::Vec<OperationPolicy> policies_;
     // Per operation: whether the operation is an explicit geometry op (may run layout).
     loia::Vec<bool> geometry_op_;
     bool incremental_allowlisted_ = false;

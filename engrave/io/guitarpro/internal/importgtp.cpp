@@ -2901,6 +2901,7 @@ Err import_gtp(MasterScore *score, engrave::base::io::IODevice *io, bool experim
     }
 
     score->check_chord_list();
+    engrave::score::SpannerMapBatchScope spanner_scope(score->spanner_map());
 
     if (!io->seek(0)) {
         return Err::FILE_BAD_FORMAT;

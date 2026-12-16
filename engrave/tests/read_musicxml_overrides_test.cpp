@@ -537,3 +537,57 @@ TEST("Read/MusicXmlSlurStopsPrecedeStartsAtSharedChord") {
     }
     CHECK(marks == loia::Vec<loia::String>::of("1 start 1", "2 stop 1", "2 start 1", "3 stop 1"));
 }
+
+TEST("Read/MusicXmlRedundantHiddenVoltaPublishesSpannerMap") {
+    constexpr loia::StrView xml_vis_then_hidden = R"(<score-partwise version="4.0">
+<part-list>
+  <score-part id="P1"><part-name>Flute</part-name></score-part>
+  <score-part id="P2"><part-name>Oboe</part-name></score-part>
+</part-list>
+<part id="P1"><measure number="1">
+  <barline location="left"><ending number="1" type="start"/></barline>
+  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+  <note><rest measure="yes"/><duration>4</duration></note>
+  <barline location="right"><ending number="1" type="stop"/></barline>
+</measure></part>
+<part id="P2"><measure number="1">
+  <barline location="left"><ending number="1" type="start" print-object="no"/></barline>
+  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+  <note><rest measure="yes"/><duration>4</duration></note>
+  <barline location="right"><ending number="1" type="stop" print-object="no"/></barline>
+</measure></part>
+</score-partwise>)";
+
+    constexpr loia::StrView xml_hidden_then_vis = R"(<score-partwise version="4.0">
+<part-list>
+  <score-part id="P1"><part-name>Flute</part-name></score-part>
+  <score-part id="P2"><part-name>Oboe</part-name></score-part>
+</part-list>
+<part id="P1"><measure number="1">
+  <barline location="left"><ending number="1" type="start" print-object="no"/></barline>
+  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+  <note><rest measure="yes"/><duration>4</duration></note>
+  <barline location="right"><ending number="1" type="stop" print-object="no"/></barline>
+</measure></part>
+<part id="P2"><measure number="1">
+  <barline location="left"><ending number="1" type="start"/></barline>
+  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+  <note><rest measure="yes"/><duration>4</duration></note>
+  <barline location="right"><ending number="1" type="stop"/></barline>
+</measure></part>
+</score-partwise>)";
+
+    for (const auto xml : {xml_vis_then_hidden, xml_hidden_then_vis}) {
+        auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MUSIC_XML});
+        REQUIRE(opened);
+        auto &master = master_of(**opened);
+        loia::usize volta_count = 0;
+        for (const auto &[_, spanner] : master.spanner()) {
+            if (spanner && spanner->is_volta()) {
+                ++volta_count;
+                CHECK(spanner->visible());
+            }
+        }
+        CHECK(volta_count == 1u);
+    }
+}

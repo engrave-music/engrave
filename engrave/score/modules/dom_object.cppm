@@ -374,6 +374,25 @@ struct EngravingObject {
 
     void notify_property_change(Pid);
 
+    // The visitor must leave this link group intact. Mutating callers need a snapshot.
+    const LinkGroupPool *linked_pool() const noexcept;
+
+    template <typename Visit>
+    inline void for_each_linked(Visit &&visit) {
+        if (const auto *pool = linked_pool())
+            pool->for_each_member(link_group_id_, visit);
+        else
+            visit(this);
+    }
+
+    template <typename Visit>
+    inline void for_each_linked(Visit &&visit) const {
+        if (const auto *pool = linked_pool()) {
+            pool->for_each_member(link_group_id_, [&](const EngravingObject *object) { visit(object); });
+        } else
+            visit(this);
+    }
+
     SmallLinkList link_list();
     ConstLinkList link_list() const;
 

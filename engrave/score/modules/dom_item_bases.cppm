@@ -902,8 +902,9 @@ public:
     inline void set_xml_text(const char *str) { set_xml_text(engrave::base::text_ops::from_utf8(str)); }
 
     void check_custom_formatting(const loia::String &);
-    loia::String xml_text() const;
-    const loia::String &xml_text(loia::String &generated) const;
+
+    inline const loia::String &xml_text() const noexcept { return text_; }
+
     loia::String plain_text() const;
 
     double line_spacing() const;
@@ -1136,7 +1137,6 @@ private:
     // might be valid and the other can be constructed from it
 
     loia::String text_; // cached
-    bool text_invalid_ = true;
 
     TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id
 

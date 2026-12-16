@@ -39,6 +39,7 @@ using namespace engrave::score::read;
 using namespace engrave::score::rw;
 
 EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *data) {
+    engrave::score::SpannerMapBatchScope spanner_scope(score->spanner_map());
     ReadContext ctx(score, format_version_);
     if (data) {
         if (data->overridden_spatium.has_value()) {
@@ -277,6 +278,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         rw::restore_mm_rest_sources(*it->first, *it->second);
         it = ctx.legacy_mmrests.erase(it);
     }
+    score->spanner_map().publish_index();
     score->update_ticks_and_time_sig_map();
     if (score->is_master()) {
         // Publish the completed repeat structure before repairing tie jump points.

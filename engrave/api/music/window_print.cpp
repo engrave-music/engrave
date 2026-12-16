@@ -77,6 +77,11 @@ constexpr StrView separator = " \xc2\xb7 ";
 struct Printer {
     const MusicWindow &window;
     bool ids;
+    loia::BTreeMap<ElementId, const TupletMusic *> tuplets;
+
+    Printer(const MusicWindow &input, bool show_ids) : window(input), ids(show_ids) {
+        for (const auto &row : window.tuplets) tuplets.emplace(row.id, &row);
+    }
 
     loia::String tag(ElementId id) const { return ids ? "#" + to_string(id) : loia::String{}; }
 
@@ -90,9 +95,8 @@ struct Printer {
     }
 
     const TupletMusic *tuplet(ElementId id) const {
-        for (const auto &row : window.tuplets)
-            if (row.id == id) return &row;
-        return nullptr;
+        const auto it = tuplets.find(id);
+        return it == tuplets.end() ? nullptr : it->second;
     }
 
     loia::String chord(const loia::Vec<NoteMusic> &notes) const {
@@ -319,13 +323,6 @@ struct Row {
     loia::String label;
 };
 
-loia::usize owned_bytes(const loia::Vec<Row> &rows, loia::usize bar) {
-    loia::usize bytes = 0;
-    for (const auto &row : rows)
-        if (row.bar == bar) bytes += separator.size() + row.label.size();
-    return bytes;
-}
-
 } // namespace
 
 WindowText print_window(const MusicWindow &window, const WindowPrintOptions &options) {
@@ -356,11 +353,16 @@ WindowText print_window(const MusicWindow &window, const WindowPrintOptions &opt
     voltas.reserve(window.voltas.size());
     for (const auto &volta : window.voltas) voltas.push_back({owner(volta.start), printer.volta(volta)});
 
+    auto bytes_by_bar = loia::Vec<loia::usize>::filled(bars, 0);
+    if (bars) {
+        for (const auto &row : lines) bytes_by_bar[row.bar] += separator.size() + row.label.size();
+        for (const auto &row : voltas) bytes_by_bar[row.bar] += separator.size() + row.label.size();
+    }
     constexpr StrView line_heading = "Spanners:", volta_heading = "Voltas:";
     loia::usize tail = 0, printed = 0;
     for (; printed < bars; ++printed) {
         const auto bar = printer.bar(window.measures[printed]);
-        const auto owned = owned_bytes(lines, printed) + owned_bytes(voltas, printed);
+        const auto owned = bytes_by_bar[printed];
         if (owned && !tail) tail = line_heading.size() + volta_heading.size() + 1;
         if (options.max_bytes && printed && text.size() + bar.size() + tail + owned > options.max_bytes) {
             result.next_measure = window.measures[printed].measure.index;

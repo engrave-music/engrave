@@ -102,98 +102,88 @@ int MStyle::default_style_version() const { return style_i(Sid::DEFAULTS_VERSION
 bool MStyle::read_properties(XmlReader &e) {
     const loia::StrView tag(e.name());
 
-    for (const StyleDef::StyleValue &t : StyleDef::style_values) {
-        Sid idx = t.sid;
-        if (t.xml_name == tag) {
-            PType type = t.value_type();
-            switch (type) {
-                case PType::SPATIUM: set(idx, Spatium(e.read_double())); break;
-                case PType::REAL: {
-                    const double val = e.read_double();
-                    if (idx == Sid::SMALL_NOTE_MAG && (!loia::is_finite(val) || val <= 0.0)) {
-                        break;
-                    }
-                    set(idx, val);
-                } break;
-                case PType::BOOL: set(idx, bool(e.read_int())); break;
-                case PType::INT: set(idx, e.read_int()); break;
-                case PType::DIRECTION_V: set(idx, DirectionV(e.read_int())); break;
-                case PType::STRING: set(idx, e.read_text()); break;
-                case PType::ALIGN: {
-                    Align align = TConv::from_xml(e.read_text(), Align());
-                    set(idx, align);
-                } break;
-                case PType::ALIGN_H: {
-                    AlignH align = TConv::from_xml(e.read_ascii_text(), AlignH::HCENTER);
-                    set(idx, align);
-                } break;
-                case PType::POINT: {
-                    double x = e.double_attribute("x", 0.0);
-                    double y = e.double_attribute("y", 0.0);
-                    set(idx, PointF(x, y));
-                    e.read_text();
-                } break;
-                case PType::SIZE: {
-                    double x = e.double_attribute("w", 0.0);
-                    double y = e.double_attribute("h", 0.0);
-                    set(idx, SizeF(x, y));
-                    e.read_text();
-                } break;
-                case PType::SCALE: {
-                    double sx = e.double_attribute("w", 0.0);
-                    double sy = e.double_attribute("h", 0.0);
-                    set(idx, ScaleF(sx, sy));
-                    e.read_text();
-                } break;
-                case PType::COLOR: {
-                    Color c;
-                    c.set_red(e.int_attribute("r"));
-                    c.set_green(e.int_attribute("g"));
-                    c.set_blue(e.int_attribute("b"));
-                    c.set_alpha(e.int_attribute("a", 255));
-                    set(idx, c);
-                    e.read_text();
-                } break;
-                case PType::PLACEMENT_V: set(idx, PlacementV(engrave::base::text_ops::to_int(e.read_text()))); break;
-                case PType::PLACEMENT_H: set(idx, PlacementH(engrave::base::text_ops::to_int(e.read_text()))); break;
-                case PType::DIRECTION_H: set(idx, DirectionH(engrave::base::text_ops::to_int(e.read_text()))); break;
-                case PType::ORIENTATION: set(idx, TConv::from_xml(e.read_ascii_text(), Orientation::HORIZONTAL)); break;
-                case PType::SHARED_LABEL_ORIENTATION:
-                    set(idx, TConv::from_xml(e.read_ascii_text(), SharedLabelOrientation::HORIZONTAL));
-                    break;
-                case PType::HOOK_TYPE: set(idx, HookType(engrave::base::text_ops::to_int(e.read_text()))); break;
-                case PType::LINE_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), LineType::SOLID)); break;
-                case PType::CLEF_TO_BARLINE_POS: set(idx, ClefToBarlinePosition(e.read_int())); break;
-                case PType::TIE_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TiePlacement::AUTO)); break;
-                case PType::TIE_DOTS_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TieDotsPlacement::AUTO)); break;
-                case PType::GLISS_STYLE: set(idx, GlissandoStyle(engrave::base::text_ops::to_int(e.read_text()))); break;
-                case PType::GLISS_TYPE: set(idx, GlissandoType(engrave::base::text_ops::to_int(e.read_text()))); break;
-                case PType::TIMESIG_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigPlacement::NORMAL)); break;
-                case PType::TIMESIG_STYLE: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigStyle::NORMAL)); break;
-                case PType::TIMESIG_MARGIN: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigVSMargin::RIGHT_ALIGN_TO_BARLINE)); break;
-                case PType::NOTE_SPELLING_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), NoteSpellingType::STANDARD)); break;
-                case PType::CHORD_PRESET_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), ChordStylePreset::STANDARD)); break;
-                case PType::PARENTHESES_MODE: set(idx, TConv::from_xml(e.read_ascii_text(), ParenthesesMode::NONE)); break;
-                case PType::LH_TAPPING_SYMBOL: set(idx, TConv::from_xml(e.read_ascii_text(), LHTappingSymbol::DOT)); break;
-                case PType::RH_TAPPING_SYMBOL: set(idx, TConv::from_xml(e.read_ascii_text(), RHTappingSymbol::T)); break;
-                case PType::TEXT_STYLE: set(idx, TConv::from_xml(e.read_ascii_text(), TextStyleType::DEFAULT)); break;
-                case PType::PLAY_COUNT_PRESET: set(idx, TConv::from_xml(e.read_ascii_text(), RepeatPlayCountPreset::X_N)); break;
-                case PType::MEASURE_NUMBER_PLACEMENT:
-                    set(idx, TConv::from_xml(e.read_ascii_text(), MeasureNumberPlacement::ABOVE_SYSTEM));
-                    break;
-                case PType::INSTRUMENT_NAMES_ALIGN:
-                    set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesAlign::RIGHT_RIGHT));
-                    break;
-                case PType::INSTRUMENT_NAMES_FORMAT:
-                    set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesFormat::NAME_IN_TRANSP_NUM));
-                    break;
-                case PType::AUTO_ON_OFF: set(idx, TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO)); break;
-                default: ASSERT_X("unhandled type " + engrave::base::text_ops::number(int(type)));
+    const auto idx = style_idx(tag);
+    if (idx == Sid::NOSTYLE) return false;
+    PType type = value_type(idx);
+    switch (type) {
+        case PType::SPATIUM: set(idx, Spatium(e.read_double())); break;
+        case PType::REAL: {
+            const double val = e.read_double();
+            if (idx == Sid::SMALL_NOTE_MAG && (!loia::is_finite(val) || val <= 0.0)) {
+                break;
             }
-            return true;
-        }
+            set(idx, val);
+        } break;
+        case PType::BOOL: set(idx, bool(e.read_int())); break;
+        case PType::INT: set(idx, e.read_int()); break;
+        case PType::DIRECTION_V: set(idx, DirectionV(e.read_int())); break;
+        case PType::STRING: set(idx, e.read_text()); break;
+        case PType::ALIGN: {
+            Align align = TConv::from_xml(e.read_text(), Align());
+            set(idx, align);
+        } break;
+        case PType::ALIGN_H: {
+            AlignH align = TConv::from_xml(e.read_ascii_text(), AlignH::HCENTER);
+            set(idx, align);
+        } break;
+        case PType::POINT: {
+            double x = e.double_attribute("x", 0.0);
+            double y = e.double_attribute("y", 0.0);
+            set(idx, PointF(x, y));
+            e.read_text();
+        } break;
+        case PType::SIZE: {
+            double x = e.double_attribute("w", 0.0);
+            double y = e.double_attribute("h", 0.0);
+            set(idx, SizeF(x, y));
+            e.read_text();
+        } break;
+        case PType::SCALE: {
+            double sx = e.double_attribute("w", 0.0);
+            double sy = e.double_attribute("h", 0.0);
+            set(idx, ScaleF(sx, sy));
+            e.read_text();
+        } break;
+        case PType::COLOR: {
+            Color c;
+            c.set_red(e.int_attribute("r"));
+            c.set_green(e.int_attribute("g"));
+            c.set_blue(e.int_attribute("b"));
+            c.set_alpha(e.int_attribute("a", 255));
+            set(idx, c);
+            e.read_text();
+        } break;
+        case PType::PLACEMENT_V: set(idx, PlacementV(engrave::base::text_ops::to_int(e.read_text()))); break;
+        case PType::PLACEMENT_H: set(idx, PlacementH(engrave::base::text_ops::to_int(e.read_text()))); break;
+        case PType::DIRECTION_H: set(idx, DirectionH(engrave::base::text_ops::to_int(e.read_text()))); break;
+        case PType::ORIENTATION: set(idx, TConv::from_xml(e.read_ascii_text(), Orientation::HORIZONTAL)); break;
+        case PType::SHARED_LABEL_ORIENTATION: set(idx, TConv::from_xml(e.read_ascii_text(), SharedLabelOrientation::HORIZONTAL)); break;
+        case PType::HOOK_TYPE: set(idx, HookType(engrave::base::text_ops::to_int(e.read_text()))); break;
+        case PType::LINE_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), LineType::SOLID)); break;
+        case PType::CLEF_TO_BARLINE_POS: set(idx, ClefToBarlinePosition(e.read_int())); break;
+        case PType::TIE_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TiePlacement::AUTO)); break;
+        case PType::TIE_DOTS_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TieDotsPlacement::AUTO)); break;
+        case PType::GLISS_STYLE: set(idx, GlissandoStyle(engrave::base::text_ops::to_int(e.read_text()))); break;
+        case PType::GLISS_TYPE: set(idx, GlissandoType(engrave::base::text_ops::to_int(e.read_text()))); break;
+        case PType::TIMESIG_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigPlacement::NORMAL)); break;
+        case PType::TIMESIG_STYLE: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigStyle::NORMAL)); break;
+        case PType::TIMESIG_MARGIN: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigVSMargin::RIGHT_ALIGN_TO_BARLINE)); break;
+        case PType::NOTE_SPELLING_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), NoteSpellingType::STANDARD)); break;
+        case PType::CHORD_PRESET_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), ChordStylePreset::STANDARD)); break;
+        case PType::PARENTHESES_MODE: set(idx, TConv::from_xml(e.read_ascii_text(), ParenthesesMode::NONE)); break;
+        case PType::LH_TAPPING_SYMBOL: set(idx, TConv::from_xml(e.read_ascii_text(), LHTappingSymbol::DOT)); break;
+        case PType::RH_TAPPING_SYMBOL: set(idx, TConv::from_xml(e.read_ascii_text(), RHTappingSymbol::T)); break;
+        case PType::TEXT_STYLE: set(idx, TConv::from_xml(e.read_ascii_text(), TextStyleType::DEFAULT)); break;
+        case PType::PLAY_COUNT_PRESET: set(idx, TConv::from_xml(e.read_ascii_text(), RepeatPlayCountPreset::X_N)); break;
+        case PType::MEASURE_NUMBER_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), MeasureNumberPlacement::ABOVE_SYSTEM)); break;
+        case PType::INSTRUMENT_NAMES_ALIGN: set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesAlign::RIGHT_RIGHT)); break;
+        case PType::INSTRUMENT_NAMES_FORMAT:
+            set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesFormat::NAME_IN_TRANSP_NUM));
+            break;
+        case PType::AUTO_ON_OFF: set(idx, TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO)); break;
+        default: ASSERT_X("unhandled type " + engrave::base::text_ops::number(int(type)));
     }
-    return false;
+    return true;
 }
 
 void MStyle::apply_compat_style_vals(int msc_version) {
@@ -269,12 +259,8 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
                 read_chord_list_hook->read(e);
             }
         } else if (msc_version < 470 && tag.contains("FrameRound")) {
-            auto i = loia::find_if(StyleDef::style_values.begin(), StyleDef::style_values.end(),
-                                   [&](const StyleDef::StyleValue &s) noexcept { return s.xml_name == tag; });
-            if (i != StyleDef::style_values.end()) {
-                const StyleDef::StyleValue &s = *i;
-                set(s.sid, compat::CompatUtils::convert_pre470_frame_radius(e.read_double()));
-            }
+            const auto sid = style_idx(tag);
+            if (sid != Sid::NOSTYLE) set(sid, compat::CompatUtils::convert_pre470_frame_radius(e.read_double()));
         } else if (!read_properties(e)) {
             e.unknown();
         }
@@ -542,10 +528,12 @@ const char *MStyle::value_name(const Sid i) {
 }
 
 Sid MStyle::style_idx(loia::StrView name) {
-    for (const StyleDef::StyleValue &st : StyleDef::style_values) {
-        if (st.xml_name == name) {
-            return st.sid;
-        }
-    }
-    return Sid::NOSTYLE;
+    static const auto index = [] {
+        loia::HashMap<loia::StrView, Sid> result;
+        result.reserve(StyleDef::style_values.size());
+        for (const auto &entry : StyleDef::style_values) result.emplace(entry.xml_name, entry.sid);
+        return result;
+    }();
+    const auto it = index.find(name);
+    return it == index.end() ? Sid::NOSTYLE : it->second;
 }

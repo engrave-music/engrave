@@ -556,6 +556,33 @@ TEST("Edit/RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary") {
     }
 }
 
+TEST("Edit/SpannerPublicationAcrossNestedScopes") {
+    auto document = make_doc();
+    REQUIRE(document);
+    auto &master = master_of(**document);
+    engrave::score::OwnedPtr<engrave::score::Slur> slur(engrave::score::Factory::create_slur(master.dummy()));
+    auto &map = master.spanner_map();
+    const auto &view = map;
+    slur->set_tick({0, 1});
+    slur->set_ticks({1, 4});
+    {
+        engrave::score::SpannerMapBatchScope outer(map);
+        map.add_spanner(slur.get());
+        {
+            engrave::score::SpannerMapBatchScope inner(map);
+            slur->set_tick({1, 4});
+            slur->set_ticks({1, 2});
+        }
+        map.publish_index();
+        CHECK(view.find_overlapping(0, 0).empty());
+        int matches = 0;
+        view.for_each_overlapping(480, 480, [&](const auto &iv) { matches += iv.value == slur.get(); });
+        CHECK(matches == 1);
+        REQUIRE(map.remove_spanner(slur.get()));
+    }
+    CHECK(view.find_contained(0, 2000).empty());
+}
+
 TEST("Edit/SpannerMembershipUsesRegisteredTicksAcrossMovesAndDuplicateEntries") {
     auto document = make_doc();
     REQUIRE(document);

@@ -40,7 +40,7 @@ loia::Optional<T> token(loia::StrView text, T fallback) {
     return value;
 }
 
-Result<Measure *> measure_of(const EditContext &context, const Target &target) {
+Result<Measure *> measure_of(EditContext &context, const Target &target) {
     auto object = context.object(target);
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_measure()) return invalid(loia::format("a {} is not a measure", (*object)->type_name()));

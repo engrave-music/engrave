@@ -70,6 +70,18 @@ static loia::StrView find_xml_tag_by_type(const C &cont, const T &v) {
 
 template <typename T, typename C>
 static loia::Optional<T> try_find_type_by_xml_tag(const C &cont, loia::StrView tag) {
+    // Each enum owns one static vocabulary. Avoid constructing indexes for tiny tables.
+    if constexpr (C{}.size() > 8) {
+        static const auto index = [&] {
+            loia::HashMap<loia::StrView, T> result;
+            result.reserve(cont.size());
+            for (const auto &item : cont) result.emplace(item.xml, item.type);
+            return result;
+        }();
+        const auto found = index.find(tag);
+        if (found == index.end()) return loia::nullopt;
+        return found->second;
+    }
     auto it = loia::find_if(cont.begin(), cont.end(), [tag](const auto &i) { return i.xml == tag; });
     if (it == cont.end()) return loia::nullopt;
     return it->type;

@@ -42,20 +42,16 @@ loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int f
                 else if (item->visible() && !engrave::score::to_rest(item)->is_gap())
                     rests.push_back(item);
             }
-            loia::Vec<const engrave::score::Harmony *> harmonies;
+            loia::HashMap<loia::u64, const engrave::score::Harmony *> harmonies;
             for (const auto *item : segment->annotations()) {
                 if (!item->is_harmony()) continue;
                 const auto *harmony = engrave::score::to_harmony(item);
                 if (harmony->harmony_type() == engrave::score::HarmonyType::STANDARD && !engrave::score::tpc_is_valid(harmony->root_tpc()))
                     report(LintRule::CHORD_SYMBOL_UNPARSED, *item, "The chord symbol has no recognized root.");
-                for (const auto *prior : harmonies) {
-                    if (engrave::score::track2staff(prior->track()) == engrave::score::track2staff(item->track()) &&
-                        prior->harmony_type() == harmony->harmony_type()) {
-                        report(LintRule::CHORD_SYMBOL_DUPLICATE, *item, "Multiple chord symbols share this position.", prior);
-                        break;
-                    }
-                }
-                harmonies.push_back(harmony);
+                const auto key = (loia::u64(engrave::score::track2staff(item->track())) << 32) | loia::u32(harmony->harmony_type());
+                const auto [prior, inserted] = harmonies.emplace(key, harmony);
+                if (!inserted)
+                    report(LintRule::CHORD_SYMBOL_DUPLICATE, *item, "Multiple chord symbols share this position.", prior->second);
             }
         }
         for (const auto *rest : rests)

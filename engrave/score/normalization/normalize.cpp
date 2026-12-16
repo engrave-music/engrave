@@ -14,8 +14,13 @@ using namespace engrave::score;
 // ---------------------------------------------------------------------------
 
 static void insert_span(loia::Vec<NormalizeSpan> &spans, const NormalizeSpan &span) {
-    auto at = spans.begin();
-    while (at != spans.end() && at->end < span.start) ++at;
+    if (spans.empty() || spans.back().end < span.start) {
+        spans.push_back(span);
+        return;
+    }
+    const auto at = loia::lower_bound(spans.begin(), spans.end(), span.start,
+                                      [](const NormalizeSpan &s, const Fraction &start) noexcept { return s.end < start; });
+    if (at != spans.end() && at->start <= span.start && span.end <= at->end) return;
     NormalizeSpan merged = span;
     auto last = at;
     while (last != spans.end() && last->start <= merged.end) {
@@ -24,8 +29,27 @@ static void insert_span(loia::Vec<NormalizeSpan> &spans, const NormalizeSpan &sp
         ++last;
     }
     const auto index = static_cast<loia::usize>(at - spans.begin());
-    spans.erase(at, last);
-    spans.insert(spans.begin() + index, merged);
+    if (last == at) {
+        spans.insert(spans.begin() + index, merged);
+    } else {
+        spans[index] = merged;
+        if (at + 1 != last) spans.erase(at + 1, last);
+    }
+}
+
+static void merge_spans(loia::Vec<NormalizeSpan> &dest, const loia::Vec<NormalizeSpan> &source) {
+    if (source.empty()) return;
+    loia::Vec<NormalizeSpan> merged;
+    merged.reserve(dest.size() + source.size());
+    loia::usize i = 0, j = 0;
+    while (i < dest.size() || j < source.size()) {
+        const auto &span = j == source.size() || (i < dest.size() && dest[i].start < source[j].start) ? dest[i++] : source[j++];
+        if (merged.empty() || merged.back().end < span.start)
+            merged.push_back(span);
+        else
+            merged.back().end = loia::max(merged.back().end, span.end);
+    }
+    dest = loia::move(merged);
 }
 
 void engrave::score::NormalizeState::mark_full(NormalizeDeps reason) {
@@ -71,7 +95,7 @@ void engrave::score::NormalizeState::merge_scope_into_repair() {
         return;
     }
     repair_scope = Scope::MEASURES;
-    for (const auto &span : spans) insert_span(repair_spans, span);
+    merge_spans(repair_spans, spans);
     repair_deps |= deps;
 }
 
@@ -84,7 +108,7 @@ void engrave::score::NormalizeState::merge_repair_into_scope() {
         return;
     }
     scope = Scope::MEASURES;
-    for (const auto &span : repair_spans) insert_span(spans, span);
+    merge_spans(spans, repair_spans);
     deps |= repair_deps;
 }
 
@@ -343,8 +367,9 @@ static bool narrow_eligible(Score &score, const NormalizeOptions &options) {
 }
 
 static bool span_visited(const loia::Vec<NormalizeSpan> &visited, const NormalizeSpan &span) {
-    return loia::any_of(visited.begin(), visited.end(),
-                        [&](const NormalizeSpan &done) noexcept { return done.start <= span.start && span.end <= done.end; });
+    const auto it = loia::lower_bound(visited.begin(), visited.end(), span.start,
+                                      [](const NormalizeSpan &done, const Fraction &start) noexcept { return done.end < start; });
+    return it != visited.end() && it->start <= span.start && span.end <= it->end;
 }
 
 static bool run_measure_content(Score &score, Measure *measure, const NormalizeOptions &options, bool run_derive, bool run_repair) {
@@ -418,8 +443,10 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
     auto &tracking = master.normalize_tracking;
     auto &stats = tracking.stats;
     loia::Vec<Score *> work;
-    for (auto *score : scores)
+    for (auto *score : scores) {
+        score->spanner_map().publish_index();
         if (needs_normalization(*score, options, run_repair)) work.push_back(score);
+    }
     stats.scores_skipped += scores.size() - work.size();
     if (work.empty()) return;
 
@@ -572,20 +599,17 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
 }
 
 void engrave::score::derive_state(MasterScore &master, NormalizeOptions options) {
-    loia::Vec<Score *> scores;
-    for (auto *score : master.score_list()) scores.push_back(score);
+    auto scores = master.score_list();
     normalize_scores(master, scores, options, /*run_derive=*/true, /*run_repair=*/false);
 }
 
 void engrave::score::repair_document(MasterScore &master, NormalizeOptions options) {
-    loia::Vec<Score *> scores;
-    for (auto *score : master.score_list()) scores.push_back(score);
+    auto scores = master.score_list();
     normalize_scores(master, scores, options, /*run_derive=*/false, /*run_repair=*/true);
 }
 
 void engrave::score::normalize_document(MasterScore &master, NormalizeOptions options) {
-    loia::Vec<Score *> scores;
-    for (auto *score : master.score_list()) scores.push_back(score);
+    auto scores = master.score_list();
     normalize_scores(master, scores, options, /*run_derive=*/true, /*run_repair=*/true);
 }
 

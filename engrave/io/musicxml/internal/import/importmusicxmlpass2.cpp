@@ -2170,6 +2170,7 @@ Err MusicXmlParserPass2::parse(const XmlStreamReader &parsed) {
  */
 
 Err MusicXmlParserPass2::parse() {
+    engrave::score::SpannerMapBatchScope spanner_scope(score_->spanner_map());
     bool found = false;
     while (e_.read_next_start_element()) {
         if (e_.name() == "score-partwise") {
@@ -6142,7 +6143,7 @@ void MusicXmlParserPass2::barline(const loia::String &part_id, Measure *measure,
 //---------------------------------------------------------
 //   findRedundantVolta
 //---------------------------------------------------------
-static Volta *find_redundant_volta(const track_idx_t track, const Measure *measure) {
+static Volta *find_redundant_volta(const track_idx_t track, Measure *measure) {
     auto spanners = measure->score()->spanner_map().find_overlapping(measure->tick().ticks(), measure->end_tick().ticks());
     for (auto spanner : spanners) {
         if (spanner.value->is_volta() && track2staff(spanner.value->track()) != track2staff(track)) {

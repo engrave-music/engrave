@@ -1800,13 +1800,27 @@ public:
     void update_line();
     void set_nval(const NoteVal &, Fraction = {-1, 1});
 
-    inline NoteEventList &play_events() { return play_events_; }
+    inline loia::Span<const NoteEvent> play_events() const {
+        static const NoteEvent default_event{};
+        if (implicit_event_) return {&default_event, 1};
+        return play_events_.as_span();
+    }
 
-    inline const NoteEventList &play_events() const { return play_events_; }
+    inline NoteEvent *note_event(int idx) {
+        if (implicit_event_) {
+            play_events_.emplace_back();
+            implicit_event_ = false;
+        }
+        return &play_events_[idx];
+    }
 
-    inline NoteEvent *note_event(int idx) { return &play_events_[idx]; }
-
-    inline void set_play_events(const NoteEventList &l) { play_events_ = l; }
+    inline void set_play_events(const NoteEventList &l) {
+        implicit_event_ = l.size() == 1 && l.front().is_default();
+        if (implicit_event_)
+            play_events_ = NoteEventList{};
+        else
+            play_events_ = l;
+    }
 
     loia::SmallVec<Spanner *, 4> spanner_for() const;
     loia::SmallVec<Spanner *, 4> spanner_back() const;
@@ -2012,7 +2026,7 @@ private:
     TieId tie_back_{};
 
     bool harmonic_ = false;
-
+    bool implicit_event_ = true;
     bool has_parens_ = false;
 
     loia::Vec<ItemId> el_; // fingering, other text, symbols or images

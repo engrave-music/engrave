@@ -1542,8 +1542,7 @@ void TWrite::write_properties(const TextBase *item, XmlWriter &xml, WriteContext
         write_property(item, xml, spp.pid);
     }
     if (write_text) {
-        loia::String generated;
-        const auto &text = item->xml_text(generated);
+        const auto &text = item->xml_text();
         if (!item->is_dynamic() || Dynamic::dynamic_text(to_dynamic(item)->dynamic_type()) != text) xml.write_xml("text", text, true);
     }
 

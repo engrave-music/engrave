@@ -12,6 +12,7 @@ using namespace engrave::score;
 void engrave::score::normalize_measure_notes(Measure &value, bool include_hidden_staves) {
     Measure *measure = &value;
     Score &dom = *measure->score();
+    dom.spanner_map().publish_index();
     for (staff_idx_t staff_idx = 0; staff_idx < dom.nstaves(); ++staff_idx) {
         const Staff *staff = dom.staff(staff_idx);
         if (!include_hidden_staves && !staff->show()) {
@@ -25,20 +26,22 @@ void engrave::score::normalize_measure_notes(Measure &value, bool include_hidden
 
             // Trills may carry an accidental into this measure that requires a force-restate
             int ticks = measure->tick().ticks();
-            auto spanners = dom.spanner_map().find_overlapping(ticks, ticks, true);
-            for (auto iter : spanners) {
-                Spanner *spanner = iter.value;
-                if (spanner->staff_idx() != staff_idx || !spanner->is_trill() || spanner->tick() == measure->tick() ||
-                    spanner->tick2() == measure->tick()) {
-                    continue;
-                }
-                Ornament *ornament = to_trill(spanner)->ornament();
-                Note *trill_note = ornament ? ornament->note_above() : nullptr;
-                if (trill_note && trill_note->accidental() && ornament->show_accidental() == OrnamentShowAccidental::DEFAULT) {
-                    int line = abs_step(trill_note->tpc(), trill_note->epitch());
-                    as.set_force_restate_accidental(line, true);
-                }
-            }
+            dom.spanner_map().for_each_overlapping(
+                ticks, ticks,
+                [&](const auto &iter) {
+                    Spanner *spanner = iter.value;
+                    if (spanner->staff_idx() != staff_idx || !spanner->is_trill() || spanner->tick() == measure->tick() ||
+                        spanner->tick2() == measure->tick()) {
+                        return;
+                    }
+                    Ornament *ornament = to_trill(spanner)->ornament();
+                    Note *trill_note = ornament ? ornament->note_above() : nullptr;
+                    if (trill_note && trill_note->accidental() && ornament->show_accidental() == OrnamentShowAccidental::DEFAULT) {
+                        int line = abs_step(trill_note->tpc(), trill_note->epitch());
+                        as.set_force_restate_accidental(line, true);
+                    }
+                },
+                true);
         }
 
         const TrackRange track_range = staff->part()->track_range();
@@ -140,6 +143,7 @@ void engrave::score::detail::derive_measure_anchors(Score &, Measure *measure, c
 
 void engrave::score::detail::derive_anchors(Score &score, bool include_hidden_staves) {
     if (!include_hidden_staves && score.all_staves_invisible()) return;
+    SpannerMapBatchScope scope(score.spanner_map());
     // Temporal setters can reindex the registry, so retain a stable work list.
     loia::Vec<Spanner *> spanners;
     for (const auto &[tick, spanner] : score.spanner_map().map()) spanners.push_back(spanner);
@@ -172,6 +176,7 @@ void engrave::score::detail::derive_anchors(Score &score, bool include_hidden_st
         score.spanner_map().add_spanner(spanner);
     }
     score.spanner_map().update();
+    score.spanner_map().publish_index();
 }
 
 void engrave::score::detail::derive_measure_content(Score &score, Measure *measure, const NormalizeOptions &options) {

@@ -799,26 +799,17 @@ void EngravingObject::unlink_tracked_impl() {
     }
 }
 
+const LinkGroupPool *EngravingObject::linked_pool() const noexcept { return link_group_id_ && score_ ? score_->link_pool() : nullptr; }
+
 SmallLinkList EngravingObject::link_list() {
-    if (link_group_id_ != 0) {
-        if (const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
-            return pool->members(link_group_id_);
-        }
-    }
     SmallLinkList result;
-    result.push_back(this);
+    for_each_linked([&](EngravingObject *object) { result.push_back(object); });
     return result;
 }
 
 ConstLinkList EngravingObject::link_list() const {
-    if (link_group_id_ != 0) {
-        if (const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
-            const auto members = pool->members(link_group_id_);
-            return {members.begin(), members.end()};
-        }
-    }
     ConstLinkList result;
-    result.push_back(this);
+    for_each_linked([&](const EngravingObject *object) { result.push_back(object); });
     return result;
 }
 

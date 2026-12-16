@@ -78,12 +78,37 @@ void diff_ranges(DriftKind kind, loia::StrView label, loia::Span<const LayoutFin
     }
 }
 
-bool beam_members_overlap(loia::Span<const ElementId> a, loia::Span<const ElementId> b) {
-    for (const auto &id : a) {
-        if (loia::find(b.begin(), b.end(), id) != b.end()) return true;
+// Both scans test presence, so matching an equal key must not consume it.
+// Sort ordinals only, then emit in the original fingerprint order.
+template <typename T, typename Less>
+struct GroupDiff {
+    loia::Vec<loia::usize> current_order;
+    loia::Vec<loia::u8> added;
+    loia::Vec<loia::u8> removed;
+
+    GroupDiff(const loia::Vec<T> &base, const loia::Vec<T> &cur, Less less) {
+        const auto order = [&](const auto &rows) {
+            loia::Vec<loia::usize> indices;
+            indices.reserve(rows.size());
+            for (loia::usize i = 0; i < rows.size(); ++i) indices.push_back(i);
+            loia::sort(indices.begin(), indices.end(), [&](auto i, auto j) noexcept { return less(rows[i], rows[j]); });
+            return indices;
+        };
+        const auto missing = [&](const auto &a, const auto &ai, const auto &b, const auto &bi) {
+            auto flags = loia::Vec<loia::u8>::filled(a.size(), 0);
+            loia::usize j = 0;
+            for (auto i : ai) {
+                while (j < bi.size() && less(b[bi[j]], a[i])) ++j;
+                flags[i] = j == bi.size() || less(a[i], b[bi[j]]);
+            }
+            return flags;
+        };
+        const auto base_order = order(base);
+        current_order = order(cur);
+        added = missing(cur, current_order, base, base_order);
+        removed = missing(base, base_order, cur, current_order);
     }
-    return false;
-}
+};
 
 } // namespace
 
@@ -95,9 +120,14 @@ loia::Vec<LayoutDriftItem> diff_layout_fingerprints(const LayoutFingerprint &bas
     diff_ranges(DriftKind::PAGE_BOUNDARY_MOVED, "page", baseline.pages.as_span(), current.pages.as_span(), items);
 
     // 2. MMRest regroupings.
-    for (const auto &cur_mm : current.mmrests) {
-        const bool exact = loia::any_of(baseline.mmrests.begin(), baseline.mmrests.end(), [&](const auto &b) { return b == cur_mm; });
-        if (!exact) {
+    const GroupDiff rests(baseline.mmrests, current.mmrests, [](const auto &a, const auto &b) noexcept {
+        if (a.first != b.first) return a.first < b.first;
+        if (a.last != b.last) return a.last < b.last;
+        return a.count < b.count;
+    });
+    for (loia::usize i = 0; i < current.mmrests.size(); ++i) {
+        const auto &cur_mm = current.mmrests[i];
+        if (rests.added[i]) {
             items.push_back({
                 .kind = DriftKind::MMREST_REGROUPED,
                 .at = measure_pos(cur_mm.first, cur_mm.first_eid),
@@ -107,12 +137,20 @@ loia::Vec<LayoutDriftItem> diff_layout_fingerprints(const LayoutFingerprint &bas
             });
         }
     }
-    for (const auto &base_mm : baseline.mmrests) {
-        const bool exact = loia::any_of(current.mmrests.begin(), current.mmrests.end(), [&](const auto &c) { return c == base_mm; });
-        if (exact) continue;
-        const bool overlapped = loia::any_of(current.mmrests.begin(), current.mmrests.end(),
-                                             [&](const auto &c) { return c.first <= base_mm.last && c.last >= base_mm.first; });
-        if (!overlapped) {
+    // Prefix maxima also cover overlapping or nested ranges in imported fingerprints.
+    loia::Vec<loia::i32> max_end;
+    max_end.reserve(current.mmrests.size());
+    for (auto i : rests.current_order) {
+        const auto last = current.mmrests[i].last;
+        max_end.push_back(max_end.empty() ? last : loia::max(last, max_end.back()));
+    }
+    for (loia::usize i = 0; i < baseline.mmrests.size(); ++i) {
+        if (!rests.removed[i]) continue;
+        const auto &base_mm = baseline.mmrests[i];
+        const auto &order = rests.current_order;
+        const auto end = loia::upper_bound(order.begin(), order.end(), base_mm.last,
+                                           [&](auto last, auto j) noexcept { return last < current.mmrests[j].first; });
+        if (end == order.begin() || max_end[end - order.begin() - 1] < base_mm.first) {
             items.push_back({
                 .kind = DriftKind::MMREST_REGROUPED,
                 .at = measure_pos(base_mm.first, base_mm.first_eid),
@@ -161,10 +199,12 @@ loia::Vec<LayoutDriftItem> diff_layout_fingerprints(const LayoutFingerprint &bas
     }
 
     // 4. Beam membership changes.
-    for (const auto &cb : current.beams) {
-        const bool exact =
-            loia::any_of(baseline.beams.begin(), baseline.beams.end(), [&](const auto &bb) { return bb.members == cb.members; });
-        if (!exact) {
+    const GroupDiff beams(baseline.beams, current.beams, [](const auto &a, const auto &b) noexcept { return a.members < b.members; });
+    loia::Vec<ElementId> members;
+    for (loia::usize i = 0; i < current.beams.size(); ++i) {
+        const auto &cb = current.beams[i];
+        members.append_range(cb.members.as_span());
+        if (beams.added[i]) {
             items.push_back({
                 .kind = DriftKind::BEAM_SPAN_SHIFTED,
                 .at = cb.start_pos,
@@ -175,12 +215,13 @@ loia::Vec<LayoutDriftItem> diff_layout_fingerprints(const LayoutFingerprint &bas
             });
         }
     }
-    for (const auto &bb : baseline.beams) {
-        const bool exact =
-            loia::any_of(current.beams.begin(), current.beams.end(), [&](const auto &cb) { return cb.members == bb.members; });
-        if (exact) continue;
-        const bool overlapped = loia::any_of(current.beams.begin(), current.beams.end(), [&](const auto &cb) {
-            return beam_members_overlap(bb.members.as_span(), cb.members.as_span());
+    loia::sort(members.begin(), members.end(), [](const auto &a, const auto &b) noexcept { return a < b; });
+    for (loia::usize i = 0; i < baseline.beams.size(); ++i) {
+        if (!beams.removed[i]) continue;
+        const auto &bb = baseline.beams[i];
+        const bool overlapped = loia::any_of(bb.members.begin(), bb.members.end(), [&](const auto &id) {
+            const auto found = loia::lower_bound(members.begin(), members.end(), id);
+            return found != members.end() && *found == id;
         });
         if (!overlapped) {
             items.push_back({

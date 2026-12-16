@@ -546,9 +546,7 @@ NoteHeadGroup NoteHead::head_group() const {
     return group;
 }
 
-Note::Note(DummyParentOr<Chord> ch) : EngravingItem(ElementType::NOTE, ch, ElementFlag::NOTHING) {
-    play_events_.push_back(NoteEvent()); // add default play event
-}
+Note::Note(DummyParentOr<Chord> ch) : EngravingItem(ElementType::NOTE, ch, ElementFlag::NOTHING) {}
 
 Note::~Note() {
     Accidental *acc = resolve(accidental_);
@@ -689,6 +687,7 @@ Note::Note(const Note &n, Note *link_source) : EngravingItem(n, link_source != n
         has_parens_ = n.has_parens_;
         el_ = n.el_;
         play_events_ = n.play_events_;
+        implicit_event_ = n.implicit_event_;
         spanner_for_ = n.spanner_for_;
         spanner_back_ = n.spanner_back_;
         jump_points_.copy_from_for_checkpoint(n.jump_points_, this);
@@ -747,6 +746,7 @@ Note::Note(const Note &n, Note *link_source) : EngravingItem(n, link_source != n
     }
 
     play_events_ = n.play_events_;
+    implicit_event_ = n.implicit_event_;
 
     if (LaissezVib *src_lv = n.laissez_vib()) {
         Tie *tf = Factory::copy_laissez_vib(score(), *src_lv);

@@ -30,6 +30,19 @@ Result<loia::Box<Document>> doc_with_part(loia::StrView instrument_id) {
     return doc;
 }
 
+TEST("TextOps/EscapeAndUnescapeExactlyOneLayer") {
+    using engrave::score::TextBase;
+    CHECK(TextBase::escape(loia::String("<a & 'b'>")) == "&lt;a &amp; &apos;b&apos;&gt;");
+    CHECK(TextBase::un_escape(loia::String("&amp;apos;&amp;quot;&amp;lt;")) == "&apos;&quot;&lt;");
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    DeletePtr<engrave::score::Text> text(engrave::score::Factory::create_text(master_of(**doc).dummy()));
+    text->set_xml_text("a\tb\nc");
+    CHECK(text->plain_text() == "a b\nc");
+    text->set_xml_text("x<b>élan &amp; 音</b>y");
+    CHECK(text->plain_text() == "xélan & 音y");
+}
+
 TEST("TextOps/PlainTextRoundTripAllTypes") {
     using namespace engrave::score;
     auto doc = blank_pair();

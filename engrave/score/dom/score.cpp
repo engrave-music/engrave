@@ -1638,6 +1638,11 @@ BeatsPerSecond Score::multiplied_tempo_at_utick(int utick) const {
 //    return a list of scores containing the root score
 //    and all part scores (if there are any)
 
+ScoreListView Score::score_list_view() {
+    auto *root = master_score();
+    return {root, {root->excerpts().data(), root->excerpts().size()}};
+}
+
 loia::Vec<Score *> Score::score_list() {
     loia::Vec<Score *> scores;
     MasterScore *root = master_score();

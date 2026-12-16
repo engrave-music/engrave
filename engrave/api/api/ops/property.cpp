@@ -116,7 +116,7 @@ Result<ResolvedAuthored> resolve_authored_target(const MasterScore &master, cons
 }
 
 // The element of a step, provided its type lets an edit set (or reset) the property.
-Result<EngravingObject *> settable_object(const EditContext &context, const Target &target, Pid pid, bool allow_encoded = false) {
+Result<EngravingObject *> settable_object(EditContext &context, const Target &target, Pid pid, bool allow_encoded = false) {
     auto object = context.object(target);
     if (!object) return object;
     if (pid == Pid::TIMESIG_ACTUAL && (*object)->score() != &context.master())

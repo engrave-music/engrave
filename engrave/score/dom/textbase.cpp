@@ -517,7 +517,6 @@ TextBase::TextBase(const TextBase &st) : TextBase(st.type(), st) {}
 TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, st) {
     base_format_ = st.base_format_;
     text_ = st.text_;
-    text_invalid_ = st.text_invalid_;
     layout_to_parent_width_ = st.layout_to_parent_width_;
 
     text_style_type_ = st.text_style_type_;
@@ -603,10 +602,14 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
     blocks.clear();
     blocks.emplace_back();
     CharFormat format = base_format;
-    auto append_character = [&](char32_t code) {
+    loia::String run;
+    auto append_character = [&](char32_t code) { engrave::base::text_ops::append_char(run, code == U'\t' ? U' ' : code); };
+    auto flush_run = [&] {
+        if (run.empty()) return;
         auto &block = blocks.back();
         block.remove_empty_fragment();
-        block.append(format, engrave::base::text_ops::from_ucs4(code == U'\t' ? U' ' : code));
+        block.append(format, run);
+        run.clear();
     };
 
     int state = 0;
@@ -617,12 +620,14 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
         const char32_t c = step.cp;
         if (state == 0) {
             if (c == U'<') {
+                flush_run();
                 state = 1;
                 token.clear();
             } else if (c == U'&') {
                 state = 2;
                 token.clear();
             } else if (c == U'\n') {
+                flush_run();
                 auto &block = blocks.back();
                 if (block.fragments().empty()) {
                     block.insert_empty_fragment_if_needed(format);
@@ -660,6 +665,7 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
                         }
                         format.set_font_family("ScoreText");
                         append_character(code);
+                        flush_run();
                         format = fmt;
                     } else {
                         LOGD("unknown symbol <%s>", sym.c_str());
@@ -710,6 +716,7 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
             }
         }
     }
+    flush_run();
 }
 
 void layout_text_frame(const Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width, double spatium_value,
@@ -747,8 +754,7 @@ void layout_text_frame(const Font &base_font, FrameType frame_type, Spatium fram
 void TextBase::create_blocks() { create_blocks(mutldata()); }
 
 void TextBase::create_blocks(LayoutData *ldata, bool source_only, const loia::String *display_text) const {
-    // Capture markup before clearing blocks in case text_invalid_ reads ldata().
-    const loia::String source = display_text ? *display_text : xml_text();
+    const auto &source = display_text ? *display_text : xml_text();
     parse_xml_text_to_blocks(score(), source, base_format_, ldata->blocks, source_only);
     ldata->layout_invalid = false;
 }
@@ -1025,7 +1031,6 @@ static bool has_display_text(const TextBase &item) { return item.is_capo() || it
 void TextBase::gen_text() {
     if (has_display_text(*this)) return;
     text_ = gen_text(ldata());
-    text_invalid_ = false;
 }
 
 void TextBase::set_plain_text(PlainText text) {
@@ -1150,7 +1155,6 @@ void TextBase::set_xml_text(const loia::String &s) {
 
 void TextBase::set_xml_text_impl(const loia::String &s) {
     text_ = s;
-    text_invalid_ = false;
     mutldata()->blocks.clear();
     mutldata()->layout_invalid = true;
 }
@@ -1206,6 +1210,7 @@ loia::Vec<TextFragment> TextBase::fragment_list() const {
 //    return plain text with symbols
 
 loia::String TextBase::plain_text() const {
+    if (!text_.contains('<') && !text_.contains('&') && !text_.contains('\t')) return text_;
     loia::String s;
 
     LayoutData source;
@@ -1225,35 +1230,19 @@ loia::String TextBase::plain_text() const {
     return s;
 }
 
-loia::String TextBase::xml_text() const {
-    loia::String generated;
-    const auto &source = xml_text(generated);
-    if (&source == &generated) return generated;
-    return source;
-}
-
-const loia::String &TextBase::xml_text(loia::String &generated) const {
-    if (has_display_text(*this) || !text_invalid_ || !has_layout_data()) {
-        return text_;
-    }
-
-    generated = gen_text(ldata());
-    return generated;
-}
-
 loia::String TextBase::un_escape(loia::String s) {
     engrave::base::text_ops::replace_in_place(s, "&lt;", "<");
     engrave::base::text_ops::replace_in_place(s, "&gt;", ">");
-    engrave::base::text_ops::replace_in_place(s, "&amp;", "&");
     engrave::base::text_ops::replace_in_place(s, "&apos;", "'");
     engrave::base::text_ops::replace_in_place(s, "&quot;", "\"");
+    engrave::base::text_ops::replace_in_place(s, "&amp;", "&");
     return s;
 }
 
 loia::String TextBase::escape(loia::String s) {
+    engrave::base::text_ops::replace_in_place(s, "&", "&amp;");
     engrave::base::text_ops::replace_in_place(s, "<", "&lt;");
     engrave::base::text_ops::replace_in_place(s, ">", "&gt;");
-    engrave::base::text_ops::replace_in_place(s, "&", "&amp;");
     engrave::base::text_ops::replace_in_place(s, "'", "&apos;");
     engrave::base::text_ops::replace_in_place(s, "\"", "&quot;");
     return s;
@@ -1325,10 +1314,6 @@ PropertyValue TextBase::get_property_impl(Pid property_id) const {
 }
 
 bool TextBase::set_property_impl(Pid pid, const PropertyValue &v) {
-    if (!has_display_text(*this) && text_invalid_ && has_layout_data() && ldata()->is_valid()) {
-        gen_text();
-    }
-
     bool rv = true;
     switch (pid) {
         case Pid::COLOR:

@@ -254,6 +254,32 @@ struct ScoreSlotTable {
     }
 };
 
+// Borrowed for traversals that do not change the excerpt list.
+struct ScoreListView {
+    Score *root;
+    loia::Span<Excerpt *const> excerpts;
+
+    struct Iterator {
+        Score *current;
+        loia::Span<Excerpt *const> excerpts;
+        loia::usize next = 0;
+
+        inline Score *operator*() const noexcept { return current; }
+
+        inline Iterator &operator++() noexcept {
+            current = nullptr;
+            while (!current && next < excerpts.size()) current = excerpts[next++]->excerpt_score();
+            return *this;
+        }
+
+        inline bool operator!=(decltype(nullptr)) const noexcept { return current != nullptr; }
+    };
+
+    inline Iterator begin() const noexcept { return {root, excerpts}; }
+
+    inline auto end() const noexcept { return nullptr; }
+};
+
 struct Score : EngravingObject {
 private:
     // Declared first so score_slots_, dom_pool_, and link_pool_ outlive all DOM children and layout teardown.
@@ -763,6 +789,7 @@ public:
     engrave::Result<MeasureBase *> insert_box(MeasureBase *box, MeasureBase *before_measure = nullptr,
                                               const InsertMeasureOptions &options = InsertMeasureOptions());
 
+    ScoreListView score_list_view();
     loia::Vec<Score *> score_list();
     loia::Vec<const Score *> score_list() const;
 

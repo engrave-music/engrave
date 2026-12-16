@@ -79,6 +79,8 @@ export extern "C++" {
 
     private:
         loia::Vec<DetachedRoot> sources_;
+        loia::HashSet<DomId> source_ids_;
+        loia::HashSet<Excerpt *> excerpts_;
         loia::Vec<MStaff> mstaves_;
         loia::Vec<EngravingItem *> layout_items_;
     };

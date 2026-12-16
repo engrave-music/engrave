@@ -16,6 +16,30 @@ using namespace music_api_test;
 
 namespace {
 
+TEST("LayoutDrift/CanonicalPresencePreservesDuplicatesOverlapAndOrder") {
+    LayoutFingerprint base, current;
+    base.mmrests.push_back({2, 4, 3});
+    base.mmrests.push_back({10, 12, 3});
+    current.mmrests.push_back({7, 8, 2});
+    current.mmrests.push_back({1, 3, 3});
+    const auto beam = [](loia::u64 first, loia::u64 second) {
+        return LayoutFingerprint::BeamEntry{.members = loia::Vec<ElementId>::of(ElementId{0, first}, ElementId{0, second})};
+    };
+    base.beams.push_back(beam(1, 2));
+    base.beams.push_back(beam(4, 5));
+    base.beams.push_back(beam(8, 9));
+    current.beams.push_back(beam(4, 5));
+    current.beams.push_back(beam(2, 3));
+    current.beams.push_back(beam(4, 5));
+    const auto diff = diff_layout_fingerprints(base, current);
+    REQUIRE(diff.size() == 5u);
+    CHECK(diff[0].at.measure_index == 7);
+    CHECK(diff[1].at.measure_index == 1);
+    CHECK(diff[2].at.measure_index == 10);
+    CHECK(diff[3].element == (ElementId{0, 2}));
+    CHECK(diff[4].element == (ElementId{0, 8}));
+}
+
 loia::u64 total_layouts(const Document &doc, const ScoreSel &sel = {}) {
     auto stats = doc.layout_stats(sel);
     CHECK(stats);

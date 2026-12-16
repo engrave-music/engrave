@@ -1253,6 +1253,15 @@ struct LinkGroupPool {
     loia::usize group_size(loia::u32 group_id) const noexcept;
     bool contains(loia::u32 group_id, DomId member) const noexcept;
     SmallLinkList members(loia::u32 group_id) const;
+
+    template <typename Visit>
+    inline void for_each_member(loia::u32 group_id, Visit &&visit) const {
+        if (!group_id || group_id >= groups_.size()) return;
+        for (DomId id : groups_[group_id].members) {
+            if (auto *object = resolve(id)) visit(object);
+        }
+    }
+
     EngravingObject *main_element(loia::u32 group_id) const;
 
     inline loia::u32 live_group_count() const noexcept { return live_group_count_; }

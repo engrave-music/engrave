@@ -338,7 +338,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
             staff_list = ostaff->staff_list();
             element->set_system_flag(false);
         } else {
-            for (Score *s : score_list()) {
+            for (Score *s : score_list_view()) {
                 staff_list.push_back(s->staff(0)); // system objects always appear on the top staff
                 for (Staff *staff : s->system_object_staves()) {
                     IF_ASSERT_FAILED(staff->idx() != engrave::base::nidx) { continue; }
@@ -494,7 +494,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
                     }
                 }
             }
-            for (Score *s : score_list()) {
+            for (Score *s : score_list_view()) {
                 if (s != lb->score()) {
                     Measure *nm = s->tick2measure(m->tick());
                     propagate_section_break(lb, nm);
@@ -776,24 +776,20 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
             //
             if (element->is_slur() && sp != nsp) {
                 if (sp->start_element()) {
-                    const auto sel = sp->start_element()->link_list();
-                    for (EngravingObject *ee : sel) {
-                        EngravingItem *e = static_cast<EngravingItem *>(ee);
-                        if (e->score() == nsp->score() && e->track() == nsp->track()) {
-                            nsp->set_start_element(e);
-                            break;
-                        }
-                    }
+                    EngravingItem *match = nullptr;
+                    sp->start_element()->for_each_linked([&](EngravingObject *ee) {
+                        auto *e = static_cast<EngravingItem *>(ee);
+                        if (!match && e->score() == nsp->score() && e->track() == nsp->track()) match = e;
+                    });
+                    if (match) nsp->set_start_element(match);
                 }
                 if (sp->end_element()) {
-                    const auto eel = sp->end_element()->link_list();
-                    for (EngravingObject *ee : eel) {
-                        EngravingItem *e = static_cast<EngravingItem *>(ee);
-                        if (e->score() == nsp->score() && e->track() == nsp->track2()) {
-                            nsp->set_end_element(e);
-                            break;
-                        }
-                    }
+                    EngravingItem *match = nullptr;
+                    sp->end_element()->for_each_linked([&](EngravingObject *ee) {
+                        auto *e = static_cast<EngravingItem *>(ee);
+                        if (!match && e->score() == nsp->score() && e->track() == nsp->track2()) match = e;
+                    });
+                    if (match) nsp->set_end_element(match);
                 }
             }
 

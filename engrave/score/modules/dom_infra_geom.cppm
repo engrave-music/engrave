@@ -21,6 +21,8 @@
  */
 
 module;
+#include <loia/macros/assert.h>
+
 #include "engrave/base/macros/global.h"
 
 export module engrave.score.dom:infra_geom;
@@ -188,10 +190,12 @@ struct FlatIntervalIndex {
 
     void find_overlapping(Scalar start, Scalar stop, IntervalList &out) const {
         out.clear();
-        if (items_.empty()) {
-            return;
-        }
+        for_each_overlapping(start, stop, [&](const Interval &iv) { out.push_back(iv); });
+    }
 
+    template <typename Visit>
+    void for_each_overlapping(Scalar start, Scalar stop, Visit &&visit) const {
+        if (items_.empty()) return;
         const auto upper =
             loia::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) noexcept { return s < iv.start; });
         const loia::usize end_idx = static_cast<loia::usize>(upper - items_.begin());
@@ -202,7 +206,7 @@ struct FlatIntervalIndex {
         if (tree_.empty() || end_idx <= kBlockSize) {
             for (loia::usize i = 0; i < end_idx; ++i) {
                 if (items_[i].stop >= start) {
-                    out.push_back(items_[i]);
+                    visit(items_[i]);
                 }
             }
             return;
@@ -228,7 +232,7 @@ struct FlatIntervalIndex {
                 const loia::usize limit = loia::min(f.begin + kBlockSize, end_idx);
                 for (loia::usize i = f.begin; i < limit; ++i) {
                     if (items_[i].stop >= start) {
-                        out.push_back(items_[i]);
+                        visit(items_[i]);
                     }
                 }
                 continue;
@@ -847,6 +851,31 @@ struct SpannerMap {
     IntervalList find_contained(int start, int stop, bool exclude_collisions = false) const;
     IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) const;
 
+    template <typename Visit>
+    void for_each_overlapping(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+        LOIA_DEBUG_ASSERT(!dirty_);
+        (exclude_collisions ? collision_free_index_ : index_).for_each_overlapping(start, stop, [&](const IdInterval &iv) {
+            if (auto *sp = resolve_spanner(score_, iv.value)) {
+                Interval resolved;
+                resolved.start = iv.start;
+                resolved.stop = iv.stop;
+                resolved.value = sp;
+                visit(resolved);
+            }
+        });
+    }
+
+    // Editing may need a snapshot before the outer publication boundary.
+    inline IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) {
+        publish_index();
+        return static_cast<const SpannerMap &>(*this).find_overlapping(start, stop, exclude_collisions);
+    }
+
+    inline IntervalList find_contained(int start, int stop, bool exclude_collisions = false) {
+        publish_index();
+        return static_cast<const SpannerMap &>(*this).find_contained(start, stop, exclude_collisions);
+    }
+
     inline MapView map() const noexcept { return MapView{&map_, score_}; }
 
     inline const StorageMap &id_map() const noexcept { return map_; }
@@ -881,9 +910,15 @@ struct SpannerMap {
         members_.clear();
         index_.clear();
         collision_free_index_.clear();
+        dirty_ = false;
     }
 
-    void update();
+    inline void update() {
+        dirty_ = true;
+        if (!defer_depth_) publish_index();
+    }
+
+    void publish_index();
 #ifndef NDEBUG
     void dump() const;
 #endif
@@ -906,6 +941,24 @@ private:
     void index_member(SpannerId id, int tick);
     FlatIntervalIndex<SpannerId> index_;
     FlatIntervalIndex<SpannerId> collision_free_index_;
+    friend struct SpannerMapBatchScope;
+    loia::usize defer_depth_ = 0;
+    bool dirty_ = false;
+};
+
+struct SpannerMapBatchScope {
+    inline explicit SpannerMapBatchScope(SpannerMap &map) noexcept : map_(&map) { ++map_->defer_depth_; }
+
+    SpannerMapBatchScope(const SpannerMapBatchScope &) = delete;
+    SpannerMapBatchScope &operator=(const SpannerMapBatchScope &) = delete;
+
+    inline SpannerMapBatchScope(SpannerMapBatchScope &&other) noexcept : map_(other.map_) { other.map_ = nullptr; }
+
+    inline ~SpannerMapBatchScope() {
+        if (map_ && --map_->defer_depth_ == 0) map_->publish_index();
+    }
+private:
+    SpannerMap *map_;
 };
 } // namespace engrave::score
 

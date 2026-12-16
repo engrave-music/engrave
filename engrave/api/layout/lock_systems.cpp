@@ -41,16 +41,11 @@ engrave::Position position_of(const MeasureBase *mb, const loia::HashMap<const M
     return pos;
 }
 
-Result<Measure *> resolve_measure_ref(const TargetContext &context, const Target &target, const Score &expected_score) {
+Result<Measure *> resolve_measure_ref(TargetContext &context, const Target &target, const Score &expected_score) {
     if (const auto *mi = loia::get_if<MeasureIndex>(&target.ref)) {
-        Measure *m = expected_score.first_measure();
-        for (loia::i32 i = 0; m && i < mi->index; ++i) m = m->next_measure();
-        if (m) return m;
-        Error err{ErrorCode::EDIT_REJECTED, "the measure is outside the score"};
-        err.reason = Reason::INDEX_OUT_OF_RANGE;
-        err.range = IndexRange{IndexRange::Kind::MEASURE, mi->index, expected_score.nmeasures()};
-        err.position = PositionError{PositionError::Kind::MEASURE, loia::String(target.field), mi->index, expected_score.nmeasures()};
-        return loia::Unexpected(loia::move(err));
+        auto measure = context.measure_at(*mi, &expected_score);
+        if (!measure && measure.error().position) measure.error().position->field = target.field;
+        return measure;
     }
     auto obj = context.object(target);
     if (!obj) return loia::Unexpected(obj.error());
@@ -60,8 +55,8 @@ Result<Measure *> resolve_measure_ref(const TargetContext &context, const Target
     return m;
 }
 
-Result<loia::Pair<Measure *, Measure *>> resolve_bounds(const Score &score, const TargetContext &context,
-                                                        const loia::Optional<Target> &first, const loia::Optional<Target> &last) {
+Result<loia::Pair<Measure *, Measure *>> resolve_bounds(const Score &score, TargetContext &context, const loia::Optional<Target> &first,
+                                                        const loia::Optional<Target> &last) {
     Measure *first_m = score.first_measure();
     Measure *last_m = score.last_measure();
     if (!first_m || !last_m) return loia::Pair<Measure *, Measure *>{nullptr, nullptr};
@@ -229,8 +224,8 @@ Result<PreparedLockGroups> prepare_lock_request(const TargetContext &context, co
     return prepared;
 }
 
-Result<loia::Vec<loia::Pair<Measure *, Measure *>>> resolve_lock_groups(DocumentRead document, const Score &score,
-                                                                        const TargetContext &context, const PreparedLockGroups &prepared) {
+Result<loia::Vec<loia::Pair<Measure *, Measure *>>> resolve_lock_groups(DocumentRead document, const Score &score, TargetContext &context,
+                                                                        const PreparedLockGroups &prepared) {
     if (prepared.mode == LockSystems::Mode::EXPLICIT) {
         engrave::score::LayoutReadBarrier barrier;
         loia::Vec<loia::Pair<Measure *, Measure *>> groups;

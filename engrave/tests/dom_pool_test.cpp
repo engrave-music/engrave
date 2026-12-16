@@ -412,6 +412,32 @@ TEST("DomPool/ScoreExcerptAndLayoutPoolsResolveConcreteAndBaseHandles") {
     CHECK(ex_lds->dom_pool().total_live() == 0u);
 }
 
+TEST("DomPool/ImplicitPlayEventsPreserveEmptyCustomAndCopiedValues") {
+    static_assert(sizeof(NoteEvent) == 32);
+    const auto xml = single_staff_xml(kQuarterChordMeasure);
+    auto opened = g_engine->open(as_bytes(xml));
+    REQUIRE(opened);
+    auto &master = master_of(**opened);
+    auto *note = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0))->up_note();
+    REQUIRE(note->play_events().size() == 1u);
+    CHECK(note->play_events().front().is_default());
+    OwnedPtr<Note> copy(note->clone());
+    copy->note_event(0)->set_pitch(3);
+    CHECK(copy->play_events().front().pitch() == 3);
+    CHECK(note->play_events().front().pitch() == 0);
+    note->set_play_events({});
+    OwnedPtr<Note> empty(note->clone());
+    CHECK(empty->play_events().empty());
+    NoteEventList events;
+    events.emplace_back(0, 0, 1000, 0.5);
+    note->set_play_events(events);
+    OwnedPtr<Note> custom(note->clone());
+    CHECK(custom->play_events().front().velocity_multiplier() == 0.5);
+    events.front().set_velocity_multiplier(1.0);
+    note->set_play_events(events);
+    CHECK(note->play_events().front().is_default());
+}
+
 TEST("DomPool/SourceHandleReuseRejectsStaleAndClearsEidMetadata") {
     const loia::String xml = single_staff_xml(kQuarterChordMeasure);
 

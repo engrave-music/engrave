@@ -373,9 +373,13 @@ bool note_change(EngravingObject *object) {
 void DetachedStore::retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object) {
     auto *master = owner.master_score();
     auto handle = master->eid_register()->enroll(owner);
-    if (loia::none_of(sources_.begin(), sources_.end(),
-                      [&](const auto &root) noexcept { return root.owner == handle && root.object == object; }))
-        sources_.push_back({handle, object});
+    // A DOM root owns itself. Excerpts share the master owner and need their own identity.
+    if (auto *source = loia::get_if<SourceHandle>(&object)) {
+        LOIA_DEBUG_ASSERT(*source == handle);
+        if (!source_ids_.insert(source->id).second) return;
+    } else if (!excerpts_.insert(loia::get<Excerpt *>(object)).second)
+        return;
+    sources_.push_back({handle, object});
 }
 
 void DetachedStore::retire_layout(EngravingItem *item) {
@@ -406,6 +410,8 @@ void DetachedStore::flush_all(MasterScore &master) {
     while (!sources_.empty()) {
         auto roots = loia::move(sources_);
         sources_.clear();
+        source_ids_.clear();
+        excerpts_.clear();
         loia::Vec<SourceHandle> to_delete;
         to_delete.reserve(roots.size());
         for (auto &root : roots) {
@@ -429,6 +435,8 @@ void DetachedStore::flush_all(MasterScore &master) {
 
 void DetachedStore::discard_sources_for_rollback() {
     sources_.clear();
+    source_ids_.clear();
+    excerpts_.clear();
     for (MStaff &mstaff : mstaves_) {
         mstaff.clear_handles_for_rollback();
     }

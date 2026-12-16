@@ -11,6 +11,43 @@ using namespace music_api_test;
 
 namespace {
 
+TEST("MusicWrite/SpannerBatchSharesNormalization") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62)))));
+    auto &master = read_test::master_of(**doc);
+    const auto before = master.normalize_tracking.stats.full_runs;
+    Batch batch;
+    for (int i = 0; i < 24; ++i) batch.ops.push_back(AddSpanner{"HairPin", onset(0), onset(1), {}});
+    const auto result = (*doc)->edit(batch);
+    REQUIRE(!refused(result));
+    CHECK(master.spanner_map().size() == 24u);
+    CHECK(master.normalize_tracking.stats.full_runs - before <= 2u);
+}
+
+TEST("MusicWrite/LinkedPhraseMarksAndLiveSpanners") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+    const auto outline = (*doc)->outline();
+    REQUIRE(outline);
+    const auto lane = lane_of(outline->measures.front().id, {}, note_ev({1, 4}, c4), note_ev({1, 4}, e4));
+    auto mark = add_mark(DynamicMark{"p"}, onset(0));
+    mark.start = Ref{OpRef{0, 0}};
+    const auto edit = (*doc)->edit(
+        make_batch(WritePhrase{{.lanes = loia::Vec<PhraseLane>::of(lane)}}, mark, AddSpanner{"Slur", OpRef{0, 0}, onset(1), {}},
+                   SetProperty{OpRef{2, 0}, "color", Color{255, 0, 0}}, AddSpannerToBarEnd{"HairPin", OpRef{0, 0}, {MeasureIndex{0}}, {}},
+                   SetProperty{OpRef{1, 0}, "color", Color{0, 255, 0}}));
+    REQUIRE(!refused(edit));
+    REQUIRE(edit->applied == 6u);
+    for (const auto &scope : loia::Array{ScoreSel{}, ScoreSel{outline->excerpts.front().id}}) {
+        const auto music = (*doc)->read_music({.score = scope});
+        REQUIRE(music);
+        CHECK(music->spanners.size() == 2u);
+        CHECK(has_mark<DynamicMark>(music->measures.front(), [](const auto &dynamic) { return dynamic.value == "p"; }));
+    }
+}
+
 TEST("MusicWrite/LivePhraseMeasureAfterInsertion") {
     for (const auto &ref : loia::Array{Ref{MeasureIndex{0}}, Ref{OpRef{0}}, Ref{MeasureIndex{4}}}) {
         auto doc = blank_pair();

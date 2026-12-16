@@ -616,10 +616,15 @@ struct NoteEvent {
     constexpr static double default_velocity_multiplier = 1.0;
     constexpr static int slide_amount = 3;
 
-    inline NoteEvent() {}
+    inline NoteEvent() = default;
+
+    inline bool is_default() const noexcept {
+        return pitch_ == 0 && ontime_ == 0 && len_ == note_length && velocity_multiplier_ == default_velocity_multiplier && play_ &&
+               offset_ == 0 && !slide_;
+    }
 
     inline NoteEvent(int a, int b, int c, double d = 1.0, double play = true, int offset = 0)
-        : pitch_(a), ontime_(b), len_(c), velocity_multiplier_(d), play_(play), offset_(offset) {}
+        : pitch_(a), ontime_(b), len_(c), offset_(offset), velocity_multiplier_(d), play_(play) {}
 
     inline int pitch() const { return pitch_; }
 
@@ -652,12 +657,12 @@ struct NoteEvent {
     bool operator==(const NoteEvent &) const noexcept;
 
 private:
-    int pitch_ = 0;                                                                         // relative pitch to note pitch
-    int ontime_ = 0;                                                                        // one unit is 1/1000 of nominal note len
-    int len_ = ::engrave::score::NoteEvent::note_length;                                    // one unit is 1/1000 of nominal note len
-    double velocity_multiplier_ = ::engrave::score::NoteEvent::default_velocity_multiplier; // can be used to lower sound (0-1)
-    bool play_ = true; // when 'false', note event is used only for length calculation
+    int pitch_ = 0;                                      // relative pitch to note pitch
+    int ontime_ = 0;                                     // one unit is 1/1000 of nominal note len
+    int len_ = ::engrave::score::NoteEvent::note_length; // one unit is 1/1000 of nominal note len
     int offset_ = 0;
+    double velocity_multiplier_ = ::engrave::score::NoteEvent::default_velocity_multiplier; // can be used to lower sound (0-1)
+    bool play_ = true;   // when 'false', note event is used only for length calculation
     bool slide_ = false; // event is slide or glissando
 };
 

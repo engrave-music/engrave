@@ -984,6 +984,7 @@ ReducedFraction find_last_chord_tick(const loia::BTreeMultiMap<int, MTrack> &tra
 }
 
 loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
+    engrave::score::SpannerMapBatchScope spanner_scope(score->spanner_map());
     auto *sigmap = score->sigmap();
 
     auto tracks = create_m_track_list(sigmap, mf);
