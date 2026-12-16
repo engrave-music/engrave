@@ -131,7 +131,7 @@ void DynamicsLayout::layout_dynamic_to_end_of_previous(const Dynamic *item, Text
     Segment *left_most_segment = cur_segment;
     Segment *prev_seg = cur_segment;
     while (true) {
-        prev_seg = prev_seg->rendered_prev1_enabled();
+        prev_seg = rendered_prev1_enabled(*prev_seg);
         if (!prev_seg || prev_seg->tick() != cur_segment->tick()) {
             break;
         }
@@ -192,7 +192,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
 
     // Check barlines to the right
     Segment *right_bar_line_segment = nullptr;
-    for (Segment *segment = this_segment; segment && segment->measure()->system() == system; segment = segment->rendered_next1_enabled()) {
+    for (Segment *segment = this_segment; segment && segment->measure()->system() == system; segment = rendered_next1_enabled(*segment)) {
         if (segment->segment_type() & SegmentType::BAR_LINE_TYPES) {
             right_bar_line_segment = segment;
             break;
@@ -212,7 +212,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
 
     // Check barlines to the left
     Segment *left_bar_line_segment = nullptr;
-    for (Segment *segment = this_segment; segment && segment->measure()->system() == system; segment = segment->rendered_prev1_enabled()) {
+    for (Segment *segment = this_segment; segment && segment->measure()->system() == system; segment = rendered_prev1_enabled(*segment)) {
         if (segment->segment_type() & SegmentType::BAR_LINE_TYPES) {
             left_bar_line_segment = segment;
             break;

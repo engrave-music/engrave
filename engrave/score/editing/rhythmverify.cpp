@@ -39,7 +39,7 @@ void emit_row(loia::usize score_idx, const Score &score, const Measure &bar, loi
     for (auto &end : track_end) end = bar_start;
     loia::Vec<loia::u8> track_seen(ntracks);
     loia::HashSet<const Tuplet *> tuplets;
-    for (const auto *seg = bar.first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+    for (const auto *seg : bar.segments_view(SegmentType::CHORD_REST)) {
         const auto seg_tick = seg->tick();
         if (seg_tick < bar_start || seg_tick >= bar_end) {
             add(loia::format("seg:{}:{}/{}:{}/{}", score_idx, bar_start.numerator64(), bar_start.denominator64(), seg_tick.numerator64(),
@@ -225,8 +225,7 @@ RhythmBaseline scan_document(MasterScore &master, const RhythmBaseline *before, 
     loia::usize ordinal = 0;
     for (auto *score : master.score_list_view()) {
         result.ordinals.emplace(score->dom_id(), ordinal);
-        for (auto *bar = score->first_measure(); bar; bar = bar->next_measure())
-            add_row(result, inspect_row(master, ordinal, *score, *bar, before, failure));
+        for (auto *bar : score->measures_view()) add_row(result, inspect_row(master, ordinal, *score, *bar, before, failure));
         ++ordinal;
     }
     result.document_epoch = master.document_epoch;
@@ -330,7 +329,7 @@ loia::Vec<RhythmViolation> verify_rhythm(const MasterScore &master) {
     loia::Vec<RhythmViolation> violations;
     const auto scores = master.score_list();
     for (loia::usize s = 0; s < scores.size(); ++s) {
-        for (const auto *bar = scores[s]->first_measure(); bar; bar = bar->next_measure()) {
+        for (const auto *bar : scores[s]->measures_view()) {
             emit_row(s, *scores[s], *bar, violations);
         }
     }

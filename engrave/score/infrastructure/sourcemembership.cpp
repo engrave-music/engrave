@@ -59,7 +59,7 @@ static void for_each_source_child(EngravingObject &item, const Function &adopt, 
         for (staff_idx_t i = 0; i < score.nstaves(); ++i)
             for (auto *bracket : score.brackets(i)) adopt(bracket);
         for (auto *spanner : score.spanner_list()) adopt(spanner);
-        for (auto *base = score.first(); base; base = base->next()) adopt(base);
+        for (auto *base : score.measure_bases_view()) adopt(base);
         return;
     }
     if (item.is_part() || item.is_shared_part()) {
@@ -72,7 +72,7 @@ static void for_each_source_child(EngravingObject &item, const Function &adopt, 
     if (item.is_measure_base()) {
         for_each_owned_item_child(*to_engraving_item(&item), adopt);
         if (item.is_measure()) {
-            for (auto *segment = to_measure(&item)->first(); segment; segment = segment->next()) {
+            for (auto *segment : to_measure(&item)->segments_view()) {
                 for (auto *element : segment->elist()) {
                     if (!element || !element->is_chord_rest()) continue;
                     for (auto *tuplet = to_chord_rest(element)->tuplet(); tuplet; tuplet = tuplet->tuplet()) adopt(tuplet);
@@ -194,9 +194,9 @@ void source_collection_cleared(EngravingObject &owner, SourceCollection collecti
         for (auto *staff : as_part(owner).staves())
             if (staff->part() == &owner) source_child_removed(owner, staff);
     } else if (collection == SourceCollection::SEGMENTS) {
-        for (auto *segment = to_measure(&owner)->first(); segment; segment = segment->next()) source_child_removed(owner, segment);
+        for (auto *segment : to_measure(&owner)->segments_view()) source_child_removed(owner, segment);
     } else {
-        for (auto *base = to_score(&owner)->first(); base; base = base->next()) source_child_removed(owner, base);
+        for (auto *base : to_score(&owner)->measure_bases_view()) source_child_removed(owner, base);
     }
 }
 

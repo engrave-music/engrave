@@ -73,7 +73,7 @@ void LayoutContext::clear_grace_attachments(const EngravingObject *object) const
     }
     if (object->is_score()) {
         const Score *sc = to_score(object);
-        for (MeasureBase *mb = sc->first(); mb; mb = mb->next()) {
+        for (auto *mb : sc->measure_bases_view()) {
             if (mb->parent() != sc) clear_grace_attachments(mb);
         }
         for (EngravingObject *child : sc->owned_children()) {

@@ -284,11 +284,16 @@ MeasureBase *MeasureBase::prev() const {
 }
 
 Measure *MeasureBase::next_measure() const {
-    MeasureBase *m = next();
-    while (m && !m->is_measure()) {
-        m = m->next();
+    if (list_index_ == invalid_list_index) {
+        // A display-only multi-measure rest is outside the authored list.
+        auto *base = next();
+        return !base || base->is_measure() ? to_measure(base) : base->next_measure();
     }
-    return to_measure(m);
+    if (!score()) return nullptr;
+    const auto &list = *score()->measures();
+    const auto &ids = list.item_ids();
+    if (list_index_ >= ids.size() || ids[list_index_] != dom_handle<MeasureBase>()) return nullptr;
+    return list.view<Measure>().from(list_index_ + 1).first();
 }
 
 //---------------------------------------------------------
@@ -308,14 +313,16 @@ Measure *MeasureBase::next_measure_mm() const {
 //---------------------------------------------------------
 
 Measure *MeasureBase::prev_measure() const {
-    MeasureBase *m = prev();
-    while (m) {
-        if (m->is_measure()) {
-            return to_measure(m);
-        }
-        m = m->prev();
+    if (list_index_ == invalid_list_index) {
+        // A display-only multi-measure rest is outside the authored list.
+        auto *base = prev();
+        return !base || base->is_measure() ? to_measure(base) : base->prev_measure();
     }
-    return nullptr;
+    if (!score()) return nullptr;
+    const auto &list = *score()->measures();
+    const auto &ids = list.item_ids();
+    if (list_index_ >= ids.size() || ids[list_index_] != dom_handle<MeasureBase>()) return nullptr;
+    return list.view<Measure>().until(list_index_).last();
 }
 
 //---------------------------------------------------------

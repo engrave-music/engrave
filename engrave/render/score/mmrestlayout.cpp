@@ -72,7 +72,7 @@ void MMRestLayout::reuse_existing_mm_rest(LayoutContext &ctx, Measure *measure, 
     const Fraction old_len = measure->ticks();
     if (old_len != len) {
         for (const auto type : loia::Array{SegmentType::END_BAR_LINE, SegmentType::CLEF, SegmentType::BREATH}) {
-            if (Segment *segment = measure->find_rendered_segment_r(type, old_len)) segment->set_rtick(len);
+            if (Segment *segment = measure->rendered().find_segment_r(type, old_len)) segment->set_rtick(len);
         }
         measure->set_ticks(len);
     }
@@ -88,7 +88,7 @@ void MMRestLayout::reuse_existing_mm_rest(LayoutContext &ctx, Measure *measure, 
 void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Measure *last_measure, const Fraction &len) {
     int num_measures_in_mm_rest = 1;
     if (first_measure != last_measure) {
-        for (Measure *m = first_measure->next_measure(); m; m = m->next_measure()) {
+        for (auto *m : first_measure->score()->measures_view().from(first_measure->list_index() + 1)) {
             ++num_measures_in_mm_rest;
             if (m->mm_rest()) {
                 apply_change_mmrest(m, nullptr);
@@ -208,7 +208,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     }
 
     // set mmrMeasure with same barline as last underlying measure
-    Segment *last_measure_end_barline_seg = last_measure->find_rendered_segment_r(SegmentType::END_BAR_LINE, last_measure->ticks());
+    Segment *last_measure_end_barline_seg = last_measure->rendered().find_segment_r(SegmentType::END_BAR_LINE, last_measure->ticks());
     copy_elements(last_measure_end_barline_seg, mmr_measure, mmr_measure->ticks(), ctx, false, true);
 
     // if last underlying measure ends with clef change, show same at end of mmrest
@@ -271,7 +271,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
 
 void MMRestLayout::copy_annotations(const Segment *source, Segment *display, const LayoutContext &ctx, bool check_visibility) {
     if (!source || !display) return;
-    for (const EngravingItem *item : source->rendered_annotations()) {
+    for (const EngravingItem *item : source->effective_annotations()) {
         if (!mm_rest_annotation(item->type())) continue;
         if (const auto *existing = ctx.mut_layout_data().layout_copy(*item); existing && existing->ownership_parent() == display) continue;
         if (check_visibility && (!item->visible() || !ctx.dom().staff(item->staff_idx())->layout_show())) continue;

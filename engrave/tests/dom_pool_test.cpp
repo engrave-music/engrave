@@ -1374,6 +1374,61 @@ TEST("DomPool/StaveSharingDisplayLyricsUseLayoutPoolSeparators") {
     CHECK(lds->dom_pool().total_live() == 0u);
 }
 
+TEST("DomPool/MeasureAndSegmentViewsPreserveSourceOrderUnderLayoutBarrier") {
+    MeasureBaseList empty;
+    CHECK(empty.measure_bases_view().empty());
+    CHECK(empty.measures_view().reversed().empty());
+
+    const auto xml = single_staff_xml(kQuarterChordMeasure);
+    auto opened = g_engine->open(as_bytes(xml));
+    REQUIRE(opened);
+    auto &master = master_of(**opened);
+    auto *first = master.first_measure();
+    REQUIRE(first);
+    auto *last = Factory::create_measure(&master);
+    last->set_tick(first->end_tick());
+    auto *vbox = Factory::create_v_box(&master);
+    auto *hbox = Factory::create_h_box(&master);
+    master.measures()->insert_before(first, vbox);
+    master.measures()->append(hbox);
+    master.measures()->append(last);
+
+    CHECK(last->segments_view().empty());
+    CHECK(last->rendered().first() == nullptr);
+    CHECK(last->rendered().reversed().empty());
+    CHECK(last->rendered().enabled().empty());
+    auto *a = last->get_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+    auto *middle = last->get_segment_r(SegmentType::CLEF, Fraction(1, 4));
+    auto *b = last->get_segment_r(SegmentType::CHORD_REST, Fraction(1, 2));
+    REQUIRE((a && middle && b));
+    a->set_enabled(false);
+    CHECK(last->rendered().enabled().first() == middle);
+    CHECK(last->rendered().before(*b).first() == middle);
+    CHECK(last->rendered().after(*a, SegmentType::CHORD_REST).first() == b);
+    CHECK(last->rendered().find_segment(SegmentType::CLEF, middle->tick()) == middle);
+    CHECK(rendered_prev1(*a) == first->rendered().last());
+
+    const Score &score = master;
+    const Measure &bar = *last;
+    static_assert(loia::is_same_v<decltype(*score.measures_view().begin()), const Measure *>);
+    static_assert(loia::is_same_v<decltype(*score.measure_bases_view().begin()), const MeasureBase *>);
+    static_assert(loia::is_same_v<decltype(*bar.segments_view().begin()), const Segment *>);
+    static_assert(loia::is_same_v<decltype(*last->segments_view().begin()), Segment *>);
+    LayoutReadBarrier barrier;
+    CHECK(score.measure_bases_view().to_vec() == loia::Vec<const MeasureBase *>::of(vbox, first, hbox, last));
+    CHECK(master.measures_view().to_vec() == loia::Vec<Measure *>::of(first, last));
+    CHECK(score.measures_view().reversed().to_vec() == loia::Vec<const Measure *>::of(last, first));
+    CHECK(score.measures_view().from(hbox->list_index()).first() == last);
+    CHECK(first->next_measure() == last);
+    CHECK(last->prev_measure() == first);
+    CHECK(bar.segments_view().to_vec() == loia::Vec<const Segment *>::of(a, middle, b));
+    CHECK(bar.segments_view(SegmentType::CHORD_REST).reversed().to_vec() == loia::Vec<const Segment *>::of(b, a));
+    CHECK(bar.segments_view(SegmentType::KEY_SIG | SegmentType::CLEF).first() == middle);
+    CHECK(bar.segments_view(SegmentType::TIME_TICK).empty());
+    CHECK(bar.segments_enabled_view().first() == a);
+    CHECK(bar.segments_enabled_view().last() == b);
+}
+
 TEST("DomPool/DoSetScoreSyncsMeasureAndChordCachedScorePointers") {
     const loia::String xml = single_staff_xml(
         R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)");

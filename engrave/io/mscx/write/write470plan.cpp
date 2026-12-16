@@ -324,10 +324,10 @@ void check_chord_ties(const Chord &chord, loia::usize measure_index, loia::Vec<E
 
 void check_score_ties(const Score &score, loia::Vec<ExportWarning> &tie_refusals, loia::Optional<loia::String> &invalid_error) {
     loia::usize measure_index = 0;
-    for (const auto *base = score.first(); base; base = base->next()) {
+    for (const auto *base : score.measure_bases_view()) {
         if (invalid_error || !poll()) return;
         if (!base->is_measure()) continue;
-        for (const auto *segment = to_measure(base)->first(); segment; segment = segment->next()) {
+        for (const auto *segment : to_measure(base)->segments_view()) {
             if (invalid_error || !poll()) return;
             if (!segment->is_chord_rest_type()) continue;
             for (const auto *item : segment->elist()) {
@@ -1009,13 +1009,13 @@ struct ScorePlanner {
     static bool voice_item(ElementType type) noexcept { return element_type_470(type).allowed_in_voice; }
 
     void notation() {
-        for (auto *m = score.first_measure(); m; m = m->next_measure()) {
+        for (auto *m : score.measures_view()) {
             if (stopped() || !poll() || !charge(2 * sizeof(m))) return;
             measures.push_back(m);
         }
         for (staff_idx_t staff = 0; staff < score.nstaves(); ++staff) {
             int ordinal = 0;
-            for (auto *base = score.first(); base; base = base->next()) {
+            for (auto *base : score.measure_bases_view()) {
                 if (stopped() || !poll()) return;
                 if (!base->is_measure()) {
                     if (!staff) inspect(base);
@@ -1034,7 +1034,7 @@ struct ScorePlanner {
                 if (auto *n = row.measure_number(); n && !n->generated()) inspect(n);
                 if (auto *r = row.mm_range_text(); r && !r->generated()) inspect(r);
                 for (track_idx_t track = staff * voices; track < (staff + 1) * voices; ++track) {
-                    for (auto *seg = measure->first(); seg; seg = seg->next()) {
+                    for (auto *seg : measure->segments_view()) {
                         if (stopped() || !poll()) return;
                         auto visit = [&](const EngravingItem *item) {
                             if (stopped() || !item || item->generated() || item->is_layout_copy()) return;

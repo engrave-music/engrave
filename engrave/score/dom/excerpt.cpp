@@ -1035,7 +1035,7 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Ve
     MeasureBaseList *measures = dst_score->measures();
     TieMap tie_map;
 
-    for (MeasureBase *mb = source_score->measures()->first(); mb; mb = mb->next()) {
+    for (auto *mb : source_score->measure_bases_view()) {
         if (mb->exclude_from_other_parts()) {
             // if excluded measure contains section break, add it to precedent measure in part
             if (LayoutBreak *section_break = mb->section_break_element()) {
@@ -1111,7 +1111,7 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Ve
 
 void Excerpt::link_measures(Score *excerpt_score, Score *master_score) {
     MeasureBase *mb_master = master_score->first();
-    for (MeasureBase *mb = excerpt_score->first(); mb; mb = mb->next()) {
+    for (auto *mb : excerpt_score->measure_bases_view()) {
         if (!mb->is_measure()) {
             continue;
         }
@@ -1137,7 +1137,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
     staff_idx_t src_staff_idx = src_staff->idx();
     staff_idx_t dst_staff_idx = dst_staff->idx();
 
-    for (Measure *m = score->first_measure(); m; m = m->next_measure()) {
+    for (auto *m : score->measures_view()) {
         m->set_measure_repeat_count(m->measure_repeat_count(src_staff_idx), dst_staff_idx);
 
         track_idx_t s_track = src_staff_idx * ::engrave::score::voices;
@@ -1146,7 +1146,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
             TupletMap tuplet_map; // tuplets cannot cross measure boundaries
             track_idx_t dst_track = dst_staff_idx * ::engrave::score::voices + (src_track - s_track);
             TremoloTwoChord *prev_tremolo = nullptr;
-            for (Segment *seg = m->first(); seg; seg = seg->next()) {
+            for (auto *seg : m->segments_view()) {
                 EngravingItem *oe = seg->element(src_track);
                 if (oe == 0 || oe->generated()) {
                     continue;

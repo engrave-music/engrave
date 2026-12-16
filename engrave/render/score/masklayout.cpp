@@ -48,7 +48,7 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
             Measure *measure = to_measure(mb);
 
             if (mask_barlines) {
-                for (const Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+                for (const auto *rendered : measure->rendered()) {
                     const Segment &seg = *rendered;
                     if (seg.is_type(SegmentType::BAR_LINE_TYPES)) {
                         compute_barline_masks(&seg, system, all_system_text, ctx);
@@ -92,7 +92,7 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
 
 void MaskLayout::compute_barline_masks(const Segment *barline_sement, const System *system,
                                        const loia::Vec<SystemTextMaskSource> &all_system_text, LayoutContext &ctx) {
-    if (barline_sement->measure()->is_last_in_system() && barline_sement == barline_sement->measure()->rendered_last_enabled()) {
+    if (barline_sement->measure()->is_last_in_system() && barline_sement == barline_sement->measure()->rendered().enabled().last()) {
         return;
     }
 
@@ -229,7 +229,7 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
         const Measure *measure = to_measure(mb);
         for (staff_idx_t i = 0; i < measure->mstaves().size(); ++i) {
             if (measure->show_measure_number_on_staff(i)) {
-                if (MeasureNumber *measure_number = measure->rendered_measure_number(i)) {
+                if (MeasureNumber *measure_number = measure->rendered().measure_number(i)) {
                     all_text.push_back(SystemTextMaskSource{.dom_text = measure_number});
                 }
             }
@@ -245,7 +245,7 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
             if (!s.is_type(SegmentType::DURATION) || !s.enabled()) {
                 continue;
             }
-            for (EngravingItem *annotation : s.rendered_annotations()) {
+            for (EngravingItem *annotation : s.effective_annotations()) {
                 const SysStaff *staff = system ? system->staff(annotation->staff_idx()) : nullptr;
                 const bool staff_visible = staff && staff->show();
                 if (annotation->is_text_base() && annotation->visible() && staff_visible) {
@@ -363,7 +363,7 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
         }
     };
 
-    for (Segment *seg = measure->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+    for (auto *seg : measure->segments_view(SegmentType::CHORD_REST)) {
         for (track_idx_t track = start_track; track < end_track; ++track) {
             EngravingItem *el = seg->effective_element(track);
             if (!el || !el->is_chord()) {
@@ -396,7 +396,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &s
     }
 
     loia::Vec<const EngravingItem *> items_to_mask_over;
-    for (const Segment *seg = start_seg; seg && seg != end_seg; seg = seg->rendered_next1()) {
+    for (const Segment *seg = start_seg; seg && seg != end_seg; seg = rendered_next1(*seg)) {
         if (!seg->enabled() || !seg->is_type(SegmentType::KEY_SIG_TYPES | SegmentType::TIME_SIG_TYPES | SegmentType::CLEF_TYPES) ||
             seg->system() != slur_tie_segment.system) {
             continue;

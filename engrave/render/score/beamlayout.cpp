@@ -239,7 +239,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     }
     ChordRest *first_note = item->rendered_elements().front();
     Measure *measure = first_note->measure();
-    bool has_multiple_voices = measure->has_rendered_voices(first_note->staff_idx(), item->tick(), item->ticks());
+    bool has_multiple_voices = measure->rendered().has_voices(first_note->staff_idx(), item->tick(), item->ticks());
     if (compute_up_for_moved_cross(item)) {
     } else if (item->direction() != DirectionV::AUTO) {
         item->set_up(item->direction() == DirectionV::UP);
@@ -449,7 +449,7 @@ bool BeamLayout::is_start_of_cross_beam(ChordRest *cr) {
 //---------------------------------------------------------
 
 void BeamLayout::restore_beams(Measure *m, LayoutContext &ctx) {
-    for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+    for (auto *s : m->segments_view(SegmentType::CHORD_REST)) {
         for (EngravingItem *e : s->effective_elements()) {
             if (e && e->is_chord_rest()) {
                 ChordRest *cr = to_chord_rest(e);
@@ -607,7 +607,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
         ctx.mut_ldata(cr)->rendered_beam = cr->authored_beam();
         if (auto *authored = cr->authored_beam()) authored->add_rendered(cr);
     };
-    for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+    for (auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
         for (auto *item : segment->effective_elements()) {
             if (!item || !item->is_chord_rest()) continue;
             auto *cr = to_chord_rest(item);
@@ -640,7 +640,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
         const SegmentType st = SegmentType::CHORD_REST;
         if (ts && ts->denominator() == 4) {
             Fraction stretch = ts->stretch();
-            for (Segment *s = measure->first(st); s; s = s->next(st)) {
+            for (auto *s : measure->segments_view(st)) {
                 ChordRest *mcr = to_chord_rest(s->effective_element(track));
                 if (mcr == 0) {
                     continue;
@@ -654,7 +654,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
             }
         }
 
-        for (Segment *segment = measure->first(st); segment; segment = segment->next(st)) {
+        for (auto *segment : measure->segments_view(st)) {
             ChordRest *cr = to_chord_rest(segment->effective_element(track));
             if (!cr) {
                 continue;

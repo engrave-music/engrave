@@ -154,8 +154,10 @@ Result<Step> paired_tremolo(EditContext &context, const AddMark &op, TremoloType
             from->actual_ticks() != to->actual_ticks() || from->duration_type() != to->duration_type() ||
             !from->duration_type().shift(-1).is_valid())
             return rejected("a tremolo needs consecutive equal-duration chords in one track, measure and tuplet");
-        for (auto *s = from->segment()->next(SegmentType::CHORD_REST); s && s->tick() < to->tick(); s = s->next(SegmentType::CHORD_REST))
+        for (const auto *s : from->measure()->segments_view(SegmentType::CHORD_REST).from(from->segment()->seg_index() + 1)) {
+            if (s->tick() >= to->tick()) break;
             if (s->element(from->track())) return rejected("a tremolo needs consecutive chords");
+        }
         auto *pair = Factory::create_tremolo_two_chord(from);
         pair->set_track(from->track());
         pair->set_chords(from, to);

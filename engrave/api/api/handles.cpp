@@ -86,7 +86,7 @@ void visit_measure_base(MeasureBase *mb, const Function &visit) {
         if (auto *spacer = staff.vspacer_up()) visit_tree(spacer);
         if (auto *spacer = staff.vspacer_down()) visit_tree(spacer);
     }
-    for (Segment *segment = measure->first(); segment; segment = segment->next()) {
+    for (auto *segment : measure->segments_view()) {
         for (EngravingItem *item : segment->elist()) {
             if (item) visit_tree(item);
         }
@@ -108,7 +108,7 @@ void for_each_object(auto &master, const Function &func) {
             for (auto *bracket : score->brackets(staff->idx())) visit(bracket);
         }
         for (auto entry : score->spanner()) visit(entry.second);
-        for (auto *mb = score->first(); mb; mb = mb->next()) visit_measure_base(mb, visit);
+        for (auto *mb : score->measures()->items()) visit_measure_base(mb, visit);
     }
 }
 
@@ -265,7 +265,7 @@ static void initialize_membership(MasterScore &master) {
         for (loia::usize i = 0; i < score->nstaves(); ++i)
             for (auto *bracket : score->brackets(i)) engrave::score::source_child_added(*score, bracket);
         for (auto entry : score->spanner()) engrave::score::source_child_added(*score, entry.second);
-        for (auto *base = score->first(); base; base = base->next()) engrave::score::source_child_added(*score, base);
+        for (auto *base : score->measure_bases_view()) engrave::score::source_child_added(*score, base);
     }
 }
 
@@ -544,7 +544,7 @@ Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *amb
     Segment *found = nullptr;
     const SegmentType kind = segment_type_of(address.kind);
     // Compare absolute positions to avoid overflow in the subtraction from the bar's start.
-    for (Segment *candidate = measure.first(); candidate; candidate = candidate->next()) {
+    for (auto *candidate : measure.segments_view()) {
         if (!candidate->is_type(kind)) continue;
         const auto position = candidate->tick();
         if (position.denominator64() > 0 &&

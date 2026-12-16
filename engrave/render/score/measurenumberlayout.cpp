@@ -168,8 +168,8 @@ const Segment *MeasureNumberLayout::ref_barline_segment(const MeasureNumber *ite
     Segment *barline_seg = nullptr;
     Measure *measure = item->measure();
     if (align_to_barline || h_placement == AlignH::LEFT) {
-        for (Segment *seg = measure->rendered_first(); seg && seg->tick() == measure->tick() && seg->system() == measure->system();
-             seg = seg->rendered_prev1_mm_enabled()) {
+        for (Segment *seg = measure->rendered().first(); seg && seg->tick() == measure->tick() && seg->system() == measure->system();
+             seg = rendered_prev1_enabled(*seg, true)) {
             if (seg->is_type(SegmentType::BAR_LINE_TYPES) && seg->is_active()) {
                 barline_seg = seg;
                 break;
@@ -177,7 +177,7 @@ const Segment *MeasureNumberLayout::ref_barline_segment(const MeasureNumber *ite
         }
     } else {
         for (Segment *seg = measure->first(SegmentType::CHORD_REST);
-             seg && seg->tick() <= measure->end_tick() && seg->system() == measure->system(); seg = seg->rendered_next1_enabled()) {
+             seg && seg->tick() <= measure->end_tick() && seg->system() == measure->system(); seg = rendered_next1_enabled(*seg)) {
             if (seg->is_type(SegmentType::BAR_LINE_TYPES) && seg->is_active()) {
                 barline_seg = seg;
                 break;

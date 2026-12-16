@@ -292,7 +292,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
             }
 
             for (loia::usize track = 0; track < ctx.dom().ntracks(); ++track) {
-                for (Segment *segment = m->rendered_first(); segment; segment = segment->rendered_next()) {
+                for (auto *segment : m->rendered()) {
                     EngravingItem *e2 = segment->effective_element(track);
                     if (!e2) {
                         continue;
@@ -368,7 +368,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
     MeasureBase *last_of_this_page = ctx.mut_state().page()->systems().back()->measures().back();
     MeasureBase *first_of_next_page = last_of_this_page ? last_of_this_page->next() : nullptr;
     if (first_of_next_page && first_of_next_page->is_measure() && first_of_next_page->tick() > ctx.state().end_tick()) {
-        for (Segment *rendered = to_measure(first_of_next_page)->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+        for (auto *rendered : to_measure(first_of_next_page)->rendered()) {
             Segment &segment = *rendered;
             if (!segment.is_type(SegmentType::BAR_LINE_TYPES)) {
                 continue;

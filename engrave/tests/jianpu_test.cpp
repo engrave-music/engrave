@@ -361,7 +361,7 @@ TEST("Jianpu/LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads") {
     CHECK(dotted > 0);
     CHECK(beamed > 0);
 
-    auto *keysig_segment = master.first_measure()->find_rendered_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
+    auto *keysig_segment = master.first_measure()->rendered().find_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
     REQUIRE(keysig_segment != nullptr);
     const auto *keysig = to_key_sig(keysig_segment->effective_element(0));
     REQUIRE(keysig != nullptr);

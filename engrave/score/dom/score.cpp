@@ -385,7 +385,7 @@ void Score::update_ticks_and_time_sig_map(bool sync_mm_rests) {
         sigmap()->add(0, SigEvent(fm->ticks(), fm->timesig(), 0));
     }
 
-    for (MeasureBase *mb = first(); mb; mb = mb->next()) {
+    for (auto *mb : measure_bases_view()) {
         if (!mb->is_measure()) {
             mb->set_tick(tick);
             continue;
@@ -473,7 +473,7 @@ void Score::scan_source_items(loia::FnRef<void(EngravingItem *)> func) {
         if (item->is_note()) for_each_note_owned_spanner(*to_note(item), [&](Spanner &span) { self(self, &span); });
         for_each_owned_item_child(*item, [&](EngravingItem *child) { self(self, child); });
     };
-    for (auto *base = first(); base; base = base->next()) visit(visit, base);
+    for (auto *base : measure_bases_view()) visit(visit, base);
     for (auto *span : spanner_list()) visit(visit, span);
 }
 
@@ -783,14 +783,7 @@ void Score::remove_element_tracked(EngravingItem *element) {
     }
 }
 
-Measure *Score::first_measure() const {
-    MeasureBase *mb = measures_.first();
-    while (mb && !mb->is_measure()) {
-        mb = mb->next();
-    }
-
-    return to_measure(mb);
-}
+Measure *Score::first_measure() const { return measures_.view<Measure>().first(); }
 
 Measure *Score::first_measure_mm() const {
     Measure *m = first_measure();
@@ -809,30 +802,13 @@ MeasureBase *Score::measure(int idx) const {
 //    by its index, skipping other MeasureBase descendants
 
 Measure *Score::cr_measure(int idx) const {
-    int i = -1;
-    for (MeasureBase *mb = measures_.first(); mb; mb = mb->next()) {
-        if (mb->is_measure()) {
-            ++i;
-            if (i == idx) {
-                return to_measure(mb);
-            }
-        }
-    }
+    if (idx < 0) return nullptr;
+    for (auto *m : measures_.view<Measure>())
+        if (idx-- == 0) return m;
     return nullptr;
 }
 
-Measure *Score::last_measure() const {
-    MeasureBase *mb = measures_.last();
-
-    if (!mb) {
-        return nullptr;
-    }
-
-    while (mb && !mb->is_measure()) {
-        mb = mb->prev();
-    }
-    return to_measure(mb);
-}
+Measure *Score::last_measure() const { return measures_.view<Measure>().last(); }
 
 Measure *Score::last_measure_mm() const {
     Measure *m = last_measure();
@@ -1323,7 +1299,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
             continue;
         } else {
             // move all system objects from systemObjectStaves[i] to _staves[moveTo[i]]
-            for (MeasureBase *mb = measures()->first(); mb; mb = mb->next()) {
+            for (auto *mb : measure_bases_view()) {
                 if (!mb->is_measure()) {
                     continue;
                 }
@@ -1342,7 +1318,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                     }
                 }
 
-                for (Segment *s = m->first(); s; s = s->next()) {
+                for (auto *s : m->segments_view()) {
                     if (s->is_chord_rest() || !s->annotations().empty()) {
                         const auto annotations = s->annotations().to_vec(); // make a copy since we alter the list
                         for (EngravingItem *e : annotations) {
@@ -1398,7 +1374,7 @@ void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
     }
     staves_ = loia::move(dl);
 
-    for (Measure *m = first_measure(); m; m = m->next_measure()) {
+    for (auto *m : measures_view()) {
         m->sort_staves(dst);
         if (m->has_mm_rest()) {
             m->mm_rest()->sort_staves(dst);
@@ -1916,7 +1892,7 @@ ChordRest *Score::find_chord_rest_ending_before_tick_in_track(const Fraction &ti
         return nullptr;
     }
 
-    for (const Segment *s = m->last(SegmentType::CHORD_REST); s; s = s->prev(SegmentType::CHORD_REST)) {
+    for (const auto *s : m->segments_view(SegmentType::CHORD_REST).reversed()) {
         if (ChordRest *cr = to_chord_rest(s->element(track_idx))) {
             if (cr->end_tick() <= tick) {
                 return cr;
@@ -1989,7 +1965,7 @@ EngravingItem *Score::get_score_element_of_measure_base(MeasureBase *mb) const {
 
 loia::usize Score::nmeasures() const {
     loia::usize n = 0;
-    for (const Measure *m = first_measure(); m; m = m->next_measure()) {
+    for (const auto *m : measures_view()) {
         n++;
     }
     return n;
@@ -2035,7 +2011,7 @@ loia::Vec<Lyrics *> Score::lyrics() const {
     SegmentType st = SegmentType::CHORD_REST;
     for (loia::usize track = 0; track < ntracks(); track++) {
         loia::usize max_lyrics = 1;
-        for (Measure *m = first_measure(); m; m = m->next_measure()) {
+        for (auto *m : measures_.view<Measure>()) {
             m->set_playback_count(0);
         }
         // follow the repeat segments
@@ -2043,9 +2019,11 @@ loia::Vec<Lyrics *> Score::lyrics() const {
         for (const RepeatSegment *rs : rlist) {
             Fraction start_tick = Fraction::from_ticks(rs->tick);
             Fraction end_tick = Fraction::from_ticks(rs->end_tick());
-            for (Measure *m = tick2measure(start_tick); m; m = m->next_measure()) {
+            auto *start_measure = tick2measure(start_tick);
+            if (!start_measure) continue;
+            for (auto *m : measures_.view<Measure>().from(start_measure->list_index())) {
                 loia::usize play_count = m->playback_count();
-                for (Segment *seg = m->first(st); seg; seg = seg->next(st)) {
+                for (auto *seg : m->segments_view(st)) {
                     ChordRest *cr = to_chord_rest(seg->element(track));
                     if (!cr || cr->lyrics().empty()) {
                         continue;
@@ -2070,12 +2048,12 @@ loia::Vec<Lyrics *> Score::lyrics() const {
         }
         // consider remaining lyrics
         for (loia::usize lyrics_number = 0; lyrics_number < max_lyrics; lyrics_number++) {
-            for (Measure *m = first_measure(); m; m = m->next_measure()) {
+            for (auto *m : measures_view()) {
                 loia::usize play_count = m->playback_count();
                 if (lyrics_number < play_count) {
                     continue;
                 }
-                for (Segment *seg = m->first(st); seg; seg = seg->next(st)) {
+                for (auto *seg : m->segments_view(st)) {
                     ChordRest *cr = to_chord_rest(seg->element(track));
                     if (!cr || cr->lyrics().empty()) {
                         continue;
@@ -2385,7 +2363,7 @@ bool Score::all_staves_invisible() const {
 //    scan all elements
 
 void Score::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    for (MeasureBase *mb = first(); mb; mb = mb->next()) {
+    for (auto *mb : measure_bases_view()) {
         mb->scan_elements(func);
         if (mb->is_measure()) {
             Measure *m = to_measure(mb);

@@ -533,7 +533,8 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                         loia::Vec<Rest *> rests;
                         // find previous segment with cr in this track
                         EngravingItem *pe = 0;
-                        for (Segment *ps = s->prev(SegmentType::CHORD_REST); ps; ps = ps->prev(SegmentType::CHORD_REST)) {
+                        const auto chords = m->segments_view(SegmentType::CHORD_REST);
+                        for (const auto *ps : chords.until(s->seg_index()).reversed()) {
                             EngravingItem *elm = ps->element(track);
                             if (elm && elm->is_rest() && to_rest(elm)->is_gap()) {
                                 pe = el;
@@ -543,14 +544,15 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                             }
                         }
                         // find next segment with cr in this track
-                        Segment *ns;
-                        EngravingItem *ne = 0;
-                        for (ns = s->next(SegmentType::CHORD_REST); ns; ns = ns->next(SegmentType::CHORD_REST)) {
-                            EngravingItem *elm = ns->element(track);
+                        const Segment *ns = nullptr;
+                        EngravingItem *ne = nullptr;
+                        for (const auto *next : chords.from(s->seg_index() + 1)) {
+                            EngravingItem *elm = next->element(track);
                             if (elm && elm->is_rest() && to_rest(elm)->is_gap()) {
                                 ne = elm;
                                 rests.push_back(to_rest(elm));
                             } else if (elm) {
+                                ns = next;
                                 break;
                             }
                         }
@@ -713,7 +715,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
 }
 
 FBox *Score::find_fret_box() const {
-    for (MeasureBase *measure = first(); measure; measure = measure->next()) {
+    for (auto *measure : measures()->items()) {
         if (measure->is_f_box()) {
             return to_f_box(measure);
         }

@@ -31,8 +31,8 @@ bool EditRests::has_authored_attachments(const Rest &target) {
 
 ChordRest *EditRests::covering(Measure &measure, const Fraction &tick, track_idx_t track) {
     EngravingItem *previous = nullptr;
-    for (auto *segment = measure.first(SegmentType::CHORD_REST); segment && segment->tick() < tick;
-         segment = segment->next(SegmentType::CHORD_REST)) {
+    for (auto *segment : measure.segments_view(SegmentType::CHORD_REST)) {
+        if (segment->tick() >= tick) break;
         if (auto *item = segment->element(track)) previous = item;
     }
     if (!previous || !previous->is_chord_rest()) return nullptr;

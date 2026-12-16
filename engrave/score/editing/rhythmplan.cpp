@@ -76,13 +76,12 @@ engrave::Result<void> check_tuplet_capacity(const Tuplet &tuplet, const Staff &s
 }
 
 engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, bool &local_ok, bool &exhausted_score) {
-    Measure *bar = plan.measure;
     Fraction cursor = plan.tick;
     Fraction remaining = plan.duration.value;
     Fraction total_elapsed(0, 1);
     exhausted_score = false;
 
-    for (; bar; bar = bar->next_measure()) {
+    for (auto *bar : plan.score->measures_view().from(plan.measure->list_index())) {
         const auto room = (bar->end_tick() - cursor).reduced();
         const auto needed = elapsed_duration(WrittenDuration{remaining}, plan.tuplet, staff, cursor).value;
         const bool fits_in_bar = needed <= room;
@@ -98,8 +97,8 @@ engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, b
         }
         if (!is_exact_duration_list(bar_written.value)) return rejected("the duration cannot be notated within the measure");
 
-        for (auto *segment = bar->first(SegmentType::CHORD_REST); segment && segment->tick() < stop;
-             segment = segment->next(SegmentType::CHORD_REST)) {
+        for (auto *segment : bar->segments_view(SegmentType::CHORD_REST)) {
+            if (segment->tick() >= stop) break;
             const auto *item = segment->element(plan.track);
             if (!item || !item->is_chord_rest() || item == plan.source) continue;
             const auto *rhythm = to_chord_rest(item);
@@ -523,8 +522,8 @@ engrave::Result<RhythmApplied> apply_rhythm(const RhythmPlan &plan, MutationSess
 
     loia::SmallVec<Predecessor, 4> before;
     for (const auto &slice : plan.slices) {
-        for (auto *seg = slice.measure->first(SegmentType::CHORD_REST); seg && seg->tick() < slice.stop;
-             seg = seg->next(SegmentType::CHORD_REST)) {
+        for (auto *seg : slice.measure->segments_view(SegmentType::CHORD_REST)) {
+            if (seg->tick() >= slice.stop) break;
             if (seg->tick() < slice.start) continue;
             auto *item = seg->element(plan.track);
             if (!item || !item->is_chord_rest()) continue;

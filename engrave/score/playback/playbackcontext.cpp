@@ -323,7 +323,7 @@ loia::Expected<bool, engrave::base::StoreLimit> PlaybackContext::update(const tr
                 continue;
             }
 
-            for (const Segment *segment = measure->first(); segment; segment = segment->next()) {
+            for (const auto *segment : measure->segments_view()) {
                 if (checkpoint && (*checkpoint)()) return false;
                 const int segment_tick = segment->tick().ticks();
                 if (segment_tick > tick_to) {

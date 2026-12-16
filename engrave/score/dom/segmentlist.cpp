@@ -259,42 +259,15 @@ void SegmentList::push_front(Segment *e) {
 
 Segment *SegmentList::first_cr_segment() const { return first(SegmentType::CHORD_REST); }
 
-Segment *SegmentList::first(SegmentType types) const {
-    const loia::usize n = keys_.size();
-    for (loia::usize i = 0; i < n; ++i) {
-        if (keys_[i].type & types) {
-            return resolve_dom_handle(score_, items_[i]);
-        }
-    }
-    return nullptr;
-}
+Segment *SegmentList::first(SegmentType types) const { return view<Segment>(types).first(); }
+
+Segment *SegmentList::last(SegmentType types) const { return view<Segment>(types).last(); }
 
 Segment *SegmentList::first(ElementFlag flags) const {
-    for (SegmentId id : items_) {
-        Segment *s = resolve_dom_handle(score_, id);
-        if (s && s->flag(flags)) {
-            return s;
-        }
-    }
-    return nullptr;
+    return view<Segment>(SegmentType::ALL).where([flags](const Segment &s) { return s.flag(flags); }).first();
 }
 
 Segment *SegmentList::last(ElementFlag flags) const {
-    for (loia::usize i = items_.size(); i-- > 0;) {
-        Segment *s = resolve_dom_handle(score_, items_[i]);
-        if (s && s->flag(flags)) {
-            return s;
-        }
-    }
-    return nullptr;
-}
-
-Segment *SegmentList::last(SegmentType types) const {
-    for (loia::usize i = keys_.size(); i-- > 0;) {
-        if (keys_[i].type & types) {
-            return resolve_dom_handle(score_, items_[i]);
-        }
-    }
-    return nullptr;
+    return view<Segment>(SegmentType::ALL).where([flags](const Segment &s) { return s.flag(flags); }).last();
 }
 } // namespace engrave::score

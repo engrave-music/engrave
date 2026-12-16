@@ -485,8 +485,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
                 collect_measure_repeats(first_chord_rest_segment, tick_offset, range, ctx.measure_repeats);
             }
 
-            for (const Segment *segment = measure->first(::relevant_segment_types); segment;
-                 segment = segment->next(::relevant_segment_types)) {
+            for (const auto *segment : measure->segments_view(::relevant_segment_types)) {
                 if (segment->annotations().empty() || segment->tick().ticks() < measure_from) {
                     continue;
                 }

@@ -483,6 +483,75 @@ inline const MeasureBase *to_measure_base(const EngravingObject *e) {
     return static_cast<const MeasureBase *>(e);
 }
 
+// Borrowed, half-open interval of storage indices. A null lookup skips the
+// slot. Resolve the handle only once, even when filtering or iterating backwards.
+// Structural changes to the underlying list invalidate the view.
+template <typename Lookup>
+struct IndexedView {
+    Lookup lookup;
+    loia::usize start;
+    loia::usize stop;
+    bool reverse = false;
+
+    using Pointer = loia::invoke_result_t<Lookup, loia::usize>;
+
+    struct Iterator {
+        Lookup lookup;
+        loia::usize start;
+        loia::usize stop;
+        bool reverse;
+        Pointer current = nullptr;
+
+        inline Iterator &operator++() {
+            while (start < stop) {
+                current = lookup(reverse ? --stop : start++);
+                if (current) return *this;
+            }
+            current = nullptr;
+            return *this;
+        }
+
+        inline Pointer operator*() const noexcept { return current; }
+
+        inline bool operator!=(decltype(nullptr)) const noexcept { return current != nullptr; }
+    };
+
+    inline Iterator begin() const {
+        Iterator it{lookup, start, stop, reverse};
+        ++it;
+        return it;
+    }
+
+    inline auto end() const noexcept { return nullptr; }
+
+    inline Pointer first() const { return begin().current; }
+
+    inline Pointer last() const { return reversed().first(); }
+
+    inline bool empty() const { return !first(); }
+
+    inline IndexedView reversed() const { return {lookup, start, stop, !reverse}; }
+
+    inline IndexedView from(loia::usize index) const { return {lookup, loia::max(start, index), stop, reverse}; }
+
+    inline IndexedView until(loia::usize index) const { return {lookup, start, loia::min(stop, index), reverse}; }
+
+    inline loia::Vec<Pointer> to_vec() const {
+        loia::Vec<Pointer> result;
+        for (auto *p : *this) result.push_back(p);
+        return result;
+    }
+
+    template <typename Predicate>
+    inline auto where(Predicate accept) const {
+        return ::engrave::score::IndexedView{[get = lookup, accept](loia::usize i) -> Pointer {
+                                                 auto *value = get(i);
+                                                 return value && accept(*value) ? value : nullptr;
+                                             },
+                                             start, stop, reverse};
+    }
+};
+
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);
 
@@ -491,6 +560,33 @@ struct MeasureBaseList {
     inline MeasureBase *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
 
     inline DomHandleRange<MeasureBase> items() const noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
+
+private:
+    friend struct Score;
+    friend struct MeasureBase;
+
+    template <typename T>
+    inline auto view() const noexcept {
+        return IndexedView{[score = owner_, ids = items_.as_span()](loia::usize i) -> T * {
+                               const auto id = ids[i];
+                               if constexpr (loia::is_same_v<loia::remove_cv_t<T>, Measure>) {
+                                   if (id.type() != ElementType::MEASURE) return nullptr;
+                                   return resolve_dom_handle(score, MeasureId{id.id});
+                               } else {
+                                   return resolve_dom_handle(score, id);
+                               }
+                           },
+                           0u, items_.size()};
+    }
+
+public:
+    inline auto measures_view() noexcept { return view<Measure>(); }
+
+    inline auto measures_view() const noexcept { return view<const Measure>(); }
+
+    inline auto measure_bases_view() noexcept { return view<MeasureBase>(); }
+
+    inline auto measure_bases_view() const noexcept { return view<const MeasureBase>(); }
 
     inline const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
 

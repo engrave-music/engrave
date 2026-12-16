@@ -85,8 +85,8 @@ const Measure *enclosing_measure_by_ownership(const EngravingItem &item) noexcep
 template <typename Fn>
 void for_each_score_chord(Score *score, Fn &&visit) {
     if (!score || !Score::is_alive(score)) return;
-    for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
-        for (Segment *seg = measure->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+    for (auto *measure : score->measures_view()) {
+        for (auto *seg : measure->segments_view(SegmentType::CHORD_REST)) {
             for (EngravingItem *el : seg->elist()) {
                 if (!el || !el->is_chord()) continue;
                 auto *chord = to_chord(el);
@@ -762,7 +762,9 @@ void LayoutDataStore::sweep_borrowers(const loia::HashSet<const Spanner *> &span
             if (data && data->system) invalidate.insert(data->system);
             if (all_shapes_cleared_ || !retired_measures_.insert(m).second) continue;
             dirty.insert(m);
-            for (auto *seg = m->first(); seg; seg = seg->next()) seg->clear_shapes();
+            for (const auto *seg : m->segments_view()) {
+                if (seg->has_layout_data()) mut_data(*seg)->clear_shapes();
+            }
             if (!data) continue;
             for (auto *seg : data->segments)
                 if (seg) seg->clear_shapes();
@@ -900,6 +902,14 @@ loia::Vec<Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last
             result.push_back(span);
     }
     return result;
+}
+
+void LayoutDataStore::reconcile_output_segments(bool scan_all) {
+    for (auto *m : score_->measures_view()) {
+        if (m->needs_output_reconciliation(scan_all)) m->reconcile_output_segments();
+        if (auto *mmr = m->mm_rest(); mmr && mmr->needs_output_reconciliation(scan_all)) mmr->reconcile_output_segments();
+    }
+    output_.reconciled_ntracks = score_->ntracks();
 }
 
 void LayoutDataStore::retire_shared_auxiliary_output() {

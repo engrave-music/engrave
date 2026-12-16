@@ -376,11 +376,11 @@ int score_index(const MasterScore &master, const Score *score) {
 // The measures of one score in score order, with the start tick of each, so that the
 // measure an element sits in is one search rather than a walk per element.
 struct MeasureLookup {
-    loia::Vec<Measure *> measures;
+    loia::Vec<const Measure *> measures;
     loia::Vec<Fraction> ticks;
 
     explicit MeasureLookup(const Score &score) {
-        for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+        for (auto *measure : score.measures_view()) {
             measures.push_back(measure);
             ticks.push_back(fraction_of(measure->tick()));
         }
@@ -534,7 +534,7 @@ void fill_parts(Outline &outline, const Score &score) {
 }
 
 void fill_measures(Outline &outline, const Score &score) {
-    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+    for (auto *measure : score.measures_view()) {
         MeasureInfo info;
         if (measure->eid().is_valid()) info.id = from_engine(measure->eid());
         info.index = static_cast<loia::i32>(outline.measures.size());
@@ -547,8 +547,8 @@ void fill_measures(Outline &outline, const Score &score) {
 // The time signatures, key signatures and tempo markings of a score, in the order a
 // score shows them: by tick, then staff, then type.
 void fill_signatures(Outline &outline, const Score &score) {
-    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
-        for (Segment *segment = measure->first(); segment; segment = segment->next()) {
+    for (auto *measure : score.measures_view()) {
+        for (auto *segment : measure->segments_view()) {
             if (segment->is_time_sig_type() || segment->is_key_sig_type()) {
                 for (EngravingItem *item : segment->elist()) {
                     if (!item || item->generated()) continue;
@@ -742,8 +742,7 @@ Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) co
     const auto selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     loia::Vec<ElementId> ids;
-    for (Measure *measure = (*selected)->first_measure(); measure; measure = measure->next_measure())
-        ids.push_back(measure->eid().is_valid() ? from_engine(measure->eid()) : ElementId{});
+    for (auto *measure : (*selected)->measures_view()) ids.push_back(measure->eid().is_valid() ? from_engine(measure->eid()) : ElementId{});
     return ids;
 }
 

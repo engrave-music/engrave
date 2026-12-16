@@ -209,7 +209,7 @@ BeamMode Groups::actual_beam_mode(const ChordRest *cr, const ChordRest *prev) {
         Fraction tick = cr->rtick() * stretch;
 
         if ((tick.ticks() % Constants::division) == 0) {
-            for (Segment *s = measure->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+            for (auto *s : measure->segments_view(SegmentType::CHORD_REST)) {
                 ChordRest *mcr = to_chord_rest(s->element(cr->track()));
                 if (mcr == 0) {
                     continue;

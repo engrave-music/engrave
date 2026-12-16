@@ -550,7 +550,7 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
 
     for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         for (const MeasureBase *mb : system->measures()) {
-            if (!(mb->is_measure() && to_measure(mb)->has_rendered_voices(staff_idx))) {
+            if (!(mb->is_measure() && to_measure(mb)->rendered().has_voices(staff_idx))) {
                 continue;
             }
 
@@ -570,8 +570,7 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
                 loia::usize interruption_idx = 0;
                 track_idx_t track = s_track + voice;
 
-                for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment;
-                     segment = segment->next(SegmentType::CHORD_REST)) {
+                for (const auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
                     if (interruption_idx < interruption_points_on_this_voice.size() &&
                         segment->rtick() >= interruption_points_on_this_voice[interruption_idx]) {
                         rest_groups.push_back(RestGroup());
@@ -601,7 +600,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
     track_idx_t e_track = s_track + ::engrave::score::voices;
 
     // Compute all-voices interruptions
-    for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+    for (const auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
         for (track_idx_t track = s_track; track < e_track; ++track) {
             EngravingItem *item = segment->effective_element(track);
             if (!item) {
@@ -652,7 +651,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
     // Compute voice-spefic interruptions
     for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         track_idx_t track = s_track + voice;
-        for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+        for (const auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
             if (ChordRest *this_cr = to_chord_rest(segment->effective_element(track))) {
                 if (this_cr->is_rest()) {
                     const Segment *prev_segment = segment->prev_with_elements_on_track(track);
@@ -680,7 +679,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
 void RestLayout::check_full_measure_rest_collisions(const System *system, LayoutContext &ctx) {
     for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         for (MeasureBase *mb : system->measures()) {
-            if (!(mb->is_measure() && to_measure(mb)->has_rendered_voices(staff_idx))) {
+            if (!(mb->is_measure() && to_measure(mb)->rendered().has_voices(staff_idx))) {
                 continue;
             }
 
@@ -711,7 +710,7 @@ void RestLayout::check_full_measure_rest_collisions(const System *system, Layout
             Shape rest_shape = full_measure_rest->shape().translate(PointF(x_rest, full_measure_rest->ldata()->pos().y()));
 
             Shape measure_shape;
-            for (const Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+            for (const auto *rendered : measure->rendered()) {
                 const Segment &segment = *rendered;
                 if (!segment.is_active()) {
                     continue;
@@ -810,7 +809,7 @@ int RestLayout::compute_voice_offset(const Rest *item, Rest::LayoutData *ldata) 
     Segment *s = item->segment();
     Measure *measure = item->measure();
     bool offset_voices =
-        s && measure && (item->voice() > 0 || measure->has_rendered_voices(item->staff_idx(), item->tick(), item->actual_ticks()));
+        s && measure && (item->voice() > 0 || measure->rendered().has_voices(item->staff_idx(), item->tick(), item->actual_ticks()));
     if (offset_voices && item->voice() == 0) {
         // do not offset voice 1 rest if there exists a matching invisible rest in voice 2;
         EngravingItem *e = s->effective_element(item->track() + 1);

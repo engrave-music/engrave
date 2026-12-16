@@ -174,7 +174,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
     Segment *clef_seg = segment->is_clef_type() ? segment : nullptr;
     Fraction cur_tick = segment->tick();
     while (true) {
-        Segment *prev_seg = mm_rest ? segment->rendered_prev1_mm() : segment->rendered_prev1();
+        Segment *prev_seg = rendered_prev1(*segment, mm_rest);
         if (prev_seg && prev_seg->tick() == cur_tick) {
             clef_seg = prev_seg->is_clef_type() ? prev_seg : clef_seg;
             segment = prev_seg;

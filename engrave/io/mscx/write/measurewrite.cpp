@@ -135,9 +135,5 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
     xml.end_element();
 }
 
-loia::Vec<Segment *> MeasureWrite::segments_to_write(const Measure *measure) {
-    loia::Vec<Segment *> segments;
-    for (Segment *segment = measure->first(); segment; segment = segment->next()) segments.push_back(segment);
-    return segments;
-}
+loia::Vec<Segment *> MeasureWrite::segments_to_write(const Measure *measure) { return measure->segments().items().to_vec(); }
 } // extern "C++"

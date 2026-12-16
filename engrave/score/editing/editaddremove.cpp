@@ -273,7 +273,7 @@ void Score::remove_staff_tracked(Staff *staff) {
     //
     //    adjust measures
     //
-    for (Measure *m = staff->score()->first_measure(); m; m = m->next_measure()) {
+    for (auto *m : staff->score()->measures_view()) {
         m->cmd_remove_staves(staff_index, staff_index + 1);
     }
 
@@ -287,7 +287,7 @@ void Score::remove_staff_tracked(Staff *staff) {
 void Score::insert_staff_tracked(Staff *staff, staff_idx_t ridx, bool create_rests) {
     mutate_staff_membership(staff, ridx, true);
     staff_idx_t idx = staff_idx(staff->part()) + ridx;
-    for (Measure *m = first_measure(); m; m = m->next_measure()) {
+    for (auto *m : measures_view()) {
         m->cmd_add_staves(idx, idx + 1, create_rests);
     }
     // when newly adding an instrument,

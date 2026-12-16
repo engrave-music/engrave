@@ -758,7 +758,7 @@ void ChordLayout::layout_lv_articulation(Chord *item, LayoutContext &ctx) {
     for (Articulation *a : item->articulations()) {
         if (a->is_laissez_vib()) {
             // Must set direction before laying out
-            if (item->measure()->has_rendered_voices(a->staff_idx(), item->tick(), item->actual_ticks()) &&
+            if (item->measure()->rendered().has_voices(a->staff_idx(), item->tick(), item->actual_ticks()) &&
                 a->anchor() == ArticulationAnchor::AUTO) {
                 a->set_up(item->up()); // if there are voices place articulation at stem
             } else if (a->anchor() == ArticulationAnchor::AUTO) {
@@ -875,7 +875,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
 
     Articulation *prev_visible_articulation = nullptr;
     for (Articulation *a : item->articulations()) {
-        if (item->measure()->has_rendered_voices(a->staff_idx(), item->tick(), item->actual_ticks()) &&
+        if (item->measure()->rendered().has_voices(a->staff_idx(), item->tick(), item->actual_ticks()) &&
             a->anchor() == ArticulationAnchor::AUTO) {
             a->set_up(item->up()); // if there are voices place articulation at stem
         } else if (a->anchor() == ArticulationAnchor::AUTO) {
@@ -1620,7 +1620,7 @@ void ChordLayout::compute_up(const Chord *item, ChordRest::LayoutData *ldata, co
             return;
         }
         if (!tab->stem_through()) {
-            bool staff_has_multiple_voices = item->measure()->has_rendered_voices(item->staff_idx(), item->tick(), item->actual_ticks());
+            bool staff_has_multiple_voices = item->measure()->rendered().has_voices(item->staff_idx(), item->tick(), item->actual_ticks());
             if (staff_has_multiple_voices) {
                 bool is_track_even = item->track() % 2 == 0;
                 ldata->up = is_track_even;
@@ -1644,7 +1644,7 @@ void ChordLayout::compute_up(const Chord *item, ChordRest::LayoutData *ldata, co
         return;
     }
 
-    bool staff_has_multiple_voices = item->measure()->has_rendered_voices(item->staff_idx(), item->tick(), item->actual_ticks());
+    bool staff_has_multiple_voices = item->measure()->rendered().has_voices(item->staff_idx(), item->tick(), item->actual_ticks());
     if (staff_has_multiple_voices) {
         bool is_track_even = item->track() % 2 == 0;
         ldata->up = is_track_even;
@@ -2004,7 +2004,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     loia::Array<double, voice_count> max_below{};
 
     for (Measure *measure : jianpu_measures) {
-        for (Segment *segment = measure->rendered_first(); segment; segment = segment->rendered_next()) {
+        for (auto *segment : measure->rendered()) {
             if (!segment->is_chord_rest_type()) {
                 continue;
             }
@@ -3311,7 +3311,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
         }
         return measure->find_chord(c->tick(), track);
     };
-    bool has_voices = measure->has_rendered_voices(c->v_staff_idx(), c->tick(), c->ticks(), true);
+    bool has_voices = measure->rendered().has_voices(c->v_staff_idx(), c->tick(), c->ticks(), true);
     bool has_upper_cross_notes = false;
     bool has_lower_cross_notes = false;
     const TrackRange part_track_range = c->part()->track_range();
@@ -3439,10 +3439,10 @@ Segment *ChordLayout::grace_notes_after_segment(const Chord *chord) {
     }
     Measure *measure = chord->measure();
     staff_idx_t staff_idx = chord->staff_idx();
-    Segment *segment = measure->find_rendered_segment(SegmentType::ALL, chord->end_tick());
+    Segment *segment = measure->rendered().find_segment(SegmentType::ALL, chord->end_tick());
     while (segment &&
            (!segment->has_effective_elements(staff2track(staff_idx), staff2track(staff_idx + 1) - 1) || segment->is_time_tick_type())) {
-        segment = segment->rendered_next();
+        segment = rendered_after(*segment).first();
     }
     return segment;
 }

@@ -754,7 +754,7 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
         }
     };
 
-    for (Measure *m = m1; m && m != m2->next_measure(); m = m->next_measure()) {
+    for (auto *m : measures_view().from(m1->list_index()).until(m2->list_index() + 1)) {
         for (Segment *s = m->first(), *next = nullptr; s; s = next) {
             next = s->next();
             if (!s->is_chord_rest_type()) {
@@ -797,7 +797,7 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
 
     // delete staffTypeChanges in removed measures
     if (move_staff_type_changes) {
-        for (Measure *m = m1; m && m != m2->next_measure(); m = m->next_measure()) {
+        for (auto *m : measures_view().from(m1->list_index()).until(m2->list_index() + 1)) {
             for (loia::usize i = m->el().size(); i > 0; --i) {
                 EngravingItem *el = m->el()[i - 1];
                 if (el && el->is_staff_type_change()) {

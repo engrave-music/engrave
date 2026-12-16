@@ -407,10 +407,11 @@ loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
         }
     } else if (anchor->segment()) {
         ChordRest *previous_measure_last = nullptr;
-        for (auto *measure = anchor->score()->first_measure(); measure && !found; measure = measure->next_measure()) {
+        for (auto *measure : anchor->score()->measures_view()) {
+            if (found) break;
             const ChordRest *prev = nullptr;
             bool first = true;
-            for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+            for (auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
                 auto *cr = to_chord_rest(segment->element(anchor->track()));
                 if (!cr) continue;
                 if (first && (!previous_measure_last || !Beam::can_continue_across_measure(previous_measure_last, cr))) {

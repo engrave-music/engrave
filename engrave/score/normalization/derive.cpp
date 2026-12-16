@@ -114,7 +114,7 @@ void derive_tab_fretting(Chord &chord) {
 
 void engrave::score::detail::prepare_timeline(Score &score) {
     int number = 0;
-    for (MeasureBase *base = score.first(); base; base = base->next()) {
+    for (auto *base : score.measure_bases_view()) {
         if (base->is_measure())
             number = normalize_measure_number(*to_measure(base), number);
         else if (auto *section = base->section_break_element(); section && section->start_with_measure_one())

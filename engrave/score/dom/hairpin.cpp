@@ -113,7 +113,7 @@ TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bo
     loia::Vec<TextBase *> dynamics_and_expr;
     dynamics_and_expr.reserve(2);
 
-    for (Segment *segment = measure->rendered_last(); segment; segment = segment->rendered_prev1()) {
+    for (Segment *segment = measure->rendered().last(); segment; segment = rendered_prev1(*segment)) {
         Fraction segment_tick = segment->tick();
         if (segment_tick > ref_tick) {
             continue;
@@ -121,7 +121,7 @@ TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bo
         if (segment_tick < ref_tick) {
             break;
         }
-        for (EngravingItem *item : segment->rendered_annotations()) {
+        for (EngravingItem *item : segment->effective_annotations()) {
             if (!item->is_dynamic() && !item->is_expression()) {
                 continue;
             }
@@ -165,8 +165,8 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
     loia::Vec<TextBase *> dynamics_and_expr;
     dynamics_and_expr.reserve(2);
 
-    for (Segment *segment = is_layout_copy() ? measure->rendered_first() : measure->first(); segment;
-         segment = is_layout_copy() ? segment->rendered_next1() : segment->next1()) {
+    for (Segment *segment = is_layout_copy() ? measure->rendered().first() : measure->first(); segment;
+         segment = is_layout_copy() ? rendered_next1(*segment) : segment->next1()) {
         Fraction segment_tick = segment->tick();
         if (segment_tick < ref_tick) {
             continue;
@@ -192,7 +192,7 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
             }
         };
         if (is_layout_copy()) {
-            for (EngravingItem *item : segment->rendered_annotations()) collect_item(item);
+            for (EngravingItem *item : segment->effective_annotations()) collect_item(item);
         } else {
             for (EngravingItem *item : segment->annotations()) collect_item(item);
         }
@@ -451,7 +451,7 @@ PointF Hairpin::line_pos_impl(Grip grip, System **system) const {
 
     if (!start) {
         Fraction cur_tick = segment->tick();
-        Segment *prev_seg = segment->rendered_prev1(SegmentType::END_BAR_LINE);
+        Segment *prev_seg = rendered_prev1(*segment, SegmentType::END_BAR_LINE);
         if (prev_seg && prev_seg->tick() == cur_tick) {
             segment = prev_seg;
         }

@@ -341,7 +341,7 @@ double SlurTieLayout::ending_x_for_open_ended_slur_tie(const Measure *measure, s
     const SegmentType segment_types_to_avoid = SegmentType::TIME_SIG_TYPES | SegmentType::KEY_SIG_TYPES | SegmentType::CLEF_TYPES;
 
     // Find the first segment at the end of the measure which meets the criteria for the SlurTie to stop before it:
-    const Segment *end_segment = measure->find_rendered_segment_r(segment_types_to_avoid, measure->ticks());
+    const Segment *end_segment = measure->rendered().find_segment_r(segment_types_to_avoid, measure->ticks());
     const EngravingItem *end_item = nullptr;
     while (end_segment) {
         if (end_segment->is_type(segment_types_to_avoid) && end_segment->enabled()) {
@@ -350,7 +350,7 @@ double SlurTieLayout::ending_x_for_open_ended_slur_tie(const Measure *measure, s
                 break;
             }
         }
-        end_segment = end_segment->rendered_next();
+        end_segment = rendered_after(*end_segment).first();
     }
 
     if (!end_segment || !end_item) {
@@ -1051,14 +1051,14 @@ Shape SlurTieLayout::get_segment_shapes(Slur *slur, const SlurTieSegmentData &sl
             end_seg = end_cr->segment(); // last of the slur
         }
     } else {
-        end_seg = slur_seg.system->last_measure()->rendered_last(); // last of the system
+        end_seg = slur_seg.system->last_measure()->rendered().last(); // last of the system
     }
 
     if (!start_seg || !end_seg) {
         return seg_shapes;
     }
 
-    for (Segment *seg = start_seg; seg && (seg->rendered_is_before(end_seg) || seg == end_seg); seg = seg->rendered_next1_enabled()) {
+    for (Segment *seg = start_seg; seg && (rendered_is_before(*seg, end_seg) || seg == end_seg); seg = rendered_next1_enabled(*seg)) {
         if (seg->is_type(SegmentType::BAR_LINE_TYPES) || seg->is_breath_type() || seg->has_time_sig_above_staves() ||
             seg->is_time_tick_type()) {
             continue;
@@ -1343,10 +1343,10 @@ bool SlurTieLayout::is_over_beams(const ChordRest *start_cr, const ChordRest *en
         if (!(has_beam || has_trem)) {
             return false;
         }
-        if ((!seg->rendered_next() || seg->rendered_next()->is_end_bar_line_type()) && seg->measure()->next_measure()) {
-            seg = seg->measure()->next_measure()->rendered_first();
+        if ((!rendered_after(*seg).first() || rendered_after(*seg).first()->is_end_bar_line_type()) && seg->measure()->next_measure()) {
+            seg = seg->measure()->next_measure()->rendered().first();
         } else {
-            seg = seg->rendered_next();
+            seg = rendered_after(*seg).first();
         }
     }
     return true;
@@ -1907,9 +1907,9 @@ void SlurTieLayout::set_partial_tie_end_pos(PartialTie *item, SlurTiePos &s_pos)
         return inactive_or_invisible || is_above_staff;
     };
 
-    const Segment *adj_seg = outgoing ? seg->rendered_next1() : seg->rendered_prev1();
+    const Segment *adj_seg = outgoing ? rendered_next1(*seg) : rendered_prev1(*seg);
     while (adj_seg && should_skip_segment(adj_seg, item->v_staff_idx())) {
-        adj_seg = outgoing ? adj_seg->rendered_next1() : adj_seg->rendered_prev1();
+        adj_seg = outgoing ? rendered_next1(*adj_seg) : rendered_prev1(*adj_seg);
     }
 
     double width_to_segment = 0.0;
@@ -2492,7 +2492,7 @@ void SlurTieLayout::compute_up(Slur *slur, LayoutContext &ctx) {
             bool multiple_voices = false;
             Measure *m1 = chord_rest1->measure();
             while (m1 && m1->tick() <= chord_rest2->tick()) {
-                if ((m1->has_rendered_voices(chord_rest1->staff_idx(), slur->tick(), slur->ticks() + chord_rest2->ticks())) && chord1) {
+                if ((m1->rendered().has_voices(chord_rest1->staff_idx(), slur->tick(), slur->ticks() + chord_rest2->ticks())) && chord1) {
                     multiple_voices = true;
                     break;
                 }
@@ -2748,7 +2748,7 @@ void SlurTieLayout::layout_tapping_half_slur(Tapping *tapping, TappingHalfSlurDa
                 half_slur.up = ctx.conf().style().style_v(Sid::JIANPU_DIMINUTION_BEAM_PLACEMENT).value<PlacementV>() != PlacementV::ABOVE;
             } else {
                 half_slur.up = !chord->up();
-                if (chord->measure()->has_rendered_voices(chord->staff_idx(), chord->tick(), chord->ticks())) {
+                if (chord->measure()->rendered().has_voices(chord->staff_idx(), chord->tick(), chord->ticks())) {
                     half_slur.up = chord->voice() == 0;
                 }
             }
@@ -2969,10 +2969,11 @@ void SlurTieLayout::calculate_direction(Tie *item) {
         // if there are multiple voices, the tie direction goes on stem side
         if (item->staff()->is_jianpu_staff(primary_note ? primary_note->tick() : Fraction(0, 1))) {
             item->set_up(true);
-        } else if (primary_measure->has_rendered_voices(primary_chord->staff_idx(), primary_chord->tick(), primary_chord->actual_ticks())) {
+        } else if (primary_measure->rendered().has_voices(primary_chord->staff_idx(), primary_chord->tick(),
+                                                          primary_chord->actual_ticks())) {
             item->set_up(simple_exception ? is_up_voice(primary_chord->voice()) : primary_chord->up());
-        } else if (tie_has_both_notes && secondary_measure->has_rendered_voices(secondary_chord->staff_idx(), secondary_chord->tick(),
-                                                                                secondary_chord->actual_ticks())) {
+        } else if (tie_has_both_notes && secondary_measure->rendered().has_voices(secondary_chord->staff_idx(), secondary_chord->tick(),
+                                                                                  secondary_chord->actual_ticks())) {
             item->set_up(simple_exception ? is_up_voice(secondary_chord->voice()) : secondary_chord->up_or_default());
         } else if (n == 1) {
             if (tie_has_both_notes && primary_chord->up_or_default() != secondary_chord->up_or_default()) {

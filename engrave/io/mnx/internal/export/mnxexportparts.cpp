@@ -98,7 +98,7 @@ static void append_clefs_for_measure(const Part *part, const Measure *measure, m
     const TrackRange track_range = part->track_range();
 
     constexpr SegmentType cleft_types = SegmentType::CLEF | SegmentType::HEADER_CLEF;
-    for (Segment *segment = measure->first(cleft_types); segment; segment = segment->next(cleft_types)) {
+    for (auto *segment : measure->segments_view(cleft_types)) {
         const SegmentType segment_type = segment->segment_type();
         if ((segment_type == SegmentType::HEADER_CLEF) && !is_first_measure) {
             continue;
@@ -605,7 +605,7 @@ void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, mod
         }
     };
 
-    for (Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+    for (auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
         for (track_idx_t track = track_range.start_track; track < track_range.end_track; ++track) {
             EngravingItem *item = segment->element(track);
             if (!item || !item->is_chord()) {
@@ -743,7 +743,7 @@ static void export_text_annotations(const Part *part, const Measure *measure, mo
     const loia::usize staves = part->nstaves();
     const track_idx_t part_start_track = part->track_range().start_track;
     constexpr SegmentType time_segments = SegmentType::DURATION;
-    for (Segment *segment = measure->first(time_segments); segment; segment = segment->next(time_segments)) {
+    for (auto *segment : measure->segments_view(time_segments)) {
         const Fraction r_tick = segment->rtick();
         for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             const track_idx_t track = part_start_track + ::engrave::score::voices * staff_idx;

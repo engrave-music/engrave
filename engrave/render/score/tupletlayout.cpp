@@ -208,7 +208,7 @@ void TupletLayout::compute_direction(LayoutDataStore &store, Tuplet *item) {
     if (up == 0) {
         // this is a tuplet full of rests, default to up but also take voices into consideration
         Measure *m = item->measure();
-        if (m && m->has_rendered_voices(item->staff_idx())) {
+        if (m && m->rendered().has_voices(item->staff_idx())) {
             up = item->voice() % 2 == 0 ? 1 : -1;
         } else {
             up = 1; // default up
@@ -639,8 +639,12 @@ bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordR
     loia::Vec<Segment *> tuplet_segments;
     tuplet_segments.reserve(item->elements().size());
 
-    for (Segment *segment = cr1->segment(); segment && segment->tick() < end_tick; segment = segment->rendered_next_active()) {
-        tuplet_segments.push_back(segment);
+    if (auto *first = cr1->segment(); first && first->tick() < end_tick) {
+        tuplet_segments.push_back(first);
+        for (auto *segment : rendered_after(*first)) {
+            if (segment->tick() >= end_tick) break;
+            if (segment->is_active()) tuplet_segments.push_back(segment);
+        }
     }
 
     loia::usize segments_count = tuplet_segments.size();
@@ -651,7 +655,7 @@ bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordR
         }
         Segment *first_seg = tuplet_segments[i];
         Segment *second_seg = tuplet_segments[j];
-        if (first_seg->rendered_ticks() != second_seg->rendered_ticks()) {
+        if (first_seg->effective_ticks() != second_seg->effective_ticks()) {
             return false;
         }
     }
@@ -665,7 +669,9 @@ double TupletLayout::compute_rhythmic_center(Tuplet *item, const ChordRest *end_
     staff_idx_t track = item->track();
     const Segment *ref_seg = nullptr;
     const ChordRest *ref_cr = nullptr;
-    for (Segment *seg = end_chord->segment(); seg; seg = seg->prev(SegmentType::CHORD_REST)) {
+    const auto *last = end_chord->segment();
+    IF_ASSERT_FAILED(last) { return 0.0; }
+    for (const auto *seg : last->measure()->segments_view(SegmentType::CHORD_REST).until(last->seg_index() + 1).reversed()) {
         ref_seg = seg;
         ref_cr = to_chord_rest(seg->effective_element(track));
         if (!ref_cr) {
@@ -736,13 +742,13 @@ void TupletLayout::extend_to_end_of_duration(LayoutDataStore &store, Tuplet *ite
         ref_segment = next_cr_seg;
     }
 
-    Fraction tick_ratio = (last_tuplet_subdivision - ref_segment->tick()) / ref_segment->rendered_ticks();
+    Fraction tick_ratio = (last_tuplet_subdivision - ref_segment->tick()) / ref_segment->effective_ticks();
 
     double x_result = ref_segment->page_pos().x() + ref_segment->width() * tick_ratio.to_double() + item->score()->note_head_width();
 
     const double padding = 0.6 * item->spatium();
 
-    Segment *next_seg = ref_segment->rendered_next1_with_elems_on_staff(end_cr->v_staff_idx(), ~SegmentType::TIME_TICK);
+    Segment *next_seg = rendered_next1_with_elems_on_staff(*ref_segment, end_cr->v_staff_idx(), ~SegmentType::TIME_TICK);
     x_result = loia::min(x_result, next_seg->page_pos().x() - padding);
 
     track_idx_t start_track = staff2track(end_cr->v_staff_idx());

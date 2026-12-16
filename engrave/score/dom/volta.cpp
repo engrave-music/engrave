@@ -243,7 +243,7 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
     if (search_for_prev_barline) {
         Segment *prev = segment;
         while (prev && !prev->is_type(barline_type) && prev->tick() == segment->tick()) {
-            prev = prev->rendered_prev1_mm_enabled();
+            prev = rendered_prev1_enabled(*prev, true);
         }
 
         if (prev && prev->is_type(barline_type)) {
@@ -254,7 +254,7 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
     if (start && !segment->is_type(SegmentType::BAR_LINE_TYPES) && style().style_b(Sid::VOLTA_ALIGN_START_BEFORE_KEY_SIG)) {
         Segment *prev = segment;
         while (prev && !prev->is_type(SegmentType::KEY_SIG) && prev->tick() == segment->tick()) {
-            prev = prev->rendered_prev1_mm_enabled();
+            prev = rendered_prev1_enabled(*prev, true);
         }
         if (prev && prev->is_type(SegmentType::KEY_SIG)) {
             segment = prev;

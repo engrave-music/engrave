@@ -23,8 +23,8 @@ loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(
 loia::HashMap<const MeasureBase *, loia::i32> measure_index_map(const Score &score) {
     loia::HashMap<const MeasureBase *, loia::i32> indices;
     loia::i32 idx = 0;
-    for (const Measure *m = score.first_measure(); m; m = m->next_measure(), ++idx) {
-        indices.insert({m, idx});
+    for (const auto *m : score.measures_view()) {
+        indices.insert({m, idx++});
     }
     return indices;
 }

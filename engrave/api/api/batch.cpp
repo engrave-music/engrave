@@ -246,11 +246,10 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     for (loia::usize i = 1; i < spans.size(); ++i)
         if (spans[i - 1].staff == spans[i].staff && spans[i - 1].measure == spans[i].measure && spans[i - 1].end > spans[i].begin)
             return false;
-    for (auto *measure = master.first_measure(); measure; measure = measure->next_measure()) {
+    for (auto *measure : master.measures_view()) {
         if (measure->repeat_start() || measure->repeat_end()) return false;
-        for (const auto &segment : measure->segments()) {
-            if (!segment.is_chord_rest_type()) continue;
-            for (const auto *item : segment.elist()) {
+        for (const auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
+            for (const auto *item : segment->elist()) {
                 if (!item) continue;
                 if (!item->is_rest() && !item->is_chord()) return false;
                 const auto *rhythm = engrave::score::to_chord_rest(item);
@@ -1114,10 +1113,10 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
                 if (changed) {
                     auto &selected = context_.scoped_score_ ? *context_.scoped_score_ : static_cast<engrave::score::Score &>(master);
                     int first = 0, last = -1, index = 0;
-                    for (auto *m = selected.first_measure(); m; m = m->next_measure(), ++index) {
+                    for (const auto *m : selected.measures_view()) {
                         if (m->end_tick() <= start) first = index + 1;
                         if (end.numerator64() >= 0 && m->tick() > end) break;
-                        last = index;
+                        last = index++;
                     }
                     result.findings = source_findings(selected, first, last);
                 }

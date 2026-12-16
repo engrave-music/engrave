@@ -129,8 +129,8 @@ TEST("StaveSharingOutput/UnisonRenderingPreservesAuthoredSourceAndHandles") {
         CHECK(engrave::document_objects(master) == objects);
         CHECK(master.eid_register()->size() == handles);
         CHECK(source_native(master) == cold);
-        REQUIRE(!segment->rendered_annotations().empty());
-        CHECK(segment->rendered_annotations().back()->is_stave_sharing_label());
+        REQUIRE(!segment->effective_annotations().empty());
+        CHECK(segment->effective_annotations().last()->is_stave_sharing_label());
         CHECK(segment->annotations().empty());
         loia::usize labels_drawn = 0;
         segment->scan_elements([&](auto *item) {

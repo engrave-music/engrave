@@ -159,7 +159,7 @@ Segment *Score::tick2left_segment(const Fraction &tick, bool use_m_mrest, Segmen
 
     // loop over all segments
     Segment *ps = 0;
-    for (Segment *s = m->first(seg_type); s; s = s->next(seg_type)) {
+    for (auto *s : m->segments_view(seg_type)) {
         if (tick < s->tick()) {
             return ps;
         } else if (tick == s->tick()) {
@@ -977,7 +977,7 @@ void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, l
     }
 
     Fraction cur_tick = segment->rtick();
-    for (Segment *prev_seg = segment->rendered_prev(); prev_seg; prev_seg = prev_seg->rendered_prev()) {
+    for (auto *prev_seg : rendered_before(*segment)) {
         if (!prev_seg->is_chord_rest_type()) {
             continue;
         }
@@ -1005,7 +1005,7 @@ loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia
     const TimeSigPlacement time_sig_placement = score->style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>();
     const bool is_on_staff_time_sig = time_sig_placement != TimeSigPlacement::NORMAL;
 
-    for (const Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
+    for (const auto *measure : score->measures_view()) {
         for (EngravingItem *measure_element : measure->el()) {
             if (!measure_element || !measure_element->system_flag() || measure_element->is_layout_break()) {
                 continue;
@@ -1310,7 +1310,7 @@ BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, boo
         if (!clef) {
             auto &target = current ? next : measure;
             const auto tick = current ? Fraction(0, 1) : measure.ticks();
-            if (rendered ? target.find_rendered_segment_r(seg.segment_type(), tick) : target.find_segment_r(seg.segment_type(), tick)) {
+            if (rendered ? target.rendered().find_segment_r(seg.segment_type(), tick) : target.find_segment_r(seg.segment_type(), tick)) {
                 moves.remove.push_back(&seg);
                 return;
             }
@@ -1319,7 +1319,7 @@ BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, boo
     };
     const auto visit = [&](Measure &m, bool current) {
         if (rendered) {
-            for (auto *seg = m.rendered_first(); seg; seg = seg->rendered_next()) inspect(*seg, current);
+            for (auto *seg : m.rendered()) inspect(*seg, current);
         } else {
             for (auto &seg : m.segments()) inspect(seg, current);
         }
@@ -1702,21 +1702,15 @@ Segment *Score::find_rendered_segment(const Fraction &t, bool first, SegmentType
         LOGD() << "no measure for tick " << tick.ticks();
         return 0;
     }
-    for (Segment *segment = m->rendered_first(st); segment;) {
-        Fraction t1 = segment->tick();
-        Segment *nsegment = segment->rendered_next(st);
-        if (tick == t1) {
-            if (first) {
-                return segment;
-            } else {
-                if (!nsegment || tick < nsegment->tick()) {
-                    return segment;
-                }
-            }
+    Segment *match = nullptr;
+    for (auto *segment : m->rendered().segments(st)) {
+        if (segment->tick() > tick) break;
+        if (segment->tick() == tick) {
+            if (first) return segment;
+            match = segment;
         }
-        segment = nsegment;
     }
-    return 0;
+    return match;
 }
 
 Segment *Score::find_rendered_left_segment(const Fraction &tick, bool use_m_mrest, SegmentType seg_type) const {
@@ -1727,7 +1721,7 @@ Segment *Score::find_rendered_left_segment(const Fraction &tick, bool use_m_mres
     }
 
     Segment *ps = 0;
-    for (Segment *s = m->rendered_first(seg_type); s; s = s->rendered_next(seg_type)) {
+    for (auto *s : m->rendered().segments(seg_type)) {
         if (tick < s->tick()) {
             return ps;
         } else if (tick == s->tick()) {
@@ -1744,7 +1738,7 @@ Segment *Score::find_rendered_right_segment(const Fraction &tick, bool use_m_mre
         //LOGD("tick2nearestSegment(): not found tick %d", tick.ticks());
         return 0;
     }
-    for (Segment *s = m->rendered_first(seg_type); s; s = s->rendered_next1()) {
+    for (Segment *s = m->rendered().first(seg_type); s; s = rendered_next1(*s)) {
         if ((s->segment_type() & seg_type) && tick <= s->tick()) {
             return s;
         }

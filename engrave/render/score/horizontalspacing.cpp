@@ -185,9 +185,9 @@ void HorizontalSpacing::justify_system(LayoutDataStore &store, System *system, d
         if (!mb->is_measure()) {
             continue;
         }
-        for (Segment *rendered = to_measure(mb)->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+        for (auto *rendered : to_measure(mb)->rendered()) {
             Segment &s = *rendered;
-            if (s.is_chord_rest_type() && s.rendered_ticks() > Fraction(0, 1) && s.rendered_visible() && s.enabled() &&
+            if (s.is_chord_rest_type() && s.effective_ticks() > Fraction(0, 1) && s.ldata()->visible && s.enabled() &&
                 !s.all_elements_invisible()) {
                 double spring_const = 1 / s.stretch();
                 double width = s.width() - s.width_offset();
@@ -225,7 +225,7 @@ void HorizontalSpacing::space_measure_group(LayoutDataStore &store, const loia::
         if (measure == ctx.start_meas) {
             start_seg_idx = int(seg_list.size());
         }
-        for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+        for (auto *rendered : measure->rendered()) {
             Segment &segment = *rendered;
             seg_list.push_back(&segment);
         }
@@ -406,7 +406,7 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
     Segment *prev_seg = prev_seg_pos.segment;
     Segment *cur_seg = cur_seg_pos.segment;
 
-    Fraction prev_seg_end_tick = prev_seg->tick() + prev_seg->rendered_ticks();
+    Fraction prev_seg_end_tick = prev_seg->tick() + prev_seg->effective_ticks();
     Fraction cur_seg_tick = cur_seg->tick();
 
     if (prev_seg_end_tick >= cur_seg_tick || cur_seg->has_time_sig_above_staves()) {
@@ -727,12 +727,12 @@ double HorizontalSpacing::compute_segment_duration_stretch(const Segment *cur_se
         return duration_stretch_for_mm_rests(cur_seg);
     }
 
-    Fraction seg_ticks = cur_seg->rendered_ticks();
+    Fraction seg_ticks = cur_seg->effective_ticks();
     Fraction shortest_cr = cur_seg->shortest_chord_rest();
     Fraction prev_shortest_cr = prev_seg ? prev_seg->shortest_chord_rest() : Fraction(0, 1);
 
     bool has_adjacent = cur_seg->is_chord_rest_type() && shortest_cr == seg_ticks;
-    bool prev_has_adjacent = prev_seg && (prev_seg->is_chord_rest_type() && prev_shortest_cr == prev_seg->rendered_ticks());
+    bool prev_has_adjacent = prev_seg && (prev_seg->is_chord_rest_type() && prev_shortest_cr == prev_seg->effective_ticks());
 
     double dur_stretch;
     const MStyle &style = cur_seg->style();
@@ -796,7 +796,7 @@ bool HorizontalSpacing::needs_cue_size_spacing(const Segment *segment) {
         const ChordRest *cr = to_chord_rest(item);
         if (cr->is_small()) {
             has_cue_sized_cr = true;
-        } else if (cr->actual_ticks() == segment->rendered_ticks()) {
+        } else if (cr->actual_ticks() == segment->effective_ticks()) {
             return false;
         }
     }
@@ -933,7 +933,7 @@ HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacin
             return false;
         }
         Beam *beam = this_cr->beam();
-        if (!beam && this_cr->actual_ticks() <= this_seg->rendered_ticks()) {
+        if (!beam && this_cr->actual_ticks() <= this_seg->effective_ticks()) {
             can_be_adjusted = false;
         }
         if (!beam || (beam->rendered_elements().size() == 2 && this_cr->up())) {
@@ -997,7 +997,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
     if (!first_cr_segment) {
         return min_width;
     }
-    if (first_cr_segment == m->rendered_first_enabled()) {
+    if (first_cr_segment == m->rendered().enabled().first()) {
         return min_width;
     }
 
@@ -1035,9 +1035,9 @@ void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double targe
     IF_ASSERT_FAILED(target_width > m->width()) { return; }
 
     loia::Vec<Spring> springs;
-    for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : m->rendered()) {
         Segment &s = *rendered;
-        if (s.is_chord_rest_type() && s.rendered_visible() && s.enabled() && !s.all_elements_invisible()) {
+        if (s.is_chord_rest_type() && s.ldata()->visible && s.enabled() && !s.all_elements_invisible()) {
             double spring_const = 1 / s.stretch();
             double width = s.width() - s.width_offset();
             double pre_tension = width * spring_const;
@@ -1251,7 +1251,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
     }
 
     if (f->is_header_clef_type() && ns->has_time_sig_above_staves()) {
-        Segment *possible_key_sig = f->rendered_next_active();
+        Segment *possible_key_sig = rendered_after(*f).where([](const Segment &s) { return s.is_active(); }).first();
         if (possible_key_sig && possible_key_sig->is_key_sig_type() && !ignore_segment_for_spacing(possible_key_sig)) {
             return 0.0;
         }

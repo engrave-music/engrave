@@ -145,8 +145,8 @@ struct PhraseBatch {
                 if (measure && measure->tick() == it->start) measure = measure->prev_measure();
                 engrave::score::Note *source = nullptr;
                 if (measure) {
-                    for (auto *seg = measure->first(engrave::score::SegmentType::CHORD_REST); seg && seg->tick() < it->start;
-                         seg = seg->next(engrave::score::SegmentType::CHORD_REST)) {
+                    for (auto *seg : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
+                        if (seg->tick() >= it->start) break;
                         auto *item = seg->element(it->track);
                         if (!item || !item->is_chord()) continue;
                         auto *prior = engrave::score::to_chord(item);
@@ -254,9 +254,11 @@ struct LaneBuilder {
 
     Result<void> check_tuplet_overlap(Tick end) const {
         const auto track = engrave::score::staff2track(staff_index, voice);
-        for (auto *measure = cursor.measure; measure && measure->tick() < end; measure = measure->next_measure()) {
-            for (auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < end;
-                 segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
+        if (!cursor.measure) return {};
+        for (const auto *measure : staff.score()->measures_view().from(cursor.measure->list_index())) {
+            if (measure->tick() >= end) break;
+            for (auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
+                if (segment->tick() >= end) break;
                 const auto *item = segment->element(track);
                 if (!item || !item->is_chord_rest()) continue;
                 const auto *rhythm = engrave::score::to_chord_rest(item);

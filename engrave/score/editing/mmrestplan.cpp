@@ -73,7 +73,7 @@ bool valid_mm_rest_measure(const Score &score, const Measure *m) {
     }
 
     int n = 0;
-    for (const Segment *s = m->first(); s; s = s->next()) {
+    for (const auto *s : m->segments_view()) {
         for (const EngravingItem *e : s->annotations()) {
             if (e->staff_idx() >= nstaves || !staff_contributes_to_mm_rest(e->staff()) || !e->visible()) {
                 continue;
@@ -146,7 +146,7 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
         }
     }
 
-    for (Segment *s = measure->first(); s; s = s->next()) {
+    for (auto *s : measure->segments_view()) {
         for (EngravingItem *e : s->annotations()) {
             if (!e->visible()) {
                 continue;
@@ -194,7 +194,7 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
     }
 
     // Break for breaths and annotations found mid-way into the previous measure
-    for (Segment *s = prev_measure->first(); s; s = s->next()) {
+    for (auto *s : prev_measure->segments_view()) {
         for (loia::usize staff_idx = 0; staff_idx < score.nstaves(); ++staff_idx) {
             if (!staff_contributes_to_mm_rest(score.staff(staff_idx))) {
                 continue;

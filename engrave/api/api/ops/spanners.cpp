@@ -250,7 +250,7 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
         if ((*end)->score() != score) return invalid("a volta begins and ends in one score");
         if ((*end)->tick() < (*start)->tick()) return invalid("the last measure precedes the first");
         // Playback closes a volta at either repeat barline within its span.
-        for (auto *measure = *start;; measure = measure->next_measure()) {
+        for (const auto *measure : score->measures_view().from((*start)->list_index())) {
             if ((measure != *start && measure->repeat_start()) || (measure != *end && measure->repeat_end()))
                 return invalid("a volta cannot cross a repeat barline");
             if (measure == *end) break;

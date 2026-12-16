@@ -228,7 +228,7 @@ void Part::set_staves(int n) {
         Staff *staff = Factory::create_staff(this);
         score()->insert_staff(staff, i);
 
-        for (Measure *m = score()->first_measure(); m; m = m->next_measure()) {
+        for (auto *m : score()->measures_view()) {
             m->insert_staff(staff, staff_idx);
             if (m->has_mm_rest()) {
                 m->mm_rest()->insert_staff(staff, staff_idx);

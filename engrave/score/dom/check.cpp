@@ -136,7 +136,7 @@ EngravingResult<void> Score::sanity_check_local() {
         return engrave::base::text_ops::arg("Part score: %1", name());
     };
 
-    for (Measure *m = first_measure(); m; m = m->next_measure()) {
+    for (auto *m : measures_view()) {
         Fraction m_len = m->ticks();
         loia::usize end_staff = staves().size();
 
@@ -146,7 +146,7 @@ EngravingResult<void> Score::sanity_check_local() {
 
             m->set_corrupted(staff_idx, false);
 
-            for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+            for (auto *s : m->segments_view(SegmentType::CHORD_REST)) {
                 for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
                     EngravingItem *element = s->element(staff_idx * ::engrave::score::voices + v);
                     if (!element) {
@@ -198,7 +198,7 @@ EngravingResult<void> Score::sanity_check_local() {
                 }
             }
 
-            for (Segment *s = m->first(); s; s = s->next()) {
+            for (auto *s : m->segments_view()) {
                 const Fraction rtick = s->rtick();
                 if ((rtick.negative() || rtick > m_len) && s->has_annotation_or_element(staff_idx)) {
                     errors.push_back(engrave::base::text_ops::arg(

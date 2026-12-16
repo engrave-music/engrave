@@ -39,8 +39,8 @@ loia::Vec<LintFinding> geometry_findings(const Score &score, int first, int last
 
     loia::HashMap<const Measure *, int> measure_indices;
     int total_measures = 0;
-    for (const Measure *m = score.first_measure(); m; m = m->next_measure(), ++total_measures) {
-        measure_indices.insert({m, total_measures});
+    for (const auto *m : score.measures_view()) {
+        measure_indices.insert({m, total_measures++});
     }
     if (total_measures == 0) return result;
 
@@ -106,7 +106,7 @@ loia::Vec<LintFinding> geometry_findings(const Score &score, int first, int last
                 const Measure *source_m = m->is_mm_rest() ? m->mm_rest_first() : m;
                 const auto idx_it = measure_indices.find(source_m);
                 const int idx = idx_it != measure_indices.end() ? idx_it->second : -1;
-                for (const Segment *seg = m->first(); seg; seg = seg->next()) {
+                for (const auto *seg : m->segments_view()) {
                     for (const EngravingItem *item : seg->annotations()) {
                         if (!item || !item->is_dynamic() || !item->visible() || !item->has_layout_data()) continue;
                         const Dynamic *dyn = engrave::score::to_dynamic(item);

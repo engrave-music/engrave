@@ -1737,16 +1737,12 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
     const Measure *m = ctx.dom().tick2measure(next_tick - Fraction::eps());
     if (m) {
         // locate the first segment (of ANY type) right after this' last tick
-        for (next_segm = m->rendered_first(SegmentType::ALL); next_segm; next_segm = next_segm->rendered_next()) {
-            if (next_segm->tick() >= next_tick) {
-                break;
-            }
-        }
+        next_segm = m->rendered().segments().where([next_tick](const Segment &seg) { return seg.tick() >= next_tick; }).first();
         // locate the last ChordRest of this
         if (next_segm) {
             track_idx_t start_track = track_zero_voice(item->track());
             track_idx_t end_track = start_track + ::engrave::score::voices;
-            for (const Segment *seg = next_segm->rendered_prev1(); seg; seg = seg->rendered_prev1()) {
+            for (const Segment *seg = rendered_prev1(*next_segm); seg; seg = rendered_prev1(*seg)) {
                 for (track_idx_t t = start_track; t < end_track; ++t) {
                     EngravingItem *el = seg->effective_element(t);
                     if (el && el->is_chord_rest()) {
@@ -1788,10 +1784,10 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
         // full wrap-around.
         sys_idx1 = 0;
         sys_idx2 = 0;
-        next_segm = item->segment()->rendered_next1();
+        next_segm = rendered_next1(*item->segment());
     } else if (sys_idx2 == engrave::base::nidx || sys_idx2 < sys_idx1) {
         sys_idx2 = sys_idx1;
-        next_segm = item->segment()->rendered_next1();
+        next_segm = rendered_next1(*item->segment());
         // TODO
         // During layout of figured bass next systems' numbers may be still
         // undefined (then sysIdx2 == muse::nidx) or change in the future.
@@ -1876,7 +1872,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
         const Note *note = item->note();
         const Chord *chord = note->chord();
 
-        bool voices = chord->measure()->has_rendered_voices(chord->staff_idx(), chord->tick(), chord->actual_ticks());
+        bool voices = chord->measure()->rendered().has_voices(chord->staff_idx(), chord->tick(), chord->actual_ticks());
         bool tight = voices && chord->notes().size() == 1 && !chord->beam() && item->text_style_type() != TextStyleType::STRING_NUMBER;
 
         double head_width = note->bbox_right_pos();
@@ -2651,7 +2647,7 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSe
         if (end_chord->tick() < system_end_tick) {
             end_x = end_chord->system_pos().x();
         } else {
-            Segment *end_seg = system->last_measure()->rendered_last(SegmentType::BAR_LINE_TYPES);
+            Segment *end_seg = system->last_measure()->rendered().last(SegmentType::BAR_LINE_TYPES);
             end_x = end_seg ? end_seg->system_pos().x() : end_x;
         }
         if (start_chord->stem() && end_chord->stem() && start_chord->up() == above && end_chord->up() == above) {
@@ -2781,7 +2777,7 @@ void TLayout::layout_jump(const Jump *item, Jump::LayoutData *ldata) {
 
     // ignore courtesy keysig, timesig, but fall back if needed
     Measure *measure = to_measure(item->parent());
-    const BarLine *bl = measure->rendered_end_bar_line();
+    const BarLine *bl = measure->rendered().end_bar_line();
     double x_adj = bl ? bl->segment()->x() + bl->ldata()->bbox().width() : measure->width();
 
     bool avoid_barline = item->staff_idx() != 0 && position != AlignH::HCENTER;
@@ -2795,12 +2791,12 @@ void TLayout::layout_jump(const Jump *item, Jump::LayoutData *ldata) {
 
         if (position == AlignH::LEFT) {
             const BarLine *bl_above = start_repeat || !measure->prev_measure() ?
-                                          measure->rendered_start_bar_line(bl_above_idx) :
-                                          measure->prev_measure()->rendered_end_bar_line(bl_above_idx);
+                                          measure->rendered().start_bar_line(bl_above_idx) :
+                                          measure->prev_measure()->rendered().end_bar_line(bl_above_idx);
             double bl_width = (start_repeat && bl_above) ? bl_above->width() : 0.0;
             x_adj += padding + bl_width;
         } else if (position == AlignH::RIGHT) {
-            const BarLine *bl_above = measure->rendered_end_bar_line(bl_above_idx);
+            const BarLine *bl_above = measure->rendered().end_bar_line(bl_above_idx);
             double bl_width = bl_above ? bl_above->width() : 0.0;
             x_adj -= bl_width + padding;
         }
@@ -2888,7 +2884,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
         // Look for a clef before the key signature at the same tick
         Clef *c = nullptr;
         if (s) {
-            for (Segment *seg = s->rendered_prev1(); !c && seg && seg->tick() == item->tick(); seg = seg->rendered_prev1()) {
+            for (Segment *seg = rendered_prev1(*s); !c && seg && seg->tick() == item->tick(); seg = rendered_prev1(*seg)) {
                 const bool is_clef_seg = seg->is_clef_type() || seg->is_header_clef_type() ||
                                          (seg->is_clef_repeat_announce_type() && s->is_key_sig_repeat_announce_type());
                 if (seg->enabled() && is_clef_seg) {
@@ -2998,7 +2994,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
 
             // Handle naturals in continuation courtesy
             if (pm && s && s->is_type(SegmentType::KEY_SIG_START_REPEAT_ANNOUNCE)) {
-                Segment *prev_courtesy_seg = pm->find_rendered_segment_r(SegmentType::KEY_SIG_REPEAT_ANNOUNCE, pm->ticks());
+                Segment *prev_courtesy_seg = pm->rendered().find_segment_r(SegmentType::KEY_SIG_REPEAT_ANNOUNCE, pm->ticks());
                 if (prev_courtesy_seg && prev_courtesy_seg->effective_element(track)) {
                     t2 = int(to_key_sig(prev_courtesy_seg->effective_element(track))->key());
                 }
@@ -3818,12 +3814,12 @@ void TLayout::layout_rehearsal_mark(const RehearsalMark *item, RehearsalMark::La
     // first CR of measure, alignment is hcenter or right (the usual cases)
     // align with barline, point just after header, or start of measure depending on context
     const Measure *m = s->measure();
-    const Segment *header = s->rendered_prev(); // possibly just a start repeat
+    const Segment *header = rendered_before(*s).first(); // possibly just a start repeat
     while (header && header->is_type(SegmentType::DURATION)) {
-        header = header->rendered_prev();
+        header = rendered_before(*header).first();
     }
     double measure_x = -s->x();
-    const Segment *repeat = m->find_rendered_segment_r(SegmentType::START_REPEAT_BAR_LINE, Fraction(0, 1));
+    const Segment *repeat = m->rendered().find_segment_r(SegmentType::START_REPEAT_BAR_LINE, Fraction(0, 1));
 
     double barline_x = repeat ? repeat->x() - s->x() : measure_x;
     const System *sys = m->system();
@@ -3858,15 +3854,19 @@ void TLayout::check_rehearsal_mark_vs_big_time_sig(const RehearsalMark *item, Te
     }
 
     const Segment *s = item->segment();
-    TimeSig *big_time_sig = nullptr;
-    for (const Segment *segment = s; segment && segment->tick() == s->tick(); segment = segment->rendered_prev_active()) {
-        if (!segment->is_type(SegmentType::TIME_SIG_TYPES)) {
-            continue;
-        }
-        TimeSig *time_sig = to_time_sig(segment->effective_element(item->track()));
-        if (time_sig && time_sig->visible()) {
-            big_time_sig = time_sig;
-            break;
+    if (!s) return;
+    const auto visible_time_sig = [&](const Segment &segment) -> TimeSig * {
+        if (!segment.is_type(SegmentType::TIME_SIG_TYPES)) return nullptr;
+        auto *sig = to_time_sig(segment.effective_element(item->track()));
+        return sig && sig->visible() ? sig : nullptr;
+    };
+    auto *big_time_sig = visible_time_sig(*s);
+    if (!big_time_sig) {
+        for (const auto *segment : rendered_before(*s, SegmentType::TIME_SIG_TYPES)) {
+            if (segment->tick() != s->tick()) break;
+            if (!segment->is_active()) continue;
+            big_time_sig = visible_time_sig(*segment);
+            if (big_time_sig) break;
         }
     }
 
@@ -4638,7 +4638,7 @@ void TLayout::layout_tempo_text(const TempoText *item, TempoText::LayoutData *ld
     RectF this_bbox = ldata->bbox().translated(item->pos());
 
     if (s->rtick().is_zero()) {
-        Segment *p = item->segment()->rendered_prev(SegmentType::TIME_SIG);
+        Segment *p = rendered_before(*item->segment(), SegmentType::TIME_SIG).first();
         if (p && !p->all_elements_invisible()) {
             ldata->move_x(-(s->x() - p->x()));
             EngravingItem *e = p->effective_element(item->staff_idx() * ::engrave::score::voices);
@@ -5533,8 +5533,8 @@ double TLayout::volta_mid_end_segment_start_x(Volta *volta, System *system, Layo
         return 0.0;
     }
 
-    Segment *ref_seg = first_measure->repeat_start() ? first_measure->rendered_first(SegmentType::START_REPEAT_BAR_LINE) :
-                       ctx.conf().style_b(Sid::VOLTA_ALIGN_START_BEFORE_KEY_SIG) ? first_measure->rendered_first(SegmentType::KEY_SIG) :
+    Segment *ref_seg = first_measure->repeat_start() ? first_measure->rendered().first(SegmentType::START_REPEAT_BAR_LINE) :
+                       ctx.conf().style_b(Sid::VOLTA_ALIGN_START_BEFORE_KEY_SIG) ? first_measure->rendered().first(SegmentType::KEY_SIG) :
                                                                                    nullptr;
 
     if (!ref_seg) {

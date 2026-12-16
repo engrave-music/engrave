@@ -1191,7 +1191,7 @@ bool Staff::set_property_impl(Pid id, const PropertyValue &v) {
             // update non-generated barlines
             track_idx_t track = idx() * ::engrave::score::voices;
             loia::Vec<EngravingItem *> bl_list;
-            for (Measure *m = score()->first_measure(); m; m = m->next_measure()) {
+            for (auto *m : score()->measures_view()) {
                 Segment *s = m->get_segment_r(SegmentType::END_BAR_LINE, m->ticks());
                 if (s && s->element(track)) {
                     bl_list.push_back(s->element(track));

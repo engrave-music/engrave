@@ -261,7 +261,7 @@ void GuitarBendLayout::compute_up(LayoutDataStore &store, GuitarBend *item) {
     if (!measure) {
         return;
     }
-    if (measure->has_rendered_voices(item->staff_idx())) {
+    if (measure->rendered().has_voices(item->staff_idx())) {
         layout_data->set_up(item->track() % 2);
         return;
     }

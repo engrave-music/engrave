@@ -696,11 +696,11 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
     REQUIRE(rendered.size() >= 2u);
 
     loia::Vec<Segment *> forward;
-    for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) forward.push_back(s);
+    for (auto *s : measure->rendered()) forward.push_back(s);
     CHECK(forward == rendered);
 
     loia::Vec<Segment *> reverse;
-    for (auto *s = measure->rendered_last(); s; s = s->rendered_prev()) reverse.push_back(s);
+    for (auto *s : measure->rendered().reversed()) reverse.push_back(s);
     loia::reverse(reverse.begin(), reverse.end());
     CHECK(reverse == rendered);
 
@@ -714,22 +714,36 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
     const auto &after_insert = measure->ldata()->rendered;
     REQUIRE(after_insert.size() == forward.size() + 1);
     loia::Vec<Segment *> rebuilt_forward;
-    for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) rebuilt_forward.push_back(s);
+    for (auto *s : measure->rendered()) rebuilt_forward.push_back(s);
     CHECK(rebuilt_forward == after_insert);
     loia::Vec<Segment *> rebuilt_reverse;
-    for (auto *s = measure->rendered_last(); s; s = s->rendered_prev()) rebuilt_reverse.push_back(s);
+    for (auto *s : measure->rendered().reversed()) rebuilt_reverse.push_back(s);
     loia::reverse(rebuilt_reverse.begin(), rebuilt_reverse.end());
     CHECK(rebuilt_reverse == after_insert);
 
+    const auto view = measure->rendered();
+    CHECK(view.find_segment_r(SegmentType::TIME_TICK, Fraction(1, 8)) == extra);
+    CHECK(view.segments(SegmentType::TIME_TICK).first() == extra);
+    REQUIRE(extra->ldata()->rendered_index > 0u);
+    REQUIRE(extra->ldata()->rendered_index + 1 < after_insert.size());
+    CHECK(view.after(*extra).first() == after_insert[extra->ldata()->rendered_index + 1]);
+    CHECK(view.before(*extra).first() == after_insert[extra->ldata()->rendered_index - 1]);
+    CHECK(view.before(*view.first()).empty());
+    CHECK(view.after(*view.last()).empty());
+    {
+        LayoutReadBarrier barrier;
+        CHECK(measure->segments_view(SegmentType::TIME_TICK).empty());
+    }
+
     // An orphan segment not present in rendered must return nullptr rather than mis-indexing.
     DeletePtr<Segment> orphan(Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 16)));
-    CHECK(orphan->rendered_next() == nullptr);
-    CHECK(orphan->rendered_prev() == nullptr);
+    CHECK(rendered_after(*orphan).first() == nullptr);
+    CHECK(rendered_before(*orphan).first() == nullptr);
 
-    // Clearing rendered falls back to the source linked list.
+    // Clearing rendered falls back to the source handle list.
     measure->mutldata()->rendered.clear();
     loia::Vec<Segment *> source_forward;
-    for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) source_forward.push_back(s);
+    for (auto *s : measure->rendered()) source_forward.push_back(s);
     loia::Vec<Segment *> expected_source;
     for (auto *s = measure->first(); s; s = s->next()) expected_source.push_back(s);
     CHECK(source_forward == expected_source);

@@ -73,7 +73,8 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
         ls = lm->is_measure() ? to_measure(lm)->last() : nullptr;
         for (MeasureBase *mb : chain) {
             if (!mb->is_measure()) continue;
-            for (Segment *s = to_measure(mb)->first(); s && s != ls; s = s->next()) {
+            for (auto *s : to_measure(mb)->segments_view()) {
+                if (s == ls) break;
                 if (!(s->segment_type() & (SegmentType::CLEF | SegmentType::HEADER_CLEF | SegmentType::KEY_SIG))) {
                     continue;
                 }
@@ -101,7 +102,8 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
 
         for (MeasureBase *mb : chain) {
             if (!mb->is_measure()) continue;
-            for (Segment *s = to_measure(mb)->first(); s && s != ls; s = s->next()) {
+            for (auto *s : to_measure(mb)->segments_view()) {
+                if (s == ls) break;
                 for (EngravingItem *e : s->annotations()) {
                     if (e->is_instrument_change()) {
                         e->part()->set_instrument_at(*to_instrument_change(e)->instrument(), s->tick());
@@ -168,7 +170,7 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
         return;
     }
     Measure *m = fm->prev_measure();
-    for (Segment *seg = m->first(); seg; seg = seg->next()) {
+    for (auto *seg : m->segments_view()) {
         for (track_idx_t track = 0; track < score->ntracks(); ++track) {
             EngravingItem *e = seg->element(track);
             if (!e || !e->is_chord()) {
@@ -216,7 +218,7 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
         }
     };
     const auto detach_beams = [&](Measure *measure, bool removed) {
-        for (auto *s = measure->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+        for (auto *s : measure->segments_view(SegmentType::CHORD_REST)) {
             for (auto *item : s->elist()) {
                 if (!item || !item->is_chord_rest()) continue;
                 detach_cr_beams(detach_cr_beams, to_chord_rest(item), removed);

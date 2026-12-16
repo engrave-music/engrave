@@ -135,7 +135,7 @@ LayoutRangeSignature compute_layout_range_signature(const engrave::score::Score 
     sig.style_hash = st.revision();
 
     loia::u64 th = k_fnv_offset;
-    for (const MeasureBase *mb = score.first(); mb; mb = mb->next()) {
+    for (const auto *mb : score.measure_bases_view()) {
         hash_u64(th, static_cast<loia::u64>(mb->type()));
         hash_u64(th, static_cast<loia::u64>(mb->tick().ticks()));
         hash_u64(th, static_cast<loia::u64>(mb->ticks().ticks()));
@@ -147,7 +147,7 @@ LayoutRangeSignature compute_layout_range_signature(const engrave::score::Score 
         hash_u64(th, static_cast<loia::u64>(m->timesig().numerator64()));
         hash_u64(th, static_cast<loia::u64>(m->timesig().denominator64()));
         hash_u64(th, m->is_irregular() ? 1u : 0u);
-        for (const Segment *seg = m->first(); seg; seg = seg->next()) {
+        for (const auto *seg : m->segments_view()) {
             const auto stype = seg->segment_type();
             if (!(stype & (SegmentType::TIME_SIG | SegmentType::KEY_SIG | SegmentType::CLEF | SegmentType::HEADER_CLEF))) continue;
             hash_u64(th, static_cast<loia::u64>(stype));
@@ -230,9 +230,10 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
 
     // Predicate 4 & 5 (range-level): no MMRest overlap, no cross-staff notation, no spanner crossing range boundary.
     const bool check_mmr = score.style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
-    for (const Measure *m = m_start; m && m->tick() < range_end; m = m->next_measure()) {
+    for (const auto *m : score.measures_view().from(m_start->list_index())) {
+        if (m->tick() >= range_end) break;
         if (check_mmr && (m->mm_rest() != nullptr || m->mm_rest_count() != 0)) return false;
-        for (const Segment *seg = m->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+        for (const auto *seg : m->segments_view(SegmentType::CHORD_REST)) {
             for (const EngravingItem *el : seg->elist()) {
                 if (!el || !el->is_chord_rest()) continue;
                 const ChordRest *cr = to_chord_rest(el);

@@ -301,7 +301,7 @@ loia::Vec<AuthoredTarget> enumerate_authored(Score &score) {
         for (auto *bracket : score.brackets(staff->idx()))
             if (bracket->bracket_type() != BracketType::NO_BRACKET)
                 result.push_back(StaffBracket{staff->source_handle(), loia::u32(bracket->column())});
-    for (auto *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+    for (auto *measure : score.measures_view()) {
         collect(collect, measure);
         const auto first = measure->source_handle();
         for (staff_idx_t i = 0; i < measure->mstaves().size(); ++i) {

@@ -32,9 +32,9 @@ struct MeasureLookup {
 
     explicit MeasureLookup(const Score &score) {
         loia::i32 idx = 0;
-        for (const Measure *m = score.first_measure(); m; m = m->next_measure(), ++idx) {
+        for (const auto *m : score.measures_view()) {
             list.push_back(m);
-            map.insert({m, idx});
+            map.insert({m, idx++});
         }
     }
 
@@ -296,8 +296,8 @@ Result<LayoutFingerprint> capture_layout_fingerprint(const Score &score) {
         return true;
     };
 
-    for (const Measure *m = score.first_measure(); m; m = m->next_measure()) {
-        for (const Segment *seg = m->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+    for (const auto *m : score.measures_view()) {
+        for (const auto *seg : m->segments_view(SegmentType::CHORD_REST)) {
             for (const EngravingItem *el : seg->elist()) {
                 if (!el || !el->is_chord_rest()) continue;
                 if (!visit_cr(visit_cr, engrave::score::to_chord_rest(el))) {

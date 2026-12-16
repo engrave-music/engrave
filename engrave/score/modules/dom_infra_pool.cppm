@@ -1322,6 +1322,7 @@ struct LayoutDataStore {
     void retire_layout_copy(const EngravingItem &item);
     void discard_score_output();
     void retire_shared_auxiliary_output();
+    void reconcile_output_segments(bool scan_all);
     loia::Vec<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
 
     // Targets must stay alive and stationary until flush_before_destroy returns.

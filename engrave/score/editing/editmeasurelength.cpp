@@ -54,7 +54,7 @@ engrave::Result<void> EditMeasure::resize(Measure &measure, Fraction length, boo
                 extensions.push_back({bar, track, duration});
             }
         }
-        for (auto *s = bar->first(); s; s = s->next()) {
+        for (auto *s : bar->segments_view()) {
             const bool truncated = end < old_end && s->tick() >= end;
             if (truncated) {
                 for (auto *annotation : s->annotations())

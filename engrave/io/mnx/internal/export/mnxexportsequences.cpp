@@ -886,7 +886,7 @@ void MnxExporter::create_sequences(const Part *part, const Measure *measure, mod
             const track_idx_t cur_track_idx = part_start_track + ::engrave::score::voices * staff_idx + voice;
             loia::Vec<ChordRest *> chord_rests;
 
-            for (Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+            for (auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
                 EngravingItem *item = segment->element(cur_track_idx);
                 if (!item) {
                     continue;

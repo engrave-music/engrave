@@ -1174,14 +1174,14 @@ void ExportMusicXml::calc_divisions() {
         track_idx_t strack = score_->staff_idx(part) * ::engrave::score::voices;
         track_idx_t etrack = strack + staves * ::engrave::score::voices;
 
-        for (MeasureBase *mb = score_->measures()->first(); mb; mb = mb->next()) {
+        for (auto *mb : score_->measure_bases_view()) {
             if (!mb->is_measure()) {
                 continue;
             }
             Measure *m = (Measure *) mb;
 
             for (track_idx_t st = strack; st < etrack; ++st) {
-                for (Segment *seg = m->first(); seg; seg = seg->next()) {
+                for (auto *seg : m->segments_view()) {
                     for (const EngravingItem *e : seg->annotations()) {
                         if (e->track() == st && e->is_figured_bass()) {
                             const FiguredBass *fb = to_figured_bass(e);
@@ -1909,15 +1909,15 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
     const Measure *mm_r1 = m->covering_mm_rest_or_this();                      // the multi measure rest this measure is covered by
     const Measure *mm_r_lst = mm_r1->is_mm_rest() ? mm_r1->mm_rest_last() : 0; // last measure of replaced sequence of empty measures
     // note: use barlinetype as found in multi measure rest for last measure of replaced sequence
-    BarLineType bst = m == mm_r_lst ? mm_r1->rendered_end_bar_line_type() : m->rendered_end_bar_line_type();
-    const bool visible = m->rendered_end_bar_line_visible();
+    BarLineType bst = m == mm_r_lst ? mm_r1->rendered().end_bar_line_type() : m->rendered().end_bar_line_type();
+    const bool visible = m->rendered().end_bar_line_visible();
     loia::String color;
 
     bool need_bar_style = (bst != BarLineType::NORMAL && bst != BarLineType::START_REPEAT) || !visible;
     Volta *volta = find_volta(m, false, strack);
     // detect short and tick barlines
     loia::String special;
-    const BarLine *bl = m->rendered_end_bar_line();
+    const BarLine *bl = m->rendered().end_bar_line();
     if (bl) {
         color = color2xml(bl);
         if (bst == BarLineType::NORMAL && !bl->span_staff()) {
@@ -1942,7 +1942,7 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
 
     // check fermata
     // no need to take mmrest into account, MS does not create mmrests for measure with fermatas
-    const bool has_fermata = barline_has_fermata(m->rendered_end_bar_line(), strack, etrack);
+    const bool has_fermata = barline_has_fermata(m->rendered().end_bar_line(), strack, etrack);
 
     if (!need_bar_style && !volta && special.empty() && !has_fermata && color.empty()) {
         return;
@@ -1974,7 +1974,7 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
         xml_.tag_raw(tag_name, "regular");
     }
 
-    write_barline_fermata(m->rendered_end_bar_line(), xml_, strack, etrack);
+    write_barline_fermata(m->rendered().end_bar_line(), xml_, strack, etrack);
 
     if (volta) {
         ending(xml_, volta, false);
@@ -5823,7 +5823,7 @@ static void direction_marker(XmlWriter &xml, const Marker *const m, const loia::
 // to the lowest track in the staff. Find a track for it
 // (the lowest track in this staff that has a chord or rest)
 
-static track_idx_t find_track_for_annotations(track_idx_t track, Segment *seg) {
+static track_idx_t find_track_for_annotations(track_idx_t track, const Segment *seg) {
     if (!(seg->is_chord_rest_type() || seg->is_time_tick_type())) {
         return engrave::base::nidx;
     }
@@ -5852,7 +5852,7 @@ void ExportMusicXml::repeat_at_measure_start(Attributes &attr, const Measure *co
         track_idx_t wtrack = engrave::base::nidx; // track to write jump
         if (strack <= e->track() && e->track() < etrack) {
             wtrack = find_track_for_annotations(
-                e->track(), (m->is_mm_rest() ? m->rendered_first(SegmentType::CHORD_REST) : m->first(SegmentType::CHORD_REST)));
+                e->track(), (m->is_mm_rest() ? m->rendered().first(SegmentType::CHORD_REST) : m->first(SegmentType::CHORD_REST)));
         }
         if (track != wtrack) {
             continue;
@@ -6077,7 +6077,8 @@ static bool common_annotations(ExportMusicXml *exp, const EngravingItem *e, staf
 
 // Only handle common annotations, others are handled elsewhere
 
-static void annotations(ExportMusicXml *exp, track_idx_t strack, track_idx_t etrack, track_idx_t track, staff_idx_t sstaff, Segment *seg) {
+static void annotations(ExportMusicXml *exp, track_idx_t strack, track_idx_t etrack, track_idx_t track, staff_idx_t sstaff,
+                        const Segment *seg) {
     for (const EngravingItem *e : seg->annotations()) {
         track_idx_t wtrack = engrave::base::nidx; // track to write annotation
 
@@ -6101,7 +6102,7 @@ static void annotations(ExportMusicXml *exp, track_idx_t strack, track_idx_t etr
  * Helper method to export harmonies and chord diagrams for a single segment.
  */
 
-static void segment_harmonies(ExportMusicXml *exp, track_idx_t track, Segment *seg, Fraction offset) {
+static void segment_harmonies(ExportMusicXml *exp, track_idx_t track, const Segment *seg, Fraction offset) {
     const loia::Vec<EngravingItem *> diagrams = seg->find_annotations(ElementType::FRET_DIAGRAM, track, track);
     loia::Vec<EngravingItem *> harmonies = seg->find_annotations(ElementType::HARMONY, track, track);
 
@@ -6146,7 +6147,7 @@ static void segment_harmonies(ExportMusicXml *exp, track_idx_t track, Segment *s
  * we simply have to pick a random one to export.
  */
 
-static void harmonies(ExportMusicXml *exp, track_idx_t track, Segment *seg) {
+static void harmonies(ExportMusicXml *exp, track_idx_t track, const Segment *seg) {
     Fraction offset = {0, 1};
     segment_harmonies(exp, track, seg, offset);
 
@@ -6159,11 +6160,7 @@ static void harmonies(ExportMusicXml *exp, track_idx_t track, Segment *seg) {
     //
     // That's why we need to explore the remaining segments to find
     // `Harmony` and `FretDiagram` elements in Segments without Chords and output them now.
-    for (Segment *seg1 = seg->next(); seg1; seg1 = seg1->next()) {
-        if (!seg1->is_chord_rest_type()) {
-            continue;
-        }
-
+    for (const auto *seg1 : seg->measure()->segments_view(SegmentType::CHORD_REST).from(seg->seg_index() + 1)) {
         const EngravingItem *el1 = seg1->element(track);
         if (el1) { // found a ChordRest, next harmony will be attached to this one
             break;
@@ -6358,7 +6355,7 @@ static void figured_bass(XmlWriter &xml, track_idx_t strack, track_idx_t etrack,
 // write start if in right track
 
 static void spanner_start(ExportMusicXml *exp, track_idx_t strack, track_idx_t etrack, track_idx_t track, staff_idx_t sstaff,
-                          Segment *seg) {
+                          const Segment *seg) {
     if (seg->is_chord_rest_type() || seg->is_time_tick_type()) {
         Fraction stick = seg->tick();
         for (auto it = exp->score()->spanner().lower_bound(stick.ticks()); it != exp->score()->spanner().upper_bound(stick.ticks()); ++it) {
@@ -6465,8 +6462,7 @@ void ExportMusicXml::keysig_timesig(const Measure *m, const Part *p) {
     // search all staves for non-generated time and key signatures
     loia::BTreeMap<staff_idx_t, KeySig *> keysigs;   // map staff to key signature
     loia::BTreeMap<staff_idx_t, TimeSig *> timesigs; // map staff to time signature
-    for (Segment *seg = m->is_mm_rest() ? m->rendered_first() : m->first(); seg;
-         seg = m->is_mm_rest() ? seg->rendered_next() : seg->next()) {
+    for (auto *seg : m->segments_view(SegmentType::ALL, m->is_mm_rest())) {
         if (seg->tick() > m->tick()) {
             break;
         }
@@ -6968,7 +6964,7 @@ void ExportMusicXml::export_default_clef(const Part *const part, const Measure *
     const loia::usize staves = part->nstaves();
 
     if (m->tick() == Fraction(0, 1)) {
-        const Segment *clef_seg = m->find_rendered_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
+        const Segment *clef_seg = m->rendered().find_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
 
         if (clef_seg) {
             const track_idx_t part_start_track = part->track_range().start_track;
@@ -7023,20 +7019,20 @@ void ExportMusicXml::find_and_export_clef(const Measure *const m, const int stav
     Measure *mm_r = m->mm_rest(); // the replacing measure in a multi-measure rest
     Fraction tick = m->tick();
     Segment *cs1;
-    Segment *cs2 = m->find_rendered_segment(SegmentType::CLEF, tick);
+    Segment *cs2 = m->rendered().find_segment(SegmentType::CLEF, tick);
     Segment *cs3;
     Segment *seg = 0;
 
     if (prev_measure) {
-        cs1 = prev_measure->find_rendered_segment(SegmentType::CLEF, tick);
+        cs1 = prev_measure->rendered().find_segment(SegmentType::CLEF, tick);
     } else {
-        cs1 = m->find_rendered_segment(SegmentType::HEADER_CLEF, tick);
+        cs1 = m->rendered().find_segment(SegmentType::HEADER_CLEF, tick);
     }
 
     if (mm_r) {
-        cs3 = mm_r->find_rendered_segment(SegmentType::HEADER_CLEF, tick);
+        cs3 = mm_r->rendered().find_segment(SegmentType::HEADER_CLEF, tick);
         if (!cs3) {
-            cs3 = mm_r->find_rendered_segment(SegmentType::CLEF, tick);
+            cs3 = mm_r->rendered().find_segment(SegmentType::CLEF, tick);
         }
     } else {
         cs3 = 0;
@@ -7110,13 +7106,13 @@ static void find_pitches_used(const Part *part, PitchSet &set) {
     const TrackRange track_range = part->track_range();
 
     // loop over all chords in the part
-    for (const MeasureBase *mb = part->score()->measures()->first(); mb; mb = mb->next()) {
+    for (const auto *mb : part->score()->measure_bases_view()) {
         if (!mb->is_measure()) {
             continue;
         }
         const Measure *m = to_measure(mb);
         for (track_idx_t st = track_range.start_track; st < track_range.end_track; ++st) {
-            for (Segment *seg = m->first(); seg; seg = seg->next()) {
+            for (auto *seg : m->segments_view()) {
                 const EngravingItem *el = seg->element(st);
                 if (!el) {
                     continue;
@@ -7573,8 +7569,7 @@ void ExportMusicXml::write_instrument_details(const Instrument *instrument, cons
  */
 
 static void annotations_without_note(ExportMusicXml *exp, const track_idx_t strack, const int staves, const Measure *const measure) {
-    for (Segment *segment = measure->is_mm_rest() ? measure->rendered_first() : measure->first(); segment;
-         segment = measure->is_mm_rest() ? segment->rendered_next() : segment->next()) {
+    for (auto *segment : measure->segments_view(SegmentType::ALL, measure->is_mm_rest())) {
         if (segment->segment_type() == SegmentType::CHORD_REST) {
             for (const EngravingItem *element : segment->annotations()) {
                 if (!element->is_figured_bass() && !element->is_harmony()) { // handled elsewhere
@@ -7762,7 +7757,7 @@ void ExportMusicXml::write_measure_tracks(const Measure *const m, const int part
 
     track_idx_t etrack = strack + ::engrave::score::voices;
     for (track_idx_t track = strack; track < etrack; ++track) {
-        for (Segment *seg = m->first(); seg; seg = seg->next()) {
+        for (auto *seg : m->segments_view()) {
             if (seg->is_time_tick_type()) {
                 // Prefer to start/stop spanners on a chordrest segment where one is available
                 const Segment *cr_seg = score_->tick2left_segment(seg->tick());
@@ -8026,7 +8021,7 @@ void ExportMusicXml::write_measure(const Measure *const m, const int part_index,
     if (start_measure->is_mm_rest()) {
         // Write annotations on first chordrest
         // rehearsal marks etc.
-        Segment *annotation_seg = start_measure->find_rendered_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+        Segment *annotation_seg = start_measure->rendered().find_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
         if (annotation_seg) {
             for (track_idx_t track = strack; track < etrack; ++track) {
                 const staff_idx_t xml_staff = staves > 1 ? (track2staff(track) - track2staff(strack) + 1) : 0;
@@ -8193,7 +8188,7 @@ void ExportMusicXml::write_parts() {
 static loia::Vec<const Jump *> find_jump_elements(const Score *score) {
     loia::Vec<const Jump *> jumps;
 
-    for (const MeasureBase *m = score->first(); m; m = m->next()) {
+    for (const auto *m : score->measure_bases_view()) {
         for (const EngravingItem *e : m->el()) {
             if (e->is_jump()) {
                 jumps.push_back(to_jump(e));

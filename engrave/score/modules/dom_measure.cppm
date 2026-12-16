@@ -385,7 +385,7 @@ public:
 
     void set_score_impl(Score *);
 
-    inline bool is_active() const { return !is_time_tick_type() && enabled() && rendered_visible(); }
+    inline bool is_active() const { return !is_time_tick_type() && enabled() && ldata()->visible; }
 
     static constexpr loia::u32 invalid_seg_index = ~loia::u32{0};
 
@@ -420,26 +420,6 @@ public:
 
     ChordRest *next_chord_rest(track_idx_t track, bool backwards = false, bool stop_at_measure_boundary = false) const;
 
-    Segment *rendered_next() const;
-    Segment *rendered_next(SegmentType types) const;
-    Segment *rendered_prev() const;
-    Segment *rendered_prev(SegmentType types) const;
-    Segment *rendered_next1() const;
-    Segment *rendered_prev1() const;
-    Segment *rendered_prev1(SegmentType types) const;
-    Segment *rendered_prev1_mm() const;
-    bool rendered_is_before(const Segment *other) const;
-    Segment *rendered_next_cr(track_idx_t track, bool same_staff) const;
-    Segment *rendered_next1_enabled() const;
-    Segment *rendered_prev1_enabled() const;
-    Segment *rendered_prev1_mm_enabled() const;
-    Segment *rendered_next_active() const;
-    Segment *rendered_prev_active() const;
-    Segment *rendered_next_enabled() const;
-    Segment *rendered_prev_enabled() const;
-    Segment *rendered_next_in_staff(staff_idx_t staff, SegmentType type) const;
-    Segment *rendered_next1_with_elems_on_staff(staff_idx_t staff, SegmentType type) const;
-
     bool has_effective_elements() const;
     bool has_effective_elements(staff_idx_t staff) const;
     bool has_effective_elements(track_idx_t first, track_idx_t last) const;
@@ -448,12 +428,9 @@ public:
     void add_display_copy(const EngravingItem &source);
     void add_display_item(EngravingItem *item);
     void remove_display_item(EngravingItem *item);
-    loia::Vec<EngravingItem *> rendered_annotations() const;
     void add_generated(EngravingItem *item);
     void remove_generated(EngravingItem *item);
     bool owns_generated(const EngravingItem *item) const;
-
-    inline bool rendered_visible() const { return ldata()->visible; }
 
     inline bool enabled() const { return ldata()->enabled; }
 
@@ -535,16 +512,17 @@ public:
         });
     }
 
-    template <typename Fn>
-    void for_each_rendered_annotation(Fn &&fn) const {
+    inline auto effective_annotations() const {
         const auto *ld = ldata();
-        if (ld->suppressed_annotations.empty()) {
-            for (auto *item : annotations()) fn(item);
-        } else {
-            for (auto *item : annotations())
-                if (!engrave::base::contains(ld->suppressed_annotations, item)) fn(item);
-        }
-        for (auto *item : ld->display_annotations) fn(item);
+        const auto source = annotations();
+        return IndexedView{[source, ld](loia::usize i) -> EngravingItem * {
+                               if (i >= source.size()) return ld->display_annotations[i - source.size()];
+                               auto *item = source[i];
+                               return !ld->suppressed_annotations.empty() && engrave::base::contains(ld->suppressed_annotations, item) ?
+                                          nullptr :
+                                          item;
+                           },
+                           0u, source.size() + ld->display_annotations.size()};
     }
 
     inline EngravingItem *element(track_idx_t track) const noexcept {
@@ -615,7 +593,7 @@ public:
 
     inline Fraction ticks() const { return ticks_; }
 
-    inline Fraction rendered_ticks() const { return ldata()->rendered_ticks.value_or(ticks_); }
+    inline Fraction effective_ticks() const { return ldata()->rendered_ticks.value_or(ticks_); }
 
     inline void set_ticks(const Fraction &v) { ticks_ = v; }
 
@@ -920,6 +898,33 @@ struct SegmentList {
 
     inline DomHandleRange<Segment> items() const noexcept { return DomHandleRange<Segment>(score_, items_.as_span()); }
 
+private:
+    friend struct Measure;
+    friend struct RenderedView;
+
+    template <typename T>
+    inline auto view(SegmentType types, loia::Span<Segment *const> output = {}) const noexcept {
+        return IndexedView{[this, types, output](loia::usize i) -> T * {
+                               if (!output.empty()) {
+                                   auto *s = output[i];
+                                   return types == SegmentType::ALL || (s->segment_type() & types) ? s : nullptr;
+                               }
+                               if (types != SegmentType::ALL && !(keys_[i].type & types)) return nullptr;
+                               return resolve_dom_handle(score_, items_[i]);
+                           },
+                           0u, output.empty() ? items_.size() : output.size()};
+    }
+
+public:
+    inline auto segments_view(SegmentType types = SegmentType::ALL) noexcept { return view<Segment>(types); }
+
+    inline auto segments_view(SegmentType types = SegmentType::ALL) const noexcept { return view<const Segment>(types); }
+
+    inline auto segments_enabled_view(this auto &self, SegmentType types = SegmentType::ALL) noexcept {
+        // Source traversal must not read Segment::enabled(), which is layout state.
+        return self.segments_view(types).where([](const Segment &s) { return s.flag(ElementFlag::ENABLED); });
+    }
+
     inline const loia::Vec<SegmentId> &item_ids() const noexcept { return items_; }
 
     inline const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
@@ -1158,6 +1163,8 @@ struct StaffLinesData {
     bool visible = true;
 };
 
+struct RenderedView;
+
 struct Measure final : MeasureBase {
 private:
     DECLARE_CLASSOF(ElementType::MEASURE)
@@ -1194,11 +1201,6 @@ public:
 
     bool has_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible = false, bool rendered = false) const;
 
-    inline bool has_rendered_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible = false) const {
-        return has_voices(staff_idx, stick, len, consider_invisible, true);
-    }
-
-    bool has_rendered_voices(staff_idx_t staff_idx) const;
     bool has_voices(staff_idx_t staff_idx) const;
     void set_has_voices(staff_idx_t staff_idx, bool v);
 
@@ -1311,18 +1313,30 @@ public:
 
     inline Segment *last_enabled() const { return segments_.last(ElementFlag::ENABLED); }
 
-    Segment *rendered_first() const;
-    Segment *rendered_last() const;
-    Segment *rendered_first_enabled() const;
-    Segment *rendered_last_enabled() const;
-    Segment *rendered_first(SegmentType type) const;
-    Segment *rendered_last(SegmentType type) const;
-    Segment *find_rendered_segment_r(SegmentType type, const Fraction &rtick) const;
-    Segment *find_rendered_first_r(SegmentType type, const Fraction &rtick) const;
-    Segment *find_rendered_segment(SegmentType type, const Fraction &tick) const;
+    inline auto segments_view(this auto &self, SegmentType types = SegmentType::ALL) noexcept {
+        return self.segments_.segments_view(types);
+    }
+
+    inline auto segments_enabled_view(this auto &self, SegmentType types = SegmentType::ALL) noexcept {
+        return self.segments_.segments_enabled_view(types);
+    }
+
+    inline auto segments_view(SegmentType types, bool include_output) const {
+        return segments_.view<const Segment>(types, include_output ? ldata()->rendered.as_span() : loia::Span<Segment *const>{});
+    }
+
+    RenderedView rendered() const;
+
     Segment *get_rendered_segment_r(SegmentType type, const Fraction &rtick);
     void add_output_segment(Segment *segment);
     void rebuild_rendered_segments();
+
+    inline bool needs_output_reconciliation(bool scan_all) const {
+        if (scan_all || !has_layout_data()) return true;
+        const auto *data = ldata();
+        return data->needs_completion() || data->segment_output_invalid || data->has_display_output || data->output_ticks != ticks();
+    }
+
     void reconcile_output_segments();
     bool owns_output_segment(const Segment *segment) const;
 
@@ -1402,8 +1416,6 @@ public:
     bool has_voice(track_idx_t track) const;
     bool is_empty(staff_idx_t staff_idx, bool rendered = false) const;
 
-    inline bool is_rendered_empty(staff_idx_t staff_idx) const { return is_empty(staff_idx, true); }
-
     bool is_cutaway_clef(staff_idx_t staff_idx) const;
     bool is_full_measure_rest() const;
     bool visible(staff_idx_t staff_idx) const;
@@ -1475,18 +1487,6 @@ public:
 
     void style_changed_impl();
 
-    BarLineType rendered_end_bar_line_type() const;
-
-    bool rendered_end_bar_line_visible() const;
-
-    const BarLine *rendered_end_bar_line() const;
-
-    const BarLine *rendered_end_bar_line(staff_idx_t staff, bool first = false) const;
-
-    const BarLine *rendered_start_bar_line() const;
-
-    const BarLine *rendered_start_bar_line(staff_idx_t staff, bool first = false) const;
-
     BarLine *end_bar_line();
     const BarLine *end_bar_line() const;
     const BarLine *end_bar_line(staff_idx_t staff_idx, bool first = false) const;
@@ -1530,12 +1530,6 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Measure)
 
-    inline MeasureNumber *rendered_measure_number(staff_idx_t idx) const {
-        if (auto *authored = measure_number(idx)) return authored;
-        const auto &numbers = ldata()->generated_numbers;
-        return idx < numbers.size() ? numbers[idx] : nullptr;
-    }
-
 private:
 
     friend struct CheckpointAccess;
@@ -1577,6 +1571,100 @@ private:
     MeasureNumberMode measure_number_mode_ = MeasureNumberMode::AUTO;
     bool break_multi_measure_rest_ = false;
 };
+
+// Layout owns the merged order. Before the first layout, borrow the authored
+// list instead. Reacquire the view after adding or reconciling output segments.
+struct RenderedView {
+    const Measure &measure;
+    loia::Span<Segment *const> output;
+
+    inline auto segments(SegmentType types = SegmentType::ALL) const { return measure.segments().view<Segment>(types, output); }
+
+    inline auto begin() const { return segments().begin(); }
+
+    inline auto end() const { return segments().end(); }
+
+    inline auto reversed() const { return segments().reversed(); }
+
+    inline auto enabled() const {
+        return segments().where([](const Segment &s) { return s.enabled(); });
+    }
+
+    inline auto active() const {
+        return segments().where([](const Segment &s) { return s.is_active(); });
+    }
+
+    inline Segment *first(SegmentType types = SegmentType::ALL) const { return segments(types).first(); }
+
+    inline Segment *last(SegmentType types = SegmentType::ALL) const { return segments(types).last(); }
+
+    inline auto after(const Segment &s, SegmentType types = SegmentType::ALL) const {
+        const auto i = index_of(s);
+        return segments(types).from(i == Segment::invalid_seg_index ? i : i + 1);
+    }
+
+    inline auto before(const Segment &s, SegmentType types = SegmentType::ALL) const {
+        const auto i = index_of(s);
+        return segments(types).until(i == Segment::invalid_seg_index ? 0 : i).reversed();
+    }
+
+    Segment *find_segment_r(SegmentType type, const Fraction &rtick) const;
+    Segment *find_first_r(SegmentType type, const Fraction &rtick) const;
+
+    inline Segment *find_segment(SegmentType type, const Fraction &tick) const { return find_segment_r(type, tick - measure.tick()); }
+
+    const BarLine *end_bar_line(staff_idx_t staff, bool first = false) const;
+
+    inline const BarLine *end_bar_line() const { return end_bar_line(0, true); }
+
+    BarLineType end_bar_line_type() const;
+    bool end_bar_line_visible() const;
+    const BarLine *start_bar_line(staff_idx_t staff, bool first = false) const;
+
+    inline const BarLine *start_bar_line() const { return start_bar_line(0, true); }
+
+    inline bool is_empty(staff_idx_t idx) const { return measure.is_empty(idx, true); }
+
+    inline bool has_voices(staff_idx_t idx, Fraction start, Fraction len, bool consider_invisible = false) const {
+        return measure.has_voices(idx, start, len, consider_invisible, true);
+    }
+
+    bool has_voices(staff_idx_t idx) const;
+
+    inline MeasureNumber *measure_number(staff_idx_t idx) const {
+        if (auto *authored = measure.measure_number(idx)) return authored;
+        const auto &numbers = measure.ldata()->generated_numbers;
+        return idx < numbers.size() ? numbers[idx] : nullptr;
+    }
+
+private:
+    inline loia::u32 index_of(const Segment &s) const {
+        if (output.empty()) {
+            const auto i = s.seg_index();
+            const auto &ids = measure.segments().item_ids();
+            if (i < ids.size() && ids[i] == s.dom_handle<Segment>()) return i;
+        } else {
+            const auto i = s.ldata()->rendered_index;
+            if (i < output.size() && output[i] == &s) return i;
+        }
+        return Segment::invalid_seg_index;
+    }
+};
+
+inline RenderedView Measure::rendered() const { return {*this, ldata()->rendered.as_span()}; }
+
+inline auto rendered_after(const Segment &s, SegmentType types = SegmentType::ALL) { return s.measure()->rendered().after(s, types); }
+
+inline auto rendered_before(const Segment &s, SegmentType types = SegmentType::ALL) { return s.measure()->rendered().before(s, types); }
+
+Segment *rendered_next1(const Segment &s);
+Segment *rendered_prev1(const Segment &s, bool mm = false);
+Segment *rendered_prev1(const Segment &s, SegmentType types);
+Segment *rendered_next1_enabled(const Segment &s);
+Segment *rendered_prev1_enabled(const Segment &s, bool mm = false);
+Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff);
+Segment *rendered_next1_with_elems_on_staff(const Segment &s, staff_idx_t staff, SegmentType type);
+bool rendered_is_before(const Segment &s, const Segment *other);
 
 inline Measure *to_measure(EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_measure());

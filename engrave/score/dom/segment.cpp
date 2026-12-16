@@ -114,12 +114,6 @@ void Segment::remove_display_item(EngravingItem *item) {
         engrave::base::remove(mutldata()->display_annotations, item);
 }
 
-loia::Vec<EngravingItem *> Segment::rendered_annotations() const {
-    loia::Vec<EngravingItem *> result;
-    for_each_rendered_annotation([&](EngravingItem *item) { result.push_back(item); });
-    return result;
-}
-
 EngravingItem *Segment::effective_element(track_idx_t track) const {
     const auto *ld = ldata();
     return ld->suppressed ? nullptr : resolve_effective_element(*ld, track);
@@ -169,74 +163,31 @@ void Segment::remove_generated(EngravingItem *item) {
     mutldata()->generated[item->track()] = nullptr;
 }
 
-Segment *Segment::rendered_next() const {
-    const auto &items = measure()->ldata()->rendered;
-    if (items.empty()) return next();
-    const loia::u32 idx = ldata()->rendered_index;
-    if (idx < items.size() && items[idx] == this) {
-        return idx + 1 < items.size() ? items[idx + 1] : nullptr;
+Segment *rendered_next1(const Segment &s) {
+    const auto *measure = s.measure();
+    if (auto *next = measure->rendered().after(s).first()) return next;
+    auto *m = measure->next_measure();
+    return m ? m->rendered().first() : nullptr;
+}
+
+Segment *rendered_prev1(const Segment &s, bool mm) {
+    const auto *measure = s.measure();
+    if (auto *prev = measure->rendered().before(s).first()) return prev;
+    auto *m = mm ? measure->prev_measure_mm() : measure->prev_measure();
+    return m ? m->rendered().last() : nullptr;
+}
+
+Segment *rendered_prev1(const Segment &s, SegmentType types) {
+    if (auto *prev = rendered_before(s, types).first()) return prev;
+    for (auto *m = s.measure()->prev_measure(); m; m = m->prev_measure()) {
+        const auto view = m->rendered();
+        if (auto *prev = view.last(types)) return prev;
+        if (!view.first()) break;
     }
-    LOIA_DEBUG_ASSERT(loia::find(items.begin(), items.end(), this) == items.end());
     return nullptr;
 }
 
-Segment *Segment::rendered_prev() const {
-    const auto &items = measure()->ldata()->rendered;
-    if (items.empty()) return prev();
-    const loia::u32 idx = ldata()->rendered_index;
-    if (idx < items.size() && items[idx] == this) {
-        return idx > 0 ? items[idx - 1] : nullptr;
-    }
-    LOIA_DEBUG_ASSERT(loia::find(items.begin(), items.end(), this) == items.end());
-    return nullptr;
-}
-
-Segment *Segment::rendered_next1() const {
-    if (auto *next = rendered_next()) return next;
-    auto *m = measure()->next_measure();
-    return m ? m->rendered_first() : nullptr;
-}
-
-Segment *Segment::rendered_prev1() const {
-    if (auto *prev = rendered_prev()) return prev;
-    auto *m = measure()->prev_measure();
-    return m ? m->rendered_last() : nullptr;
-}
-
-Segment *Segment::rendered_prev1_mm() const {
-    if (auto *prev = rendered_prev()) return prev;
-    auto *m = measure()->prev_measure_mm();
-    return m ? m->rendered_last() : nullptr;
-}
-
-Segment *Segment::rendered_next(SegmentType types) const {
-    for (Segment *s = rendered_next(); s; s = s->rendered_next()) {
-        if (s->segment_type() & types) {
-            return s;
-        }
-    }
-    return 0;
-}
-
-Segment *Segment::rendered_prev(SegmentType types) const {
-    for (Segment *s = rendered_prev(); s; s = s->rendered_prev()) {
-        if (s->segment_type() & types) {
-            return s;
-        }
-    }
-    return 0;
-}
-
-Segment *Segment::rendered_prev1(SegmentType types) const {
-    for (Segment *s = rendered_prev1(); s; s = s->rendered_prev1()) {
-        if (s->segment_type() & types) {
-            return s;
-        }
-    }
-    return 0;
-}
-
-Segment *Segment::rendered_next_cr(track_idx_t track, bool same_staff) const {
+Segment *rendered_next_cr(const Segment &s, track_idx_t track, bool same_staff) {
     track_idx_t strack = track;
     track_idx_t etrack;
     if (same_staff) {
@@ -245,7 +196,7 @@ Segment *Segment::rendered_next_cr(track_idx_t track, bool same_staff) const {
     } else {
         etrack = strack + 1;
     }
-    for (Segment *seg = rendered_next1(); seg; seg = seg->rendered_next1()) {
+    for (Segment *seg = rendered_next1(s); seg; seg = rendered_next1(*seg)) {
         if (seg->is_chord_rest_type()) {
             if (track == engrave::base::nidx) {
                 return seg;
@@ -260,82 +211,23 @@ Segment *Segment::rendered_next_cr(track_idx_t track, bool same_staff) const {
     return 0;
 }
 
-Segment *Segment::rendered_next1_enabled() const {
-    Segment *s = rendered_next1();
-    while (s && !s->enabled()) {
-        s = s->rendered_next1();
-    }
-    return s;
-}
-
-Segment *Segment::rendered_prev1_enabled() const {
-    Segment *s = rendered_prev1();
-    while (s && !s->enabled()) {
-        s = s->rendered_prev1();
-    }
-    return s;
-}
-
-Segment *Segment::rendered_prev1_mm_enabled() const {
-    Segment *s = rendered_prev1_mm();
-    while (s && !s->enabled()) {
-        s = s->rendered_prev1_mm();
-    }
-    return s;
-}
-
-Segment *Segment::rendered_next_active() const {
-    Segment *ns = rendered_next();
-    while (ns && !ns->is_active()) {
-        ns = ns->rendered_next();
-    }
-    return ns;
-}
-
-Segment *Segment::rendered_prev_active() const {
-    Segment *ps = rendered_prev();
-    while (ps && !ps->is_active()) {
-        ps = ps->rendered_prev();
-    }
-    return ps;
-}
-
-Segment *Segment::rendered_next_enabled() const {
-    Segment *ns = rendered_next();
-    while (ns && !ns->enabled()) {
-        ns = ns->rendered_next();
-    }
-    return ns;
-}
-
-Segment *Segment::rendered_prev_enabled() const {
-    Segment *ps = rendered_prev();
-    while (ps && !ps->enabled()) {
-        ps = ps->rendered_prev();
-    }
-    return ps;
-}
-
-Segment *Segment::rendered_next_in_staff(staff_idx_t staff_idx, SegmentType type) const {
-    Segment *s = rendered_next(type);
-    const track_idx_t min_track = staff_idx * ::engrave::score::voices;
-    const track_idx_t max_track = (staff_idx + 1) * ::engrave::score::voices - 1;
-    while (s && !s->has_effective_elements(min_track, max_track)) {
-        s = s->rendered_next(type);
-    }
-    return s;
-}
-
-Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type) const {
-    Segment *next = rendered_next1();
-
-    track_idx_t start_track = staff_idx * ::engrave::score::voices;
-    track_idx_t end_track = start_track + ::engrave::score::voices - 1;
-    while (next && (!(next->segment_type() & seg_type) || !next->has_effective_elements(start_track, end_track))) {
-        next = next->rendered_next1();
-    }
-
+Segment *rendered_next1_enabled(const Segment &s) {
+    auto *next = rendered_next1(s);
+    while (next && !next->enabled()) next = rendered_next1(*next);
     return next;
+}
+
+Segment *rendered_prev1_enabled(const Segment &s, bool mm) {
+    auto *prev = rendered_prev1(s, mm);
+    while (prev && !prev->enabled()) prev = rendered_prev1(*prev, mm);
+    return prev;
+}
+
+Segment *rendered_next1_with_elems_on_staff(const Segment &s, staff_idx_t staff, SegmentType type) {
+    for (auto *next = rendered_next1(s); next; next = rendered_next1(*next)) {
+        if ((next->segment_type() & type) && next->has_effective_elements(staff)) return next;
+    }
+    return nullptr;
 }
 
 void Segment::store_element(track_idx_t track, EngravingItem *el) {
@@ -605,18 +497,11 @@ Segment *Segment::next1_mm(SegmentType types) const {
 
 Segment *Segment::next(SegmentType types) const {
     if (seg_index_ == invalid_seg_index) return nullptr;
-    const Measure *m = measure();
+    auto *m = measure();
     if (!m) return nullptr;
-    const auto &segs = m->segments();
-    const auto &ids = segs.item_ids();
+    const auto &ids = m->segments().item_ids();
     if (seg_index_ >= ids.size() || ids[seg_index_] != dom_handle<Segment>()) return nullptr;
-    const auto &keys = segs.keys();
-    for (loia::usize i = static_cast<loia::usize>(seg_index_) + 1; i < keys.size(); ++i) {
-        if (keys[i].type & types) {
-            return resolve(ids[i]);
-        }
-    }
-    return nullptr;
+    return m->segments_view(types).from(seg_index_ + 1).first();
 }
 
 ///   Returns next \c Segment in the staff with given index
@@ -634,19 +519,12 @@ Segment *Segment::next_in_staff(staff_idx_t staff_idx, SegmentType type) const {
 //    got to previous segment which has subtype in types
 
 Segment *Segment::prev(SegmentType types) const {
-    if (seg_index_ == invalid_seg_index || seg_index_ == 0) return nullptr;
-    const Measure *m = measure();
+    if (seg_index_ == invalid_seg_index) return nullptr;
+    auto *m = measure();
     if (!m) return nullptr;
-    const auto &segs = m->segments();
-    const auto &ids = segs.item_ids();
+    const auto &ids = m->segments().item_ids();
     if (seg_index_ >= ids.size() || ids[seg_index_] != dom_handle<Segment>()) return nullptr;
-    const auto &keys = segs.keys();
-    for (loia::usize i = seg_index_; i-- > 0;) {
-        if (keys[i].type & types) {
-            return resolve(ids[i]);
-        }
-    }
-    return nullptr;
+    return m->segments_view(types).until(seg_index_).last();
 }
 
 Segment *Segment::prev_with_elements_on_track(track_idx_t track_idx, SegmentType seg_type) const {
@@ -732,7 +610,7 @@ Segment *Segment::prev1_mm(SegmentType types) const {
 
 Segment *Segment::next_active() const {
     Segment *ns = next();
-    while (ns && (ns->is_time_tick_type() || !ns->rendered_visible())) {
+    while (ns && (ns->is_time_tick_type() || !ns->ldata()->visible)) {
         ns = ns->next();
     }
     return ns;
@@ -1408,11 +1286,13 @@ double Segment::width_in_staff(staff_idx_t staff_idx, SegmentType next_seg_type)
     const double seg_x = x();
     double next_seg_x = seg_x;
 
-    Segment *next_seg = rendered_next_in_staff(staff_idx, next_seg_type);
+    auto *next_seg = rendered_after(*this, next_seg_type)
+                         .where([staff_idx](const Segment &seg) { return seg.has_effective_elements(staff_idx); })
+                         .first();
     if (next_seg) {
         next_seg_x = next_seg->x();
     } else {
-        Segment *last_seg = measure()->rendered_last_enabled();
+        Segment *last_seg = measure()->rendered().enabled().last();
         if (last_seg->segment_type() & next_seg_type) {
             next_seg_x = last_seg->x() + last_seg->width();
         } else {
@@ -1665,7 +1545,7 @@ void Segment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
         }
         e->scan_elements(func);
     }
-    for (EngravingItem *e : rendered_annotations()) {
+    for (EngravingItem *e : effective_annotations()) {
         if (!e->system_flag() && (!measure() || !measure()->visible(e->staff_idx()))) {
             continue;
         }
@@ -1795,7 +1675,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
         track_idx_t effective_track = e->v_staff_idx() * ::engrave::score::voices + e->voice();
         if (effective_track >= strack && effective_track < etrack) {
             mutldata()->visible = true;
-            if (e->is_rest() && to_rest(e)->is_full_measure_rest() && measure()->has_rendered_voices(e->staff_idx())) {
+            if (e->is_rest() && to_rest(e)->is_full_measure_rest() && measure()->rendered().has_voices(e->staff_idx())) {
                 // A full measure rest in a measure with multiple voices must be ignored
                 // Unless the measure is made of *only* full rests
                 bool is_all_full_rests = true;
@@ -1828,9 +1708,9 @@ void Segment::create_shape(staff_idx_t staff_idx) {
         }
     });
 
-    for_each_rendered_annotation([&](EngravingItem *e) {
+    for (auto *e : effective_annotations()) {
         if (!e || e->staff_idx() != staff_idx) {
-            return;
+            continue;
         }
 
         mutldata()->visible = true;
@@ -1841,7 +1721,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
         }
 
         if (!e->add_to_skyline()) {
-            return;
+            continue;
         }
 
         if (e->is_harmony() || e->is_fret_diagram()) {
@@ -1880,7 +1760,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
             // annotations added here are candidates for collision detection
             e->append_shape(s, e->pos() + e->staff_offset());
         }
-    });
+    }
 
     if (has_pre_appended_items()) {
         for (track_idx_t track = strack; track < etrack; ++track) {
@@ -1999,7 +1879,7 @@ Fraction Segment::shortest_chord_rest() const {
     for (auto elem : effective_elements()) {
         if (!elem || !elem->staff()->layout_show() || !elem->is_chord_rest() || (elem->is_rest() && to_rest(elem)->is_gap()) ||
             (!elem->visible() &&
-             measure()->has_rendered_voices(elem->staff_idx(), measure()->tick(), measure()->ticks(), /*considerInvisible*/ true))) {
+             measure()->rendered().has_voices(elem->staff_idx(), measure()->tick(), measure()->ticks(), /*considerInvisible*/ true))) {
             continue;
         }
         cur = to_chord_rest(elem)->actual_ticks();
@@ -2133,10 +2013,10 @@ bool Segment::goes_before(const Segment *next_segment, bool rendered) const {
 
     return segment_type() < next_segment->segment_type();
 }
-} // namespace engrave::score
 
-bool Segment::rendered_is_before(const Segment *other) const {
+bool rendered_is_before(const Segment &s, const Segment *other) {
     if (!other) return false;
-    if (tick() != other->tick() || measure() != other->measure()) return is_before(other);
-    return goes_before(other, true);
+    if (s.tick() != other->tick() || s.measure() != other->measure()) return s.is_before(other);
+    return s.goes_before(other, true);
 }
+} // namespace engrave::score

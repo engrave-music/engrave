@@ -38,7 +38,7 @@ namespace {
 engrave::Result<void> tuplets_fit_rewrite(Score *score, Measure *first, const Fraction &length, const Segment *removed = nullptr) {
     Fraction origin = first->tick();
     bool after_frame = false;
-    for (MeasureBase *mb = first; mb; mb = mb->next()) {
+    for (auto *mb : score->measure_bases_view().from(first->list_index())) {
         if (!mb->is_measure()) {
             if (mb->section_break()) break;
             if (mb->next_measure()) origin = mb->next_measure()->tick();
@@ -56,7 +56,7 @@ engrave::Result<void> tuplets_fit_rewrite(Score *score, Measure *first, const Fr
         // Linked staves can contain independent voices absent from the master.
         for (Score *linked : score->score_list_view()) {
             auto *lm = linked->tick2measure(m->tick());
-            for (Segment *seg = lm->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+            for (auto *seg : lm->segments_view(SegmentType::CHORD_REST)) {
                 for (track_idx_t track = 0; track < linked->ntracks(); ++track) {
                     auto *cr = to_chord_rest(seg->element(track));
                     auto *tuplet = cr ? cr->top_tuplet() : nullptr;
@@ -90,8 +90,8 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
         // abort if there is anything other than measure rests in range
         track_idx_t strack = staff_idx * ::engrave::score::voices;
         track_idx_t etrack = strack + ::engrave::score::voices;
-        for (Measure *m = start_measure;; m = m->next_measure()) {
-            for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+        for (auto *m : score->measures_view().from(start_measure->list_index())) {
+            for (auto *s : m->segments_view(SegmentType::CHORD_REST)) {
                 for (track_idx_t track = strack; track < etrack; ++track) {
                     ChordRest *cr = to_chord_rest(s->element(track));
                     if (!cr) {
@@ -133,12 +133,12 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
 
     loia::Vec<Segment *> end_of_measure_time_sigs_to_remove;
 
-    for (Measure *m = start_measure; m; m = m->next_measure()) {
+    for (auto *m : score->measures_view().from(start_measure->list_index())) {
         if (!m->is_full_measure_rest()) {
             fmr = false;
         }
 
-        for (Segment *s = m->first(); s; s = s->next()) {
+        for (auto *s : m->segments_view()) {
             if (!s->is_chord_rest_type() && !(s->is_time_sig_type() && s->end_of_measure_change())) {
                 continue;
             }
@@ -173,7 +173,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
 
     if (!fmr) {
         // check for local time signatures
-        for (Measure *m = start_measure; m; m = m->next_measure()) {
+        for (auto *m : score->measures_view().from(start_measure->list_index())) {
             for (loia::usize si = 0; si < score->nstaves(); ++si) {
                 if (score->staff(si)->time_stretch(m->tick()) != Fraction(1, 1)) {
                     // we cannot change a staff with a local time signature
@@ -330,7 +330,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *fm, c
                 if (staff_idx != engrave::base::nidx) {
                     // restore measure rests that were prematurely modified
                     Fraction fr(score->staff(staff_idx)->time_sig(fm->tick())->sig());
-                    for (Measure *m = fm1; m; m = m->next_measure()) {
+                    for (auto *m : score->measures_view().from(fm1->list_index())) {
                         ChordRest *cr = m->find_chord_rest(m->tick(), staff_idx * ::engrave::score::voices);
                         if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
                             mutate_chordrest_duration(*cr, fr);
@@ -339,7 +339,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *fm, c
                         }
                     }
                 }
-                for (Measure *m = fm1; m; m = m->next_measure()) {
+                for (auto *m : score->measures_view().from(fm1->list_index())) {
                     if (m->first(SegmentType::TIME_SIG)) {
                         break;
                     }
@@ -681,7 +681,7 @@ engrave::Result<void> EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     for (loia::usize i = 0; i < score->nstaves(); ++i) {
         TimeSig *tsig = score->staff(i)->time_sig(tick);
         if (tsig && tsig->is_local()) {
-            for (Measure *nm = m; nm; nm = nm->next_measure()) {
+            for (auto *nm : score->measures_view().from(m->list_index())) {
                 // stop when time signature changes
                 if (score->staff(i)->time_sig(nm->tick()) != tsig) {
                     break;

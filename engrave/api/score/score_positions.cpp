@@ -114,7 +114,7 @@ engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_position
         for (auto *measure = score->tick2measure_mm(engrave::score::Fraction::from_ticks(repeat->tick)); measure;
              measure = measure->next_measure_mm()) {
             if (segments) {
-                for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+                for (auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
                     LOIA_TRY_LET(const bool cont, add_event(segment, segment->tick().ticks() + offset));
                     if (!cont) return loia::Optional<loia::Pair<double, double>>(loia::nullopt);
                 }

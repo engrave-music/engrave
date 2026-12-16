@@ -163,12 +163,9 @@ void Score::expand_voice(Segment *s, track_idx_t track) {
     }
 
     // find previous segment with cr in this track
-    Segment *ps;
-    for (ps = s; ps; ps = ps->prev(SegmentType::CHORD_REST)) {
-        if (ps->element(track)) {
-            break;
-        }
-    }
+    Measure *m = s->measure();
+    const auto on_track = [track](const Segment &seg) { return seg.element(track) != nullptr; };
+    auto *ps = m->segments_view(SegmentType::CHORD_REST).until(s->seg_index()).where(on_track).last();
     if (ps) {
         ChordRest *cr = to_chord_rest(ps->element(track));
         Fraction tick = cr->end_tick();
@@ -189,7 +186,6 @@ void Score::expand_voice(Segment *s, track_idx_t track) {
     //
     // fill up to s->tick() with rests
     //
-    Measure *m = s->measure();
     Fraction stick = ps ? ps->tick() : m->tick();
 
     const Staff *curr_staff = staff(track2staff(track));
@@ -204,12 +200,7 @@ void Score::expand_voice(Segment *s, track_idx_t track) {
     //
     // fill from s->tick() until next chord/rest in measure
     //
-    Segment *ns;
-    for (ns = s->next(SegmentType::CHORD_REST); ns; ns = ns->next(SegmentType::CHORD_REST)) {
-        if (ns->element(track)) {
-            break;
-        }
-    }
+    const auto *ns = m->segments_view(SegmentType::CHORD_REST).from(s->seg_index() + 1).where(on_track).first();
     ticks = ns ? (ns->tick() - s->tick()) : (m->ticks() - s->rtick());
     if (ticks == m->ticks()) {
         add_rest(s, track, TDuration(DurationType::V_MEASURE), 0);

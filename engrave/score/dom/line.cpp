@@ -418,7 +418,7 @@ PointF SLine::line_pos_impl(Grip grip, System **system) const {
             if (!start) {
                 Fraction cur_tick = segment->tick();
                 while (true) {
-                    Segment *prev_seg = mm_rest ? segment->rendered_prev1_mm() : segment->rendered_prev1();
+                    Segment *prev_seg = rendered_prev1(*segment, mm_rest);
                     if (prev_seg && prev_seg->tick() == cur_tick) {
                         segment = prev_seg;
                     } else {

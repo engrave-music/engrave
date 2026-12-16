@@ -147,7 +147,7 @@ TEST("AuthoredLayout/GeneratedMeasureNumberNativeParity") {
     REQUIRE(!measure->mstaves()[0].measure_number());
     check_exports(**doc, [&] {
         CHECK(!measure->mstaves()[0].measure_number());
-        auto *number = measure->rendered_measure_number(0);
+        auto *number = measure->rendered().measure_number(0);
         REQUIRE(number);
         CHECK(number->dom_id().is_layout_pool());
         CHECK(number->generated());

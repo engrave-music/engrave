@@ -49,9 +49,10 @@ Result<Measure *> measure_of(EditContext &context, const Target &target) {
 
 // The clef a staff shows at a tick: the last clef at or before it, in this score.
 Clef *clef_in_effect(Score *score, const engrave::score::Fraction &tick, engrave::score::track_idx_t track) {
-    for (Measure *measure = score->tick2measure(tick); measure; measure = measure->prev_measure()) {
-        for (Segment *segment = measure->last(); segment; segment = segment->prev()) {
-            if (!(segment->segment_type() & (SegmentType::CLEF | SegmentType::HEADER_CLEF))) continue;
+    const auto *last = score->tick2measure(tick);
+    if (!last) return nullptr;
+    for (const auto *measure : score->measures_view().until(last->list_index() + 1).reversed()) {
+        for (const auto *segment : measure->segments_view(SegmentType::CLEF | SegmentType::HEADER_CLEF).reversed()) {
             if (segment->tick() > tick) continue;
             EngravingItem *item = segment->element(track);
             if (item && item->is_clef()) return engrave::score::to_clef(item);

@@ -9,8 +9,9 @@ namespace engrave::api {
 loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int first, int last) {
     engrave::score::LayoutReadBarrier barrier;
     loia::Vec<LintFinding> result;
-    int index = 0;
-    for (auto *measure = score.first_measure(); measure && index <= last; measure = measure->next_measure(), ++index) {
+    int index = -1;
+    for (const auto *measure : score.measures_view()) {
+        if (++index > last) break;
         if (index < first) continue;
         const auto report = [&](LintRule rule, const engrave::score::EngravingItem &item, loia::StrView message,
                                 const engrave::score::EngravingItem *other = nullptr) {
@@ -31,8 +32,7 @@ loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int f
         const auto tracks = score.nstaves() * engrave::score::voices;
         auto occupied = loia::Vec<loia::u8>::filled(tracks, 0);
         loia::Vec<const engrave::score::EngravingItem *> rests;
-        for (auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment;
-             segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
+        for (auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
             for (loia::usize track = 0; track < tracks; ++track) {
                 if (!engrave::score::track2voice(track)) continue;
                 const auto *item = segment->element(track);

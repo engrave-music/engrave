@@ -683,6 +683,10 @@ public:
 
     inline const MeasureBaseList *measures() const { return &measures_; }
 
+    inline auto measures_view(this auto &self) noexcept { return self.measures_.measures_view(); }
+
+    inline auto measure_bases_view(this auto &self) noexcept { return self.measures_.measure_bases_view(); }
+
     bool check_has_measures() const;
 
     inline MeasureBase *first() const noexcept { return measures_.first(); }

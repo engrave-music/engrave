@@ -1453,7 +1453,7 @@ PlacementV EngravingItem::placement_based_on_voice_assignment(DirectionV styled_
                 start_tick = measure->tick();
                 length = measure->ticks();
             }
-            if (measure && (is_layout_copy() ? measure->has_rendered_voices(staff_idx(), start_tick, length) :
+            if (measure && (is_layout_copy() ? measure->rendered().has_voices(staff_idx(), start_tick, length) :
                                                measure->has_voices(staff_idx(), start_tick, length))) {
                 new_placement = PlacementV::ABOVE;
             } else {

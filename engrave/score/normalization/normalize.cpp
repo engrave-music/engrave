@@ -368,8 +368,9 @@ template <class F>
 static bool for_span_measures(Score &score, const NormalizeSpan &span, F &&visit) {
     Measure *measure = score.tick2measure(span.start);
     if (!measure || measure->tick() != span.start) return false;
-    for (; measure && measure->tick() < span.end; measure = measure->next_measure()) {
-        if (!visit(measure)) return false;
+    for (auto *current : score.measures_view().from(measure->list_index())) {
+        if (current->tick() >= span.end) break;
+        if (!visit(current)) return false;
     }
     return true;
 }
@@ -431,7 +432,7 @@ static void run_full_content(Score &score, const NormalizeOptions &options, Norm
         return;
     }
     bool melisma = false;
-    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+    for (auto *measure : score.measures_view()) {
         ++stats.measure_visits;
         melisma |= run_measure_content(score, measure, options, run_derive, run_repair);
     }
@@ -589,7 +590,7 @@ static void normalize_scores(MasterScore &master, const Scores &scores, Normaliz
             for (auto *score : work) detail::prepare_timeline(*score);
         }
         for (auto *score : work) {
-            for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
+            for (auto *measure : score->measures_view()) {
                 ++stats.measure_visits;
                 if (!options.include_hidden_staves && score->all_staves_invisible()) continue;
                 if (run_derive) detail::derive_measure_anchors(*score, measure, options);

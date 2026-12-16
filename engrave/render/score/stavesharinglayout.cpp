@@ -775,7 +775,7 @@ bool StaveSharingLayout::check_segment_annotations_for_same_voice(Segment *segme
     loia::BTreeMultiMap<ElementType, EngravingItem *> annotations_on_prev_track;
     loia::BTreeMultiMap<ElementType, EngravingItem *> annotations_on_next_track;
 
-    for (EngravingItem *annotation : segment->rendered_annotations()) {
+    for (EngravingItem *annotation : segment->effective_annotations()) {
         if (annotation->is_instrument_change()) {
             // Instrument change labels should not prevent combining
             continue;
@@ -1020,7 +1020,7 @@ void StaveSharingLayout::compute_segments_to_update(StaveSharingContext &ctx) {
     ctx.segments_to_update.clear();
     ctx.cr_segments_to_update.clear();
     Measure *last_measure = ctx.cr_segments.back()->measure();
-    for (Segment *rendered = last_measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : last_measure->rendered()) {
         Segment &seg = *rendered;
         ctx.segments_to_update.push_back(&seg);
         if (seg.is_chord_rest_type()) {
@@ -1056,7 +1056,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
                 ctx.layout_ctx.mut_layout_data().register_layout_copy(*source, *copy);
             }
         }
-        for (EngravingItem *item : seg->rendered_annotations()) {
+        for (EngravingItem *item : seg->effective_annotations()) {
             if (!item->system_flag() && item->track() >= range.start_track && item->track() < range.end_track) {
                 EngravingItem::disconnect_all_origin_items(item);
 
@@ -1523,7 +1523,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
         const auto start_origin_track = track_map.begin()->first;
         const auto end_origin_track = track_map.rbegin()->first;
         loia::Vec<EngravingItem *> shared_annotations;
-        loia::Vec<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we are about to add
+        loia::Vec<EngravingItem *> annotations = seg->effective_annotations().to_vec(); // Copy because we are about to add
         for (EngravingItem *origin_item : annotations) {
             track_idx_t origin_track = origin_item->track();
             if (origin_track < start_origin_track || origin_track > end_origin_track) {
@@ -1545,7 +1545,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
 
             track_idx_t shared_track = track_map.at(origin_track);
             EngravingItem *shared_item = nullptr;
-            for (EngravingItem *item : seg->rendered_annotations()) {
+            for (EngravingItem *item : seg->effective_annotations()) {
                 if (!item->is_layout_copy() || item->track() != shared_track || item->type() != origin_item->type()) {
                     continue;
                 }
@@ -1673,7 +1673,7 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
         Segment *segment = unison_note->chord()->segment();
 
         StaveSharingLabel *label = nullptr;
-        for (EngravingItem *item : segment->rendered_annotations()) {
+        for (EngravingItem *item : segment->effective_annotations()) {
             if (item->is_layout_copy() && item->is_stave_sharing_label() && item->track() == unison_note->track() &&
                 to_stave_sharing_label(item)->styled_text() == text) {
                 label = to_stave_sharing_label(item);
@@ -1709,7 +1709,7 @@ bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_
     Note *prev_note = nullptr;
     track_idx_t cur_track = unison_note->track();
     Segment *cur_segment = unison_note->chord()->segment();
-    for (Segment *seg = cur_segment->rendered_prev1(SegmentType::CHORD_REST); seg; seg = seg->rendered_prev1(SegmentType::CHORD_REST)) {
+    for (Segment *seg = rendered_prev1(*cur_segment, SegmentType::CHORD_REST); seg; seg = rendered_prev1(*seg, SegmentType::CHORD_REST)) {
         if (EngravingItem *el = seg->effective_element(cur_track); el && el->is_chord()) {
             for (Note *note : to_chord(el)->notes()) {
                 if (!note->origin_items().empty()) {
@@ -1902,7 +1902,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
     const TrackRange range = p->track_range();
 
     for (Segment *seg : ctx.segments_to_update) {
-        loia::Vec<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we may remove elements
+        loia::Vec<EngravingItem *> annotations = seg->effective_annotations().to_vec(); // Copy because we may remove elements
         for (EngravingItem *item : annotations) {
             if (item->is_layout_copy() && !item->system_flag() && !item->is_stave_sharing_label() && item->track() >= range.start_track &&
                 item->track() < range.end_track && item->origin_items().empty()) {
@@ -2038,7 +2038,7 @@ void StaveSharingLayout::add_measure_rests_if_need(StaveSharingContext &ctx) {
         if (measure == prev) continue;
         prev = measure;
         for (staff_idx_t staff_idx = start_staff; staff_idx < end_staff; ++staff_idx) {
-            if (!measure->is_rendered_empty(staff_idx)) {
+            if (!measure->rendered().is_empty(staff_idx)) {
                 continue;
             }
             if (ChordRest *first_cr = measure->first_chord_rest(staff_idx * ::engrave::score::voices);
@@ -2092,8 +2092,8 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
             prev = measure;
             Fraction filled_until = measure->tick();
             ChordRest *previous = nullptr;
-            for (auto *segment = measure->rendered_first(); segment;) {
-                auto *next = segment->rendered_next();
+            for (auto *segment = measure->rendered().first(); segment;) {
+                auto *next = rendered_after(*segment).first();
                 if (segment->is_chord_rest_type()) {
                     if (auto *cr = to_chord_rest(segment->effective_element(track))) {
                         const Fraction tick = segment->tick();
@@ -2126,7 +2126,7 @@ StaveSharingLayout::StaveSharingContext::StaveSharingContext(MeasureBase *first,
     : layout_ctx(ctx), style(ctx.conf().style()) {
     for (MeasureBase *mb = first; mb; mb = display_measures ? mb->next_mm() : mb->next()) {
         if (mb->is_measure()) {
-            for (Segment *rendered = to_measure(mb)->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+            for (auto *rendered : to_measure(mb)->rendered()) {
                 all_segments.push_back(rendered);
                 if (rendered->is_chord_rest_type()) {
                     cr_segments.push_back(rendered);

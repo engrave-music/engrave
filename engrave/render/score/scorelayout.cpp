@@ -154,7 +154,7 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
                 measure->find_segment_r(output->segment_type(), output->rtick()) != nullptr || output->ntracks() != score->ntracks();
         }
         bool display_output = false;
-        for (auto *segment = measure->rendered_first(); segment; segment = segment->rendered_next()) {
+        for (auto *segment : measure->rendered()) {
             if (has_display_output(*segment->ldata())) {
                 display_output = true;
                 ctx.mut_ldata(measure)->segment_output_invalid = true;
@@ -162,7 +162,7 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
             }
         }
         if (measure->ldata()->has_display_output != display_output) ctx.mut_ldata(measure)->has_display_output = display_output;
-        for (auto *source = measure->first(); source; source = source->next()) {
+        for (auto *source : measure->segments_view()) {
             const auto &generated = source->ldata()->generated;
             collision |= !generated.empty() && generated.size() != score->ntracks();
         }
@@ -176,28 +176,18 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
     // Outside a full pass only measures written since the last pass, never
     // reconciled, resized, or still showing display output can collide or need
     // their output segments reconciled; for all others both steps are no-ops.
-    const auto may_collide = [&](const Measure &measure, bool scan_all) {
-        if (scan_all || !measure.has_layout_data()) return true;
-        const auto *data = measure.ldata();
-        return data->needs_completion() || data->segment_output_invalid || data->has_display_output ||
-               data->output_ticks != measure.ticks();
-    };
     const auto retire_segment_output = [&](bool scan_all) {
         LayoutDataStore::RetirementBatch batch(ctx.mut_layout_data());
         auto &output = ctx.mut_layout_data().score_output();
         scan_all |= output.reconciled_ntracks != score->ntracks();
-        for (auto *m = score->first_measure(); m; m = m->next_measure()) {
-            if (may_collide(*m, scan_all)) retire_collisions(m, batch);
-            if (auto *mmr = m->mm_rest(); mmr && may_collide(*mmr, scan_all)) retire_collisions(mmr, batch);
+        for (auto *m : score->measures_view()) {
+            if (m->needs_output_reconciliation(scan_all)) retire_collisions(m, batch);
+            if (auto *mmr = m->mm_rest(); mmr && mmr->needs_output_reconciliation(scan_all)) retire_collisions(mmr, batch);
         }
         batch.flush_before_destroy();
         ctx.mut_layout_data().retire_shared_auxiliary_output();
         output.suppressed_shared_spanners.clear();
-        for (auto *m = score->first_measure(); m; m = m->next_measure()) {
-            if (may_collide(*m, scan_all)) m->reconcile_output_segments();
-            if (auto *mmr = m->mm_rest(); mmr && may_collide(*mmr, scan_all)) mmr->reconcile_output_segments();
-        }
-        output.reconciled_ntracks = score->ntracks();
+        ctx.mut_layout_data().reconcile_output_segments(scan_all);
     };
     retire_segment_output(full_layout);
     if (!is_layout_all) {

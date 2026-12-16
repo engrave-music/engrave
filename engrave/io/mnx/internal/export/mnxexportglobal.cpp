@@ -262,7 +262,7 @@ static void export_measure_elements(model::MeasureGlobal &mnx_measure, const Mea
         }
     }
 
-    for (const Segment *segment = measure->first(); segment; segment = segment->next()) {
+    for (const auto *segment : measure->segments_view()) {
         for (const EngravingItem *item : segment->annotations()) {
             IF_ASSERT_FAILED(item) { continue; }
 

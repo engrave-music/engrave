@@ -736,10 +736,11 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
         return {};
     };
     const auto staff_selected = [&](int staff) { return contains_sorted(staves, staff); };
-    for (auto *measure = score.first_measure(); measure && measure->tick() < end; measure = measure->next_measure()) {
+    for (auto *measure : score.measures_view()) {
+        if (measure->tick() >= end) break;
         if (!charge(work, 1)) return music_limit();
-        for (auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < end;
-             segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
+        for (auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
+            if (segment->tick() >= end) break;
             if (!charge(work, 1)) return music_limit();
             // Scan every track so cross-staff note lines starting on an excluded staff
             // and ending on a selected staff are still discovered via spanner_for().
@@ -784,7 +785,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     MeasureIndices indices;
     const Measure *measure = nullptr;
     loia::i32 measure_count = 0;
-    for (const auto *bar = score.first_measure(); bar; bar = bar->next_measure()) {
+    for (const auto *bar : score.measures_view()) {
         if (!charge(work, 1)) return music_limit();
         if (measure_count == range.first_measure) measure = bar;
         indices.emplace(bar, measure_count++);
@@ -828,25 +829,27 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
 
     ElementIdSet seen_tuplets;
     engrave::score::semantic::LinkedMarkSet seen_links;
-    for (int index = 0; index < count; ++index, measure = measure->next_measure()) {
-        MeasureMusic bar{{music_id(*measure), range.first_measure + index, reduced(measure->tick()), reduced(measure->ticks())},
-                         measure->repeat_start(),
-                         measure->repeat_end(),
-                         measure->repeat_end() ? measure->repeat_count() : 1};
-        if (measure->section_break())
+    int index = 0;
+    for (const auto *current : score.measures_view().from(measure->list_index())) {
+        if (index >= count) break;
+        MeasureMusic bar{{music_id(*current), range.first_measure + index++, reduced(current->tick()), reduced(current->ticks())},
+                         current->repeat_start(),
+                         current->repeat_end(),
+                         current->repeat_end() ? current->repeat_count() : 1};
+        if (current->section_break())
             bar.layout_break = "section";
-        else if (measure->page_break())
+        else if (current->page_break())
             bar.layout_break = "page";
-        else if (measure->line_break())
+        else if (current->line_break())
             bar.layout_break = "line";
-        else if (measure->no_break())
+        else if (current->no_break())
             bar.layout_break = "nobreak";
         MarkRead marks{bar, *staves, *voices, indices, seen_links, budget, work};
-        for (const auto *segment = measure->first(); segment; segment = segment->next()) {
+        for (const auto *segment : current->segments_view()) {
             if (!charge(work, 1)) return music_limit();
             if (auto result = read_segment_signatures(*segment, marks); !result) return loia::Unexpected(loia::move(result.error()));
         }
-        const auto projected = engrave::score::semantic::measure_marks(*measure);
+        const auto projected = engrave::score::semantic::measure_marks(*current);
         for (const auto &view : projected->marks) {
             if (auto result = encode_mark_view(view, marks); !result) return loia::Unexpected(loia::move(result.error()));
         }
@@ -854,14 +857,13 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
             for (int voice : *voices) {
                 VoiceEvents lane{staff, voice};
                 const auto track = engrave::score::staff2track(staff, voice);
-                for (const auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment;
-                     segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
+                for (const auto *segment : current->segments_view(engrave::score::SegmentType::CHORD_REST)) {
                     if (!charge(work, 1)) return music_limit();
                     const auto *item = segment->element(track);
                     if (!item || (!item->is_chord() && !item->is_rest() && !item->is_measure_repeat())) continue;
                     if (item->is_rest() && engrave::score::to_rest(item)->is_gap()) continue;
                     auto event =
-                        read_event(*engrave::score::to_chord_rest(item), *score.staff(staff), *measure, window, seen_tuplets, budget);
+                        read_event(*engrave::score::to_chord_rest(item), *score.staff(staff), *current, window, seen_tuplets, budget);
                     if (!event) return loia::Unexpected(loia::move(event.error()));
                     lane.events.push_back(loia::move(*event));
                 }
@@ -869,7 +871,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
             }
         }
         window.measures.push_back(loia::move(bar));
-        end = measure->end_tick();
+        end = current->end_tick();
     }
     if (auto result = read_spans(score, begin, end, *staves, *voices, indices, window, budget, work); !result)
         return loia::Unexpected(loia::move(result.error()));

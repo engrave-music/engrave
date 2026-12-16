@@ -94,7 +94,7 @@ void MeasureLayout::layout2(const Measure *item, LayoutContext &ctx) {
             track += ::engrave::score::voices - 1;
             continue;
         }
-        for (Segment *seg = item->first(st); seg; seg = seg->next(st)) {
+        for (auto *seg : item->segments_view(st)) {
             EngravingItem *element = seg->effective_element(track);
             if (!element || !element->is_chord()) {
                 continue;
@@ -168,7 +168,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         track_idx_t start_track = staff_idx * ::engrave::score::voices;
         track_idx_t end_track = start_track + ::engrave::score::voices;
 
-        for (const Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+        for (const auto *rendered : measure->rendered()) {
             const Segment &segment = *rendered;
             if (!staff->layout_show() && !segment.is_type(SegmentType::TIME_SIG_TYPES)) {
                 continue;
@@ -237,7 +237,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         }
     }
 
-    for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : measure->rendered()) {
         Segment &segment = *rendered;
         if (segment.is_breath_type()) {
             for (EngravingItem *e : segment.effective_elements()) {
@@ -247,7 +247,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
             }
         } else if (segment.is_chord_rest_type()) {
             ChordBracketLayout::layout_segment(&segment, ctx);
-            for (EngravingItem *e : segment.rendered_annotations()) {
+            for (EngravingItem *e : segment.effective_annotations()) {
                 if (e->is_symbol() || e->is_harmony() || e->is_fret_diagram()) {
                     TLayout::layout_item(e, ctx);
                 }
@@ -255,7 +255,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         }
     }
 
-    Segment *seg = measure->find_rendered_segment_r(SegmentType::START_REPEAT_BAR_LINE, Fraction(0, 1));
+    Segment *seg = measure->rendered().find_segment_r(SegmentType::START_REPEAT_BAR_LINE, Fraction(0, 1));
     if (measure->repeat_start()) {
         if (!seg) {
             seg = measure->get_rendered_segment_r(SegmentType::START_REPEAT_BAR_LINE, Fraction(0, 1));
@@ -273,7 +273,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         seg->set_enabled(false);
     }
 
-    for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : measure->rendered()) {
         Segment &s = *rendered;
         if (s.is_end_bar_line_type()) {
             continue;
@@ -288,7 +288,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
 void MeasureLayout::update_grace_notes(Measure *measure, LayoutContext &ctx) {
     // Attachments are pass-local, but staff shapes survive the context. Rebuild
     // base shapes even when a previous pass has already cleared its borrows.
-    for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : measure->rendered()) {
         Segment &segment = *rendered;
         for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
             if (segment.pre_appended_item(track)) {
@@ -311,7 +311,7 @@ void MeasureLayout::update_grace_notes(Measure *measure, LayoutContext &ctx) {
     }
 
     // Layout grace note groups
-    for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : measure->rendered()) {
         Segment &s = *rendered;
         for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
             if (GraceNotesGroup *gng = s.pre_appended_item(track)) {
@@ -375,7 +375,7 @@ void MeasureLayout::compute_pre_spacing_items(Measure *m, LayoutContext &ctx) {
             chord->compute_kerning_exceptions();
         }
 
-        for (EngravingItem *annotation : seg.rendered_annotations()) {
+        for (EngravingItem *annotation : seg.effective_annotations()) {
             if (annotation->is_fermata()) {
                 TLayout::layout_item(annotation, ctx);
             }
@@ -394,7 +394,7 @@ void MeasureLayout::layout_staff_lines(const Measure *m, LayoutContext &ctx) {
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         if (m->is_cutaway_clef(staff_idx) && (ctx.dom().staff(staff_idx)->cutaway() || !m->visible(staff_idx))) {
             // draw short staff lines for a courtesy clef on a hidden measure
-            Segment *clef_seg = m->find_rendered_segment_r(SegmentType::CLEF, m->ticks());
+            Segment *clef_seg = m->rendered().find_segment_r(SegmentType::CLEF, m->ticks());
             double staff_mag = ctx.dom().staff(staff_idx)->staff_mag(m->tick());
             double partial_width = clef_seg ? m->width() - clef_seg->x() + clef_seg->min_left() +
                                                   ctx.conf().style_absolute(Sid::CLEF_LEFT_MARGIN) * staff_mag :
@@ -421,7 +421,7 @@ void MeasureLayout::layout_play_count_text(const Measure *m, LayoutContext &ctx)
         }
         track_idx_t track = staff2track(staff_idx);
 
-        Segment *end_bar_seg = m->rendered_last(SegmentType::BAR_LINE_TYPES);
+        Segment *end_bar_seg = m->rendered().last(SegmentType::BAR_LINE_TYPES);
         const PlayCountText *play_count =
             end_bar_seg ? to_play_count_text(end_bar_seg->find_annotation(ElementType::PLAY_COUNT_TEXT, track, track)) : nullptr;
         if (!play_count) {
@@ -480,39 +480,40 @@ MeasureLayout::MeasureStartEndPos MeasureLayout::get_measure_start_end_pos(const
         return MeasureStartEndPos(0.0, 0.0);
     }
 
-    Segment *s1;
-    for (s1 = first_cr_seg->rendered_prev_active(); s1 && s1->all_elements_invisible(); s1 = s1->rendered_prev_active()) {}
-    Segment *s2;
-
-    for (s2 = first_cr_seg->rendered_next_active(); s2; s2 = s2->rendered_next_active()) {
-        if (modern_mm_rest && !s2->is_chord_rest_type() && !s2->is_breath_type() &&
-            s2->effective_element(staff_idx * ::engrave::score::voices)) {
+    const auto view = measure->rendered();
+    Segment *s2 = nullptr;
+    for (auto *candidate : view.after(*first_cr_seg)) {
+        if (!candidate->is_active()) continue;
+        if (modern_mm_rest && !candidate->is_chord_rest_type() && !candidate->is_breath_type() &&
+            candidate->effective_element(staff_idx * ::engrave::score::voices)) {
+            s2 = candidate;
             break;
         }
 
         if (!modern_mm_rest &&
-            (s2->is_clef_repeat_announce_type() || (s2->is_time_sig_repeat_announce_type() && !s2->has_time_sig_above_staves()) ||
-             s2->is_key_sig_repeat_announce_type() || s2->is_end_bar_line_type()) &&
-            s2->effective_element(staff_idx * ::engrave::score::voices)) {
+            (candidate->is_clef_repeat_announce_type() ||
+             (candidate->is_time_sig_repeat_announce_type() && !candidate->has_time_sig_above_staves()) ||
+             candidate->is_key_sig_repeat_announce_type() || candidate->is_end_bar_line_type()) &&
+            candidate->effective_element(staff_idx * ::engrave::score::voices)) {
+            s2 = candidate;
             break;
         }
     }
 
     double x1 = 0.0;
-    while (s1) {
-        if (!s1->has_time_sig_above_staves() && !s1->all_elements_invisible()) {
+    for (const auto *s1 : view.before(*first_cr_seg)) {
+        if (s1->is_active() && !s1->has_time_sig_above_staves() && !s1->all_elements_invisible()) {
             x1 = loia::max(x1, s1->x() + s1->min_right());
             if (s1->is_courtesy_segment()) {
                 break;
             }
         }
-        s1 = s1->rendered_prev_active();
     }
 
     double x2 = s2 ? s2->x() - s2->min_left() : measure->width();
 
-    bool header_exception = measure->header() && first_cr_seg->rendered_prev() &&
-                            !first_cr_seg->rendered_prev()->is_start_repeat_bar_line_type() && needs_header_exception;
+    const auto *prev = view.before(*first_cr_seg).first();
+    bool header_exception = measure->header() && prev && !prev->is_start_repeat_bar_line_type() && needs_header_exception;
     if (header_exception) { //needs this exception on header bar
         // Set x1 to the imaginary barline located the minimum barline->note distance to the left of the rest's segment
         x1 = first_cr_seg->x() - ctx.conf().style_absolute(Sid::BAR_NOTE_DISTANCE);
@@ -534,7 +535,7 @@ void MeasureLayout::layout_measure_elements(const Measure *m, LayoutContext &ctx
     //    layout individual elements
     //---------------------------------------------------
 
-    for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : m->rendered()) {
         Segment &s = *rendered;
         if (!s.enabled()) {
             continue;
@@ -671,7 +672,7 @@ void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
 
 void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_system, LayoutContext &ctx) {
     const loia::usize nstaves = ctx.dom().nstaves();
-    Segment *barline_seg = m->find_rendered_segment_r(SegmentType::END_BAR_LINE, m->ticks());
+    Segment *barline_seg = m->rendered().find_segment_r(SegmentType::END_BAR_LINE, m->ticks());
     const Measure *next_measure = m->next_measure();
     double barline_width = 0.0;
     bool section_break_hide_courtesy = false;
@@ -839,9 +840,9 @@ void MeasureLayout::set_clef_seg_visibility(const Measure *m, bool is_last_measu
     }
     const Measure *next_measure = m->next_measure();
 
-    Segment *clef_seg = m->find_rendered_segment_r(SegmentType::CLEF, m->ticks());
+    Segment *clef_seg = m->rendered().find_segment_r(SegmentType::CLEF, m->ticks());
     if (!clef_seg && next_measure) {
-        clef_seg = next_measure->find_rendered_segment_r(SegmentType::CLEF, Fraction(0, 1));
+        clef_seg = next_measure->rendered().find_segment_r(SegmentType::CLEF, Fraction(0, 1));
     }
 
     if (!clef_seg) {
@@ -901,7 +902,7 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
     const bool is_continuation_courtesy = courtesy_seg_type == SegmentType::TIME_SIG_START_REPEAT_ANNOUNCE;
 
     const Segment *prev_courtesy_segment =
-        prev_measure ? prev_measure->find_rendered_segment_r(SegmentType::TIME_SIG_REPEAT_ANNOUNCE, prev_measure->ticks()) : nullptr;
+        prev_measure ? prev_measure->rendered().find_segment_r(SegmentType::TIME_SIG_REPEAT_ANNOUNCE, prev_measure->ticks()) : nullptr;
 
     // Cont. courtesies - check for sig at the start of the measure OR end of previous measure if changesBeforeBarline... is on
     const bool check_prev_measure = is_continuation_courtesy && prev_measure &&
@@ -913,7 +914,7 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
                                   ts_seg_at_courtesy_tick;
     const bool should_show_cont_courtesy = prev_measure && prev_measure->has_courtesy_time_sig();
 
-    Segment *courtesy_sig_seg = m->find_rendered_segment_r(courtesy_seg_type, courtesy_sig_r_tick);
+    Segment *courtesy_sig_seg = m->rendered().find_segment_r(courtesy_seg_type, courtesy_sig_r_tick);
     for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
         const Staff *staff = ctx.dom().staff(track2staff(track));
         const TimeSig *actual_time_sig = staff->rendered_time_sig(ref_sig_tick);
@@ -1028,7 +1029,7 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
     const bool is_continuation_courtesy = courtesy_seg_type == SegmentType::KEY_SIG_START_REPEAT_ANNOUNCE;
 
     const Segment *prev_courtesy_segment =
-        prev_measure ? prev_measure->find_rendered_segment_r(SegmentType::KEY_SIG_REPEAT_ANNOUNCE, prev_measure->ticks()) : nullptr;
+        prev_measure ? prev_measure->rendered().find_segment_r(SegmentType::KEY_SIG_REPEAT_ANNOUNCE, prev_measure->ticks()) : nullptr;
 
     // Cont. courtesies - check for sig at the start of the measure OR end of previous measure if changesBeforeBarline... is on
     const bool check_prev_measure = is_continuation_courtesy && prev_measure &&
@@ -1041,7 +1042,7 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
 
     const bool should_show_cont_courtesy = prev_measure && prev_measure->has_courtesy_key_sig();
 
-    Segment *courtesy_sig_seg = m->find_rendered_segment_r(courtesy_seg_type, courtesy_sig_r_tick);
+    Segment *courtesy_sig_seg = m->rendered().find_segment_r(courtesy_seg_type, courtesy_sig_r_tick);
     for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
         // Find reference signature
         const Staff *staff = ctx.dom().staff(track2staff(track));
@@ -1049,7 +1050,7 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
         const Measure *ref_measure = ctx.dom().tick2measure_mm(ref_sig_element_tick);
         const Segment *actual_key_sig_seg =
             ref_measure ? (ref_measure->is_mm_rest() ?
-                               ref_measure->find_rendered_segment_r(SegmentType::KEY_SIG, ref_sig_element_tick - ref_measure->tick()) :
+                               ref_measure->rendered().find_segment_r(SegmentType::KEY_SIG, ref_sig_element_tick - ref_measure->tick()) :
                                ref_measure->find_segment_r(SegmentType::KEY_SIG, ref_sig_element_tick - ref_measure->tick())) :
                           nullptr;
         const EngravingItem *el = actual_key_sig_seg ?
@@ -1160,7 +1161,7 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
     const bool is_continuation_courtesy = courtesy_seg_type == SegmentType::CLEF_START_REPEAT_ANNOUNCE;
 
     const Segment *prev_courtesy_segment =
-        prev_measure ? prev_measure->find_rendered_segment_r(SegmentType::CLEF_REPEAT_ANNOUNCE, prev_measure->ticks()) : nullptr;
+        prev_measure ? prev_measure->rendered().find_segment_r(SegmentType::CLEF_REPEAT_ANNOUNCE, prev_measure->ticks()) : nullptr;
     const Segment *clef_seg_at_courtesy_tick = m->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, courtesy_clef_r_tick);
     clef_seg_at_courtesy_tick = !clef_seg_at_courtesy_tick && prev_measure ?
                                     prev_measure->find_segment_r(SegmentType::KEY_SIG, courtesy_clef_tick - prev_measure->tick()) :
@@ -1168,14 +1169,14 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
 
     bool should_show_cont_courtesy = prev_measure && prev_measure->has_courtesy_clef();
 
-    Segment *courtesy_clef_seg = m->find_rendered_segment_r(courtesy_seg_type, courtesy_clef_r_tick);
+    Segment *courtesy_clef_seg = m->rendered().find_segment_r(courtesy_seg_type, courtesy_clef_r_tick);
     for (track_idx_t track = 0; track < nstaves * ::engrave::score::voices; track += ::engrave::score::voices) {
         const Staff *staff = ctx.dom().staff(track2staff(track));
         const Fraction ref_clef_element_tick = staff->current_clef_tick(ref_clef_tick);
         const Measure *ref_measure = ctx.dom().tick2measure_mm(ref_clef_element_tick);
         const Segment *actual_clef_seg =
-            ref_measure ? (ref_measure->is_mm_rest() ? ref_measure->find_rendered_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF,
-                                                                                            ref_clef_element_tick - ref_measure->tick()) :
+            ref_measure ? (ref_measure->is_mm_rest() ? ref_measure->rendered().find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF,
+                                                                                              ref_clef_element_tick - ref_measure->tick()) :
                                                        ref_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF,
                                                                                    ref_clef_element_tick - ref_measure->tick())) :
                           nullptr;
@@ -1183,8 +1184,8 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
             // Check previous measure
             Measure *ref_prev_measure = ref_measure->prev_measure_mm();
             actual_clef_seg = (ref_prev_measure->is_mm_rest() ?
-                                   ref_prev_measure->find_rendered_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF,
-                                                                             ref_clef_element_tick - ref_prev_measure->tick()) :
+                                   ref_prev_measure->rendered().find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF,
+                                                                               ref_clef_element_tick - ref_prev_measure->tick()) :
                                    ref_prev_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF,
                                                                     ref_clef_element_tick - ref_prev_measure->tick()));
         }
@@ -1417,9 +1418,9 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
     };
 
     for (track_idx_t track = 0; track <= ctx.dom().nstaves() * ::engrave::score::voices; track += ::engrave::score::voices) {
-        Segment *clef_seg = m->find_rendered_segment_r(clef_seg_type, sig_tick);
-        Segment *ks_seg = m->find_rendered_segment_r(ks_seg_type, sig_tick);
-        Segment *ts_seg = m->find_rendered_segment_r(ts_seg_type, sig_tick);
+        Segment *clef_seg = m->rendered().find_segment_r(clef_seg_type, sig_tick);
+        Segment *ks_seg = m->rendered().find_segment_r(ks_seg_type, sig_tick);
+        Segment *ts_seg = m->rendered().find_segment_r(ts_seg_type, sig_tick);
         bool separate_ts_parens = time_sig_should_have_own_parentheses(ts_seg, track);
 
         Segment *left_most_seg = clef_seg;
@@ -1483,9 +1484,9 @@ void MeasureLayout::remove_repeat_courtesy_parentheses_measure(Measure *m, const
 
     const Fraction sig_tick = continuation ? Fraction(0, 1) : m->ticks();
 
-    Segment *clef_seg = m->find_rendered_segment_r(clef_seg_type, sig_tick);
-    Segment *ks_seg = m->find_rendered_segment_r(ks_seg_type, sig_tick);
-    Segment *ts_seg = m->find_rendered_segment_r(ts_seg_type, sig_tick);
+    Segment *clef_seg = m->rendered().find_segment_r(clef_seg_type, sig_tick);
+    Segment *ks_seg = m->rendered().find_segment_r(ks_seg_type, sig_tick);
+    Segment *ts_seg = m->rendered().find_segment_r(ts_seg_type, sig_tick);
 
     for (Segment *seg : loia::Array{clef_seg, ks_seg, ts_seg}) {
         if (!seg) {
@@ -1610,7 +1611,7 @@ void MeasureLayout::add_repeat_courtesies(Measure *m, LayoutContext &ctx) {
 }
 
 void MeasureLayout::remove_repeat_courtesies(LayoutDataStore &store, Measure *m) {
-    for (Segment *seg = m->rendered_last(); seg != m->rendered_first(); seg = seg->rendered_prev()) {
+    for (auto *seg : m->rendered().reversed().from(1)) {
         if (seg->is_chord_rest_type()) {
             break;
         }
@@ -1636,7 +1637,8 @@ void MeasureLayout::add_repeat_continuation_courtesies(Measure *m, LayoutContext
 }
 
 void MeasureLayout::remove_repeat_continuation_courtesies(LayoutDataStore &store, Measure *m) {
-    for (Segment *seg = m->rendered_first(); seg != m->rendered_last(); seg = seg->rendered_next()) {
+    for (auto view = m->rendered(); auto *seg : view) {
+        if (seg == view.last()) break;
         if (seg->is_chord_rest_type()) {
             break;
         }
@@ -1656,7 +1658,7 @@ void MeasureLayout::remove_repeat_continuation_courtesies(LayoutDataStore &store
 Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const Staff *staff, LayoutContext &ctx) {
     const staff_idx_t staff_idx = staff->idx();
     const track_idx_t track = staff_idx * ::engrave::score::voices;
-    Segment *c_segment = m->find_rendered_first_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
+    Segment *c_segment = m->rendered().find_first_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
     const StaffType *staff_type = staff->staff_type(m->tick());
 
     const bool hide_clef =
@@ -1668,10 +1670,10 @@ Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const St
     Segment *s = nullptr;
     if (m->prev_measure()) {
         // look for a clef change at the end of the previous measure
-        s = m->prev_measure()->find_rendered_segment(SegmentType::CLEF, m->tick());
+        s = m->prev_measure()->rendered().find_segment(SegmentType::CLEF, m->tick());
     } else if (m->is_mm_rest()) {
         // look for a header clef at the beginning of the first underlying measure
-        s = m->mm_rest_first()->find_rendered_first_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
+        s = m->mm_rest_first()->rendered().find_first_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
     }
     if (s) {
         Clef *c = to_clef(s->effective_element(track));
@@ -1725,7 +1727,7 @@ Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const St
 Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, const Staff *staff, LayoutContext &ctx) {
     const staff_idx_t staff_idx = staff->idx();
     const track_idx_t track = staff_idx * ::engrave::score::voices;
-    Segment *k_segment = m->find_rendered_first_r(SegmentType::KEY_SIG, Fraction(0, 1));
+    Segment *k_segment = m->rendered().find_first_r(SegmentType::KEY_SIG, Fraction(0, 1));
     // If we need a Key::C KeySig (which would be invisible) and there is
     // a courtesy key sig, don’t create it and switch generated flags.
     // This avoids creating an invisible KeySig which can distort layout.
@@ -1735,7 +1737,7 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
     if ((is_first_keysig || ctx.conf().style_b(Sid::GEN_KEYSIG)) && (key_idx.key() == Key::C)) {
         Measure *pm = m->prev_measure_mm();
         if (pm && pm->has_courtesy_key_sig()) {
-            Segment *ks = pm->rendered_first(SegmentType::KEY_SIG_ANNOUNCE);
+            Segment *ks = pm->rendered().first(SegmentType::KEY_SIG_ANNOUNCE);
             if (ks) {
                 ks_announce = to_key_sig(ks->effective_element(track));
                 if (ks_announce) {
@@ -1829,10 +1831,11 @@ void MeasureLayout::add_system_header(Measure *m, bool is_first_system, LayoutCo
                 const System *sys = search_measure->system();
                 if (is_first_clef && search_measure->tick() >= clef_tick) {
                     // Need to check previous measure for clef change if one not found in this measure
-                    Segment *clef_seg = search_measure->find_rendered_first_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, Fraction(0, 1));
+                    Segment *clef_seg =
+                        search_measure->rendered().find_first_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, Fraction(0, 1));
                     Measure *prev_meas = search_measure->prev_measure();
                     if (prev_meas && !clef_seg) {
-                        clef_seg = prev_meas->find_rendered_segment(SegmentType::CLEF, m->tick());
+                        clef_seg = prev_meas->rendered().find_segment(SegmentType::CLEF, m->tick());
                     }
                     if (clef_seg && clef_seg->enabled()) {
                         const Clef *c = to_clef(clef_seg->effective_element(track));
@@ -1842,7 +1845,7 @@ void MeasureLayout::add_system_header(Measure *m, bool is_first_system, LayoutCo
                     }
                 }
                 if (is_first_key_sig && search_measure->tick() >= key_sig_tick) {
-                    const Segment *ks_seg = search_measure->find_rendered_segment(SegmentType::KEY_SIG, search_measure->tick());
+                    const Segment *ks_seg = search_measure->rendered().find_segment(SegmentType::KEY_SIG, search_measure->tick());
                     if (ks_seg && ks_seg->enabled()) {
                         const KeySig *ks = to_key_sig(ks_seg->effective_element(track));
                         if (ks && sys && sys->staff(staff_idx)->show()) {
@@ -1876,7 +1879,7 @@ void MeasureLayout::remove_system_header(Measure *m) {
     if (!m->header()) {
         return;
     }
-    for (Segment *seg = m->rendered_first(); seg; seg = seg->rendered_next()) {
+    for (auto *seg : m->rendered()) {
         if (seg->is_key_sig_type()) {
             bool key_sig_change_happens_here = false;
             for (Staff *staff : m->score()->staves()) {
@@ -1917,7 +1920,7 @@ void MeasureLayout::add_system_trailer(Measure *m, Measure *nm, LayoutContext &c
         set_courtesy_key_sig(m, nm->tick(), m->end_tick(), SegmentType::KEY_SIG_ANNOUNCE, ctx);
     }
 
-    Segment *courtesy_clef_seg = m->find_rendered_segment_r(SegmentType::CLEF, m->ticks());
+    Segment *courtesy_clef_seg = m->rendered().find_segment_r(SegmentType::CLEF, m->ticks());
     if (courtesy_clef_seg) {
         for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
             const track_idx_t track = staff_idx * ::engrave::score::voices;
@@ -1937,7 +1940,7 @@ void MeasureLayout::add_system_trailer(Measure *m, Measure *nm, LayoutContext &c
 }
 
 void MeasureLayout::remove_system_trailer(Measure *m, LayoutContext &ctx) {
-    for (Segment *seg = m->rendered_last(); seg != m->rendered_first(); seg = seg->rendered_prev()) {
+    for (auto *seg : m->rendered().reversed().from(1)) {
         if (seg->is_chord_rest_type()) {
             break;
         }
@@ -1970,7 +1973,7 @@ void MeasureLayout::create_system_begin_bar_line(Measure *m, LayoutContext &ctx)
     if (!m->system()) {
         return;
     }
-    Segment *s = m->find_rendered_segment(SegmentType::BEGIN_BAR_LINE, m->tick());
+    Segment *s = m->rendered().find_segment(SegmentType::BEGIN_BAR_LINE, m->tick());
     loia::usize n = 0;
     if (m->system()) {
         for (SysStaff *sys_staff : m->system()->staves()) {
@@ -2019,18 +2022,15 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
 
     loia::BTreeMultiMap<double, Segment *> springs;
 
-    Segment *seg = m->rendered_first();
-    while (seg && !seg->enabled()) {
-        seg = seg->rendered_next();
-    }
+    auto *seg = m->rendered().enabled().first();
     double minimum_width = seg ? seg->x() : 0.0;
-    for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : m->rendered()) {
         Segment &s = *rendered;
         s.set_stretch(1);
 
         //        if (!s.enabled() || !s.visible())
         //            ;continue;
-        Fraction t = s.rendered_ticks();
+        Fraction t = s.effective_ticks();
         if (t.is_not_zero()) {
             springs.emplace(0.0, &s);
         }
@@ -2061,25 +2061,14 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
         //    move segments to final position
         //---------------------------------------------------
 
-        Segment *s = m->rendered_first();
-        while (s && !s->enabled()) {
-            s = s->rendered_next();
-        }
-
-        double x = s ? s->pos().x() : 0.0;
-        while (s) {
-            //            if (!s->enabled() || !s->visible()) {
-            //                s = s->nextEnabled();
-            //                continue;
-            //            }
-
+        double x = seg ? seg->pos().x() : 0.0;
+        for (auto *s : m->rendered().enabled()) {
             double spacing = s->spacing();
             double width_without_spacing = s->width() - spacing;
             double segment_stretch = s->stretch();
             x += spacing * (engrave::base::real_is_null(segment_stretch) ? 1 : segment_stretch);
             ctx.mut_ldata(s)->set_pos_x(x);
             x += width_without_spacing * (engrave::base::real_is_null(segment_stretch) ? 1 : segment_stretch);
-            s = s->rendered_next_enabled();
         }
     }
 
@@ -2087,7 +2076,7 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
     //    layout individual elements
     //---------------------------------------------------
 
-    for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : m->rendered()) {
         Segment &s = *rendered;
         if (!s.enabled()) {
             continue;
@@ -2106,14 +2095,13 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
                 //    x1 - left measure position of free space
                 //    x2 - right measure position of free space
 
-                Segment *s1;
-                for (s1 = s.rendered_prev(); s1 && !s1->enabled(); s1 = s1->rendered_prev()) {}
-                Segment *s2;
-                for (s2 = s.rendered_next(); s2; s2 = s2->rendered_next()) {
-                    if (s2->enabled() && !s2->is_chord_rest_type() && s2->effective_element(staff_idx * ::engrave::score::voices)) {
-                        break;
-                    }
-                }
+                auto *s1 = rendered_before(s).where([](const Segment &seg) { return seg.enabled(); }).first();
+                auto *s2 = rendered_after(s)
+                               .where([staff_idx](const Segment &seg) {
+                                   return seg.enabled() && !seg.is_chord_rest_type() &&
+                                          seg.effective_element(staff_idx * ::engrave::score::voices);
+                               })
+                               .first();
                 double x1 = s1 ? s1->x() + s1->min_right() : 0;
                 double x2 = s2 ? s2->x() - s2->min_left() : target_width;
 
@@ -2163,7 +2151,7 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
 
 void MeasureLayout::layout_time_tick_anchors(const Measure *m, LayoutContext &ctx) {
     bool darker = true;
-    for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : m->rendered()) {
         Segment &segment = *rendered;
         if (!segment.is_time_tick_type()) {
             continue;
@@ -2171,27 +2159,24 @@ void MeasureLayout::layout_time_tick_anchors(const Measure *m, LayoutContext &ct
 
         Segment *ref_cr_seg = m->find_segment_r(SegmentType::CHORD_REST, segment.rtick());
         if (!(ref_cr_seg && ref_cr_seg->is_active())) {
-            ref_cr_seg = segment.rendered_prev_active();
-            while (ref_cr_seg && !ref_cr_seg->is_chord_rest_type()) {
-                ref_cr_seg = ref_cr_seg->rendered_prev_active();
-            }
+            ref_cr_seg = rendered_before(segment, SegmentType::CHORD_REST).where([](const Segment &s) { return s.is_active(); }).first();
         }
 
-        if (!ref_cr_seg || ref_cr_seg->rendered_ticks().is_zero()) {
+        if (!ref_cr_seg || ref_cr_seg->effective_ticks().is_zero()) {
             continue;
         }
 
-        Fraction ref_seg_duration = ref_cr_seg->rendered_ticks();
-        Fraction this_duration = segment.rendered_ticks();
+        Fraction ref_seg_duration = ref_cr_seg->effective_ticks();
+        Fraction this_duration = segment.effective_ticks();
         Fraction relative_tick = segment.rtick() - ref_cr_seg->rtick();
 
-        Segment *next_seg = m->find_segment_r(SegmentType::CHORD_REST, ref_cr_seg->rtick() + ref_cr_seg->rendered_ticks());
+        Segment *next_seg = m->find_segment_r(SegmentType::CHORD_REST, ref_cr_seg->rtick() + ref_cr_seg->effective_ticks());
         if (!(next_seg && next_seg->is_active())) {
-            next_seg = m->find_rendered_segment_r(SegmentType::BAR_LINE_TYPES, ref_cr_seg->rtick() + ref_cr_seg->rendered_ticks());
+            next_seg = m->rendered().find_segment_r(SegmentType::BAR_LINE_TYPES, ref_cr_seg->rtick() + ref_cr_seg->effective_ticks());
         }
         double width = next_seg ? next_seg->x() - ref_cr_seg->x() : ref_cr_seg->width();
 
-        double relative_x = width * (relative_tick.to_double() / ref_cr_seg->rendered_ticks().to_double());
+        double relative_x = width * (relative_tick.to_double() / ref_cr_seg->effective_ticks().to_double());
         double relative_width = width * (this_duration.to_double() / ref_seg_duration.to_double());
 
         ctx.mut_ldata(&segment)->set_pos_x(ref_cr_seg->x() + relative_x);
@@ -2266,7 +2251,7 @@ void MeasureLayout::update_key_signatures(const Measure *measure, LayoutContext 
     if (!prev_measure || !prev_measure->repeat_end()) {
         return;
     }
-    for (const Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (const auto *rendered : measure->rendered()) {
         const Segment &seg = *rendered;
         if (!seg.is_type(SegmentType::KEY_SIG_TYPES)) {
             continue;

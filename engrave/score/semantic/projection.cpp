@@ -72,7 +72,7 @@ void append_event_marks(const ChordRest &source, const Segment *segment, Fractio
 
 MeasureMarksSnapshot build_measure_marks(const Measure &measure) {
     MeasureMarksSnapshot snapshot;
-    for (const auto *segment = measure.first(); segment; segment = segment->next()) {
+    for (const auto *segment : measure.segments_view()) {
         const Fraction rtick = segment->rtick().reduced();
         if (!segment->is_chord_rest_type()) {
             for (const auto *item : segment->elist()) {
@@ -186,7 +186,7 @@ struct ScoreProjectionCacheEntry {
 
 loia::u64 measure_structure_signature(const Measure &measure) noexcept {
     loia::u64 h = 0x9e3779b97f4a7c15ULL;
-    for (const auto *seg = measure.first(); seg; seg = seg->next()) {
+    for (const auto *seg : measure.segments_view()) {
         h = loia::hash_combine(h, dom_id_key(seg->dom_id()));
         h = loia::hash_combine(h, static_cast<loia::u64>(seg->elist_ids().size()));
         h = loia::hash_combine(h, static_cast<loia::u64>(seg->annotation_ids().size()));

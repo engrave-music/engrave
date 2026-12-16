@@ -203,7 +203,7 @@ void engrave::score::detail::repair_fret_boxes(Score &score, NormalizeStats &sta
         if (harmony && harmony->harmony_type() != HarmonyType::ROMAN)
             for (auto &info : harmony->chords()) info->get_description();
     };
-    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+    for (auto *measure : score.measures_view()) {
         ++stats.measure_visits;
         for (const Segment &segment : measure->segments()) {
             for (auto *item : segment.annotations()) {
@@ -214,7 +214,7 @@ void engrave::score::detail::repair_fret_boxes(Score &score, NormalizeStats &sta
             }
         }
     }
-    for (MeasureBase *base = score.first(); base; base = base->next()) {
+    for (auto *base : score.measure_bases_view()) {
         if (!base->is_f_box()) continue;
         FBox *box = to_f_box(base);
         for (auto *child : box->el()) descriptions(to_fret_diagram(child)->harmony());

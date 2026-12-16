@@ -256,7 +256,7 @@ void Measure::set_score_impl(Score *score) {
         ms.set_score(score);
     }
     segments_.set_score(score ? score : old_score);
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         s->set_score(score);
     }
     segments_.set_score(score);
@@ -271,10 +271,10 @@ bool Measure::has_voices(staff_idx_t staff_idx) const {
     return staff ? staff->has_voices() : false;
 }
 
-bool Measure::has_rendered_voices(staff_idx_t staff_idx) const {
-    const auto *staff = score()->staff(staff_idx);
-    if (staff && staff->part()->is_shared_part()) return has_rendered_voices(staff_idx, tick(), ticks());
-    return has_voices(staff_idx);
+bool RenderedView::has_voices(staff_idx_t staff_idx) const {
+    const auto *staff = measure.score()->staff(staff_idx);
+    if (staff && staff->part()->is_shared_part()) return has_voices(staff_idx, measure.tick(), measure.ticks());
+    return measure.has_voices(staff_idx);
 }
 
 void Measure::set_has_voices(staff_idx_t staff_idx, bool v) {
@@ -411,7 +411,7 @@ AccidentalVal Measure::find_accidental(const Note *note) const {
     const TrackRange track_range = v_staff->part()->track_range();
     track_idx_t main_track = chord->v_staff_idx() * ::engrave::score::voices;
 
-    for (const Segment *segment = first(); segment; segment = segment->next()) {
+    for (const auto *segment : segments_view()) {
         if (segment->is_key_sig_type()) {
             const KeySig *ks = to_key_sig(segment->element(main_track));
             if (!ks) {
@@ -480,7 +480,7 @@ AccidentalVal Measure::find_accidental(const Segment *s, staff_idx_t staff_idx, 
 
     SegmentType st = SegmentType::CHORD_REST;
     const TrackRange track_range = staff->part()->track_range();
-    for (const Segment *segment = first(st); segment; segment = segment->next(st)) {
+    for (const auto *segment : segments_view(st)) {
         if (segment == s && staff->is_pitched_staff(tick())) {
             ClefType clef = staff->clef(s->tick());
             int l = rel_step(line, clef);
@@ -527,32 +527,25 @@ AccidentalVal Measure::find_accidental(const Segment *s, staff_idx_t staff_idx, 
 double Measure::tick2pos(Fraction tck) const {
     tck -= ticks();
     if (is_mm_rest()) {
-        Segment *s = rendered_first(SegmentType::CHORD_REST);
+        Segment *s = rendered().first(SegmentType::CHORD_REST);
         double x1 = s->x();
         double w = width() - x1;
         return x1 + (tck.ticks() * w) / (ticks().ticks() * mm_rest_count());
     }
 
-    Segment *s;
     double x1 = 0;
-    double x2 = 0;
+    double x2 = width();
     Fraction tick1 = Fraction(0, 1);
-    Fraction tick2 = Fraction(0, 1);
-    for (s = rendered_first(SegmentType::CHORD_REST); s; s = s->rendered_next(SegmentType::CHORD_REST)) {
-        x2 = s->x();
-        tick2 = s->rtick();
-        if (tck == tick2) {
-            return x2 + pos().x();
-        }
-        if (tck <= tick2) {
+    Fraction tick2 = ticks();
+    for (const auto *s : rendered().segments(SegmentType::CHORD_REST)) {
+        if (tck == s->rtick()) return s->x() + pos().x();
+        if (tck < s->rtick()) {
+            x2 = s->x();
+            tick2 = s->rtick();
             break;
         }
-        x1 = x2;
-        tick1 = tick2;
-    }
-    if (s == 0) {
-        x2 = width();
-        tick2 = ticks();
+        x1 = s->x();
+        tick1 = s->rtick();
     }
     double dx = x2 - x1;
     Fraction dt = tick2 - tick1;
@@ -623,7 +616,7 @@ bool Measure::show_measure_number() const {
 
 Chord *Measure::find_chord(Fraction t, track_idx_t track) const {
     t -= tick();
-    for (Segment *seg = last(); seg; seg = seg->prev()) {
+    for (auto *seg : segments_view().reversed()) {
         if (seg->rtick() < t) {
             return 0;
         }
@@ -705,7 +698,7 @@ void Measure::rebuild_rendered_segments() {
 
 void Measure::reconcile_output_segments() {
     const bool resized = ldata()->segment_output_invalid || (ldata()->output_ticks >= Fraction(0, 1) && ldata()->output_ticks != ticks());
-    for (auto *source = first(); source; source = source->next()) {
+    for (auto *source : segments_view()) {
         if (resized) {
             source->mutldata()->suppressed = false;
             source->mutldata()->suppressed_source_tracks.clear();
@@ -752,7 +745,7 @@ void Measure::add_output_segment(Segment *segment) {
 }
 
 Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick) {
-    if (auto *s = find_rendered_segment_r(type, rtick)) return s;
+    if (auto *s = rendered().find_segment_r(type, rtick)) return s;
     for (auto *s : ldata()->segments) {
         if (s->segment_type() == type && s->rtick() == rtick) {
             rebuild_rendered_segments();
@@ -768,46 +761,16 @@ Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick
     return s;
 }
 
-Segment *Measure::rendered_first() const { return ldata()->rendered.empty() ? first() : ldata()->rendered.front(); }
-
-Segment *Measure::rendered_last() const { return ldata()->rendered.empty() ? last() : ldata()->rendered.back(); }
-
-Segment *Measure::rendered_first_enabled() const {
-    auto *s = rendered_first();
-    return s && !s->enabled() ? s->rendered_next_enabled() : s;
-}
-
-Segment *Measure::rendered_last_enabled() const {
-    auto *s = rendered_last();
-    return s && !s->enabled() ? s->rendered_prev_enabled() : s;
-}
-
-Segment *Measure::rendered_first(SegmentType type) const {
-    auto *s = rendered_first();
-    return s && !(s->segment_type() & type) ? s->rendered_next(type) : s;
-}
-
-Segment *Measure::rendered_last(SegmentType type) const {
-    auto *s = rendered_last();
-    return s && !(s->segment_type() & type) ? s->rendered_prev(type) : s;
-}
-
-Segment *Measure::find_rendered_segment_r(SegmentType type, const Fraction &rtick) const {
-    for (auto *s = rendered_first(); s; s = s->rendered_next()) {
-        if (s->rtick() == rtick && (s->segment_type() & type)) return s;
+Segment *RenderedView::find_segment_r(SegmentType type, const Fraction &rtick) const {
+    for (auto *s : segments(type)) {
+        if (s->rtick() == rtick) return s;
     }
     return nullptr;
 }
 
-Segment *Measure::find_rendered_first_r(SegmentType type, const Fraction &rtick) const {
-    for (auto *s = rendered_first(); s && s->rtick() <= rtick; s = s->rendered_next()) {
-        if (s->segment_type() & type) return s;
-    }
-    return nullptr;
-}
-
-Segment *Measure::find_rendered_segment(SegmentType type, const Fraction &tick) const {
-    return find_rendered_segment_r(type, tick - this->tick());
+Segment *RenderedView::find_first_r(SegmentType type, const Fraction &rtick) const {
+    auto *s = first(type);
+    return s && s->rtick() <= rtick ? s : nullptr;
 }
 
 Segment *Measure::find_segment_r(SegmentType st, const Fraction &t) const {
@@ -1066,7 +1029,7 @@ void Measure::remove_impl(EngravingItem *e) {
         case ElementType::REST:
         case ElementType::MMREST:
         case ElementType::TIMESIG:
-            for (Segment *segment = first(); segment; segment = segment->next()) {
+            for (auto *segment : segments_view()) {
                 loia::usize staves = score()->nstaves();
                 loia::usize tracks = staves * ::engrave::score::voices;
                 for (track_idx_t track = 0; track < tracks; ++track) {
@@ -1129,7 +1092,7 @@ void Measure::spatium_changed_impl(double /*oldValue*/, double /*newValue*/) {}
 
 void Measure::move_ticks_impl(const Fraction &diff) {
     // This part must be run also for diff = 0
-    for (Segment *segment = last(); segment; segment = segment->prev()) {
+    for (auto *segment : segments_view().reversed()) {
         if (segment->segment_type() & (SegmentType::END_BAR_LINE | SegmentType::TIME_SIG_ANNOUNCE)) {
             segment->set_rtick(ticks());
         }
@@ -1139,7 +1102,7 @@ void Measure::move_ticks_impl(const Fraction &diff) {
     }
     loia::BTreeSet<Tuplet *> tuplets;
     set_tick(tick() + diff);
-    for (Segment *segment = last(); segment; segment = segment->prev()) {
+    for (auto *segment : segments_view().reversed()) {
         if (segment->is_chord_rest_type()) {
             // Tuplet ticks are stored as absolute ticks, so they must be adjusted,
             // outer tuplets of nested ones too. But each tuplet must only be adjusted once.
@@ -1157,7 +1120,7 @@ void Measure::move_ticks_impl(const Fraction &diff) {
 }
 
 void Measure::remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         for (int staff = static_cast<int>(e_staff) - 1; staff >= static_cast<int>(s_staff); --staff) {
             s->remove_staff(staff);
         }
@@ -1187,7 +1150,7 @@ void Measure::insert_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
             e->set_track(staff_idx * ::engrave::score::voices + voice);
         }
     }
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         for (staff_idx_t staff = s_staff; staff < e_staff; ++staff) {
             s->insert_staff(staff);
         }
@@ -1198,7 +1161,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
     track_idx_t s_track = s_staff * ::engrave::score::voices;
     track_idx_t e_track = e_staff * ::engrave::score::voices;
 
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         for (int track = static_cast<int>(e_track) - 1; track >= static_cast<int>(s_track); --track) {
             EngravingItem *el = s->element(track);
             if (el) {
@@ -1353,7 +1316,7 @@ MStaff Measure::remove_m_staff(staff_idx_t idx) {
 }
 
 void Measure::insert_staff(Staff * /*staff*/, staff_idx_t staff_idx) {
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         s->insert_staff(staff_idx);
     }
 
@@ -1465,7 +1428,7 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         const MStaff &ms = mstaves_[staff_idx];
-        MeasureNumber *measure_number = rendered_measure_number(staff_idx);
+        MeasureNumber *measure_number = rendered().measure_number(staff_idx);
         if (measure_number && measure_number->system_flag() && show_measure_number_on_staff(staff_idx)) {
             func(measure_number);
         }
@@ -1490,7 +1453,7 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
         }
     }
 
-    for (Segment *s = rendered_first(); s; s = s->rendered_next()) {
+    for (auto *s : this->rendered()) {
         if (!s->enabled()) {
             continue;
         }
@@ -1504,7 +1467,7 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 void Measure::connect_tremolo() {
     const loia::usize ntracks = score()->ntracks();
     constexpr SegmentType st = SegmentType::CHORD_REST;
-    for (Segment *s = first(st); s; s = s->next(st)) {
+    for (auto *s : segments_view(st)) {
         for (track_idx_t i = 0; i < ntracks; ++i) {
             EngravingItem *e = s->element(i);
             if (!e || !e->is_chord()) {
@@ -1555,7 +1518,7 @@ void Measure::connect_tremolo() {
 //    not create a whole measure rest
 
 void Measure::create_voice(int track) {
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         if (s->segment_type() != SegmentType::CHORD_REST) {
             continue;
         }
@@ -1620,9 +1583,7 @@ bool Measure::has_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bo
     track_idx_t etrack = staff_idx * ::engrave::score::voices + ::engrave::score::voices;
     Fraction etick = stick + len;
 
-    for (Segment *s = rendered ? rendered_first() : first(SegmentType::CHORD_REST); s;
-         s = rendered ? s->rendered_next() : s->next(SegmentType::CHORD_REST)) {
-        if (!s->is_chord_rest_type()) continue;
+    for (const auto *s : segments_view(SegmentType::CHORD_REST, rendered)) {
         if (s->tick() >= etick) {
             break;
         }
@@ -1672,7 +1633,7 @@ bool Measure::has_voice(track_idx_t track) const {
     if (track >= score()->ntracks()) {
         return false;
     }
-    for (Segment *s = first(); s; s = s->next()) {
+    for (auto *s : segments_view()) {
         if (s->segment_type() != SegmentType::CHORD_REST) {
             continue;
         }
@@ -1704,9 +1665,7 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
     if (is_measure_repeat_group(staff_idx)) {
         return false;
     }
-    for (Segment *s = rendered ? rendered_first() : first(SegmentType::CHORD_REST); s;
-         s = rendered ? s->rendered_next() : s->next(SegmentType::CHORD_REST)) {
-        if (!s->is_chord_rest_type()) continue;
+    for (const auto *s : segments_view(SegmentType::CHORD_REST, rendered)) {
         for (track_idx_t track = strack; track < etrack; ++track) {
             EngravingItem *e = (rendered ? s->effective_element(track) : s->element(track));
             if (e && !e->is_rest()) {
@@ -1740,7 +1699,7 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
             return atrack >= strack && atrack < etrack;
         };
         if (rendered) {
-            for (EngravingItem *a : s->rendered_annotations()) {
+            for (EngravingItem *a : s->effective_annotations()) {
                 if (check_annotation(a)) {
                     return false;
                 }
@@ -1778,14 +1737,14 @@ bool Measure::is_cutaway_clef(staff_idx_t staff_idx) const {
     }
     // find segment before EndBarLine
     Segment *s = nullptr;
-    for (Segment *ls = rendered_last(); ls; ls = ls->rendered_prev()) {
+    for (auto *ls : this->rendered().reversed()) {
         if (ls->segment_type() == SegmentType::END_BAR_LINE) {
-            s = ls->rendered_prev();
+            s = rendered_before(*ls).first();
             break;
         }
     }
     while (s && (s->is_time_tick_type() || s->is_breath_type())) {
-        s = s->rendered_prev();
+        s = rendered_before(*s).first();
     }
     if (!s) {
         return false;
@@ -1832,7 +1791,7 @@ bool Measure::empty() const {
     int n = 0;
     track_idx_t tracks = mstaves_.size() * ::engrave::score::voices;
     static const SegmentType st = SegmentType::CHORD_REST;
-    for (const Segment *s = first(st); s; s = s->next(st)) {
+    for (const auto *s : segments_view(st)) {
         bool rest_found = false;
         for (track_idx_t track = 0; track < tracks; ++track) {
             if ((track % ::engrave::score::voices) == 0 && !score()->staff(track / ::engrave::score::voices)->layout_show()) {
@@ -1859,7 +1818,7 @@ bool Measure::empty() const {
 
 bool Measure::is_only_rests(track_idx_t track) const {
     static const SegmentType st = SegmentType::CHORD_REST;
-    for (const Segment *s = first(st); s; s = s->next(st)) {
+    for (const auto *s : segments_view(st)) {
         if (s->segment_type() != st || !s->element(track)) {
             continue;
         }
@@ -1872,7 +1831,7 @@ bool Measure::is_only_rests(track_idx_t track) const {
 
 bool Measure::is_only_gap_rests(track_idx_t track) const {
     static const SegmentType st{SegmentType::CHORD_REST};
-    for (const Segment *s = first(st); s; s = s->next(st)) {
+    for (const auto *s : segments_view(st)) {
         if (s->segment_type() != st || !s->element(track)) {
             continue;
         }
@@ -1912,7 +1871,7 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
     loia::usize tracks = sc->nstaves() * ::engrave::score::voices;
     TupletMap tuplet_map;
 
-    for (Segment *oseg = first(); oseg; oseg = oseg->next()) {
+    for (auto *oseg : segments_view()) {
         Segment *s = Factory::create_segment(m, oseg->segment_type(), oseg->rtick());
         s->set_visible(oseg->visible());
 
@@ -2046,19 +2005,12 @@ Fraction Measure::snap_note(const Fraction & /*tick*/, const PointF p, int staff
 Segment *Measure::search_segment(double x, SegmentType st, track_idx_t strack, track_idx_t etrack, const Segment *preferred_segment,
                                  double spacing_factor) const {
     const track_idx_t last_track = etrack - 1;
-    for (Segment *segment = first(st); segment; segment = segment->next(st)) {
-        if (!segment->has_elements(strack, last_track)) {
-            continue;
-        }
+    const auto candidates = segments_.view<Segment>(st).where([=](const Segment &s) { return s.has_elements(strack, last_track); });
+    for (auto *segment : candidates) {
         if (segment->is_time_tick_type() && segment->rtick() == ticks()) {
             continue;
         }
-        Segment *ns = segment->next(st);
-        for (; ns; ns = ns->next(st)) {
-            if (ns->has_elements(strack, last_track)) {
-                break;
-            }
-        }
+        const auto *ns = candidates.from(segment->seg_index() + 1).first();
         if (!ns) {
             return segment;
         }
@@ -2280,7 +2232,7 @@ MeasureRepeat *Measure::measure_repeat_element(staff_idx_t staff_idx) const {
         track_idx_t etrack = staff2track(staff_idx + 1);
         for (track_idx_t track = strack; track < etrack; ++track) {
             // should only be in first track, but just in case
-            for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+            for (auto *s : m->segments_view(SegmentType::CHORD_REST)) {
                 // should only be in first segment, but just in case
                 EngravingItem *e = s->element(track);
                 if (e && e->is_measure_repeat()) {
@@ -2323,7 +2275,7 @@ bool Measure::prev_is_one_measure_repeat(staff_idx_t staff_idx) const {
 }
 
 ChordRest *Measure::last_chord_rest(track_idx_t track) const {
-    for (const Segment *seg = last(); seg; seg = seg->prev()) {
+    for (const auto *seg : segments_view().reversed()) {
         if (!seg->is_chord_rest_type()) {
             continue;
         }
@@ -2338,7 +2290,7 @@ ChordRest *Measure::last_chord_rest(track_idx_t track) const {
 }
 
 ChordRest *Measure::first_chord_rest(track_idx_t track) const {
-    for (const Segment *seg = first(); seg; seg = seg->next()) {
+    for (const auto *seg : segments_view()) {
         if (!seg->is_chord_rest_type()) {
             continue;
         }
@@ -2357,7 +2309,7 @@ double Measure::user_stretch() const { return user_stretch_; }
 double Measure::first_note_rest_segment_x(bool leading) const {
     const System *sys = system();
     double margin = style().style_absolute(Sid::HEADER_TO_LINE_START_DISTANCE);
-    for (const Segment *seg = rendered_first(); seg; seg = seg->rendered_next()) {
+    for (const auto *seg : this->rendered()) {
         if (seg->is_chord_rest_type()) {
             double note_rest_pos = seg->measure()->pos().x() + seg->pos().x();
             if (!leading) {
@@ -2365,10 +2317,10 @@ double Measure::first_note_rest_segment_x(bool leading) const {
             }
 
             // first CR found; back up to previous segment
-            seg = seg->rendered_prev_active();
-            while (seg && (seg->all_elements_invisible() || seg->has_time_sig_above_staves())) {
-                seg = seg->rendered_prev_active();
-            }
+            seg =
+                rendered_before(*seg)
+                    .where([](const Segment &s) { return s.is_active() && !s.all_elements_invisible() && !s.has_time_sig_above_staves(); })
+                    .first();
             if (seg) {
                 // find maximum width
                 double width = 0.0;
@@ -2387,7 +2339,7 @@ double Measure::first_note_rest_segment_x(bool leading) const {
                 }
                 return loia::min(seg->measure()->pos().x() + seg->pos().x() + width + margin, note_rest_pos);
             } else if (!is_first_in_system() && !is_first_in_section() && prev_measure()) {
-                const BarLine *end_bl = prev_measure()->rendered_end_bar_line();
+                const BarLine *end_bl = prev_measure()->rendered().end_bar_line();
                 const Segment *end_bl_seg = end_bl ? end_bl->segment() : nullptr;
 
                 if (!end_bl_seg) {
@@ -2416,9 +2368,9 @@ double Measure::ending_x_for_open_ended_lines() const {
     double margin = style().style_absolute(Sid::LINE_END_TO_BARLINE_DISTANCE);
     double system_end_x = sys->ldata()->bbox().width();
 
-    Segment *last_seg = rendered_last();
+    Segment *last_seg = rendered().last();
     while (last_seg && !last_seg->is_type(SegmentType::BAR_LINE_TYPES)) {
-        last_seg = last_seg->rendered_prev_enabled();
+        last_seg = rendered_before(*last_seg).where([](const Segment &s) { return s.enabled(); }).first();
     }
     if (!last_seg) {
         return system_end_x - margin;
@@ -2444,7 +2396,7 @@ void Measure::compute_ticks() {
         segment->set_ticks(next_tick - segment->rtick());
     }
 
-    for (Segment *segment = first(SegmentType::TIME_TICK); segment; segment = segment->next(SegmentType::TIME_TICK)) {
+    for (auto *segment : segments_view(SegmentType::TIME_TICK)) {
         segment->set_ticks(Fraction(0, 1));
         Segment *next_segment = segment->next();
         while (next_segment) {
@@ -2564,7 +2516,7 @@ void Measure::set_end_bar_line_type(BarLineType val, track_idx_t track, bool vis
 void Measure::check_header() {
     if (LayoutReadBarrier::active()) return;
     bool has_header = false;
-    for (Segment *seg = rendered_first(); seg; seg = seg->rendered_next()) {
+    for (auto *seg : this->rendered()) {
         if (seg->enabled() && seg->header()) {
             has_header = true;
             break;
@@ -2576,7 +2528,7 @@ void Measure::check_header() {
 void Measure::check_trailer() {
     if (LayoutReadBarrier::active()) return;
     bool has_trailer = false;
-    for (Segment *seg = rendered_last(); seg != rendered_first(); seg = seg->rendered_prev()) {
+    for (auto *seg : this->rendered().reversed().from(1)) {
         if (seg->enabled() && seg->trailer()) {
             has_trailer = true;
             break;
@@ -2587,7 +2539,7 @@ void Measure::check_trailer() {
 
 void Measure::check_end_of_measure_change() {
     bool found = false;
-    for (Segment *seg = last(); seg != first(); seg = seg->prev()) {
+    for (auto *seg : segments_view().reversed().from(1)) {
         if (seg->end_of_measure_change()) {
             set_end_of_measure_change(seg->end_of_measure_change());
             found = true;
@@ -2603,7 +2555,7 @@ void Measure::check_end_of_measure_change() {
 void Measure::respace_segments() {
     double x = 0.0;
     // Find starting x position (i.e. position of first relevant segment)
-    for (Segment *rendered = rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : this->rendered()) {
         Segment &s = *rendered;
         if (s.enabled() && s.visible() && !s.all_elements_invisible()) {
             x = s.x();
@@ -2611,7 +2563,7 @@ void Measure::respace_segments() {
         }
     }
     // Start respacing segments
-    for (Segment *rendered = rendered_first(); rendered; rendered = rendered->rendered_next()) {
+    for (auto *rendered : this->rendered()) {
         Segment &s = *rendered;
         if (s.is_time_tick_type()) {
             continue;
@@ -2627,28 +2579,21 @@ void Measure::respace_segments() {
 } // namespace engrave::score
 
 void Measure::compute_rendered_ticks(rendering::score::LayoutDataStore &store) const {
-    const Segment *start = rendered_first_enabled();
-    if (start && !start->is_active()) start = start->rendered_next_active();
-    for (auto *segment = start; segment; segment = segment->rendered_next_active()) {
-        const auto *next = segment->rendered_next_active();
-        store.mut_data(*segment)->rendered_ticks = (next ? next->rtick() : ticks()) - segment->rtick();
+    const auto view = rendered();
+    Fraction end = ticks();
+    for (const auto *segment : view.active().reversed()) {
+        store.mut_data(*segment)->rendered_ticks = end - segment->rtick();
+        end = segment->rtick();
     }
 
-    for (const auto *segment = rendered_first(SegmentType::TIME_TICK); segment; segment = segment->rendered_next(SegmentType::TIME_TICK)) {
-        const auto *next = segment->rendered_next();
-        while (next && next->rtick() == segment->rtick()) next = next->rendered_next();
+    for (const auto *segment : view.segments(SegmentType::TIME_TICK)) {
+        const auto *next = view.after(*segment).where([segment](const Segment &s) { return s.rtick() != segment->rtick(); }).first();
         store.mut_data(*segment)->rendered_ticks = (next ? next->rtick() : ticks()) - segment->rtick();
     }
 }
 
-const BarLine *Measure::rendered_end_bar_line() const { return rendered_end_bar_line(0, true); }
-
-const BarLine *Measure::rendered_end_bar_line(staff_idx_t staff_idx, bool first) const {
-    Segment *s = rendered_last();
-    while (s && !s->is_end_bar_line_type()) {
-        s = s->rendered_prev();
-    }
-
+const BarLine *RenderedView::end_bar_line(staff_idx_t staff_idx, bool first) const {
+    auto *s = last(SegmentType::END_BAR_LINE);
     if (s) {
         for (const EngravingItem *e : s->effective_elements()) {
             if (e && (e->staff_idx() == staff_idx || first)) {
@@ -2659,23 +2604,18 @@ const BarLine *Measure::rendered_end_bar_line(staff_idx_t staff_idx, bool first)
     return nullptr;
 }
 
-BarLineType Measure::rendered_end_bar_line_type() const {
-    const BarLine *bl = rendered_end_bar_line();
+BarLineType RenderedView::end_bar_line_type() const {
+    const BarLine *bl = end_bar_line();
     return bl ? bl->display_bar_line_type() : BarLineType::NORMAL;
 }
 
-bool Measure::rendered_end_bar_line_visible() const {
-    const BarLine *bl = rendered_end_bar_line();
+bool RenderedView::end_bar_line_visible() const {
+    const BarLine *bl = end_bar_line();
     return bl ? bl->visible() : true;
 }
 
-const BarLine *Measure::rendered_start_bar_line() const { return rendered_start_bar_line(0, true); }
-
-const BarLine *Measure::rendered_start_bar_line(staff_idx_t staff_idx, bool first_staff) const {
-    Segment *s = rendered_first();
-    while (s && !(s->is_start_repeat_bar_line_type() || s->is_begin_bar_line_type())) {
-        s = s->rendered_next();
-    }
+const BarLine *RenderedView::start_bar_line(staff_idx_t staff_idx, bool first_staff) const {
+    auto *s = first(SegmentType::START_REPEAT_BAR_LINE | SegmentType::BEGIN_BAR_LINE);
     if (s) {
         for (const EngravingItem *e : s->effective_elements()) {
             if (e && (e->staff_idx() == staff_idx || first_staff)) {

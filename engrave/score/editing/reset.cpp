@@ -73,7 +73,7 @@ static void reset_child_positions(Score &score) {
     for (auto *spanner : score.spanner_list()) {
         if (spanner) collect(collect, *spanner);
     }
-    for (auto *base = score.first(); base; base = base->next()) {
+    for (auto *base : score.measure_bases_view()) {
         collect(collect, *base);
     }
     for (auto *child : score.owned_children()) {

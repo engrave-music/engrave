@@ -319,7 +319,7 @@ TempoText *GradualTempoChange::find_element_to_snap_after(const TextLineBaseSegm
     }
 
     const bool seg_above = seg.placement == PlacementV::ABOVE;
-    for (Segment *segment = measure->rendered_last(); segment; segment = segment->rendered_prev1()) {
+    for (Segment *segment = measure->rendered().last(); segment; segment = rendered_prev1(*segment)) {
         if (segment->system() != sys) {
             continue;
         }

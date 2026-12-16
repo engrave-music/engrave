@@ -289,7 +289,7 @@ struct PlaybackWalk {
         staff_to_process_idx_set.insert(staff_idx);
         int chord_rest_segment_num = -1;
 
-        for (const Segment *seg = referring_measure->first(); seg; seg = seg->next()) {
+        for (const auto *seg : referring_measure->segments_view()) {
             if (checkpoint()) return false;
             if (!seg->is_chord_rest_type() && !seg->is_time_tick_type()) {
                 continue;
@@ -343,7 +343,7 @@ struct PlaybackWalk {
 
                 int chord_rest_segment_num = -1;
 
-                for (const Segment *segment = measure->first(); segment; segment = segment->next()) {
+                for (const auto *segment : measure->segments_view()) {
                     if (checkpoint()) return false;
                     if (!segment->is_chord_rest_type() && !segment->is_time_tick_type()) {
                         continue;
@@ -354,8 +354,7 @@ struct PlaybackWalk {
                     // layout shapes. Bound this source event group by the next
                     // musical segment instead, including the first unplaced chord.
                     int segment_end_tick = measure_end_tick;
-                    for (const Segment *next = segment->next(); next; next = next->next()) {
-                        if (!next->is_chord_rest_type() && !next->is_time_tick_type()) continue;
+                    for (const auto *next : measure->segments_view(SegmentType::DURATION).from(segment->seg_index() + 1)) {
                         const int next_tick = next->tick().ticks();
                         if (next_tick > segment_start_tick) {
                             segment_end_tick = next_tick;

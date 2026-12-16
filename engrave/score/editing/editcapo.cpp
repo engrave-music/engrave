@@ -35,16 +35,10 @@ void EditCapo::apply_capo_transpose(int start_tick, int end_tick, UpdateCtx &ctx
     track_idx_t start_track = staff_idx * ::engrave::score::voices;
     track_idx_t end_track = start_track + ::engrave::score::voices;
 
-    for (MeasureBase *mb = ctx.staff->score()->measures()->first(); mb; mb = mb->next()) {
-        if (!mb->is_measure()) {
-            continue;
-        }
-        for (Segment &seg : to_measure(mb)->segments()) {
-            if (!seg.is_chord_rest_type()) {
-                continue;
-            }
+    for (const auto *measure : ctx.staff->score()->measures_view()) {
+        for (const auto *seg : measure->segments_view(SegmentType::CHORD_REST)) {
             for (track_idx_t track = start_track; track < end_track; ++track) {
-                EngravingItem *e = seg.element(track);
+                EngravingItem *e = seg->element(track);
                 if (!e || !e->is_chord()) {
                     continue;
                 }
