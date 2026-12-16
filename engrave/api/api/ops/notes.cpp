@@ -330,7 +330,7 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
                     !engrave::score::pitch_is_valid(changed->pitch()) || !engrave::score::tpc_is_valid(changed->tpc1()) ||
                     !engrave::score::tpc_is_valid(changed->tpc2()))
                     return context.require_checkpoint();
-                journal->notes.edit(changed->dom_id()).set_pitch(pitch, tpc1, tpc2);
+                journal->notes.edit(*changed).set_pitch(pitch, tpc1, tpc2);
             }
         }
         return context.publish([note, pitch, tpc1, tpc2, changed_notes = loia::move(changed_notes)](EditContext &ctx) {

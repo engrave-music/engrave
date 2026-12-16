@@ -143,13 +143,7 @@ struct PropertyValue {
 
     PropertyValue(const PropertyValue &) = default;
 
-    inline PropertyValue &operator=(const PropertyValue &v) {
-        if (this != &v) {
-            PropertyValue copy(v);
-            *this = loia::move(copy);
-        }
-        return *this;
-    }
+    PropertyValue &operator=(const PropertyValue &) = default;
 
     inline PropertyValue(PropertyValue &&v) noexcept : data_(loia::move(v.data_)) { v.data_ = loia::Monostate{}; }
 
@@ -190,143 +184,24 @@ struct PropertyValue {
     inline PropertyValue(const Spatium &v) : data_(make_data<Spatium>(v)) {}
 
     // Draw
-    inline PropertyValue(SymId v) : data_(make_data<SymId>(v)) {}
-
     inline PropertyValue(const Color &v) : data_(make_data<Color>(v)) {}
-
-    inline PropertyValue(OrnamentStyle v) : data_(make_data<OrnamentStyle>(v)) {}
-
-    inline PropertyValue(GlissandoStyle v) : data_(make_data<GlissandoStyle>(v)) {}
-
-    inline PropertyValue(GlissandoType v) : data_(make_data<GlissandoType>(v)) {}
 
     // Layout
     inline PropertyValue(Align v) : data_(make_data<Align>(v)) {}
-
-    inline PropertyValue(AlignH v) : data_(make_data<AlignH>(v)) {}
-
-    inline PropertyValue(PlacementV v) : data_(make_data<PlacementV>(v)) {}
-
-    inline PropertyValue(PlacementH v) : data_(make_data<PlacementH>(v)) {}
-
-    inline PropertyValue(TextPlace v) : data_(make_data<TextPlace>(v)) {}
-
-    inline PropertyValue(DirectionV v) : data_(make_data<DirectionV>(v)) {}
-
-    inline PropertyValue(DirectionH v) : data_(make_data<DirectionH>(v)) {}
-
-    inline PropertyValue(Orientation v) : data_(make_data<Orientation>(v)) {}
-
-    inline PropertyValue(SharedLabelOrientation v) : data_(make_data<SharedLabelOrientation>(v)) {}
-
-    inline PropertyValue(BeamMode v) : data_(make_data<BeamMode>(v)) {}
-
-    inline PropertyValue(const AccidentalRole &v) : data_(make_data<AccidentalRole>(v)) {}
-
-    inline PropertyValue(TiePlacement v) : data_(make_data<TiePlacement>(v)) {}
-
-    inline PropertyValue(TieDotsPlacement v) : data_(make_data<TieDotsPlacement>(v)) {}
-
-    inline PropertyValue(TimeSigPlacement v) : data_(make_data<TimeSigPlacement>(v)) {}
-
-    inline PropertyValue(TimeSigStyle v) : data_(make_data<TimeSigStyle>(v)) {}
-
-    inline PropertyValue(TimeSigVSMargin v) : data_(make_data<TimeSigVSMargin>(v)) {}
-
-    inline PropertyValue(NoteSpellingType v) : data_(make_data<NoteSpellingType>(v)) {}
-
-    inline PropertyValue(const ChordStylePreset &v) : data_(make_data<ChordStylePreset>(v)) {}
-
-    inline PropertyValue(const ParenthesesMode &v) : data_(make_data<ParenthesesMode>(v)) {}
-
-    inline PropertyValue(const RepeatPlayCountPreset &v) : data_(make_data<RepeatPlayCountPreset>(v)) {}
 
     // Sound
     inline PropertyValue(const Fraction &v) : data_(make_data<Fraction>(v)) {}
 
     inline PropertyValue(const DurationTypeWithDots &v) : data_(make_data<DurationTypeWithDots>(v)) {}
 
-    inline PropertyValue(ChangeMethod v) : data_(make_data<ChangeMethod>(v)) {}
-
     inline PropertyValue(const PitchValues &v) : data_(make_data<PitchValues>(v)) {}
 
     inline PropertyValue(const BeatsPerSecond &v) : data_(make_data<BeatsPerSecond>(v)) {}
-
-    // Types
-    inline PropertyValue(LayoutBreakType v) : data_(make_data<LayoutBreakType>(v)) {}
-
-    inline PropertyValue(VeloType v) : data_(make_data<VeloType>(v)) {}
-
-    inline PropertyValue(BarLineType v) : data_(make_data<BarLineType>(v)) {}
-
-    inline PropertyValue(NoteHeadType v) : data_(make_data<NoteHeadType>(v)) {}
-
-    inline PropertyValue(NoteHeadScheme v) : data_(make_data<NoteHeadScheme>(v)) {}
-
-    inline PropertyValue(NoteHeadGroup v) : data_(make_data<NoteHeadGroup>(v)) {}
-
-    inline PropertyValue(ClefType v) : data_(make_data<ClefType>(v)) {}
-
-    inline PropertyValue(ClefToBarlinePosition v) : data_(make_data<ClefToBarlinePosition>(v)) {}
-
-    inline PropertyValue(DynamicType v) : data_(make_data<DynamicType>(v)) {}
-
-    inline PropertyValue(DynamicSpeed v) : data_(make_data<DynamicSpeed>(v)) {}
-
-    inline PropertyValue(LineType v) : data_(make_data<LineType>(v)) {}
-
-    inline PropertyValue(HookType v) : data_(make_data<HookType>(v)) {}
-
-    inline PropertyValue(KeyMode v) : data_(make_data<KeyMode>(v)) {}
-
-    inline PropertyValue(Key v) : data_(make_data<Key>(v)) {}
-
-    inline PropertyValue(JianpuNumbering v) : data_(make_data<JianpuNumbering>(v)) {}
-
-    inline PropertyValue(TextStyleType v) : data_(make_data<TextStyleType>(v)) {}
-
-    inline PropertyValue(PlayingTechniqueType v) : data_(make_data<PlayingTechniqueType>(v)) {}
-
-    inline PropertyValue(GradualTempoChangeType v) : data_(make_data<GradualTempoChangeType>(v)) {}
-
-    inline PropertyValue(SlurStyleType v) : data_(make_data<SlurStyleType>(v)) {}
-
-    inline PropertyValue(const NoteLineEndPlacement &v) : data_(make_data<NoteLineEndPlacement>(v)) {}
 
     // Other
     inline PropertyValue(const GroupNodes &v) : data_(make_data<GroupNodes>(v)) {}
 
     inline PropertyValue(const OrnamentInterval &v) : data_(make_data<OrnamentInterval>(v)) {}
-
-    inline PropertyValue(const OrnamentShowAccidental &v) : data_(make_data<OrnamentShowAccidental>(v)) {}
-
-    inline PropertyValue(const LyricsDashSystemStart &v) : data_(make_data<LyricsDashSystemStart>(v)) {}
-
-    inline PropertyValue(const PartialSpannerDirection &v) : data_(make_data<PartialSpannerDirection>(v)) {}
-
-    inline PropertyValue(const LHTappingSymbol &v) : data_(make_data<LHTappingSymbol>(v)) {}
-
-    inline PropertyValue(const RHTappingSymbol &v) : data_(make_data<RHTappingSymbol>(v)) {}
-
-    inline PropertyValue(const VibratoType &v) : data_(make_data<VibratoType>(v)) {}
-
-    inline PropertyValue(const VoiceAssignment &v) : data_(make_data<VoiceAssignment>(v)) {}
-
-    inline PropertyValue(const AutoOnOff &v) : data_(make_data<AutoOnOff>(v)) {}
-
-    inline PropertyValue(const AutoCustomHide &v) : data_(make_data<AutoCustomHide>(v)) {}
-
-    inline PropertyValue(const MarkerType &v) : data_(make_data<MarkerType>(v)) {}
-
-    inline PropertyValue(const MeasureNumberPlacement &v) : data_(make_data<MeasureNumberPlacement>(v)) {}
-
-    inline PropertyValue(const CapoParams::TransposeMode &v) : data_(make_data<CapoParams::TransposeMode>(v)) {}
-
-    inline PropertyValue(const InstrumentNamesAlign &v) : data_(make_data<InstrumentNamesAlign>(v)) {}
-
-    inline PropertyValue(const InstrumentNamesFormat &v) : data_(make_data<InstrumentNamesFormat>(v)) {}
-
-    inline PropertyValue(InstrumentLabelVisibility v) : data_(make_data<InstrumentLabelVisibility>(v)) {}
 
     inline bool is_valid() const noexcept { return !loia::holds_alternative<loia::Monostate>(data_); }
 
@@ -539,6 +414,12 @@ private:
 
     static constexpr PType enum_type(InstrumentLabelVisibility) { return PType::INSTRUMENT_LABEL_VISIBILITY; }
 
+public:
+    template <typename E>
+        requires(loia::is_enum_v<E> && requires(E e) { enum_type(e); })
+    inline PropertyValue(E v) : data_(make_data<E>(v)) {}
+
+private:
     template <typename T>
     static Storage make_data(const T &v) {
         if constexpr (loia::is_enum_v<T>)

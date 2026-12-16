@@ -217,8 +217,9 @@ loia::String Instrument::recognize_id() const {
     loia::String fallback;       // ID that gave the best match so far
     int best_match_strength = 0; // higher when ID is a better match
 
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+    for (const auto &g : instrument_catalog().groups) {
+        for (const auto &entry_box : g->instrument_templates) {
+            const auto *it = entry_box.get();
             if (it->music_xml_id != music_xml_id_) {
                 continue;
             }

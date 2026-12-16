@@ -35,7 +35,9 @@ import engrave.score.editing;
 
 using namespace engrave::score;
 
-Excerpt::~Excerpt() { delete excerpt_score_; }
+Excerpt::Excerpt(MasterScore *master) : master_score_(master) {}
+
+Excerpt::~Excerpt() = default;
 
 bool Excerpt::inited() const { return inited_; }
 
@@ -49,14 +51,11 @@ const ID &Excerpt::initial_part_id() const { return initial_part_id_; }
 
 void Excerpt::set_initial_part_id(const ID &id) { initial_part_id_ = id; }
 
-void Excerpt::set_excerpt_score(Score *s) {
+void Excerpt::set_excerpt_score(loia::Box<Score> score) {
     if (master_score()) record_rhythm_write(*master_score());
-    excerpt_score_ = s;
-
-    if (s) {
-        s->set_excerpt(this);
-        write_name_to_meta_tags();
-    }
+    excerpt_score_ = loia::move(score);
+    excerpt_score()->set_excerpt(this);
+    write_name_to_meta_tags();
 }
 
 const loia::String &Excerpt::name() const { return name_; }
@@ -446,8 +445,8 @@ void MasterScore::init_excerpt(Excerpt *excerpt) {
         return;
     }
 
-    Score *score = new Score(master_score());
-    excerpt->set_excerpt_score(score);
+    excerpt->set_excerpt_score(loia::make_box<Score>(master_score()));
+    Score *score = excerpt->excerpt_score();
     score->style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
     init_parts(excerpt);
 
@@ -1615,18 +1614,18 @@ void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_
     }
 }
 
-loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score) {
+loia::Vec<OwnedPtr<Excerpt>> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score) {
     loia::Vec<loia::String> all_excerpt_lower_names;
     all_excerpt_lower_names.reserve(score->excerpts().size() + parts.size());
     for (const Excerpt *e : score->excerpts()) {
         all_excerpt_lower_names.push_back(engrave::base::text_ops::to_lower(e->name()));
     }
 
-    loia::Vec<Excerpt *> result;
+    loia::Vec<OwnedPtr<Excerpt>> result;
     result.reserve(parts.size());
 
     for (Part *part : parts) {
-        Excerpt *excerpt = new Excerpt(score);
+        auto excerpt = make_owned<Excerpt>(score);
         excerpt->append_part(part);
 
         const TrackRange range = part->track_range();
@@ -1640,7 +1639,7 @@ loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *>
         excerpt->set_initial_part_id(part->id());
 
         all_excerpt_lower_names.push_back(engrave::base::text_ops::to_lower(name));
-        result.push_back(excerpt);
+        result.push_back(loia::move(excerpt));
     }
 
     return result;

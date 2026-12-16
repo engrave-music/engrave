@@ -166,7 +166,8 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
 
     // Write images
     {
-        for (ImageStoreItem *ip : image_store()) {
+        for (const auto &image : image_store()) {
+            const auto *ip = image.get();
             if (budget_failed()) {
                 return fail();
             }

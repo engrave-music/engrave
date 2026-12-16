@@ -73,13 +73,14 @@ InstrumentCatalog &instrument_catalog() { return *s_instrument_catalog; }
 
 InstrumentIndex::InstrumentIndex(int g, int i, const InstrumentTemplate *it) : group_index{g}, instr_index{i}, instr_template{it} {
     template_count = 0;
-    for (const InstrumentGroup *ig : instrument_catalog().groups) {
+    for (const auto &ig : instrument_catalog().groups) {
         template_count += ig->instrument_templates.size();
     }
 }
 
 static InstrumentGenre *find_instrument_genre(const loia::String &id) {
-    for (InstrumentGenre *ig : instrument_catalog().genres) {
+    for (auto &entry_box : instrument_catalog().genres) {
+        auto *ig = entry_box.get();
         if (ig->id == id) {
             return ig;
         }
@@ -90,7 +91,8 @@ static InstrumentGenre *find_instrument_genre(const loia::String &id) {
 const InstrumentGenre *search_instrument_genre(const loia::String &id) { return find_instrument_genre(id); }
 
 static InstrumentFamily *search_instrument_family(const loia::String &name) {
-    for (InstrumentFamily *fam : instrument_catalog().families) {
+    for (auto &entry_box : instrument_catalog().families) {
+        auto *fam = entry_box.get();
         if (fam->id == name) {
             return fam;
         }
@@ -99,9 +101,9 @@ static InstrumentFamily *search_instrument_family(const loia::String &name) {
 }
 
 static InstrumentGroup *search_instrument_group(const loia::String &id) {
-    for (InstrumentGroup *g : instrument_catalog().groups) {
+    for (auto &g : instrument_catalog().groups) {
         if (g->id == id) {
-            return g;
+            return g.get();
         }
     }
     return nullptr;
@@ -157,18 +159,18 @@ void InstrumentGroup::read(XmlReader &e) {
             loia::String sid = e.attribute("id");
             InstrumentTemplate *t = find_template(sid);
             if (t == 0) {
-                t = new InstrumentTemplate;
+                auto owned = loia::make_box<InstrumentTemplate>();
+                t = owned.get();
                 // init with global articulation
                 t->midi_articulations.append_range(instrument_catalog().articulations.as_span());
                 t->sequence_order = static_cast<int>(instrument_templates.size());
-                instrument_templates.push_back(t);
+                instrument_templates.push_back(loia::move(owned));
             }
             t->read(e);
         } else if (tag == "ref") {
             const InstrumentTemplate *ttt = search_template(e.read_text());
             if (ttt) {
-                InstrumentTemplate *t = new InstrumentTemplate(*ttt);
-                instrument_templates.push_back(t);
+                instrument_templates.push_back(loia::make_box<InstrumentTemplate>(*ttt));
             } else {
                 LOGD("instrument reference not found <%s>", e.text().c_str());
             }
@@ -185,18 +187,10 @@ void InstrumentGroup::read(XmlReader &e) {
         engrave::base::text_ops::replace_in_place(id, " ", "-");
     }
 
-    for (InstrumentTemplate *templ : instrument_templates) {
+    for (auto &entry_box : instrument_templates) {
+        auto *templ = entry_box.get();
         templ->group_id = id;
     }
-}
-
-//---------------------------------------------------------
-//   clear InstrumentGroup
-//---------------------------------------------------------
-
-void InstrumentGroup::clear() {
-    engrave::base::delete_all(instrument_templates);
-    instrument_templates.clear();
 }
 
 //---------------------------------------------------------
@@ -621,15 +615,7 @@ void InstrumentTemplate::set_pitch_range(const loia::String &s, int &a, int &b) 
     b = engrave::base::text_ops::to_int(sl[1]);
 }
 
-InstrumentCatalog::~InstrumentCatalog() {
-    for (InstrumentGroup *group : groups) {
-        group->clear();
-    }
-    engrave::base::delete_all(groups);
-    engrave::base::delete_all(genres);
-    engrave::base::delete_all(families);
-    s_instrument_catalog = nullptr;
-}
+InstrumentCatalog::~InstrumentCatalog() { s_instrument_catalog = nullptr; }
 
 //---------------------------------------------------------
 //   loadInstrumentTemplates
@@ -651,8 +637,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
                     loia::String id_group(e.attribute("id"));
                     InstrumentGroup *group = search_instrument_group(id_group);
                     if (group == 0) {
-                        group = new InstrumentGroup;
-                        instrument_catalog().groups.push_back(group);
+                        group = instrument_catalog().groups.emplace_back(loia::make_box<InstrumentGroup>()).get();
                     }
                     group->read(e);
                 } else if (tag == "Articulation") {
@@ -665,16 +650,14 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
                     loia::String id_genre(e.attribute("id"));
                     InstrumentGenre *genre = find_instrument_genre(id_genre);
                     if (!genre) {
-                        genre = new InstrumentGenre;
-                        instrument_catalog().genres.push_back(genre);
+                        genre = instrument_catalog().genres.emplace_back(loia::make_box<InstrumentGenre>()).get();
                     }
                     genre->read(e);
                 } else if (tag == "Family") {
                     loia::String id_family(e.attribute("id"));
                     InstrumentFamily *fam = search_instrument_family(id_family);
                     if (!fam) {
-                        fam = new InstrumentFamily;
-                        instrument_catalog().families.push_back(fam);
+                        fam = instrument_catalog().families.emplace_back(loia::make_box<InstrumentFamily>()).get();
                     }
                     fam->read(e);
                 } else if (tag == "Order") {
@@ -696,8 +679,9 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
 }
 
 static InstrumentTemplate *find_template(const loia::String &name) {
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (InstrumentTemplate *it : g->instrument_templates) {
+    for (auto &g : instrument_catalog().groups) {
+        for (auto &entry_box : g->instrument_templates) {
+            auto *it = entry_box.get();
             if (it->id == name) {
                 return it;
             }
@@ -772,8 +756,9 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     int best_match_strength = min_match_strength;
     auto best_match_lev_dist = initial_levenshtein_distance;
 
-    for (const InstrumentGroup *group : instrument_catalog().groups) {
-        for (const InstrumentTemplate *templ : group->instrument_templates) {
+    for (const auto &group : instrument_catalog().groups) {
+        for (const auto &entry_box : group->instrument_templates) {
+            const auto *templ = entry_box.get();
             if (templ->trait.name == "[hide]") {
                 continue;
             }
@@ -847,8 +832,9 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
 }
 
 const InstrumentTemplate *search_template_for_music_xml_id(const loia::String &mxml_id) {
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+    for (const auto &g : instrument_catalog().groups) {
+        for (const auto &entry_box : g->instrument_templates) {
+            const auto *it = entry_box.get();
             if (it->music_xml_id == mxml_id) {
                 return it;
             }
@@ -871,8 +857,9 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
             return case_sensitive ? s == name : engrave::base::text_ops::equals_ignore_case(s, name);
         };
 
-        for (const InstrumentGroup *g : instrument_catalog().groups) {
-            for (const InstrumentTemplate *it : g->instrument_templates) {
+        for (const auto &g : instrument_catalog().groups) {
+            for (const auto &entry_box : g->instrument_templates) {
+                const auto *it = entry_box.get();
                 if (it->use_drumset != use_drumset) {
                     continue;
                 }
@@ -930,8 +917,9 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
 }
 
 const InstrumentTemplate *search_template_for_midi_program(int bank, int program, bool use_drumset) {
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+    for (const auto &g : instrument_catalog().groups) {
+        for (const auto &entry_box : g->instrument_templates) {
+            const auto *it = entry_box.get();
             if (it->use_drumset != use_drumset) {
                 continue;
             }
@@ -947,15 +935,6 @@ const InstrumentTemplate *search_template_for_midi_program(int bank, int program
     return nullptr;
 }
 
-void add_template_to_group(InstrumentTemplate *templ, const loia::String &group_id) {
-    IF_ASSERT_FAILED(templ) { return; }
-
-    InstrumentGroup *group = search_instrument_group(group_id);
-    if (group) {
-        group->instrument_templates.push_back(templ);
-    }
-}
-
 //---------------------------------------------------------
 //   searchTemplateIndexForTrackName
 //---------------------------------------------------------
@@ -963,8 +942,9 @@ void add_template_to_group(InstrumentTemplate *templ, const loia::String &group_
 InstrumentIndex search_template_index_for_track_name(const loia::String &track_name) {
     int inst_index = 0;
     int grp_index = 0;
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+    for (const auto &g : instrument_catalog().groups) {
+        for (const auto &entry_box : g->instrument_templates) {
+            const auto *it = entry_box.get();
             if (it->track_name == track_name) {
                 return InstrumentIndex(grp_index, inst_index, it);
             }
@@ -982,8 +962,9 @@ InstrumentIndex search_template_index_for_track_name(const loia::String &track_n
 InstrumentIndex search_template_index_for_id(const loia::String &id) {
     int inst_index = 0;
     int grp_index = 0;
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+    for (const auto &g : instrument_catalog().groups) {
+        for (const auto &entry_box : g->instrument_templates) {
+            const auto *it = entry_box.get();
             if (it->id == id) {
                 return InstrumentIndex(grp_index, inst_index, it);
             }
@@ -1081,8 +1062,9 @@ ClefType default_clef(int program) {
         return ClefType::F8_VB;
     }
 
-    for (const InstrumentGroup *g : instrument_catalog().groups) {
-        for (const InstrumentTemplate *it : g->instrument_templates) {
+    for (const auto &g : instrument_catalog().groups) {
+        for (const auto &entry_box : g->instrument_templates) {
+            const auto *it = entry_box.get();
             if (it->channel[0].bank() == 0 && it->channel[0].program() == program) {
                 return it->clef_types[0].concert_clef;
             }

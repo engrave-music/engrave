@@ -1007,7 +1007,7 @@ private:
     Color color_;
     Spatium user_dist_{0.0_sp}; ///< user edited extra distance
 
-    StaffTypeList staff_type_list_;
+    loia::Box<StaffTypeList> staff_type_list_ = loia::make_box<StaffTypeList>();
 
     loia::BTreeMap<int, int> channel_list_[::engrave::score::voices];
     loia::BTreeMap<int, SwingParameters> swing_map_;
@@ -1020,6 +1020,8 @@ private:
 
     AutoOnOff show_measure_numbers_ = AutoOnOff::AUTO;
 };
+
+static_assert(sizeof(Staff) <= 640);
 
 inline Staff *to_staff(EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_staff());

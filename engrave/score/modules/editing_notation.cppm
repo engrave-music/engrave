@@ -10,6 +10,7 @@ import :session;
 
 export namespace engrave::score {
 
+bool valid_authored_override(Score &, const AuthoredTarget &, Pid, const PropertyValue &, bool reset);
 loia::Optional<PropertyValue> get_authored(Score &, const AuthoredTarget &, Pid);
 bool set_authored(Score &, const AuthoredTarget &, Pid, const PropertyValue &, PropertyFlags = PropertyFlags::NOSTYLE);
 bool reset_authored(Score &, const AuthoredTarget &, Pid);

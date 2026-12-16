@@ -1106,6 +1106,79 @@ TEST("EditJournal/EveryPrefixMatchesCheckpointAcrossFourExcerpts") {
     verify_atomic_rollback(doc, mixed, "structural fallback");
 }
 
+TEST("EditJournal/BreakLyricsAndTempoMatchCheckpointWithLinkedParts") {
+    auto made = engrave::test::core_env().engine->create_document({.parts = loia::Vec<loia::String>::of("violin", "viola"), .measures = 3});
+    REQUIRE(made);
+    auto &doc = **made;
+    auto &master = master_of(doc);
+    const engrave::RelativePosition start{{0}, 0, 0, {0, 1}};
+    const engrave::RelativePosition next{{0}, 0, 0, {1, 4}};
+    const auto setup =
+        doc.edit(make_batch(engrave::EnterNotes{start, {1, 4}, make_pitches(60)}, engrave::EnterNotes{next, {1, 4}, make_pitches(62)},
+                            engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::PartIndex{0}, engrave::PartIndex{1})}));
+    REQUIRE((setup && !setup->rejection));
+    REQUIRE(master.excerpts().size() == 2u);
+    const auto note = engrave::harness::find_id(doc, "Note");
+    const auto warm = doc.edit(make_batch(engrave::SetPitch{note, 61, 21}));
+    REQUIRE((warm && !warm->rejection));
+    for (auto *score : master.score_list()) score->ensure_layout();
+    const auto before = capture_oracle(doc);
+    const auto batch = make_batch(engrave::SetLayoutBreak{engrave::MeasureIndex{0}, "line", true}, engrave::AddLyrics{start, 0, "hel-lo"},
+                                  engrave::SetTempo{.at = start, .bpm = 90.0});
+    engrave::Batch prefix;
+    for (const auto &op : batch.ops) {
+        prefix.ops.push_back(op);
+        auto reject = prefix;
+        reject.ops.push_back(runtime_fail_op());
+        REQUIRE(engrave::api::can_use_edit_journal(master, reject), "journal prefix {}", prefix.ops.size());
+        const auto registry_revision = master.eid_register()->revision();
+        verify_atomic_rollback(doc, reject, "journal", false, false);
+        CHECK(master.eid_register()->revision() == registry_revision);
+        master.normalize_tracking.force_full = true;
+        REQUIRE(!engrave::api::can_use_edit_journal(master, reject));
+        verify_atomic_rollback(doc, reject, "forced checkpoint", false, false);
+        master.normalize_tracking.force_full = false;
+        expect_oracle_equal(before, capture_oracle(doc), "linked parts");
+        // Checkpoint restoration intentionally marks the whole score dirty.
+        normalize_document(master);
+    }
+    CHECK(!engrave::api::can_use_edit_journal(master, make_batch(engrave::SetLayoutBreak{engrave::MeasureIndex{0}, "section", true})));
+    CHECK(!engrave::api::can_use_edit_journal(master,
+                                              make_batch(engrave::AddLyrics{start, 0, "hel-lo"}, engrave::AddLyrics{start, 0, "again"})));
+    CHECK(!engrave::api::can_use_edit_journal(
+        master,
+        make_batch(engrave::AddLyrics{start, 0, "hel-lo"}, engrave::SetProperty{engrave::OpRef{0, 1}, "color", engrave::Color{1, 2, 3}})));
+    REQUIRE(engrave::api::can_use_edit_journal(master, batch));
+    const auto accepted = doc.edit(batch);
+    REQUIRE((accepted && !accepted->rejection));
+    REQUIRE(accepted->ops.size() == 3u);
+    CHECK(accepted->ops[1].created.size() == 2u);
+    CHECK(accepted->ops[2].created.size() == 1u);
+    CHECK(master.first_measure()->line_break());
+    CHECK(master.rhythm_baseline.document_epoch == master.document_epoch);
+    CHECK_NEAR(master.tempo_timeline(false).tempo(0).val, 1.5, 1e-9);
+    int lyric_scores = 0;
+    for (auto *score : master.score_list()) {
+        auto *segment = score->first_measure()->first(SegmentType::CHORD_REST);
+        REQUIRE(segment);
+        REQUIRE(segment->element(0));
+        const auto &annotations = segment->annotations();
+        CHECK(loia::any_of(annotations.begin(), annotations.end(), [](const auto *item) { return item->is_tempo_text(); }));
+        if (score != &master) CHECK(!score->first_measure()->line_break());
+        if (segment->element(0)->is_chord()) {
+            ++lyric_scores;
+            CHECK(to_chord(segment->element(0))->lyrics().size() == 1u);
+            auto *second = segment->next1(SegmentType::CHORD_REST);
+            REQUIRE((second && second->element(0) && second->element(0)->is_chord()));
+            CHECK(to_chord(second->element(0))->lyrics().size() == 1u);
+        }
+        score->ensure_layout();
+    }
+    CHECK(lyric_scores == 2);
+    REQUIRE(master.sanity_check().has_value());
+    verify_atomic_rollback(doc, make_batch(engrave::SetLayoutBreak{engrave::MeasureIndex{0}, "page", true}), "break conflict");
+}
+
 TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;

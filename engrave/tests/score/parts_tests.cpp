@@ -47,10 +47,11 @@ TEST("EngravingPartsTests/voicesExcerpt") {
     REQUIRE(master_score);
 
     auto add_excerpt = [&](loia::usize part_idx, loia::InitList<voice_idx_t> hidden_voices) {
-        Score *nscore = master_score->create_score();
+        auto part_owner = master_score->create_score();
+        Score *nscore = part_owner.get();
         REQUIRE(nscore);
         Excerpt *ex = new Excerpt(master_score);
-        ex->set_excerpt_score(nscore);
+        ex->set_excerpt_score(loia::move(part_owner));
         nscore->set_excerpt(ex);
         master_score->excerpts().push_back(ex);
         Part *part = master_score->parts()[part_idx];

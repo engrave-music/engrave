@@ -36,36 +36,11 @@ engrave::Result<bool> generate_score_excerpts(MasterScore *score) {
         return false;
     }
 
-    // createExcerptsFromParts() hands back raw, unowned excerpts. Keep them
-    // owned here until addExcerpt() transfers each one to the document.
-    loia::Vec<Excerpt *> pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
-    loia::usize added_count = 0;
-    auto rollback = loia::make_defer([&]() noexcept {
-        // Entries before added_count were transferred to MasterScore, so
-        // remove them before deleting. removeExcerpt() does not delete.
-        // The entry in progress and all later entries are still owned here.
-        for (loia::usize i = 0; i < pending.size(); ++i) {
-            if (i < added_count) {
-                score->remove_excerpt(pending[i]);
-            }
-            delete pending[i];
-        }
-    });
-    for (; added_count < pending.size(); ++added_count) {
-        Excerpt *excerpt = pending[added_count];
-        if (!excerpt) {
-            return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "createExcerptsFromParts returned a null excerpt"});
-        }
-
-        // initExcerpt() creates the excerpt score, enables
-        // Sid::createMultiMeasureRests before Excerpt::createExcerpt()
-        // lays it out, and marks the excerpt inited. addExcerpt() then
-        // performs the single ownership transfer into the document.
-        score->init_excerpt(excerpt);
-        score->add_excerpt(excerpt);
+    auto pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
+    for (auto &excerpt : pending) {
+        score->init_excerpt(excerpt.get());
+        score->add_excerpt(excerpt.release());
     }
-    rollback.dismiss();
-
     return !pending.empty();
 }
 

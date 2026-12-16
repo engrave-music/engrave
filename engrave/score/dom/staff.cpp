@@ -69,7 +69,7 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
         hide_when_empty_ = staff.hide_when_empty_;
         color_ = staff.color_;
         user_dist_ = staff.user_dist_;
-        staff_type_list_.copy_from_for_checkpoint(staff.staff_type_list_);
+        staff_type_list_->copy_from_for_checkpoint(*staff.staff_type_list_);
         for (loia::usize v = 0; v < ::engrave::score::voices; ++v) {
             channel_list_[v] = staff.channel_list_[v];
             playback_voice_[v] = staff.playback_voice_[v];
@@ -843,37 +843,37 @@ bool Staff::is_primary_staff() const {
     return linked_staves_in_this_score.front() == this;
 }
 
-const StaffType *Staff::staff_type(const Fraction &tick) const { return &staff_type_list_.staff_type(tick); }
+const StaffType *Staff::staff_type(const Fraction &tick) const { return &staff_type_list_->staff_type(tick); }
 
-const StaffType *Staff::const_staff_type(const Fraction &tick) const { return &staff_type_list_.staff_type(tick); }
+const StaffType *Staff::const_staff_type(const Fraction &tick) const { return &staff_type_list_->staff_type(tick); }
 
-StaffType *Staff::staff_type(const Fraction &tick) { return &staff_type_list_.staff_type(tick); }
+StaffType *Staff::staff_type(const Fraction &tick) { return &staff_type_list_->staff_type(tick); }
 
 const StaffType *Staff::staff_type_for_element(const EngravingItem *e) const {
-    if (staff_type_list_.unique_staff_type()) {
+    if (staff_type_list_->unique_staff_type()) {
         // if one staff type spans for the entire staff, optimize by omitting a call to `tick()`
-        return &staff_type_list_.staff_type({0, 1});
+        return &staff_type_list_->staff_type({0, 1});
     }
     // Handle items at the last tick of measures as StaffTypeList::staffType rounds up
     const Measure *measure = e->find_measure();
     const Fraction tick = measure ? measure->tick() : e->tick();
-    return &staff_type_list_.staff_type(tick);
+    return &staff_type_list_->staff_type(tick);
 }
 
-bool Staff::is_staff_type_start_from(const Fraction &tick) const { return staff_type_list_.is_staff_type_start_from(tick); }
+bool Staff::is_staff_type_start_from(const Fraction &tick) const { return staff_type_list_->is_staff_type_start_from(tick); }
 
 void Staff::move_staff_type(const Fraction &from, const Fraction &to) {
-    staff_type_list_.move_staff_type(from, to);
+    staff_type_list_->move_staff_type(from, to);
     staff_type_list_changed(from);
 }
 
-loia::Pair<int, int> Staff::staff_type_range(const Fraction &tick) const { return staff_type_list_.staff_type_range(tick); }
+loia::Pair<int, int> Staff::staff_type_range(const Fraction &tick) const { return staff_type_list_->staff_type_range(tick); }
 
 //    Signal that the staffTypeList has changed at
 //    position tick. Update layout range.
 
 void Staff::staff_type_list_changed(const Fraction &tick) {
-    loia::Pair<int, int> range = staff_type_list_.staff_type_range(tick);
+    loia::Pair<int, int> range = staff_type_list_->staff_type_range(tick);
 
     if (range.first < 0) {
         trigger_layout(Fraction(0, 1));
@@ -893,14 +893,14 @@ void Staff::staff_type_list_changed(const Fraction &tick) {
 }
 
 StaffType *Staff::set_staff_type(const Fraction &tick, const StaffType &nst) {
-    StaffType *stt = staff_type_list_.set_staff_type(tick, nst);
+    StaffType *stt = staff_type_list_->set_staff_type(tick, nst);
     stt->set_score(score());
     return stt;
 }
 
 void Staff::remove_staff_type(const Fraction &tick) {
     double old = spatium(tick);
-    const bool removed = staff_type_list_.remove_staff_type(tick);
+    const bool removed = staff_type_list_->remove_staff_type(tick);
     if (!removed) {
         return;
     }
@@ -934,8 +934,8 @@ void Staff::init(const InstrumentTemplate *t, const StaffType *staff_type, staff
 void Staff::init(const Staff *s) {
     id_ = s->id_;
 
-    set_staff_type(Fraction(0, 1), s->staff_type_list_.staff_type(Fraction(0, 1)));
-    for (const auto &st_pair : s->staff_type_list_.staff_type_changes()) {
+    set_staff_type(Fraction(0, 1), s->staff_type_list_->staff_type(Fraction(0, 1)));
+    for (const auto &st_pair : s->staff_type_list_->staff_type_changes()) {
         const StaffType &st = *st_pair.second;
         StaffType new_staff_type(st);
         set_staff_type(Fraction::from_ticks(st_pair.first), new_staff_type);
@@ -1252,7 +1252,7 @@ PropertyValue Staff::property_default_impl(Pid id) const {
 }
 
 void Staff::set_local_spatium(double old_val, double new_val, Fraction tick) {
-    const int int_end_tick = staff_type_list_.staff_type_range(tick).second;
+    const int int_end_tick = staff_type_list_->staff_type_range(tick).second;
     const Fraction etick = (int_end_tick == -1) ? score()->last_measure()->end_tick() : Fraction::from_ticks(int_end_tick);
 
     staff_idx_t staff_idx = idx();

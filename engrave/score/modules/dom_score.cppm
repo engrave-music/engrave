@@ -355,6 +355,8 @@ public:
 
     inline rendering::score::ScoreRenderer *renderer() const { return services_.renderer; }
 
+    explicit Score(MasterScore *, bool force_part_style = true);
+    Score(MasterScore *, const MStyle &);
     Score(const Score &) = delete;
     Score &operator=(const Score &) = delete;
     ~Score();
@@ -948,8 +950,6 @@ protected:
 
     friend struct MasterScore;
     explicit Score(const EngravingServices &services, bool is_master = false, MasterScore *master = nullptr);
-    Score(MasterScore *, bool force_part_style = true);
-    Score(MasterScore *, const MStyle &);
 
     int file_division_ = 0; // division of current loading *.msc file
     SynthesizerState synthesizer_state_;
@@ -1124,8 +1124,8 @@ public:
     MasterScore(const EngravingServices &services, const MStyle &);
     ~MasterScore();
 
-    Score *create_score();
-    Score *create_score(const MStyle &s);
+    loia::Box<Score> create_score();
+    loia::Box<Score> create_score(const MStyle &s);
 
     inline bool is_corrupted_upon_loading() const noexcept { return corrupted_upon_loading_; }
 

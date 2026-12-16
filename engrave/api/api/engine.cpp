@@ -253,8 +253,9 @@ loia::Vec<InstrumentInfo> Engine::instruments() const {
     impl_->state->check_thread();
     loia::Vec<InstrumentInfo> result;
     loia::HashSet<loia::String> seen;
-    for (const auto *group : engrave::score::instrument_catalog().groups) {
-        for (const auto *entry : group->instrument_templates) {
+    for (const auto &group : engrave::score::instrument_catalog().groups) {
+        for (const auto &entry_box : group->instrument_templates) {
+            const auto *entry = entry_box.get();
             loia::String id = entry->id;
             if (!seen.insert(id).second) continue;
 

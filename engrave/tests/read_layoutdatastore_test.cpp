@@ -761,9 +761,9 @@ TEST("DestroyDispatch/NonPolymorphicDomAndDestroyingDelete") {
     // Deleting a MasterScore via Score * must dispatch to ~MasterScore() (destroying
     // owned excerpts) and deallocate with sizeof(MasterScore).
     auto *owned_master = new MasterScore(master.services());
-    Score *excerpt_score = owned_master->create_score();
     auto *owned_excerpt = new Excerpt(owned_master);
-    owned_excerpt->set_excerpt_score(excerpt_score);
+    owned_excerpt->set_excerpt_score(owned_master->create_score());
+    Score *excerpt_score = owned_excerpt->excerpt_score();
     owned_master->add_excerpt(owned_excerpt);
     Score *as_score = owned_master;
     REQUIRE(as_score->is_master());
@@ -775,7 +775,7 @@ TEST("DestroyDispatch/NonPolymorphicDomAndDestroyingDelete") {
 
     // Deleting a non-master Score via EngravingObject * must dispatch to ~Score()
     // and deallocate with sizeof(Score).
-    Score *excerpt = master.create_score();
+    Score *excerpt = new Score(&master, DefaultStyle::base_style());
     REQUIRE(excerpt != nullptr);
     REQUIRE(!excerpt->is_master());
     REQUIRE(Score::is_alive(excerpt));

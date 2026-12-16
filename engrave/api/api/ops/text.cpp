@@ -175,8 +175,8 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
         if (auto *journal = context.journal()) journal->created_types[context.op()] = ElementType::LYRICS;
         auto number = engrave::score::EditLyrics::select_verse(**found, spec);
         if (!number) return loia::Unexpected(loia::move(number.error()));
-        return context.publish([cr = *found, spec = loia::move(spec), verse_number = *number](EditContext &ctx) {
-            ctx.created(engrave::score::EditLyrics::insert_at(*cr, spec, verse_number));
+        return context.publish([cr = *found, xml_text, syllabic, melisma, score_props, verse_number = *number](EditContext &ctx) {
+            ctx.created(engrave::score::EditLyrics::insert_at(*cr, {xml_text, verse_number, syllabic, melisma, score_props}, verse_number));
         });
     };
 }
@@ -270,12 +270,15 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
         if (verse && occupied[number]) return rejected("the lyric verse is already occupied");
         while (number < EditLyrics::max_verses && occupied[number]) ++number;
         if (number == EditLyrics::max_verses) return rejected("no free verse for the lyric lane");
+        loia::Vec<engrave::score::LyricSpec> specs;
+        specs.reserve(lane.size());
         for (loia::usize i = 0; i < lane.size(); ++i) {
-            auto added = EditLyrics::insert(*anchors[i], {lane[i].xml, number, lane[i].type, lengths[i], {}});
-            if (!added) return loia::Unexpected(loia::move(added.error()));
-            context.created(*added);
+            auto &spec = specs.emplace_back(engrave::score::LyricSpec{lane[i].xml, number, lane[i].type, lengths[i], {}});
+            if (auto checked = EditLyrics::select_verse(*anchors[i], spec); !checked) return loia::Unexpected(loia::move(checked.error()));
         }
-        return {};
+        return context.publish([anchors = loia::move(anchors), specs = loia::move(specs), number](EditContext &ctx) {
+            for (loia::usize i = 0; i < specs.size(); ++i) ctx.created(EditLyrics::insert_at(*anchors[i], specs[i], number));
+        });
     };
 }
 
@@ -298,7 +301,8 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
                 !existing(TextStyleType::COPYRIGHT, op.copyright))
                 return context.require_checkpoint();
         }
-        auto update = [&score, &op](EditContext &context) -> Result<void> {
+        auto update = [owner = &score, op](EditContext &context) -> Result<void> {
+            auto &score = *owner;
             auto *frame = score.first();
             const auto set = [&](TextStyleType style, const char *tag, const loia::Optional<loia::String> &value) -> Result<void> {
                 if (!value) return {};
@@ -411,36 +415,44 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
         const auto found = context.chord_rest_at(target);
         if (!found) return loia::Unexpected(found.error());
         Segment *segment = (*found)->segment();
-        Score *score = segment->score();
-        engrave::score::OwnedPtr<engrave::score::TempoText> tempo(engrave::score::Factory::create_tempo_text(segment));
-        tempo->set_track(0);
+        auto insert = [segment, beat_dur, bpm, text, rich, props, follow_text](EditContext &ctx) -> Result<void> {
+            Score *score = segment->score();
+            engrave::score::OwnedPtr<engrave::score::TempoText> tempo(engrave::score::Factory::create_tempo_text(segment));
+            tempo->set_track(0);
 
-        if (!bpm && text && !rich) {
-            tempo->set_follow_text(follow_text);
-            tempo->set_plain_text(engrave::score::PlainText{text->view()});
-            if (!follow_text) tempo->set_authored_beat(beat_dur);
-        } else {
-            engrave::score::TempoMark mark{
-                .beat_unit = beat_dur.type(),
-                .dots = static_cast<loia::u8>(beat_dur.dots()),
-                .rate_bpm = bpm,
-                .relative = loia::nullopt,
-                .display = text ? loia::Optional<loia::String>(rich ? *text : TextBase::plain_to_xml_text(text->view())) : loia::nullopt,
-                .follow_text = follow_text,
-            };
-            if (auto ok = tempo->set_tempo_mark(mark); !ok) return loia::Unexpected(loia::move(ok.error()));
-        }
-
-        for (const auto &setting : props) set_setting(*tempo, setting);
-        engrave::score::TempoText *raw = tempo.release();
-        score->add_element_linked(raw);
-        if (follow_text) {
-            if (auto warning = raw->update_tempo_with_diagnostic()) {
-                context.warn(loia::move(warning->message));
+            if (!bpm && text && !rich) {
+                tempo->set_follow_text(follow_text);
+                tempo->set_plain_text(engrave::score::PlainText{text->view()});
+                if (!follow_text) tempo->set_authored_beat(beat_dur);
+            } else {
+                engrave::score::TempoMark mark{
+                    .beat_unit = beat_dur.type(),
+                    .dots = static_cast<loia::u8>(beat_dur.dots()),
+                    .rate_bpm = bpm,
+                    .relative = loia::nullopt,
+                    .display =
+                        text ? loia::Optional<loia::String>(rich ? *text : TextBase::plain_to_xml_text(text->view())) : loia::nullopt,
+                    .follow_text = follow_text,
+                };
+                if (auto ok = tempo->set_tempo_mark(mark); !ok) return loia::Unexpected(loia::move(ok.error()));
             }
-        }
-        context.created(raw);
-        return {};
+
+            for (const auto &setting : props) set_setting(*tempo, setting);
+            engrave::score::TempoText *raw = tempo.release();
+            score->add_element_linked(raw);
+            if (follow_text) {
+                if (auto warning = raw->update_tempo_with_diagnostic()) {
+                    ctx.warn(loia::move(warning->message));
+                }
+            }
+            ctx.created(raw);
+            return {};
+        };
+        if (!context.journal()) return insert(context);
+        // Admission accepts only numeric marks with a prevalidated generated display.
+        return context.publish([insert = loia::move(insert)](EditContext &ctx) {
+            if (!insert(ctx)) loia::panic("validated numeric tempo rejected");
+        });
     };
 }
 
@@ -549,7 +561,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
             type != ElementType::FERMATA && type != ElementType::EXPRESSION && type != ElementType::STAFF_TEXT &&
             type != ElementType::SYSTEM_TEXT && type != ElementType::REHEARSAL_MARK)
             return context.require_checkpoint();
-        auto finish = [track, type, text_type, &props](EditContext &ctx, engrave::score::OwnedPtr<EngravingItem> item) {
+        auto finish = [track, type, text_type, props](EditContext &ctx, engrave::score::OwnedPtr<EngravingItem> item) {
             item->set_track(track);
             if (text_type != engrave::score::ArticulationTextType::NO_TEXT)
                 engrave::score::to_articulation(item.get())->set_text_type(text_type);

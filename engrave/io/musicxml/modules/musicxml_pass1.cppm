@@ -177,7 +177,7 @@ struct CreditWords {
     }
 };
 
-using CreditWordsList = loia::Vec<CreditWords *>;
+using CreditWordsList = loia::Vec<CreditWords>;
 
 //---------------------------------------------------------
 //   MusicXmlParserPass1

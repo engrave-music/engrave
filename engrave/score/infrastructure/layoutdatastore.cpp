@@ -270,12 +270,12 @@ loia::usize LayoutDataStore::size() const { return total_size_; }
 namespace {
 // The singleton representation avoids allocating either bitmap for a rare type.
 // Once promoted, select a packed child by the rank of its bit in the directory.
-template <loia::usize Words>
+template <loia::usize Words, typename Child>
 struct SparseLevel {
     struct Bitmap {
         loia::Array<loia::u64, Words> present{};
         loia::Array<loia::u16, Words> before_word{};
-        loia::Vec<loia::u32> child;
+        loia::Vec<Child> child;
 
         inline loia::usize rank(loia::u32 key) const noexcept {
             const auto w = key >> 6;
@@ -283,51 +283,45 @@ struct SparseLevel {
             return before_word[w] + loia::popcount(present[w] & (bit - 1));
         }
 
-        void insert(loia::u32 key, loia::u32 value) {
-            child.insert(child.begin() + rank(key), value);
+        Child &insert(loia::u32 key, Child value) {
+            const auto index = rank(key);
+            child.insert(child.begin() + index, loia::move(value));
             present[key >> 6] |= loia::u64{1} << (key & 63);
             for (loia::usize w = (key >> 6) + 1; w < Words; ++w) ++before_word[w];
+            return child[index];
         }
     };
 
     loia::Optional<loia::Box<Bitmap>> bitmap;
     loia::u32 single_key = 0;
-    loia::u32 single_child = 0;
+    loia::Optional<Child> single_child;
 
-    inline loia::u32 get(loia::u32 key) const noexcept {
-        if (!bitmap) return key == single_key ? single_child : 0;
-        const auto &bits = **bitmap;
-        if (!(bits.present[key >> 6] & (loia::u64{1} << (key & 63)))) return 0;
-        return bits.child[bits.rank(key)];
+    inline auto get(this auto &self, loia::u32 key) noexcept -> decltype(&*self.single_child) {
+        if (!self.bitmap) return self.single_child && key == self.single_key ? &*self.single_child : nullptr;
+        auto &bits = **self.bitmap;
+        if (!(bits.present[key >> 6] & (loia::u64{1} << (key & 63)))) return nullptr;
+        return &bits.child[bits.rank(key)];
     }
 
-    void insert(loia::u32 key, loia::u32 value) {
-        LOIA_DEBUG_ASSERT(value && !get(key));
+    Child &insert(loia::u32 key, Child value) {
+        LOIA_DEBUG_ASSERT(!get(key));
         if (!bitmap) {
             if (!single_child) {
                 single_key = key;
-                single_child = value;
-                return;
+                return single_child.emplace(loia::move(value));
             }
             bitmap = loia::make_box<Bitmap>();
-            (*bitmap)->insert(single_key, single_child);
+            (*bitmap)->insert(single_key, loia::move(*single_child));
+            single_child.reset();
         }
-        (*bitmap)->insert(key, value);
-    }
-
-    void rebind(loia::u32 key, loia::u32 value) noexcept {
-        LOIA_DEBUG_ASSERT(get(key));
-        if (!bitmap)
-            single_child = value;
-        else
-            (*bitmap)->child[(*bitmap)->rank(key)] = value;
+        return (*bitmap)->insert(key, loia::move(value));
     }
 
     // Returns true when the level became empty.
     bool erase(loia::u32 key) noexcept {
         LOIA_DEBUG_ASSERT(get(key));
         if (!bitmap) {
-            single_child = 0;
+            single_child.reset();
             return true;
         }
         auto &bits = **bitmap;
@@ -338,44 +332,11 @@ struct SparseLevel {
             loia::usize w = 0;
             while (!bits.present[w]) ++w;
             single_key = static_cast<loia::u32>(64 * w + loia::countr_zero(bits.present[w]));
-            single_child = bits.child.front();
+            single_child.emplace(loia::move(bits.child.front()));
             bitmap.reset();
         } else if (bits.child.size() * 4 < bits.child.capacity())
             bits.child.shrink_to_fit();
         return false;
-    }
-};
-
-// One-based handles. Moving only the last descriptor keeps payload addresses
-// stable and requires fixing exactly one parent link, even after sparse erasure.
-template <typename T>
-struct DirectoryArena {
-    struct Node {
-        DomId address;
-        loia::Box<T> payload;
-    };
-
-    loia::Vec<Node> nodes;
-
-    inline auto &at(this auto &self, loia::u32 handle) noexcept {
-        if (!handle || handle > self.nodes.size()) loia::panic("invalid layout directory handle");
-        return *self.nodes[handle - 1].payload;
-    }
-
-    loia::u32 add(DomId address) {
-        if (nodes.size() == loia::max_value<loia::u32>()) loia::panic("layout directory exhausted");
-        nodes.push_back(Node{address, loia::make_box<T>()});
-        return static_cast<loia::u32>(nodes.size());
-    }
-
-    void remove(loia::u32 handle, auto rebind) noexcept {
-        if (!handle || handle > nodes.size()) loia::panic("invalid layout directory handle");
-        if (handle != nodes.size()) {
-            nodes[handle - 1] = loia::move(nodes.back());
-            rebind(nodes[handle - 1].address, handle);
-        }
-        nodes.pop_back();
-        if (nodes.size() * 4 < nodes.capacity()) nodes.shrink_to_fit();
     }
 };
 
@@ -391,12 +352,12 @@ struct LayoutDirectory::Directory {
     };
 
     static_assert(sizeof(Page) == 1032);
-    loia::Array<loia::u32, 2 * tot_element_types> roots{};
-    DirectoryArena<SparseLevel<128>> high;
-    DirectoryArena<SparseLevel<64>> low;
-    DirectoryArena<Page> pages;
+    using Low = SparseLevel<64, loia::Box<Page>>;
+    using High = SparseLevel<128, Low>;
+    SparseLevel<(2 * tot_element_types + 63) / 64, High> roots;
+    loia::usize page_count_ = 0;
 
-    static inline loia::usize root(DomId id) noexcept {
+    static inline loia::u32 root(DomId id) noexcept {
         return id.is_layout_pool() * tot_element_types + static_cast<loia::usize>(id.type());
     }
 
@@ -405,53 +366,39 @@ struct LayoutDirectory::Directory {
     static inline loia::u32 lo(DomId id) noexcept { return (id.index() >> 6) & 4095; }
 
     inline const Page *page(DomId id) const noexcept {
-        auto h = roots[root(id)];
-        if (!h) return nullptr;
-        auto b = high.at(h).get(hi(id));
-        if (!b) return nullptr;
-        auto p = low.at(b).get(lo(id));
-        return p ? &pages.at(p) : nullptr;
+        const auto *upper = roots.get(root(id));
+        const auto *lower = upper ? upper->get(hi(id)) : nullptr;
+        const auto *entry = lower ? lower->get(lo(id)) : nullptr;
+        return entry ? entry->get() : nullptr;
     }
 
     Page &ensure_page(DomId id) {
-        auto &h = roots[root(id)];
-        if (!h) h = high.add(id);
-        auto &upper = high.at(h);
-        auto b = upper.get(hi(id));
-        if (!b) upper.insert(hi(id), b = low.add(id));
-        auto &lower = low.at(b);
-        auto p = lower.get(lo(id));
-        if (!p) lower.insert(lo(id), p = pages.add(id));
-        return pages.at(p);
+        auto *upper = roots.get(root(id));
+        if (!upper) upper = &roots.insert(root(id), {});
+        auto *lower = upper->get(hi(id));
+        if (!lower) lower = &upper->insert(hi(id), {});
+        if (auto *entry = lower->get(lo(id))) return **entry;
+        ++page_count_;
+        return *lower->insert(lo(id), loia::make_box<Page>());
     }
 
     void retire(DomId id) noexcept {
-        auto &h = roots[root(id)];
-        auto &upper = high.at(h);
-        auto b = upper.get(hi(id));
-        auto &lower = low.at(b);
-        auto p = lower.get(lo(id));
-        auto &page = pages.at(p);
+        auto &upper = *roots.get(root(id));
+        auto &lower = *upper.get(hi(id));
+        auto &page = **lower.get(lo(id));
         const auto lane = id.index() & 63;
         page.cell[lane] = {};
         page.occupied &= ~(loia::u64{1} << lane);
         if (page.occupied) return;
-        const bool last_page = lower.erase(lo(id));
-        pages.remove(p,
-                     [&](DomId moved, loia::u32 handle) { low.at(high.at(roots[root(moved)]).get(hi(moved))).rebind(lo(moved), handle); });
-        if (!last_page) return;
-        const bool last_block = upper.erase(hi(id));
-        low.remove(b, [&](DomId moved, loia::u32 handle) { high.at(roots[root(moved)]).rebind(hi(moved), handle); });
-        if (!last_block) return;
-        high.remove(h, [&](DomId moved, loia::u32 handle) { roots[root(moved)] = handle; });
-        h = 0;
+        --page_count_;
+        if (lower.erase(lo(id)) && upper.erase(hi(id))) roots.erase(root(id));
     }
 };
 
 LayoutDirectory::LayoutDirectory() = default;
 LayoutDirectory::~LayoutDirectory() = default;
 
-loia::usize LayoutDirectory::page_count() const noexcept { return directory_ ? (*directory_)->pages.nodes.size() : 0; }
+loia::usize LayoutDirectory::page_count() const noexcept { return directory_ ? (*directory_)->page_count_ : 0; }
 
 const LayoutDirectory::Entry *LayoutDirectory::find(DomId id, const EngravingItem &item) const noexcept {
     if (!directory_ || !valid_address(id)) return nullptr;

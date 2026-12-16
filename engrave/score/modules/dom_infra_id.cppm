@@ -170,6 +170,7 @@ static_assert(sizeof(AuthoredOverrideTable) == sizeof(void *));
 
 loia::usize spanner_segment_bound(const Spanner &spanner);
 bool valid_child_key(const EngravingItem &owner, AuthoredChildKey key);
+bool accepts_child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid);
 bool nested_spanner_role(AuthoredChildRole role);
 AuthoredOverrideTable *authored_override_table(EngravingItem *owner);
 const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner);

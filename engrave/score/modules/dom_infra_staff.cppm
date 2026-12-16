@@ -374,7 +374,7 @@ private:
 export namespace engrave::score {
 
 struct Excerpt {
-    inline Excerpt(MasterScore *master_score = nullptr) { master_score_ = master_score; }
+    explicit Excerpt(MasterScore *master_score = nullptr);
 
     Excerpt(const Excerpt &) = delete;
     Excerpt &operator=(const Excerpt &) = delete;
@@ -393,11 +393,11 @@ struct Excerpt {
 
     inline const MasterScore *master_score() const { return master_score_; }
 
-    inline Score *excerpt_score() { return excerpt_score_; }
+    inline Score *excerpt_score() { return excerpt_score_ ? excerpt_score_->get() : nullptr; }
 
-    inline const Score *excerpt_score() const { return excerpt_score_; }
+    inline const Score *excerpt_score() const { return excerpt_score_ ? excerpt_score_->get() : nullptr; }
 
-    void set_excerpt_score(Score *s);
+    void set_excerpt_score(loia::Box<Score> score);
 
     const loia::String &name() const;
     void set_name(const loia::String &name, bool save_and_notify = true);
@@ -432,7 +432,7 @@ struct Excerpt {
 
     void set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visible);
 
-    static loia::Vec<Excerpt *> create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score);
+    static loia::Vec<OwnedPtr<Excerpt>> create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score);
 
     static void create_excerpt(Excerpt *);
     static void clone_staves(Score *source_score, Score *dst_score, const loia::Vec<staff_idx_t> &source_staves_indexes,
@@ -455,7 +455,7 @@ private:
     void sync_voice_visibility();
 
     MasterScore *master_score_ = nullptr;
-    Score *excerpt_score_ = nullptr;
+    loia::Optional<loia::Box<Score>> excerpt_score_;
     loia::String name_;
     loia::String file_name_;
     loia::Vec<PartId> parts_;

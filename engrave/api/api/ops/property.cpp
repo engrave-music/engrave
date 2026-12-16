@@ -125,7 +125,7 @@ Result<void> staged_colour(EditContext &ctx, const Target &target, const Propert
         return ctx.require_checkpoint();
     const auto mutation = engrave::score::element_property_mutation(type, Pid::COLOR);
     if (!mutation || !engrave::score::is_settable(*mutation)) return ctx.require_checkpoint();
-    return ctx.publish([&target, value](EditContext &context) {
+    return ctx.publish([target, value = value ? loia::Optional<PropertyValue>(*value) : loia::nullopt](EditContext &context) {
         auto object = context.object(target);
         if (!object) loia::panic("newly published element not live");
         if (!value)
@@ -143,26 +143,161 @@ bool stable_property_target(const EngravingObject &owner) {
 
 // Beam promotion, routed setters and decoration removal depend on live
 // ownership. Only stable child keys and per-staff measure slots can be staged.
-bool stable_override(const ResolvedAuthored &r, Pid pid, bool reset) {
-    if (!stable_property_target(*r.owner)) return false;
-    const bool common = pid == Pid::COLOR || pid == Pid::VISIBLE || pid == Pid::OFFSET || pid == Pid::Z || pid == Pid::AUTOPLACE;
+bool stable_override(const ResolvedAuthored &r, Pid pid, const PropertyValue &value, bool reset) {
+    if (!stable_property_target(*r.owner) || !engrave::score::valid_authored_override(*r.score, r.target, pid, value, reset)) return false;
     if (const auto *child = loia::get_if<ChildOverride>(&r.target)) {
-        const auto &owner = *engrave::score::to_engraving_item(r.owner);
         const auto role = child->key.role;
-        if (role != AuthoredChildRole::STEM && role != AuthoredChildRole::HOOK && role != AuthoredChildRole::DOT &&
-            role != AuthoredChildRole::SPANNER_SEGMENT)
-            return false;
-        if (owner.is_layout_owned() || !engrave::score::valid_child_key(owner, child->key)) return false;
-        return common || (role == AuthoredChildRole::STEM && pid == Pid::USER_LEN) ||
-               (role == AuthoredChildRole::SPANNER_SEGMENT && pid == Pid::SLUR_UOFF4 && owner.is_slur());
+        if (role == AuthoredChildRole::SPANNER_SEGMENT)
+            return !r.owner->is_text_line_base() && (pid != Pid::SLUR_UOFF4 || r.owner->is_slur());
+        return role == AuthoredChildRole::STEM || role == AuthoredChildRole::HOOK || role == AuthoredChildRole::DOT;
     }
-    if (const auto *label = loia::get_if<MeasureDecoration>(&r.target)) {
-        if (!r.owner->is_measure() || label->staff >= engrave::score::to_measure(r.owner)->mstaves().size()) return false;
-        const bool spacer = label->slot == MeasureDecorationSlot::SpacerUp || label->slot == MeasureDecorationSlot::SpacerDown;
-        if (spacer ? pid != Pid::SPACE : !common) return false;
-        return !reset || engrave::score::get_authored(*r.score, r.target, pid).has_value();
+    return loia::holds_alternative<MeasureDecoration>(r.target);
+}
+
+// Only explicitly reviewed style changes may bypass the structural checkpoint.
+bool is_rhythm_neutral_style(engrave::score::Sid sid) {
+    using engrave::score::Sid;
+    switch (sid) {
+        case Sid::PAGE_WIDTH:
+        case Sid::PAGE_HEIGHT:
+        case Sid::PAGE_PRINTABLE_WIDTH:
+        case Sid::PAGE_EVEN_LEFT_MARGIN:
+        case Sid::PAGE_ODD_LEFT_MARGIN:
+        case Sid::PAGE_EVEN_TOP_MARGIN:
+        case Sid::PAGE_EVEN_BOTTOM_MARGIN:
+        case Sid::PAGE_ODD_TOP_MARGIN:
+        case Sid::PAGE_ODD_BOTTOM_MARGIN:
+        case Sid::PAGE_TWOSIDED:
+        case Sid::STAFF_UPPER_BORDER:
+        case Sid::STAFF_LOWER_BORDER:
+        case Sid::STAFF_HEADER_FOOTER_PADDING:
+        case Sid::STAFF_DISTANCE:
+        case Sid::INSTRUMENT_NAME_OFFSET:
+        case Sid::AKKOLADE_DISTANCE:
+        case Sid::MIN_SYSTEM_DISTANCE:
+        case Sid::MAX_SYSTEM_DISTANCE:
+        case Sid::ALIGN_SYSTEM_TO_MARGIN:
+        case Sid::ENABLE_VERTICAL_SPREAD:
+        case Sid::SPREAD_SYSTEM:
+        case Sid::SPREAD_SQUARE_BRACKET:
+        case Sid::SPREAD_CURLY_BRACKET:
+        case Sid::MIN_SYSTEM_SPREAD:
+        case Sid::MAX_SYSTEM_SPREAD:
+        case Sid::MIN_STAFF_SPREAD:
+        case Sid::MAX_STAFF_SPREAD:
+        case Sid::MAX_AKKOLADE_DISTANCE:
+        case Sid::MAX_PAGE_FILL_SPREAD:
+        case Sid::MIN_MEASURE_WIDTH:
+        case Sid::BAR_WIDTH:
+        case Sid::DOUBLE_BAR_WIDTH:
+        case Sid::END_BAR_WIDTH:
+        case Sid::DASH_BAR_WIDTH:
+        case Sid::SPACING_DENSITY:
+        case Sid::MEASURE_SPACING:
+        case Sid::STAFF_LINE_WIDTH:
+        case Sid::LEDGER_LINE_WIDTH:
+        case Sid::HAIRPIN_LINE_WIDTH:
+        case Sid::PEDAL_LINE_WIDTH:
+        case Sid::LYRICS_MIN_DISTANCE:
+        case Sid::LYRICS_LINE_HEIGHT:
+        case Sid::LYRICS_PLACEMENT:
+        case Sid::DEFAULT_FONT_FACE:
+        case Sid::DEFAULT_FONT_SIZE:
+        case Sid::DEFAULT_FONT_STYLE:
+        case Sid::DEFAULT_COLOR:
+        case Sid::DEFAULT_LINE_SPACING:
+        case Sid::TITLE_FONT_FACE:
+        case Sid::TITLE_FONT_SIZE:
+        case Sid::TITLE_FONT_STYLE:
+        case Sid::TITLE_COLOR:
+        case Sid::TITLE_LINE_SPACING:
+        case Sid::SUB_TITLE_FONT_FACE:
+        case Sid::SUB_TITLE_FONT_SIZE:
+        case Sid::SUB_TITLE_FONT_STYLE:
+        case Sid::SUB_TITLE_COLOR:
+        case Sid::SUB_TITLE_LINE_SPACING:
+        case Sid::COMPOSER_FONT_FACE:
+        case Sid::COMPOSER_FONT_SIZE:
+        case Sid::COMPOSER_FONT_STYLE:
+        case Sid::COMPOSER_COLOR:
+        case Sid::COMPOSER_LINE_SPACING:
+        case Sid::LYRICIST_FONT_FACE:
+        case Sid::LYRICIST_FONT_SIZE:
+        case Sid::LYRICIST_FONT_STYLE:
+        case Sid::LYRICIST_COLOR:
+        case Sid::LYRICIST_LINE_SPACING:
+        case Sid::LYRICS_ODD_FONT_FACE:
+        case Sid::LYRICS_ODD_FONT_SIZE:
+        case Sid::LYRICS_ODD_FONT_STYLE:
+        case Sid::LYRICS_ODD_COLOR:
+        case Sid::LYRICS_ODD_LINE_SPACING:
+        case Sid::LYRICS_EVEN_FONT_FACE:
+        case Sid::LYRICS_EVEN_FONT_SIZE:
+        case Sid::LYRICS_EVEN_FONT_STYLE:
+        case Sid::LYRICS_EVEN_COLOR:
+        case Sid::LYRICS_EVEN_LINE_SPACING:
+        case Sid::STAFF_TEXT_FONT_FACE:
+        case Sid::STAFF_TEXT_FONT_SIZE:
+        case Sid::STAFF_TEXT_FONT_STYLE:
+        case Sid::STAFF_TEXT_COLOR:
+        case Sid::STAFF_TEXT_LINE_SPACING:
+        case Sid::SYSTEM_TEXT_FONT_FACE:
+        case Sid::SYSTEM_TEXT_FONT_SIZE:
+        case Sid::SYSTEM_TEXT_FONT_STYLE:
+        case Sid::SYSTEM_TEXT_COLOR:
+        case Sid::SYSTEM_TEXT_LINE_SPACING:
+        case Sid::TEMPO_FONT_FACE:
+        case Sid::TEMPO_FONT_SIZE:
+        case Sid::TEMPO_FONT_STYLE:
+        case Sid::TEMPO_COLOR:
+        case Sid::TEMPO_LINE_SPACING:
+        case Sid::DYNAMICS_FONT_FACE:
+        case Sid::DYNAMICS_FONT_SIZE:
+        case Sid::DYNAMICS_FONT_STYLE:
+        case Sid::DYNAMICS_COLOR:
+        case Sid::DYNAMICS_LINE_SPACING:
+        case Sid::EXPRESSION_FONT_FACE:
+        case Sid::EXPRESSION_FONT_SIZE:
+        case Sid::EXPRESSION_FONT_STYLE:
+        case Sid::EXPRESSION_COLOR:
+        case Sid::EXPRESSION_LINE_SPACING:
+        case Sid::HEADER_FONT_FACE:
+        case Sid::HEADER_FONT_SIZE:
+        case Sid::HEADER_FONT_STYLE:
+        case Sid::HEADER_COLOR:
+        case Sid::HEADER_LINE_SPACING:
+        case Sid::FOOTER_FONT_FACE:
+        case Sid::FOOTER_FONT_SIZE:
+        case Sid::FOOTER_FONT_STYLE:
+        case Sid::FOOTER_COLOR:
+        case Sid::FOOTER_LINE_SPACING:
+        case Sid::COPYRIGHT_FONT_FACE:
+        case Sid::COPYRIGHT_FONT_SIZE:
+        case Sid::COPYRIGHT_FONT_STYLE:
+        case Sid::COPYRIGHT_COLOR:
+        case Sid::COPYRIGHT_LINE_SPACING:
+        case Sid::PAGE_NUMBER_FONT_FACE:
+        case Sid::PAGE_NUMBER_FONT_SIZE:
+        case Sid::PAGE_NUMBER_FONT_STYLE:
+        case Sid::PAGE_NUMBER_COLOR:
+        case Sid::PAGE_NUMBER_LINE_SPACING:
+        case Sid::MEASURE_NUMBER_FONT_FACE:
+        case Sid::MEASURE_NUMBER_FONT_SIZE:
+        case Sid::MEASURE_NUMBER_FONT_STYLE:
+        case Sid::MEASURE_NUMBER_COLOR:
+        case Sid::MEASURE_NUMBER_LINE_SPACING:
+        case Sid::REHEARSAL_MARK_FONT_FACE:
+        case Sid::REHEARSAL_MARK_FONT_SIZE:
+        case Sid::REHEARSAL_MARK_FONT_STYLE:
+        case Sid::REHEARSAL_MARK_COLOR:
+        case Sid::REHEARSAL_MARK_LINE_SPACING:
+        case Sid::FINGERING_FONT_FACE:
+        case Sid::FINGERING_FONT_SIZE:
+        case Sid::FINGERING_FONT_STYLE:
+        case Sid::FINGERING_COLOR:
+        case Sid::FINGERING_LINE_SPACING: return true;
+        default: return false;
     }
-    return false;
 }
 
 // The element of a step, provided its type lets an edit set (or reset) the property.
@@ -240,7 +375,7 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
             if (!resolved) return loia::Unexpected(resolved.error());
             if (auto allowed = ctx.check_scope(*resolved->owner); !allowed) return loia::Unexpected(allowed.error());
             if (ctx.journal()) {
-                if (!stable_override(*resolved, pid, false)) return ctx.require_checkpoint();
+                if (!stable_override(*resolved, pid, value, false)) return ctx.require_checkpoint();
                 return ctx.publish([r = *resolved, pid, value](EditContext &) {
                     if (!engrave::score::set_authored(*r.score, r.target, pid, value)) loia::panic("validated authored override rejected");
                 });
@@ -314,7 +449,7 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
             if (!resolved) return loia::Unexpected(resolved.error());
             if (auto allowed = ctx.check_scope(*resolved->owner); !allowed) return loia::Unexpected(allowed.error());
             if (ctx.journal()) {
-                if (!stable_override(*resolved, pid, true)) return ctx.require_checkpoint();
+                if (!stable_override(*resolved, pid, {}, true)) return ctx.require_checkpoint();
                 return ctx.publish([r = *resolved, pid](EditContext &) {
                     if (!engrave::score::reset_authored(*r.score, r.target, pid)) loia::panic("validated authored override rejected");
                 });
@@ -355,11 +490,7 @@ Result<Step> prepare(EditContext &context, const SetStyle &op) {
     return [selection = *selection, sid, value = *value](EditContext &context) -> Result<void> {
         auto score = context.score(selection);
         if (!score) return loia::Unexpected(score.error());
-        using engrave::score::Sid;
-        if (context.journal() &&
-            (sid == Sid::CREATE_MULTI_MEASURE_RESTS || sid == Sid::SPATIUM || sid == Sid::CONCERT_PITCH ||
-             sid == Sid::CROSS_MEASURE_VALUES || sid == Sid::ENABLE_STAVE_SHARING || engrave::score::style_value_refreshes_chords(sid)))
-            return context.require_checkpoint();
+        if (context.journal() && !is_rhythm_neutral_style(sid)) return context.require_checkpoint();
         return context.publish([owner = *score, sid, value](EditContext &) { owner->change_style_val(sid, value); });
     };
 }

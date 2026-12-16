@@ -125,21 +125,43 @@ bool appearance(Pid pid) {
 
 } // namespace
 
+bool valid_authored_override(Score &score, const AuthoredTarget &target, Pid pid, const PropertyValue &value, bool reset) {
+    LayoutReadBarrier barrier;
+    if (pid < Pid::SUBTYPE || pid >= Pid::END || (!reset && (!value.is_valid() || value.type() != property_type(pid)))) return false;
+    if (const auto *child = loia::get_if<ChildOverride>(&target)) {
+        // Beam promotion requires a write and is resolved by the session.
+        if (child->key.role == AuthoredChildRole::BEAM_FRAGMENT) return pid == Pid::BEAM_POS;
+        auto *owner = child_owner(score, *child, false);
+        return owner && !owner->is_layout_owned() && accepts_child_override(*owner, child->key, pid);
+    }
+    if (const auto *range = loia::get_if<MMRestDecorationTarget>(&target)) {
+        return range->slot == MMRestDecorationSlot::Rest ?
+                   appearance(pid) || pid == Pid::MMREST_NUMBER_OFFSET || pid == Pid::MMREST_NUMBER_VISIBLE || pid == Pid::SMALL :
+                   pid == Pid::SPACE;
+    }
+    if (loia::holds_alternative<StaffBracket>(target))
+        return pid == Pid::VISIBLE || pid == Pid::COLOR || pid == Pid::BRACKET_SPAN || pid == Pid::GROUP_BRACKET_SHOW_TEXT ||
+               pid == Pid::GROUP_BRACKET_SHOW_BRACKET;
+    if (const auto *label = loia::get_if<MeasureDecoration>(&target)) {
+        auto *measure = measure_of(score, label->measure);
+        if (!measure || label->staff >= measure->mstaves().size() || (reset && !decoration_item(score, target, false))) return false;
+        if (label->slot == MeasureDecorationSlot::SpacerUp || label->slot == MeasureDecorationSlot::SpacerDown) return pid == Pid::SPACE;
+        return appearance(pid) || pid == Pid::FONT_SIZE || pid == Pid::FONT_FACE || pid == Pid::FONT_STYLE;
+    }
+    return appearance(pid);
+}
+
 extern "C++" bool MutationSession::mutate_authored(Score &score, const AuthoredTarget &target, Pid pid, const PropertyValue &value,
                                                    PropertyFlags flags, bool reset) {
     LayoutReadBarrier barrier;
-    if (pid < Pid::SUBTYPE || pid >= Pid::END || (!reset && (!value.is_valid() || value.type() != property_type(pid)))) return false;
+    if (!valid_authored_override(score, target, pid, value, reset)) return false;
     if (auto *child = loia::get_if<ChildOverride>(&target)) {
-        if (child->key.role == AuthoredChildRole::BEAM_FRAGMENT && pid != Pid::BEAM_POS) return false;
         auto *owner = child_owner(score, *child, !reset);
         return owner && mutate_authored(*owner, child->key, pid, value, flags, reset);
     }
     if (auto *range = loia::get_if<MMRestDecorationTarget>(&target)) {
         using Slot = MMRestDecorationSlot;
         const bool rest = range->slot == Slot::Rest;
-        if (rest ? !(appearance(pid) || pid == Pid::MMREST_NUMBER_OFFSET || pid == Pid::MMREST_NUMBER_VISIBLE || pid == Pid::SMALL) :
-                   pid != Pid::SPACE)
-            return false;
         auto *record = range_record(score, *range, !reset);
         if (!record) return false;
         if (rest) {
@@ -168,16 +190,6 @@ extern "C++" bool MutationSession::mutate_authored(Score &score, const AuthoredT
         if (note_change(first)) score.master_score()->cmd_state().changes.changed_property_id_set.insert(pid);
         first->trigger_layout();
         return true;
-    }
-    const auto *label = loia::get_if<MeasureDecoration>(&target);
-    const bool spacer = label && (label->slot == MeasureDecorationSlot::SpacerUp || label->slot == MeasureDecorationSlot::SpacerDown);
-    if (loia::holds_alternative<StaffBracket>(target)) {
-        if (pid != Pid::VISIBLE && pid != Pid::COLOR && pid != Pid::BRACKET_SPAN && pid != Pid::GROUP_BRACKET_SHOW_TEXT &&
-            pid != Pid::GROUP_BRACKET_SHOW_BRACKET)
-            return false;
-    } else if (spacer ? pid != Pid::SPACE :
-                        !appearance(pid) && !(label && (pid == Pid::FONT_SIZE || pid == Pid::FONT_FACE || pid == Pid::FONT_STYLE))) {
-        return false;
     }
     auto *item = decoration_item(score, target, !reset);
     if (!item) return false;

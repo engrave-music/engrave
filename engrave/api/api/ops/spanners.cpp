@@ -142,7 +142,7 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
         auto line = [&](const SegmentTrack &first, const engrave::score::Fraction &to) -> Result<void> {
             auto *score = first.segment->score();
             auto from = first.segment->tick();
-            return context.publish([score, type, track = first.track, from, to, &props](EditContext &ctx) {
+            return context.publish([score, type, track = first.track, from, to, props](EditContext &ctx) {
                 // These registered line factories always construct a segment line.
                 auto *spanner = engrave::score::to_spanner(engrave::score::Factory::create_item(type, score->dummy()));
                 add_at_ticks(spanner, track, from, to);
@@ -192,7 +192,7 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             Score *score = (*first)->score();
             if ((*last)->score() != score) return invalid("a spanner starts and ends in one score");
             if ((*last)->is_before(*first)) return rejected("end: the slur end precedes the start");
-            return context.publish([score, start_cr = *first, end_cr = *last, &props](EditContext &ctx) {
+            return context.publish([score, start_cr = *first, end_cr = *last, props](EditContext &ctx) {
                 auto *added = score->add_slur(start_cr, end_cr, nullptr);
                 set_line_properties(*added, props);
                 ctx.created(added);

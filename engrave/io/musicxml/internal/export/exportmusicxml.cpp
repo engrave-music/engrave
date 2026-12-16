@@ -8506,7 +8506,8 @@ static void write_mxl_archive(Score *score, engrave::base::ZipWriter &zip, const
     dbuf.seek(0);
     zip.add_file(filename.view(), dbuf.data());
 
-    for (const ImageStoreItem *isi : image_store()) {
+    for (const auto &image : image_store()) {
+        const auto *isi = image.get();
         if (isi->is_used(score)) {
             loia::String source;
             loia::String type;

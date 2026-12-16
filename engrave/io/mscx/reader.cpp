@@ -196,14 +196,15 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
 
             ctx.tracks().clear(); // ???
             MasterScore *m = score->master_score();
-            Score *s = m->create_score();
+            auto part_owner = m->create_score();
+            Score *s = part_owner.get();
 
             const int defaults_version = m->style().default_style_version();
             s->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
             s->style().set_default_style_version(defaults_version);
 
-            Excerpt *ex = new Excerpt(m);
-            ex->set_excerpt_score(s);
+            auto ex = make_owned<Excerpt>(m);
+            ex->set_excerpt_score(loia::move(part_owner));
             ctx.set_last_measure(nullptr);
 
             Score *cur_score = ctx.score();
@@ -215,7 +216,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
 
             Excerpt::link_measures(s, m);
             ex->set_tracks_mapping(ctx.tracks());
-            m->add_excerpt(ex);
+            m->add_excerpt(ex.release());
         } else if (tag == "name") {
             loia::String n = e.read_text();
             if (!score->is_master()) { //ignore the name if it's not a child score

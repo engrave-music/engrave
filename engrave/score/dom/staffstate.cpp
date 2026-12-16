@@ -48,19 +48,18 @@ namespace engrave::score {
 //   StaffState
 //---------------------------------------------------------
 
-StaffState::StaffState(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::STAFF_STATE, parent) {
+StaffState::StaffState(DummyParentOr<EngravingItem> parent)
+    : EngravingItem(ElementType::STAFF_STATE, parent), instrument_(loia::make_box<Instrument>()) {
     staff_state_type_ = StaffStateType::INSTRUMENT;
-    instrument_ = new Instrument;
 }
 
-StaffState::StaffState(const StaffState &ss) : EngravingItem(ss) {
+StaffState::StaffState(const StaffState &ss) : EngravingItem(ss), instrument_(loia::make_box<Instrument>(*ss.instrument_)) {
     if (is_checkpoint_copy_active()) {
         staff_state_type_ = ss.staff_state_type_;
     }
-    instrument_ = ss.instrument_ ? new Instrument(*ss.instrument_) : nullptr;
 }
 
-StaffState::~StaffState() { delete instrument_; }
+StaffState::~StaffState() = default;
 
 //---------------------------------------------------------
 //   setStaffStateType

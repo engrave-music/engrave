@@ -145,14 +145,15 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
             if (reader->has_error() || excerpt_data.empty())
                 return make_error(Err::FILE_CRITICALLY_CORRUPTED, "cannot read excerpt " + excerpt_file_name);
 
-            Score *part_score = master_score->create_score();
+            auto part_owner = master_score->create_score();
+            Score *part_score = part_owner.get();
 
             const int defaults_version = master_score->style().default_style_version();
             part_score->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
             part_score->style().set_default_style_version(defaults_version);
 
             auto ex = make_owned<Excerpt>(master_score);
-            ex->set_excerpt_score(part_score);
+            ex->set_excerpt_score(loia::move(part_owner));
             ex->set_file_name(excerpt_file_name);
 
             auto excerpt_style_buf = Buffer::opened(IODevice::READ_ONLY, &excerpt_style_data);

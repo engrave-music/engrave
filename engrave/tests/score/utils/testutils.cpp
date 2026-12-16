@@ -35,14 +35,15 @@ using namespace engrave::score;
 Score *TestUtils::create_part(MasterScore *master_score, loia::usize part_number) {
     loia::Vec<Part *> parts;
     parts.push_back(master_score->parts()[part_number]);
-    Score *nscore = master_score->create_score();
+    auto part_owner = master_score->create_score();
+    Score *nscore = part_owner.get();
     CHECK(nscore, "nscore is null");
     if (!nscore) {
         return nullptr;
     }
 
     Excerpt *ex = new Excerpt(master_score);
-    ex->set_excerpt_score(nscore);
+    ex->set_excerpt_score(loia::move(part_owner));
     ex->set_parts(parts);
     ex->set_name(parts.front()->part_name());
     Excerpt::create_excerpt(ex);
@@ -54,14 +55,15 @@ Score *TestUtils::create_part(MasterScore *master_score, loia::usize part_number
 }
 
 Score *TestUtils::create_empty_part(MasterScore *master_score) {
-    Score *nscore = master_score->create_score();
+    auto part_owner = master_score->create_score();
+    Score *nscore = part_owner.get();
     CHECK(nscore, "nscore is null");
     if (!nscore) {
         return nullptr;
     }
 
     Excerpt *ex = new Excerpt(master_score);
-    ex->set_excerpt_score(nscore);
+    ex->set_excerpt_score(loia::move(part_owner));
 
     Excerpt::create_excerpt(ex);
 

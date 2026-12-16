@@ -3101,15 +3101,12 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
     // Sort and add inferred fingerings
     loia::sort(inferred_fingerings.begin(), inferred_fingerings.end(),
                // Lambda: sort by absolute value of totalY
-               [](const MusicXmlInferredFingering *a, const MusicXmlInferredFingering *b) noexcept -> bool {
-                   return loia::abs(a->total_y()) < loia::abs(b->total_y());
-               });
-    for (MusicXmlInferredFingering *inferred_fingering : inferred_fingerings) {
-        if (!inferred_fingering->find_and_add_to_notes(measure)) {
+               [](const auto &a, const auto &b) noexcept -> bool { return loia::abs(a.total_y()) < loia::abs(b.total_y()); });
+    for (auto &inferred_fingering : inferred_fingerings) {
+        if (!inferred_fingering.find_and_add_to_notes(measure)) {
             // Could not find notes to add to; print as direction
-            delayed_directions.push_back(inferred_fingering->to_delayed_direction());
+            delayed_directions.push_back(inferred_fingering.to_delayed_direction());
         }
-        delete inferred_fingering;
     }
 
     for (auto &del_harmony : delayed_harmony) {
@@ -3134,12 +3131,9 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
     // Sort and add delayed directions
     loia::sort(delayed_directions.begin(), delayed_directions.end(),
                // Lambda: sort by absolute value of totalY
-               [](const MusicXmlDelayedDirectionElement *a, const MusicXmlDelayedDirectionElement *b) noexcept -> bool {
-                   return loia::abs(a->total_y()) < loia::abs(b->total_y());
-               });
-    for (MusicXmlDelayedDirectionElement *direction : delayed_directions) {
-        add_elem_offset(direction->element(), direction->track(), direction->placement(), direction->measure(), direction->tick());
-        delete direction;
+               [](const auto &a, const auto &b) noexcept -> bool { return loia::abs(a.total_y()) < loia::abs(b.total_y()); });
+    for (const auto &direction : delayed_directions) {
+        add_elem_offset(direction.element(), direction.track(), direction.placement(), direction.measure(), direction.tick());
     }
 
     // TODO:
@@ -3693,9 +3687,7 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
         // This allows default-y to be at least respected by the order of elements
         // We also need to check whether the chord at the current tick has a grace note. Directions can appear
         // before the note they apply to, so this may not have been read yet
-        MusicXmlDelayedDirectionElement *delayed_direction =
-            new MusicXmlDelayedDirectionElement(total_y(), sticking, track_, placement(), measure, tick + offset_);
-        delayed_directions.push_back(delayed_direction);
+        delayed_directions.emplace_back(total_y(), sticking, track_, placement(), measure, tick + offset_);
     } else if (is_likely_dynamic_range()) {
         is_dynamic_range = true;
     } else if (!words_text_.empty() || !rehearsal_text_.empty() || !metro_text_.empty()) {
@@ -3793,16 +3785,13 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
             if (is_likely_fingering(fingering_str)) {
                 logger_->log_debug_info(engrave::base::text_ops::arg("Inferring fingering: %1", fingering_str));
                 t->set_xml_text(fingering_str);
-                MusicXmlInferredFingering *inferred_fingering = new MusicXmlInferredFingering(
-                    total_y(), t, fingering_str, track_, placement(), measure, tick + offset_, configuration()->need_use_default_font());
-                inferred_fingerings.push_back(inferred_fingering);
+                inferred_fingerings.emplace_back(total_y(), t, fingering_str, track_, placement(), measure, tick + offset_,
+                                                 configuration()->need_use_default_font());
             } else {
                 if (has_total_y()) {
                     // Add element to score later, after collecting all the others and sorting by default-y
                     // This allows default-y to be at least respected by the order of elements
-                    MusicXmlDelayedDirectionElement *delayed_direction =
-                        new MusicXmlDelayedDirectionElement(total_y(), t, track_, placement(), measure, tick + offset_);
-                    delayed_directions.push_back(delayed_direction);
+                    delayed_directions.emplace_back(total_y(), t, track_, placement(), measure, tick + offset_);
                 } else {
                     pass2_.add_elem_offset(t, track_, placement(), measure, tick + offset_);
                 }
@@ -3866,9 +3855,7 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
 
         // Add element to score later, after collecting all the others and sorting by default-y
         // This allows default-y to be at least respected by the order of elements
-        MusicXmlDelayedDirectionElement *delayed_direction = new MusicXmlDelayedDirectionElement(
-            it->has_total_y ? it->total_y : 100, dynamic, track_, dynamics_placement, measure, tick + offset_);
-        delayed_directions.push_back(delayed_direction);
+        delayed_directions.emplace_back(it->has_total_y ? it->total_y : 100, dynamic, track_, dynamics_placement, measure, tick + offset_);
     }
 
     add_inferred_hairpin(tick + offset_, is_vocal_staff);
@@ -3877,9 +3864,7 @@ void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *me
     for (EngravingItem *elem : elems_) {
         // TODO (?) if (_hasDefaultY) elem->setYoff(_defaultY);
         if (has_total_y()) {
-            MusicXmlDelayedDirectionElement *delayed_direction =
-                new MusicXmlDelayedDirectionElement(total_y(), elem, track_, placement(), measure, tick + offset_);
-            delayed_directions.push_back(delayed_direction);
+            delayed_directions.emplace_back(total_y(), elem, track_, placement(), measure, tick + offset_);
         } else {
             pass2_.add_elem_offset(elem, track_, placement(), measure, tick + offset_);
         }
@@ -4701,9 +4686,8 @@ void MusicXmlInferredFingering::add_to_notes(loia::Vec<Note *> &notes) const {
 //   toDelayedDirection
 //---------------------------------------------------------
 
-MusicXmlDelayedDirectionElement *MusicXmlInferredFingering::to_delayed_direction() {
-    MusicXmlDelayedDirectionElement *dd = new MusicXmlDelayedDirectionElement(total_y_, element_, track_, placement_, measure_, tick_);
-    return dd;
+MusicXmlDelayedDirectionElement MusicXmlInferredFingering::to_delayed_direction() const {
+    return {total_y_, element_, track_, placement_, measure_, tick_};
 }
 
 //---------------------------------------------------------
@@ -4808,14 +4792,13 @@ static loia::String find_detached_repeat_number(const Measure *measure, const tr
     DelayedDirectionsList::iterator it;
 
     for (it = directions.begin(); it != directions.end(); ++it) {
-        MusicXmlDelayedDirectionElement *dir = *it;
+        auto *dir = &*it;
         EngravingItem *el = dir->element();
         if (dir->track() == track && dir->tick() == tick && dir->placement() == placement && el->is_text_base()) {
             const loia::String text = to_text_base(el)->plain_text();
             if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                 directions.erase(it);
                 delete el;
-                delete dir;
                 return " " + text;
             }
         }
@@ -5035,8 +5018,7 @@ void MusicXmlParserDirection::handle_nmi_cmi(Measure *measure, const Fraction &t
     info->set_id(-1);
     info->set_text_name("N.C.");
     ha->set_track(track_);
-    MusicXmlDelayedDirectionElement *delayed_direction = new MusicXmlDelayedDirectionElement(total_y(), ha, track_, "above", measure, tick);
-    delayed_directions.push_back(delayed_direction);
+    delayed_directions.emplace_back(total_y(), ha, track_, "above", measure, tick);
     engrave::base::text_ops::replace_in_place(words_text_, "NmiCmi", "N.C.");
 }
 

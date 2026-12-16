@@ -183,26 +183,45 @@ struct EditContext;
 // During admission only the pitch triple must be visible to another selector.
 // All ownership, registry and derived-state writes are held as ordered, resolved
 // publications. No provisional handle ever crosses the admission boundary.
-struct EditJournal {
+struct PitchJournal {
     using Note = engrave::score::Note;
+    PitchJournal() = default;
+    PitchJournal(const PitchJournal &) = delete;
+    PitchJournal &operator=(const PitchJournal &) = delete;
 
+    ~PitchJournal() { rollback(); }
+
+    inline Note &edit(Note &note) {
+        if (seen_.insert(note.dom_id()).second) entries_.push_back({&note, note.pitch(), note.tpc1(), note.tpc2()});
+        return note;
+    }
+
+    inline loia::usize size() const noexcept { return entries_.size(); }
+
+    inline void rollback() noexcept {
+        while (!entries_.empty()) {
+            const auto &image = entries_.back();
+            image.note->set_pitch(image.pitch, image.concert, image.written);
+            entries_.pop_back();
+        }
+        seen_.clear();
+    }
+
+private:
     struct PitchImage {
+        Note *note;
         int pitch, concert, written;
-
-        inline explicit PitchImage(const Note &n) : pitch(n.pitch()), concert(n.tpc1()), written(n.tpc2()) {}
-
-        inline void restore(Note &n) noexcept { n.set_pitch(pitch, concert, written); }
     };
 
-    using Notes = engrave::score::TypedDomPool<Note, engrave::score::DomPoolTypeTraits<Note>::chunk_size>;
-    Notes::PoolJournal<PitchImage> notes;
-    // A publication can borrow values in its Step. The caller keeps every
-    // step stationary until the entire publication sequence has returned.
+    loia::HashSet<engrave::score::DomId> seen_;
+    loia::Vec<PitchImage> entries_;
+};
+
+struct EditJournal {
+    PitchJournal notes;
     loia::Vec<loia::UniqueFn<void(EditContext &)>> publications;
     loia::Vec<engrave::score::ElementType> created_types;
     bool fallback = false;
-
-    inline explicit EditJournal(engrave::score::MasterScore &master) : notes(master.dom_pool()->journal_pool<Note>()) {}
 };
 
 struct EditContext : TargetContext {

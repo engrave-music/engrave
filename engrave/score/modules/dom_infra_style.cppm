@@ -83,11 +83,11 @@ struct ImageStore {
     ImageStore &operator=(const ImageStore &) = delete;
     ~ImageStore();
 
-    ImageStoreItem *get_image(loia::StrView name) const;
+    ImageStoreItem *get_image(loia::StrView name);
     ImageStoreItem *add(loia::StrView name, loia::Span<const loia::u8>);
     void clear_unused();
 
-    using ItemList = loia::Vec<ImageStoreItem *>;
+    using ItemList = loia::Vec<loia::Box<ImageStoreItem>>;
     using iterator = ItemList::iterator;
     using const_iterator = ItemList::const_iterator;
 

@@ -843,12 +843,16 @@ bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
             return false;
     }
 
-    // A staged mark publishes one item. An out-of-range reference can be
-    // rejected during admission. Only staged_colour supports a live OpRef.
-    const auto independent = [](const Ref &ref) {
+    // Only staged_colour supports a live OpRef. A lyric lane can create
+    // multiple items, at most one per input byte.
+    const auto independent = [&](const Ref &ref) {
         const auto *made = loia::get_if<OpRef>(&ref);
-        return !made || made->item > 0;
+        if (!made) return true;
+        if (made->op >= batch.ops.size()) return false;
+        if (const auto *lane = loia::get_if<AddLyrics>(&batch.ops[made->op])) return made->item >= lane->text.size();
+        return made->item > 0;
     };
+    bool break_seen = false;
     bool pitches_only = true;
     bool lyric_seen = false;
     for (const auto &op : batch.ops) {
@@ -865,6 +869,20 @@ bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
             continue;
         }
         pitches_only = false;
+        if (const auto *change = loia::get_if<SetLayoutBreak>(&op)) {
+            if (break_seen || !independent(change->measure) || (change->kind != "line" && change->kind != "page")) return false;
+            break_seen = true;
+            continue;
+        }
+        if (const auto *lyrics = loia::get_if<AddLyrics>(&op)) {
+            if (lyric_seen || !independent(lyrics->at)) return false;
+            lyric_seen = true;
+            continue;
+        }
+        if (const auto *tempo = loia::get_if<SetTempo>(&op)) {
+            if (!tempo->bpm || tempo->text || tempo->follow_text || !tempo->props.empty()) return false;
+            continue;
+        }
         if (const auto *mark = loia::get_if<AddMark>(&op)) {
             if (!mark->props.empty()) return false;
             if ((mark->start && !independent(*mark->start)) || (mark->end && !independent(*mark->end))) return false;
@@ -891,7 +909,10 @@ bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
         if (loia::holds_alternative<SetStyle>(op) || loia::holds_alternative<SetScoreInfo>(op)) continue;
         const auto property = [&](const auto &change) {
             using engrave::score::Pid;
-            if (!independent(change.target) && (batch.scope || pid_of(change.property) != Pid::COLOR)) return false;
+            if (!independent(change.target)) {
+                const auto &made = loia::get<OpRef>(change.target);
+                if (made.item || batch.scope || pid_of(change.property) != Pid::COLOR) return false;
+            }
             if (const auto *at = loia::get_if<ElementAt>(&change.target); at && (&op != &batch.ops.front() || at->type)) return false;
             const auto pid = pid_of(change.property);
             return pid == Pid::COLOR || pid == Pid::VISIBLE || pid == Pid::Z || pid == Pid::OFFSET || pid == Pid::AUTOPLACE ||
@@ -910,10 +931,10 @@ bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
 loia::Optional<Result<EditResult>> BatchGuard::try_journal(const Batch &batch, loia::Vec<Step> &steps) {
     auto &master = context_.master();
     if (!can_use_edit_journal(master, batch)) return loia::nullopt;
-    EditJournal journal(master);
+    EditJournal journal;
     journal.publications.reserve(steps.size());
     journal.created_types.resize(steps.size(), engrave::score::ElementType::INVALID);
-    bool staged_mark = false;
+    bool staged_annotation = false;
     {
         engrave::score::LayoutReadBarrier barrier;
         for (loia::usize i = 0; i < steps.size(); ++i) {
@@ -923,13 +944,15 @@ loia::Optional<Result<EditResult>> BatchGuard::try_journal(const Batch &batch, l
             context_.journal_ = nullptr;
             if (journal.fallback) return loia::nullopt;
             if (!staged) {
-                if (staged_mark && staged.error().reason == Reason::STALE_SEGMENT) return loia::nullopt;
+                if (staged_annotation && staged.error().reason == Reason::STALE_SEGMENT) return loia::nullopt;
                 auto error = loia::move(staged.error());
                 error.op_index = i;
                 return Result<EditResult>(EditResult{.rejection = BatchRejection{i, loia::move(error)}, .revision = document_.revision()});
             }
             if (journal.publications.size() != i + 1) loia::panic("missing edit publication");
-            if (loia::holds_alternative<AddMark>(batch.ops[i])) staged_mark = true;
+            if (loia::holds_alternative<AddMark>(batch.ops[i]) || loia::holds_alternative<SetTempo>(batch.ops[i]) ||
+                loia::holds_alternative<AddLyrics>(batch.ops[i]))
+                staged_annotation = true;
         }
     }
     // Replay resolved writes in order through the normal session. In particular,

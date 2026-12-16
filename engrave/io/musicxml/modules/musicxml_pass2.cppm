@@ -350,7 +350,7 @@ struct MusicXmlInferredFingering {
     inline loia::Vec<loia::String> fingerings() const { return fingerings_; }
 
     bool find_and_add_to_notes(engrave::score::Measure *measure);
-    MusicXmlDelayedDirectionElement *to_delayed_direction();
+    MusicXmlDelayedDirectionElement to_delayed_direction() const;
 
 private:
     double total_y_;
@@ -367,8 +367,8 @@ private:
     void add_to_notes(loia::Vec<engrave::score::Note *> &notes) const;
 };
 
-using DelayedDirectionsList = loia::Vec<MusicXmlDelayedDirectionElement *>;
-using InferredFingeringsList = loia::Vec<MusicXmlInferredFingering *>;
+using DelayedDirectionsList = loia::Vec<MusicXmlDelayedDirectionElement>;
+using InferredFingeringsList = loia::Vec<MusicXmlInferredFingering>;
 using SlurStack = loia::Array<SlurDesc, ::engrave::io::musicxml::max_number_level>;
 using TrillStack = loia::Array<engrave::score::Trill *, ::engrave::io::musicxml::max_number_level>;
 using BracketsStack = loia::Array<MusicXmlExtendedSpannerDesc, ::engrave::io::musicxml::max_number_level>;

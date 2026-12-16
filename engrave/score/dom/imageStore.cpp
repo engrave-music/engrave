@@ -124,16 +124,13 @@ inline static int to_int(char c) {
 //   ~ImageStore
 //---------------------------------------------------------
 
-ImageStore::~ImageStore() {
-    engrave::base::delete_all(items_);
-    s_image_store = nullptr;
-}
+ImageStore::~ImageStore() { s_image_store = nullptr; }
 
 //---------------------------------------------------------
 //   getImage
 //---------------------------------------------------------
 
-ImageStoreItem *ImageStore::get_image(loia::StrView name) const {
+ImageStoreItem *ImageStore::get_image(loia::StrView name) {
     const loia::StrView stem = loia::path::stem(name);
     if (stem.size() != 32) {
         return nullptr;
@@ -142,9 +139,9 @@ ImageStoreItem *ImageStore::get_image(loia::StrView name) const {
     for (int i = 0; i < 16; ++i) {
         hash[i] = static_cast<loia::u8>(to_int(stem[i * 2]) * 16 + to_int(stem[i * 2 + 1]));
     }
-    for (ImageStoreItem *item : items_) {
+    for (auto &item : items_) {
         if (item->hash() == hash) {
-            return item;
+            return item.get();
         }
     }
     LOGW() << "image not found: " << stem;
@@ -175,9 +172,9 @@ static loia::Vec<loia::u8> content_key(loia::Span<const loia::u8> ba) {
 
 ImageStoreItem *ImageStore::add(loia::StrView name, loia::Span<const loia::u8> ba) {
     loia::Vec<loia::u8> hash = content_key(ba);
-    for (ImageStoreItem *item : items_) {
+    for (auto &item : items_) {
         if (item->hash() == hash) {
-            return item;
+            return item.get();
         }
     }
     loia::StrView ext = loia::path::extension(name);
@@ -190,10 +187,9 @@ ImageStoreItem *ImageStore::add(loia::StrView name, loia::Span<const loia::u8> b
             c = static_cast<char>(c - 'A' + 'a');
         }
     }
-    ImageStoreItem *item = new ImageStoreItem(ext_lower);
+    auto &item = items_.emplace_back(loia::make_box<ImageStoreItem>(ext_lower));
     item->set(ba, hash);
-    items_.push_back(item);
-    return item;
+    return item.get();
 }
 
 //---------------------------------------------------------
@@ -201,12 +197,6 @@ ImageStoreItem *ImageStore::add(loia::StrView name, loia::Span<const loia::u8> b
 //---------------------------------------------------------
 
 void ImageStore::clear_unused() {
-    items_.erase_if([](ImageStoreItem *i) {
-        const bool remove = !i->is_used();
-        if (remove) {
-            delete i;
-        }
-        return remove;
-    });
+    items_.erase_if([](const auto &item) { return !item->is_used(); });
 }
 } // namespace engrave::score

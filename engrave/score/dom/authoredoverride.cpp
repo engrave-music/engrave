@@ -334,8 +334,12 @@ loia::Optional<PropertyValue> child_override(const EngravingItem &owner, Authore
     return entry ? loia::Optional(effective_value(owner, *entry)) : loia::nullopt;
 }
 
+bool accepts_child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid) {
+    return valid_child_key(owner, key) && (routed_owner(owner, key, pid) || supported_property(key.role, pid));
+}
+
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags) {
-    if (!valid_child_key(owner, key) || (!routed_owner(owner, key, pid) && !supported_property(key.role, pid))) return false;
+    if (!accepts_child_override(owner, key, pid)) return false;
     return load_child_override(owner, key, pid, value, flags);
 }
 

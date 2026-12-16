@@ -187,7 +187,8 @@ Result<Step> prepare(EditContext &context, const GenerateExcerpts &op) {
             parts.push_back(part);
         }
         for (Part *part : parts) {
-            Excerpt *excerpt = Excerpt::create_excerpts_from_parts(loia::Vec<Part *>::of(part), &master).front();
+            auto pending = Excerpt::create_excerpts_from_parts(loia::Vec<Part *>::of(part), &master);
+            Excerpt *excerpt = pending.front().release();
             master.init_and_add_excerpt(excerpt, false);
             context.created(excerpt->excerpt_score());
         }

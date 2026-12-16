@@ -269,9 +269,9 @@ void MasterScore::remove_excerpt(Excerpt *ex) {
 //   clone
 //---------------------------------------------------------
 
-Score *MasterScore::create_score() { return new Score(this, DefaultStyle::base_style()); }
+loia::Box<Score> MasterScore::create_score() { return loia::make_box<Score>(this, DefaultStyle::base_style()); }
 
-Score *MasterScore::create_score(const MStyle &s) { return new Score(this, s); }
+loia::Box<Score> MasterScore::create_score(const MStyle &s) { return loia::make_box<Score>(this, s); }
 
 //---------------------------------------------------------
 //   setPos

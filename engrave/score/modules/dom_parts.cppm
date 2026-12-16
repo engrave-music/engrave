@@ -613,9 +613,8 @@ struct InstrumentGroup {
     loia::String id;
     loia::String name;
     bool extended; // belongs to extended instruments set if true
-    loia::Vec<InstrumentTemplate *> instrument_templates;
+    loia::Vec<loia::Box<InstrumentTemplate>> instrument_templates;
     void read(XmlReader &);
-    void clear();
 
     inline InstrumentGroup() { extended = false; }
 };
@@ -640,9 +639,9 @@ struct InstrumentCatalog {
     InstrumentCatalog(const InstrumentCatalog &) = delete;
     InstrumentCatalog &operator=(const InstrumentCatalog &) = delete;
 
-    loia::Vec<InstrumentGroup *> groups;
-    loia::Vec<InstrumentGenre *> genres;
-    loia::Vec<InstrumentFamily *> families;
+    loia::Vec<loia::Box<InstrumentGroup>> groups;
+    loia::Vec<loia::Box<InstrumentGenre>> genres;
+    loia::Vec<loia::Box<InstrumentFamily>> families;
     loia::Vec<MidiArticulation> articulations;
     loia::Vec<ScoreOrder> orders;
 };
@@ -658,8 +657,6 @@ extern const InstrumentTemplate *search_template_for_instr_name_list(const loia:
                                                                      bool case_sensitive = true);
 extern const InstrumentTemplate *search_template_for_midi_program(int bank, int program, bool use_drumset = false);
 extern const InstrumentGenre *search_instrument_genre(const loia::String &id);
-
-extern void add_template_to_group(InstrumentTemplate *templ, const loia::String &group_id);
 
 extern ClefType default_clef(int patch);
 } // namespace engrave::score
@@ -1004,7 +1001,9 @@ public:
 
     loia::String staff_state_type_name() const;
 
-    inline Instrument *instrument() const { return instrument_; }
+    inline Instrument *instrument() { return instrument_.get(); }
+
+    inline const Instrument *instrument() const { return instrument_.get(); }
 
     inline void set_instrument(const Instrument *i) { *instrument_ = *i; }
 
@@ -1028,7 +1027,7 @@ private:
 
     StaffStateType staff_state_type_ = StaffStateType::INVISIBLE;
 
-    Instrument *instrument_ = nullptr;
+    loia::Box<Instrument> instrument_;
 };
 
 inline StaffState *to_staff_state(EngravingObject *e) {

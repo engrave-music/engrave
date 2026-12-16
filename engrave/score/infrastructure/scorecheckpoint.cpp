@@ -475,7 +475,7 @@ struct CheckpointAccess::Impl {
         loia::HashMap<const StaffType *, loia::Pair<StaffId, int>> staff_type_owners;
         dom_pool.for_each_live<Staff>([&](DomId id, const Staff &staff) {
             const StaffId sid{id};
-            const StaffTypeList &stl = staff.staff_type_list_;
+            const StaffTypeList &stl = *staff.staff_type_list_;
             staff_type_owners.insert_or_assign(&stl.staff_type(Fraction(0, 1)), loia::Pair<StaffId, int>{sid, 0});
             for (const auto &[tick, st_box] : stl.staff_type_changes()) {
                 staff_type_owners.insert_or_assign(st_box.get(), loia::Pair<StaffId, int>{sid, tick});
@@ -553,16 +553,16 @@ struct CheckpointAccess::Impl {
             ExcerptSnapshot ex_snap;
             ex_snap.excerpt = ex;
             if (ex) {
-                ex_snap.excerpt_score = ex->excerpt_score_;
+                ex_snap.excerpt_score = ex->excerpt_score();
                 ex_snap.name = ex->name_;
                 ex_snap.file_name = ex->file_name_;
                 ex_snap.parts = ex->parts_;
                 ex_snap.tracks_mapping = ex->tracks_mapping_;
                 ex_snap.inited = ex->inited_;
                 ex_snap.initial_part_id = ex->initial_part_id_;
-                if (ex->excerpt_score_) {
+                if (ex->excerpt_score()) {
                     auto sc_snap = loia::make_box<ScoreSnapshot>();
-                    capture_score(*ex->excerpt_score_, *sc_snap, data.stats);
+                    capture_score(*ex->excerpt_score(), *sc_snap, data.stats);
                     ex_snap.score = loia::move(sc_snap);
                 }
             }
@@ -591,12 +591,12 @@ struct CheckpointAccess::Impl {
         };
         push_unique_score(&master);
         for (Excerpt *ex : master.excerpts_) {
-            if (ex) push_unique_score(ex->excerpt_score_);
+            if (ex) push_unique_score(ex->excerpt_score());
         }
         if (MutationSession *ms = master.mutation_session()) {
             for (const DetachedRoot &root : ms->detached().sources()) {
                 if (auto *ex_ptr = loia::get_if<Excerpt *>(&root.object); ex_ptr && *ex_ptr) {
-                    push_unique_score((*ex_ptr)->excerpt_score_);
+                    push_unique_score((*ex_ptr)->excerpt_score());
                 }
             }
         }
@@ -652,7 +652,7 @@ struct CheckpointAccess::Impl {
         // Step 5: Delete newly-created Excerpt shells after clearing their Score handle containers.
         master.excerpts_.clear();
         for (Excerpt *ex : newly_created_excerpts) {
-            if (Score *s = ex->excerpt_score_) {
+            if (Score *s = ex->excerpt_score()) {
                 clear_score_dom_handles_for_shell_teardown(*s);
             }
             delete ex;
@@ -706,15 +706,15 @@ struct CheckpointAccess::Impl {
             Excerpt *ex = ex_snap.excerpt;
             if (ex) {
                 ex->master_score_ = &master;
-                ex->excerpt_score_ = ex_snap.excerpt_score;
+                LOIA_DEBUG_ASSERT(ex->excerpt_score() == ex_snap.excerpt_score);
                 ex->name_ = loia::move(ex_snap.name);
                 ex->file_name_ = loia::move(ex_snap.file_name);
                 ex->parts_ = loia::move(ex_snap.parts);
                 ex->tracks_mapping_ = loia::move(ex_snap.tracks_mapping);
                 ex->inited_ = ex_snap.inited;
                 ex->initial_part_id_ = ex_snap.initial_part_id;
-                if (ex->excerpt_score_ && ex_snap.score) {
-                    restore_score_core(*ex->excerpt_score_, **ex_snap.score);
+                if (ex->excerpt_score() && ex_snap.score) {
+                    restore_score_core(*ex->excerpt_score(), **ex_snap.score);
                 }
             }
             master.excerpts_.push_back(ex);

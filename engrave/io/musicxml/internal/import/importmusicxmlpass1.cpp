@@ -342,7 +342,7 @@ MusicXmlParserPass1::MusicXmlParserPass1(Score *score, const MusicXmlConfigurati
     // nothing
 }
 
-MusicXmlParserPass1::~MusicXmlParserPass1() { engrave::base::delete_all(credits_); }
+MusicXmlParserPass1::~MusicXmlParserPass1() = default;
 
 //---------------------------------------------------------
 //   addError
@@ -1045,7 +1045,8 @@ static VBox *add_credit_words(Score *score, const CreditWordsList &cr_words, con
 
     loia::Vec<const CreditWords *> header_words;
     loia::Vec<const CreditWords *> footer_words;
-    for (const CreditWords *w : cr_words) {
+    for (const auto &word : cr_words) {
+        const auto *w = &word;
         if (w->page == 1) {
             if (w->default_y > (page_size.height() / 2)) {
                 header_words.push_back(w);
@@ -1748,8 +1749,7 @@ void MusicXmlParserPass1::credit(CreditWordsList &credits) {
         // as the meaning of multiple credit-types is undocumented,
         // use credit-type only if exactly one was found
         loia::String crtype = (crtypes.size() == 1) ? crtypes[0] : loia::String();
-        CreditWords *cw = new CreditWords(page, crtype, defaultx, defaulty, font_size, justify, halign, valign, crwords);
-        credits.push_back(cw);
+        credits.emplace_back(page, crtype, defaultx, defaulty, font_size, justify, halign, valign, crwords);
     }
 }
 

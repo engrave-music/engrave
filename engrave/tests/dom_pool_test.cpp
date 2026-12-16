@@ -10,6 +10,7 @@
 import loia;
 import loia.test;
 import engrave;
+import engrave.api.internal;
 import engrave.score.types;
 import engrave.score.dom;
 import engrave.render;
@@ -891,25 +892,29 @@ TEST("DomPool/ScoreHandlesMStaffMoveLayoutDualModeAndCompositeTeardown") {
     CHECK(master.resolve(MasterScoreId{master_id.id}) == &master);
     CHECK(master.resolve(ObjectId{master_id.id}) == &master);
 
-    Score *excerpt1 = master.create_score();
-    const ScoreId ex1_id = EngravingObject::dom_handle<Score>(excerpt1);
-    REQUIRE(!ex1_id.is_null());
-    CHECK(ex1_id != master_id);
-    CHECK(master.resolve(ex1_id) == excerpt1);
-    CHECK(excerpt1->resolve(master_id) == &master);
-    CHECK(excerpt1->resolve(MasterScoreId{ex1_id.id}) == nullptr);
-    CHECK(excerpt1->dummy()->ownership_parent() == excerpt1);
-
-    delete excerpt1;
+    ScoreId ex1_id;
+    {
+        auto owner = master.create_score();
+        Score *excerpt1 = owner.get();
+        ex1_id = EngravingObject::dom_handle<Score>(excerpt1);
+        REQUIRE(!ex1_id.is_null());
+        CHECK(ex1_id != master_id);
+        CHECK(master.resolve(ex1_id) == excerpt1);
+        CHECK(excerpt1->resolve(master_id) == &master);
+        CHECK(excerpt1->resolve(MasterScoreId{ex1_id.id}) == nullptr);
+        CHECK(excerpt1->dummy()->ownership_parent() == excerpt1);
+    }
     CHECK(master.resolve(ex1_id) == nullptr);
 
-    Score *excerpt2 = master.create_score();
-    const ScoreId ex2_id = EngravingObject::dom_handle<Score>(excerpt2);
-    CHECK(ex2_id.index() == ex1_id.index());
-    CHECK(ex2_id.generation() == ex1_id.generation() + 1u);
-    CHECK(master.resolve(ex2_id) == excerpt2);
-    CHECK(master.resolve(ex1_id) == nullptr);
-    delete excerpt2;
+    {
+        auto owner = master.create_score();
+        Score *excerpt2 = owner.get();
+        const ScoreId ex2_id = EngravingObject::dom_handle<Score>(excerpt2);
+        CHECK(ex2_id.index() == ex1_id.index());
+        CHECK(ex2_id.generation() == ex1_id.generation() + 1u);
+        CHECK(master.resolve(ex2_id) == excerpt2);
+        CHECK(master.resolve(ex1_id) == nullptr);
+    }
 
     // 2. MStaff value-move construction, move-assignment, and teardown via handles with zero pool leaks.
     Measure *m1 = master.first_measure();
@@ -1051,95 +1056,37 @@ TEST("DomPool/ScoreHandlesMStaffMoveLayoutDualModeAndCompositeTeardown") {
     CHECK(authored->total_live() == live_before_chord);
 }
 
-TEST("DomPool/FirstWriteJournalReuseGrowthAbortAndCommit") {
-    using Pool = TypedDomPool<PoolItem, 8>;
-    Pool pool(ElementType::NOTE);
-    PoolLookupView view;
-    pool.bind_lookup_view(&view);
-    const auto [a, original] = pool.emplace(11u);
-    const auto [b, second] = pool.emplace(12u);
-    const auto [c, third] = pool.emplace(13u);
-    pool.destroy(second, b.index());
-    pool.destroy(third, c.index());
-    DomId aborted, fresh, replacement;
+TEST("DomPool/PitchJournalRestoresFirstWriteWithoutChangingMembership") {
+    auto opened = g_engine->open(write470_fixture());
+    REQUIRE(opened);
+    auto &master = master_of(**opened);
+    OwnedPtr<Chord> chord(Factory::create_chord(master.dummy()));
+    chord->set_track(0);
+    auto *a = Factory::create_note(chord.get());
+    auto *b = Factory::create_note(chord.get());
+    a->set_pitch(60, 14, 16);
+    b->set_pitch(62, 16, 18);
+    chord->add(a);
+    chord->add(b);
+    const auto count = master.dom_pool()->total_live();
     {
-        Pool::PoolJournal<> tx(pool);
-        tx.edit(a).value = 22;
-        tx.edit(a).value = 33;
-        CHECK(tx.size() == 1u);
-        aborted = pool.emplace(42u).first;
-        CHECK(aborted.index() == c.index());
-        tx.edit(aborted).value = 43;
-        pool.destroy(pool.get(aborted), aborted.index());
-        pool.destroy(original, a.index());
-        replacement = pool.emplace(99u).first;
-        CHECK(replacement.index() == a.index());
-        CHECK(tx.size() == 2u);
-        for (unsigned i = 0; i != 30; ++i) fresh = pool.emplace(i).first;
-        CHECK(pool.chunk_count() > 1);
-        tx.rollback();
+        engrave::api::PitchJournal journal;
+        journal.edit(*a).set_pitch(61, 21, 23);
+        journal.edit(*b).set_pitch(65, 13, 15);
+        journal.edit(*a).set_pitch(64, 18, 20);
+        CHECK(journal.size() == 2u);
+        journal.rollback();
+        CHECK(journal.size() == 0u);
+        CHECK(a->pitch() == 60);
+        journal.edit(*a).set_pitch(63, 11, 13);
     }
-    REQUIRE(pool.get(a) == original);
-    CHECK(original->value == 11);
-    CHECK(view.lookup_raw(a) == original);
-    CHECK(!view.lookup_raw(aborted));
-    CHECK(!pool.get(replacement));
-    CHECK(!pool.get(fresh));
-    CHECK(pool.live_count() == 1u);
-    CHECK(pool.chunk_count() == 1u);
-    const auto next = pool.emplace(1u).first;
-    const auto after = pool.emplace(2u).first;
-    CHECK(next.index() == c.index());
-    CHECK(after.index() == b.index());
-    CHECK(next.generation() > aborted.generation());
-    {
-        Pool::PoolJournal<> tx(pool);
-        tx.edit(a).value = 71;
-        tx.commit();
-    }
-    {
-        Pool::PoolJournal<> tx(pool);
-        tx.edit(a).value = 72;
-    }
-    CHECK(original->value == 71);
-    pool.destroy(original, a.index());
-    auto [reuse, ptr] = pool.emplace(3u);
-    CHECK(reuse.index() == replacement.index());
-    CHECK(reuse.generation() > replacement.generation());
-    pool.destroy(ptr, reuse.index());
-    pool.destroy(pool.get(next), next.index());
-    pool.destroy(pool.get(after), after.index());
-    pool.bind_lookup_view(nullptr);
-}
-
-TEST("DomPool/JournalInertOwnedImageAndGenerationExhaustion") {
-    struct Owned {
-        loia::String text;
-
-        explicit Owned(loia::StrView s) : text(s) {}
-    };
-
-    using Pool = TypedDomPool<Owned, 8>;
-    Pool pool(ElementType::NOTE);
-    auto [id, item] = pool.emplace("a string long enough to own separately allocated storage");
-    pool.set_generation_for_test(id.index(), DomId::max_generation - 1);
-    id = DomId::make(1u, DomId::max_generation - 1, ElementType::NOTE);
-    DomId provisional;
-    {
-        Pool::PoolJournal<> tx(pool);
-        tx.edit(id).text = "changed";
-        pool.destroy(item, id.index());
-        CHECK(!pool.release_all_chunks());
-        provisional = pool.emplace("replacement").first;
-        CHECK(provisional.generation() == DomId::max_generation);
-    }
-    REQUIRE(pool.get(id));
-    CHECK(pool.get(id)->text == "a string long enough to own separately allocated storage");
-    pool.destroy(item, id.index());
-    const auto [new_id, next] = pool.emplace("next");
-    CHECK(!pool.get(provisional));
-    CHECK(new_id.index() != provisional.index());
-    pool.destroy(next, new_id.index());
+    CHECK(a->pitch() == 60);
+    CHECK(a->tpc1() == 14);
+    CHECK(a->tpc2() == 16);
+    CHECK(b->pitch() == 62);
+    CHECK(b->tpc1() == 16);
+    CHECK(b->tpc2() == 18);
+    CHECK(master.dom_pool()->total_live() == count);
 }
 
 TEST("DomPool/RollbackDoesNotReissueProvisionalOrSaturatedHandles") {

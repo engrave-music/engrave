@@ -293,9 +293,10 @@ static bool has_not_defined_drum_pitch(const loia::BTreeSet<int> &track_pitches,
 static const InstrumentTemplate *find_instrument(const loia::String &group_id, const loia::String &instr_id) {
     const InstrumentTemplate *instr = nullptr;
 
-    for (const InstrumentGroup *group : instrument_catalog().groups) {
+    for (const auto &group : instrument_catalog().groups) {
         if (group->id == group_id) {
-            for (const InstrumentTemplate *templ : group->instrument_templates) {
+            for (const auto &entry_box : group->instrument_templates) {
+                const auto *templ = entry_box.get();
                 if (templ->id == instr_id) {
                     instr = templ;
                     break;
@@ -334,8 +335,9 @@ static const InstrumentTemplate *find_closest_instrument(const GM1Program progra
     int min_missing_pitches = loia::max_value<int>();
     const InstrumentTemplate *closest_template = nullptr;
 
-    for (const InstrumentGroup *group : instrument_catalog().groups) {
-        for (const InstrumentTemplate *templ : group->instrument_templates) {
+    for (const auto &group : instrument_catalog().groups) {
+        for (const auto &entry_box : group->instrument_templates) {
+            const auto *templ = entry_box.get();
             if (templ->staff_group == StaffGroup::TAB) {
                 continue;
             }
@@ -390,8 +392,9 @@ static loia::Vec<const InstrumentTemplate *> find_instruments_for_program(const 
         track_pitches = find_all_pitches(track);
     }
 
-    for (const InstrumentGroup *group : instrument_catalog().groups) {
-        for (const InstrumentTemplate *templ : group->instrument_templates) {
+    for (const auto &group : instrument_catalog().groups) {
+        for (const auto &entry_box : group->instrument_templates) {
+            const auto *templ = entry_box.get();
             if (pref_instr && templ->id == pref_instr->id) {
                 continue;
             }
