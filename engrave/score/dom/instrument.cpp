@@ -831,7 +831,10 @@ loia::String Instrument::music_xml_id() const { return music_xml_id_; }
 
 loia::String Instrument::track_name() const { return track_name_; }
 
-void Instrument::set_track_name(const loia::String &s) { track_name_ = s; }
+void Instrument::set_track_name(const loia::String &s) {
+    if (master_ && master_->dom_pool()->recorder) master_->dom_pool()->before_write(owner_.owner_id);
+    track_name_ = s;
+}
 
 loia::String Instrument::name_as_xml_text() const { return instrument_label_.long_name(); }
 

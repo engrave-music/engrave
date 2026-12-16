@@ -296,20 +296,8 @@ Result<Step> prepare(EditContext &context, const SetLayoutBreak &op) {
             return invalid(loia::format("a {} is not a measure or a frame", (*object)->type_name()));
         }
         auto *mb = engrave::score::to_measure_base(*object);
-        if (context.journal()) {
-            // Section breaks can change numbering, repeats and linked parts. Even
-            // a line/page break can replace a conflicting break or affect a lock.
-            if (!mb->is_measure() || mb->is_layout_owned() || engrave::score::to_measure(mb)->is_mm_rest() ||
-                (kind != LayoutBreakType::LINE && kind != LayoutBreakType::PAGE) || !mb->score()->system_locks()->entries().empty() ||
-                !mb->score()->page_locks()->entries().empty())
-                return context.require_checkpoint();
-            for (const auto *item : mb->el()) {
-                if (!item->is_layout_break()) continue;
-                if (item->has_links() || engrave::score::to_layout_break(item)->layout_break_type() != kind)
-                    return context.require_checkpoint();
-            }
-        }
-        return context.publish([mb, on, kind](EditContext &) { mb->change_break(on, kind); });
+        mb->change_break(on, kind);
+        return {};
     };
 }
 

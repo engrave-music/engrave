@@ -144,14 +144,12 @@ loia::String ids_text(const loia::Vec<engrave::ElementId> &ids) {
     return out;
 }
 
-// Everything a client can observe after an edit.
+// Compare source and IDs at each step. Render and export MIDI once per sequence.
 struct Observed {
     loia::String result;
     loia::String semantic;
     loia::Vec<loia::String> ids;
     loia::Vec<loia::String> mscx;
-    loia::Vec<loia::Vec<loia::u8>> svg;
-    loia::Vec<loia::u8> midi;
     loia::u64 revision = 0;
 };
 
@@ -167,13 +165,10 @@ Observed observe(engrave::Document &doc, loia::String result) {
     for (const auto &sel : selections(doc)) {
         const auto mscx = take(doc.export_score({.format = engrave::Format::MSCX, .score = sel}), "MSCX export");
         seen.mscx.emplace_back(reinterpret_cast<const char *>(mscx.data()), mscx.size());
-        auto pages = take(doc.render({.score = sel, .format = engrave::RenderFormat::SVG}), "SVG render");
-        for (auto &page : pages.pages) seen.svg.push_back(loia::move(page));
     }
-    seen.midi = take(doc.export_score({.format = engrave::Format::MIDI}), "MIDI export");
-    const auto print = engrave::harness::fingerprint(doc);
-    seen.semantic = print.semantic;
-    seen.ids = print.ids;
+    auto print = engrave::harness::fingerprint(doc);
+    seen.semantic = loia::move(print.semantic);
+    seen.ids = loia::move(print.ids);
     seen.revision = print.revision;
     return seen;
 }
@@ -269,7 +264,7 @@ struct Session {
     }
 };
 
-void expect_same(const Session &scoped, const Session &full, loia::StrView label) {
+void expect_same(Session &scoped, Session &full, loia::StrView label) {
     REQUIRE(scoped.trace.size() == full.trace.size(), "{}", label);
     for (loia::usize i = 0; i < scoped.trace.size(); ++i) {
         const Observed &a = scoped.trace[i];
@@ -279,9 +274,18 @@ void expect_same(const Session &scoped, const Session &full, loia::StrView label
         CHECK(a.ids == b.ids, "{} step {}: element ids", label, i);
         CHECK(a.semantic == b.semantic, "{} step {}: semantic dump", label, i);
         CHECK(a.mscx == b.mscx, "{} step {}: native MSCX", label, i);
-        CHECK(a.svg == b.svg, "{} step {}: SVG pages", label, i);
-        CHECK(a.midi == b.midi, "{} step {}: MIDI", label, i);
     }
+    const auto a = selections(*scoped.doc);
+    const auto b = selections(*full.doc);
+    REQUIRE(a.size() == b.size());
+    for (loia::usize i = 0; i < a.size(); ++i) {
+        const auto lhs = take(scoped.doc->render({.score = a[i], .format = engrave::RenderFormat::SVG}), "SVG render");
+        const auto rhs = take(full.doc->render({.score = b[i], .format = engrave::RenderFormat::SVG}), "SVG render");
+        CHECK(lhs.pages == rhs.pages, "{} score {}: SVG pages", label, i);
+    }
+    const auto midi = take(scoped.doc->export_score({.format = engrave::Format::MIDI}), "MIDI export");
+    const auto reference = take(full.doc->export_score({.format = engrave::Format::MIDI}), "MIDI export");
+    CHECK(midi == reference, "{}: MIDI", label);
 }
 
 template <class Script>

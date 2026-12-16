@@ -302,14 +302,13 @@ TEST("SpannerMap/LinkedVoltasInsertTimeAndRollback") {
     a->set_tick({1, 4});
     map.add_spanner(a.get());
     oracle.add(a.get());
-    auto checkpoint = ScoreCheckpoint::capture(score);
+    score.begin_transaction();
     score.mutation_session()->begin();
     b->unlink();
     a->set_tick({1, 1});
     REQUIRE(map.remove_spanner(a.get()));
     map.add_spanner(b.get());
-    loia::move(checkpoint).rollback(score);
-    score.mutation_session()->end(true);
+    score.finish_transaction(false);
     oracle.check(map, 0, 480);
     REQUIRE(map.remove_spanner(a.get()));
     REQUIRE(oracle.remove(a.get()));

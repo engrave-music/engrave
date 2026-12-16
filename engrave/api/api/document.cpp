@@ -202,10 +202,8 @@ Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> 
 Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
     auto &st = *impl_->state;
     st.engine->check_thread();
-    loia::Optional<engrave::score::ScoreCheckpoint> checkpoint;
-    loia::Optional<engrave::score::ScopedDeferCleanupDetached> defer_cleanup;
-    loia::u64 saved_revision = st.revision;
-    bool recording = false;
+    loia::Optional<engrave::score::ScopedTransaction> transaction;
+    const auto saved_revision = st.revision;
     bool executing = false;
     const auto output_count = st.layout_outputs.size();
     const auto attempt = [&]() -> Result<EditResult> {
@@ -220,13 +218,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
             if (master.source_revision() == loia::max_value<loia::u64>())
                 return loia::Unexpected(
                     Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
-            if (master.mutation_session()->undo_backend == engrave::score::UndoBackend::JOURNAL) {
-                master.begin_transaction();
-                recording = true;
-            } else {
-                checkpoint.emplace(engrave::score::ScoreCheckpoint::capture(master));
-            }
-            defer_cleanup.emplace(master.mutation_session());
+            transaction.emplace(master);
         }
         auto steps = guard.prepare_batch(batch);
         if (!steps) return loia::Unexpected(steps.error());
@@ -235,29 +227,17 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         executing = true;
         return guard.execute(steps->as_span(), options.mode);
     };
-    if (options.mode == EditMode::Prefix) return attempt();
-
-    Result<EditResult> result = attempt();
-    if (recording) {
-        st.master->finish_transaction(result.has_value());
-        if (!result) {
-            while (st.layout_outputs.size() > output_count && !st.layout_outputs.back()->score()) st.layout_outputs.pop_back();
-            st.revision = saved_revision;
-        }
-    }
-    if (result || (!checkpoint && !recording)) {
-        defer_cleanup.reset();
-        if (result && (recording || checkpoint)) {
-            checkpoint.reset();
-            st.master->mutation_session()->cleanup_detached();
-        }
+    // Let steps, target caches and the ID diff release all borrowed objects first.
+    auto result = attempt();
+    if (!transaction) return result;
+    if (result) {
+        transaction->commit();
         return result;
     }
-
-    // The guard, its closures and the registry diff must be gone before rollback
-    // restores the DOM they reference.
+    transaction.reset();
+    while (st.layout_outputs.size() > output_count && !st.layout_outputs.back()->score()) st.layout_outputs.pop_back();
+    st.revision = saved_revision;
     auto error = loia::move(result.error());
-    if (checkpoint) st.rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
     error.poisoned = false;
     error.applied_ops.clear();
     if (!executing || !error.op_index) return loia::Unexpected(loia::move(error));

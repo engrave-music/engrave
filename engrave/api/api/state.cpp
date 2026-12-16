@@ -498,31 +498,6 @@ Result<void> DocumentState::restore_snapshot(const Snapshot &snapshot, bool adva
     return {};
 }
 
-void DocumentState::rollback_score_checkpoint(engrave::score::ScoreCheckpoint checkpoint, loia::u64 saved_revision) {
-    auto &score_master = *master;
-    score_master.mutation_session()->end_for_rollback();
-    score_master.eid_register()->end_id_diff();
-    for (auto &output : layout_outputs) {
-        if (output->score()) output->clear();
-    }
-    loia::move(checkpoint).rollback(score_master);
-    const auto live_scores = score_master.score_list();
-    for (loia::usize i = layout_outputs.size(); i > 0; --i) {
-        auto *store_score = layout_outputs[i - 1]->score();
-        const bool alive = store_score != nullptr && loia::find(live_scores.begin(), live_scores.end(), store_score) != live_scores.end();
-        if (!alive) layout_outputs.erase(layout_outputs.begin() + (i - 1));
-    }
-    revision = saved_revision;
-    poisoned = false;
-    reset_incremental_states();
-    score_master.eid_register()->end_id_diff();
-    for (auto *score : live_scores) {
-        score->layout_data_store()->layout_state.revision = geometry_generation;
-        score->layout_data_store()->layout_state.font_generation = engine->font_generation;
-        score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
-    }
-}
-
 } // namespace engrave
 
 namespace engrave::runtime {

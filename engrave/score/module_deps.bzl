@@ -1382,11 +1382,6 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
-        "infrastructure/dompoolstore_snapshot.cpp": [
-            "engrave.score.dom",
-            "engrave.score.types",
-            "loia",
-        ],
         "infrastructure/layoutdatastore.cpp": [
             "engrave.base",
             "engrave.draw",
@@ -1395,19 +1390,19 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
-        "infrastructure/scorecheckpoint.cpp": [
+        "infrastructure/sourcemembership.cpp": [
+            "engrave.base",
+            "engrave.draw",
+            "engrave.score.dom",
+            "engrave.score.types",
+            "loia",
+        ],
+        "infrastructure/transactionjournal.cpp": [
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.playback",
-            "engrave.score.types",
-            "loia",
-        ],
-        "infrastructure/sourcemembership.cpp": [
-            "engrave.base",
-            "engrave.draw",
-            "engrave.score.dom",
             "engrave.score.types",
             "loia",
         ],

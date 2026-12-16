@@ -46,7 +46,6 @@ loia::Vec<OpCase> &cases() {
 Fingerprint fingerprint(Document &document) {
     MasterScore &master = master_of(document);
     Fingerprint print;
-    for (Score *score : master.score_list()) score->ensure_layout();
     print.semantic = engrave::runtime::dump_json(engrave::runtime::semantic_dump(&master), 1);
     for (const LiveId &entry : live_ids(master)) {
         print.ids.push_back(loia::format("{} {} {}/{}/{}", to_string(entry.id), entry.object->type_name(), entry.placement.score,
@@ -169,11 +168,15 @@ loia::String run_case(Engine &engine, const OpCase &op_case, loia::StrView fixtu
     auto opened = engine.open(fixture);
     if (!opened) return "fail: " + opened.error().message;
     auto document = loia::move(*opened);
-    const Fingerprint before = fingerprint(*document);
+    const auto after_layout = [](Document &doc) {
+        for (Score *score : master_of(doc).score_list()) score->ensure_layout();
+        return fingerprint(doc);
+    };
+    const Fingerprint before = after_layout(*document);
     const Batch batch = op_case.make(*document);
     const auto result = document->edit(batch, before.revision);
     if (!result) return loia::format("fail: the batch failed: {}", to_string(result.error().code));
-    const Fingerprint after = fingerprint(*document);
+    const Fingerprint after = after_layout(*document);
     if (after.revision != before.revision + 1) return loia::format("fail: revision {} after {}", after.revision, before.revision);
     if (const loia::String problem = inv(*document); !problem.empty()) return "fail: INV: " + problem;
     if (const loia::String problem = op_case.expect(*document, before, after); !problem.empty()) return "fail: " + problem;
@@ -182,7 +185,7 @@ loia::String run_case(Engine &engine, const OpCase &op_case, loia::StrView fixtu
     if (!saved) return "fail: the save failed";
     auto reopened = engine.open(saved->as_span());
     if (!reopened) return "fail: the reopen failed";
-    const Fingerprint again = fingerprint(**reopened);
+    const Fingerprint again = after_layout(**reopened);
     if (again.semantic != after.semantic) return "fail: the reopen changed the semantic dump";
     if (again.ids != after.ids) return "fail: the reopen changed the ids";
     return {};

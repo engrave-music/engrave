@@ -206,7 +206,7 @@ enum struct DomPoolKind : loia::u8 {
     LayoutPool = 2,
 };
 
-// Issuance is outside checkpoint images. Detached builders can issue before
+// Issuance is outside transaction images. Detached builders can issue before
 // adoption, and even an aborted insertion can never alias a subsequent entry.
 inline loia::u64 issue_entry_serial() noexcept {
     static loia::Atomic<loia::u64> next{1};
@@ -1106,37 +1106,6 @@ export namespace engrave::score {
 // Process-wide unique stamps: equal stamps imply equal content, even across
 // copies, rollbacks and different scores.
 loia::u64 next_content_revision() noexcept;
-
-struct ScoreCheckpoint {
-    struct Data;
-
-    ScoreCheckpoint() noexcept;
-    ScoreCheckpoint(ScoreCheckpoint &&) noexcept;
-    ScoreCheckpoint &operator=(ScoreCheckpoint &&) noexcept;
-    ~ScoreCheckpoint() noexcept;
-
-    ScoreCheckpoint(const ScoreCheckpoint &) = delete;
-    ScoreCheckpoint &operator=(const ScoreCheckpoint &) = delete;
-
-    inline explicit operator bool() const noexcept { return data_.has_value(); }
-
-    static ScoreCheckpoint capture(MasterScore &master);
-    void rollback(MasterScore &master) &&;
-
-    // What capture() had to copy; unchanged values share the previous checkpoint's images.
-    struct Stats {
-        loia::usize styles_copied = 0;
-        loia::usize chord_lists_copied = 0;
-        bool eid_register_copied = false;
-    };
-
-    Stats stats() const noexcept;
-
-private:
-    explicit ScoreCheckpoint(loia::Box<Data> data) noexcept;
-
-    loia::Optional<loia::Box<Data>> data_;
-};
 
 } // namespace engrave::score
 

@@ -258,13 +258,12 @@ TEST("AuthoredLayout/DecorationRollback") {
     const auto first = score.first_measure()->source_handle();
     const auto last = score.first_measure()->next_measure()->source_handle();
     const AuthoredTarget target = MMRestDecorationTarget{first, last, 0, MMRestDecorationSlot::Rest};
-    auto checkpoint = ScoreCheckpoint::capture(score);
+    score.begin_transaction();
     score.mutation_session()->begin();
     REQUIRE(reset_authored(score, target, Pid::MMREST_NUMBER_OFFSET));
     CHECK(!get_authored(score, target, Pid::MMREST_NUMBER_OFFSET));
     REQUIRE(set_authored(score, target, Pid::COLOR, Color(1, 2, 3)));
-    loia::move(checkpoint).rollback(score);
-    score.mutation_session()->end_for_rollback();
+    score.finish_transaction(false);
     CHECK(score.source_revision() == revision);
     CHECK(source_native(score) == xml);
     expect_no_layout(score);

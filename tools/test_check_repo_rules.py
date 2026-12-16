@@ -188,6 +188,22 @@ class CppRulesTest(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertTrue(errors[0].startswith(f"engrave/score/dom/{filename}:"), errors)
 
+    def test_retired_rollback_mechanisms(self) -> None:
+        with EngineTree() as tree:
+            for name in (
+                "can_use_edit_journal",
+                "PitchJournal",
+                "EditJournal",
+                "prepare_rhythm_neutral_commit",
+                "is_rhythm_neutral_style",
+                "ScoreCheckpoint",
+            ):
+                write(tree.root, f"engrave/score/{name}.cpp", f"{name}();\n")
+            write(tree.root, "engrave/score/traits.cpp", "DomPoolSnapshotTraits<T> t;\n")
+            errors = tree.audit()
+            self.assertEqual(len(errors), 6, errors)
+            self.assertTrue(all("retired rollback mechanism" in error for error in errors))
+
     def test_declaration_rules_include_tests_but_skip_thirdparty(self) -> None:
         bad = "class Widget { mutable int x; virtual void f(); };\nstd::vector<int> v;\nvoid g(int x) { (void)x; }\n"
         with EngineTree() as tree:

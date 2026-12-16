@@ -142,20 +142,19 @@ TEST("EditResultTest/ConvertedResultProducersReturnEditRejected") {
         range.read(m0->first(), m1->next_measure() ? m1->next_measure()->first() : nullptr);
         CHECK(range.ticks() > single_measure);
         {
-            ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
+            master.begin_transaction();
             master.mutation_session()->begin();
             auto written = range.write(&master, last->tick());
             REQUIRE(!written);
             CHECK(written.error().code == engrave::ErrorCode::EDIT_REJECTED);
             CHECK(written.error().message == "the engine refused it: CORRUPTED_MEASURE");
-            loia::move(cp).rollback(master);
-            master.mutation_session()->end_for_rollback();
+            master.finish_transaction(false);
         }
         REQUIRE(master.sanity_check().has_value());
     }
 }
 
-TEST("EditResultTest/AtomicBatchSetKeySigAndFailingOpRestoresCheckpoint") {
+TEST("EditResultTest/AtomicBatchSetKeySigAndFailingOpRestoresScore") {
     auto doc = open_golden("hairpins_and_repeats.mscx");
     REQUIRE(doc);
     MasterScore &master = master_of(**doc);
@@ -190,7 +189,7 @@ TEST("EditResultTest/AtomicBatchSetKeySigAndFailingOpRestoresCheckpoint") {
     }
 
     // 2. Direct apply_change_key_sig(..., evt_in_staff=false) routes removal through mutate_remove_element
-    //    and DetachedStore::retire_source so ScoreCheckpoint rollback restores the KeySig & Segment cleanly.
+    //    and DetachedStore::retire_source so rollback restores the KeySig & Segment cleanly.
     {
         // First commit a key signature at measure 1 so there is an authored KeySig + Segment to remove.
         loia::Vec<engrave::Op> add_ks;
@@ -210,14 +209,13 @@ TEST("EditResultTest/AtomicBatchSetKeySigAndFailingOpRestoresCheckpoint") {
         const loia::String before_rollback_xml = export_mscx_bytes(**doc);
         const loia::u64 live_before = master.dom_pool()->total_live();
 
-        ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
+        master.begin_transaction();
         master.mutation_session()->begin();
         apply_change_key_sig(ks, ks->key_sig_event(), ks->show_courtesy(), /*evt_in_staff=*/false);
         CHECK(master.mutation_session()->detached().has_sources());
         CHECK(!master.mutation_session()->detached().has_layout());
 
-        loia::move(cp).rollback(master);
-        master.mutation_session()->end_for_rollback();
+        master.finish_transaction(false);
 
         CHECK(!master.mutation_session()->detached().has_sources());
         CHECK(!master.mutation_session()->detached().has_layout());

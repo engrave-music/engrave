@@ -330,6 +330,10 @@ _MUSE_MACRO_RE = re.compile(
 )
 _DEAD_LAYOUT_MACRO_RE = re.compile(r"\b(?:LAYOUT_CALL\w*|LD_INDEPENDENT|LD_CONDITION)\b")
 _VOID_CAST_RE = re.compile(r"\(\s*void\s*\)\s*(?:[A-Za-z_(&*!~+-]|::)")
+_RETIRED_UNDO_RE = re.compile(
+    r"\b(?:can_use_edit_journal|PitchJournal|EditJournal|prepare_rhythm_neutral_commit|is_rhythm_neutral_style|"
+    r"ScoreCheckpoint|UndoBackend|DomPoolSnapshot|PoolSnapshot|try_journal|require_checkpoint)\b"
+)
 _BANNED_STD_RE = re.compile(r"\bstd::(" + "|".join(BANNED_STD_IDENTIFIERS) + r")\b")
 _BANNED_MODULE_IMPORT_RE = re.compile(
     r'^[ \t]*(?:export\s+)?import\s+(?:std(?:\.compat)?\s*;|<[^>]+>\s*;|"[^"]+"\s*;)',
@@ -503,6 +507,9 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         rel = _rel(source, repo_root)
         text = source.read_text(encoding="utf-8")
         stripped = strip_cpp_comments_and_strings(text)
+
+        for match in _RETIRED_UNDO_RE.finditer(text):
+            errors.append(_at(rel, text, match, f"retired rollback mechanism '{match.group(0)}'"))
 
         if "class" in stripped:
             no_templates = _blank_template_param_lists(stripped)

@@ -789,7 +789,7 @@ struct TieJumpPoint {
 
     inline bool active() const { return active_; }
 
-    inline void set_active(bool v) { active_ = v; }
+    void set_active(bool v);
 
     void change_active(bool v);
 

@@ -133,21 +133,6 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
     if (!props) return loia::Unexpected(props.error());
     return [start = loia::move(start), end = loia::move(end), type, to_bar_end,
             props = loia::move(*props)](EditContext &context) -> Result<void> {
-        if (context.journal() && type != ElementType::SLUR && type != ElementType::HAIRPIN && type != ElementType::OTTAVA &&
-            type != ElementType::TEXTLINE && type != ElementType::PEDAL)
-            return context.require_checkpoint();
-        if (auto *journal = context.journal()) journal->created_types[context.op()] = type;
-        auto line = [&](const SegmentTrack &first, const engrave::score::Fraction &to) -> Result<void> {
-            auto *score = first.segment->score();
-            auto from = first.segment->tick();
-            return context.publish([score, type, track = first.track, from, to, props](EditContext &ctx) {
-                // These registered line factories always construct a segment line.
-                auto *spanner = engrave::score::to_spanner(engrave::score::Factory::create_item(type, score->dummy()));
-                add_at_ticks(spanner, track, from, to);
-                set_line_properties(*spanner, props);
-                ctx.created(spanner);
-            });
-        };
         Spanner *spanner = nullptr;
         if (to_bar_end) {
             auto first = line_endpoint(context, start);
@@ -160,7 +145,6 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             const auto to = (*measure)->end_tick();
             if (to <= from) return invalid("end: the barline must follow the start of the spanner");
 
-            if (context.journal()) return line(*first, to);
             engrave::score::OwnedPtr<EngravingItem> item(engrave::score::Factory::create_item(type, score->dummy()));
             if (!item || !item->is_spanner() || engrave::score::to_spanner(item.get())->anchor() != Spanner::Anchor::SEGMENT) {
                 return invalid("a bar-end spanner must be anchored to segments");
@@ -189,11 +173,7 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             Score *score = (*first)->score();
             if ((*last)->score() != score) return invalid("a spanner starts and ends in one score");
             if ((*last)->is_before(*first)) return rejected("end: the slur end precedes the start");
-            return context.publish([score, start_cr = *first, end_cr = *last, props](EditContext &ctx) {
-                auto *added = score->add_slur(start_cr, end_cr, nullptr);
-                set_line_properties(*added, props);
-                ctx.created(added);
-            });
+            spanner = score->add_slur(*first, *last, nullptr);
         } else {
             auto first = line_endpoint(context, start);
             if (!first) return loia::Unexpected(first.error());
@@ -204,7 +184,6 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             const auto from = first->segment->tick();
             const auto to = last->segment->tick();
             if (to <= from) return rejected("end: the end onset must follow the start");
-            if (context.journal()) return line(*first, to);
             engrave::score::OwnedPtr<EngravingItem> created(engrave::score::Factory::create_item(type, score->dummy()));
             if (!created || !created->is_spanner() || engrave::score::to_spanner(created.get())->anchor() != Spanner::Anchor::SEGMENT)
                 return invalid("the spanner must be anchored to segments");

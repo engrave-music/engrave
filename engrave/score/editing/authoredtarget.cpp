@@ -262,24 +262,12 @@ static bool change_authored(Score &score, const AuthoredTarget &target, Pid pid,
     auto *session = master.mutation_session();
     const auto apply = [&] { return session->mutate_authored(score, target, pid, value, flags, reset); };
     if (session->is_active()) return apply();
-    loia::Optional<ScoreCheckpoint> checkpoint;
-    if (session->undo_backend == UndoBackend::JOURNAL)
-        master.begin_transaction();
-    else
-        checkpoint.emplace(ScoreCheckpoint::capture(master));
-    bool committed;
-    {
-        ScopedDeferCleanupDetached defer(session);
-        session->begin();
-        committed = apply() && !session->reject_after(RollbackPoint::AUTHORED) && session->prepare_commit() && session->commit_prepared();
-        if (!committed) session->end_for_rollback();
-        if (!checkpoint)
-            master.finish_transaction(committed);
-        else if (!committed)
-            loia::move(*checkpoint).rollback(master);
-    }
-    if (committed) session->cleanup_detached();
-    return committed;
+    ScopedTransaction transaction(master);
+    session->begin();
+    if (!apply() || session->reject_after(RollbackPoint::AUTHORED) || !session->prepare_commit() || !session->commit_prepared())
+        return false;
+    transaction.commit();
+    return true;
 }
 
 bool set_authored(Score &score, const AuthoredTarget &target, Pid pid, const PropertyValue &value, PropertyFlags flags) {

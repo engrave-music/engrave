@@ -57,6 +57,11 @@ Tie *TieJumpPoint::end_tie() const {
     return n ? n->tie_back() : nullptr;
 }
 
+void TieJumpPoint::set_active(bool v) {
+    if (jump_point_list_) jump_point_list_->note()->before_write();
+    active_ = v;
+}
+
 void TieJumpPoint::change_active(bool v) {
     Note *n = note();
     Score *score = n ? n->score() : nullptr;
@@ -72,6 +77,7 @@ void TieJumpPoint::change_active(bool v) {
 
 TieJumpPoint *TieJumpPointList::add(Note *target, bool active, int index, bool following) {
     auto item = loia::make_box<TieJumpPoint>(target, active, index, following);
+    note_->before_write();
     record_repeat_write(*note_);
     item->set_jump_point_list(this);
     item->serial_ = issue_entry_serial();
@@ -83,6 +89,7 @@ TieJumpPoint *TieJumpPointList::add(Note *target, bool active, int index, bool f
 
 void TieJumpPointList::clear() {
     if (jump_points_.empty()) return;
+    note_->before_write();
     record_repeat_write(*note_);
     for (const auto &jump_point : jump_points_) {
         Tie *end_tie = jump_point->end_tie();

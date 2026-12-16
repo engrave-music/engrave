@@ -858,8 +858,6 @@ struct SpannerMap {
 #endif
 
 private:
-    friend struct CheckpointAccess;
-    SpannerMap snapshot() const;
     void query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit) const;
     struct Data;
     loia::Box<Data> data_;

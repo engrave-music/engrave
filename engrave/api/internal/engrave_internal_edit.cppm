@@ -199,74 +199,12 @@ protected:
     loia::Vec<loia::Vec<engrave::score::SourceHandle>> created_;
 };
 
-struct EditContext;
-
-// During admission only the pitch triple must be visible to another selector.
-// All ownership, registry and derived-state writes are held as ordered, resolved
-// publications. No provisional handle ever crosses the admission boundary.
-struct PitchJournal {
-    using Note = engrave::score::Note;
-    PitchJournal() = default;
-    PitchJournal(const PitchJournal &) = delete;
-    PitchJournal &operator=(const PitchJournal &) = delete;
-
-    ~PitchJournal() { rollback(); }
-
-    inline Note &edit(Note &note) {
-        if (seen_.insert(note.dom_id()).second) entries_.push_back({&note, note.pitch(), note.tpc1(), note.tpc2()});
-        return note;
-    }
-
-    inline loia::usize size() const noexcept { return entries_.size(); }
-
-    inline void rollback() noexcept {
-        while (!entries_.empty()) {
-            const auto &image = entries_.back();
-            image.note->set_pitch(image.pitch, image.concert, image.written);
-            entries_.pop_back();
-        }
-        seen_.clear();
-    }
-
-private:
-    struct PitchImage {
-        Note *note;
-        int pitch, concert, written;
-    };
-
-    loia::HashSet<engrave::score::DomId> seen_;
-    loia::Vec<PitchImage> entries_;
-};
-
-struct EditJournal {
-    PitchJournal notes;
-    loia::Vec<loia::UniqueFn<void(EditContext &)>> publications;
-    loia::Vec<engrave::score::ElementType> created_types;
-    bool fallback = false;
-};
-
 struct EditContext : TargetContext {
     inline explicit EditContext(engrave::score::MasterScore &master) : TargetContext(master), master_(master) {}
 
     inline engrave::score::MasterScore &master() const { return master_; }
 
     Result<engrave::score::Score *> score(const ScoreSel &selection) const;
-
-    inline EditJournal *journal() const noexcept { return journal_; }
-
-    inline Result<void> require_checkpoint() {
-        journal_->fallback = true;
-        return {};
-    }
-
-    template <typename Fn>
-    inline Result<void> publish(Fn &&apply) {
-        if (journal_)
-            journal_->publications.emplace_back(loia::forward<Fn>(apply));
-        else
-            apply(*this);
-        return {};
-    }
 
     // Records an element the running operation created, for OpRef and OpResult.
     void created(engrave::score::EngravingObject *object);
@@ -295,7 +233,6 @@ private:
     friend struct BatchGuard;
 
     Result<Step> prepare_op(const Op &op);
-    EditJournal *journal_ = nullptr;
     DocumentState *document_ = nullptr;
     loia::Optional<loia::Vec<ScoreMix>> mixes_;
     engrave::score::MasterScore &master_;
@@ -375,8 +312,6 @@ struct EditContext::Nested {
     loia::Vec<OperationReads> reads;
 };
 
-bool can_use_edit_journal(engrave::score::MasterScore &master, const Batch &batch);
-
 // Owns references to the current score throughout a single edit transaction.
 struct BatchGuard {
     explicit BatchGuard(Document &document);
@@ -388,9 +323,8 @@ private:
 
     Result<void> admit(loia::Optional<loia::u64> expected_revision) const;
     Result<loia::Vec<Step>> prepare_batch(const Batch &batch);
-    loia::Optional<Result<EditResult>> try_journal(const Batch &batch, loia::Vec<Step> &steps);
     Result<EditResult> execute_mix(loia::Vec<Step> steps, EditMode mode);
-    Result<EditResult> execute(loia::Span<Step> steps, EditMode mode, EditJournal *validated = nullptr);
+    Result<EditResult> execute(loia::Span<Step> steps, EditMode mode);
 
     Document &document_;
     EditContext context_;

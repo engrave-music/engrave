@@ -165,8 +165,7 @@ inline constexpr NormalizeDeps linked = 1u << 8;       // derived identities in 
 inline constexpr NormalizeDeps all = timeline | repeats | anchors | signatures | fret_boxes | midi_mapping | general | local | linked;
 } // namespace normalize_dep
 
-// What the next normalization of one score must repair. Value-owned and
-// captured with the score by ScoreCheckpoint.
+// Pending normalization work is captured with the hot score header.
 struct NormalizeState {
     enum struct Scope : loia::u8 { CLEAN, MEASURES, FULL };
     // Position of the score in the run that has it queued.
@@ -1119,10 +1118,6 @@ private:
     MStyle style_;
     ChordList chord_list_;
     loia::u64 chord_list_revision_ = next_content_revision();
-    // MStyle shares its own storage. Keep only the last revision for checkpoint statistics.
-    loia::u64 checkpoint_style_revision_ = 0;
-    loia::Optional<loia::Arc<const ChordList>> checkpoint_chord_list_;
-    loia::u64 checkpoint_chord_list_revision_ = 0;
 
     bool show_invisible_ = true;
     bool show_unprintable_ = true;
@@ -1410,7 +1405,7 @@ private:
     loia::Box<ScoreAutomationController> automation_controller_;
     bool expand_repeats_ = true;
 
-    // Owns released Box<Excerpt> pointers in score order for score_list() and checkpoint identity.
+    // Owns released Box<Excerpt> pointers in score order for score_list() and rollback identity.
     loia::Vec<Excerpt *> excerpts_;
 
     struct Binding {
@@ -1419,7 +1414,7 @@ private:
     };
 
     // The reverse index owns the live listeners. Neither moves of the mapping
-    // vector nor checkpoint copies can transfer a subscription by accident.
+    // vector nor journal copies can transfer a subscription by accident.
     loia::FlatMap<ChannelRef, loia::Vec<Binding>> channel_bindings_;
     loia::Vec<loia::Pair<ChannelRef, loia::u64>> playback_settings_links_;
     loia::FlatMap<loia::u64, loia::usize> mapping_positions_;

@@ -225,7 +225,6 @@ struct DocumentState {
     Result<Snapshot> capture_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled = loia::nullopt,
                                       loia::usize byte_limit = 128 * 1024 * 1024, loia::Optional<loia::usize> checkpoint_name_size = {});
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
-    void rollback_score_checkpoint(engrave::score::ScoreCheckpoint checkpoint, loia::u64 saved_revision);
     Result<loia::Box<engrave::score::MasterScore>> load_snapshot(const Snapshot &snapshot) const;
     Result<LayoutFingerprint> snapshot_layout(const Snapshot &snapshot, const ScoreSel &selection) const;
 

@@ -725,54 +725,6 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     return {};
 }
 
-void MutationSession::prepare_rhythm_neutral_commit() {
-    LOIA_DEBUG_ASSERT(active_ && !master_score_->read_only() && !prepared_epoch_);
-    normalize_commit();
-    // No chord/rest onset, duration, tuplet, time stretch, measure or score
-    // membership can change in this write set. begin() certified the input.
-    // The generic impact classifier also treats appearance on a measure and
-    // style notifications as potential rhythm edits. Check that conservative
-    // classification against the regular verifier in debug builds without
-    // mutating stats or applying debug-only baseline patches.
-#ifndef NDEBUG
-    {
-        const auto same_defects = [](const loia::Vec<RhythmDefect> &a, const loia::Vec<RhythmDefect> &b) noexcept {
-            if (a.size() != b.size()) return false;
-            for (loia::usize i = 0; i < a.size(); ++i) {
-                if (a[i].key != b[i].key || a[i].count != b[i].count) return false;
-            }
-            return true;
-        };
-        const auto saved_stats = master_score_->normalize_tracking.stats;
-        const auto verified = stage_rhythm();
-        LOIA_DEBUG_ASSERT(verified.has_value());
-        const auto &baseline = master_score_->rhythm_baseline;
-        if (replacement_) {
-            LOIA_DEBUG_ASSERT(replacement_->multiplicity == baseline.multiplicity);
-            LOIA_DEBUG_ASSERT(replacement_->nonempty.size() == baseline.nonempty.size());
-            for (const auto &[row, defs] : replacement_->nonempty) {
-                const auto it = baseline.nonempty.find(row);
-                LOIA_DEBUG_ASSERT(it != baseline.nonempty.end() && same_defects(it->second, defs));
-            }
-        } else {
-            for (const auto &patch : patches_) {
-                const auto it = baseline.nonempty.find(patch.row);
-                if (patch.defects.empty()) {
-                    LOIA_DEBUG_ASSERT(it == baseline.nonempty.end());
-                } else {
-                    LOIA_DEBUG_ASSERT(it != baseline.nonempty.end() && same_defects(it->second, patch.defects));
-                }
-            }
-        }
-        patches_.clear();
-        replacement_.reset();
-        master_score_->normalize_tracking.stats = saved_stats;
-    }
-#endif
-    prepared_epoch_ = master_score_->document_epoch;
-    prepare_changes();
-}
-
 void MutationSession::normalize_pending() {
     flush_layout();
     normalize_document(*master_score_);

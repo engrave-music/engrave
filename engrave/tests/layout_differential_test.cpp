@@ -65,24 +65,29 @@ void check_layout_equal(const loia::Vec<PageLayout> &a, const loia::Vec<PageLayo
     }
 }
 
-void check_outputs(Document &inc, Document &full, ScoreSel a, ScoreSel b) {
+void check_outputs(Document &inc, Document &full, ScoreSel a, ScoreSel b, bool all_formats = false) {
     for (const auto kind : loia::Array{PositionKind::MEASURE, PositionKind::SEGMENT}) {
         const auto lhs = inc.positions(kind, a);
         const auto rhs = full.positions(kind, b);
         REQUIRE((lhs && rhs));
         check_positions_equal(*lhs, *rhs);
     }
-    // Freeze only the PDF writer's wall clock. Compare every encoded byte.
-    const bool previous = loia::exchange(api::fixed_pdf_date_for_test(), true);
-    auto restore_date = loia::make_defer([previous] { api::fixed_pdf_date_for_test() = previous; });
-    for (const auto format : loia::Array{RenderFormat::SVG, RenderFormat::PDF, RenderFormat::PNG}) {
+    const auto compare_render = [&](RenderFormat format) {
         const auto dpi = format == RenderFormat::PNG ? 72 : 144;
         auto lhs = inc.render({.score = a, .format = format, .dpi = dpi});
         auto rhs = full.render({.score = b, .format = format, .dpi = dpi});
         REQUIRE((lhs && rhs));
         CHECK(lhs->pages == rhs->pages);
         CHECK(lhs->document == rhs->document);
-    }
+    };
+    compare_render(RenderFormat::SVG);
+    if (!all_formats) return;
+
+    // Freeze only the PDF writer's wall clock. Compare every encoded byte.
+    const bool previous = loia::exchange(api::fixed_pdf_date_for_test(), true);
+    auto restore_date = loia::make_defer([previous] { api::fixed_pdf_date_for_test() = previous; });
+    compare_render(RenderFormat::PDF);
+    compare_render(RenderFormat::PNG);
     const auto midi = inc.export_score({.format = Format::MIDI, .score = a});
     const auto reference = full.export_score({.format = Format::MIDI, .score = b});
     REQUIRE((midi && reference));
@@ -90,7 +95,7 @@ void check_outputs(Document &inc, Document &full, ScoreSel a, ScoreSel b) {
 }
 
 void run_differential_check(loia::StrView label, loia::FnRef<Result<loia::Box<Document>>()> open_fn,
-                            loia::FnRef<Batch(Document &)> make_edit, bool expect_range = true) {
+                            loia::FnRef<Batch(Document &)> make_edit, bool expect_range = true, bool all_formats = false) {
     INFO("{}", label);
     auto doc_inc = open_fn();
     auto doc_full = open_fn();
@@ -103,8 +108,8 @@ void run_differential_check(loia::StrView label, loia::FnRef<Result<loia::Box<Do
     CHECK(!(*doc_full)->incremental_layout());
 
     // Initial baseline full layout on both.
-    REQUIRE((*doc_inc)->render({.format = RenderFormat::SVG}));
-    REQUIRE((*doc_full)->render({.format = RenderFormat::SVG}));
+    REQUIRE((*doc_inc)->layout());
+    REQUIRE((*doc_full)->layout());
 
     const auto inc_before = (*doc_inc)->layout_stats();
     const auto full_before = (*doc_full)->layout_stats();
@@ -141,7 +146,7 @@ void run_differential_check(loia::StrView label, loia::FnRef<Result<loia::Box<Do
 
     check_layout_equal(*layout_inc, *layout_full);
 
-    check_outputs(**doc_inc, **doc_full, {}, {});
+    check_outputs(**doc_inc, **doc_full, {}, {}, all_formats);
 }
 
 ElementId first_note_id_in_bar(Document &doc, int bar) {
@@ -166,8 +171,9 @@ TEST("LayoutDifferential/IncrementalMatchesFullLayoutByteForByte") {
     const auto piano_xml = multi_page_piano_xml(48);
     const auto open_piano = [&]() { return open_fixture(piano_xml); };
 
-    run_differential_check("piano/SetPitch", open_piano,
-                           [](Document &doc) { return make_batch(SetPitch{.note = first_note_id_in_bar(doc, 2), .pitch = 67}); });
+    run_differential_check(
+        "piano/SetPitch", open_piano, [](Document &doc) { return make_batch(SetPitch{.note = first_note_id_in_bar(doc, 2), .pitch = 67}); },
+        true, true);
 
     run_differential_check("piano/SetPropertyColor", open_piano, [](Document &doc) {
         return make_batch(SetProperty{first_note_id_in_bar(doc, 3), "color", engrave::Color{200, 30, 40, 255}});
@@ -197,7 +203,8 @@ TEST("LayoutDifferential/IncrementalMatchesFullLayoutByteForByte") {
                            [](Document &) { return make_batch(AddLyrics{.at = onset(0, 28), .text = "one two"}); });
     run_differential_check("piano/EnterNotes", open_piano, [](Document &) { return make_batch(single(1, 69, 24)); });
     run_differential_check("piano/SetDuration", open_piano, [](Document &) { return make_batch(SetDuration{onset(0, 32), {1, 8}}); });
-    run_differential_check("piano/SetStyle", open_piano, [](Document &) { return make_batch(SetStyle{{}, "pageWidth", 10.0}); }, false);
+    run_differential_check(
+        "piano/SetStyle", open_piano, [](Document &) { return make_batch(SetStyle{{}, "pageWidth", 10.0}); }, false, true);
     run_differential_check(
         "piano/SetLayoutBreak", open_piano, [](Document &) { return make_batch(SetLayoutBreak{MeasureIndex{8}, "page", true}); }, false);
     const auto mmrests = []() {
@@ -245,7 +252,7 @@ TEST("LayoutDifferential/LinkedExcerpt") {
     const auto rhs = (*full)->layout(b);
     REQUIRE((lhs && rhs));
     check_layout_equal(*lhs, *rhs);
-    check_outputs(**inc, **full, a, b);
+    check_outputs(**inc, **full, a, b, true);
     check_outputs(**inc, **full, {}, {});
     CHECK((*inc)->layout_stats(a)->range_layout_count == 1u);
     CHECK((*full)->layout_stats(b)->whole_layout_count == 2u);

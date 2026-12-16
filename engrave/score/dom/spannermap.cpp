@@ -584,12 +584,6 @@ void SpannerMap::inspect_trees(loia::Vec<loia::u64> &out) const {
 }
 
 #endif
-SpannerMap SpannerMap::snapshot() const {
-    SpannerMap copy;
-    *copy.data_ = *data_;
-    return copy;
-}
-
 void SpannerMap::clear() {
     if (data_->rows.recorder()) {
         while (data_->registry.root) data_->erase(data_->registry.summary(data_->registry.root).first);

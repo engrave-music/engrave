@@ -55,7 +55,6 @@ struct IssuanceFloors {
     }
 };
 
-enum struct UndoBackend : loia::u8 { JOURNAL, CHECKPOINT };
 enum struct TxTable : loia::u8 {
     POOL_HEADER,
     POOL_SLOT,
@@ -562,25 +561,6 @@ template <typename T>
     requires requires { PooledDomTypes::entry_for(DomPoolTypeTag<T>{}); }
 struct DomPoolTypeTraits<T> : decltype(PooledDomTypes::entry_for(DomPoolTypeTag<T>{})){};
 
-struct DomPoolSnapshot {
-    struct Data;
-
-    DomPoolSnapshot() noexcept;
-    explicit DomPoolSnapshot(loia::Box<Data> data) noexcept;
-    DomPoolSnapshot(DomPoolSnapshot &&) noexcept;
-    DomPoolSnapshot &operator=(DomPoolSnapshot &&) noexcept;
-    ~DomPoolSnapshot() noexcept;
-
-    DomPoolSnapshot(const DomPoolSnapshot &) = delete;
-    DomPoolSnapshot &operator=(const DomPoolSnapshot &) = delete;
-
-    inline explicit operator bool() const noexcept { return data_.has_value(); }
-
-private:
-    friend struct DomPoolStore;
-    loia::Optional<loia::Box<Data>> data_;
-};
-
 struct DomPoolStore {
     struct Pools;
     TransactionJournal *recorder = nullptr;
@@ -623,10 +603,8 @@ struct DomPoolStore {
     loia::u64 total_live() const noexcept;
     void release_all_empty_chunks() noexcept;
 
-    // Test observer for unrelated owner discovery, distinct from ordered snapshot copies.
+    // Count full live-pool walks independently of individual journal captures.
     loia::usize *live_scan_counter = nullptr;
-    DomPoolSnapshot capture_snapshot() const;
-    void restore_snapshot(DomPoolSnapshot &&snap);
 
     template <typename T, typename Fn>
     void for_each_live(Fn &&fn);
@@ -1001,276 +979,9 @@ struct TypedDomPool {
 
     loia::usize chunk_count() const noexcept { return chunks_.size(); }
 
-    struct ChunkMeta {
-        loia::u64 live_mask = 0;
-        loia::u32 gen[ChunkSize];
-        loia::u32 next_free[ChunkSize];
-    };
-
     // Match ASan's 8-byte shadow granularity so adjacent slots poison independently.
     static constexpr loia::usize slot_align = alignof(T) > 8 ? alignof(T) : 8;
     static constexpr loia::usize slot_size = (sizeof(T) + 7u) & ~loia::usize{7u};
-
-    struct alignas(slot_align) SlotCopy {
-        loia::u32 slot_idx = 0;
-        alignas(slot_align) loia::u8 storage[slot_size];
-    };
-
-    struct PoolSnapshot {
-        PoolSnapshot() noexcept = default;
-        PoolSnapshot(const PoolSnapshot &) = delete;
-        PoolSnapshot &operator=(const PoolSnapshot &) = delete;
-
-        PoolSnapshot(PoolSnapshot &&other) noexcept
-            : chunks(loia::move(other.chunks)), entries(loia::exchange(other.entries, nullptr)),
-              capacity(loia::exchange(other.capacity, 0)), constructed(loia::exchange(other.constructed, 0)),
-              live_count(loia::exchange(other.live_count, 0)), next_fresh(loia::exchange(other.next_fresh, 0)),
-              free_head(loia::exchange(other.free_head, invalid_slot)), min_gen(loia::exchange(other.min_gen, 1u)),
-              max_gen(loia::exchange(other.max_gen, 1u)) {}
-
-        PoolSnapshot &operator=(PoolSnapshot &&other) noexcept {
-            if (this == &other) return *this;
-            reset();
-            chunks = loia::move(other.chunks);
-            entries = loia::exchange(other.entries, nullptr);
-            capacity = loia::exchange(other.capacity, 0);
-            constructed = loia::exchange(other.constructed, 0);
-            live_count = loia::exchange(other.live_count, 0);
-            next_fresh = loia::exchange(other.next_fresh, 0);
-            free_head = loia::exchange(other.free_head, invalid_slot);
-            min_gen = loia::exchange(other.min_gen, 1u);
-            max_gen = loia::exchange(other.max_gen, 1u);
-            return *this;
-        }
-
-        ~PoolSnapshot() noexcept { reset(); }
-
-        void reset() noexcept {
-            if (entries) {
-                for (loia::usize i = 0; i < constructed; ++i) {
-                    T *ptr = entry_ptr(i);
-                    DomPoolSnapshotTraits<T>::before_destroy(*ptr);
-                    loia::destroy_at(ptr);
-                }
-                loia::free_bytes(entries, capacity * sizeof(SlotCopy), alignof(SlotCopy));
-                entries = nullptr;
-                capacity = 0;
-                constructed = 0;
-            }
-            chunks.clear();
-            live_count = 0;
-            next_fresh = 0;
-            free_head = invalid_slot;
-            min_gen = 1u;
-            max_gen = 1u;
-        }
-
-        T *entry_ptr(loia::usize i) noexcept { return __builtin_launder(reinterpret_cast<T *>(entries[i].storage)); }
-
-        const T *entry_ptr(loia::usize i) const noexcept { return __builtin_launder(reinterpret_cast<const T *>(entries[i].storage)); }
-
-        loia::Vec<ChunkMeta> chunks;
-        SlotCopy *entries = nullptr;
-        loia::usize capacity = 0;
-        loia::usize constructed = 0;
-        loia::u32 live_count = 0;
-        loia::u32 next_fresh = 0;
-        loia::u32 free_head = invalid_slot;
-        loia::u32 min_gen = 1u;
-        loia::u32 max_gen = 1u;
-    };
-
-    PoolSnapshot capture_snapshot() const {
-        LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
-        PoolSnapshot snap;
-        snap.live_count = live_count_;
-        snap.next_fresh = next_fresh_;
-        snap.free_head = free_head_;
-        snap.min_gen = min_gen_;
-        snap.max_gen = max_gen_;
-
-        snap.chunks.reserve(chunks_.size());
-        for (const auto &chunk_box : chunks_) {
-            const Chunk &chunk = *chunk_box;
-            LOIA_DEBUG_ASSERT(chunk.destroying_mask == 0);
-            ChunkMeta meta{};
-            meta.live_mask = chunk.live_mask;
-            for (loia::usize i = 0; i < ChunkSize; ++i) {
-                meta.gen[i] = chunk.gen[i];
-                meta.next_free[i] = chunk.next_free[i];
-            }
-            snap.chunks.push_back(meta);
-        }
-
-        if (live_count_ == 0) {
-            return snap;
-        }
-
-        snap.entries = static_cast<SlotCopy *>(loia::alloc_bytes(live_count_ * sizeof(SlotCopy), alignof(SlotCopy)));
-        if (!snap.entries) {
-            loia::oom_abort();
-        }
-        snap.capacity = live_count_;
-
-        for (loia::usize c = 0; c < chunks_.size(); ++c) {
-            const Chunk &chunk = *chunks_[c];
-            for (loia::u64 live = chunk.live_mask; live != 0; live &= live - 1) {
-                const loia::usize local = ctz64(live);
-                SlotCopy &dst = snap.entries[snap.constructed];
-                dst.slot_idx = static_cast<loia::u32>(c * ChunkSize + local);
-                DomPoolSnapshotTraits<T>::copy_construct(dst.storage, *payload(chunk, local));
-                ++snap.constructed;
-            }
-        }
-        LOIA_DEBUG_ASSERT(snap.constructed == live_count_);
-        return snap;
-    }
-
-    void restore_snapshot(PoolSnapshot &&snap, bool defer_finalization = false) {
-        LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
-
-        // Advance the pool incarnation before any storage can be reused.
-        if (max_gen_ < DomId::max_generation) ++max_gen_;
-        min_gen_ = max_gen_;
-
-        // Tear down any chunks added beyond the snapshot's chunk count.
-        for (loia::usize c = snap.chunks.size(); c < chunks_.size(); ++c) {
-            Chunk &chunk = *chunks_[c];
-            LOIA_DEBUG_ASSERT(chunk.destroying_mask == 0);
-            for (loia::u64 live = chunk.live_mask; live != 0; live &= live - 1) {
-                const loia::usize local = ctz64(live);
-                T *ptr = payload(chunk, local);
-                chunk.live_mask &= ~bit(local);
-                --live_count_;
-                DomPoolSnapshotTraits<T>::before_destroy(*ptr);
-                loia::destroy_at(ptr);
-                bump_gen(chunk, local);
-            }
-            LOIA_DEBUG_ASSERT(chunk.live_mask == 0);
-        }
-        while (chunks_.size() > snap.chunks.size()) {
-            free_chunk(chunks_.back());
-            chunks_.pop_back();
-        }
-        if (next_fresh_ > chunks_.size() * ChunkSize) {
-            next_fresh_ = static_cast<loia::u32>(chunks_.size() * ChunkSize);
-        }
-        sync_lookup_view();
-        if (max_gen_ > min_gen_) {
-            min_gen_ = max_gen_;
-        }
-        const loia::u32 init_chunk_gen = (min_gen_ > snap.min_gen) ? min_gen_ : snap.min_gen;
-        if (chunks_.size() < snap.chunks.size()) {
-            chunks_.reserve(snap.chunks.size());
-            sync_lookup_view();
-            while (chunks_.size() < snap.chunks.size()) {
-                chunks_.push_back(alloc_chunk(init_chunk_gen));
-            }
-            sync_lookup_view();
-        }
-
-        loia::usize snap_cursor = 0;
-        for (loia::usize c = 0; c < snap.chunks.size(); ++c) {
-            Chunk &chunk = *chunks_[c];
-            LOIA_DEBUG_ASSERT(chunk.destroying_mask == 0);
-            const ChunkMeta &meta = snap.chunks[c];
-            const loia::u64 cur_mask = chunk.live_mask;
-            const loia::u64 snap_mask = meta.live_mask;
-
-            // Case B: live now, dead in snapshot.
-            for (loia::u64 dead = cur_mask & ~snap_mask; dead != 0; dead &= dead - 1) {
-                const loia::usize local = ctz64(dead);
-                T *ptr = payload(chunk, local);
-                chunk.live_mask &= ~bit(local);
-                --live_count_;
-                DomPoolSnapshotTraits<T>::before_destroy(*ptr);
-                loia::destroy_at(ptr);
-                poison(&chunk.storage[local], sizeof(SlotStorage));
-                bump_gen(chunk, local);
-            }
-
-            // Cases C (live -> live) and D (dead -> live). Case A (dead -> dead) remains poisoned.
-            for (loia::u64 live = snap_mask; live != 0; live &= live - 1) {
-                const loia::usize local = ctz64(live);
-                LOIA_DEBUG_ASSERT(snap_cursor < snap.constructed);
-                LOIA_DEBUG_ASSERT(snap.entries[snap_cursor].slot_idx == static_cast<loia::u32>(c * ChunkSize + local));
-                if ((cur_mask & bit(local)) != 0) {
-                    T *ptr = payload(chunk, local);
-                    chunk.live_mask &= ~bit(local);
-                    --live_count_;
-                    DomPoolSnapshotTraits<T>::before_destroy(*ptr);
-                    loia::destroy_at(ptr);
-                } else {
-                    unpoison(&chunk.storage[local], sizeof(SlotStorage));
-                }
-
-                struct RestoreSlotGuard {
-                    SlotStorage &storage;
-                    bool constructed = false;
-
-                    ~RestoreSlotGuard() noexcept {
-                        if (!constructed) {
-                            poison(&storage, sizeof(SlotStorage));
-                        }
-                    }
-                } slot_guard{chunk.storage[local]};
-
-                DomPoolSnapshotTraits<T>::copy_construct(chunk.storage[local].bytes, *snap.entry_ptr(snap_cursor));
-                slot_guard.constructed = true;
-                chunk.live_mask |= bit(local);
-                ++live_count_;
-                ++snap_cursor;
-            }
-
-            LOIA_DEBUG_ASSERT(chunk.live_mask == snap_mask);
-            chunk.destroying_mask = 0;
-            for (loia::usize i = 0; i < ChunkSize; ++i) {
-                if ((snap_mask & bit(i)) != 0) {
-                    chunk.gen[i] = meta.gen[i];
-                } else if (meta.gen[i] > chunk.gen[i]) {
-                    chunk.gen[i] = meta.gen[i];
-                }
-                if (chunk.gen[i] > max_gen_) {
-                    max_gen_ = chunk.gen[i];
-                }
-                chunk.next_free[i] = meta.next_free[i];
-            }
-        }
-        LOIA_DEBUG_ASSERT(snap_cursor == snap.constructed);
-        LOIA_DEBUG_ASSERT(live_count_ == snap.live_count);
-
-        next_fresh_ = snap.next_fresh;
-        free_head_ = snap.free_head;
-        sync_lookup_view();
-        if (snap.min_gen > min_gen_) {
-            min_gen_ = snap.min_gen;
-        }
-        if (snap.max_gen > max_gen_) {
-            max_gen_ = snap.max_gen;
-        }
-        if (min_gen_ > max_gen_) {
-            max_gen_ = min_gen_;
-        }
-
-        if (!defer_finalization) finalize_snapshot(snap);
-    }
-
-    void finalize_snapshot(PoolSnapshot &snap) {
-        // Visit only restored slots, after all owners have their final addresses.
-        if constexpr (
-            requires(T &v) { v.rebind_after_restore(); } || requires(T &v) { v.rebind_jump_points_after_restore(); } ||
-            requires(T &v) { v.rebind_realized_harmony_after_restore(); } || requires(T &v) { v.rebind_store_item_after_restore(); }) {
-            for (loia::usize i = 0; i < snap.constructed; ++i) {
-                const auto idx = snap.entries[i].slot_idx;
-                auto *obj = payload(*chunks_[idx / ChunkSize], idx % ChunkSize);
-                if constexpr (requires { obj->rebind_after_restore(); }) obj->rebind_after_restore();
-                if constexpr (requires { obj->rebind_jump_points_after_restore(); }) obj->rebind_jump_points_after_restore();
-                if constexpr (requires { obj->rebind_realized_harmony_after_restore(); }) obj->rebind_realized_harmony_after_restore();
-                if constexpr (requires { obj->rebind_store_item_after_restore(); }) obj->rebind_store_item_after_restore();
-            }
-        }
-        snap.reset();
-    }
 
     void set_generation_for_test(loia::u32 slot_index, loia::u32 gen) noexcept {
         LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
@@ -1514,7 +1225,7 @@ private:
     loia::u32 free_head_ = invalid_slot;
     loia::u32 min_gen_ = 1u;
     loia::u32 max_gen_ = 1u;
-    // Never included in a snapshot or a transaction.
+    // Never included in a transaction.
     IssuanceFloors floors_;
     ElementType type_tag_ = ElementType::INVALID;
     bool layout_pool_ = false;
@@ -1619,7 +1330,7 @@ struct EIDRegister {
         bump_revision();
     }
 
-    // Changes whenever checkpointed state changes; id-diff tracking is not part of it.
+    // Changes whenever registry state changes; id-diff tracking is not part of it.
     inline loia::u64 revision() const noexcept { return revision_; }
 
     // Every pair in the register, for the id bijection checks of the tests.
@@ -1672,19 +1383,6 @@ private:
 
     inline void bump_revision() noexcept { revision_ = next_content_revision(); }
 
-    // Checkpointed state, shared by consecutive checkpoints while revision_ holds.
-    struct Image {
-        loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots;
-        loia::Vec<SideSlot> side_slots;
-        loia::u32 free_side_slot = 0;
-        loia::HashMap<const EngravingObject *, DomId> side_by_ptr;
-        loia::u32 non_score_side_count = 0;
-        loia::HashMap<EID, DomId> eid_to_id;
-        bool membership_ready = false;
-        EIDRepairCount repairs;
-        loia::u64 revision = 0;
-    };
-
     loia::u64 document_ = 0;
     const DomPoolStore *dom_pool_ = nullptr;
     loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots_;
@@ -1701,11 +1399,10 @@ private:
 
     EIDRepairCount repairs_;
 
-    // History belongs to the document incarnation and outlives either undo backend.
+    // History belongs to the document incarnation and survives rollback.
     loia::HashSet<EID> random_history_;
     loia::u64 max_sequential_val_ = 0;
     loia::u64 revision_ = next_content_revision();
-    loia::Optional<loia::Arc<const Image>> checkpoint_image_;
 };
 } // namespace engrave::score
 

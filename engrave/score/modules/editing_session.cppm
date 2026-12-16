@@ -148,7 +148,6 @@ export extern "C++" {
         TransactionJournal journal;
         loia::Vec<Excerpt *> provisional_excerpts;
         bool baseline_current = false;
-        UndoBackend undo_backend = UndoBackend::JOURNAL;
         RollbackObserver *rollback_observer = nullptr;
 
         inline bool reject_after(RollbackPoint point, loia::usize index = 0) {
@@ -178,10 +177,6 @@ export extern "C++" {
         void end(bool failed = false);
         void end_for_rollback();
         loia::Expected<void, loia::String> prepare_commit();
-        // For admitted, rhythm-preserving publications only. No fallible work
-        // may remain once the first resolved operation is published.
-        void prepare_rhythm_neutral_commit();
-        void publish_prepared();
         loia::Expected<void, loia::String> commit_prepared();
         void retire_source(EngravingObject &owner);
         void retire_layout(EngravingItem *item);
@@ -194,7 +189,6 @@ export extern "C++" {
 
         inline bool is_active() const noexcept { return active_; }
 
-        inline bool is_cleanup_deferred() const noexcept { return defer_cleanup_depth_ > 0; }
 
     private:
         friend struct ScopedDeferCleanupDetached;
@@ -207,6 +201,7 @@ export extern "C++" {
         void prepare_changes();
         void ensure_baseline();
         loia::Expected<void, loia::String> stage_rhythm();
+        void publish_prepared();
         void publish_rhythm();
         void discard_rhythm();
         loia::Vec<RhythmPatch> patches_;
@@ -233,6 +228,31 @@ export extern "C++" {
 
     private:
         MutationSession *session_ = nullptr;
+    };
+
+    // Drain earlier retirements before recording. Keep detached sources alive
+    // until every journal image has been restored or released.
+    struct ScopedTransaction {
+        inline explicit ScopedTransaction(MasterScore &master) : master_(master) {
+            master_.begin_transaction();
+            defer_.emplace(master_.mutation_session());
+        }
+
+        inline ~ScopedTransaction() {
+            master_.finish_transaction(committed_);
+            defer_.reset();
+            if (committed_) master_.mutation_session()->cleanup_detached();
+        }
+
+        inline void commit() noexcept { committed_ = true; }
+
+        ScopedTransaction(const ScopedTransaction &) = delete;
+        ScopedTransaction &operator=(const ScopedTransaction &) = delete;
+
+    private:
+        MasterScore &master_;
+        loia::Optional<ScopedDeferCleanupDetached> defer_;
+        bool committed_ = false;
     };
 
     } // namespace engrave::score

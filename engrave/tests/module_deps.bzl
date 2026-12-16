@@ -443,9 +443,9 @@ SRC_IMPORTS = {
         ],
         "dom_pool_test.cpp": [
             "engrave",
-            "engrave.api.internal",
             "engrave.render",
             "engrave.score.dom",
+            "engrave.score.editing",
             "engrave.score.types",
             "engrave.test_core",
             "loia",

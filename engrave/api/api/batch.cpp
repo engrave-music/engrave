@@ -675,140 +675,7 @@ Result<EditResult> BatchGuard::execute_mix(loia::Vec<Step> steps, EditMode mode)
     return result;
 }
 
-// The journal publishes only operations that preserve every input of
-// rhythmverify::emit_row. A pending derive/repair pass can invalidate that
-// argument or change target resolution before the first operation.
-bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
-    auto *session = master.mutation_session();
-    if (master.normalize_tracking.force_full || session->is_cleanup_deferred() || session->detached().has_sources() ||
-        session->detached().has_layout() || !session->detached().mstaves().empty())
-        return false;
-    for (const auto *score : master.score_list_view()) {
-        const auto &state = score->normalize_state;
-        if (state.running || state.dirty() || state.repair_dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves ||
-            score->need_update_ticks_and_time_sig_map())
-            return false;
-    }
-
-    // Only staged_colour supports a live OpRef. A lyric lane can create
-    // multiple items, at most one per input byte.
-    const auto independent = [&](const Ref &ref) {
-        const auto *made = loia::get_if<OpRef>(&ref);
-        if (!made) return true;
-        if (made->op >= batch.ops.size()) return false;
-        if (const auto *lane = loia::get_if<AddLyrics>(&batch.ops[made->op])) return made->item >= lane->text.size();
-        return made->item > 0;
-    };
-    bool break_seen = false;
-    bool pitches_only = true;
-    bool lyric_seen = false;
-    for (const auto &op : batch.ops) {
-        if (const auto *pitch = loia::get_if<SetPitch>(&op)) {
-            // A previous ottava/style or a derived reordering of a chord can
-            // change pitch conversion and ordinal selection.
-            if (!pitches_only || !independent(pitch->note)) return false;
-            if (&op != &batch.ops.front()) {
-                const auto *id = loia::get_if<ElementId>(&pitch->note);
-                if (!id) return false;
-                const auto found = resolve(master, *id);
-                if (!found || !found->object || !found->object->is_note()) return false;
-            }
-            continue;
-        }
-        pitches_only = false;
-        if (const auto *change = loia::get_if<SetLayoutBreak>(&op)) {
-            if (break_seen || !independent(change->measure) || (change->kind != "line" && change->kind != "page")) return false;
-            break_seen = true;
-            continue;
-        }
-        if (const auto *lyrics = loia::get_if<AddLyrics>(&op)) {
-            if (lyric_seen || !independent(lyrics->at)) return false;
-            lyric_seen = true;
-            continue;
-        }
-        if (const auto *tempo = loia::get_if<SetTempo>(&op)) {
-            if (!tempo->bpm || tempo->text || tempo->follow_text || !tempo->props.empty()) return false;
-            continue;
-        }
-        if (const auto *mark = loia::get_if<AddMark>(&op)) {
-            if (!mark->props.empty()) return false;
-            if ((mark->start && !independent(*mark->start)) || (mark->end && !independent(*mark->end))) return false;
-            const auto &body = mark->mark.body;
-            if (loia::holds_alternative<LyricMark>(body)) {
-                if (lyric_seen) return false;
-                lyric_seen = true;
-            } else if (!loia::holds_alternative<DynamicMark>(body) && !loia::holds_alternative<ArticulationMark>(body) &&
-                       !loia::holds_alternative<FermataMark>(body) && !loia::holds_alternative<TextMark>(body) &&
-                       !loia::holds_alternative<SlurMark>(body) && !loia::holds_alternative<HairpinMark>(body) &&
-                       !loia::holds_alternative<OttavaMark>(body) && !loia::holds_alternative<PedalMark>(body) &&
-                       !loia::holds_alternative<TextLineMark>(body))
-                return false;
-            continue;
-        }
-        if (const auto *line = loia::get_if<AddSpanner>(&op)) {
-            if (!line->props.empty() || !independent(line->start) || !independent(line->end)) return false;
-            continue;
-        }
-        if (const auto *line = loia::get_if<AddSpannerToBarEnd>(&op)) {
-            if (!line->props.empty() || !independent(line->start) || !independent(line->end.measure)) return false;
-            continue;
-        }
-        if (loia::holds_alternative<SetStyle>(op) || loia::holds_alternative<SetScoreInfo>(op)) continue;
-        const auto property = [&](const auto &change) {
-            using engrave::score::Pid;
-            if (!independent(change.target)) {
-                const auto &made = loia::get<OpRef>(change.target);
-                if (made.item || batch.scope || pid_of(change.property) != Pid::COLOR) return false;
-            }
-            if (const auto *at = loia::get_if<ElementAt>(&change.target); at && (&op != &batch.ops.front() || at->type)) return false;
-            const auto pid = pid_of(change.property);
-            return pid == Pid::COLOR || pid == Pid::VISIBLE || pid == Pid::Z || pid == Pid::OFFSET || pid == Pid::AUTOPLACE ||
-                   pid == Pid::MIN_DISTANCE || pid == Pid::PLACEMENT || pid == Pid::USER_LEN || pid == Pid::SPACE || pid == Pid::SLUR_UOFF4;
-        };
-        if (const auto *set = loia::get_if<SetProperty>(&op)) {
-            if (!property(*set)) return false;
-        } else if (const auto *reset = loia::get_if<ResetProperty>(&op)) {
-            if (!property(*reset)) return false;
-        } else
-            return false;
-    }
-    return true;
-}
-
-loia::Optional<Result<EditResult>> BatchGuard::try_journal(const Batch &batch, loia::Vec<Step> &steps) {
-    auto &master = context_.master();
-    if (master.mutation_session()->rollback_observer || !can_use_edit_journal(master, batch)) return loia::nullopt;
-    EditJournal journal;
-    journal.publications.reserve(steps.size());
-    journal.created_types.resize(steps.size(), engrave::score::ElementType::INVALID);
-    bool staged_annotation = false;
-    {
-        engrave::score::LayoutReadBarrier barrier;
-        for (loia::usize i = 0; i < steps.size(); ++i) {
-            context_.op_ = i;
-            context_.journal_ = &journal;
-            auto staged = steps[i](context_);
-            context_.journal_ = nullptr;
-            if (journal.fallback) return loia::nullopt;
-            if (!staged) {
-                if (staged_annotation && staged.error().reason == Reason::STALE_SEGMENT) return loia::nullopt;
-                auto error = loia::move(staged.error());
-                error.op_index = i;
-                return Result<EditResult>(EditResult{.rejection = BatchRejection{i, loia::move(error)}, .revision = document_.revision()});
-            }
-            if (journal.publications.size() != i + 1) loia::panic("missing edit publication");
-            if (loia::holds_alternative<AddMark>(batch.ops[i]) || loia::holds_alternative<SetTempo>(batch.ops[i]) ||
-                loia::holds_alternative<AddLyrics>(batch.ops[i]))
-                staged_annotation = true;
-        }
-    }
-    // Replay resolved writes in order through the normal session. In particular,
-    // note_change must see the old pitch, even after repeated writes to a lane.
-    journal.notes.rollback();
-    return execute(steps.as_span(), EditMode::Atomic, &journal);
-}
-
-Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, EditJournal *validated) {
+Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode) {
     auto &document = DocAccess::impl(document_);
     EditResult result{.revision = document.revision};
     if (steps.empty()) return result;
@@ -856,7 +723,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
         context_.op_ = i;
         context_.prepare_semantics(reads.semantics);
         const auto marking = master.cmd_state().mutation_count;
-        if (!validated && context_.scope_) {
+        if (context_.scope_) {
             auto selected = in_field(context_.score(*context_.scope_), "scope");
             if (!selected)
                 failure = loia::move(selected.error());
@@ -864,10 +731,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
                 context_.scoped_score_ = *selected;
         }
         if (!failure) {
-            if (validated)
-                validated->publications[i](context_);
-            else if (auto applied = steps[i](context_); !applied)
-                failure = loia::move(applied.error());
+            if (auto applied = steps[i](context_); !applied) failure = loia::move(applied.error());
         }
         if (failure) {
             failure->op_index = i;
@@ -883,12 +747,8 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
     }
     if (!failure) {
         context_.op_ = steps.size();
-        loia::Expected<void, loia::String> prepared;
-        if (validated)
-            session->prepare_rhythm_neutral_commit();
-        else
-            prepared = session->prepare_commit();
-        if (!validated && prepared && session->reject_after(engrave::score::RollbackPoint::PREPARE)) {
+        auto prepared = session->prepare_commit();
+        if (prepared && session->reject_after(engrave::score::RollbackPoint::PREPARE)) {
             failure = Error{ErrorCode::EDIT_REJECTED, "rejected after preparation"};
         } else if (!prepared) {
             failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", prepared.error())};
@@ -917,11 +777,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
             const bool changed = master.cmd_state().mutation_count != 0;
             const auto start = master.cmd_state().start_tick();
             const auto end = master.cmd_state().end_tick();
-            loia::Expected<void, loia::String> committed;
-            if (validated)
-                session->publish_prepared();
-            else
-                committed = session->commit_prepared();
+            auto committed = session->commit_prepared();
             if (!committed) {
                 failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {

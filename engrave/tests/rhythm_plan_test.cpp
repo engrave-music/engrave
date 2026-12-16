@@ -940,7 +940,7 @@ TEST("IncrementalVerify/MalformedNestedTupletExternalReadersAndRollback") {
     inner->add(a);
     inner->add(b);
     normalize_document(master);
-    auto checkpoint = ScoreCheckpoint::capture(master);
+    master.begin_transaction();
     auto *session = master.mutation_session();
     session->begin();
     check_rhythm_cache(master);
@@ -948,8 +948,7 @@ TEST("IncrementalVerify/MalformedNestedTupletExternalReadersAndRollback") {
     b->set_ticks({1, 2});
     REQUIRE(session->prepare_commit());
     CHECK(master.normalize_tracking.stats.rhythm_rows == rows + 2);
-    session->end_for_rollback();
-    loia::move(checkpoint).rollback(master);
+    master.finish_transaction(false);
     CHECK(master.rhythm_baseline.document_epoch != master.document_epoch);
     session->begin();
     check_rhythm_cache(master);

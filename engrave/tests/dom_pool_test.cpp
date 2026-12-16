@@ -10,7 +10,7 @@
 import loia;
 import loia.test;
 import engrave;
-import engrave.api.internal;
+import engrave.score.editing;
 import engrave.score.types;
 import engrave.score.dom;
 import engrave.render;
@@ -1060,7 +1060,7 @@ TEST("DomPool/ScoreHandlesMStaffMoveLayoutDualModeAndCompositeTeardown") {
     CHECK(authored->total_live() == live_before_chord);
 }
 
-TEST("DomPool/PitchJournalRestoresFirstWriteWithoutChangingMembership") {
+TEST("TransactionJournal/RepeatedPitchWritesPreserveMembership") {
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
@@ -1073,17 +1073,13 @@ TEST("DomPool/PitchJournalRestoresFirstWriteWithoutChangingMembership") {
     chord->add(a);
     chord->add(b);
     const auto count = master.dom_pool()->total_live();
-    {
-        engrave::api::PitchJournal journal;
-        journal.edit(*a).set_pitch(61, 21, 23);
-        journal.edit(*b).set_pitch(65, 13, 15);
-        journal.edit(*a).set_pitch(64, 18, 20);
-        CHECK(journal.size() == 2u);
-        journal.rollback();
-        CHECK(journal.size() == 0u);
-        CHECK(a->pitch() == 60);
-        journal.edit(*a).set_pitch(63, 11, 13);
-    }
+    master.begin_transaction();
+    a->set_pitch(61, 21, 23);
+    b->set_pitch(65, 13, 15);
+    const auto cells = master.mutation_session()->journal.stats.cells;
+    a->set_pitch(64, 18, 20);
+    CHECK(master.mutation_session()->journal.stats.cells == cells);
+    master.finish_transaction(false);
     CHECK(a->pitch() == 60);
     CHECK(a->tpc1() == 14);
     CHECK(a->tpc2() == 16);
@@ -1103,6 +1099,9 @@ TEST("TransactionJournal/HoleAppendGrowthAndSaturatedLane") {
     pool.destroy(pool.get(ids[2]), 2);
     journal.begin();
     active = &journal;
+    auto [transient, item] = pool.emplace(42);
+    REQUIRE(transient.index() == 2u);
+    pool.destroy(item, transient.index());
     loia::Vec<DomId> provisional;
     for (unsigned i : {2u, 7u, 8u}) {
         provisional.push_back(pool.emplace(i).first);
@@ -1125,6 +1124,7 @@ TEST("TransactionJournal/HoleAppendGrowthAndSaturatedLane") {
         CHECK(current.generation() > old.generation());
         CHECK(!pool.get(old));
     }
+    CHECK(!pool.get(transient));
     pool.set_generation_for_test(1, DomId::max_generation - 1);
     const auto original = DomId::make(2u, DomId::max_generation - 1, ElementType::NOTE);
     journal.begin();
@@ -1245,11 +1245,15 @@ TEST("TransactionJournal/MissingAndLateBeforeImagesAreDetectedEvenForEqualWrites
 TEST("DomPool/RollbackDoesNotReissueProvisionalOrSaturatedHandles") {
     TypedDomPool<PoolItem, 8> pool(ElementType::NOTE);
     auto [original, ptr] = pool.emplace(1u, 1u);
-    auto snap = pool.capture_snapshot();
+    TransactionJournal journal;
+    TransactionJournal *active = &journal;
+    pool.bind_recorder(&active);
+    journal.begin();
     pool.destroy(ptr, original.index());
     auto provisional = pool.emplace(2u, 2u).first;
     REQUIRE(provisional.index() == original.index());
-    pool.restore_snapshot(loia::move(snap));
+    active = nullptr;
+    journal.abort();
     REQUIRE(pool.get(original));
     CHECK(!pool.get(provisional));
     pool.destroy(pool.get(original), original.index());
@@ -1658,18 +1662,22 @@ TEST("DomPool/PoolLookupViewStaysSyncedAcrossGrowthReuseRollbackAndRelease") {
         CHECK((view.lookup_raw_fixed<8>(live[i].first)) == nullptr);
     }
 
-    // Capture snapshot at 10 chunks / 40 live items, then grow to 16 chunks and restore (shrink).
-    auto snap = pool.capture_snapshot();
-    loia::Vec<loia::Pair<DomId, PoolItem *>> post_snap;
+    // Roll back growth from 10 chunks with 40 live items.
+    TransactionJournal journal;
+    TransactionJournal *active = &journal;
+    pool.bind_recorder(&active);
+    journal.begin();
+    loia::Vec<loia::Pair<DomId, PoolItem *>> provisional;
     for (loia::u64 i = 0; i < 90; ++i) {
         auto [id, ptr] = pool.emplace(9000u + i, i);
-        post_snap.push_back({id, ptr});
+        provisional.push_back({id, ptr});
         CHECK(view.lookup_raw(id) == (static_cast<void *>(ptr)));
         CHECK((view.lookup_raw_fixed<8>(id)) == (static_cast<void *>(ptr)));
     }
     CHECK(view.next_fresh > 80u);
 
-    pool.restore_snapshot(loia::move(snap));
+    active = nullptr;
+    journal.abort();
     CHECK(view.next_fresh == 80u);
     for (DomId stale : destroyed_ids) {
         CHECK(view.lookup_raw(stale) == nullptr);
@@ -1681,7 +1689,7 @@ TEST("DomPool/PoolLookupViewStaysSyncedAcrossGrowthReuseRollbackAndRelease") {
         CHECK(raw == (view.lookup_raw_fixed<8>(live[i].first)));
         CHECK((static_cast<PoolItem *>(raw)->value) == i * 10u + 1u);
     }
-    for (const auto &[id, _] : post_snap) {
+    for (const auto &[id, _] : provisional) {
         if (id.index() >= 80u) {
             CHECK(view.lookup_raw(id) == nullptr);
             CHECK((view.lookup_raw_fixed<8>(id)) == nullptr);
