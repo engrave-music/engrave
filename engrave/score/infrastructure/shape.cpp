@@ -77,7 +77,7 @@ Shape::Shape(const loia::Vec<RectF> &rects, const EngravingItem *p) {
 //    above/below other elements of the staff.
 //---------------------------------------------------------
 
-void Shape::add_horizontal_spacing(EngravingItem *item, double left_edge, double right_edge) {
+void Shape::add_horizontal_spacing(const EngravingItem *item, double left_edge, double right_edge) {
     constexpr double eps = 100 * loia::epsilon<double>();
     if (left_edge == right_edge) { // HACK zero-width shapes collide with everything currently.
         right_edge += eps;

@@ -329,10 +329,12 @@ double Lyrics::y_relative_to_staff() const {
     return pos().y() + chord_rest()->pos().y() + y_off;
 }
 
-void Lyrics::set_y_relative_to_staff(double y) {
+void Lyrics::set_y_relative_to_staff(double y, rendering::score::LayoutDataStore &store) const {
     const double y_off = staff_offset_y();
-    mutldata()->set_pos_y(y - chord_rest()->pos().y() - y_off);
+    store.mut_data(*this)->set_pos_y(y - chord_rest()->pos().y() - y_off);
 }
+
+void Lyrics::set_y_relative_to_staff(double y) { set_y_relative_to_staff(y, ensure_layout_store()); }
 
 //---------------------------------------------------------
 //   undoChangeProperty

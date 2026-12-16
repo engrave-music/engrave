@@ -310,7 +310,7 @@ SnapNode Dynamic::find_snap_before_hairpin_across_system_break() const {
         if (!ref.spanner || !ref.spanner->is_hairpin()) {
             continue;
         }
-        Hairpin *hp = to_hairpin(ref.spanner);
+        const Hairpin *hp = to_hairpin(ref.spanner);
         const TextLineBaseSegmentData *hp_seg = hp->text_line_segment_at(ref.seg_idx);
         if (!hp_seg || hp_seg->track != track() || hp->tick2() != tick()) {
             continue;

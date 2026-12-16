@@ -570,7 +570,7 @@ void EngravingItem::delete_later() {
 /// Note: This function is overridden in some classes to skip certain children,
 /// or to apply `func` even to non-leaf nodes.
 
-void EngravingItem::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void EngravingItem::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (Parenthesis *lp = left_paren()) {
         lp->scan_elements(func);
     }

@@ -85,13 +85,13 @@ void MMRestLayout::reuse_existing_mm_rest(LayoutContext &ctx, Measure *measure, 
 //    from firstMeasure to lastMeasure (inclusive)
 //---------------------------------------------------------
 
-void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Measure *last_measure, const Fraction &len) {
+void MMRestLayout::create_mm_rest(LayoutContext &ctx, const Measure *first_measure, const Measure *last_measure, const Fraction &len) {
     int num_measures_in_mm_rest = 1;
     if (first_measure != last_measure) {
-        for (auto *m : first_measure->score()->measures_view().from(first_measure->list_index() + 1)) {
+        for (const auto *m : first_measure->score()->measures_view().from(first_measure->list_index() + 1)) {
             ++num_measures_in_mm_rest;
             if (m->mm_rest()) {
-                apply_change_mmrest(m, nullptr);
+                apply_change_mmrest(m, nullptr, ctx.mut_layout_data());
             }
             if (m == last_measure) {
                 break;
@@ -102,7 +102,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     // mmrMeasure coexists with n undisplayed measures of rests
     Measure *mmr_measure = first_measure->mm_rest();
     if (mmr_measure && mmr_measure->mstaves().size() != first_measure->mstaves().size()) {
-        apply_change_mmrest(first_measure, nullptr);
+        apply_change_mmrest(first_measure, nullptr, ctx.mut_layout_data());
         mmr_measure = nullptr;
     }
     if (mmr_measure) {
@@ -111,7 +111,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
         mmr_measure = ctx.mut_layout_data().create_mm_rest();
         mmr_measure->set_ticks(len);
         mmr_measure->set_tick(first_measure->tick());
-        apply_change_mmrest(first_measure, mmr_measure);
+        apply_change_mmrest(first_measure, mmr_measure, ctx.mut_layout_data());
     }
     mmr_measure->set_tick(first_measure->tick());
     mmr_measure->set_timesig(first_measure->timesig());
@@ -144,14 +144,18 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     populate_display_copies(first_measure, last_measure, mmr_measure, ctx);
 }
 
-void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last_measure, Measure *mmr_measure, LayoutContext &ctx) {
+void MMRestLayout::populate_display_copies(const Measure *first_measure, const Measure *last_measure, Measure *mmr_measure,
+                                           LayoutContext &ctx) {
     clear_display_copies(mmr_measure, ctx.mut_layout_data());
     // Jumps and breaks belong to the last real measure; left markers to the first.
-    loia::Vec<EngravingItem *> items = last_measure->el().to_vec();
-    for (EngravingItem *item : first_measure->el()) {
+    loia::Vec<const EngravingItem *> items;
+    for (const EngravingItem *item : last_measure->el()) {
+        items.push_back(item);
+    }
+    for (const EngravingItem *item : first_measure->el()) {
         if (item->is_marker() && first_measure != last_measure) items.push_back(item);
     }
-    for (const auto *item : items) mmr_measure->add_layout_element(display_copy(ctx.mut_layout_data(), *item, *mmr_measure));
+    for (const EngravingItem *item : items) mmr_measure->add_layout_element(display_copy(ctx.mut_layout_data(), *item, *mmr_measure));
     mmr_measure->set_repeat_jump(last_measure->repeat_jump());
     mmr_measure->set_page_break(last_measure->page_break());
     mmr_measure->set_line_break(last_measure->line_break());
@@ -159,9 +163,16 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     mmr_measure->set_no_break(last_measure->no_break());
 
     for (staff_idx_t staff = 0; staff < first_measure->mstaves().size(); ++staff) {
-        auto &source = first_measure->mstaves()[staff];
+        const auto &source = first_measure->mstaves()[staff];
         auto &target = mmr_measure->mstaves()[staff];
-        const auto *record = source.decoration(EngravingObject::dom_handle(last_measure));
+        const MMRestDecoration *record = nullptr;
+        const MeasureId last_id = EngravingObject::dom_handle(last_measure);
+        for (const auto &entry : source.decorations) {
+            if (entry.last == last_id) {
+                record = &entry;
+                break;
+            }
+        }
         auto *slot = mmr_measure->first(SegmentType::CHORD_REST)->effective_element(staff2track(staff));
         if (slot && slot->is_mm_rest()) {
             auto *rest = to_mm_rest(slot);
@@ -193,30 +204,31 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
         }
         delete target.measure_number();
         target.set_measure_number(nullptr);
-        if (auto *number = source.measure_number(); number && !number->generated())
+        if (const auto *number = source.measure_number(); number && !number->generated())
             mmr_measure->add(display_copy(ctx.mut_layout_data(), *number, *mmr_measure));
         delete target.mm_range_text();
         target.set_mm_range_text(nullptr);
-        if (auto *range = source.mm_range_text(); range && !range->generated())
+        if (const auto *range = source.mm_range_text(); range && !range->generated())
             mmr_measure->add(display_copy(ctx.mut_layout_data(), *range, *mmr_measure));
     }
     for (const auto type : loia::Array{SegmentType::HEADER_CLEF, SegmentType::CLEF})
         copy_elements(first_measure->find_segment_r(type, Fraction(0, 1)), mmr_measure, Fraction(0, 1), ctx, false);
-    if (auto *source = last_measure->find_segment_r(SegmentType::KEY_SIG, last_measure->ticks())) {
+    if (const auto *source = last_measure->find_segment_r(SegmentType::KEY_SIG, last_measure->ticks())) {
         auto *target = copy_elements(source, mmr_measure, mmr_measure->ticks(), ctx, false);
         target->set_end_of_measure_change(source->end_of_measure_change());
     }
 
     // set mmrMeasure with same barline as last underlying measure
-    Segment *last_measure_end_barline_seg = last_measure->rendered().find_segment_r(SegmentType::END_BAR_LINE, last_measure->ticks());
+    const Segment *last_measure_end_barline_seg = last_measure->rendered().find_segment_r(SegmentType::END_BAR_LINE, last_measure->ticks());
     copy_elements(last_measure_end_barline_seg, mmr_measure, mmr_measure->ticks(), ctx, false, true);
 
     // if last underlying measure ends with clef change, show same at end of mmrest
-    Segment *last_measure_clef_seg = last_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, last_measure->ticks());
+    const Segment *last_measure_clef_seg =
+        last_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, last_measure->ticks());
     copy_elements(last_measure_clef_seg, mmr_measure, mmr_measure->ticks(), ctx, false);
 
     // further check for clefs
-    Segment *underlying_clef_seg = last_measure->find_segment_r(SegmentType::CLEF, last_measure->ticks());
+    const Segment *underlying_clef_seg = last_measure->find_segment_r(SegmentType::CLEF, last_measure->ticks());
     Segment *mmr_clef_seg = copy_elements(underlying_clef_seg, mmr_measure, mmr_measure->ticks(), ctx, false);
 
     if (underlying_clef_seg && mmr_clef_seg) {
@@ -225,7 +237,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     }
 
     // check for time signature
-    Segment *underlying_time_sig_seg = first_measure->find_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
+    const Segment *underlying_time_sig_seg = first_measure->find_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
     Segment *mmr_time_sig_seg = copy_elements(underlying_time_sig_seg, mmr_measure, Fraction(0, 1), ctx, false);
 
     if (underlying_time_sig_seg && mmr_time_sig_seg) {
@@ -234,7 +246,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     }
 
     // check for end of measure time signature
-    Segment *underlying_end_time_sig_seg = last_measure->find_segment_r(SegmentType::TIME_SIG, last_measure->ticks());
+    const Segment *underlying_end_time_sig_seg = last_measure->find_segment_r(SegmentType::TIME_SIG, last_measure->ticks());
     Segment *mmr_end_time_sig_seg = copy_elements(underlying_end_time_sig_seg, mmr_measure, mmr_measure->ticks(), ctx, false);
 
     if (underlying_end_time_sig_seg && mmr_end_time_sig_seg) {
@@ -244,15 +256,15 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     }
 
     // check for end of measure breaths
-    Segment *underlying_breath_seg = last_measure->find_segment_r(SegmentType::BREATH, last_measure->ticks());
+    const Segment *underlying_breath_seg = last_measure->find_segment_r(SegmentType::BREATH, last_measure->ticks());
     copy_elements(underlying_breath_seg, mmr_measure, mmr_measure->ticks(), ctx, false);
 
     // check for ambitus
-    Segment *underlying_ambitus_seg = first_measure->find_segment_r(SegmentType::AMBITUS, Fraction(0, 1));
+    const Segment *underlying_ambitus_seg = first_measure->find_segment_r(SegmentType::AMBITUS, Fraction(0, 1));
     copy_elements(underlying_ambitus_seg, mmr_measure, Fraction(0, 1), ctx, false);
 
     // check for key signature
-    Segment *underlying_key_sig_seg = first_measure->find_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
+    const Segment *underlying_key_sig_seg = first_measure->find_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
     Segment *mmr_key_sig_seg = copy_elements(underlying_key_sig_seg, mmr_measure, Fraction(0, 1), ctx, false);
 
     if (underlying_key_sig_seg && mmr_key_sig_seg) {
@@ -260,12 +272,12 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
         mmr_key_sig_seg->set_header(underlying_key_sig_seg->header());
     }
 
-    mmr_measure->check_header();
-    mmr_measure->check_trailer();
+    mmr_measure->check_header(ctx.mut_layout_data());
+    mmr_measure->check_trailer(ctx.mut_layout_data());
 
     // check for rehearsal mark etc.
     Segment *mmr_chord_rest_seg = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
-    Segment *underlying_cr_seg = first_measure->find_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+    const Segment *underlying_cr_seg = first_measure->find_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
     copy_annotations(underlying_cr_seg, mmr_chord_rest_seg, ctx, false);
 }
 
@@ -299,7 +311,7 @@ Segment *MMRestLayout::copy_elements(const Segment *source, Measure *measure, co
     return display;
 }
 
-void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, LayoutContext &ctx) {
+void MMRestLayout::create_multi_measure_rests_if_need(const Measure *first_measure, LayoutContext &ctx) {
 
     if (ctx.dom().nstaves() == 0) {
         return;
@@ -307,7 +319,7 @@ void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, La
 
     if (ctx.conf().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
         const auto run = mm_rest_run(*first_measure->score(), first_measure->style(), first_measure);
-        if (auto *last_measure = run.last) {
+        if (const auto *last_measure = run.last) {
             create_mm_rest(ctx, first_measure, last_measure, run.duration);
             ctx.mut_state().set_cur_measure(first_measure->mm_rest());
             ctx.mut_state().set_next_measure(ctx.conf().is_show_v_box() ? last_measure->next() : last_measure->next_measure());
@@ -316,20 +328,22 @@ void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, La
     }
     if (auto *old = first_measure->mm_rest()) {
         remove_mm_rest_elements(old, ctx);
-        apply_change_mmrest(first_measure, nullptr);
+        apply_change_mmrest(first_measure, nullptr, ctx.mut_layout_data());
     }
 }
 
 void MMRestLayout::remove_mm_rest_elements(Measure *measure, LayoutContext &ctx) { clear_display_copies(measure, ctx.mut_layout_data()); }
 
-void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
+void MMRestLayout::layout_mm_rest_range(const Measure *m, LayoutContext &ctx) {
     if (!m->is_mm_rest() || !ctx.conf().style_b(Sid::MM_REST_SHOW_MEASURE_NUMBER_RANGE)) {
         // Remove existing
         for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {
             const MStaff &ms = m->mstaves()[staff_idx];
             MMRestRange *rr = ms.mm_range_text();
             if (rr && (m->is_mm_rest() || rr->generated())) {
-                m->remove(rr);
+                if (Measure *mut_m = m->score()->resolve(MeasureId{m->dom_id()})) {
+                    mut_m->remove(rr);
+                }
                 delete rr;
             }
         }
@@ -351,10 +365,12 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
         const MStaff &ms = m->mstaves()[staff_idx];
         MMRestRange *rr = ms.mm_range_text();
         if (!rr) {
-            rr = Factory::create_mm_rest_range(m);
+            Measure *mut_m = m->score()->resolve(MeasureId{m->dom_id()});
+            if (!mut_m) continue;
+            rr = Factory::create_mm_rest_range(mut_m);
             rr->set_track(staff_idx * ::engrave::score::voices);
             rr->set_generated(true);
-            m->add(rr);
+            mut_m->add(rr);
         }
         // setXmlText is reimplemented to take care of brackets
         rr->set_plain_text(s);

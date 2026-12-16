@@ -395,7 +395,7 @@ double HeaderFooterLayout::header_extension(const LayoutContext &ctx, const Page
     if (must_show_headers_for_page(ctx, page)) {
         double max_height = 0.0;
         for (int area = 0; area < ::engrave::score::max_headers; ++area) {
-            if (Text *text = page->header_text(area)) {
+            if (const Text *text = page->header_text(area)) {
                 double h = text->height();
                 if (h > max_height) {
                     max_height = h;
@@ -418,7 +418,7 @@ double HeaderFooterLayout::footer_extension(const LayoutContext &ctx, const Page
     if (must_show_footers_for_page(ctx, page)) {
         double max_height = 0.0;
         for (int area = 0; area < ::engrave::score::max_footers; ++area) {
-            if (Text *text = page->footer_text(area)) {
+            if (const Text *text = page->footer_text(area)) {
                 double h = text->height();
                 if (h > max_height) {
                     max_height = h;

@@ -318,9 +318,9 @@ public:
 
     void move_to_dummy();
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements(loia::FnRef<void(const EngravingItem *)> func) const;
 
-    inline void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
+    inline void scan_elements_impl(loia::FnRef<void(const EngravingItem *)>) const {}
 
     // context
     void set_score(Score *s);
@@ -1456,7 +1456,7 @@ public:
 
     void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true);
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
     bool collect_for_drawing() const;
     bool collect_for_drawing_impl() const;
 

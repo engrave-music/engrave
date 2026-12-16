@@ -2434,19 +2434,19 @@ bool Score::all_staves_invisible() const {
 
 //    scan all elements
 
-void Score::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Score::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     for (auto *mb : measure_bases_view()) {
         mb->scan_elements(func);
         if (mb->is_measure()) {
-            Measure *m = to_measure(mb);
-            Measure *mmr = m->mm_rest();
+            const Measure *m = to_measure(mb);
+            const Measure *mmr = m->mm_rest();
             if (mmr) {
                 mmr->scan_elements(func);
             }
         }
     }
-    for (Page *page : pages()) {
-        for (System *s : page->systems()) {
+    for (const Page *page : pages()) {
+        for (const System *s : page->systems()) {
             s->scan_elements(func);
         }
         func(page);

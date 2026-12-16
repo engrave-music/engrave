@@ -147,6 +147,7 @@ public:
 
     double y_relative_to_staff() const;
     void set_y_relative_to_staff(double y);
+    void set_y_relative_to_staff(double y, rendering::score::LayoutDataStore &store) const;
 
     inline bool avoid_barlines() const { return avoid_barlines_; }
 
@@ -898,7 +899,7 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
     PropertyValue get_property_impl(Pid property_id) const;

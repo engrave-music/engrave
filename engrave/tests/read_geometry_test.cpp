@@ -13,10 +13,10 @@ TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
     const auto fixture =
         engrave::fs::join(engrave::test::source_root(),
                           "engrave/tests/score/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
-    const auto find_tremolo = [](Score &score) {
-        TremoloTwoChord *result = nullptr;
-        score.scan_elements([&](EngravingItem *item) {
-            if (item->type() == ElementType::TREMOLO_TWOCHORD) result = static_cast<TremoloTwoChord *>(item);
+    const auto find_tremolo = [](const Score &score) {
+        const TremoloTwoChord *result = nullptr;
+        score.scan_elements([&](const EngravingItem *item) {
+            if (item->type() == ElementType::TREMOLO_TWOCHORD) result = static_cast<const TremoloTwoChord *>(item);
         });
         return result;
     };

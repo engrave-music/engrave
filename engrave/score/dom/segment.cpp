@@ -76,43 +76,63 @@ Segment::LayoutData::~LayoutData() {
     engrave::base::delete_all(generated);
 }
 
-void Segment::add_display_copy(const EngravingItem &source) {
-    auto &copies = mutldata()->display_copies;
+void Segment::add_display_copy(const EngravingItem &source, rendering::score::LayoutDataStore &store) const {
+    auto &copies = store.mut_data(*this)->display_copies;
     copies.resize(score()->ntracks());
     auto *copy = source.clone_layout();
-    copy->set_ownership_parent(this);
+    copy->set_layout_owner(*this);
     if (auto *old = copies[source.track()]) {
-        if (auto *store = score()->layout_data_store()) store->retire_layout_copy(*old);
+        store.retire_layout_copy(*old);
         delete old;
     }
     copies[source.track()] = copy;
-    score()->register_layout_copy(source, *copy);
+    store.register_layout_copy(source, *copy);
 }
 
-void Segment::add_display_item(EngravingItem *item) {
+void Segment::add_display_copy(track_idx_t track, EngravingItem *item, rendering::score::LayoutDataStore &store) const {
+    LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
+    auto &copies = store.mut_data(*this)->display_copies;
+    copies.resize(loia::max(copies.size(), loia::max(score()->ntracks(), track + 1)));
+    item->set_layout_owner(*this);
+    if (auto *old = copies[track]; old && old != item) {
+        store.retire_layout_copy(*old);
+        delete old;
+    }
+    copies[track] = item;
+}
+
+void Segment::add_display_copy(const EngravingItem &source) { add_display_copy(source, ensure_layout_store()); }
+
+void Segment::add_display_item(EngravingItem *item, rendering::score::LayoutDataStore &store) const {
     LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
     item->set_layout_copy(true);
-    item->set_ownership_parent(this);
+    item->set_layout_owner(*this);
+    auto *ld = store.mut_data(*this);
     if (segment_type(item->type()) == segment_type()) {
-        auto &copies = mutldata()->display_copies;
+        auto &copies = ld->display_copies;
         copies.resize(score()->ntracks());
         LOIA_DEBUG_ASSERT(!copies[item->track()]);
         copies[item->track()] = item;
-        auto &suppressed = mutldata()->suppressed_source_tracks;
+        auto &suppressed = ld->suppressed_source_tracks;
         suppressed.resize(score()->ntracks());
         suppressed[item->track()] = true;
     } else {
-        mutldata()->display_annotations.push_back(item);
+        ld->display_annotations.push_back(item);
     }
 }
 
-void Segment::remove_display_item(EngravingItem *item) {
-    auto &copies = mutldata()->display_copies;
+void Segment::add_display_item(EngravingItem *item) { add_display_item(item, ensure_layout_store()); }
+
+void Segment::remove_display_item(EngravingItem *item, rendering::score::LayoutDataStore &store) const {
+    auto *ld = store.mut_data(*this);
+    auto &copies = ld->display_copies;
     if (item->track() < copies.size() && copies[item->track()] == item)
         copies[item->track()] = nullptr;
     else
-        engrave::base::remove(mutldata()->display_annotations, item);
+        engrave::base::remove(ld->display_annotations, item);
 }
+
+void Segment::remove_display_item(EngravingItem *item) { remove_display_item(item, ensure_layout_store()); }
 
 EngravingItem *Segment::effective_element(track_idx_t track) const {
     const auto *ld = ldata();
@@ -143,25 +163,41 @@ bool Segment::has_effective_elements(track_idx_t first, track_idx_t last) const 
     return false;
 }
 
-void Segment::add_generated(EngravingItem *item) {
-    auto &generated = mutldata()->generated;
-    generated.resize(loia::max(generated.size(), score()->ntracks()));
-    const auto track = item->track();
+void Segment::add_generated(track_idx_t track, EngravingItem *item, rendering::score::LayoutDataStore &store) const {
+    auto &generated = store.mut_data(*this)->generated;
+    generated.resize(loia::max(generated.size(), loia::max(score()->ntracks(), track + 1)));
     LOIA_DEBUG_ASSERT(!generated[track] || generated[track] == item);
     LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
-    item->set_ownership_parent(this);
+    item->set_layout_owner(*this);
     generated[track] = item;
 }
+
+void Segment::add_generated(EngravingItem *item, rendering::score::LayoutDataStore &store) const {
+    LOIA_DEBUG_ASSERT(item);
+    add_generated(item->track(), item, store);
+}
+
+void Segment::add_generated(EngravingItem *item) { add_generated(item, ensure_layout_store()); }
 
 bool Segment::owns_generated(const EngravingItem *item) const {
     const auto &generated = ldata()->generated;
     return item->track() < generated.size() && generated[item->track()] == item;
 }
 
-void Segment::remove_generated(EngravingItem *item) {
-    LOIA_DEBUG_ASSERT(owns_generated(item));
-    mutldata()->generated[item->track()] = nullptr;
+EngravingItem *Segment::find_generated_mut(track_idx_t track, rendering::score::LayoutDataStore &store) const {
+    const auto *ld = store.find(*this);
+    if (!ld || track >= ld->generated.size()) return nullptr;
+    EngravingItem *item = ld->generated[track];
+    LOIA_DEBUG_ASSERT(!item || item->is_layout_owned());
+    return item;
 }
+
+void Segment::remove_generated(EngravingItem *item, rendering::score::LayoutDataStore &store) const {
+    LOIA_DEBUG_ASSERT(owns_generated(item));
+    store.mut_data(*this)->generated[item->track()] = nullptr;
+}
+
+void Segment::remove_generated(EngravingItem *item) { remove_generated(item, ensure_layout_store()); }
 
 Segment *rendered_next1(const Segment &s) {
     const auto *measure = s.measure();
@@ -1226,7 +1262,11 @@ void Segment::check_empty() { set_empty(annotations_.empty() && elist_.empty());
 
 double Segment::x_pos_in_system_coords() const { return ldata()->pos().x() + measure()->x(); }
 
-void Segment::set_x_pos_in_system_coords(double x) { mutldata()->set_pos_x(x - measure()->x()); }
+void Segment::set_x_pos_in_system_coords(double x, rendering::score::LayoutDataStore &store) const {
+    store.mut_data(*this)->set_pos_x(x - measure()->x());
+}
+
+void Segment::set_x_pos_in_system_coords(double x) { set_x_pos_in_system_coords(x, ensure_layout_store()); }
 
 bool Segment::is_tuplet_subdivision_on_staff(staff_idx_t staff_idx) const {
     Fraction time_stretch = score()->staff(staff_idx)->time_stretch(tick());
@@ -1547,7 +1587,7 @@ void Segment::clear_annotations() {
     annotations_.clear();
 }
 
-void Segment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Segment::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     bool scan_all_time_sigs = (is_type(SegmentType::TIME_SIG_TYPES) &&
                                style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL);
     for (loia::usize track = 0; track < score()->nstaves() * ::engrave::score::voices; ++track) {
@@ -1607,7 +1647,7 @@ EngravingItem *Segment::first_element_of_segment(staff_idx_t active_staff) const
 
 //   returns the next element after the given element
 
-EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t active_staff) const {
+EngravingItem *Segment::next_element_of_segment(const EngravingItem *e, staff_idx_t active_staff) const {
     for (loia::usize track = 0; track < score()->nstaves() * ::engrave::score::voices - 1; ++track) {
         if (element(track) == 0) {
             continue;
@@ -1669,16 +1709,20 @@ EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
     return resolve(elist_[element_rank(track)]);
 }
 
-void Segment::create_shapes() {
-    mutldata()->visible = false;
-    clear_pre_appended_shapes();
+void Segment::create_shapes(rendering::score::LayoutDataStore &store) const {
+    auto *ld = store.mut_data(*this);
+    ld->visible = false;
+    ld->has_pre_appended_shapes_ = false;
     for (loia::usize staff_idx = 0; staff_idx < score()->nstaves(); ++staff_idx) {
-        create_shape(staff_idx);
+        create_shape(staff_idx, store);
     }
 }
 
-void Segment::create_shape(staff_idx_t staff_idx) {
-    Shape &s = staff_shape(staff_idx);
+void Segment::create_shapes() { create_shapes(ensure_layout_store()); }
+
+void Segment::create_shape(staff_idx_t staff_idx, rendering::score::LayoutDataStore &store) const {
+    auto *ld = store.mut_data(*this);
+    Shape &s = ld->shapes[staff_idx];
     s.clear();
 
     if (const System *system = this->system()) {
@@ -1698,7 +1742,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
     for_each_effective_element([&](EngravingItem *e) {
         track_idx_t effective_track = e->v_staff_idx() * ::engrave::score::voices + e->voice();
         if (effective_track >= strack && effective_track < etrack) {
-            mutldata()->visible = true;
+            ld->visible = true;
             if (e->is_rest() && to_rest(e)->is_full_measure_rest() && measure()->rendered().has_voices(e->staff_idx())) {
                 // A full measure rest in a measure with multiple voices must be ignored
                 // Unless the measure is made of *only* full rests
@@ -1719,7 +1763,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
             }
             if (e->add_to_skyline() || (e->is_chord_rest() && to_chord_rest(e)->lyrics().size() > 0)) {
                 if (e->is_chord_rest()) {
-                    rendering::score::LayoutContext ctx(*score(), *score()->layout_data_store());
+                    rendering::score::LayoutContext ctx(*score(), store);
                     auto *cr = to_chord_rest(e);
                     rendering::score::ChordLayout::fill_shape(cr, ctx.mut_ldata(cr), ctx.conf());
                 }
@@ -1737,7 +1781,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
             continue;
         }
 
-        mutldata()->visible = true;
+        ld->visible = true;
 
         // Still include harmony attached to fret diagram
         if (e->is_fret_diagram() && !e->add_to_skyline() && to_fret_diagram(e)->harmony()) {
@@ -1795,7 +1839,9 @@ void Segment::create_shape(staff_idx_t staff_idx) {
     }
 }
 
-void Segment::add_articulations_to_shape(const Chord *chord, Shape &shape) {
+void Segment::create_shape(staff_idx_t staff_idx) { create_shape(staff_idx, ensure_layout_store()); }
+
+void Segment::add_articulations_to_shape(const Chord *chord, Shape &shape) const {
     auto add_tapping_half_slur_to_shape = [&](const TappingHalfSlurData &slur) {
         Shape slur_seg_shape = slur.seg.shape;
         // Semi-hack: we don't know the exact position at this stage, but we know that it
@@ -1855,7 +1901,9 @@ double Segment::min_left() const {
     return distance != loia::max_value<double>() ? -distance : 0.0;
 }
 
-void Segment::set_spacing(double val) { mutldata()->spacing = val; }
+void Segment::set_spacing(double val, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->spacing = val; }
+
+void Segment::set_spacing(double val) { set_spacing(val, ensure_layout_store()); }
 
 double Segment::spacing() const { return ldata()->spacing; }
 

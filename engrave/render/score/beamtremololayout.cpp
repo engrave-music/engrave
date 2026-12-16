@@ -91,7 +91,7 @@ int BeamTremoloLayout::min_stem_length(const ChordRest *cr, const BeamBase::Layo
 }
 
 void BeamTremoloLayout::offset_beam_to_remove_collisions(const BeamBase *item, const BeamBase::LayoutData *ldata,
-                                                         const loia::Vec<ChordRest *> &chord_rests, int &dictator, int &pointer,
+                                                         const loia::Vec<const ChordRest *> &chord_rests, int &dictator, int &pointer,
                                                          const double start_x, const double end_x, bool is_flat, bool is_start_dictator) {
     if (end_x == start_x) {
         return;
@@ -114,8 +114,8 @@ void BeamTremoloLayout::offset_beam_to_remove_collisions(const BeamBase *item, c
     const ChordRest *last_chord_rest = chord_rests.back();
 
     loia::usize cur_chord_rest = 0;
-    for (ChordRest *chord_rest : chord_rests) {
-        if (!chord_rest->is_chord() || chord_rest == ldata->elements.back() || chord_rest == ldata->elements.front()) {
+    for (const ChordRest *chord_rest : chord_rests) {
+        if (!chord_rest->is_chord() || chord_rest == chord_rests.back() || chord_rest == chord_rests.front()) {
             cur_chord_rest++;
             continue;
         }
@@ -198,9 +198,10 @@ void BeamTremoloLayout::offset_beam_to_remove_collisions(const BeamBase *item, c
     }
 }
 
-void BeamTremoloLayout::offset_beam_with_anchor_shortening(const BeamBase::LayoutData *ldata, const loia::Vec<ChordRest *> &chord_rests,
-                                                           int &dictator, int &pointer, int staff_lines, bool is_start_dictator,
-                                                           int stem_length_dictator, const int target_line) {
+void BeamTremoloLayout::offset_beam_with_anchor_shortening(const BeamBase::LayoutData *ldata,
+                                                           const loia::Vec<const ChordRest *> &chord_rests, int &dictator, int &pointer,
+                                                           int staff_lines, bool is_start_dictator, int stem_length_dictator,
+                                                           const int target_line) {
     const Chord *start_chord = nullptr;
     const Chord *end_chord = nullptr;
     for (const ChordRest *cr : chord_rests) {
@@ -285,9 +286,7 @@ void BeamTremoloLayout::offset_beam_with_anchor_shortening(const BeamBase::Layou
     }
 }
 
-void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *chord, double addition) {
-    LayoutContext ctx(*chord->score(), *chord->score()->layout_data_store());
-
+void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, const Chord *chord, double addition, const LayoutContext &ctx) {
     PointF anchor = chord_beam_anchor(ldata, chord, ChordBeamAnchorType::MIDDLE);
     double desired_y;
     if (ldata->end_anchor.x() > ldata->start_anchor.x()) {
@@ -298,17 +297,22 @@ void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *ch
     }
 
     if (chord->up()) {
-        chord->set_beam_extension(anchor.y() - desired_y + addition);
+        chord->set_beam_extension(anchor.y() - desired_y + addition, ctx.mut_layout_data());
     } else {
-        chord->set_beam_extension(desired_y - anchor.y() + addition);
+        chord->set_beam_extension(desired_y - anchor.y() + addition, ctx.mut_layout_data());
     }
-    TLayout::layout_stem(chord, *chord->mut_stem(), ctx.conf());
+    TLayout::layout_stem(chord, *chord->mut_stem(ctx.mut_layout_data()), ctx.conf());
 
-    if (Chord::StemSlashData *slash = chord->mut_stem_slash()) {
+    if (Chord::StemSlashData *slash = chord->mut_stem_slash(ctx.mut_layout_data())) {
         TLayout::layout_stem_slash(chord, *slash, ctx.conf());
     }
 
     ChordLayout::refresh_shape(ctx.mut_layout_data(), chord);
+}
+
+void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *chord, double addition) {
+    LayoutContext ctx(*chord->score(), *chord->score()->layout_data_store());
+    extend_stem(ldata, chord, addition, ctx);
 }
 
 bool BeamTremoloLayout::is_beam_inside_staff(int y_pos, int staff_lines, bool allow_floater) {
@@ -317,15 +321,16 @@ bool BeamTremoloLayout::is_beam_inside_staff(int y_pos, int staff_lines, bool al
     return y_pos > above_staff && y_pos < below_staff;
 }
 
-void BeamTremoloLayout::set_small_inner_beam_pos(const BeamBase::LayoutData *ldata, int &dictator, int &pointer, const int staff_lines,
-                                                 const bool is_flat, const bool is_small, const LayoutContext &ctx) {
+void BeamTremoloLayout::set_small_inner_beam_pos(const BeamBase::LayoutData *ldata, const loia::Vec<const ChordRest *> &chord_rests,
+                                                 int &dictator, int &pointer, const int staff_lines, const bool is_flat,
+                                                 const bool is_small, const LayoutContext &ctx) {
     // We only want this adjustment if the beam is small and flat
     if (!is_small || !is_flat) {
         return;
     }
     bool note_outside_staff = false;
     int beam_count = 0;
-    for (const ChordRest *cr : ldata->elements) {
+    for (const ChordRest *cr : chord_rests) {
         if (!cr->is_chord()) {
             continue;
         }
@@ -427,9 +432,9 @@ int BeamTremoloLayout::find_valid_beam_offset(const BeamBase::LayoutData *ldata,
     return offset;
 }
 
-void BeamTremoloLayout::set_valid_beam_positions(const BeamBase::LayoutData *ldata, int &dictator, int &pointer, int beam_count_d,
-                                                 int beam_count_p, int staff_lines, bool is_start_dictator, bool is_flat,
-                                                 bool is_ascending) {
+void BeamTremoloLayout::set_valid_beam_positions(const BeamBase::LayoutData *ldata, const loia::Vec<const ChordRest *> &chord_rests,
+                                                 int &dictator, int &pointer, int beam_count_d, int beam_count_p, int staff_lines,
+                                                 bool is_start_dictator, bool is_flat, bool is_ascending) {
     bool are_beams_valid = false;
     bool has3_beams_inside_staff = beam_count_d >= 3 || beam_count_p >= 3;
     while (!are_beams_valid && has3_beams_inside_staff && ldata->beam_spacing != 4) {
@@ -462,8 +467,8 @@ void BeamTremoloLayout::set_valid_beam_positions(const BeamBase::LayoutData *lda
         if (is_flat) {
             pointer = dictator;
             int curr_offset = 0;
-            for (ChordRest *cr : ldata->elements) {
-                if (!cr->is_chord() && (cr != ldata->elements.front() && cr != ldata->elements.back())) {
+            for (const ChordRest *cr : chord_rests) {
+                if (!cr->is_chord() && (cr != chord_rests.front() && cr != chord_rests.back())) {
                     continue;
                 }
                 // we can use dictator beam position because all of the notes have the same beam position
@@ -526,10 +531,10 @@ bool BeamTremoloLayout::compute_tremolo_up(const BeamBase::LayoutData *ldata) {
     if (!ldata->beam || !ldata->beam->cross()) {
         return ldata->trem->up();
     }
-    Chord *c1 = ldata->trem->chord1();
-    Chord *c2 = ldata->trem->chord2();
+    const Chord *c1 = ldata->trem->chord1();
+    const Chord *c2 = ldata->trem->chord2();
     int staff_move = 0;
-    for (ChordRest *cr : ldata->beam->rendered_elements()) {
+    for (const ChordRest *cr : ldata->beam->rendered_elements()) {
         if (cr->staff_move() != 0) {
             staff_move = cr->staff_move();
             break;
@@ -566,15 +571,15 @@ int BeamTremoloLayout::stroke_count(const BeamBase::LayoutData *ldata, const Cho
 }
 
 bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::LayoutData *ldata, const LayoutContext &ctx,
-                                          const loia::Vec<ChordRest *> &chord_rests,
+                                          const loia::Vec<const ChordRest *> &chord_rests,
                                           const loia::Vec<BeamBase::NotePosition> &note_positions) {
     ldata->start_anchor = PointF();
     ldata->end_anchor = PointF();
     if (ldata->beam_type == BeamType::TREMOLO && ldata->beam) {
         // this is a trem inside a beam, and we are currently calculating the anchors of the tremolo.
         // we can do this as long as the beam has been layed out first: it saves trem anchor positions
-        Chord *cr1 = ldata->trem->chord1();
-        Chord *cr2 = ldata->trem->chord2();
+        const Chord *cr1 = ldata->trem->chord1();
+        const Chord *cr2 = ldata->trem->chord2();
         const ChordId cr1_id = EngravingObject::dom_handle(cr1);
         double anchor_x1 = chord_beam_anchor_x(ldata, cr1, ChordBeamAnchorType::MIDDLE);
         double anchor_x2 = chord_beam_anchor_x(ldata, cr2, ChordBeamAnchorType::MIDDLE);
@@ -590,11 +595,10 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
         // beam hasn't been laid out yet
         return false;
     }
-    Chord *start_chord = nullptr;
-    Chord *end_chord = nullptr;
-    ChordRest *start_cr = nullptr;
-    ChordRest *end_cr = nullptr;
-    ldata->elements = chord_rests;
+    const Chord *start_chord = nullptr;
+    const Chord *end_chord = nullptr;
+    const ChordRest *start_cr = nullptr;
+    const ChordRest *end_cr = nullptr;
     if (chord_rests.empty()) {
         return false;
     }
@@ -608,7 +612,7 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
     double beam_distance = 0.0;
     double dot_distance = 0.0;
 
-    for (auto chord_rest : chord_rests) {
+    for (const ChordRest *chord_rest : chord_rests) {
         if (!start_cr) {
             start_cr = chord_rest;
             if (is_jianpu_staff) {
@@ -682,7 +686,7 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
         }
     }
 
-    if (calculate_anchors_cross(item, ldata, ctx.conf())) {
+    if (calculate_anchors_cross(item, ldata, chord_rests, ctx.conf())) {
         return true;
     }
 
@@ -693,9 +697,9 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
                                                   item->v_staff_idx() + closest_move :
                                                   start_chord->v_staff_idx();
 
-    loia::Vec<Chord *> chords_closest_to_beam;
+    loia::Vec<const Chord *> chords_closest_to_beam;
 
-    for (ChordRest *cr : ldata->elements) {
+    for (const ChordRest *cr : chord_rests) {
         if (cr->is_chord() && cr->v_staff_idx() == closest_staff_to_beam) {
             chords_closest_to_beam.push_back(to_chord(cr));
         }
@@ -732,9 +736,9 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
     const int target_line =
         get_target_staff_line(ldata, ctx, start_chord, end_chord, staff_lines, closest_staff_to_beam, item->v_staff_idx());
 
-    int slant = compute_desired_slant(item, ldata, start_pos, end_pos, chords_closest_to_beam, target_line, dictator, pointer);
+    int slant = compute_desired_slant(item, ldata, chord_rests, start_pos, end_pos, chords_closest_to_beam, target_line, dictator, pointer);
     bool is_flat = slant == 0;
-    SlopeConstraint special_slant = is_flat ? get_slope_constraint(ldata, start_pos, end_pos) : SlopeConstraint::NO_CONSTRAINT;
+    SlopeConstraint special_slant = is_flat ? get_slope_constraint(ldata, chord_rests, start_pos, end_pos) : SlopeConstraint::NO_CONSTRAINT;
     bool force_flat = special_slant == SlopeConstraint::FLAT;
     bool small_slant = special_slant == SlopeConstraint::SMALL_SLOPE;
     if (is_flat) {
@@ -761,7 +765,7 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
          * following function to get stuck in a loop. The if() condition avoids that case. */
 
         // Make sure grace & small note inner beams are within the stave
-        set_small_inner_beam_pos(ldata, dictator, pointer, staff_lines, is_flat, is_small, ctx);
+        set_small_inner_beam_pos(ldata, chord_rests, dictator, pointer, staff_lines, is_flat, is_small, ctx);
 
         if (!is_small) {
             // Adjust anchor stems
@@ -776,8 +780,8 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
     int beam_count = loia::max(beam_count_d, beam_count_p);
     if (!ldata->tab) {
         if (!ldata->is_grace) {
-            set_valid_beam_positions(ldata, dictator, pointer, beam_count_d, beam_count_p, staff_lines, is_start_dictator, is_flat,
-                                     is_ascending);
+            set_valid_beam_positions(ldata, chord_rests, dictator, pointer, beam_count_d, beam_count_p, staff_lines, is_start_dictator,
+                                     is_flat, is_ascending);
         }
         if (!force_flat) {
             add_middle_line_slant(ldata, dictator, pointer, beam_count, target_line, interval, small_slant ? 1 : slant);
@@ -800,25 +804,26 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
     return true;
 }
 
-bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::LayoutData *ldata, const LayoutConfiguration &conf) {
+bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::LayoutData *ldata,
+                                                const loia::Vec<const ChordRest *> &chord_rests, const LayoutConfiguration &conf) {
     if (ldata->cross_staff_beam_pos != BeamBase::CrossStaffBeamPosition::BETWEEN) {
         // The beam is either not cross or above/below and must be layed out like a non-cross beam
         return false;
     }
 
     double spatium = conf.spatium();
-    ChordRest *start_cr = ldata->elements.front();
-    ChordRest *end_cr = ldata->elements.back();
+    const ChordRest *start_cr = chord_rests.front();
+    const ChordRest *end_cr = chord_rests.back();
 
     const double quarter_space = spatium / 4;
     // imagine a line of beamed notes all in a row on the same staff. the first and last of those
     // are the 'outside' notes, and the slant of the beam is going to be affected by the 'middle' notes
     // between them.
     // we have to keep track of this for both staves.
-    Chord *top_first = nullptr;
-    Chord *top_last = nullptr;
-    Chord *bottom_first = nullptr;
-    Chord *bottom_last = nullptr;
+    const Chord *top_first = nullptr;
+    const Chord *top_last = nullptr;
+    const Chord *bottom_first = nullptr;
+    const Chord *bottom_last = nullptr;
     int max_middle_top_line = loia::min_value<int>();    // lowest note in the top staff
     int min_middle_bottom_line = loia::max_value<int>(); // highest note in the bottom staff
     int prev_top_line = max_middle_top_line;             // previous note's line position (top)
@@ -833,13 +838,13 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
     double min_y = loia::min_positive<double>();
     // Get switches between above & below the beam
     // The direction is neutral if there is more than one switch
-    bool prev_below_beam = ldata->elements.front()->is_below_cross_beam(item);
+    bool prev_below_beam = chord_rests.front()->is_below_cross_beam(item);
     bool has_beam_side_switch = false;
     int beam_side_switch_direction = 0;
 
     // Get switches between staves on the same side of a beam
     // The direction is neutral is there is more than one switch
-    staff_idx_t prev_staff = ldata->elements.front()->v_staff_idx();
+    staff_idx_t prev_staff = chord_rests.front()->v_staff_idx();
     bool has_staff_switch = false;
     int staff_switch_direction = 0;
 
@@ -847,11 +852,11 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
     //
     bool check_next_top = false;
     bool check_next_bottom = false;
-    for (ChordRest *cr : ldata->elements) {
+    for (const ChordRest *cr : chord_rests) {
         if (!cr->is_chord()) {
             continue;
         }
-        Chord *c = to_chord(cr);
+        const Chord *c = to_chord(cr);
 
         if (c->is_below_cross_beam(item) == prev_below_beam) {
             c->v_staff_idx();
@@ -982,7 +987,7 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
             double y_first, y_last;
             // we can't rely on comparing topFirst and bottomFirst ->tick() because beamed
             // graces have the same tick
-            if (ldata->elements[0] == top_first) {
+            if (chord_rests[0] == top_first) {
                 y_first = StemLayout::stem_pos(top_first).y();
                 y_last = StemLayout::stem_pos(bottom_first).y();
             } else {
@@ -990,7 +995,7 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
                 y_last = StemLayout::stem_pos(top_first).y();
             }
             int desired_slant = loia::round((y_first - y_last) / spatium);
-            int slant = loia::min(loia::abs(desired_slant), get_max_slope(ldata));
+            int slant = loia::min(loia::abs(desired_slant), get_max_slope(ldata, chord_rests));
             slant *= (desired_slant < 0) ? -quarter_space : quarter_space;
             ldata->start_anchor.ry() += (slant / 2);
             ldata->end_anchor.ry() -= (slant / 2);
@@ -1059,7 +1064,7 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
                     slant = (loia::abs(top_slant) < loia::abs(bottom_slant)) ? top_slant : bottom_slant;
                 }
 
-                const int abs_slant = loia::min(loia::abs(slant), get_max_slope(ldata));
+                const int abs_slant = loia::min(loia::abs(slant), get_max_slope(ldata, chord_rests));
                 const double slope = abs_slant * ((slant < 0) ? -quarter_space : quarter_space);
                 ldata->start_anchor.ry() += (slope / 2);
                 ldata->end_anchor.ry() -= (slope / 2);
@@ -1108,8 +1113,9 @@ int BeamTremoloLayout::get_target_staff_line(const BeamBase::LayoutData *ldata, 
 }
 
 int BeamTremoloLayout::compute_desired_slant(const BeamBase *item, const BeamBase::LayoutData *ldata,
-                                             const BeamBase::NotePosition &start_pos, const BeamBase::NotePosition &end_pos,
-                                             loia::Vec<Chord *> closest_chords_to_beam, int target_line, int dictator, int pointer) {
+                                             const loia::Vec<const ChordRest *> &chord_rests, const BeamBase::NotePosition &start_pos,
+                                             const BeamBase::NotePosition &end_pos, const loia::Vec<const Chord *> &closest_chords_to_beam,
+                                             int target_line, int dictator, int pointer) {
     if (item->is_type(ElementType::BEAM) && no_slope(item_cast<const Beam *>(item))) {
         return 0;
     }
@@ -1128,7 +1134,7 @@ int BeamTremoloLayout::compute_desired_slant(const BeamBase *item, const BeamBas
     if (start_pos == end_pos) {
         return 0;
     }
-    SlopeConstraint slope_constrained = get_slope_constraint(ldata, start_pos, end_pos);
+    SlopeConstraint slope_constrained = get_slope_constraint(ldata, chord_rests, start_pos, end_pos);
     if (slope_constrained == SlopeConstraint::FLAT) {
         return 0;
     } else if (slope_constrained == SlopeConstraint::SMALL_SLOPE) {
@@ -1136,7 +1142,7 @@ int BeamTremoloLayout::compute_desired_slant(const BeamBase *item, const BeamBas
     }
 
     // calculate max slope based on distance between first and last chords
-    int max_slope = get_max_slope(ldata);
+    int max_slope = get_max_slope(ldata, chord_rests);
 
     if (ldata->cross_staff_beam_pos == BeamBase::CrossStaffBeamPosition::ABOVE ||
         ldata->cross_staff_beam_pos == BeamBase::CrossStaffBeamPosition::BELOW) {
@@ -1169,8 +1175,8 @@ int BeamTremoloLayout::compute_desired_slant(const BeamBase *item, const BeamBas
     return loia::min(max_slope, ::max_slopes[interval]) * (ldata->up ? 1 : -1);
 }
 
-SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutData *ldata, const BeamBase::NotePosition &start_pos,
-                                                        const BeamBase::NotePosition &end_pos) {
+SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutData *ldata, const loia::Vec<const ChordRest *> &chord_rests,
+                                                        const BeamBase::NotePosition &start_pos, const BeamBase::NotePosition &end_pos) {
     if (ldata->note_positions.empty()) {
         return SlopeConstraint::NO_CONSTRAINT;
     }
@@ -1185,7 +1191,7 @@ SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutDa
 
     // if a note is more extreme than the endpoints, slope is 0
     // p.s. _notes is a sorted vector
-    const loia::Vec<ChordRest *> &elements = ldata->elements;
+    const loia::Vec<const ChordRest *> &elements = chord_rests;
     const loia::Vec<BeamBase::NotePosition> &note_positions = ldata->note_positions;
 
     if (elements.size() > 2) {
@@ -1205,8 +1211,9 @@ SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutDa
                         return SlopeConstraint::
                             FLAT; // two notes are the same as the highest end (notes [0] [1] and [2] higher than or same as higherEnd)
                     }
-                    Chord *second_note = elements[1]->is_chord() ? to_chord(elements[1]) : nullptr;
-                    Chord *second_to_last_note = elements[chord_count - 2]->is_chord() ? to_chord(elements[chord_count - 2]) : nullptr;
+                    const Chord *second_note = elements[1]->is_chord() ? to_chord(elements[1]) : nullptr;
+                    const Chord *second_to_last_note =
+                        elements[chord_count - 2]->is_chord() ? to_chord(elements[chord_count - 2]) : nullptr;
                     bool second_note_same_height_as_higher_end =
                         start_pos < end_pos && second_note &&
                         BeamBase::NotePosition(second_note->up_line(), second_note->v_staff_idx()) == higher_end;
@@ -1267,13 +1274,13 @@ SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutDa
     return SlopeConstraint::NO_CONSTRAINT;
 }
 
-int BeamTremoloLayout::get_max_slope(const BeamBase::LayoutData *ldata) {
+int BeamTremoloLayout::get_max_slope(const BeamBase::LayoutData *ldata, const loia::Vec<const ChordRest *> &chord_rests) {
     // for 2-indexed interval i (seconds, thirds, etc.)
     // maxSlopes[i] = max slope of beam for notes with interval i
 
     // calculate max slope based on distance between first and last chords
-    double end_x = chord_beam_anchor_x(ldata, ldata->elements[ldata->elements.size() - 1], ChordBeamAnchorType::START);
-    double start_x = chord_beam_anchor_x(ldata, ldata->elements[0], ChordBeamAnchorType::END);
+    double end_x = chord_beam_anchor_x(ldata, chord_rests[chord_rests.size() - 1], ChordBeamAnchorType::START);
+    double start_x = chord_beam_anchor_x(ldata, chord_rests[0], ChordBeamAnchorType::END);
     double beam_width = end_x - start_x;
     beam_width /= ldata->spatium;
     int max_slope = ::max_slopes.back();
@@ -1374,7 +1381,7 @@ double BeamTremoloLayout::chord_beam_anchor_y(const BeamBase::LayoutData *ldata,
         return chord->up_note()->page_pos().y();
     }
 
-    Note *note = cr->up() ? chord->down_note() : chord->up_note();
+    const Note *note = cr->up() ? chord->down_note() : chord->up_note();
     PointF position = note->page_pos();
 
     int up_value = chord->up() ? -1 : 1;

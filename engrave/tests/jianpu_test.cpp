@@ -398,7 +398,7 @@ TEST("Jianpu/ChordStackingGraceBeamHorizontalBeamsAndSecondVoice") {
         auto *main = to_chord(chord_rests(master_of(**document), 0).front());
         REQUIRE(main->grace_notes().size() == 1u);
         Chord *grace = main->grace_notes().front();
-        Beam *beam = grace->beam();
+        const Beam *beam = grace->beam();
         REQUIRE(beam != nullptr);
         CHECK(beam->is_grace());
         REQUIRE(beam->rendered_elements().size() == 1u);
@@ -421,7 +421,7 @@ TEST("Jianpu/ChordStackingGraceBeamHorizontalBeamsAndSecondVoice") {
         render(**document);
         int beams = 0;
         for (ChordRest *cr : chord_rests(master, 0)) {
-            Beam *beam = cr->beam();
+            const Beam *beam = cr->beam();
             if (!beam || beam->rendered_elements().front() != cr) continue;
             ++beams;
             CHECK(rendering::score::BeamTremoloLayout::no_slope(beam));
@@ -483,7 +483,7 @@ TEST("Jianpu/RenderingLeavesTheSourceHandlesAndQueriesUntouched") {
             if (cr->is_chord())
                 for (const Note *note : to_chord(cr)->notes()) dots += note->jianpu_octave_dots().size();
         }
-        master.scan_elements([](EngravingItem *item) {
+        master.scan_elements([](const EngravingItem *item) {
             CHECK(item->type() != ElementType::JIANPU_OCTAVE_DOT);
             CHECK(item->type() != ElementType::JIANPU_DURATION_LINE);
         });

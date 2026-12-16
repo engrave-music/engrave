@@ -622,7 +622,7 @@ void Excerpt::clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, tra
     ns->style_changed();
 }
 
-static void update_spatium(EngravingItem *old_element, EngravingItem *new_element) {
+static void update_spatium(const EngravingItem *old_element, EngravingItem *new_element) {
     double old_spatium = old_element->spatium();
     double new_spatium = new_element->spatium();
     if (!engrave::base::real_is_equal(old_spatium, new_spatium)) {
@@ -636,7 +636,9 @@ static void clone_tuplets(ChordRest *ocr, ChordRest *ncr, Tuplet *ot, TupletMap 
         tuplet->set_track(track);
         tuplet->set_ownership_parent(nm);
         tuplet->style_changed();
-        tuplet->scan_elements([&](EngravingItem *new_element) { update_spatium(ot, new_element); });
+        tuplet->scan_elements([&](const EngravingItem *new_element) {
+            if (EngravingItem *mut = tuplet->score()->resolve(ItemId{new_element->dom_id()})) update_spatium(ot, mut);
+        });
     };
 
     ot->set_track(ocr->track());
@@ -1449,7 +1451,9 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                         ne->set_ownership_parent(ns);
                         ne->set_score(score);
                         ne->style_changed();
-                        ne->scan_elements([&](EngravingItem *new_element) { update_spatium(oef, new_element); });
+                        ne->scan_elements([&](const EngravingItem *new_element) {
+                            if (EngravingItem *mut = score->resolve(ItemId{new_element->dom_id()})) update_spatium(oef, mut);
+                        });
                         if (EngravingItem *existing = ns->element(ne->track()); existing && existing != ne) {
                             score->remove_element_tracked(existing);
                         }
@@ -1496,7 +1500,9 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                 ne->set_ownership_parent(ns);
                 ne->set_score(score);
                 ne->style_changed();
-                ne->scan_elements([&](EngravingItem *new_element) { update_spatium(oe, new_element); });
+                ne->scan_elements([&](const EngravingItem *new_element) {
+                    if (EngravingItem *mut = score->resolve(ItemId{new_element->dom_id()})) update_spatium(oe, mut);
+                });
                 if (EngravingItem *existing = ns->element(ne->track()); existing && existing != ne) {
                     score->remove_element_tracked(existing);
                 }

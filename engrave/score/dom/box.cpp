@@ -575,7 +575,7 @@ TBox::~TBox() {
 
 Text *TBox::text() const { return resolve(text_); }
 
-void TBox::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void TBox::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (Text *t = text()) {
         t->scan_elements(func);
     }

@@ -73,12 +73,12 @@ static const Note *jianpu_duration_note(const Chord *chord) {
 }
 
 static void clear_jianpu_octave_dots(LayoutDataStore &store, const Chord *chord) {
-    for (Note *note : chord->notes()) {
+    for (const Note *note : chord->notes()) {
         if (!note->jianpu_octave_dots().empty()) store.mut_data(*note)->jianpu.ensure().jianpu_octave_dots.clear();
     }
 }
 
-void ChordLayout::layout(Chord *item, LayoutContext &ctx) {
+void ChordLayout::layout(const Chord *item, LayoutContext &ctx) {
     if (item->notes().empty()) {
         return;
     }
@@ -98,16 +98,16 @@ void ChordLayout::layout_note_lines(LayoutDataStore &store, const Chord *chord) 
     if (type->is_tab_staff() || chord->origin_part()->instrument(chord->tick())->use_drumset()) return;
     // Jianpu digits stack from the chord origin instead of sitting on staff lines.
     const bool jianpu = staff->is_jianpu_staff(chord->tick());
-    for (Note *note : chord->notes()) {
+    for (const Note *note : chord->notes()) {
         store.mut_data(*note)->set_pos_y(jianpu ? 0.0 :
                                                   (note->get_property(Pid::LINE).to_int() + type->step_offset() * 2.0) * note->spatium() *
                                                       .5 * type->line_distance().val());
     }
 }
 
-void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
+void ChordLayout::layout_pitched(const Chord *item, LayoutContext &ctx) {
     layout_note_lines(ctx.mut_layout_data(), item);
-    for (Chord *c : item->grace_notes()) {
+    for (const Chord *c : item->grace_notes()) {
         layout_pitched(c, ctx);
     }
 
@@ -119,9 +119,9 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     double lll = 0.0;   // space to leave at left of chord
     double rrr = 0.0;   // space to leave at right of chord
     double lhead = 0.0; // amount of notehead to left of chord origin
-    Note *upnote = item->up_note();
-    Note *downnote = item->down_note();
-    Note *left_note = nullptr;
+    const Note *upnote = item->up_note();
+    const Note *downnote = item->down_note();
+    const Note *left_note = nullptr;
 
     ctx.mut_ldata(item)->tab_dur.reset(); // no TAB? no duration symbol! (may happen when converting a TAB into PITCHED)
 
@@ -133,11 +133,15 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     // Used to remove excess space in front of arpeggios.
     // See GitHub issue #8970 for more details.
     // https://github.com/musescore/MuseScore/issues/8970
-    loia::Vec<Accidental *> chord_accidentals;
+    loia::Vec<const Accidental *> chord_accidentals;
 
     const bool is_jianpu_staff = item->on_jianpu_staff();
 
-    loia::Vec<Note *> notes = item->notes().to_vec();
+    loia::Vec<const Note *> notes;
+    notes.reserve(item->notes().size());
+    for (const Note *n : item->notes()) {
+        notes.push_back(n);
+    }
     if (is_jianpu_staff) {
         loia::reverse(notes.begin(), notes.end()); // highest pitch on top
     }
@@ -154,7 +158,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     }
 
     const double item_mag = item->mag();
-    for (Note *note : notes) {
+    for (const Note *note : notes) {
         Note::LayoutData *note_ldata = ctx.mut_ldata(note);
         TLayout::layout_note(note, note_ldata);
 
@@ -194,7 +198,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             left_note = note;
         }
 
-        Accidental *accidental = note->accidental();
+        const Accidental *accidental = note->accidental();
         if (accidental && accidental->visible()) {
             chord_accidentals.push_back(accidental);
         }
@@ -208,12 +212,12 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
         }
 
         // clear layout for note-based fingerings
-        for (EngravingItem *e : note->el()) {
+        for (const EngravingItem *e : note->el()) {
             if (e->is_fingering()) {
-                Fingering *f = to_fingering(e);
+                const Fingering *f = to_fingering(e);
                 if (f->layout_type() == ElementType::NOTE) {
-                    f->set_pos(PointF());
-                    f->setbbox(RectF());
+                    ctx.mut_ldata(f)->set_pos(PointF());
+                    ctx.mut_ldata(f)->set_bbox(RectF());
                 }
             }
         }
@@ -231,12 +235,12 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     }
 
     // A chord can have its own arpeggio and also be part of another arpeggio's span.  We need to lay out both of these arpeggios properly
-    Arpeggio *old_span_arp = item->span_arpeggio();
-    Arpeggio *new_span_arp = nullptr;
+    const Arpeggio *old_span_arp = item->span_arpeggio();
+    const Arpeggio *new_span_arp = nullptr;
 
     // If item has an arpeggio: mark chords which are part of the arpeggio
     if (item->arpeggio()) {
-        item->arpeggio()->find_and_attach_to_rendered_chords();
+        item->arpeggio()->find_and_attach_to_rendered_chords(ctx.mut_layout_data());
         ctx.mut_ldata(item->arpeggio())->max_chord_pad = 0.0;
         ctx.mut_ldata(item->arpeggio())->min_chord_x = loia::max_value<double>();
         TLayout::layout_item(item->arpeggio(), ctx);
@@ -247,7 +251,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     }
     // If item is within arpeggio span, keep track of largest space needed between glissando and chord across staves
     double lll_max = lll;
-    for (Arpeggio *span_arp : loia::Array{old_span_arp, new_span_arp}) {
+    for (const Arpeggio *span_arp : loia::Array{old_span_arp, new_span_arp}) {
         if (!span_arp || !span_arp->chord()) {
             continue;
         }
@@ -307,7 +311,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
                 ctx.mut_ldata(item->arpeggio())->set_pos_y(y1);
             }
 
-            Note *end_down_note = end_chord->down_note();
+            const Note *end_down_note = end_chord->down_note();
 
             // If last chord in arpeggio, set x
             if (end_down_note->track() == item->track()) {
@@ -333,7 +337,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
         rrr = loia::max(rrr, x);
     }
 
-    if (Chord::HookData *hook = item->mut_hook()) {
+    if (Chord::HookData *hook = item->mut_hook(ctx.mut_layout_data())) {
         if (item->beam()) {
             ctx.mut_ldata(item)->hook.reset();
         } else {
@@ -350,7 +354,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     ctx.mut_ldata(item)->space_lw = lll;
     ctx.mut_ldata(item)->space_rw = rrr;
 
-    for (Note *note : item->notes()) {
+    for (const Note *note : item->notes()) {
         layout_note2(note, ctx);
     }
 
@@ -375,13 +379,13 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     }
 
     // align note-based fingerings
-    loia::Vec<Fingering *> align_note;
+    loia::Vec<const Fingering *> align_note;
     double x_note = loia::max_value<double>();
-    for (Note *note : item->notes()) {
+    for (const Note *note : item->notes()) {
         bool left_found = false;
-        for (EngravingItem *e : note->el()) {
+        for (const EngravingItem *e : note->el()) {
             if (e->is_fingering() && e->autoplace()) {
-                Fingering *f = to_fingering(e);
+                const Fingering *f = to_fingering(e);
                 if (f->layout_type() == ElementType::NOTE && f->text_style_type() == TextStyleType::LH_GUITAR_FINGERING) {
                     align_note.push_back(f);
                     if (!left_found) {
@@ -393,7 +397,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             }
         }
     }
-    for (Fingering *f : align_note) {
+    for (const Fingering *f : align_note) {
         ctx.mut_ldata(f)->set_pos_x(x_note);
     }
 
@@ -406,7 +410,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     refresh_shape(ctx.mut_layout_data(), item);
 }
 
-void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
+void ChordLayout::layout_tablature(const Chord *item, LayoutContext &ctx) {
     double spatium_value = item->spatium();
     double mag_value = item->staff() ? item->staff()->staff_mag(item) : 1.0; // palette elements do not have a staff
     double dot_note_distance = ctx.conf().style_absolute(Sid::DOT_NOTE_DISTANCE) * mag_value;
@@ -419,13 +423,13 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         ctx.mut_ldata(item)->jianpu_duration_lines.reset();
     }
 
-    for (Chord *c : item->grace_notes()) {
+    for (const Chord *c : item->grace_notes()) {
         layout_tablature(c, ctx);
     }
 
     double lll = 0.0; // space to leave at left of chord
     double rrr = 0.0; // space to leave at right of chord
-    Note *upnote = item->up_note();
+    const Note *upnote = item->up_note();
     double head_width = item->sym_width(SymId::NOTEHEAD_BLACK);
     const Staff *st = item->staff();
     const StaffType *tab = st->staff_type_for_element(item);
@@ -437,7 +441,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     loia::usize num_of_notes = item->notes().size();
     double min_y = 1000.0; // just a very large value
     for (loia::usize i = 0; i < num_of_notes; ++i) {
-        Note *note = item->notes()[i];
+        const Note *note = item->notes()[i];
         ChordLayout::set_dot_relative_line(note, 0, ctx);
         TLayout::layout_note(note, ctx.mut_ldata(note));
         // set headWidth to max fret text width
@@ -449,7 +453,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         double x = stem_x - fret_width * 0.5;
         double y =
             note->fixed() ? note->line() * line_dist_value / 2 : tab->phys_string_to_y_offset(note->string()).to_absolute(spatium_value);
-        note->set_pos(x, y);
+        ctx.mut_ldata(note)->set_pos(x, y);
         if (y < min_y) {
             min_y = y;
         }
@@ -462,14 +466,13 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         // allow extra space for shortened ties; this code must be kept synchronized
         // with the tie positioning code in Tie::slurPos()
         // but the allocation of space needs to be performed here
-        Tie *tie;
-        tie = note->tie_back();
+        const Tie *tie = note->tie_back();
         if (tie && tie->add_to_skyline()) {
-            SlurTieLayout::calculate_direction(tie);
+            SlurTieLayout::calculate_direction(tie, ctx);
             double overlap = 0.0;     // how much tie can overlap start and end notes
             bool short_start = false; // whether tie should clear start note or not
-            Note *start_note = tie->start_note();
-            Chord *start_chord = start_note ? start_note->chord() : nullptr;
+            const Note *start_note = tie->start_note();
+            const Chord *start_chord = start_note ? start_note->chord() : nullptr;
             if (start_chord && start_chord->measure() == item->measure() && start_chord == Navigation::prev_chord_rest(item)) {
                 double start_note_width = start_note->width();
                 // overlap into start chord?
@@ -508,7 +511,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
 
     // create ledger lines, if required (in some historic styles)
     if (ledger_lines > 0) {
-        item->resize_ledger_lines_to(ledger_lines);
+        item->resize_ledger_lines_to(ledger_lines, ctx.mut_layout_data());
         double extra_len = 0;
         double ll_x = stem_x - (head_width + extra_len) * 0.5;
         auto &lines = ctx.mut_ldata(item)->ledger_lines;
@@ -545,8 +548,8 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
             stem.track = item->track();
             apply_stem_overrides(*item, stem);
         }
-        item->mut_stem()->pos = StemLayout::tab_stem_pos(item, tab) * spatium_value;
-        if (Chord::HookData *hook = item->mut_hook()) {
+        item->mut_stem(ctx.mut_layout_data())->pos = StemLayout::tab_stem_pos(item, tab) * spatium_value;
+        if (Chord::HookData *hook = item->mut_hook(ctx.mut_layout_data())) {
             if (item->beam()) {
                 ctx.mut_ldata(item)->hook.reset();
             } else {
@@ -590,7 +593,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         bool repeat = false;
         if (!item->no_stem()) {
             // check duration of prev. CR segm
-            ChordRest *prev_cr = Navigation::prev_chord_rest(item);
+            const ChordRest *prev_cr = Navigation::prev_chord_rest(item);
             if (prev_cr == 0) {
                 need_tab_dur = true;
             } else if (item->beam_mode() != BeamMode::AUTO || prev_cr->duration_type().type() != item->duration_type().type() ||
@@ -619,11 +622,11 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     } // end of if(duration_symbols)
 
     if (item->arpeggio()) {
-        item->arpeggio()->find_and_attach_to_rendered_chords();
+        item->arpeggio()->find_and_attach_to_rendered_chords(ctx.mut_layout_data());
         double y = upnote->pos().y() - upnote->head_height() * .5;
         TLayout::layout_arpeggio(item->arpeggio(), ctx.mut_ldata(item->arpeggio()), ctx.conf());
         lll += item->arpeggio()->width() + spatium_value * .5;
-        item->arpeggio()->set_pos(-lll, y);
+        ctx.mut_ldata(item->arpeggio())->set_pos(-lll, y);
 
         // handle the special case of _arpeggio->span() > 1
         // in layoutArpeggio2() after page layout has done so we
@@ -638,7 +641,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         // special case of system-initial glissando final note is handled in Glissando::layout() itself
     }
 
-    if (Chord::HookData *hook = item->mut_hook()) {
+    if (Chord::HookData *hook = item->mut_hook(ctx.mut_layout_data())) {
         if (item->beam()) {
             ctx.mut_ldata(item)->hook.reset();
         } else if (tab == 0) {
@@ -685,9 +688,9 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     if (nb) {
         double xl = -(item->space_lw() + min_note_distance);
         for (int i = static_cast<int>(nb) - 1; i >= 0; --i) {
-            Chord *c = grace_notes_before[i];
+            const Chord *c = grace_notes_before[i];
             xl -= c->space_rw() /* * 1.2*/;
-            c->set_pos(xl, 0);
+            ctx.mut_ldata(c)->set_pos(xl, 0);
             xl -= c->space_lw() + min_note_distance * grace_mag;
         }
         if (-xl > item->space_lw()) {
@@ -711,9 +714,9 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         }
         double xr = fc * (item->space_rw() + min_note_distance);
         for (int i = 0; i <= static_cast<int>(na) - 1; i++) {
-            Chord *c = gna[i];
+            const Chord *c = gna[i];
             xr += c->space_lw() * (i == 0 ? 1.3 : 1);
-            c->set_pos(xr, 0);
+            ctx.mut_ldata(c)->set_pos(xr, 0);
             xr += c->space_rw() + min_note_distance * grace_mag;
         }
         if (xr > item->space_rw()) {
@@ -739,7 +742,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         layout_note2(item->notes()[i], ctx);
     }
 
-    if (Chord::StemSlashData *slash = item->mut_stem_slash()) {
+    if (Chord::StemSlashData *slash = item->mut_stem_slash(ctx.mut_layout_data())) {
         apply_stem_slash_overrides(*item, *slash);
         TLayout::layout_stem_slash(item, *slash, ctx.conf());
     }
@@ -753,18 +756,18 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     refresh_shape(ctx.mut_layout_data(), item);
 }
 
-void ChordLayout::layout_lv_articulation(Chord *item, LayoutContext &ctx) {
+void ChordLayout::layout_lv_articulation(const Chord *item, LayoutContext &ctx) {
     // Laissez vib ties must be layed out with the rest of the note, as they need to be taken into account for horizontal spacing
-    for (Articulation *a : item->articulations()) {
+    for (const Articulation *a : item->articulations()) {
         if (a->is_laissez_vib()) {
             // Must set direction before laying out
             if (item->measure()->rendered().has_voices(a->staff_idx(), item->tick(), item->actual_ticks()) &&
                 a->anchor() == ArticulationAnchor::AUTO) {
-                a->set_up(item->up()); // if there are voices place articulation at stem
+                a->set_up(item->up(), ctx.mut_layout_data()); // if there are voices place articulation at stem
             } else if (a->anchor() == ArticulationAnchor::AUTO) {
-                a->set_up(!item->up()); // place articulation at note head
+                a->set_up(!item->up(), ctx.mut_layout_data()); // place articulation at note head
             } else {
-                a->set_up(a->anchor() == ArticulationAnchor::TOP);
+                a->set_up(a->anchor() == ArticulationAnchor::TOP, ctx.mut_layout_data());
             }
 
             TLayout::layout_item(a, ctx);
@@ -790,7 +793,7 @@ void ChordLayout::layout_lv_articulation(Chord *item, LayoutContext &ctx) {
             result.rx() += center + visual_inset - ldata->bbox().left();
             result.ry() += (note_height / 2 + 0.2 * sp) * up_dir;
 
-            a->set_pos(result);
+            ctx.mut_ldata(a)->set_pos(result);
         }
     }
 }
@@ -799,9 +802,9 @@ void ChordLayout::layout_lv_articulation(Chord *item, LayoutContext &ctx) {
 //   layoutNotesSpanners
 //---------------------------------------------------------
 
-void ChordLayout::layout_spanners(Chord *item, LayoutContext &ctx) {
+void ChordLayout::layout_spanners(const Chord *item, LayoutContext &ctx) {
     for (const Note *n : item->notes()) {
-        Tie *tie = n->tie_for();
+        const Tie *tie = n->tie_for();
         if (tie) {
             TLayout::layout_tie(tie, ctx);
         }
@@ -822,8 +825,8 @@ void ChordLayout::layout_spanners(Chord *item, LayoutContext &ctx) {
 //    called before layouting slurs
 //---------------------------------------------------------
 
-void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
-    for (Chord *gc : item->grace_notes()) {
+void ChordLayout::layout_articulations(const Chord *item, LayoutContext &ctx) {
+    for (const Chord *gc : item->grace_notes()) {
         layout_articulations(gc, ctx);
     }
 
@@ -849,7 +852,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
     bool has_staff_artics_down = false;
     if (keep_artics_together) {
         // find out how many close-to-note artics there are, and whether there is a staff-anchored artic to align to
-        for (Articulation *a : item->articulations()) {
+        for (const Articulation *a : item->articulations()) {
             if (!a->visible()) {
                 continue;
             }
@@ -873,22 +876,22 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
     //    place tenuto and staccato
     //
 
-    Articulation *prev_visible_articulation = nullptr;
-    for (Articulation *a : item->articulations()) {
+    const Articulation *prev_visible_articulation = nullptr;
+    for (const Articulation *a : item->articulations()) {
         if (item->measure()->rendered().has_voices(a->staff_idx(), item->tick(), item->actual_ticks()) &&
             a->anchor() == ArticulationAnchor::AUTO) {
-            a->set_up(item->up()); // if there are voices place articulation at stem
+            a->set_up(item->up(), ctx.mut_layout_data()); // if there are voices place articulation at stem
         } else if (a->anchor() == ArticulationAnchor::AUTO) {
             if (a->is_ornament()) {
                 bool odd_voice = item->track() % 2;
-                a->set_up(!odd_voice);
+                a->set_up(!odd_voice, ctx.mut_layout_data());
             } else if (a->sym_id() >= SymId::ARTIC_MARCATO_ABOVE && a->sym_id() <= SymId::ARTIC_MARCATO_TENUTO_BELOW) {
-                a->set_up(true); // Gould, p. 117: strong accents above staff
+                a->set_up(true, ctx.mut_layout_data()); // Gould, p. 117: strong accents above staff
             } else {
-                a->set_up(!item->up()); // place articulation at note head
+                a->set_up(!item->up(), ctx.mut_layout_data()); // place articulation at note head
             }
         } else {
-            a->set_up(a->anchor() == ArticulationAnchor::TOP);
+            a->set_up(a->anchor() == ArticulationAnchor::TOP, ctx.mut_layout_data());
         }
 
         if (!a->layout_close_to_note()) {
@@ -1042,7 +1045,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
             }
         }
         x -= a->ldata()->optical_center();
-        a->set_pos(x, y);
+        ctx.mut_ldata(a)->set_pos(x, y);
         if (a->visible()) {
             prev_visible_articulation = a;
         }
@@ -1057,10 +1060,10 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
 //    To be finished after laying out slurs
 //---------------------------------------------------------
 
-void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool layout_on_cross_beam_side) {
+void ChordLayout::layout_articulations2(const Chord *item, LayoutContext &ctx, bool layout_on_cross_beam_side) {
     ArticulationStemSideAlign articulation_h_align =
         static_cast<ArticulationStemSideAlign>(ctx.conf().style_v(Sid::ARTICULATION_STEM_H_ALIGN).to_int());
-    for (Chord *gc : item->grace_notes()) {
+    for (const Chord *gc : item->grace_notes()) {
         layout_articulations2(gc, ctx);
     }
 
@@ -1124,7 +1127,7 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
     chord_top_y -= item->up() ? stem_dist : note_dist;
     chord_bot_y += item->up() ? note_dist : stem_dist;
     // add space for staccato and tenuto marks which may have been previously laid out
-    for (Articulation *a : item->articulations()) {
+    for (const Articulation *a : item->articulations()) {
         ArticulationAnchor aa = a->anchor();
         if (a->layout_close_to_note() && a->visible() && aa == ArticulationAnchor::AUTO) {
             if (a->up()) {
@@ -1135,7 +1138,7 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
         }
     }
 
-    for (Articulation *a : item->articulations()) {
+    for (const Articulation *a : item->articulations()) {
         if (layout_on_cross_beam_side && !a->is_on_cross_beam_side()) {
             continue;
         }
@@ -1157,8 +1160,8 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
     //
     staff_top_y = loia::min(staff_top_y, chord_top_y);
     staff_bot_y = loia::max(staff_bot_y, chord_bot_y);
-    Articulation *stacc = nullptr;
-    for (Articulation *a : item->articulations()) {
+    const Articulation *stacc = nullptr;
+    for (const Articulation *a : item->articulations()) {
         double kearn_height = 0.0;
         if ((layout_on_cross_beam_side && !a->is_on_cross_beam_side()) || a->is_laissez_vib()) {
             continue;
@@ -1182,12 +1185,14 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
         if (!a->layout_close_to_note()) {
             TLayout::layout_item(a, ctx);
             if (a->up()) {
-                a->set_pos(!item->up() || !a->is_basic_articulation() ? head_side_x : stem_side_x, staff_top_y + kearn_height - y_offset);
+                ctx.mut_ldata(a)->set_pos(!item->up() || !a->is_basic_articulation() ? head_side_x : stem_side_x,
+                                          staff_top_y + kearn_height - y_offset);
                 if (a->visible()) {
                     staff_top_y = a->y() - a->height() - min_dist + y_offset;
                 }
             } else {
-                a->set_pos(item->up() || !a->is_basic_articulation() ? head_side_x : stem_side_x, staff_bot_y - kearn_height - y_offset);
+                ctx.mut_ldata(a)->set_pos(item->up() || !a->is_basic_articulation() ? head_side_x : stem_side_x,
+                                          staff_bot_y - kearn_height - y_offset);
                 if (a->visible()) {
                     staff_bot_y = a->y() + a->height() + min_dist + y_offset;
                 }
@@ -1197,7 +1202,7 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
 
         if (!a->is_on_cross_beam_side()) {
             if (a->layout_close_to_note()) {
-                Measure *meas = a->measure();
+                const Measure *meas = a->measure();
                 System *sys = meas->system();
                 if (sys) {
                     sys->staff(a->v_staff_idx())->skyline().add(a->shape().translate(a->system_pos() + item->staff_offset()));
@@ -1206,7 +1211,9 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
                 Autoplace::autoplace_segment_element(a, ctx.mut_ldata(a), a->up(), true);
             }
             if (a->add_to_skyline()) {
-                a->segment()->staff_shape(a->v_staff_idx()).add(a->shape().translated(a->pos() + item->pos() + item->staff_offset()));
+                a->segment()
+                    ->staff_shape(a->v_staff_idx(), ctx.mut_layout_data())
+                    .add(a->shape().translated(a->pos() + item->pos() + item->staff_offset()));
             }
         }
     }
@@ -1218,8 +1225,8 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
 //    Fix up articulations that need to go outside the slur
 //---------------------------------------------------------
 
-void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &ctx) {
-    SlurTieSegmentData *ss;
+void ChordLayout::layout_articulations3(const Chord *item, const Slur *slur, LayoutContext &ctx) {
+    const SlurTieSegmentData *ss;
     if (item == slur->start_cr()) {
         ss = slur->front_slur_segment();
     } else if (item == slur->end_cr()) {
@@ -1230,14 +1237,14 @@ void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &
     if (!ss) {
         return;
     }
-    Segment *s = item->segment();
-    Measure *m = item->measure();
+    const Segment *s = item->segment();
+    const Measure *m = item->measure();
     SysStaff *item_staff = m->system() ? m->system()->staff(item->v_staff_idx()) : nullptr;
     SysStaff *slur_staff = m->system() ? m->system()->staff(ss->v_staff_idx()) : nullptr;
     PointF item_staff_pos = item_staff ? PointF(0.0, item_staff->y()) : PointF();
     PointF slur_staff_pos = item_staff ? PointF(0.0, slur_staff->y()) : PointF();
     for (auto iter = item->articulations().begin(); iter != item->articulations().end(); ++iter) {
-        Articulation *a = *iter;
+        const Articulation *a = *iter;
         if (a->layout_close_to_note() || !a->autoplace() || !slur->add_to_skyline()) {
             continue;
         }
@@ -1256,11 +1263,11 @@ void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &
                                      loia::max(s_shape.min_vertical_distance(a_shape), 0.0);
             min_dist *= slur->up() ? -1 : 1;
             for (auto iter2 = iter; iter2 != item->articulations().end(); ++iter2) {
-                Articulation *aa = *iter2;
+                const Articulation *aa = *iter2;
                 ctx.mut_ldata(aa)->move_y(min_dist);
                 if (item_staff && aa->add_to_skyline()) {
                     SystemLayout::update_skyline_for_element(aa, m->system(), min_dist);
-                    for (ShapeElement &sh : s->staff_shape(item->v_staff_idx()).elements()) {
+                    for (ShapeElement &sh : s->staff_shape(item->v_staff_idx(), ctx.mut_layout_data()).elements()) {
                         if (sh.item() == aa) {
                             sh.translate(0.0, min_dist);
                         }
@@ -1271,15 +1278,15 @@ void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &
     }
 }
 
-void ChordLayout::refresh_shape(LayoutDataStore &store, Chord *item) {
+void ChordLayout::refresh_shape(LayoutDataStore &store, const Chord *item) {
     if (!item->ldata()->is_set_shape()) return;
     fill_shape(item, store.mut_data(*item));
     const Chord *owner = item->is_grace() ? to_chord(item->ownership_parent()) : item;
-    auto refresh_segment = [&](Segment *segment) {
+    auto refresh_segment = [&](const Segment *segment) {
         if (!segment) return;
-        const auto count = static_cast<const Segment &>(*segment).shapes().size();
+        const auto count = segment->shapes().size();
         const auto refresh_staff = [&](staff_idx_t staff) {
-            if (staff < count && !segment->staff_shape(staff).empty()) segment->create_shape(staff);
+            if (staff < count && !segment->staff_shape(staff).empty()) segment->create_shape(staff, store);
         };
 
         // A pre-appended grace group can write to other staff shapes and its rectangles
@@ -1287,7 +1294,7 @@ void ChordLayout::refresh_shape(LayoutDataStore &store, Chord *item) {
         // and for spanning arpeggios.
         if (segment->has_pre_appended_items() || segment->has_pre_appended_shapes() || item->span_arpeggio() ||
             (item->arpeggio() && item->arpeggio()->cross_staff())) {
-            segment->clear_pre_appended_shapes();
+            segment->clear_pre_appended_shapes(store);
             for (staff_idx_t staff = 0; staff < count; ++staff) refresh_staff(staff);
             return;
         }
@@ -1302,13 +1309,13 @@ void ChordLayout::refresh_shape(LayoutDataStore &store, Chord *item) {
 }
 
 //! May be called again when the chord is added to or removed from a beam.
-void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
+void ChordLayout::layout_stem(const Chord *item, const LayoutContext &ctx) {
 
-    if (Chord::StemData *stem = item->mut_stem()) apply_stem_overrides(*item, *stem);
+    if (Chord::StemData *stem = item->mut_stem(ctx.mut_layout_data())) apply_stem_overrides(*item, *stem);
 
     // Stem needs to know hook's bbox and SMuFL anchors.
     // This is done before calcDefaultStemLength because the presence or absence of a hook affects stem length
-    if (Chord::HookData *hook = item->mut_hook()) {
+    if (Chord::HookData *hook = item->mut_hook(ctx.mut_layout_data())) {
         hook->set_hook_type(item->up() ? item->duration_type().hooks() : -item->duration_type().hooks(),
                             item->style().style_b(Sid::USE_STRAIGHT_NOTE_FLAGS));
         apply_hook_overrides(*item, *hook);
@@ -1319,7 +1326,7 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
     // because this length is used for tremolos or other things that attach to where the stem WOULD be
     ctx.mut_ldata(item)->default_stem_length = StemLayout::calc_default_stem_length(item, ctx);
 
-    Chord::StemData *stem = item->mut_stem();
+    Chord::StemData *stem = item->mut_stem(ctx.mut_layout_data());
     if (!stem) {
         ctx.mut_ldata(item)->stem_slash.reset();
         refresh_shape(ctx.mut_layout_data(), item);
@@ -1333,7 +1340,7 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
     TLayout::layout_stem(item, *stem, ctx.conf());
 
     // And now we need to set the position of the flag.
-    if (Chord::HookData *hook = item->mut_hook()) {
+    if (Chord::HookData *hook = item->mut_hook(ctx.mut_layout_data())) {
         hook->pos = item->stem_flag_position();
     }
 
@@ -1343,7 +1350,7 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
             auto &slash = ctx.mut_ldata(item)->stem_slash.emplace();
             slash.track = item->track();
         }
-        Chord::StemSlashData *slash = item->mut_stem_slash();
+        Chord::StemSlashData *slash = item->mut_stem_slash(ctx.mut_layout_data());
         apply_stem_slash_overrides(*item, *slash);
         TLayout::layout_stem_slash(item, *slash, ctx.conf());
     } else if (item->stem_slash()) {
@@ -1352,7 +1359,7 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
     refresh_shape(ctx.mut_layout_data(), item);
 }
 
-bool ChordLayout::compute_up_beam_case(const Chord *item, Beam *beam) {
+bool ChordLayout::compute_up_beam_case(const Chord *item, const Beam *beam) {
     if (beam->cross()) {
         return item->is_below_cross_beam(beam);
     } else if (beam->has_manual_beam_position()) {
@@ -1362,7 +1369,7 @@ bool ChordLayout::compute_up_beam_case(const Chord *item, Beam *beam) {
     return beam->up();
 }
 
-void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
+void ChordLayout::update_ledger_lines(const Chord *item, LayoutContext &ctx) {
     // initialize for palette
     track_idx_t track = 0; // the track lines belong to
     // the line pos corresponding to the bottom line of the staff
@@ -1372,7 +1379,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
     int step_offset = 0; // for staff type changes with a step offset
     bool is_jianpu = false;
 
-    Segment *segment = item->segment();
+    const Segment *segment = item->segment();
 
     if (segment) { //not palette
         Fraction tick = segment->tick();
@@ -1388,7 +1395,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
 
     // need ledger lines?
     if (is_jianpu || (item->down_line() + step_offset <= line_below + 1 && item->up_line() + step_offset >= -1)) {
-        item->resize_ledger_lines_to(0);
+        item->resize_ledger_lines_to(0, ctx.mut_layout_data());
         return;
     }
 
@@ -1499,7 +1506,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
 
     double spatium_value = item->spatium();
     double step_distance = line_distance * 0.5;
-    item->resize_ledger_lines_to(ledger_line_data.size());
+    item->resize_ledger_lines_to(ledger_line_data.size(), ctx.mut_layout_data());
     auto &lines = ctx.mut_ldata(item)->ledger_lines;
     for (loia::usize i = 0; i < ledger_line_data.size(); ++i) {
         const LedgerLineSpec &lld = ledger_line_data[i];
@@ -1517,7 +1524,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
     }
 }
 
-bool ChordLayout::is_chord_pos_below_beam(const Chord *item, Beam *beam) {
+bool ChordLayout::is_chord_pos_below_beam(const Chord *item, const Beam *beam) {
     PointF start_anchor = beam->start_anchor();
     PointF end_anchor = beam->end_anchor();
 
@@ -1525,7 +1532,7 @@ bool ChordLayout::is_chord_pos_below_beam(const Chord *item, Beam *beam) {
         return beam->cross() ? item->is_below_cross_beam(beam) : beam->up();
     }
 
-    Note *base_note = item->up() ? item->down_note() : item->up_note();
+    const Note *base_note = item->up() ? item->down_note() : item->up_note();
     double note_y = base_note->page_pos().y();
 
     if (item == beam->rendered_elements().front()) {
@@ -1546,11 +1553,11 @@ bool ChordLayout::is_chord_pos_below_beam(const Chord *item, Beam *beam) {
     return note_y > desired_y;
 }
 
-bool ChordLayout::is_chord_pos_below_trem(const Chord *item, TremoloTwoChord *trem) {
+bool ChordLayout::is_chord_pos_below_trem(const Chord *item, const TremoloTwoChord *trem) {
     if (!item || !trem || !trem->ldata()->is_valid()) {
         return true;
     }
-    Note *base_note = item->up() ? item->down_note() : item->up_note();
+    const Note *base_note = item->up() ? item->down_note() : item->up_note();
     double note_y = base_note->page_pos().y();
 
     PointF start_anchor = trem->start_anchor();
@@ -1567,7 +1574,7 @@ bool ChordLayout::is_chord_pos_below_trem(const Chord *item, TremoloTwoChord *tr
     return note_y > end_anchor.y();
 }
 
-bool ChordLayout::compute_up_tremolo_case(const Chord *item, TremoloTwoChord *tremolo, const LayoutContext &ctx) {
+bool ChordLayout::compute_up_tremolo_case(const Chord *item, const TremoloTwoChord *tremolo, const LayoutContext &ctx) {
     const Chord *c1 = tremolo->chord1();
     const Chord *c2 = tremolo->chord2();
     if (!c1 || !c2) {
@@ -1668,9 +1675,9 @@ void ChordLayout::compute_up(const Chord *item, ChordRest::LayoutData *ldata, co
     ldata->up = direction > 0;
 }
 
-void ChordLayout::compute_up(ChordRest *item, const LayoutContext &ctx) {
+void ChordLayout::compute_up(const ChordRest *item, const LayoutContext &ctx) {
     if (item->is_chord()) {
-        Chord *ch = item_cast<Chord *>(item);
+        const Chord *ch = item_cast<const Chord *>(item);
         compute_up(ch, ctx.mut_ldata(ch), ctx);
     } else {
         // base ChordRest
@@ -1703,8 +1710,8 @@ int ChordLayout::compute_auto_stem_direction(const loia::Vec<int> &note_distance
     return 0;
 }
 
-void ChordLayout::layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx) {
-    Segment *segment = item->segment();
+void ChordLayout::layout_jianpu_duration_lines(const Chord *item, LayoutContext &ctx) {
+    const Segment *segment = item->segment();
     if (!segment) {
         return;
     }
@@ -1747,8 +1754,8 @@ void ChordLayout::layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx) 
     }
 }
 
-void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
-    Segment *segment = item->segment();
+void ChordLayout::layout_jianpu_octave_dots(const Chord *item, LayoutContext &ctx) {
+    const Segment *segment = item->segment();
     if (!segment) {
         return;
     }
@@ -1766,7 +1773,7 @@ void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
     // As in layout_pitched, which stacks the digits by this distance.
     const double distance = ctx.conf().style_absolute(Sid::JIANPU_OCTAVE_DOT_DISTANCE) * item->mag();
 
-    for (Note *note : item->notes()) {
+    for (const Note *note : item->notes()) {
         // The digit box of this note, as TLayout::layout_note sized it.
         const double height = box_h * note->mag_s();
         const JianpuKeyMapping mapping = jianpu_key_mapping(TLayout::jianpu_key_sig_event(*note));
@@ -1818,8 +1825,8 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         return;
     }
     // A staff type changes only at a measure start, so a measure is Jianpu or not as a whole.
-    loia::Vec<Measure *> jianpu_measures;
-    for (MeasureBase *mb : system->measures()) {
+    loia::Vec<const Measure *> jianpu_measures;
+    for (const MeasureBase *mb : system->measures()) {
         if (mb->is_measure() && staff->is_jianpu_staff(mb->tick())) {
             jianpu_measures.push_back(to_measure(mb));
         }
@@ -1830,7 +1837,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
 
     // A voice aligns on the digits' own positions, not on dots or beams, so dots on
     // some notes do not shift the line.
-    const auto baseline_top = [](EngravingItem *e) -> double {
+    const auto baseline_top = [](const EngravingItem *e) -> double {
         if (e->is_chord()) {
             return to_chord(e)->up_note()->ldata()->pos().y();
         }
@@ -1844,10 +1851,10 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         }
         return cr->x() + cr->segment()->x() + cr->measure()->x();
     };
-    const auto include_slur_extents = [&ctx, &cr_system_x](Chord *chord, double &top, double &bottom) {
-        loia::Vec<Slur *> slurs;
+    const auto include_slur_extents = [&ctx, &cr_system_x](const Chord *chord, double &top, double &bottom) {
+        loia::Vec<const Slur *> slurs;
         const auto collect_slurs = [&slurs](const auto &spanners) {
-            for (Spanner *spanner : spanners) {
+            for (const Spanner *spanner : spanners) {
                 if (spanner->is_slur() && !engrave::base::contains(slurs, to_slur(spanner))) {
                     slurs.push_back(to_slur(spanner));
                 }
@@ -1857,7 +1864,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         collect_slurs(chord->ending_spanners());
 
         const double sp = chord->spatium();
-        for (Slur *slur : slurs) {
+        for (const Slur *slur : slurs) {
             if (!slur->start_cr() || !slur->end_cr() || !slur->add_to_skyline()) {
                 continue;
             }
@@ -1876,7 +1883,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // whose origin is y_offset above this chord's.
     const auto digits_top = [](const Chord *chord, double y_offset) -> double {
         double top = loia::max_value<double>();
-        for (Note *note : chord->notes()) {
+        for (const Note *note : chord->notes()) {
             const double y = y_offset + note->ldata()->pos().y();
             top = loia::min(top, y + note->ldata()->bbox().top());
             for (const Note::JianpuOctaveDotData &dot : note->jianpu_octave_dots()) {
@@ -1887,11 +1894,11 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         }
         return top;
     };
-    const auto extent_top = [&ctx, &digits_top, &include_slur_extents](EngravingItem *e) -> double {
+    const auto extent_top = [&ctx, &digits_top, &include_slur_extents](const EngravingItem *e) -> double {
         if (!e->is_chord()) {
             return e->ldata()->pos().y() + e->ldata()->bbox().top();
         }
-        Chord *chord = to_chord(e);
+        const Chord *chord = to_chord(e);
         double top = digits_top(chord, 0.0);
         double bottom = loia::lowest_value<double>();
         include_slur_extents(chord, top, bottom);
@@ -1902,15 +1909,15 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         }
         return top;
     };
-    const auto extent_bottom = [&ctx, &include_slur_extents](EngravingItem *e) -> double {
+    const auto extent_bottom = [&ctx, &include_slur_extents](const EngravingItem *e) -> double {
         if (!e->is_chord()) {
             return e->ldata()->pos().y() + e->ldata()->bbox().bottom();
         }
-        Chord *chord = to_chord(e);
+        const Chord *chord = to_chord(e);
         double bottom = loia::lowest_value<double>();
         double top = loia::max_value<double>();
         bool up_note_has_below_dot = false;
-        for (Note *note : chord->notes()) {
+        for (const Note *note : chord->notes()) {
             const double y = note->ldata()->pos().y();
             bottom = loia::max(bottom, y + note->ldata()->bbox().bottom());
             for (const Note::JianpuOctaveDotData &dot : note->jianpu_octave_dots()) {
@@ -1929,9 +1936,9 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         return bottom;
     };
     loia::Vec<SlurTieSegmentData *> shifted_slur_segments;
-    const auto shift_chord_slurs = [&ctx, system, &shifted_slur_segments](Chord *chord, double dy) {
+    const auto shift_chord_slurs = [&ctx, system, &shifted_slur_segments](const Chord *chord, double dy) {
         const auto shift_list = [&ctx, system, &shifted_slur_segments, dy](const auto &spanners) {
-            for (Spanner *spanner : spanners) {
+            for (const Spanner *spanner : spanners) {
                 if (!spanner->is_slur()) {
                     continue;
                 }
@@ -1949,7 +1956,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // The system's slur segments were laid out against where the bands last put the digits.
     // A relaid measure's chords start off their bands again, so their slurs move only as far
     // as their band did; other chords take their slurs along.
-    const auto settle_chord_slurs = [&ctx, relaid, &baseline_top, &shift_chord_slurs](Chord *chord, double dy) {
+    const auto settle_chord_slurs = [&ctx, relaid, &baseline_top, &shift_chord_slurs](const Chord *chord, double dy) {
         Chord::LayoutData *ldata = ctx.mut_ldata(chord);
         const double band_top = baseline_top(chord);
         double slur_dy = dy;
@@ -1962,18 +1969,18 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
             return;
         }
         shift_chord_slurs(chord, slur_dy);
-        for (Chord *grace : chord->grace_notes()) {
+        for (const Chord *grace : chord->grace_notes()) {
             shift_chord_slurs(grace, slur_dy);
         }
     };
-    const auto shift_item = [&ctx](EngravingItem *e, double dy) {
+    const auto shift_item = [&ctx](const EngravingItem *e, double dy) {
         if (e->is_chord()) {
-            Chord *chord = to_chord(e);
-            for (Note *note : chord->notes()) {
+            const Chord *chord = to_chord(e);
+            for (const Note *note : chord->notes()) {
                 ctx.mut_ldata(note)->move_y(dy);
             }
-            for (Chord *grace : chord->grace_notes()) {
-                for (Note *note : grace->notes()) {
+            for (const Chord *grace : chord->grace_notes()) {
+                for (const Note *note : grace->notes()) {
                     ctx.mut_ldata(note)->move_y(dy);
                 }
                 // slur_pos() later reads the grace chord's bbox, which comes from its shape.
@@ -1987,7 +1994,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
             }
             fill_shape(chord, ctx.mut_ldata(chord));
         } else if (e->is_rest()) {
-            Rest *rest = to_rest(e);
+            const Rest *rest = to_rest(e);
             ctx.mut_ldata(rest)->move_y(dy);
             if (auto &lines = ctx.mut_ldata(rest)->jianpu_duration_lines) {
                 for (ChordRest::JianpuDurationLineData &line : *lines) {
@@ -2000,29 +2007,29 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // Per voice, its chord rests grouped by segment, and how far its content reaches
     // above and below its baseline.
     constexpr loia::usize voice_count = ::engrave::score::voices;
-    loia::Array<loia::Vec<loia::Vec<EngravingItem *>>, voice_count> groups_by_voice;
+    loia::Array<loia::Vec<loia::Vec<const EngravingItem *>>, voice_count> groups_by_voice;
     loia::Array<double, voice_count> max_above{};
     loia::Array<double, voice_count> max_below{};
 
-    for (Measure *measure : jianpu_measures) {
-        for (auto *segment : measure->rendered()) {
+    for (const Measure *measure : jianpu_measures) {
+        for (const auto *segment : measure->rendered()) {
             if (!segment->is_chord_rest_type()) {
                 continue;
             }
 
-            loia::Array<loia::Vec<EngravingItem *>, voice_count> items_by_voice_here;
-            for (EngravingItem *e : segment->effective_elements()) {
+            loia::Array<loia::Vec<const EngravingItem *>, voice_count> items_by_voice_here;
+            for (const EngravingItem *e : segment->effective_elements()) {
                 if (e && e->is_chord_rest() && e->v_staff_idx() == staff_idx) {
                     items_by_voice_here[e->voice()].push_back(e);
                 }
             }
 
             for (voice_idx_t voice = 0; voice < voice_count; ++voice) {
-                loia::Vec<EngravingItem *> &items = items_by_voice_here[voice];
+                loia::Vec<const EngravingItem *> &items = items_by_voice_here[voice];
                 double baseline = loia::max_value<double>();
                 double top = loia::max_value<double>();
                 double bottom = loia::lowest_value<double>();
-                for (EngravingItem *e : items) {
+                for (const EngravingItem *e : items) {
                     baseline = loia::min(baseline, baseline_top(e));
                     top = loia::min(top, extent_top(e));
                     bottom = loia::max(bottom, extent_bottom(e));
@@ -2047,7 +2054,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     loia::Array<loia::Optional<double>, voice_count> band_target_top{};
     if (loia::count_if(groups_by_voice.begin(), groups_by_voice.end(), [](const auto &groups) noexcept { return !groups.empty(); }) >= 2) {
         double next_baseline = loia::max_value<double>();
-        for (EngravingItem *e : groups_by_voice[top_voice].front()) {
+        for (const EngravingItem *e : groups_by_voice[top_voice].front()) {
             next_baseline = loia::min(next_baseline, baseline_top(e));
         }
         const double voice_distance =
@@ -2065,19 +2072,19 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         }
     }
 
-    loia::Vec<Segment *> shifted_segments;
+    loia::Vec<const Segment *> shifted_segments;
     for (voice_idx_t voice = 0; voice < voice_count; ++voice) {
         const loia::Optional<double> target_top = band_target_top[voice];
-        for (const loia::Vec<EngravingItem *> &segment_items : groups_by_voice[voice]) {
+        for (const loia::Vec<const EngravingItem *> &segment_items : groups_by_voice[voice]) {
             double top = loia::max_value<double>();
-            for (EngravingItem *e : segment_items) {
+            for (const EngravingItem *e : segment_items) {
                 top = loia::min(top, baseline_top(e));
             }
             const double dy = target_top ? *target_top - top : 0.0;
-            for (EngravingItem *e : segment_items) {
+            for (const EngravingItem *e : segment_items) {
                 if (!engrave::base::real_is_null(dy)) {
                     shift_item(e, dy);
-                    Segment *segment = to_chord_rest(e)->segment();
+                    const Segment *segment = to_chord_rest(e)->segment();
                     if (!engrave::base::contains(shifted_segments, segment)) shifted_segments.push_back(segment);
                 }
                 if (e->is_chord()) settle_chord_slurs(to_chord(e), dy);
@@ -2086,8 +2093,8 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     }
 
     // Slur collision avoidance and skylines read the segment staff shape.
-    for (Segment *segment : shifted_segments) {
-        segment->create_shape(staff_idx);
+    for (const Segment *segment : shifted_segments) {
+        segment->create_shape(staff_idx, ctx.mut_layout_data());
     }
 }
 
@@ -2095,7 +2102,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
 //   layoutSegmentElements
 //---------------------------------------------------------
 
-static void layout_segment_elements(Segment *segment, track_idx_t start_track, track_idx_t end_track, staff_idx_t staff_idx,
+static void layout_segment_elements(const Segment *segment, track_idx_t start_track, track_idx_t end_track, staff_idx_t staff_idx,
                                     LayoutContext &ctx) {
     for (track_idx_t track = start_track; track < end_track; ++track) {
         if (EngravingItem *e = segment->effective_element(track)) {
@@ -2106,12 +2113,12 @@ static void layout_segment_elements(Segment *segment, track_idx_t start_track, t
     }
 }
 
-void ChordLayout::skip_accidentals(LayoutDataStore &store, Segment *segment, track_idx_t start_track, track_idx_t end_track) {
+void ChordLayout::skip_accidentals(LayoutDataStore &store, const Segment *segment, track_idx_t start_track, track_idx_t end_track) {
     for (track_idx_t track = start_track; track < end_track; ++track) {
-        EngravingItem *item = segment->effective_element(track);
+        const EngravingItem *item = segment->effective_element(track);
         if (item && item->is_chord()) {
-            for (Note *note : to_chord(item)->notes()) {
-                Accidental *acc = note->accidental();
+            for (const Note *note : to_chord(item)->notes()) {
+                const Accidental *acc = note->accidental();
                 if (acc) {
                     store.mut_data(*acc)->set_is_skip_draw(true);
                 }
@@ -2120,33 +2127,35 @@ void ChordLayout::skip_accidentals(LayoutDataStore &store, Segment *segment, tra
     }
 }
 
-ChordPosInfo ChordLayout::calculate_chord_pos_info(Segment *segment, staff_idx_t staff_idx, track_idx_t part_start_track,
+ChordPosInfo ChordLayout::calculate_chord_pos_info(const Segment *segment, staff_idx_t staff_idx, track_idx_t part_start_track,
                                                    track_idx_t part_end_track, LayoutContext &ctx) {
     const Staff *staff = ctx.dom().staff(staff_idx);
 
     ChordPosInfo pos_info = ChordPosInfo();
 
     for (track_idx_t track = part_start_track; track < part_end_track; ++track) {
-        EngravingItem *e = segment->effective_element(track);
+        const EngravingItem *e = segment->effective_element(track);
         const bool calc_chord_pos = e && e->is_chord() && to_chord(e)->v_staff_idx() == staff_idx;
         if (!calc_chord_pos) {
             continue;
         }
 
-        Chord *chord = to_chord(e);
+        const Chord *chord = to_chord(e);
         pos_info.chords.push_back(chord);
         bool has_grace_before = false;
-        for (Chord *c : chord->grace_notes()) {
+        for (const Chord *c : chord->grace_notes()) {
             if (c->is_grace_before()) {
                 has_grace_before = true;
             }
-            loia::Vec<Note *> grace_notes = c->notes().to_vec();
-            layout_chords2(grace_notes, c->up(), ctx);                          // layout grace note noteheads
-            layout_chords3(loia::Vec<Chord *>::of(c), grace_notes, staff, ctx); // layout grace note chords
+            loia::Vec<const Note *> grace_notes;
+            grace_notes.reserve(c->notes().size());
+            for (const Note *n : c->notes()) grace_notes.push_back(n);
+            layout_chords2(grace_notes, c->up(), ctx);                                // layout grace note noteheads
+            layout_chords3(loia::Vec<const Chord *>::of(c), grace_notes, staff, ctx); // layout grace note chords
         }
         if (chord->up()) {
             ++pos_info.up_voices;
-            for (Note *n : chord->notes()) pos_info.up_stem_notes.push_back(n);
+            for (const Note *n : chord->notes()) pos_info.up_stem_notes.push_back(n);
             pos_info.up_dots = loia::max(pos_info.up_dots, chord->dots());
             pos_info.max_up_mag = loia::max(pos_info.max_up_mag, chord->mag());
             if (!pos_info.up_hooks && !chord->beam()) {
@@ -2157,7 +2166,7 @@ ChordPosInfo ChordLayout::calculate_chord_pos_info(Segment *segment, staff_idx_t
             }
         } else {
             ++pos_info.down_voices;
-            for (Note *n : chord->notes()) pos_info.down_stem_notes.push_back(n);
+            for (const Note *n : chord->notes()) pos_info.down_stem_notes.push_back(n);
             pos_info.down_dots = loia::max(pos_info.down_dots, chord->dots());
             pos_info.max_down_mag = loia::max(pos_info.max_down_mag, chord->mag());
             if (!pos_info.down_hooks && !chord->beam()) {
@@ -2180,7 +2189,7 @@ void ChordLayout::calculate_max_note_widths(ChordPosInfo &pos_info, const Fracti
     // layout upstem noteheads
     if (pos_info.up_voices > 1) {
         loia::sort(pos_info.up_stem_notes.begin(), pos_info.up_stem_notes.end(),
-                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
+                   [](const Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
     }
     if (pos_info.up_voices) {
         double hw = layout_chords2(pos_info.up_stem_notes, true, ctx);
@@ -2190,7 +2199,7 @@ void ChordLayout::calculate_max_note_widths(ChordPosInfo &pos_info, const Fracti
     // layout downstem noteheads
     if (pos_info.down_voices > 1) {
         loia::sort(pos_info.down_stem_notes.begin(), pos_info.down_stem_notes.end(),
-                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
+                   [](const Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
     }
     if (pos_info.down_voices) {
         double hw = layout_chords2(pos_info.down_stem_notes, false, ctx);
@@ -2198,19 +2207,20 @@ void ChordLayout::calculate_max_note_widths(ChordPosInfo &pos_info, const Fracti
     }
 }
 
-void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, track_idx_t part_start_track, track_idx_t part_end_track,
-                                      OffsetInfo &offset_info, const ChordPosInfo &pos_info, LayoutContext &ctx) {
+void ChordLayout::apply_chord_offsets(const Segment *segment, staff_idx_t staff_idx, track_idx_t part_start_track,
+                                      track_idx_t part_end_track, OffsetInfo &offset_info, const ChordPosInfo &pos_info,
+                                      LayoutContext &ctx) {
     const Staff *staff = ctx.dom().staff(staff_idx);
     const bool is_tab = staff->is_tab_staff(segment->tick());
 
     // apply chord offsets
     for (track_idx_t track = part_start_track; track < part_end_track; ++track) {
-        EngravingItem *e = segment->effective_element(track);
+        const EngravingItem *e = segment->effective_element(track);
         const bool layout_chord = e && e->is_chord() && to_chord(e)->v_staff_idx() == staff_idx;
         if (!layout_chord) {
             continue;
         }
-        Chord *chord = to_chord(e);
+        const Chord *chord = to_chord(e);
         Chord::LayoutData *chord_ldata = ctx.mut_ldata(chord);
         // only centre chords if we are separating voices and this voice has no collision
         const bool combine_voices = chord->should_combine_voice();
@@ -2246,7 +2256,7 @@ void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, t
     }
 
     // layout chords
-    loia::Vec<Note *> notes;
+    loia::Vec<const Note *> notes;
     if (pos_info.up_voices) {
         notes.append_range(pos_info.up_stem_notes.as_span());
     }
@@ -2255,7 +2265,7 @@ void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, t
     }
     if (pos_info.up_voices + pos_info.down_voices > 1) {
         loia::sort(notes.begin(), notes.end(),
-                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
+                   [](const Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
     }
     layout_chords3(pos_info.chords, notes, staff, ctx);
 }
@@ -2329,7 +2339,7 @@ OffsetInfo ChordLayout::centre_chords(const Segment *segment, ChordPosInfo &pos_
     return offset_info;
 }
 
-void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_idx, const Fraction &tick, OffsetInfo &offset_info,
+void ChordLayout::calculate_chord_offsets(const Segment *segment, staff_idx_t staff_idx, const Fraction &tick, OffsetInfo &offset_info,
                                           ChordPosInfo &pos_info, LayoutContext &ctx) {
     // handle conflict between upstem and downstem chords
     if (!pos_info.up_voices || !pos_info.down_voices) {
@@ -2339,11 +2349,11 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
     double sp = staff->spatium(tick);
     const bool is_tab = staff->is_tab_staff(segment->tick());
 
-    Note *bottom_up_note = pos_info.up_stem_notes.front();
-    Note *top_down_note = pos_info.down_stem_notes.back();
+    const Note *bottom_up_note = pos_info.up_stem_notes.front();
+    const Note *top_down_note = pos_info.down_stem_notes.back();
     int separation = top_down_note->string_or_line() - bottom_up_note->string_or_line();
 
-    loia::Vec<Note *> overlap_notes;
+    loia::Vec<const Note *> overlap_notes;
     overlap_notes.reserve(8);
 
     if (separation == 1) {
@@ -2383,7 +2393,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
             }
         }
         loia::sort(overlap_notes.begin(), overlap_notes.end(),
-                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
+                   [](const Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
 
         // determine nature of overlap
         bool share_heads = true;                  // can all overlapping notes share heads?
@@ -2393,13 +2403,13 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         bool conflict_second_down_higher = false; // second found
         int last_line = 1000;
         track_idx_t last_track = engrave::base::nidx;
-        Note *p = overlap_notes[0];
+        const Note *p = overlap_notes[0];
         for (loia::usize i = 0, count = overlap_notes.size(); i < count; ++i) {
-            Note *n = overlap_notes[i];
+            const Note *n = overlap_notes[i];
             NoteHeadType n_head_type;
             NoteHeadType p_head_type;
-            Chord *nchord = n->chord();
-            Chord *pchord = p->chord();
+            const Chord *nchord = n->chord();
+            const Chord *pchord = p->chord();
             if (n->ldata()->mirror()) {
                 if (separation < 0) {
                     // don't try to share heads if there is any mirroring
@@ -2507,8 +2517,8 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         // calculate offsets
         if (share_heads) {
             for (int i = static_cast<int>(overlap_notes.size()) - 1; i >= 1; i -= 2) {
-                Note *previous_note = overlap_notes[i - 1];
-                Note *n = overlap_notes[i];
+                const Note *previous_note = overlap_notes[i - 1];
+                const Note *n = overlap_notes[i];
                 const bool skip_note = previous_note->chord()->is_nudged() || n->chord()->is_nudged();
                 if (skip_note) {
                     continue;
@@ -2540,7 +2550,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
                     }
                 }
                 // If either chord is small, adjust offset
-                Chord *small_chord = prev_chord_small ? previous_note->chord() : nullptr;
+                const Chord *small_chord = prev_chord_small ? previous_note->chord() : nullptr;
                 small_chord = n_chord_small ? n->chord() : small_chord;
                 if (small_chord && !(prev_chord_small && n_chord_small)) {
                     if (small_chord->up()) {
@@ -2612,7 +2622,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
             }
             offset_info.up_offset = loia::max(clear_left, clear_right);
             // Check if there's enough space to tuck under a flag
-            Note *top_up_note = pos_info.up_stem_notes.back();
+            const Note *top_up_note = pos_info.up_stem_notes.back();
             // Move notes out of the way of straight flags
             int pad = ctx.conf().style_b(Sid::USE_STRAIGHT_NOTE_FLAGS) ? 2 : 1;
             bool overlaps_flag = top_down_note->string_or_line() + top_down_stem_len + pad > top_up_note->string_or_line();
@@ -2675,7 +2685,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
 //    - offset as necessary to avoid conflict
 //---------------------------------------------------------
 
-void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx) {
+void ChordLayout::layout_chords1(LayoutContext &ctx, const Segment *segment, staff_idx_t staff_idx) {
 
     const Staff *staff = ctx.dom().staff(staff_idx);
     const bool is_tab = staff->is_tab_staff(segment->tick());
@@ -2702,9 +2712,9 @@ void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx
     if (staff && staff->is_tab_staff(tick) && is_simple_tab) {
         // Positions of notes should be reset in case we are changing from common or full tab with offsets to simple which should have none
         for (track_idx_t track = part_start_track; track < part_end_track; ++track) {
-            EngravingItem *e = segment->effective_element(track);
+            const EngravingItem *e = segment->effective_element(track);
             if (e && e->is_chord() && to_chord(e)->v_staff_idx() == staff_idx) {
-                Chord *chord = to_chord(e);
+                const Chord *chord = to_chord(e);
                 Chord::LayoutData *chord_ldata = ctx.mut_ldata(chord);
                 chord_ldata->set_pos_x(0.0);
             }
@@ -2733,9 +2743,9 @@ void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx
     if (!is_tab) {
         layout_ledger_lines(pos_info.chords, ctx);
         AccidentalsLayout::layout_accidentals(pos_info.chords, ctx);
-        for (Chord *chord : pos_info.chords) {
-            for (Chord *grace : chord->grace_notes()) {
-                AccidentalsLayout::layout_accidentals(loia::Vec<Chord *>::of(grace), ctx);
+        for (const Chord *chord : pos_info.chords) {
+            for (const Chord *grace : chord->grace_notes()) {
+                AccidentalsLayout::layout_accidentals(loia::Vec<const Chord *>::of(grace), ctx);
                 ChordLayout::layout_jianpu_octave_dots(grace, ctx);
             }
             ChordLayout::layout_jianpu_octave_dots(chord, ctx);
@@ -2744,8 +2754,8 @@ void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx
 
     layout_segment_elements(segment, part_start_track, part_end_track, staff_idx, ctx);
 
-    for (Chord *chord : pos_info.chords) {
-        Ornament *ornament = chord->find_ornament();
+    for (const Chord *chord : pos_info.chords) {
+        const Ornament *ornament = chord->find_ornament();
         if (ornament && ornament->show_cue_note()) {
             TLayout::layout_ornament_cue_note(ornament, ctx);
         }
@@ -2761,7 +2771,7 @@ void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx
 //    - return maximum non-mirrored notehead width
 //---------------------------------------------------------
 
-double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutContext &ctx) {
+double ChordLayout::layout_chords2(loia::Vec<const Note *> &notes, bool up, LayoutContext &ctx) {
     int start_idx, end_idx, inc_idx;
     double max_width = 0.0;
 
@@ -2785,14 +2795,14 @@ double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutCont
                                                     // value is retained and may be used on next iteration
                                                     // to track mirror status of previous note
     bool is_left = notes[start_idx]->chord()->up(); // is notehead on left?
-    Chord *prev_chord = notes[start_idx]->chord();
+    const Chord *prev_chord = notes[start_idx]->chord();
     staff_idx_t prev_staff_idx = prev_chord->v_staff_idx(); // staff of last note (including staffMove)
     track_idx_t prev_track_idx = prev_chord->track();
 
     for (int idx = start_idx; idx != end_idx; idx += inc_idx) {
-        Note *note = notes[idx];                 // current note
+        const Note *note = notes[idx];           // current note
         const int line = note->string_or_line(); // line of current note
-        Chord *chord = note->chord();
+        const Chord *chord = note->chord();
 
         const staff_idx_t staff_idx = chord->v_staff_idx(); // staff of current note
         const track_idx_t track_idx = chord->track();
@@ -2848,7 +2858,7 @@ double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutCont
             }
         }
         ctx.mut_ldata(note)->mirror.set_value(mirror);
-        if (Chord::StemData *stem = chord->mut_stem()) {
+        if (Chord::StemData *stem = chord->mut_stem(ctx.mut_layout_data())) {
             stem->pos.set_x(StemLayout::stem_pos_x(chord));
             apply_stem_overrides(*chord, *stem);
             TLayout::layout_stem(chord, *stem, ctx.conf()); // needed because mirroring can cause stem position to change
@@ -2872,12 +2882,12 @@ double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutCont
     return max_width;
 }
 
-bool ChordLayout::chord_has_dots_all_invisible(Chord *chord) {
+bool ChordLayout::chord_has_dots_all_invisible(const Chord *chord) {
     if (!chord->dots()) {
         return false;
     }
 
-    for (Note *note : chord->notes()) {
+    for (const Note *note : chord->notes()) {
         for (const NoteDotData &dot : note->dots()) {
             if (dot.visible) {
                 return false;
@@ -2910,35 +2920,35 @@ double ChordLayout::center_x(const Chord *chord) {
 //   placeDots
 //---------------------------------------------------------
 
-void ChordLayout::place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<Note *> &notes, LayoutContext &ctx) {
-    Chord *chord = nullptr;
-    for (Chord *c : chords) {
+void ChordLayout::place_dots(const loia::Vec<const Chord *> &chords, const loia::Vec<const Note *> &notes, LayoutContext &ctx) {
+    const Chord *chord = nullptr;
+    for (const Chord *c : chords) {
         if (c->dots() > 0) {
             chord = c;
             break;
         } else {
-            for (Note *note : c->notes()) {
+            for (const Note *note : c->notes()) {
                 ChordLayout::set_dot_relative_line(note, 0, ctx); // this manages the deletion of dots
             }
         }
     }
 
-    Staff *staff = chord ? chord->staff() : nullptr;
+    const Staff *staff = chord ? chord->staff() : nullptr;
     if (!staff || (staff->is_tab_staff(chord->tick()) && !staff->staff_type(chord->tick())->stem_through())) {
         return;
     }
-    loia::Vec<Note *> top_down_notes;
-    loia::Vec<Note *> bottom_up_notes;
+    loia::Vec<const Note *> top_down_notes;
+    loia::Vec<const Note *> bottom_up_notes;
     loia::Vec<int> anchored_dots;
     // construct combined chords using the notes from overlapping chords
     get_note_list_for_dots(chord, top_down_notes, bottom_up_notes, anchored_dots);
 
-    for (Note *note : notes) {
+    for (const Note *note : notes) {
         bool on_line = !(note->line() & 1) && !staff->is_jianpu_staff(chord->tick());
         if (on_line) {
-            loia::HashMap<int, Note *> already_added;
+            loia::HashMap<int, const Note *> already_added;
             bool finished = false;
-            for (Note *other_note : bottom_up_notes) {
+            for (const Note *other_note : bottom_up_notes) {
                 // Make sure invisible dots have no effect on visible dots, but are still layed out sensibly
                 if (other_note->display_visible() != note->display_visible()) {
                     continue;
@@ -2962,7 +2972,7 @@ void ChordLayout::place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<N
             }
             if (!finished) {
                 already_added.clear();
-                for (Note *other_note : top_down_notes) {
+                for (const Note *other_note : top_down_notes) {
                     if (other_note->display_visible() != note->display_visible()) {
                         continue;
                     }
@@ -2994,7 +3004,7 @@ void ChordLayout::place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<N
         } else {
             // on a space; usually this means the dot is on this same line, but there is an exception
             // for a unison within the same chord.
-            for (Note *other_note : note->chord()->notes()) {
+            for (const Note *other_note : note->chord()->notes()) {
                 if (note == other_note) {
                     ChordLayout::set_dot_relative_line(note, 0, ctx); // same space as notehead
                     break;
@@ -3009,7 +3019,7 @@ void ChordLayout::place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<N
     }
 }
 
-void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext &ctx) {
+void ChordLayout::set_dot_relative_line(const Note *note, int dot_move, LayoutContext &ctx) {
     double y = dot_move / 2.0;
     if (note->staff()->is_tab_staff(note->chord()->tick())) {
         // with TAB's, dotPosX is not set:
@@ -3063,7 +3073,7 @@ void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext 
     }
 }
 
-void ChordLayout::set_dot_x(LayoutDataStore &store, const loia::Vec<Chord *> &chords,
+void ChordLayout::set_dot_x(LayoutDataStore &store, const loia::Vec<const Chord *> &chords,
                             const loia::Array<double, 3 * ::engrave::score::voices> &dot_pos, const Staff *staff, const double up_dot_pos_x,
                             const double down_dot_pos_x) {
     // Look for conflicts in up-stem and down-stemmed chords. If conflicts, all dots are aligned
@@ -3071,8 +3081,8 @@ void ChordLayout::set_dot_x(LayoutDataStore &store, const loia::Vec<Chord *> &ch
     // Also check for conflicts between similarly stemmed voices where at least one voice is laid out independently
     loia::HashSet<track_idx_t> combine_chord_conflicts;
     loia::HashSet<track_idx_t> separate_chord_conflicts;
-    for (Chord *chord1 : chords) {
-        for (Chord *chord2 : chords) {
+    for (const Chord *chord1 : chords) {
+        for (const Chord *chord2 : chords) {
             if ((chord1 != chord2) &&
                 ((chord1->up() && !chord2->up() && chord2->up_note()->line() - chord1->down_note()->line() < 2) ||
                  (!chord1->up() && chord2->up() && chord1->up_note()->line() - chord2->down_note()->line() < 2)) &&
@@ -3090,7 +3100,7 @@ void ChordLayout::set_dot_x(LayoutDataStore &store, const loia::Vec<Chord *> &ch
     }
 
     const double max_pos_x = loia::max(up_dot_pos_x, down_dot_pos_x);
-    for (Chord *chord : chords) {
+    for (const Chord *chord : chords) {
         if (chord_has_dots_all_invisible(chord)) {
             continue;
         }
@@ -3133,7 +3143,8 @@ void ChordLayout::set_dot_x(LayoutDataStore &store, const loia::Vec<Chord *> &ch
 //    - calculate positions of dots
 //---------------------------------------------------------
 
-void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::Vec<Note *> &notes, const Staff *staff, LayoutContext &ctx) {
+void ChordLayout::layout_chords3(const loia::Vec<const Chord *> &chords, const loia::Vec<const Note *> &notes, const Staff *staff,
+                                 LayoutContext &ctx) {
     Fraction tick = notes.front()->chord()->segment()->tick();
     const MStyle &style = ctx.conf().style();
     double sp = staff->spatium(tick);
@@ -3150,20 +3161,20 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
     int n_notes = int(notes.size());
 
     for (int i = n_notes - 1; i >= 0; --i) {
-        Note *note = notes[i];
+        const Note *note = notes[i];
         DirectionV dot_position = note->user_dot_position();
         const Chord *chord = note->chord();
         if (chord->dots()) {
             if (dot_position == DirectionV::AUTO && n_notes > 1 && note->display_visible() && !note->dots_hidden()) {
                 // resolve dot conflicts
                 int line = is_jianpu ? 0 : note->line();
-                Note *above = (i < n_notes - 1) ? notes[i + 1] : nullptr;
+                const Note *above = (i < n_notes - 1) ? notes[i + 1] : nullptr;
                 if (above && (!above->visible() || above->dots_hidden() || above->chord()->dots() == 0 ||
                               !Chord::combine_voice(chord, above->chord()))) {
                     above = nullptr;
                 }
                 int interval_above = above ? line - above->line() : 1000;
-                Note *below = (i > 0) ? notes[i - 1] : nullptr;
+                const Note *below = (i > 0) ? notes[i - 1] : nullptr;
                 if (below && (!below->visible() || below->dots_hidden() || below->chord()->dots() == 0 ||
                               !Chord::combine_voice(chord, below->chord()))) {
                     below = nullptr;
@@ -3206,16 +3217,16 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
     place_dots(chords, notes, ctx);
 
     // Calculate the chords' dotPosX, and find the leftmost point for accidental layout
-    for (Chord *chord : chords) {
+    for (const Chord *chord : chords) {
         bool up_value = chord->up();
 
-        if (Chord::StemSlashData *slash = chord->mut_stem_slash()) {
+        if (Chord::StemSlashData *slash = chord->mut_stem_slash(ctx.mut_layout_data())) {
             apply_stem_slash_overrides(*chord, *slash);
             TLayout::layout_stem_slash(chord, *slash, ctx.conf());
         }
 
         double overlap_mirror;
-        Chord::StemData *stem = chord->mut_stem();
+        Chord::StemData *stem = chord->mut_stem(ctx.mut_layout_data());
         if (stem) {
             overlap_mirror = chord->stem_line_width_mag();
         } else if (chord->duration_type().head_type() == NoteHeadType::HEAD_WHOLE) {
@@ -3226,10 +3237,12 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
 
         double min_dot_pos_x = 0.0;
 
-        loia::Vec<Note *> chord_notes = chord->notes().to_vec();
+        loia::Vec<const Note *> chord_notes;
+        chord_notes.reserve(chord->notes().size());
+        for (const Note *n : chord->notes()) chord_notes.push_back(n);
         loia::sort(chord_notes.begin(), chord_notes.end(),
-                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->line() < n2->line(); });
-        for (Note *note : chord_notes) {
+                   [](const Note *n1, const Note *n2) noexcept -> bool { return n1->line() < n2->line(); });
+        for (const Note *note : chord_notes) {
             double note_x = 0.0;
             // Jianpu digits are neither mirrored nor offset to a stem side.
             if (!is_jianpu) {
@@ -3250,7 +3263,7 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
                 if (stem) {
                     apply_stem_overrides(*chord, *stem);
                     TLayout::layout_stem(chord, *stem, ctx.conf());
-                    if (Chord::HookData *hook = chord->mut_hook()) {
+                    if (Chord::HookData *hook = chord->mut_hook(ctx.mut_layout_data())) {
                         hook->pos.set_y(chord->stem_flag_position().y());
                     }
                 }
@@ -3285,11 +3298,11 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
     set_dot_x(ctx.mut_layout_data(), chords, dot_pos, staff, up_dot_pos_x, down_dot_pos_x);
 }
 
-void ChordLayout::layout_ledger_lines(const loia::Vec<Chord *> &chords, LayoutContext &ctx) {
-    for (Chord *item : chords) {
+void ChordLayout::layout_ledger_lines(const loia::Vec<const Chord *> &chords, LayoutContext &ctx) {
+    for (const Chord *item : chords) {
         update_ledger_lines(item, ctx);
         refresh_shape(ctx.mut_layout_data(), item);
-        for (Chord *grace : item->grace_notes()) {
+        for (const Chord *grace : item->grace_notes()) {
             update_ledger_lines(grace, ctx);
             refresh_shape(ctx.mut_layout_data(), grace);
         }
@@ -3302,12 +3315,12 @@ void ChordLayout::layout_ledger_lines(const loia::Vec<Chord *> &chords, LayoutCo
 //      one for chords from the bottom up, and one for spaces (where the dot will be in that space)
 //---------------------------------------------------------
 
-void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_notes, loia::Vec<Note *> &bottom_up_notes,
+void ChordLayout::get_note_list_for_dots(const Chord *c, loia::Vec<const Note *> &top_down_notes, loia::Vec<const Note *> &bottom_up_notes,
                                          loia::Vec<int> &anchored_dots) {
-    Measure *measure = c->measure();
-    const auto chord_at_track = [&](track_idx_t track) {
+    const Measure *measure = c->measure();
+    const auto chord_at_track = [&](track_idx_t track) -> const Chord * {
         if (c->is_layout_copy() && c->segment()) {
-            auto *item = c->segment()->effective_element(track);
+            const auto *item = c->segment()->effective_element(track);
             return item && item->is_chord() ? to_chord(item) : nullptr;
         }
         return measure->find_chord(c->tick(), track);
@@ -3326,7 +3339,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
     // Check for cross staff notes on staff above without dots
     if (part_top_staff != c->v_staff_idx()) {
         for (loia::usize i = part_top_staff * ::engrave::score::voices; i < (part_top_staff + 1) * ::engrave::score::voices; ++i) {
-            if (Chord *voice_chord = chord_at_track(i)) {
+            if (const Chord *voice_chord = chord_at_track(i)) {
                 if (voice_chord->v_staff_idx() == c->v_staff_idx()) {
                     has_upper_cross_notes = true;
                     start_voice = i;
@@ -3339,7 +3352,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
     // Check for cross staff notes on stave below
     if (part_bottom_staff != c->v_staff_idx()) {
         for (loia::usize i = (c->v_staff_idx() + 1) * ::engrave::score::voices; i < last_voice; ++i) {
-            if (Chord *voice_chord = chord_at_track(i)) {
+            if (const Chord *voice_chord = chord_at_track(i)) {
                 if (voice_chord->v_staff_idx() == c->v_staff_idx()) {
                     has_lower_cross_notes = true;
                     break;
@@ -3350,7 +3363,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
 
     if (!has_voices && !(has_upper_cross_notes || has_lower_cross_notes)) {
         // only this voice, so topDownNotes is just the notes in the chord
-        for (Note *note : c->notes()) {
+        for (const Note *note : c->notes()) {
             if (note->line() & 1) {
                 int new_offset = 0;
                 bool adjust_down = (c->voice() & 1) && !c->up();
@@ -3373,14 +3386,14 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
         last_voice = has_lower_cross_notes ? last_voice : (c->v_staff_idx() + 1) * ::engrave::score::voices;
         // Check staves above and below for moved chords (If staff below is available)
         for (loia::usize i = start_voice; i < last_voice; ++i) {
-            if (Chord *voice_chord = chord_at_track(i)) {
+            if (const Chord *voice_chord = chord_at_track(i)) {
                 // Skip chords on adjacent staves which have not been moved to this staff
                 if (voice_chord->v_staff_idx() != c->v_staff_idx()) {
                     continue;
                 }
                 bool start_from_top = !((voice_chord->voice() & 1) && !voice_chord->up()) && voice_chord->staff_move() != -1;
                 if (start_from_top) {
-                    for (Note *note : voice_chord->notes()) {
+                    for (const Note *note : voice_chord->notes()) {
                         if (note->line() & 1) {
                             anchored_dots.push_back(note->line());
                         } else {
@@ -3388,7 +3401,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
                         }
                     }
                 } else {
-                    for (Note *note : voice_chord->notes()) {
+                    for (const Note *note : voice_chord->notes()) {
                         if (note->line() & 1) {
                             anchored_dots.push_back(note->line());
                         } else {
@@ -3400,8 +3413,10 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
         }
     }
     // our two lists now contain only notes that are on lines
-    loia::sort(top_down_notes.begin(), top_down_notes.end(), [](Note *n1, Note *n2) noexcept { return n1->line() < n2->line(); });
-    loia::sort(bottom_up_notes.begin(), bottom_up_notes.end(), [](Note *n1, Note *n2) noexcept { return n1->line() > n2->line(); });
+    loia::sort(top_down_notes.begin(), top_down_notes.end(),
+               [](const Note *n1, const Note *n2) noexcept { return n1->line() < n2->line(); });
+    loia::sort(bottom_up_notes.begin(), bottom_up_notes.end(),
+               [](const Note *n1, const Note *n2) noexcept { return n1->line() > n2->line(); });
 }
 
 void ChordLayout::append_grace_notes(Chord *chord, LayoutContext &ctx) {
@@ -3420,7 +3435,7 @@ void ChordLayout::append_grace_notes(Chord *chord, LayoutContext &ctx) {
             }
         } else {
             gnb.set_appended_segment(segment);
-            segment->pre_append(&gnb, track);
+            segment->pre_append(&gnb, track, ctx.mut_layout_data());
         }
     }
 
@@ -3429,7 +3444,7 @@ void ChordLayout::append_grace_notes(Chord *chord, LayoutContext &ctx) {
         Segment *following_seg = grace_notes_after_segment(chord);
         if (following_seg) {
             gna.set_appended_segment(following_seg);
-            following_seg->pre_append(&gna, track);
+            following_seg->pre_append(&gna, track, ctx.mut_layout_data());
         }
     }
 }
@@ -3438,7 +3453,7 @@ Segment *ChordLayout::grace_notes_after_segment(const Chord *chord) {
     if (chord->grace_notes_after().empty()) {
         return nullptr;
     }
-    Measure *measure = chord->measure();
+    const Measure *measure = chord->measure();
     staff_idx_t staff_idx = chord->staff_idx();
     Segment *segment = measure->rendered().find_segment(SegmentType::ALL, chord->end_tick());
     while (segment &&
@@ -3451,36 +3466,36 @@ Segment *ChordLayout::grace_notes_after_segment(const Chord *chord) {
 /* Grace-notes-after have the special property of belonging to
 *  a segment but being pre-appended to another. This repositioning
 *  is needed and must be called AFTER horizontal spacing is calculated. */
-void ChordLayout::reposition_grace_notes_after(Segment *segment, loia::usize tracks) {
+void ChordLayout::reposition_grace_notes_after(const Segment *segment, loia::usize tracks, LayoutContext &ctx) {
     for (track_idx_t track = 0; track < tracks; track++) {
         GraceNotesGroup *gng = segment->pre_appended_item(track);
         if (!gng) {
             continue;
         }
-        for (Chord *chord : *gng) {
+        for (const Chord *chord : *gng) {
             double offset = segment->ldata()->pos().x() - chord->layout_parent()->layout_parent()->ldata()->pos().x();
             // Difference between the segment they "belong" and the segment they are "appended" to.
-            chord->set_pos(chord->ldata()->pos().x() + offset, 0.0);
+            ctx.mut_ldata(chord)->set_pos(chord->ldata()->pos().x() + offset, 0.0);
         }
     }
 }
 
-void ChordLayout::clear_line_attach_points(Measure *measure) {
-    for (Segment &s : measure->segments()) {
+void ChordLayout::clear_line_attach_points(const Measure *measure, LayoutDataStore &store) {
+    for (const Segment &s : measure->segments()) {
         if (!s.is_chord_rest_type()) {
             continue;
         }
-        for (EngravingItem *e : s.effective_elements()) {
+        for (const EngravingItem *e : s.effective_elements()) {
             if (!e || !e->is_chord()) {
                 continue;
             }
-            Chord *c = to_chord(e);
-            for (Note *n : c->notes()) {
-                n->line_attach_points().clear();
+            const Chord *c = to_chord(e);
+            for (const Note *n : c->notes()) {
+                n->line_attach_points(store).clear();
             }
-            for (Chord *ch : c->grace_notes()) {
-                for (Note *n : ch->notes()) {
-                    n->line_attach_points().clear();
+            for (const Chord *ch : c->grace_notes()) {
+                for (const Note *n : ch->notes()) {
+                    n->line_attach_points(store).clear();
                 }
             }
         }
@@ -3490,9 +3505,9 @@ void ChordLayout::clear_line_attach_points(Measure *measure) {
 /* We perform a pre-layout of ties and glissandi to obtain the attach points and attach them to
  * the notes of the chord. Will be needed for spacing calculation, particularly to
  * enforce minTieLength. The true layout of ties and glissandi is done much later. */
-void ChordLayout::update_line_attach_points(Chord *chord, bool is_first_in_measure, LayoutContext &ctx) {
+void ChordLayout::update_line_attach_points(const Chord *chord, bool is_first_in_measure, LayoutContext &ctx) {
     if (chord->ends_note_anchored_line()) {
-        for (Note *note : chord->notes()) {
+        for (const Note *note : chord->notes()) {
             for (Spanner *sp : note->spanner_back()) {
                 if (sp->is_glissando()) {
                     TLayout::layout_glissando(to_glissando(sp), ctx);
@@ -3509,29 +3524,29 @@ void ChordLayout::update_line_attach_points(Chord *chord, bool is_first_in_measu
         }
     }
     if (is_first_in_measure) {
-        for (Note *note : chord->notes()) {
-            Tie *tie_back = note->tie_back();
+        for (const Note *note : chord->notes()) {
+            const Tie *tie_back = note->tie_back();
             if (tie_back && (note->incoming_partial_tie() ||
                              (tie_back->start_note() && tie_back->start_note()->find_measure() != note->find_measure()))) {
                 SlurTieLayout::layout_tie_back(tie_back, note->find_measure()->system(), ctx);
             }
         }
     }
-    for (Note *note : chord->notes()) {
-        Tie *tie = note->tie_for();
+    for (const Note *note : chord->notes()) {
+        const Tie *tie = note->tie_for();
         if (tie) {
             if (tie->is_partial_tie()) {
-                SlurTieLayout::layout_tie_for(tie, note->find_measure()->system()); // line attach points are updated here
+                SlurTieLayout::layout_tie_for(tie, note->find_measure()->system(), ctx); // line attach points are updated here
             }
 
-            Note *end_note = tie->end_note();
+            const Note *end_note = tie->end_note();
             if (!end_note) {
                 continue;
             }
             const Measure *end_note_measure = end_note->find_measure();
             const Measure *note_measure = note->find_measure();
             if (end_note_measure == note_measure || end_note_measure->system() != note_measure->system()) {
-                SlurTieLayout::layout_tie_for(tie, note->find_measure()->system()); // line attach points are updated here
+                SlurTieLayout::layout_tie_for(tie, note->find_measure()->system(), ctx); // line attach points are updated here
             }
         }
     }
@@ -3539,23 +3554,23 @@ void ChordLayout::update_line_attach_points(Chord *chord, bool is_first_in_measu
     SlurTieLayout::layout_laissez_vib_chord(chord, ctx);
 }
 
-void ChordLayout::layout_chord_base_fingering(Chord *chord, System *system, LayoutContext &ctx) {
+void ChordLayout::layout_chord_base_fingering(const Chord *chord, System *system, LayoutContext &ctx) {
     loia::BTreeSet<staff_idx_t> shapes_to_recreate;
-    loia::Vec<Note *> notes;
-    Segment *segment = chord->segment();
-    for (auto gc : chord->grace_notes()) {
-        for (auto n : gc->notes()) {
+    loia::Vec<const Note *> notes;
+    const Segment *segment = chord->segment();
+    for (const Chord *gc : chord->grace_notes()) {
+        for (const Note *n : gc->notes()) {
             notes.push_back(n);
         }
     }
-    for (auto n : chord->notes()) {
+    for (const Note *n : chord->notes()) {
         notes.push_back(n);
     }
-    loia::Vec<Fingering *> fingerings;
-    for (Note *note : notes) {
-        for (EngravingItem *el : note->el()) {
+    loia::Vec<const Fingering *> fingerings;
+    for (const Note *note : notes) {
+        for (const EngravingItem *el : note->el()) {
             if (el->is_fingering()) {
-                Fingering *f = to_fingering(el);
+                const Fingering *f = to_fingering(el);
                 if (f->layout_type() == ElementType::CHORD && !f->is_on_cross_beam_side()) {
                     // Fingering on top of cross-staff beams must be laid out later
                     if (f->place_above()) {
@@ -3567,23 +3582,23 @@ void ChordLayout::layout_chord_base_fingering(Chord *chord, System *system, Layo
             }
         }
     }
-    for (Fingering *f : fingerings) {
+    for (const Fingering *f : fingerings) {
         TLayout::layout_fingering(f, ctx.mut_ldata(f));
         if (f->add_to_skyline()) {
-            Note *n = f->note();
+            const Note *n = f->note();
             RectF r = f->ldata()->bbox().translated(f->pos() + n->pos() + n->chord()->pos() + segment->pos() + segment->measure()->pos());
             system->staff(f->note()->chord()->v_staff_idx())->skyline().add(r, f);
         }
         shapes_to_recreate.insert(f->staff_idx());
     }
     for (staff_idx_t staff_idx : shapes_to_recreate) {
-        segment->create_shape(staff_idx);
+        segment->create_shape(staff_idx, ctx.mut_layout_data());
     }
 }
 
 // called after final position of note is set
-void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
-    Chord *chord = item->chord();
+void ChordLayout::layout_note2(const Note *item, LayoutContext &ctx) {
+    const Chord *chord = item->chord();
     const Staff *staff = item->staff();
     if (!staff) {
         return;
@@ -3677,7 +3692,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
             TLayout::layout_item(e, ctx);
         } else if (e->is_fingering()) {
             // don't set mag; fingerings should not scale with note
-            Fingering *f = to_fingering(e);
+            const Fingering *f = to_fingering(e);
             if (f->property_flags(Pid::PLACEMENT) == PropertyFlags::STYLED) {
                 ctx.mut_ldata(f)->placed = f->calculate_placement();
             }
@@ -3695,7 +3710,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
     TLayout::fill_note_shape(item, ldata);
 }
 
-void ChordLayout::create_paren_groups(LayoutDataStore &store, Chord *chord) {
+void ChordLayout::create_paren_groups(LayoutDataStore &store, const Chord *chord) {
     loia::Vec<NoteParenthesisInfo> groups = chord->note_parentheses();
     loia::Vec<Note *> generated;
     for (Note *note : chord->notes())
@@ -3725,33 +3740,33 @@ void ChordLayout::create_paren_groups(LayoutDataStore &store, Chord *chord) {
     }
 }
 
-void ChordLayout::check_start_end_slurs(Chord *chord, LayoutContext &ctx) {
-    chord->start_end_slurs().reset();
-    for (Spanner *spanner : chord->starting_spanners()) {
+void ChordLayout::check_start_end_slurs(const Chord *chord, LayoutContext &ctx) {
+    chord->start_end_slurs(ctx.mut_layout_data()).reset();
+    for (const Spanner *spanner : chord->starting_spanners()) {
         if (!spanner->is_slur()) {
             continue;
         }
-        Slur *slur = to_slur(spanner);
+        const Slur *slur = to_slur(spanner);
         SlurTieLayout::compute_up(slur, ctx);
         if (slur->up()) {
-            chord->start_end_slurs().start_up = true;
+            chord->start_end_slurs(ctx.mut_layout_data()).start_up = true;
         } else {
-            chord->start_end_slurs().start_down = true;
+            chord->start_end_slurs(ctx.mut_layout_data()).start_down = true;
         }
         // Check if end chord has been connected to this slur. If not, connect it in layout data.
         if (!slur->end_chord()) {
             continue;
         }
-        slur->end_chord()->add_layout_ending_spanner(slur);
+        slur->end_chord()->add_layout_ending_spanner(slur, ctx.mut_layout_data());
     }
-    for (Spanner *spanner : chord->ending_spanners()) {
+    for (const Spanner *spanner : chord->ending_spanners()) {
         if (!spanner->is_slur()) {
             continue;
         }
         if (to_slur(spanner)->up()) {
-            chord->start_end_slurs().end_up = true;
+            chord->start_end_slurs(ctx.mut_layout_data()).end_up = true;
         } else {
-            chord->start_end_slurs().end_down = true;
+            chord->start_end_slurs(ctx.mut_layout_data()).end_down = true;
         }
     }
 }
@@ -3767,7 +3782,7 @@ void ChordLayout::fill_shape(const ChordRest *item, ChordRest::LayoutData *ldata
 Shape ChordLayout::chord_rest_shape(const ChordRest *item) {
     Shape shape;
     {
-        for (Lyrics *l : item->lyrics()) {
+        for (const Lyrics *l : item->lyrics()) {
             if (!l || !l->add_to_skyline() || l->empty()) {
                 continue;
             }
@@ -3784,11 +3799,11 @@ bool ChordLayout::leave_space_for_tie(const Articulation *item) {
         return false;
     }
 
-    Chord *chord = to_chord(item->chord_rest());
+    const Chord *chord = to_chord(item->chord_rest());
     bool up = item->ldata()->up;
-    Note *note = up ? chord->up_note() : chord->down_note();
-    Tie *tie_for = note->tie_for();
-    Tie *tie_back = note->tie_back();
+    const Note *note = up ? chord->up_note() : chord->down_note();
+    const Tie *tie_for = note->tie_for();
+    const Tie *tie_back = note->tie_back();
 
     if (!tie_for && !tie_back) {
         return false;
@@ -3809,10 +3824,10 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
 
     const Chord::StemSlashData *stem_slash = item->stem_slash();
 
-    TremoloSingleChord *tremolo = item->tremolo_single_chord();
+    const TremoloSingleChord *tremolo = item->tremolo_single_chord();
 
-    Arpeggio *arpeggio = item->arpeggio();
-    Arpeggio *span_arpeggio = item->span_arpeggio();
+    const Arpeggio *arpeggio = item->arpeggio();
+    const Arpeggio *span_arpeggio = item->span_arpeggio();
 
     const BeamSegment *beamlet = item->beamlet();
 
@@ -3842,7 +3857,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
         span_arpeggio->append_shape(shape, span_arp_pos);
     }
 
-    for (Note *note : item->notes()) {
+    for (const Note *note : item->notes()) {
         note->append_shape(shape, note->pos());
     }
 
@@ -3859,7 +3874,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
         }
     }
 
-    for (EngravingItem *e : item->el()) {
+    for (const EngravingItem *e : item->el()) {
         if (e->add_to_skyline()) {
             e->append_shape(shape, e->pos());
         }
@@ -3909,14 +3924,14 @@ void ChordLayout::fill_shape(const MeasureRepeat *item, MeasureRepeat::LayoutDat
     shape.add(item->sym_bbox(ldata->sym_id), item);
 }
 
-void ChordLayout::add_line_attach_points(Spanner *spanner) {
+void ChordLayout::add_line_attach_points(const Spanner *spanner, LayoutDataStore &store) {
     LOIA_DEBUG_ASSERT(spanner->anchor() == Spanner::Anchor::NOTE);
 
-    Note *start_note = nullptr;
-    Note *end_note = nullptr;
+    const Note *start_note = nullptr;
+    const Note *end_note = nullptr;
 
-    EngravingItem *start_element = spanner->start_element();
-    EngravingItem *end_element = spanner->end_element();
+    const EngravingItem *start_element = spanner->start_element();
+    const EngravingItem *end_element = spanner->end_element();
     if (start_element && start_element->is_note()) {
         start_note = to_note(start_element);
     }
@@ -3936,6 +3951,6 @@ void ChordLayout::add_line_attach_points(Spanner *spanner) {
     const double end_x = back_seg->pos2().x() + back_seg->pos.x();
     // Here we don't pass y() because its value is unreliable during the first stages of layout.
     // The y() is irrelevant anyway for horizontal spacing.
-    start_note->add_start_line_attach_point(PointF(start_x, 0.0), spanner);
-    end_note->add_end_line_attach_point(PointF(end_x, 0.0), spanner);
+    start_note->add_start_line_attach_point(PointF(start_x, 0.0), spanner, store);
+    end_note->add_end_line_attach_point(PointF(end_x, 0.0), spanner, store);
 }

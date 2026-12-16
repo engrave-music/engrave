@@ -45,7 +45,7 @@ export namespace engrave::score {
 enum struct CrossMeasure : signed char { UNKNOWN = -1, NONE = 0, FIRST, SECOND };
 
 struct BeamletRef {
-    BeamBase *beam = nullptr;
+    const BeamBase *beam = nullptr;
     loia::u32 index = 0;
 };
 enum struct SegmentType;
@@ -76,7 +76,7 @@ public:
         DurationElement::clear_dom_links_for_tx();
     }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const;
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void unlink_tracked_impl();
 
@@ -91,14 +91,18 @@ public:
 
     void set_beam(Beam *b);
     void set_beamlet(loia::Optional<BeamletRef> ref);
+    void set_beamlet(loia::Optional<BeamletRef> ref, rendering::score::LayoutDataStore &store) const;
 
     inline void clear_beamlet() { set_beamlet(loia::nullopt); }
 
+    inline void clear_beamlet(rendering::score::LayoutDataStore &store) const { set_beamlet(loia::nullopt, store); }
+
     void detach_rendered_beam();
+    void detach_rendered_beam(rendering::score::LayoutDataStore &store) const;
 
     const BeamSegment *beamlet() const;
 
-    Beam *beam() const;
+    const Beam *beam() const;
 
     inline Beam *authored_beam() const noexcept { return resolve_dom_handle(score_, beam_); }
 
@@ -136,6 +140,7 @@ public:
     inline staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move(); }
 
     void check_staff_move_validity();
+    void check_staff_move_validity(rendering::score::LayoutDataStore &store) const;
 
     inline const TDuration duration_type() const { return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_ : duration_type_; }
 
@@ -175,6 +180,7 @@ public:
     int last_verse(PlacementV) const;
     bool is_melisma_end() const;
     void set_melisma_end(bool v);
+    void set_melisma_end(bool v, rendering::score::LayoutDataStore &store) const;
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -273,7 +279,7 @@ public:
     struct LayoutData : public DurationElement::LayoutData {
         ColdField<TabDurationData> tab_dur;
         ColdField<loia::Vec<JianpuDurationLineData>> jianpu_duration_lines;
-        loia::Optional<Beam *> rendered_beam;
+        loia::Optional<const Beam *> rendered_beam;
         loia::Optional<BeamletRef> beamlet;
         bool melisma_end = false;
         bool has_effective_staff_move = false;
@@ -284,6 +290,8 @@ public:
 
     //! DEPRECATED ------
     inline void set_up(bool val) { mutldata()->up = val; }
+
+    inline void set_up(bool val, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->up = val; }
 
     inline bool up() const { return ldata()->up; }
 
@@ -465,23 +473,37 @@ public:
     EngravingItem *effective_element(track_idx_t track) const;
     loia::Vec<EngravingItem *> effective_elements() const;
     void add_display_copy(const EngravingItem &source);
+    void add_display_copy(const EngravingItem &source, rendering::score::LayoutDataStore &store) const;
+    void add_display_copy(track_idx_t track, EngravingItem *item, rendering::score::LayoutDataStore &store) const;
     void add_display_item(EngravingItem *item);
+    void add_display_item(EngravingItem *item, rendering::score::LayoutDataStore &store) const;
     void remove_display_item(EngravingItem *item);
+    void remove_display_item(EngravingItem *item, rendering::score::LayoutDataStore &store) const;
     void add_generated(EngravingItem *item);
+    void add_generated(EngravingItem *item, rendering::score::LayoutDataStore &store) const;
+    void add_generated(track_idx_t track, EngravingItem *item, rendering::score::LayoutDataStore &store) const;
     void remove_generated(EngravingItem *item);
+    void remove_generated(EngravingItem *item, rendering::score::LayoutDataStore &store) const;
+    EngravingItem *find_generated_mut(track_idx_t track, rendering::score::LayoutDataStore &store) const;
     bool owns_generated(const EngravingItem *item) const;
 
     inline bool enabled() const { return ldata()->enabled; }
 
     inline void set_enabled(bool value) { mutldata()->enabled = value; }
 
+    inline void set_enabled(bool value, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->enabled = value; }
+
     inline bool header() const { return ldata()->header; }
 
     inline void set_header(bool value) { mutldata()->header = value; }
 
+    inline void set_header(bool value, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->header = value; }
+
     inline bool trailer() const { return ldata()->trailer; }
 
     inline void set_trailer(bool value) { mutldata()->trailer = value; }
+
+    inline void set_trailer(bool value, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->trailer = value; }
 
     struct LayoutData : EngravingItem::LayoutData {
         ~LayoutData();
@@ -584,7 +606,7 @@ public:
 
     void remove_element(track_idx_t track);
     void set_element(track_idx_t track, EngravingItem *el);
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     inline Measure *measure() const noexcept {
         const ObjectId p = parent_id();
@@ -626,6 +648,8 @@ public:
     inline double stretch() const { return ldata()->stretch; }
 
     inline void set_stretch(double v) { mutldata()->stretch = v; }
+
+    inline void set_stretch(double v, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->stretch = v; }
 
     inline Fraction rtick_impl() const { return tick_; }
 
@@ -695,7 +719,7 @@ public:
     bool operator>(const Segment &) const;
 
     EngravingItem *first_element_of_segment(staff_idx_t active_staff) const;
-    EngravingItem *next_element_of_segment(EngravingItem *e, staff_idx_t active_staff) const;
+    EngravingItem *next_element_of_segment(const EngravingItem *e, staff_idx_t active_staff) const;
 
     EngravingItem *first_element(staff_idx_t staff_idx) const;
 
@@ -709,12 +733,22 @@ public:
 
     inline Shape &staff_shape(staff_idx_t staff_idx) { return mutldata()->shapes[staff_idx]; }
 
+    inline Shape &staff_shape(staff_idx_t staff_idx, rendering::score::LayoutDataStore &store) const {
+        return store.mut_data(*this)->shapes[staff_idx];
+    }
+
     inline void clear_shapes() {
         if (has_layout_data()) mutldata()->clear_shapes();
     }
 
+    inline void clear_shapes(rendering::score::LayoutDataStore &store) const {
+        if (store.find(*this)) store.mut_data(*this)->clear_shapes();
+    }
+
     void create_shapes();
+    void create_shapes(rendering::score::LayoutDataStore &store) const;
     void create_shape(staff_idx_t staff_idx);
+    void create_shape(staff_idx_t staff_idx, rendering::score::LayoutDataStore &store) const;
     double min_right() const;
     double min_left() const;
 
@@ -722,12 +756,19 @@ public:
 
     inline void clear_width_offset() { mutldata()->width_offset = 0.0; }
 
+    inline void clear_width_offset(rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->width_offset = 0.0; }
+
     inline void add_width_offset(double w) { mutldata()->width_offset += w; }
+
+    inline void add_width_offset(double w, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->width_offset += w; }
 
     inline void set_width_offset(double w) { mutldata()->width_offset = w; }
 
+    inline void set_width_offset(double w, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->width_offset = w; }
+
     //! spacing is additional width of segment, for example accidental needs this spacing to avoid overlapping
     void set_spacing(double);
+    void set_spacing(double v, rendering::score::LayoutDataStore &store) const;
     double spacing() const;
 
     // some helper function
@@ -807,7 +848,15 @@ public:
 
     inline void mark_pre_appended_shapes() { mutldata()->has_pre_appended_shapes_ = 1; }
 
+    inline void mark_pre_appended_shapes(rendering::score::LayoutDataStore &store) const {
+        store.mut_data(*this)->has_pre_appended_shapes_ = true;
+    }
+
     inline void clear_pre_appended_shapes() { mutldata()->has_pre_appended_shapes_ = 0; }
+
+    inline void clear_pre_appended_shapes(rendering::score::LayoutDataStore &store) const {
+        store.mut_data(*this)->has_pre_appended_shapes_ = false;
+    }
 
     inline void pre_append(GraceNotesGroup *item, track_idx_t track) {
         if (!item) {
@@ -827,8 +876,31 @@ public:
         slot = item;
     }
 
+    inline void pre_append(GraceNotesGroup *item, track_idx_t track, rendering::score::LayoutDataStore &store) const {
+        if (!item) {
+            clear_pre_appended(track, store);
+            return;
+        }
+        LOIA_DEBUG_ASSERT(track < ntracks_);
+        if (track >= ntracks_) {
+            return;
+        }
+        auto *ld = store.mut_data(*this);
+        auto &items = ld->pre_appended_items_;
+        if (items.empty()) {
+            items = loia::Vec<GraceNotesGroup *>::filled(ntracks_, nullptr);
+        }
+        auto *&slot = items[track];
+        ld->pre_appended_count_ += static_cast<loia::u32>(slot == nullptr);
+        slot = item;
+    }
+
     inline void clear_pre_appended(track_idx_t track) {
         if (has_layout_data()) mutldata()->clear_pre_appended(track);
+    }
+
+    inline void clear_pre_appended(track_idx_t track, rendering::score::LayoutDataStore &store) const {
+        if (store.find(*this)) store.mut_data(*this)->clear_pre_appended(track);
     }
 
     bool goes_before(const Segment *next_segment, bool rendered = false) const;
@@ -837,13 +909,14 @@ public:
 
     double x_pos_in_system_coords() const;
     void set_x_pos_in_system_coords(double x);
+    void set_x_pos_in_system_coords(double x, rendering::score::LayoutDataStore &store) const;
 
     bool is_tuplet_subdivision_on_staff(staff_idx_t staff_idx) const;
     bool is_inside_tuplet_on_staff(staff_idx_t staff_idx) const;
 
 private:
 
-    void add_articulations_to_shape(const Chord *chord, Shape &shape);
+    void add_articulations_to_shape(const Chord *chord, Shape &shape) const;
 
     friend struct TxAccess;
     friend struct CloneDispatch;
@@ -1366,21 +1439,37 @@ public:
 
     inline void set_header(bool v) { mutldata()->header = v; }
 
+    inline void set_header(bool v, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->header = v; }
+
     inline bool trailer() const { return LayoutReadBarrier::active() ? false : ldata()->trailer; }
 
     inline void set_trailer(bool v) { mutldata()->trailer = v; }
+
+    inline void set_trailer(bool v, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->trailer = v; }
 
     inline bool has_courtesy_key_sig() const { return ldata()->has_courtesy_key_sig; }
 
     inline void set_has_courtesy_key_sig(bool v) { mutldata()->has_courtesy_key_sig = v; }
 
+    inline void set_has_courtesy_key_sig(bool v, rendering::score::LayoutDataStore &store) const {
+        store.mut_data(*this)->has_courtesy_key_sig = v;
+    }
+
     inline bool has_courtesy_time_sig() const { return ldata()->has_courtesy_time_sig; }
 
     inline void set_has_courtesy_time_sig(bool v) { mutldata()->has_courtesy_time_sig = v; }
 
+    inline void set_has_courtesy_time_sig(bool v, rendering::score::LayoutDataStore &store) const {
+        store.mut_data(*this)->has_courtesy_time_sig = v;
+    }
+
     inline bool has_courtesy_clef() const { return ldata()->has_courtesy_clef; }
 
     inline void set_has_courtesy_clef(bool v) { mutldata()->has_courtesy_clef = v; }
+
+    inline void set_has_courtesy_clef(bool v, rendering::score::LayoutDataStore &store) const {
+        store.mut_data(*this)->has_courtesy_clef = v;
+    }
 
     inline bool end_of_measure_change() const { return flag(ElementFlag::END_OF_MEASURE_CHANGE); }
 
@@ -1418,8 +1507,12 @@ public:
     RenderedView rendered() const;
 
     Segment *get_rendered_segment_r(SegmentType type, const Fraction &rtick);
+    Segment *get_rendered_segment_r(SegmentType type, const Fraction &rtick, rendering::score::LayoutDataStore &store) const;
     void add_output_segment(Segment *segment);
+    void add_output_segment(Segment *segment, rendering::score::LayoutDataStore &store) const;
     void rebuild_rendered_segments();
+    void rebuild_rendered_segments(rendering::score::LayoutDataStore &store) const;
+    void add_generated_number(MeasureNumber *mn, staff_idx_t staff_idx, rendering::score::LayoutDataStore &store) const;
 
     inline bool needs_output_reconciliation(bool scan_all) const {
         if (scan_all || !has_layout_data()) return true;
@@ -1428,6 +1521,7 @@ public:
     }
 
     void reconcile_output_segments();
+    void reconcile_output_segments(rendering::score::LayoutDataStore &store) const;
     bool owns_output_segment(const Segment *segment) const;
 
     inline SegmentList &segments() { return segments_; }
@@ -1471,7 +1565,7 @@ public:
     void insert_staves(staff_idx_t s, staff_idx_t e);
 
     double tick2pos(Fraction) const;
-    Segment *tick2segment(const Fraction &tick, SegmentType st = SegmentType::CHORD_REST);
+    Segment *tick2segment(const Fraction &tick, SegmentType st = SegmentType::CHORD_REST) const;
 
     void sort_staves(loia::Vec<staff_idx_t> &dst);
 
@@ -1501,7 +1595,7 @@ public:
 
     void set_end_bar_line_type(BarLineType val, track_idx_t track, bool visible = true, Color color = Color());
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
     void create_voice(int track);
 
     AccidentalVal find_accidental(const Note *) const;
@@ -1557,6 +1651,7 @@ public:
     const Measure *covering_mm_rest_or_this() const;
 
     void set_mm_rest(Measure *m);
+    void set_mm_rest(Measure *m, rendering::score::LayoutDataStore &store) const;
 
     inline int mm_rest_count() const { return mm_rest_count_; } // number of measures mmRest_ spans
 
@@ -1602,17 +1697,20 @@ public:
     void trigger_layout(staff_idx_t staff_idx);
 
     void check_header();
+    void check_header(rendering::score::LayoutDataStore &store) const;
     void check_trailer();
+    void check_trailer(rendering::score::LayoutDataStore &store) const;
     void check_end_of_measure_change();
 
     void respace_segments();
+    void respace_segments(rendering::score::LayoutDataStore &store) const;
 
     struct LayoutData : public MeasureBase::LayoutData {
         ~LayoutData();
         loia::Vec<MeasureNumber *> generated_numbers;
         Measure *mm_rest = nullptr;
-        Measure *mm_rest_first = nullptr;
-        Measure *mm_rest_last = nullptr;
+        const Measure *mm_rest_first = nullptr;
+        const Measure *mm_rest_last = nullptr;
         loia::Vec<Segment *> segments;
         loia::Vec<Segment *> rendered;
         loia::Vec<StaffLinesData> staff_lines;
@@ -1894,7 +1992,7 @@ public:
     double mag_impl() const;
     double intrinsic_mag_impl() const;
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
     void set_track_impl(track_idx_t val);
 
     inline bool is_gap() const { return gap_; }
@@ -1913,7 +2011,7 @@ public:
     inline int dot_line() const { return ldata()->dotline; }
 
     static int get_dotline(DurationType duration_type);
-    bool accent();
+    bool accent() const;
     void set_accent(bool flag);
 
     bool is_whole_rest() const;
@@ -1946,11 +2044,17 @@ public:
 
     inline RestVerticalClearance &vertical_clearance() { return mutldata()->vertical_clearance; }
 
+    inline const RestVerticalClearance &vertical_clearance() const { return ldata()->vertical_clearance; }
+
+    inline RestVerticalClearance &vertical_clearance(rendering::score::LayoutDataStore &store) const {
+        return store.mut_data(*this)->vertical_clearance;
+    }
+
     struct LayoutData : public ChordRest::LayoutData {
         int dotline = -1;
         RestVerticalClearance vertical_clearance;
         loia::Vec<NoteDotData> dots;
-        loia::Vec<Rest *> merged_rests; // Rests from other voices that may be merged with this
+        loia::Vec<const Rest *> merged_rests; // Rests from other voices that may be merged with this
         ld_field<SymId> sym = {"[Rest] sym", SymId::REST_QUARTER};
         // The "0" of a Jianpu rest; its bbox also covers the dots and lines.
         RectF jianpu_digit_box;
@@ -1958,7 +2062,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(Rest)
 
     SymId get_symbol(DurationType type, int line, int lines) const;
-    double sym_width_no_ledger_lines(LayoutData *ldata) const;
+    double sym_width_no_ledger_lines(const LayoutData *ldata) const;
 
     void set_offset_impl(const PointF &o);
 

@@ -87,8 +87,8 @@ public:
         return systems_[idx];
     }
 
-    MeasureBase *first_measure_base() const;
-    MeasureBase *last_measure_base() const;
+    const MeasureBase *first_measure_base() const;
+    const MeasureBase *last_measure_base() const;
 
     void append_system(System *s);
 
@@ -103,16 +103,16 @@ public:
     double lm() const;
     double rm() const;
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
-    loia::Vec<EngravingItem *> items(const RectF &r);
+    loia::Vec<const EngravingItem *> items(const RectF &r) const;
 
     inline PointF page_pos_impl() const { return PointF(); } ///< position in page coordinates
 
     loia::Vec<const EngravingItem *> elements() const; ///< list of visible elements
     RectF tbbox() const;                               // tight bounding box, excluding white space
     Fraction end_tick() const;
-    Measure *first_measure() const;
+    const Measure *first_measure() const;
 
     inline Text *header_text(int index) const {
         if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
@@ -313,10 +313,10 @@ public:
     void remove_impl(EngravingItem *);
     void change_impl(EngravingItem *o, EngravingItem *n);
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
-    void append_measure(MeasureBase *);
-    void remove_measure(MeasureBase *);
+    void append_measure(const MeasureBase *);
+    void remove_measure(const MeasureBase *);
     void remove_last_measure();
 
     //! The page this system is currently laid out on; null if not placed.
@@ -349,21 +349,21 @@ public:
     Fraction snap(const Fraction &tick, const PointF p) const;
     Fraction snap_note(const Fraction &tick, const PointF p, int staff) const;
 
-    inline const loia::Vec<MeasureBase *> &measures() const { return ml_; }
+    inline const loia::Vec<const MeasureBase *> &measures() const { return ml_; }
 
-    inline loia::Vec<MeasureBase *> &measures() { return ml_; }
+    inline loia::Vec<const MeasureBase *> &measures() { return ml_; }
 
-    inline MeasureBase *measure(int idx) { return ml_[idx]; }
+    inline const MeasureBase *measure(int idx) const { return ml_[idx]; }
 
-    inline MeasureBase *first() const { return ml_.front(); }
+    inline const MeasureBase *first() const { return ml_.front(); }
 
-    inline MeasureBase *last() const { return ml_.back(); }
+    inline const MeasureBase *last() const { return ml_.back(); }
 
-    Measure *first_measure() const;
-    Measure *last_measure() const;
+    const Measure *first_measure() const;
+    const Measure *last_measure() const;
     Fraction end_tick() const;
 
-    MeasureBase *next_measure(const MeasureBase *) const;
+    const MeasureBase *next_measure(const MeasureBase *) const;
 
     inline double left_margin() const { return left_margin_; }
 
@@ -373,7 +373,7 @@ public:
 
     inline void set_system_height(double h) { system_height_ = h; }
 
-    Box *vbox() const;
+    const Box *vbox() const;
 
     struct BracketData {
         BracketData() noexcept = default;
@@ -382,7 +382,7 @@ public:
         ~BracketData() noexcept = default;
 
         const BracketItem *bi = nullptr;
-        Measure *measure = nullptr;
+        const Measure *measure = nullptr;
         loia::usize first_staff = 0;
         loia::usize last_staff = 0;
         InstrumentNameType label_type = InstrumentNameType::LONG;
@@ -444,7 +444,7 @@ public:
     inline loia::Vec<BracketData> &brackets() { return brackets_; }
 
     struct SpannerSegmentRef {
-        Spanner *spanner = nullptr;
+        const Spanner *spanner = nullptr;
         loia::u32 seg_idx = 0;
         ElementType seg_type = ElementType::INVALID;
 
@@ -456,16 +456,17 @@ public:
         return is_layout_data_current() ? segment_refs_ : empty;
     }
 
-    void add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID);
-    void remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
+    void add_segment_ref(const Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID);
+    void remove_segment_ref(const Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
 
     inline bool remove_spanner_refs(const loia::HashSet<const Spanner *> &retired) noexcept {
         return segment_refs_.erase_if([&](const SpannerSegmentRef &ref) noexcept { return retired.contains(ref.spanner); }) != 0;
     }
 
     void remove_spanner_refs(const Spanner *spanner) noexcept;
-    void remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept;
-    void remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
+    void remove_spanner_refs(const Spanner *spanner, ElementType seg_type) noexcept;
+    void remap_segment_ref(const Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx,
+                           ElementType seg_type = ElementType::INVALID) noexcept;
 
     inline const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
 
@@ -478,8 +479,8 @@ public:
     double min_top() const;
     double min_bottom() const;
     double spacer_distance(bool up) const;
-    Spacer *up_spacer(staff_idx_t staff_idx, Spacer *prev_down_spacer) const;
-    Spacer *down_spacer(staff_idx_t staff_idx) const;
+    const Spacer *up_spacer(staff_idx_t staff_idx, const Spacer *prev_down_spacer) const;
+    const Spacer *down_spacer(staff_idx_t staff_idx) const;
 
     double first_note_rest_segment_x(bool leading = false) const;
     double ending_x_for_open_ended_lines() const;
@@ -578,7 +579,7 @@ private:
     loia::Optional<SystemDividerLayout> system_divider_left_; // to the next system
     loia::Optional<SystemDividerLayout> system_divider_right_;
 
-    loia::Vec<MeasureBase *> ml_;
+    loia::Vec<const MeasureBase *> ml_;
     // staves_ must outlive staff_owners_ so teardown never visits freed pointers.
     loia::Vec<SysStaff *> staves_;
     // Stable staff addresses are borrowed by layout, including through a const System.
@@ -904,7 +905,7 @@ public:
 
     Text *text() const;
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void add_impl(EngravingItem *e);
     void remove_impl(EngravingItem *el);

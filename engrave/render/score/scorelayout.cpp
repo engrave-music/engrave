@@ -75,7 +75,7 @@ void complete_output_shapes(LayoutContext &ctx, bool all) {
         if (!data.needs_completion()) return;
         if (item.is_segment()) {
             if (has_display_output(static_cast<const Segment::LayoutData &>(data))) {
-                if (auto *measure = enclosing_measure(item)) display_measures.push_back(measure);
+                if (const auto *measure = enclosing_measure(item)) display_measures.push_back(measure);
             }
         }
         // Spanner payloads feed no composite shape; a range pass rewrites them all.
@@ -88,7 +88,7 @@ void complete_output_shapes(LayoutContext &ctx, bool all) {
             dirty_measures.insert(measure);
         }
     });
-    for (auto *measure : display_measures) {
+    for (const auto *measure : display_measures) {
         if (!measure->ldata()->has_display_output) ctx.mut_ldata(measure)->has_display_output = true;
     }
     const auto composite_dirty = [&](const EngravingItem &item) {
@@ -149,12 +149,12 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
     const auto retire_collisions = [&](const Measure *measure, LayoutDataStore::RetirementBatch &batch) {
         bool collision = measure->ldata()->segment_output_invalid ||
                          (measure->ldata()->output_ticks >= Fraction(0, 1) && measure->ldata()->output_ticks != measure->ticks());
-        for (auto *output : measure->ldata()->segments) {
+        for (const auto *output : measure->ldata()->segments) {
             collision |=
                 measure->find_segment_r(output->segment_type(), output->rtick()) != nullptr || output->ntracks() != score->ntracks();
         }
         bool display_output = false;
-        for (auto *segment : measure->rendered()) {
+        for (const auto *segment : measure->rendered()) {
             if (has_display_output(*segment->ldata())) {
                 display_output = true;
                 ctx.mut_ldata(measure)->segment_output_invalid = true;
@@ -162,15 +162,15 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
             }
         }
         if (measure->ldata()->has_display_output != display_output) ctx.mut_ldata(measure)->has_display_output = display_output;
-        for (auto *source : measure->segments_view()) {
+        for (const auto *source : measure->segments_view()) {
             const auto &generated = source->ldata()->generated;
             collision |= !generated.empty() && generated.size() != score->ntracks();
         }
         if (!collision) return;
         batch.add_live(*measure);
-        if (auto *system = measure->system()) {
-            if (auto *first = system->first_measure()) stick = loia::min(stick, first->tick());
-            if (auto *last = system->last_measure()) etick = loia::max(etick, last->end_tick());
+        if (const auto *system = measure->system()) {
+            if (const auto *first = system->first_measure()) stick = loia::min(stick, first->tick());
+            if (const auto *last = system->last_measure()) etick = loia::max(etick, last->end_tick());
         }
     };
     // Outside a full pass only measures written since the last pass, never
@@ -180,9 +180,9 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
         LayoutDataStore::RetirementBatch batch(ctx.mut_layout_data());
         auto &output = ctx.mut_layout_data().score_output();
         scan_all |= output.reconciled_ntracks != score->ntracks();
-        for (auto *m : score->measures_view()) {
+        for (const auto *m : score->measures_view()) {
             if (m->needs_output_reconciliation(scan_all)) retire_collisions(m, batch);
-            if (auto *mmr = m->mm_rest(); mmr && mmr->needs_output_reconciliation(scan_all)) retire_collisions(mmr, batch);
+            if (const auto *mmr = m->mm_rest(); mmr && mmr->needs_output_reconciliation(scan_all)) retire_collisions(mmr, batch);
         }
         batch.flush_before_destroy();
         ctx.mut_layout_data().retire_shared_auxiliary_output();
@@ -191,8 +191,8 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
     };
     retire_segment_output(full_layout);
     if (!is_layout_all) {
-        if (auto *m = score->tick2measure(stick); m && m->prev_measure()) stick = m->prev_measure()->tick();
-        if (auto *m = score->tick2measure(etick); m && m->next_measure()) etick = m->next_measure()->end_tick();
+        if (const auto *m = score->tick2measure(stick); m && m->prev_measure()) stick = m->prev_measure()->tick();
+        if (const auto *m = score->tick2measure(etick); m && m->next_measure()) etick = m->next_measure()->end_tick();
     }
     if (sharing_output.suspended_shared_parts.empty()) {
         ctx.mut_state().set_is_layout_all(is_layout_all);

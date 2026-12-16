@@ -82,15 +82,19 @@ double Tapping::mag_impl() const { return ldata()->mag() * Articulation::mag_imp
 
 static ElementStyle tap_text_style;
 
-TappingText::TappingText(Tapping *parent)
-    : TextBase(ElementType::TAPPING_TEXT, parent, TextStyleType::HAMMER_ON_PULL_OFF, ElementFlag::GENERATED | ElementFlag::ON_STAFF) {
+TappingText::TappingText(const Tapping *parent)
+    : TextBase(ElementType::TAPPING_TEXT, parent && parent->score() ? parent->score()->dummy() : nullptr, TextStyleType::HAMMER_ON_PULL_OFF,
+               ElementFlag::GENERATED | ElementFlag::ON_STAFF) {
+    if (parent) {
+        set_layout_owner(*parent);
+    }
     init_element_style(&tap_text_style);
 }
 
 TappingText::TappingText(const TappingText &t) : TextBase(t) {}
 
 Color TappingText::cur_color_impl() const {
-    if (Tapping *t = tapping()) {
+    if (const Tapping *t = tapping()) {
         return t->cur_color();
     }
 

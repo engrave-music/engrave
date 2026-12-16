@@ -270,8 +270,7 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
             remove_element_tracked(s);
         }
     }
-    if (cr->beam()) {
-        Beam *beam = cr->beam();
+    if (Beam *beam = cr->authored_beam()) {
         if (beam->generated()) {
             remove_element(beam);
             delete beam;

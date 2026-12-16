@@ -124,8 +124,8 @@ bool valid_mm_rest_measure(const Score &score, const Measure *m) {
     return true;
 }
 
-bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score &score) {
-    auto break_for_annotation = [&](EngravingItem *e) {
+bool break_mmr_for_element(const Measure *measure, const Measure *prev_measure, const Score &score) {
+    auto break_for_annotation = [&](const EngravingItem *e) {
         if (engrave::base::contains(always_break_types, e->type())) {
             return true;
         }
@@ -137,17 +137,17 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
     };
 
     // break for marker in this measure
-    for (EngravingItem *e : measure->el()) {
+    for (const EngravingItem *e : measure->el()) {
         if (e->is_marker()) {
-            Marker *mark = to_marker(e);
+            const Marker *mark = to_marker(e);
             if (!(mark->align() == AlignH::RIGHT)) {
                 return true;
             }
         }
     }
 
-    for (auto *s : measure->segments_view()) {
-        for (EngravingItem *e : s->annotations()) {
+    for (const auto *s : measure->segments_view()) {
+        for (const EngravingItem *e : s->annotations()) {
             if (!e->visible()) {
                 continue;
             }
@@ -159,7 +159,7 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
             if (!staff_contributes_to_mm_rest(score.staff(staff_idx))) {
                 continue;
             }
-            EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
+            const EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
             if (!e || e->generated()) {
                 continue;
             }
@@ -182,11 +182,11 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
     }
 
     // break for marker & jump in previous measure
-    for (EngravingItem *e : prev_measure->el()) {
+    for (const EngravingItem *e : prev_measure->el()) {
         if (e->is_jump()) {
             return true;
         } else if (e->is_marker()) {
-            Marker *mark = to_marker(e);
+            const Marker *mark = to_marker(e);
             if (mark->align() == AlignH::RIGHT) {
                 return true;
             }
@@ -194,12 +194,12 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
     }
 
     // Break for breaths and annotations found mid-way into the previous measure
-    for (auto *s : prev_measure->segments_view()) {
+    for (const auto *s : prev_measure->segments_view()) {
         for (loia::usize staff_idx = 0; staff_idx < score.nstaves(); ++staff_idx) {
             if (!staff_contributes_to_mm_rest(score.staff(staff_idx))) {
                 continue;
             }
-            EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
+            const EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
             if (!e || e->generated()) {
                 continue;
             }
@@ -208,7 +208,7 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
             }
         }
 
-        for (EngravingItem *e : s->annotations()) {
+        for (const EngravingItem *e : s->annotations()) {
             if (!e->visible()) {
                 continue;
             }
@@ -222,10 +222,10 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
     }
 
     // Break for non-normal end barline in previous measure
-    Segment *end_bar_seg = prev_measure->find_segment_r(SegmentType::END_BAR_LINE, prev_measure->ticks());
+    const Segment *end_bar_seg = prev_measure->find_segment_r(SegmentType::END_BAR_LINE, prev_measure->ticks());
     if (end_bar_seg) {
         for (loia::usize staff_idx = 0; staff_idx < score.nstaves(); ++staff_idx) {
-            BarLine *bl = to_bar_line(end_bar_seg->element(staff_idx * ::engrave::score::voices));
+            const BarLine *bl = to_bar_line(end_bar_seg->element(staff_idx * ::engrave::score::voices));
             if (!bl) {
                 continue;
             }
@@ -240,12 +240,12 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
 
     // Break for courtesy clefs/sigs at the end of the previous measure,
     // only if the element is on a visible staff
-    auto has_visible_element = [&score](Segment *seg) -> bool {
+    auto has_visible_element = [&score](const Segment *seg) -> bool {
         for (loia::usize staff_idx = 0; staff_idx < score.nstaves(); ++staff_idx) {
             if (!staff_contributes_to_mm_rest(score.staff(staff_idx))) {
                 continue;
             }
-            EngravingItem *e = seg->element(staff_idx * ::engrave::score::voices);
+            const EngravingItem *e = seg->element(staff_idx * ::engrave::score::voices);
             if (e && !e->generated()) {
                 return true;
             }
@@ -253,17 +253,17 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
         return false;
     };
 
-    if (Segment *clef_seg = prev_measure->find_segment(SegmentType::CLEF, measure->tick())) {
+    if (const Segment *clef_seg = prev_measure->find_segment(SegmentType::CLEF, measure->tick())) {
         if (has_visible_element(clef_seg)) {
             return true;
         }
     }
-    if (Segment *ts_seg = prev_measure->find_segment(SegmentType::TIME_SIG_TYPES, measure->tick())) {
+    if (const Segment *ts_seg = prev_measure->find_segment(SegmentType::TIME_SIG_TYPES, measure->tick())) {
         if (has_visible_element(ts_seg)) {
             return true;
         }
     }
-    if (Segment *ks_seg = prev_measure->find_segment(SegmentType::KEY_SIG_TYPES, measure->tick())) {
+    if (const Segment *ks_seg = prev_measure->find_segment(SegmentType::KEY_SIG_TYPES, measure->tick())) {
         if (has_visible_element(ks_seg)) {
             return true;
         }
@@ -278,7 +278,7 @@ bool break_mmr_for_element(Measure *measure, Measure *prev_measure, const Score 
 //    multi measure rest
 //---------------------------------------------------------
 
-bool break_multi_measure_rest(const Score &score, Measure *m) {
+bool break_multi_measure_rest(const Score &score, const Measure *m) {
     if (m->break_multi_measure_rest()) {
         return true;
     }
@@ -299,7 +299,7 @@ bool break_multi_measure_rest(const Score &score, Measure *m) {
     // Break for spanners/textLines in this measure
     auto sl = score.spanner_map().find_overlapping(m->tick().ticks(), m->end_tick().ticks());
     for (auto i : sl) {
-        Spanner *s = i.value;
+        const Spanner *s = i.value;
         if (!s->visible()) {
             continue;
         }
@@ -314,11 +314,11 @@ bool break_multi_measure_rest(const Score &score, Measure *m) {
         }
     }
     // Break for spanners/textLines starting or ending mid-way inside the *previous* measure
-    Measure *prev_meas = m->prev_measure();
+    const Measure *prev_meas = m->prev_measure();
     if (prev_meas) {
         auto prev_meas_spanners = score.spanner_map().find_overlapping(prev_meas->tick().ticks(), prev_meas->end_tick().ticks());
         for (auto i : prev_meas_spanners) {
-            Spanner *s = i.value;
+            const Spanner *s = i.value;
             if (!s->visible()) {
                 continue;
             }
@@ -341,15 +341,15 @@ bool break_multi_measure_rest(const Score &score, Measure *m) {
 
 bool mm_rest_annotation(ElementType type) { return engrave::base::contains(break_types, type); }
 
-MMRestRun mm_rest_run(const Score &score, const MStyle &style, Measure *first) {
+MMRestRun mm_rest_run(const Score &score, const MStyle &style, const Measure *first) {
     MMRestRun run{first};
     if (!score.nstaves() || !style.style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) return run;
-    for (Measure *m = first; m && valid_mm_rest_measure(score, m);) {
+    for (const Measure *m = first; m && valid_mm_rest_measure(score, m);) {
         if (run.count && break_multi_measure_rest(score, m)) break;
         ++run.count;
         run.duration += m->ticks();
         run.last = m;
-        auto *next = score.layout_options().is_show_v_box ? m->next() : m->next_measure();
+        const auto *next = score.layout_options().is_show_v_box ? m->next() : m->next_measure();
         m = next && next->is_measure() ? to_measure(next) : nullptr;
     }
     if (run.count < style.style_i(Sid::MIN_EMPTY_MEASURES)) return {first};
@@ -360,7 +360,7 @@ loia::Vec<MMRestRun> mm_rest_plan(const Score &score, const MStyle &style) {
     LayoutReadBarrier barrier;
     loia::Vec<MMRestRun> runs;
     if (!style.style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) return runs;
-    for (auto *m = score.first_measure(); m;) {
+    for (const Measure *m = score.first_measure(); m;) {
         auto run = mm_rest_run(score, style, m);
         if (run.last) runs.push_back(run);
         m = (run.last ? run.last : m)->next_measure();

@@ -79,22 +79,24 @@ loia::Vec<loia::Pair<Measure *, Measure *>> current_layout_groups(const Score &s
     if (!first_m || !last_m) return groups;
     for (const auto *page : score.pages()) {
         for (const auto *system : page->systems()) {
-            Measure *sys_first = nullptr;
-            Measure *sys_last = nullptr;
-            for (MeasureBase *mb : system->measures()) {
+            const Measure *sys_first = nullptr;
+            const Measure *sys_last = nullptr;
+            for (const MeasureBase *mb : system->measures()) {
                 if (!mb || !mb->is_measure()) continue;
-                Measure *m = engrave::score::to_measure(mb);
-                Measure *m_first = m->is_mm_rest() ? m->mm_rest_first() : m;
-                Measure *m_last = m->is_mm_rest() ? m->mm_rest_last() : m;
+                const Measure *m = engrave::score::to_measure(mb);
+                const Measure *m_first = m->is_mm_rest() ? m->mm_rest_first() : m;
+                const Measure *m_last = m->is_mm_rest() ? m->mm_rest_last() : m;
                 if (!m_first || !m_last) continue;
                 if (!sys_first) sys_first = m_first;
                 sys_last = m_last;
             }
             if (!sys_first || !sys_last) continue;
             if (sys_last->is_before(first_m) || sys_first->is_after(last_m)) continue;
-            Measure *g_first = sys_first->is_before(first_m) ? first_m : sys_first;
-            Measure *g_last = sys_last->is_after(last_m) ? last_m : sys_last;
-            groups.emplace_back(g_first, g_last);
+            const Measure *g_first = sys_first->is_before(first_m) ? first_m : sys_first;
+            const Measure *g_last = sys_last->is_after(last_m) ? last_m : sys_last;
+            Measure *resolved_first = score.resolve(engrave::score::MeasureId{g_first->dom_id()});
+            Measure *resolved_last = score.resolve(engrave::score::MeasureId{g_last->dom_id()});
+            if (resolved_first && resolved_last) groups.emplace_back(resolved_first, resolved_last);
         }
     }
     return groups;

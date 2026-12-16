@@ -234,18 +234,43 @@ public:
 
     inline void set_up(bool val) { mutldata()->up = val; }
 
+    inline void set_up(bool val, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->up = val; }
+
     const loia::Vec<SlurTieSegmentData> &slur_segments() const;
 
     SlurTieSegmentData *front_slur_segment();
     const SlurTieSegmentData *front_slur_segment() const;
+
+    inline SlurTieSegmentData *front_slur_segment(rendering::score::LayoutDataStore &store) const {
+        if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+        auto &segs = store.mut_data(*this)->slur_segments;
+        return segs.empty() ? nullptr : &segs.front();
+    }
+
     SlurTieSegmentData *back_slur_segment();
     const SlurTieSegmentData *back_slur_segment() const;
+
+    inline SlurTieSegmentData *back_slur_segment(rendering::score::LayoutDataStore &store) const {
+        if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+        auto &segs = store.mut_data(*this)->slur_segments;
+        return segs.empty() ? nullptr : &segs.back();
+    }
+
     SlurTieSegmentData *slur_segment_at(loia::usize n);
     const SlurTieSegmentData *slur_segment_at(loia::usize n) const;
 
+    inline SlurTieSegmentData *slur_segment_at(loia::usize n, rendering::score::LayoutDataStore &store) const {
+        if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+        auto &segs = store.mut_data(*this)->slur_segments;
+        return n < segs.size() ? &segs[n] : nullptr;
+    }
+
     void move_segment_to_system(loia::u32 seg_idx, System *s);
+    void move_segment_to_system(loia::u32 seg_idx, System *s, rendering::score::LayoutDataStore &store) const;
     loia::u32 get_next_layout_system_segment(System *system);
+    loia::u32 get_next_layout_system_segment(System *system, rendering::score::LayoutDataStore &store) const;
     void erase_slur_segments();
+    void erase_slur_segments(rendering::score::LayoutDataStore &store) const;
     void erase_detached_slur_segments();
 
     void reset_impl();
@@ -276,6 +301,7 @@ public:
     PropertyValue property_default_impl(Pid id) const;
 
     void fixup_segments(unsigned nsegs);
+    void fixup_segments(unsigned nsegs, rendering::score::LayoutDataStore &store) const;
 
     double scaling_factor() const;
     double end_width() const;
@@ -330,11 +356,13 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     bool is_cross_staff() const;
-    bool has_cross_beams();
+    bool has_cross_beams() const;
 
     inline const StemFloated &stem_floated() const { return ldata()->stem_floated; }
 
     inline StemFloated &stem_floated() { return mutldata()->stem_floated; }
+
+    inline StemFloated &stem_floated(rendering::score::LayoutDataStore &store) const { return store.mut_data(*this)->stem_floated; }
 
     double scaling_factor_impl() const;
 
@@ -403,6 +431,8 @@ public:
     inline bool is_inside() const { return !LayoutReadBarrier::active() && is_layout_data_current() ? ldata()->is_inside : false; }
 
     inline void set_is_inside(bool val) { mutldata()->is_inside = val; }
+
+    inline void set_is_inside(bool val, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->is_inside = val; }
 
     bool is_outer_tie_of_chord(Grip start_or_end) const;
     bool has_tied_second_inside() const;
@@ -586,7 +616,7 @@ public:
     HammerOnPullOff(DummyParentOr<EngravingItem> parent);
     HammerOnPullOff(const HammerOnPullOff &);
 
-    void update_hopo_text(SlurTieSegmentData &seg);
+    void update_hopo_text(SlurTieSegmentData &seg) const;
 
 private:
     struct HopoTextRegion {
@@ -691,6 +721,7 @@ public:
     void compute_bend_amount(bool display = true);
     int tot_bend_amount_including_preceding_bends() const;
     void compute_bend_text();
+    void compute_bend_text(rendering::score::LayoutDataStore &store) const;
     void compute_is_invalid_or_needs_warning();
 
     inline bool is_invalid() const { return is_invalid_; }
@@ -704,6 +735,7 @@ public:
     WhammyBar *find_overlapping_whammy_bar(Fraction start_tick, Fraction end_tick) const;
 
     void update_hold_line();
+    void update_hold_line(rendering::score::LayoutDataStore &store) const;
 
     inline bool has_hold_line() const { return is_layout_data_current() && ldata()->has_hold_line; }
 
@@ -713,22 +745,31 @@ public:
     const loia::Vec<GuitarBendSegmentData> &bend_segments() const;
     GuitarBendSegmentData *bend_segment_at(loia::usize idx);
     const GuitarBendSegmentData *bend_segment_at(loia::usize idx) const;
+    GuitarBendSegmentData *bend_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const;
     GuitarBendSegmentData *front_bend_segment();
     const GuitarBendSegmentData *front_bend_segment() const;
+    GuitarBendSegmentData *front_bend_segment(rendering::score::LayoutDataStore &store) const;
     GuitarBendSegmentData *back_bend_segment();
     const GuitarBendSegmentData *back_bend_segment() const;
+    GuitarBendSegmentData *back_bend_segment(rendering::score::LayoutDataStore &store) const;
 
     const loia::Vec<GuitarBendHoldSegmentData> &hold_segments() const;
     GuitarBendHoldSegmentData *hold_segment_at(loia::usize idx);
     const GuitarBendHoldSegmentData *hold_segment_at(loia::usize idx) const;
+    GuitarBendHoldSegmentData *hold_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const;
     GuitarBendHoldSegmentData *front_hold_segment();
     const GuitarBendHoldSegmentData *front_hold_segment() const;
+    GuitarBendHoldSegmentData *front_hold_segment(rendering::score::LayoutDataStore &store) const;
     GuitarBendHoldSegmentData *back_hold_segment();
     const GuitarBendHoldSegmentData *back_hold_segment() const;
+    GuitarBendHoldSegmentData *back_hold_segment(rendering::score::LayoutDataStore &store) const;
 
     void move_hold_segment_to_system(loia::u32 seg_idx, System *s);
+    void move_hold_segment_to_system(loia::u32 seg_idx, System *s, rendering::score::LayoutDataStore &store) const;
     void fixup_hold_segments(loia::u32 target_number);
+    void fixup_hold_segments(loia::u32 target_number, rendering::score::LayoutDataStore &store) const;
     void erase_hold_segments();
+    void erase_hold_segments(rendering::score::LayoutDataStore &store) const;
     void detach_hold_segments();
     bool hold_either_end_visible() const;
 

@@ -36,7 +36,7 @@ import :text;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void TappingLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutContext &ctx) {
+void TappingLayout::layout_tapping(const Tapping *item, Tapping::LayoutData *ldata, LayoutContext &ctx) {
     IF_ASSERT_FAILED(item->hand() != TappingHand::INVALID) { return; }
 
     const MStyle &style = item->style();
@@ -67,7 +67,7 @@ void TappingLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, La
     }
 }
 
-void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
+void TappingLayout::layout_left_hand_tapping(const Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
                                              LayoutContext &ctx) {
     update_half_slurs(item, ldata, style, tab_staff, ctx);
 
@@ -82,7 +82,7 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
     if (lh_sym != LHTappingSymbol::CIRCLED_T || dont_show_symbols) {
         if (TappingText *old = item->text()) {
             ldata->clear_shape();
-            item->set_text(nullptr);
+            item->set_text(nullptr, ctx.mut_layout_data());
             delete old;
         }
     }
@@ -100,7 +100,7 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
         if (!text) {
             text = Factory::create_tapping_text(item);
         }
-        item->set_text(text);
+        item->set_text(text, ctx.mut_layout_data());
         text->set_track(item->track());
         text->set_plain_text("T");
         text->set_frame_type(FrameType::CIRCLE);
@@ -111,8 +111,9 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
     }
 }
 
-void TappingLayout::update_half_slurs(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff, LayoutContext &ctx) {
-    Chord *chord = item->parent() && item->parent()->is_chord() ? to_chord(item->parent()) : nullptr;
+void TappingLayout::update_half_slurs(const Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
+                                      LayoutContext &ctx) {
+    const Chord *chord = item->parent() && item->parent()->is_chord() ? to_chord(item->parent()) : nullptr;
     if (!chord) {
         return;
     }
@@ -139,8 +140,9 @@ void TappingLayout::update_half_slurs(Tapping *item, Tapping::LayoutData *ldata,
     }
 }
 
-void TappingLayout::layout_half_slur(Tapping *item, TappingHalfSlurData &slur, LayoutContext &ctx) {
-    System *system = to_system(item->find_ancestor(ElementType::SYSTEM));
+void TappingLayout::layout_half_slur(const Tapping *item, TappingHalfSlurData &slur, LayoutContext &ctx) {
+    const Measure *measure = item->find_measure();
+    System *system = measure ? measure->system() : nullptr;
     IF_ASSERT_FAILED(system) { return; }
 
     Skyline &skyline = system->staff(item->staff_idx())->skyline();
@@ -167,7 +169,7 @@ void TappingLayout::layout_half_slur(Tapping *item, TappingHalfSlurData &slur, L
     skyline.add(masked_shape.translated(slur.seg.effective_pos()));
 }
 
-void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
+void TappingLayout::layout_right_hand_tapping(const Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
                                               LayoutContext &ctx) {
     RHTappingSymbol rh_sym = tab_staff ? style.style_v(Sid::RH_TAPPING_SYMBOL_TAB).value<RHTappingSymbol>() :
                                          style.style_v(Sid::RH_TAPPING_SYMBOL_NORMAL_STAVE).value<RHTappingSymbol>();
@@ -178,7 +180,7 @@ void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData
     if (rh_sym != RHTappingSymbol::T) {
         if (TappingText *old = item->text()) {
             ldata->clear_shape();
-            item->set_text(nullptr);
+            item->set_text(nullptr, ctx.mut_layout_data());
             delete old;
         }
     }
@@ -190,7 +192,7 @@ void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData
         if (!text) {
             text = Factory::create_tapping_text(item);
         }
-        item->set_text(text);
+        item->set_text(text, ctx.mut_layout_data());
         text->set_track(item->track());
         text->set_plain_text("T");
         text->set_align(Align(AlignH::LEFT, AlignV::BASELINE));

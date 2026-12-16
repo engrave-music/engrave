@@ -1096,4 +1096,20 @@ bool Part::has_drum_staff() const {
     }
     return false;
 }
+
+bool SharedPart::is_same_instruments_at_tick(const Fraction &tick) const {
+    const loia::Vec<Part *> origins = origin_parts();
+    if (origins.empty()) {
+        return false;
+    }
+
+    const Instrument *instr = origins.front()->instrument(tick);
+    for (const Part *p : origins) {
+        if (p->instrument(tick)->id() != instr->id()) {
+            return false;
+        }
+    }
+
+    return true;
+}
 } // namespace engrave::score

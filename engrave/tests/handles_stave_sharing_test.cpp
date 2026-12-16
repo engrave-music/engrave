@@ -133,7 +133,7 @@ TEST("StaveSharingOutput/UnisonRenderingPreservesAuthoredSourceAndHandles") {
         CHECK(segment->effective_annotations().last()->is_stave_sharing_label());
         CHECK(segment->annotations().empty());
         loia::usize labels_drawn = 0;
-        segment->scan_elements([&](auto *item) {
+        segment->scan_elements([&](const EngravingItem *item) {
             if (item->is_stave_sharing_label()) ++labels_drawn;
         });
         CHECK(labels_drawn == 1u);

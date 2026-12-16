@@ -361,20 +361,23 @@ void Measure::set_mm_range_text(staff_idx_t staff_idx, MMRestRange *t) {
 
 MMRestRange *Measure::mm_range_text(staff_idx_t staff_idx) const { return mstaves_[staff_idx].mm_range_text(); }
 
-void Measure::set_mm_rest(Measure *measure) {
-    auto *old = ldata()->mm_rest;
+void Measure::set_mm_rest(Measure *measure, rendering::score::LayoutDataStore &store) const {
+    const auto *ld = store.find(*this);
+    Measure *old = ld ? ld->mm_rest : nullptr;
     if (old == measure) return;
     if (old) {
-        if (auto *store = score()->layout_data_store()) store->retire_measure_borrowers(*old);
-        score()->clear_layout_copies(*old);
+        store.retire_measure_borrowers(*old);
+        store.clear_layout_copies(*old);
     }
-    mutldata()->mm_rest = measure;
+    store.mut_data(*this)->mm_rest = measure;
     if (measure) {
         LOIA_DEBUG_ASSERT(measure->is_layout_owned());
-        measure->mutldata()->mm_rest_first = this;
+        store.mut_data(*measure)->mm_rest_first = this;
     }
     delete old;
 }
+
+void Measure::set_mm_rest(Measure *measure) { set_mm_rest(measure, ensure_layout_store()); }
 
 Measure::~Measure() {
     if (score()) {
@@ -657,7 +660,7 @@ ChordRest *Measure::find_chord_rest(Fraction t, track_idx_t track) const {
     return 0;
 }
 
-Segment *Measure::tick2segment(const Fraction &input_t, SegmentType st) {
+Segment *Measure::tick2segment(const Fraction &input_t, SegmentType st) const {
     const Fraction t = input_t - tick();
     const auto &keys = segments_.keys();
     const loia::usize n = keys.size();
@@ -687,8 +690,9 @@ bool Measure::owns_output_segment(const Segment *segment) const {
     return loia::find(owned.begin(), owned.end(), segment) != owned.end();
 }
 
-void Measure::rebuild_rendered_segments() {
-    auto &rendered = mutldata()->rendered;
+void Measure::rebuild_rendered_segments(rendering::score::LayoutDataStore &store) const {
+    auto *ld = store.mut_data(*this);
+    auto &rendered = ld->rendered;
     rendered.clear();
     const auto insert = [&](Segment *s) {
         auto position = rendered.begin();
@@ -697,38 +701,43 @@ void Measure::rebuild_rendered_segments() {
         rendered.insert(position, s);
     };
     for (auto *s : segments_.items()) insert(s);
-    for (auto *s : ldata()->segments) {
+    for (auto *s : ld->segments) {
         if (!find_segment_r(s->segment_type(), s->rtick())) insert(s);
     }
     for (loia::usize i = 0; i < rendered.size(); ++i) {
-        rendered[i]->mutldata()->rendered_index = static_cast<loia::u32>(i);
+        store.mut_data(*rendered[i])->rendered_index = static_cast<loia::u32>(i);
     }
 }
 
-void Measure::reconcile_output_segments() {
-    const bool resized = ldata()->segment_output_invalid || (ldata()->output_ticks >= Fraction(0, 1) && ldata()->output_ticks != ticks());
-    for (auto *source : segments_view()) {
+void Measure::rebuild_rendered_segments() { rebuild_rendered_segments(ensure_layout_store()); }
+
+void Measure::reconcile_output_segments(rendering::score::LayoutDataStore &store) const {
+    const auto *cur_ld = ldata();
+    const bool resized = cur_ld->segment_output_invalid || (cur_ld->output_ticks >= Fraction(0, 1) && cur_ld->output_ticks != ticks());
+    for (const auto *source : segments_view()) {
+        auto *source_ld = store.mut_data(*source);
         if (resized) {
-            source->mutldata()->suppressed = false;
-            source->mutldata()->suppressed_source_tracks.clear();
-            source->mutldata()->suppressed_annotations.clear();
-            engrave::base::delete_all(source->mutldata()->display_annotations);
-            source->mutldata()->display_annotations.clear();
-            for (auto *copy : source->ldata()->display_copies)
-                if (copy && score()->layout_data_store()) score()->layout_data_store()->retire_layout_copy(*copy);
-            engrave::base::delete_all(source->mutldata()->display_copies);
-            source->mutldata()->display_copies.clear();
-            source->set_enabled(true);
-            source->set_header(source->is_header_clef_type());
-            source->set_trailer(source->is_time_sig_announce_type() || source->is_key_sig_announce_type());
+            source_ld->suppressed = false;
+            source_ld->suppressed_source_tracks.clear();
+            source_ld->suppressed_annotations.clear();
+            engrave::base::delete_all(source_ld->display_annotations);
+            source_ld->display_annotations.clear();
+            for (auto *copy : source_ld->display_copies)
+                if (copy) store.retire_layout_copy(*copy);
+            engrave::base::delete_all(source_ld->display_copies);
+            source_ld->display_copies.clear();
+            source->set_enabled(true, store);
+            source->set_header(source->is_header_clef_type(), store);
+            source->set_trailer(source->is_time_sig_announce_type() || source->is_key_sig_announce_type(), store);
         }
-        auto &generated = source->mutldata()->generated;
+        auto &generated = source_ld->generated;
         if (!generated.empty() && (resized || generated.size() != score()->ntracks())) {
             engrave::base::delete_all(generated);
             generated.clear();
         }
     }
-    auto &owned = mutldata()->segments;
+    auto *ld = store.mut_data(*this);
+    auto &owned = ld->segments;
     for (auto it = owned.begin(); it != owned.end();) {
         auto *segment = *it;
         if (resized || find_segment_r(segment->segment_type(), segment->rtick()) || segment->ntracks() != score()->ntracks()) {
@@ -737,37 +746,54 @@ void Measure::reconcile_output_segments() {
         } else
             ++it;
     }
-    mutldata()->output_ticks = ticks();
-    mutldata()->segment_output_invalid = false;
-    rebuild_rendered_segments();
+    ld->output_ticks = ticks();
+    ld->segment_output_invalid = false;
+    rebuild_rendered_segments(store);
     if (resized) {
-        check_header();
-        check_trailer();
+        check_header(store);
+        check_trailer(store);
     }
 }
 
-void Measure::add_output_segment(Segment *segment) {
+void Measure::reconcile_output_segments() { reconcile_output_segments(ensure_layout_store()); }
+
+void Measure::add_output_segment(Segment *segment, rendering::score::LayoutDataStore &store) const {
     LOIA_DEBUG_ASSERT(segment && segment->is_layout_owned());
-    segment->set_ownership_parent(this);
-    mutldata()->segments.push_back(segment);
-    rebuild_rendered_segments();
+    segment->set_layout_owner(*this);
+    store.mut_data(*this)->segments.push_back(segment);
+    rebuild_rendered_segments(store);
 }
 
-Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick) {
+void Measure::add_output_segment(Segment *segment) { add_output_segment(segment, ensure_layout_store()); }
+
+void Measure::add_generated_number(MeasureNumber *mn, staff_idx_t staff_idx, rendering::score::LayoutDataStore &store) const {
+    LOIA_DEBUG_ASSERT(mn && mn->is_layout_owned());
+    mn->set_layout_owner(*this);
+    auto &numbers = store.mut_data(*this)->generated_numbers;
+    if (staff_idx >= numbers.size()) numbers.resize(staff_idx + 1, nullptr);
+    if (numbers[staff_idx] && numbers[staff_idx] != mn) delete numbers[staff_idx];
+    numbers[staff_idx] = mn;
+}
+
+Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick, rendering::score::LayoutDataStore &store) const {
     if (auto *s = rendered().find_segment_r(type, rtick)) return s;
     for (auto *s : ldata()->segments) {
         if (s->segment_type() == type && s->rtick() == rtick) {
-            rebuild_rendered_segments();
+            rebuild_rendered_segments(store);
             return s;
         }
     }
     Segment *s = nullptr;
     {
-        ScopedLayoutAllocation layout_alloc(score());
-        s = Factory::create_segment(this, type, rtick);
+        ScopedLayoutAllocation layout_alloc(store);
+        s = Factory::create_segment(score()->dummy(), type, rtick);
     }
-    add_output_segment(s);
+    add_output_segment(s, store);
     return s;
+}
+
+Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick) {
+    return get_rendered_segment_r(type, rtick, ensure_layout_store());
 }
 
 Segment *RenderedView::find_segment_r(SegmentType type, const Fraction &rtick) const {
@@ -1421,7 +1447,7 @@ bool Measure::is_first_in_section() const {
     return true;
 }
 
-void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Measure::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     loia::usize nstaves = score()->nstaves();
     if (nstaves == 0) {
         return;
@@ -2131,7 +2157,8 @@ void Measure::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
 
 Measure *Measure::mm_rest_first() const {
     LOIA_DEBUG_ASSERT(is_mm_rest());
-    return ldata()->mm_rest_first;
+    const Measure *first = ldata()->mm_rest_first;
+    return first ? score()->resolve(MeasureId{first->dom_id()}) : nullptr;
 }
 
 //    this is a multi measure rest
@@ -2139,8 +2166,8 @@ Measure *Measure::mm_rest_first() const {
 
 Measure *Measure::mm_rest_last() const {
     LOIA_DEBUG_ASSERT(is_mm_rest());
-    if (auto *last = ldata()->mm_rest_last) return last;
-    auto *last = mm_rest_first();
+    if (const Measure *last = ldata()->mm_rest_last) return score()->resolve(MeasureId{last->dom_id()});
+    Measure *last = mm_rest_first();
     for (int i = 1; last && i < mm_rest_count() && last->next_measure(); ++i) last = last->next_measure();
     return last;
 }
@@ -2523,28 +2550,38 @@ void Measure::set_end_bar_line_type(BarLineType val, track_idx_t track, bool vis
     }
 }
 
-void Measure::check_header() {
+void Measure::check_header(rendering::score::LayoutDataStore &store) const {
     if (LayoutReadBarrier::active()) return;
     bool has_header = false;
-    for (auto *seg : this->rendered()) {
+    for (const auto *seg : this->rendered()) {
         if (seg->enabled() && seg->header()) {
             has_header = true;
             break;
         }
     }
-    set_header(has_header);
+    set_header(has_header, store);
 }
 
-void Measure::check_trailer() {
+void Measure::check_header() {
+    if (LayoutReadBarrier::active()) return;
+    check_header(ensure_layout_store());
+}
+
+void Measure::check_trailer(rendering::score::LayoutDataStore &store) const {
     if (LayoutReadBarrier::active()) return;
     bool has_trailer = false;
-    for (auto *seg : this->rendered().reversed().from(1)) {
+    for (const auto *seg : this->rendered().reversed().from(1)) {
         if (seg->enabled() && seg->trailer()) {
             has_trailer = true;
             break;
         }
     }
-    set_trailer(has_trailer);
+    set_trailer(has_trailer, store);
+}
+
+void Measure::check_trailer() {
+    if (LayoutReadBarrier::active()) return;
+    check_trailer(ensure_layout_store());
 }
 
 void Measure::check_end_of_measure_change() {
@@ -2562,30 +2599,32 @@ void Measure::check_end_of_measure_change() {
     }
 }
 
-void Measure::respace_segments() {
+void Measure::respace_segments(rendering::score::LayoutDataStore &store) const {
     double x = 0.0;
     // Find starting x position (i.e. position of first relevant segment)
-    for (auto *rendered : this->rendered()) {
-        Segment &s = *rendered;
+    for (const auto *rendered : this->rendered()) {
+        const Segment &s = *rendered;
         if (s.enabled() && s.visible() && !s.all_elements_invisible()) {
             x = s.x();
             break;
         }
     }
     // Start respacing segments
-    for (auto *rendered : this->rendered()) {
-        Segment &s = *rendered;
+    for (const auto *rendered : this->rendered()) {
+        const Segment &s = *rendered;
         if (s.is_time_tick_type()) {
             continue;
         }
-        s.mutldata()->set_pos_x(x);
+        store.mut_data(s)->set_pos_x(x);
         if (s.enabled() && s.visible() && !s.all_elements_invisible()) {
             x += s.width(LdAccess::BAD);
         }
     }
     // Update measure width
-    set_width(x);
+    store.mut_data(*this)->set_width(x);
 }
+
+void Measure::respace_segments() { respace_segments(ensure_layout_store()); }
 } // namespace engrave::score
 
 void Measure::compute_rendered_ticks(rendering::score::LayoutDataStore &store) const {

@@ -163,14 +163,35 @@ ChordRest::~ChordRest() {
     beam_ = {};
 }
 
-void ChordRest::detach_rendered_beam() {
-    if (!has_layout_data()) return;
-    if (auto *beam = mutldata()->rendered_beam.value_or(authored_beam())) beam->remove_rendered(this);
+void ChordRest::detach_rendered_beam(rendering::score::LayoutDataStore &store) const {
+    const auto *ld = store.find(*this);
+    if (!ld) return;
+    if (const Beam *beam = ld->rendered_beam.value_or(static_cast<const Beam *>(authored_beam()))) {
+        auto *beam_ld = store.mut_data(*beam);
+        if (!beam_ld->members) {
+            loia::remove_cvref_t<decltype(*beam_ld->members)> resolved;
+            resolved.reserve(beam->element_ids().size());
+            for (ChordRestId id : beam->element_ids()) {
+                if (ChordRest *cr = resolve(id)) {
+                    resolved.push_back(cr);
+                }
+            }
+            beam_ld->members = loia::move(resolved);
+        }
+        engrave::base::remove(*beam_ld->members, this);
+        store.mut_data(*this)->rendered_beam = nullptr;
+        clear_beamlet(store);
+    }
 }
 
-Beam *ChordRest::beam() const {
+void ChordRest::detach_rendered_beam() {
+    if (!has_layout_data()) return;
+    detach_rendered_beam(ensure_layout_store());
+}
+
+const Beam *ChordRest::beam() const {
     if (measure() && measure()->stemless(staff_idx())) return nullptr;
-    Beam *authored = resolve(beam_);
+    const Beam *authored = resolve(beam_);
     return is_layout_data_current() ? ldata()->rendered_beam.value_or(authored) : authored;
 }
 
@@ -187,9 +208,14 @@ void ChordRest::set_beam(Beam *b) {
     beam_ = EngravingObject::dom_handle(b);
 }
 
+void ChordRest::set_beamlet(loia::Optional<BeamletRef> ref, rendering::score::LayoutDataStore &store) const {
+    const bool has_ref = ref && ref->beam;
+    if (has_ref || store.find(*this)) store.mut_data(*this)->beamlet = has_ref ? ref : loia::nullopt;
+}
+
 void ChordRest::set_beamlet(loia::Optional<BeamletRef> ref) {
     const bool has_ref = ref && ref->beam;
-    if (has_ref || has_layout_data()) mutldata()->beamlet = has_ref ? ref : loia::nullopt;
+    if (has_ref || has_layout_data()) set_beamlet(ref, ensure_layout_store());
 }
 
 const BeamSegment *ChordRest::beamlet() const {
@@ -451,14 +477,20 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const {
+void ChordRest::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     const bool source_only = LayoutReadBarrier::active();
-    auto *b = source_only ? authored_beam() : beam();
-    const Beam *view = b;
+    const Beam *view = source_only ? authored_beam() : beam();
     if (view) {
-        const auto members = source_only ? view->elements() : view->rendered_elements();
-        if (!members.empty() && members.front() == this) {
-            b->scan_elements(func);
+        const ChordRest *first = nullptr;
+        if (source_only) {
+            const auto members = view->elements();
+            if (!members.empty()) first = members.front();
+        } else {
+            const auto members = view->rendered_elements();
+            if (!members.empty()) first = members.front();
+        }
+        if (first == this) {
+            view->scan_elements(func);
         }
     }
     for (Lyrics *l : lyrics()) {
@@ -477,13 +509,15 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) cons
 
 bool ChordRest::is_melisma_end() const { return ldata()->melisma_end; }
 
-void ChordRest::set_melisma_end(bool v) {
-    mutldata()->melisma_end = v;
+void ChordRest::set_melisma_end(bool v, rendering::score::LayoutDataStore &store) const {
+    store.mut_data(*this)->melisma_end = v;
     // TODO: don't take "false" at face value
     // check to see if some other melisma ends here,
     // in which case we can leave this set to true
     // for now, rely on the fact that we'll generate the value correctly on layout
 }
+
+void ChordRest::set_melisma_end(bool v) { set_melisma_end(v, ensure_layout_store()); }
 
 Lyrics *ChordRest::lyrics(int verse) const {
     for (Lyrics *l : lyrics()) {
@@ -575,7 +609,7 @@ bool ChordRest::is_before_impl(const EngravingItem *o) const {
 
 bool ChordRest::is_below_cross_beam(const BeamBase *beam_base) const { return staff_move() >= beam_base->cross_staff_idx(); }
 
-void ChordRest::check_staff_move_validity() {
+void ChordRest::check_staff_move_validity(rendering::score::LayoutDataStore &store) const {
     if (!staff()) {
         return;
     }
@@ -592,23 +626,43 @@ void ChordRest::check_staff_move_validity() {
     bool is_destination_valid = target_staff && target_staff->visible() && idx >= min_staff && idx < max_staff &&
                                 target_staff_type->group() == base_staff_type->group() &&
                                 target_staff->is_linked() == base_staff->is_linked();
-    if (score() && score()->is_layout_locked()) {
-        if (!is_destination_valid) {
-            LOGD("staffMove out of scope %zu + %d min %zu max %zu", staff_idx(), candidate_move, min_staff, max_staff);
-            auto *ld = mutldata();
-            ld->effective_staff_move = 0;
-            ld->has_effective_staff_move = true;
-        } else if (candidate_move != staff_move_) {
-            auto *ld = mutldata();
-            ld->effective_staff_move = static_cast<loia::i16>(candidate_move);
-            ld->has_effective_staff_move = true;
-        } else if (has_layout_data()) {
-            auto *ld = mutldata();
-            ld->effective_staff_move = 0;
-            ld->has_effective_staff_move = false;
-        }
+    if (!is_destination_valid) {
+        LOGD("staffMove out of scope %zu + %d min %zu max %zu", staff_idx(), candidate_move, min_staff, max_staff);
+        auto *ld = store.mut_data(*this);
+        ld->effective_staff_move = 0;
+        ld->has_effective_staff_move = true;
+    } else if (candidate_move != staff_move_) {
+        auto *ld = store.mut_data(*this);
+        ld->effective_staff_move = static_cast<loia::i16>(candidate_move);
+        ld->has_effective_staff_move = true;
+    } else if (store.find(*this)) {
+        auto *ld = store.mut_data(*this);
+        ld->effective_staff_move = 0;
+        ld->has_effective_staff_move = false;
+    }
+}
+
+void ChordRest::check_staff_move_validity() {
+    if (!staff()) {
         return;
     }
+    if (score() && score()->is_layout_locked()) {
+        check_staff_move_validity(ensure_layout_store());
+        return;
+    }
+    const int candidate_move = staff_move_ ? staff_move_ : stored_staff_move_;
+    const staff_idx_t idx = staff_idx() + candidate_move;
+    const Staff *base_staff = staff();
+    const StaffType *base_staff_type = base_staff->staff_type_for_element(this);
+    const Staff *target_staff = score()->staff(idx);
+    const StaffType *target_staff_type = target_staff ? target_staff->staff_type_for_element(this) : nullptr;
+    // check that destination staff makes sense
+    const TrackRange track_range = part()->track_range();
+    staff_idx_t min_staff = track2staff(track_range.start_track);
+    staff_idx_t max_staff = track2staff(track_range.end_track);
+    bool is_destination_valid = target_staff && target_staff->visible() && idx >= min_staff && idx < max_staff &&
+                                target_staff_type->group() == base_staff_type->group() &&
+                                target_staff->is_linked() == base_staff->is_linked();
     if (!is_destination_valid) {
         LOGD("staffMove out of scope %zu + %d min %zu max %zu", staff_idx(), staff_move_, min_staff, max_staff);
         // If destination staff is invalid, reset to base staff

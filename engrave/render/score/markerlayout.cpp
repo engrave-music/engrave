@@ -46,7 +46,7 @@ void MarkerLayout::layout_marker(const Marker *item, TextBase::LayoutData *ldata
 }
 
 void MarkerLayout::do_layout_marker(const Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
-    Measure *measure = item->measure();
+    const Measure *measure = item->measure();
     IF_ASSERT_FAILED(measure) { LOGD() << "Marker has no measure"; }
 
     AlignH h_pos = item->center_on_symbol() && item->repeat_symbol() != SymId::NO_SYM ? AlignH::HCENTER :
@@ -79,7 +79,7 @@ void MarkerLayout::do_layout_marker(const Marker *item, TextBase::LayoutData *ld
             const BarLine *bl = measure->rendered().start_bar_line();
             bl_width = bl ? -bl->width() : 0.0;
         } else {
-            Measure *bl_measure = right_marker ? measure : measure->prev_measure();
+            const Measure *bl_measure = right_marker ? measure : measure->prev_measure();
             const BarLine *bl = bl_measure ? bl_measure->rendered().end_bar_line() : nullptr;
             bl_width = bl ? bl->width() : 0.0;
         }
@@ -95,10 +95,10 @@ void MarkerLayout::do_layout_marker(const Marker *item, TextBase::LayoutData *ld
 
         const BarLine *bl = nullptr;
         if (start_repeat) {
-            Measure *bl_measure = right_marker ? measure->next_measure() : measure;
+            const Measure *bl_measure = right_marker ? measure->next_measure() : measure;
             bl = bl_measure ? bl_measure->rendered().start_bar_line(bl_idx) : nullptr;
         } else {
-            Measure *bl_measure = right_marker ? measure : measure->prev_measure();
+            const Measure *bl_measure = right_marker ? measure : measure->prev_measure();
             bl = bl_measure ? bl_measure->rendered().end_bar_line(bl_idx) : nullptr;
         }
 

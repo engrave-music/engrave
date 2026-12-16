@@ -32,7 +32,7 @@ import :text;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
+void MaskLayout::compute_masks(LayoutContext &ctx, const Page *page) {
 
     bool mask_barlines = ctx.conf().style_b(Sid::MASK_BARLINES_FOR_TEXT);
     bool mask_slurs = ctx.conf().style_b(Sid::MASK_SLURS);
@@ -41,11 +41,11 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
     for (const System *system : page->systems()) {
         loia::Vec<SystemTextMaskSource> all_system_text = collect_all_system_text(system);
 
-        for (MeasureBase *mb : system->measures()) {
+        for (const MeasureBase *mb : system->measures()) {
             if (!mb->is_measure()) {
                 continue;
             }
-            Measure *measure = to_measure(mb);
+            const Measure *measure = to_measure(mb);
 
             if (mask_barlines) {
                 for (const auto *rendered : measure->rendered()) {
@@ -73,8 +73,8 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
             if (!ref.spanner || !ref.spanner->is_slur_tie()) {
                 continue;
             }
-            SlurTie *slur_tie = to_slur_tie(ref.spanner);
-            SlurTieSegmentData *seg = slur_tie->slur_segment_at(ref.seg_idx);
+            const SlurTie *slur_tie = to_slur_tie(ref.spanner);
+            SlurTieSegmentData *seg = slur_tie->slur_segment_at(ref.seg_idx, ctx.mut_layout_data());
             if (!seg || !system->staff(seg->staff_idx())->show() || !seg->visible) {
                 continue;
             }
@@ -100,7 +100,7 @@ void MaskLayout::compute_barline_masks(const Segment *barline_sement, const Syst
         if (!system->staff(staff_idx)->show()) {
             continue;
         }
-        BarLine *barline = to_bar_line(barline_sement->effective_element(staff2track(staff_idx)));
+        const BarLine *barline = to_bar_line(barline_sement->effective_element(staff2track(staff_idx)));
         if (!barline || !barline->span_staff()) {
             continue;
         }
@@ -108,7 +108,8 @@ void MaskLayout::compute_barline_masks(const Segment *barline_sement, const Syst
     }
 }
 
-void MaskLayout::mask_barline_for_text(LayoutDataStore &store, BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text) {
+void MaskLayout::mask_barline_for_text(LayoutDataStore &store, const BarLine *barline,
+                                       const loia::Vec<SystemTextMaskSource> &all_system_text) {
 
     PointF barline_pos = barline->page_pos();
     Shape barline_shape = barline->shape().translated(barline_pos);
@@ -229,12 +230,12 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
         const Measure *measure = to_measure(mb);
         for (staff_idx_t i = 0; i < measure->mstaves().size(); ++i) {
             if (measure->show_measure_number_on_staff(i)) {
-                if (MeasureNumber *measure_number = measure->rendered().measure_number(i)) {
+                if (const MeasureNumber *measure_number = measure->rendered().measure_number(i)) {
                     all_text.push_back(SystemTextMaskSource{.dom_text = measure_number});
                 }
             }
         }
-        for (EngravingItem *item : measure->el()) {
+        for (const EngravingItem *item : measure->el()) {
             const SysStaff *staff = system ? system->staff(item->staff_idx()) : nullptr;
             const bool staff_visible = staff && staff->show();
             if ((item->is_marker() || item->is_jump()) && item->visible() && staff_visible) {
@@ -245,7 +246,7 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
             if (!s.is_type(SegmentType::DURATION) || !s.enabled()) {
                 continue;
             }
-            for (EngravingItem *annotation : s.effective_annotations()) {
+            for (const EngravingItem *annotation : s.effective_annotations()) {
                 const SysStaff *staff = system ? system->staff(annotation->staff_idx()) : nullptr;
                 const bool staff_visible = staff && staff->show();
                 if (annotation->is_text_base() && annotation->visible() && staff_visible) {
@@ -255,11 +256,11 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
             if (!s.is_chord_rest_type()) {
                 continue;
             }
-            for (EngravingItem *chord_rest : s.effective_elements()) {
+            for (const EngravingItem *chord_rest : s.effective_elements()) {
                 if (!chord_rest || !system->staff(chord_rest->staff_idx())->show()) {
                     continue;
                 }
-                for (Lyrics *lyr : to_chord_rest(chord_rest)->lyrics()) {
+                for (const Lyrics *lyr : to_chord_rest(chord_rest)->lyrics()) {
                     if (lyr->visible()) {
                         all_text.push_back(SystemTextMaskSource{.dom_text = lyr});
                     }
@@ -297,7 +298,7 @@ loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(
     return all_text;
 }
 
-void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx) {
+void MaskLayout::mask_tab_string_lines_for_frets(const Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx) {
     bool lines_through = ctx.dom().staff(staff_idx)->staff_type(Fraction())->lines_through();
 
     PointF staff_lines_pos = measure->staff_lines_page_pos(staff_idx);
@@ -309,8 +310,8 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
 
     Shape mask;
 
-    auto mask_fret = [&mask, lines_through, padding, staff_lines_pos](Chord *chord) {
-        for (Note *note : chord->notes()) {
+    auto mask_fret = [&mask, lines_through, padding, staff_lines_pos](const Chord *chord) {
+        for (const Note *note : chord->notes()) {
             if (!note->display_visible()) {
                 continue;
             }
@@ -324,7 +325,7 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
         }
     };
 
-    auto mask_parens = [&mask, lines_through, padding, staff_lines_pos](Chord *chord) {
+    auto mask_parens = [&mask, lines_through, padding, staff_lines_pos](const Chord *chord) {
         if (lines_through) {
             return;
         }
@@ -363,15 +364,15 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
         }
     };
 
-    for (auto *seg : measure->segments_view(SegmentType::CHORD_REST)) {
+    for (const Segment *seg : measure->segments_view(SegmentType::CHORD_REST)) {
         for (track_idx_t track = start_track; track < end_track; ++track) {
-            EngravingItem *el = seg->effective_element(track);
+            const EngravingItem *el = seg->effective_element(track);
             if (!el || !el->is_chord()) {
                 continue;
             }
             mask_fret(to_chord(el));
             mask_parens(to_chord(el));
-            for (Chord *grace : to_chord(el)->grace_notes()) {
+            for (const Chord *grace : to_chord(el)->grace_notes()) {
                 mask_fret(grace);
                 mask_parens(grace);
             }
@@ -384,7 +385,7 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
     }
 }
 
-void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &slur_tie_segment) {
+void MaskLayout::compute_slur_tie_masks(const SlurTie *slur_tie, SlurTieSegmentData &slur_tie_segment) {
     const Segment *start_seg = slur_tie->start_segment();
     const Segment *end_seg = slur_tie->end_segment();
     const EngravingItem *start_element = slur_tie->start_element();
@@ -402,7 +403,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &s
             continue;
         }
         for (staff_idx_t staff_idx = start_staff_idx; staff_idx <= end_staff_idx; ++staff_idx) {
-            if (EngravingItem *item = seg->effective_element(
+            if (const EngravingItem *item = seg->effective_element(
                     staff_idx * ::engrave::score::voices)) { // Key/Time/Clef-type segments never have elements in any voice other than 0
                 items_to_mask_over.push_back(item);
             }

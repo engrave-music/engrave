@@ -39,7 +39,7 @@ import :text;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
+void TupletLayout::layout(const Tuplet *item, LayoutContext &ctx) {
     Tuplet::LayoutData *ldata = ctx.mut_ldata(item);
     if (item->elements().empty()) {
         LOGD("Tuplet::layout(): tuplet is empty");
@@ -66,7 +66,7 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
     double mag = (cr1->mag() + cr2->mag()) / 2;
     ldata->set_mag(mag);
 
-    item->set_pos(0.0, 0.0);
+    ldata->set_pos(0.0, 0.0);
 
     layout_bracket(item, cr1, cr2, ctx);
 
@@ -86,7 +86,7 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
                      ctx.mut_ldata(item)->bracket_l[3].y());
         r |= b;
     }
-    item->setbbox(r);
+    ldata->set_bbox(r);
     TLayout::fill_tuplet_shape(item, ldata);
 
     if (!item->cross()) {
@@ -94,10 +94,10 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
     }
 }
 
-void TupletLayout::layout_tuplet_and_nested_tuplets(Tuplet *t, LayoutContext &ctx) {
+void TupletLayout::layout_tuplet_and_nested_tuplets(const Tuplet *t, LayoutContext &ctx) {
     const auto elements = t->elements();
     for (loia::usize i = elements.size(); i-- > 0;) {
-        DurationElement *d = elements[i];
+        const DurationElement *d = elements[i];
         if (d == t) {
             continue;
         }
@@ -110,8 +110,8 @@ void TupletLayout::layout_tuplet_and_nested_tuplets(Tuplet *t, LayoutContext &ct
     layout(t, ctx);
 }
 
-bool TupletLayout::is_top_tuplet(ChordRest *cr) {
-    Tuplet *t = cr->tuplet();
+bool TupletLayout::is_top_tuplet(const ChordRest *cr) {
+    const Tuplet *t = cr->tuplet();
     if (t && t->elements().front() == cr) {
         // find top level tuplet
         while (t->tuplet()) {
@@ -129,8 +129,8 @@ bool TupletLayout::is_top_tuplet(ChordRest *cr) {
     return false;
 }
 
-bool TupletLayout::not_top_tuplet(ChordRest *cr) {
-    Tuplet *t = cr->tuplet();
+bool TupletLayout::not_top_tuplet(const ChordRest *cr) {
+    const Tuplet *t = cr->tuplet();
     if (t && t->elements().front() == cr) {
         // find top level tuplet
         while (t->tuplet()) {
@@ -148,7 +148,7 @@ bool TupletLayout::not_top_tuplet(ChordRest *cr) {
     return false;
 }
 
-void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
+void TupletLayout::create_number(const Tuplet *item, LayoutContext &ctx) {
     if (item->number_type() == TupletNumberType::NO_TEXT) {
         ctx.mut_ldata(item)->number.reset();
         return;
@@ -188,7 +188,7 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     num.mag = item->is_small() ? style.style_d(Sid::SMALL_NOTE_MAG) : 1.0;
 }
 
-void TupletLayout::compute_direction(LayoutDataStore &store, Tuplet *item) {
+void TupletLayout::compute_direction(LayoutDataStore &store, const Tuplet *item) {
     if (item->direction() != DirectionV::AUTO) {
         store.mut_data(*item)->up = item->direction() == DirectionV::UP;
         return;
@@ -207,7 +207,7 @@ void TupletLayout::compute_direction(LayoutDataStore &store, Tuplet *item) {
     }
     if (up == 0) {
         // this is a tuplet full of rests, default to up but also take voices into consideration
-        Measure *m = item->measure();
+        const Measure *m = item->measure();
         if (m && m->rendered().has_voices(item->staff_idx())) {
             up = item->voice() % 2 == 0 ? 1 : -1;
         } else {
@@ -218,7 +218,7 @@ void TupletLayout::compute_direction(LayoutDataStore &store, Tuplet *item) {
     store.mut_data(*item)->up = up > 0;
 }
 
-void TupletLayout::compute_start_end_cr(Tuplet *item, const ChordRest **cr1, const ChordRest **cr2) {
+void TupletLayout::compute_start_end_cr(const Tuplet *item, const ChordRest **cr1, const ChordRest **cr2) {
     const DurationElement *start_el = item->elements().front();
     while (start_el->is_tuplet()) {
         const Tuplet *t = to_tuplet(start_el);
@@ -243,7 +243,7 @@ void TupletLayout::compute_start_end_cr(Tuplet *item, const ChordRest **cr1, con
     *cr2 = to_chord_rest(end_el);
 }
 
-void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2, LayoutContext &ctx) {
+void TupletLayout::layout_bracket(const Tuplet *item, const ChordRest *cr1, const ChordRest *cr2, LayoutContext &ctx) {
     const MStyle &style = ctx.conf().style();
     double spatium = item->spatium();
 
@@ -475,7 +475,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         if (n >= 3) {
             d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
             for (loia::usize i = 1; i < (n - 1); ++i) {
-                EngravingItem *e = elements[i];
+                const EngravingItem *e = elements[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
                     const Chord::StemData *stem = chord->stem();
@@ -620,7 +620,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     }
 }
 
-bool TupletLayout::place_number_on_rhythmic_center(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2, LayoutContext &ctx) {
+bool TupletLayout::place_number_on_rhythmic_center(const Tuplet *item, const ChordRest *cr1, const ChordRest *cr2, LayoutContext &ctx) {
     if (ctx.conf().style_b(Sid::TUPLET_NUMBER_RYTHMIC_CENTER) && !is_symmetric(item, cr1, cr2)) {
         Fraction center = center_tick(item);
         if (cr2->tick() <= center) {
@@ -633,15 +633,15 @@ bool TupletLayout::place_number_on_rhythmic_center(Tuplet *item, const ChordRest
     return false;
 }
 
-bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2) {
+bool TupletLayout::is_symmetric(const Tuplet *item, const ChordRest *cr1, const ChordRest *cr2) {
     Fraction end_tick = cr2->end_tick();
 
-    loia::Vec<Segment *> tuplet_segments;
+    loia::Vec<const Segment *> tuplet_segments;
     tuplet_segments.reserve(item->elements().size());
 
-    if (auto *first = cr1->segment(); first && first->tick() < end_tick) {
+    if (const auto *first = cr1->segment(); first && first->tick() < end_tick) {
         tuplet_segments.push_back(first);
-        for (auto *segment : rendered_after(*first)) {
+        for (const auto *segment : rendered_after(*first)) {
             if (segment->tick() >= end_tick) break;
             if (segment->is_active()) tuplet_segments.push_back(segment);
         }
@@ -653,8 +653,8 @@ bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordR
         if (j <= i) {
             break;
         }
-        Segment *first_seg = tuplet_segments[i];
-        Segment *second_seg = tuplet_segments[j];
+        const Segment *first_seg = tuplet_segments[i];
+        const Segment *second_seg = tuplet_segments[j];
         if (first_seg->effective_ticks() != second_seg->effective_ticks()) {
             return false;
         }
@@ -663,7 +663,7 @@ bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordR
     return true;
 }
 
-double TupletLayout::compute_rhythmic_center(Tuplet *item, const ChordRest *end_chord) {
+double TupletLayout::compute_rhythmic_center(const Tuplet *item, const ChordRest *end_chord) {
     Fraction center = center_tick(item);
 
     staff_idx_t track = item->track();
@@ -714,7 +714,7 @@ double TupletLayout::compute_rhythmic_center(Tuplet *item, const ChordRest *end_
     return x_ref + relative_width;
 }
 
-Fraction TupletLayout::center_tick(Tuplet *item) {
+Fraction TupletLayout::center_tick(const Tuplet *item) {
     Fraction start_tick = item->tick();
     Fraction base_len = item->base_len().ticks();
     Fraction ratio = item->ratio();
@@ -726,16 +726,16 @@ Fraction TupletLayout::center_tick(Tuplet *item) {
     return center_tick;
 }
 
-void TupletLayout::extend_to_end_of_duration(LayoutDataStore &store, Tuplet *item, const ChordRest *end_cr) {
+void TupletLayout::extend_to_end_of_duration(LayoutDataStore &store, const Tuplet *item, const ChordRest *end_cr) {
     Fraction base_duration = item->base_len().ticks();
     if (end_cr->ticks() <= base_duration) {
         return;
     }
 
     Fraction last_tuplet_subdivision = end_cr->end_tick() - base_duration / item->ratio();
-    Segment *ref_segment = end_cr->segment();
+    const Segment *ref_segment = end_cr->segment();
     while (ref_segment) {
-        Segment *next_cr_seg = ref_segment->next1(SegmentType::CHORD_REST);
+        const Segment *next_cr_seg = ref_segment->next1(SegmentType::CHORD_REST);
         if (!next_cr_seg || next_cr_seg->tick() > last_tuplet_subdivision) {
             break;
         }
@@ -748,15 +748,15 @@ void TupletLayout::extend_to_end_of_duration(LayoutDataStore &store, Tuplet *ite
 
     const double padding = 0.6 * item->spatium();
 
-    Segment *next_seg = rendered_next1_with_elems_on_staff(*ref_segment, end_cr->v_staff_idx(), ~SegmentType::TIME_TICK);
+    const Segment *next_seg = rendered_next1_with_elems_on_staff(*ref_segment, end_cr->v_staff_idx(), ~SegmentType::TIME_TICK);
     x_result = loia::min(x_result, next_seg->page_pos().x() - padding);
 
     track_idx_t start_track = staff2track(end_cr->v_staff_idx());
     track_idx_t end_track = start_track + ::engrave::score::voices;
     if (next_seg->is_chord_rest_type()) {
         for (track_idx_t track = start_track; track < end_track; ++track) {
-            if (ChordRest *chord_rest = to_chord_rest(next_seg->effective_element(track))) {
-                if (Tuplet *next_tuplet = chord_rest->tuplet()) {
+            if (const ChordRest *chord_rest = to_chord_rest(next_seg->effective_element(track))) {
+                if (const Tuplet *next_tuplet = chord_rest->tuplet()) {
                     if (next_tuplet->elements().front() == chord_rest && next_tuplet->is_up() == item->is_up()) {
                         double x_start_of_next_tuplet = next_tuplet->page_pos().x() + next_tuplet->p1().x();
                         x_result = loia::min(x_result, x_start_of_next_tuplet - padding);

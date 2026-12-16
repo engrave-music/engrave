@@ -106,13 +106,13 @@ static void for_each_source_child(EngravingObject &item, const Function &adopt, 
     // Remaining composites (e.g. fret-diagram harmonies and symbol leaves) have
     // an explicit child enumeration. This is scoped to the inserted subtree.
     if (item.is_engraving_item()) {
-        item.scan_elements([&](EngravingItem *child) {
+        item.scan_elements([&](const EngravingItem *child) {
             if (child == &item || !source_object(*child)) return;
             auto *owner = child->ownership_parent();
             if (!owner) return;
             for (auto *ancestor = owner; ancestor; ancestor = ancestor->ownership_parent()) {
                 if (ancestor == &item) {
-                    adopt(child);
+                    if (EngravingItem *mut = child->score() ? child->score()->resolve(ItemId{child->dom_id()}) : nullptr) adopt(mut);
                     break;
                 }
             }

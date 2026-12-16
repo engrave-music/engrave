@@ -34,7 +34,7 @@ import :system;
  */
 
 namespace engrave::score::rendering::score {
-void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements, const System *system) {
     if (elements.empty()) {
         return;
     }
@@ -45,7 +45,7 @@ void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<
         outermost_y = is_above(element) ? loia::min(outermost_y, cur_y) : loia::max(outermost_y, cur_y);
     }
 
-    for (EngravingItem *element : elements) {
+    for (const EngravingItem *element : elements) {
         move_item_to_y(store, element, outermost_y, system);
     }
 }
@@ -66,7 +66,7 @@ void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<
     }
 }
 
-void AlignmentLayout::align_hopo_letters(LayoutDataStore &store, HammerOnPullOff *hopo, const System *system) {
+void AlignmentLayout::align_hopo_letters(LayoutDataStore &store, const HammerOnPullOff *hopo, const System *system) {
     IF_ASSERT_FAILED(!hopo->segments_empty()) { return; }
 
     SlurTieSegmentData *hopo_segment = nullptr;
@@ -88,10 +88,10 @@ void AlignmentLayout::align_hopo_letters(LayoutDataStore &store, HammerOnPullOff
         }
     }
 
-    loia::Vec<EngravingItem *> tappings_to_align;
-    ChordRest *scr = to_chord_rest(hopo->start_element());
+    loia::Vec<const EngravingItem *> tappings_to_align;
+    const ChordRest *scr = to_chord_rest(hopo->start_element());
     if (scr && scr->is_chord()) {
-        for (Articulation *art : to_chord(scr)->articulations()) {
+        for (const Articulation *art : to_chord(scr)->articulations()) {
             if (art->is_tapping() && to_tapping(art)->text() && is_above(art) == above) {
                 tappings_to_align.push_back(art);
             }
@@ -130,7 +130,7 @@ void AlignmentLayout::align_hopo_letters(LayoutDataStore &store, HammerOnPullOff
         }
     }
 
-    for (EngravingItem *art : tappings_to_align) {
+    for (const EngravingItem *art : tappings_to_align) {
         move_item_to_y(store, art, outermost_y, system);
     }
 }
@@ -166,15 +166,16 @@ void AlignmentLayout::align_items_with_their_snapping_chain(LayoutDataStore &sto
     }
 }
 
-void AlignmentLayout::align_items_for_system(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_for_system(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements,
+                                             const System *system) {
     struct StaffItemGroups {
-        loia::Vec<EngravingItem *> items_above;
-        loia::Vec<EngravingItem *> items_below;
+        loia::Vec<const EngravingItem *> items_above;
+        loia::Vec<const EngravingItem *> items_below;
     };
 
     loia::BTreeMap<staff_idx_t, StaffItemGroups> staff_items;
 
-    for (EngravingItem *item : elements) {
+    for (const EngravingItem *item : elements) {
         if (item->add_to_skyline() && !item->exclude_vertical_align()) {
             item->place_above() ? staff_items[item->staff_idx()].items_above.push_back(item) :
                                   staff_items[item->staff_idx()].items_below.push_back(item);
@@ -257,7 +258,7 @@ double AlignmentLayout::y_optical_center(const EngravingItem *item) {
         }
         case ElementType::FRET_DIAGRAM: cur_y += to_fret_diagram(item)->ldata()->grid_height; break;
         case ElementType::HARMONY: {
-            EngravingItem *parent = to_harmony(item)->layout_parent();
+            const EngravingItem *parent = to_harmony(item)->layout_parent();
             if (parent && parent->is_fret_diagram()) {
                 cur_y += parent->pos().y();
             }

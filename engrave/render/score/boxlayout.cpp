@@ -85,7 +85,7 @@ void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, LayoutCo
     layout_base_box(item, ldata, ctx);
 }
 
-void BoxLayout::layout_h_box2(HBox *item, LayoutContext &ctx) { layout_base_box(item, ctx.mut_ldata(item), ctx); }
+void BoxLayout::layout_h_box2(const HBox *item, LayoutContext &ctx) { layout_base_box(item, ctx.mut_ldata(item), ctx); }
 
 void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutContext &ctx) {
     ldata->set_pos(PointF());
@@ -126,13 +126,13 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutCo
 void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutContext &ctx) {
     ldata->set_pos(PointF());
 
-    loia::Vec<FretDiagram *> fret_diagrams;
-    for (EngravingItem *element : item->el()) {
+    loia::Vec<const FretDiagram *> fret_diagrams;
+    for (const EngravingItem *element : item->el()) {
         if (!element || !element->is_fret_diagram()) {
             continue;
         }
 
-        FretDiagram *diagram = to_fret_diagram(element);
+        const FretDiagram *diagram = to_fret_diagram(element);
         ctx.mut_ldata(diagram)->set_is_skip_draw(!diagram->visible());
         if (diagram->harmony()) ctx.mut_ldata(diagram->harmony())->set_is_skip_draw(!diagram->visible());
         if (!diagram->visible()) continue;
@@ -145,13 +145,13 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutCo
     double max_fret_diagram_width = 0.0;
 
     for (loia::usize i = 0; i < total_diagrams; ++i) {
-        FretDiagram *fret_diagram = fret_diagrams[i];
+        const FretDiagram *fret_diagram = fret_diagrams[i];
         ctx.mut_ldata(fret_diagram)->diagram_scale = item->diagram_scale();
 
-        Harmony *harmony = fret_diagram->harmony();
+        const Harmony *harmony = fret_diagram->harmony();
         ctx.mut_ldata(harmony)->set_mag(item->text_scale());
 
-        TLayout::layout_item(fret_diagram, ctx);
+        TLayout::layout_fret_diagram(fret_diagram, ctx.mut_ldata(fret_diagram), ctx);
 
         ctx.mut_ldata(fret_diagram)->set_is_skip_draw(false);
         ctx.mut_ldata(harmony)->set_is_skip_draw(false);
@@ -182,7 +182,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutCo
         double harmony_baseline = 0.0;
 
         for (loia::usize j = 0; j < items_in_row; ++j) {
-            FretDiagram *fret_diagram = fret_diagrams[i + j];
+            const FretDiagram *fret_diagram = fret_diagrams[i + j];
 
             RectF fret_rect = fret_diagram->ldata()->bbox();
 
@@ -221,8 +221,8 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, LayoutCo
     double bottom_y = 0.0;
 
     for (loia::usize i = 0; i < total_diagrams; ++i) {
-        FretDiagram *fret_diagram = fret_diagrams[i];
-        Harmony *harmony = fret_diagram->harmony();
+        const FretDiagram *fret_diagram = fret_diagrams[i];
+        const Harmony *harmony = fret_diagram->harmony();
 
         loia::usize row = i / chords_per_row;
         loia::usize col = i % chords_per_row;

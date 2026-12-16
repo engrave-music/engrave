@@ -118,34 +118,40 @@ System::~System() {
     if (page_) {
         engrave::base::remove(page_->systems(), this);
     }
-    for (const SpannerSegmentRef &ref : segment_refs_) {
-        if (!ref.spanner || !ref.spanner->has_layout_data()) {
-            continue;
-        }
-        if (ref.spanner->is_slur_tie()) {
-            auto &segs = static_cast<SlurTie *>(ref.spanner)->mutldata()->slur_segments;
-            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
-                segs[ref.seg_idx].system = nullptr;
+    auto *store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
+    if (store) {
+        for (const SpannerSegmentRef &ref : segment_refs_) {
+            if (!ref.spanner || !store->find(*ref.spanner)) {
+                continue;
             }
-        } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
-            auto &segs = static_cast<GuitarBend *>(ref.spanner)->mutldata()->hold_segments;
-            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
-                segs[ref.seg_idx].system = nullptr;
-            }
-        } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
-            if (auto *seg = static_cast<SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
-                if (ref.spanner->is_text_line_base()) {
-                    auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
-                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+            if (ref.spanner->is_slur_tie()) {
+                auto &segs = store->mut_data(*static_cast<const SlurTie *>(ref.spanner))->slur_segments;
+                if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                    segs[ref.seg_idx].system = nullptr;
                 }
-                seg->system = nullptr;
+            } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
+                auto &segs = store->mut_data(*static_cast<const GuitarBend *>(ref.spanner))->hold_segments;
+                if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                    segs[ref.seg_idx].system = nullptr;
+                }
+            } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
+                if (auto *seg = static_cast<const SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx, *store);
+                    seg && seg->system == this) {
+                    if (ref.spanner->is_text_line_base()) {
+                        auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
+                        clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+                    }
+                    seg->system = nullptr;
+                }
             }
         }
     }
     segment_refs_.clear();
-    for (MeasureBase *mb : measures()) {
-        if (mb->has_layout_data() && mb->mutldata()->system == this) {
-            mb->set_system(nullptr);
+    if (store) {
+        for (const MeasureBase *mb : measures()) {
+            if (const auto *ld = store->find(*mb); ld && ld->system == this) {
+                mb->set_system(nullptr, *store);
+            }
         }
     }
     staves_.clear();
@@ -207,33 +213,39 @@ void System::BracketData::sync_text_pos() const {
 ///   Clear layout of System
 
 void System::clear() {
-    for (MeasureBase *mb : measures()) {
-        if (mb->system() == this) {
-            mb->set_system(nullptr);
+    auto *store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
+    if (store) {
+        for (const MeasureBase *mb : measures()) {
+            if (mb->system() == this) {
+                mb->set_system(nullptr, *store);
+            }
         }
     }
     ml_.clear();
-    for (const SpannerSegmentRef &ref : segment_refs_) {
-        if (!ref.spanner || !ref.spanner->has_layout_data()) {
-            continue;
-        }
-        if (ref.spanner->is_slur_tie()) {
-            auto &segs = static_cast<SlurTie *>(ref.spanner)->mutldata()->slur_segments;
-            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
-                segs[ref.seg_idx].system = nullptr;
+    if (store) {
+        for (const SpannerSegmentRef &ref : segment_refs_) {
+            if (!ref.spanner || !store->find(*ref.spanner)) {
+                continue;
             }
-        } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
-            auto &segs = static_cast<GuitarBend *>(ref.spanner)->mutldata()->hold_segments;
-            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
-                segs[ref.seg_idx].system = nullptr;
-            }
-        } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
-            if (auto *seg = static_cast<SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
-                if (ref.spanner->is_text_line_base()) {
-                    auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
-                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+            if (ref.spanner->is_slur_tie()) {
+                auto &segs = store->mut_data(*static_cast<const SlurTie *>(ref.spanner))->slur_segments;
+                if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                    segs[ref.seg_idx].system = nullptr;
                 }
-                seg->system = nullptr;
+            } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
+                auto &segs = store->mut_data(*static_cast<const GuitarBend *>(ref.spanner))->hold_segments;
+                if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                    segs[ref.seg_idx].system = nullptr;
+                }
+            } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
+                if (auto *seg = static_cast<const SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx, *store);
+                    seg && seg->system == this) {
+                    if (ref.spanner->is_text_line_base()) {
+                        auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
+                        clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+                    }
+                    seg->system = nullptr;
+                }
             }
         }
     }
@@ -241,7 +253,7 @@ void System::clear() {
     // _systemDividers are reused
 }
 
-void System::add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type) {
+void System::add_segment_ref(const Spanner *spanner, loia::u32 seg_idx, ElementType seg_type) {
     if (seg_type == ElementType::INVALID && spanner) {
         seg_type = spanner_segment_type(spanner->type());
     }
@@ -251,7 +263,7 @@ void System::add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType se
     }
 }
 
-void System::remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type) noexcept {
+void System::remove_segment_ref(const Spanner *spanner, loia::u32 seg_idx, ElementType seg_type) noexcept {
     if (seg_type == ElementType::INVALID && spanner) {
         seg_type = spanner_segment_type(spanner->type());
     }
@@ -263,12 +275,12 @@ void System::remove_spanner_refs(const Spanner *spanner) noexcept {
     segment_refs_.erase_if([spanner](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner; });
 }
 
-void System::remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept {
+void System::remove_spanner_refs(const Spanner *spanner, ElementType seg_type) noexcept {
     segment_refs_.erase_if(
         [spanner, seg_type](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner && ref.seg_type == seg_type; });
 }
 
-void System::remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type) noexcept {
+void System::remap_segment_ref(const Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type) noexcept {
     if (seg_type == ElementType::INVALID && spanner) {
         seg_type = spanner_segment_type(spanner->type());
     }
@@ -280,16 +292,19 @@ void System::remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 ne
     }
 }
 
-void System::append_measure(MeasureBase *mb) {
+void System::append_measure(const MeasureBase *mb) {
     LOIA_DEBUG_ASSERT(!mb->is_measure() || !(style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(mb)->has_mm_rest()));
-    mb->set_system(this);
+    mb->set_system(this, ensure_layout_store());
     ml_.push_back(mb);
 }
 
-void System::remove_measure(MeasureBase *mb) {
-    ml_.erase_if([mb](MeasureBase *item) noexcept { return item == mb; });
-    if (mb->has_layout_data() && mb->mutldata()->system == this) {
-        mb->set_system(nullptr);
+void System::remove_measure(const MeasureBase *mb) {
+    ml_.erase_if([mb](const MeasureBase *item) noexcept { return item == mb; });
+    auto *store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
+    if (store) {
+        if (const auto *ld = store->find(*mb); ld && ld->system == this) {
+            mb->set_system(nullptr, *store);
+        }
     }
 }
 
@@ -297,16 +312,16 @@ void System::remove_last_measure() {
     if (ml_.empty()) {
         return;
     }
-    MeasureBase *mb = ml_.back();
+    const MeasureBase *mb = ml_.back();
     ml_.pop_back();
     if (mb->system() == this) {
-        mb->set_system(nullptr);
+        mb->set_system(nullptr, ensure_layout_store());
     }
 }
 
 //    a system can only contain one vertical frame
 
-Box *System::vbox() const {
+const Box *System::vbox() const {
     if (!ml_.empty() && ml_.front()->is_v_box_base()) {
         return to_box(ml_.front());
     }
@@ -535,12 +550,12 @@ Fraction System::snap_note(const Fraction &tick, const PointF p, int staff) cons
     return to_measure(ml_.back())->snap(tick, p - pos()); // TODO: MeasureBase
 }
 
-Measure *System::first_measure() const {
-    auto i = loia::find_if(ml_.begin(), ml_.end(), [](MeasureBase *mb) { return mb->is_measure(); });
-    return i != ml_.end() ? to_measure(*i) : 0;
+const Measure *System::first_measure() const {
+    auto i = loia::find_if(ml_.begin(), ml_.end(), [](const MeasureBase *mb) { return mb->is_measure(); });
+    return i != ml_.end() ? to_measure(*i) : nullptr;
 }
 
-Measure *System::last_measure() const {
+const Measure *System::last_measure() const {
     for (loia::usize i = ml_.size(); i-- > 0;) {
         if (ml_[i]->is_measure()) {
             return to_measure(ml_[i]);
@@ -549,18 +564,18 @@ Measure *System::last_measure() const {
     return nullptr;
 }
 
-MeasureBase *System::next_measure(const MeasureBase *m) const {
+const MeasureBase *System::next_measure(const MeasureBase *m) const {
     if (m == ml_.back()) {
-        return 0;
+        return nullptr;
     }
-    MeasureBase *nm = m->next();
+    const MeasureBase *nm = m->next();
     if (nm->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(nm)->has_mm_rest()) {
         nm = to_measure(nm)->mm_rest();
     }
     return nm;
 }
 
-void System::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void System::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (vbox()) {
         return;
     }
@@ -663,10 +678,10 @@ double System::spacer_distance(bool up) const {
         return 0.0;
     }
     double dist = 0.0;
-    for (MeasureBase *mb : measures()) {
+    for (const MeasureBase *mb : measures()) {
         if (mb->is_measure()) {
-            Measure *m = to_measure(mb);
-            Spacer *sp = up ? m->vspacer_up(staff) : m->vspacer_down(staff);
+            const Measure *m = to_measure(mb);
+            const Spacer *sp = up ? m->vspacer_up(staff) : m->vspacer_down(staff);
             if (sp) {
                 if (sp->spacer_type() == SpacerType::FIXED) {
                     dist = sp->absolute_gap();
@@ -683,7 +698,7 @@ double System::spacer_distance(bool up) const {
 //    Return largest upSpacer for this system. This can
 //    be a downSpacer of the previous system.
 
-Spacer *System::up_spacer(staff_idx_t staff_idx, Spacer *prev_down_spacer) const {
+const Spacer *System::up_spacer(staff_idx_t staff_idx, const Spacer *prev_down_spacer) const {
     if (staff_idx == engrave::base::nidx) {
         return nullptr;
     }
@@ -692,12 +707,12 @@ Spacer *System::up_spacer(staff_idx_t staff_idx, Spacer *prev_down_spacer) const
         return prev_down_spacer;
     }
 
-    Spacer *spacer{prev_down_spacer};
-    for (MeasureBase *mb : measures()) {
+    const Spacer *spacer{prev_down_spacer};
+    for (const MeasureBase *mb : measures()) {
         if (!(mb && mb->is_measure())) {
             continue;
         }
-        Spacer *sp{to_measure(mb)->vspacer_up(staff_idx)};
+        const Spacer *sp{to_measure(mb)->vspacer_up(staff_idx)};
         if (sp) {
             if (!spacer || ((spacer->spacer_type() == SpacerType::UP) && (sp->gap() > spacer->gap()))) {
                 spacer = sp;
@@ -710,17 +725,17 @@ Spacer *System::up_spacer(staff_idx_t staff_idx, Spacer *prev_down_spacer) const
 
 //    Return the largest downSpacer for this system.
 
-Spacer *System::down_spacer(staff_idx_t staff_idx) const {
+const Spacer *System::down_spacer(staff_idx_t staff_idx) const {
     if (staff_idx == engrave::base::nidx) {
         return nullptr;
     }
 
-    Spacer *spacer{nullptr};
-    for (MeasureBase *mb : measures()) {
+    const Spacer *spacer{nullptr};
+    for (const MeasureBase *mb : measures()) {
         if (!(mb && mb->is_measure())) {
             continue;
         }
-        Spacer *sp{to_measure(mb)->vspacer_down(staff_idx)};
+        const Spacer *sp{to_measure(mb)->vspacer_down(staff_idx)};
         if (sp) {
             if (sp->spacer_type() == SpacerType::FIXED) {
                 return sp;
@@ -758,7 +773,7 @@ double System::ending_x_for_open_ended_lines() const {
     double margin = style().style_absolute(Sid::LINE_END_TO_BARLINE_DISTANCE);
     double system_end_x = ldata()->bbox().width();
 
-    Measure *last_meas = last_measure();
+    const Measure *last_meas = last_measure();
     if (!last_meas) {
         return system_end_x - margin;
     }

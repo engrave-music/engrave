@@ -145,8 +145,10 @@ int Articulation::canonical_subtype() const {
 //   setUp
 //---------------------------------------------------------
 
-void Articulation::set_up(bool val) {
-    Articulation::LayoutData *ldata = mutldata();
+void Articulation::set_up(bool val) { set_up(val, ensure_layout_store()); }
+
+void Articulation::set_up(bool val, rendering::score::LayoutDataStore &store) const {
+    Articulation::LayoutData *ldata = store.mut_data(*this);
     ldata->up = val;
 
     SymId placed_sym = sym_id_;

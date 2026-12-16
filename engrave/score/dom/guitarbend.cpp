@@ -81,8 +81,7 @@ const loia::Vec<GuitarBendSegmentData> &GuitarBend::bend_segments() const {
 
 GuitarBendSegmentData *GuitarBend::bend_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
-    auto &segs = mutldata()->bend_segments;
-    return idx < segs.size() ? &segs[idx] : nullptr;
+    return bend_segment_at(idx, ensure_layout_store());
 }
 
 const GuitarBendSegmentData *GuitarBend::bend_segment_at(loia::usize idx) const {
@@ -90,18 +89,31 @@ const GuitarBendSegmentData *GuitarBend::bend_segment_at(loia::usize idx) const 
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
+GuitarBendSegmentData *GuitarBend::bend_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+    auto &segs = store.mut_data(*this)->bend_segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
 GuitarBendSegmentData *GuitarBend::front_bend_segment() { return bend_segment_at(0); }
 
 const GuitarBendSegmentData *GuitarBend::front_bend_segment() const { return bend_segment_at(0); }
 
+GuitarBendSegmentData *GuitarBend::front_bend_segment(rendering::score::LayoutDataStore &store) const { return bend_segment_at(0, store); }
+
 GuitarBendSegmentData *GuitarBend::back_bend_segment() {
     if (!is_layout_data_current()) return nullptr;
-    auto &segs = mutldata()->bend_segments;
-    return segs.empty() ? nullptr : &segs.back();
+    return back_bend_segment(ensure_layout_store());
 }
 
 const GuitarBendSegmentData *GuitarBend::back_bend_segment() const {
     const auto &segs = bend_segments();
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+GuitarBendSegmentData *GuitarBend::back_bend_segment(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+    auto &segs = store.mut_data(*this)->bend_segments;
     return segs.empty() ? nullptr : &segs.back();
 }
 
@@ -112,8 +124,7 @@ const loia::Vec<GuitarBendHoldSegmentData> &GuitarBend::hold_segments() const {
 
 GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
-    auto &segs = mutldata()->hold_segments;
-    return idx < segs.size() ? &segs[idx] : nullptr;
+    return hold_segment_at(idx, ensure_layout_store());
 }
 
 const GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(loia::usize idx) const {
@@ -121,14 +132,23 @@ const GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(loia::usize idx) co
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
+GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+    auto &segs = store.mut_data(*this)->hold_segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
 GuitarBendHoldSegmentData *GuitarBend::front_hold_segment() { return hold_segment_at(0); }
 
 const GuitarBendHoldSegmentData *GuitarBend::front_hold_segment() const { return hold_segment_at(0); }
 
+GuitarBendHoldSegmentData *GuitarBend::front_hold_segment(rendering::score::LayoutDataStore &store) const {
+    return hold_segment_at(0, store);
+}
+
 GuitarBendHoldSegmentData *GuitarBend::back_hold_segment() {
     if (!is_layout_data_current()) return nullptr;
-    auto &segs = mutldata()->hold_segments;
-    return segs.empty() ? nullptr : &segs.back();
+    return back_hold_segment(ensure_layout_store());
 }
 
 const GuitarBendHoldSegmentData *GuitarBend::back_hold_segment() const {
@@ -136,8 +156,14 @@ const GuitarBendHoldSegmentData *GuitarBend::back_hold_segment() const {
     return segs.empty() ? nullptr : &segs.back();
 }
 
-void GuitarBend::move_hold_segment_to_system(loia::u32 seg_idx, System *s) {
-    auto &segs = mutldata()->hold_segments;
+GuitarBendHoldSegmentData *GuitarBend::back_hold_segment(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this) || (store.layout_state.dirty && !store.is_layout_locked())) return nullptr;
+    auto &segs = store.mut_data(*this)->hold_segments;
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+void GuitarBend::move_hold_segment_to_system(loia::u32 seg_idx, System *s, rendering::score::LayoutDataStore &store) const {
+    auto &segs = store.mut_data(*this)->hold_segments;
     IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
     GuitarBendHoldSegmentData &seg = segs[seg_idx];
     if (s) {
@@ -156,8 +182,12 @@ void GuitarBend::move_hold_segment_to_system(loia::u32 seg_idx, System *s) {
     }
 }
 
-void GuitarBend::fixup_hold_segments(loia::u32 target_number) {
-    auto &segs = mutldata()->hold_segments;
+void GuitarBend::move_hold_segment_to_system(loia::u32 seg_idx, System *s) {
+    move_hold_segment_to_system(seg_idx, s, ensure_layout_store());
+}
+
+void GuitarBend::fixup_hold_segments(loia::u32 target_number, rendering::score::LayoutDataStore &store) const {
+    auto &segs = store.mut_data(*this)->hold_segments;
     while (segs.size() > target_number) {
         const loia::u32 idx = static_cast<loia::u32>(segs.size() - 1);
         if (segs.back().system) {
@@ -175,9 +205,11 @@ void GuitarBend::fixup_hold_segments(loia::u32 target_number) {
     }
 }
 
-void GuitarBend::erase_hold_segments() {
-    if (!has_layout_data()) return;
-    auto &segs = mutldata()->hold_segments;
+void GuitarBend::fixup_hold_segments(loia::u32 target_number) { fixup_hold_segments(target_number, ensure_layout_store()); }
+
+void GuitarBend::erase_hold_segments(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return;
+    auto &segs = store.mut_data(*this)->hold_segments;
     for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         if (segs[i].system) {
             segs[i].system->remove_segment_ref(this, i, ElementType::GUITAR_BEND_HOLD_SEGMENT);
@@ -185,6 +217,11 @@ void GuitarBend::erase_hold_segments() {
         }
     }
     segs.clear();
+}
+
+void GuitarBend::erase_hold_segments() {
+    if (!has_layout_data()) return;
+    erase_hold_segments(ensure_layout_store());
 }
 
 void GuitarBend::detach_hold_segments() {
@@ -620,16 +657,18 @@ int GuitarBend::tot_bend_amount_including_preceding_bends() const {
     return bend_amount;
 }
 
-void GuitarBend::compute_bend_text() {
+void GuitarBend::compute_bend_text() { compute_bend_text(ensure_layout_store()); }
+
+void GuitarBend::compute_bend_text(rendering::score::LayoutDataStore &store) const {
     if (is_slack()) {
-        mutldata()->set_bend_digit(loia::String("slack"));
+        store.mut_data(*this)->set_bend_digit(loia::String("slack"));
         return;
     }
 
     if (bend_type() == GuitarBendType::PRE_DIVE || bend_type() == GuitarBendType::PRE_BEND) {
-        GuitarBend *prev_bend = find_preceding_bend();
+        const GuitarBend *prev_bend = find_preceding_bend();
         if (prev_bend && prev_bend->has_hold_line()) {
-            mutldata()->set_bend_digit("");
+            store.mut_data(*this)->set_bend_digit("");
             return;
         }
     }
@@ -639,7 +678,7 @@ void GuitarBend::compute_bend_text() {
     int fulls = quarters / 4;
     int quarts = quarters % 4;
     if (fulls == 0 && quarters == 0) {
-        mutldata()->set_bend_digit(loia::String());
+        store.mut_data(*this)->set_bend_digit(loia::String());
         return;
     }
 
@@ -657,7 +696,7 @@ void GuitarBend::compute_bend_text() {
         string = loia::String("full");
     }
 
-    mutldata()->set_bend_digit(string);
+    store.mut_data(*this)->set_bend_digit(string);
 }
 
 void GuitarBend::compute_is_invalid_or_needs_warning() {
@@ -818,8 +857,8 @@ WhammyBar *GuitarBend::find_overlapping_whammy_bar(Fraction start_tick, Fraction
     return nullptr;
 }
 
-void GuitarBend::update_hold_line() {
-    LayoutData *data = mutldata();
+void GuitarBend::update_hold_line(rendering::score::LayoutDataStore &store) const {
+    LayoutData *data = store.mut_data(*this);
     Note *start_of_hold = nullptr;
     Note *end_of_hold = nullptr;
 
@@ -867,7 +906,7 @@ void GuitarBend::update_hold_line() {
     }
 
     if (!needs_hold_line) {
-        erase_hold_segments();
+        erase_hold_segments(store);
         data->has_hold_line = false;
         data->hold_start_note = nullptr;
         data->hold_end_note = nullptr;
@@ -893,8 +932,10 @@ void GuitarBend::update_hold_line() {
     data->hold_end_note = end_of_hold;
     data->hold_tick = start_of_hold->tick();
     data->hold_ticks = end_of_hold->tick() - start_of_hold->tick();
-    apply_guitar_bend_hold_overrides(*this);
+    apply_guitar_bend_hold_overrides(*this, store);
 }
+
+void GuitarBend::update_hold_line() { update_hold_line(ensure_layout_store()); }
 
 double GuitarBend::line_width() const {
     if (is_dive()) {

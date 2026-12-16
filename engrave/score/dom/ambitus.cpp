@@ -201,7 +201,7 @@ void Ambitus::set_bottom_tpc(int val, bool apply_logic) {
     normalize();
 }
 
-void Ambitus::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Ambitus::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     func(this);
     if (Accidental *ta = top_accidental();
         ta && (ta->is_layout_data_current() ? !ta->ldata()->syms.empty() : ta->accidental_type() != AccidentalType::NONE)) {

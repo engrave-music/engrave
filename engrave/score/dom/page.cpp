@@ -69,7 +69,7 @@ Page::~Page() {
     }
 }
 
-MeasureBase *Page::first_measure_base() const {
+const MeasureBase *Page::first_measure_base() const {
     if (systems_.empty()) {
         return nullptr;
     }
@@ -77,7 +77,7 @@ MeasureBase *Page::first_measure_base() const {
     return first_sys ? first_sys->first() : nullptr;
 }
 
-MeasureBase *Page::last_measure_base() const {
+const MeasureBase *Page::last_measure_base() const {
     if (systems_.empty()) {
         return nullptr;
     }
@@ -89,10 +89,10 @@ MeasureBase *Page::last_measure_base() const {
 //   items
 //---------------------------------------------------------
 
-loia::Vec<EngravingItem *> Page::items(const RectF &rect) {
-    loia::Vec<EngravingItem *> result;
-    loia::HashSet<EngravingItem *> seen;
-    scan_elements([&](EngravingItem *item) {
+loia::Vec<const EngravingItem *> Page::items(const RectF &rect) const {
+    loia::Vec<const EngravingItem *> result;
+    loia::HashSet<const EngravingItem *> seen;
+    scan_elements([&](const EngravingItem *item) {
         if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && seen.insert(item).second) {
             result.push_back(item);
         }
@@ -113,9 +113,9 @@ void Page::append_system(System *s) {
 //   scanElements
 //---------------------------------------------------------
 
-static void scan_page_elements(auto &page, auto &&func) {
-    for (System *s : page.systems()) {
-        for (MeasureBase *m : s->measures()) {
+static void scan_page_elements(const Page &page, loia::FnRef<void(const EngravingItem *)> func) {
+    for (const System *s : page.systems()) {
+        for (const MeasureBase *m : s->measures()) {
             m->scan_elements(func);
         }
         s->scan_elements(func);
@@ -124,18 +124,18 @@ static void scan_page_elements(auto &page, auto &&func) {
     func(&page);
 
     for (int i = 0; i < ::engrave::score::max_headers; i++) {
-        if (Text *t = page.header_text(i)) {
+        if (const Text *t = page.header_text(i)) {
             func(t);
         }
     }
     for (int i = 0; i < ::engrave::score::max_footers; i++) {
-        if (Text *t = page.footer_text(i)) {
+        if (const Text *t = page.footer_text(i)) {
             func(t);
         }
     }
 }
 
-void Page::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) { scan_page_elements(*this, func); }
+void Page::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const { scan_page_elements(*this, func); }
 
 //---------------------------------------------------------
 //   getDisplayPageNumber
@@ -240,9 +240,9 @@ RectF Page::tbbox() const {
 
 Fraction Page::end_tick() const { return systems_.empty() ? Fraction(-1, 1) : systems_.back()->measures().back()->end_tick(); }
 
-Measure *Page::first_measure() const {
+const Measure *Page::first_measure() const {
     for (System *s : systems_) {
-        if (Measure *m = s->first_measure()) {
+        if (const Measure *m = s->first_measure()) {
             return m;
         }
     }
@@ -251,6 +251,6 @@ Measure *Page::first_measure() const {
 }
 
 const RangeLock *Page::page_lock() const {
-    MeasureBase *first_measure = first_measure_base();
+    const MeasureBase *first_measure = first_measure_base();
     return first_measure ? first_measure->page_lock() : nullptr;
 }

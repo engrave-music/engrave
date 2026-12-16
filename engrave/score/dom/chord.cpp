@@ -514,15 +514,22 @@ void Chord::set_span_arpeggio(Arpeggio *a) {
     span_arpeggio_ = EngravingObject::dom_handle(a);
 }
 
-void Chord::set_layout_span_arpeggio(Arpeggio *a) {
-    auto &links = mutldata()->span_links.ensure();
+void Chord::set_layout_span_arpeggio(Arpeggio *a) { set_layout_span_arpeggio(a, ensure_layout_store()); }
+
+void Chord::set_layout_span_arpeggio(const Arpeggio *a, rendering::score::LayoutDataStore &store) const {
+    auto &links = store.mut_data(*this)->span_links.ensure();
     links.span_arpeggio = EngravingObject::dom_handle(a);
     links.has_span_arpeggio = true;
 }
 
 void Chord::clear_layout_span_arpeggio(const Arpeggio *expected) {
     if (!has_layout_data()) return;
-    auto *ld = mutldata();
+    clear_layout_span_arpeggio(expected, ensure_layout_store());
+}
+
+void Chord::clear_layout_span_arpeggio(const Arpeggio *expected, rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return;
+    auto *ld = store.mut_data(*this);
     if (!ld->span_links || !ld->span_links->has_span_arpeggio) return;
     if (expected && ld->span_links->span_arpeggio != EngravingObject::dom_handle(expected)) return;
     ld->span_links->span_arpeggio = {};
@@ -1001,13 +1008,20 @@ SymId ChordHookData::sym_id_for_index(int index, bool straight) {
     return SymId::NO_SYM;
 }
 
-void Chord::resize_ledger_lines_to(loia::usize new_size) { mutldata()->ledger_lines.resize(new_size); }
+void Chord::resize_ledger_lines_to(loia::usize new_size) { resize_ledger_lines_to(new_size, ensure_layout_store()); }
 
-void Chord::set_beam_extension(double extension) {
-    if (StemData *s = mut_stem()) {
+void Chord::resize_ledger_lines_to(loia::usize new_size, rendering::score::LayoutDataStore &store) const {
+    store.mut_data(*this)->ledger_lines.resize(new_size);
+}
+
+void Chord::set_beam_extension(double extension) { set_beam_extension(extension, ensure_layout_store()); }
+
+void Chord::set_beam_extension(double extension, rendering::score::LayoutDataStore &store) const {
+    if (StemData *s = mut_stem(store)) {
+        auto *ld = store.mut_data(*this);
         double base_length = absolute_from_spatium(s->base_length);
         s->set_base_length(loia::max(Spatium::from_absolute(base_length + extension, spatium()), 0.0_sp));
-        mutldata()->default_stem_length = loia::max(ldata()->default_stem_length + extension, absolute_from_spatium(s->base_length));
+        ld->default_stem_length = loia::max(ld->default_stem_length + extension, absolute_from_spatium(s->base_length));
     }
 }
 
@@ -1031,7 +1045,7 @@ bool Chord::under_beam() const {
         return false;
     }
     const Chord *cr = to_chord(ownership_parent());
-    Beam *beam = cr->beam();
+    const Beam *beam = cr->beam();
     if (!beam || !cr->beam()->up()) {
         return false;
     }
@@ -1156,7 +1170,7 @@ PointF Chord::page_pos_impl() const {
     return p;
 }
 
-void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const {
+void Chord::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     for (Articulation *a : articulations()) {
         if (a) a->scan_elements(func);
     }
@@ -1428,7 +1442,7 @@ bool Chord::set_property_impl(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-Articulation *Chord::has_articulation(const Articulation *aa) {
+Articulation *Chord::has_articulation(const Articulation *aa) const {
     for (Articulation *a : articulations()) {
         if (a->type() == aa->type() && a->canonical_subtype() == aa->canonical_subtype()) {
             return a;
@@ -1574,8 +1588,8 @@ void Chord::reset_impl() {
     ChordRest::reset_impl();
 }
 
-bool Chord::slash() {
-    Note *n = up_note();
+bool Chord::slash() const {
+    const Note *n = up_note();
     return n->fixed();
 }
 
@@ -1968,25 +1982,30 @@ loia::FlatSet<SymId> Chord::articulation_symbol_ids() const {
 }
 
 void Chord::style_changed_impl() {
-    auto update_elements_style = [](EngravingItem *e) { e->style_changed(); };
+    auto update_elements_style = [this](const EngravingItem *e) {
+        if (EngravingItem *mut = score()->resolve(ItemId{e->dom_id()})) mut->style_changed();
+    };
     scan_elements(update_elements_style);
 }
 
-void Chord::compute_kerning_exceptions() {
-    mutldata()->allow_kerning_above = true;
-    mutldata()->allow_kerning_below = true;
-    for (Articulation *art : articulations()) {
+void Chord::compute_kerning_exceptions() { compute_kerning_exceptions(ensure_layout_store()); }
+
+void Chord::compute_kerning_exceptions(rendering::score::LayoutDataStore &store) const {
+    auto *ld = store.mut_data(*this);
+    ld->allow_kerning_above = true;
+    ld->allow_kerning_below = true;
+    for (const Articulation *art : articulations()) {
         if (art->up()) {
-            mutldata()->allow_kerning_above = false;
+            ld->allow_kerning_above = false;
         } else {
-            mutldata()->allow_kerning_below = false;
+            ld->allow_kerning_below = false;
         }
     }
-    if ((ldata()->start_end_slurs.start_up || ldata()->start_end_slurs.end_up) && !ldata()->up) {
-        mutldata()->allow_kerning_above = false;
+    if ((ld->start_end_slurs.start_up || ld->start_end_slurs.end_up) && !ld->up) {
+        ld->allow_kerning_above = false;
     }
-    if ((ldata()->start_end_slurs.start_down || ldata()->start_end_slurs.end_down) && ldata()->up) {
-        mutldata()->allow_kerning_below = false;
+    if ((ld->start_end_slurs.start_down || ld->start_end_slurs.end_down) && ld->up) {
+        ld->allow_kerning_below = false;
     }
 }
 
@@ -2020,7 +2039,7 @@ Ornament *Chord::find_ornament(bool for_playback) const {
     return nullptr;
 }
 
-Note *Chord::first_grace_or_note() {
+Note *Chord::first_grace_or_note() const {
     const auto grace_notes_before = this->grace_notes_before();
     if (!grace_notes_before.empty()) {
         if (Chord *grace_notes_before_first_chord = grace_notes_before.front()) {
@@ -2085,11 +2104,13 @@ void Chord::add_ending_spanner(Spanner *spanner) {
     ending_spanners_.insert(SpannerId{spanner->dom_id()});
 }
 
-void Chord::add_layout_ending_spanner(Spanner *spanner) {
+void Chord::add_layout_ending_spanner(Spanner *spanner) { add_layout_ending_spanner(spanner, ensure_layout_store()); }
+
+void Chord::add_layout_ending_spanner(const Spanner *spanner, rendering::score::LayoutDataStore &store) const {
     if (!spanner || spanner->dom_id().is_null()) return;
     const SpannerId id{spanner->dom_id()};
     if (ending_spanners_.contains(id)) return;
-    auto &extra = mutldata()->span_links.ensure().layout_ending_spanners;
+    auto &extra = store.mut_data(*this)->span_links.ensure().layout_ending_spanners;
     if (!engrave::base::contains(extra, id)) {
         extra.push_back(id);
     }

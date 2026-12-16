@@ -410,19 +410,19 @@ Shape TextLayout::compute_value_text_high_res_shape(const EngravingItem *ctx_own
 void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, double max_block_width, TextBase::LayoutData *ldata) {
     double left_margin = 0.0;
     double layout_width = 0;
-    EngravingItem *parent = item->layout_parent();
+    const EngravingItem *parent = item->layout_parent();
     if (parent && item->layout_to_parent_width()) {
         layout_width = parent->ldata()->is_set_bbox() ? parent->width() : 0.0;
         switch (parent->type()) {
             case ElementType::HBOX:
             case ElementType::VBOX:
             case ElementType::TBOX: {
-                Box *b = to_box(parent);
+                const Box *b = to_box(parent);
                 layout_width -= ((b->left_margin() + b->right_margin()) * ::engrave::score::dpmm);
                 left_margin = b->left_margin() * ::engrave::score::dpmm;
             } break;
             case ElementType::PAGE: {
-                Page *p = to_page(parent);
+                const Page *p = to_page(parent);
                 layout_width -= (p->lm() + p->rm());
                 left_margin = p->lm();
             } break;

@@ -695,7 +695,7 @@ void FretDiagram::remove_impl(EngravingItem *e) {
     }
 }
 
-void FretDiagram::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void FretDiagram::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     func(this);
 
     // don't display harmony in palette

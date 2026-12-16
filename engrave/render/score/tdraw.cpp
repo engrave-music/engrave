@@ -1356,8 +1356,8 @@ void TDraw::draw(const FiguredBass *item, Painter *painter) {
     if (item->items().size() < 1) {    // if not parseable into f.b. items
         draw_text_base(item, painter); // draw as standard text
     } else {
-        for (FiguredBassItem *fi : item->items()) { // if parseable into f.b. items
-            painter->translate(fi->pos());          // draw each item in its proper position
+        for (const FiguredBassItem *fi : item->items()) { // if parseable into f.b. items
+            painter->translate(fi->pos());                // draw each item in its proper position
             draw(fi, painter);
             painter->translate(-fi->pos());
         }
@@ -1398,7 +1398,7 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
 
         // if extended cont.line and no closing parenthesis: look at next FB element
         if (item->cont_line() > FiguredBassItem::ContLine::SIMPLE && item->parenth5() == FiguredBassItem::Parenthesis::NONE) {
-            FiguredBass *next_fb;
+            const FiguredBass *next_fb;
             // if there is a contiguous FB element
             if ((next_fb = item->figured_bass()->next_figured_bass()) != 0) {
                 // retrieve the X position (in page coords) of a possible cont. line of nextFB
@@ -2161,8 +2161,8 @@ void TDraw::draw(const NoteHead *item, Painter *painter) { draw(static_cast<cons
 
 void TDraw::draw(const Parenthesis *item, engrave::base::draw::Painter *painter) {
 
-    EngravingObject *parent = item->ownership_parent();
-    TimeSig *parent_ts = parent && parent->is_time_sig() ? to_time_sig(parent) : nullptr;
+    const EngravingObject *parent = item->ownership_parent();
+    const TimeSig *parent_ts = parent && parent->is_time_sig() ? to_time_sig(parent) : nullptr;
 
     if (parent_ts && !parent_ts->show_on_this_staff()) {
         return;
@@ -2212,7 +2212,7 @@ void TDraw::draw(const Rest *item, Painter *painter) {
         return;
     }
 
-    if (DeadSlapped *ds = item->dead_slapped()) {
+    if (const DeadSlapped *ds = item->dead_slapped()) {
         draw(ds, painter);
     } else {
         item->draw_symbol(ldata->sym, painter);
@@ -2286,7 +2286,7 @@ void TDraw::draw(const Tapping *item, engrave::base::draw::Painter *painter) {
     painter->set_pen(item->cur_color());
     if (item->ldata()->sym_id != SymId::NO_SYM) {
         item->draw_symbol(item->ldata()->sym_id, painter);
-    } else if (TappingText *text = item->text()) {
+    } else if (const TappingText *text = item->text()) {
         painter->translate(text->pos());
         draw_text_base(text, painter);
         painter->translate(-text->pos());

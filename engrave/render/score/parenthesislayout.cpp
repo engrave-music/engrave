@@ -42,8 +42,8 @@ static constexpr Spatium max_mid_thickness = 0.2_sp;
 
 void ParenthesisLayout::layout_parentheses(const EngravingItem *parent, const LayoutContext &ctx) {
     // Layout parentheses surrounding an engraving item. Handle padding and placement
-    Parenthesis *left_paren = parent->left_paren();
-    Parenthesis *right_paren = parent->right_paren();
+    const Parenthesis *left_paren = parent->left_paren();
+    const Parenthesis *right_paren = parent->right_paren();
 
     if (!(left_paren || right_paren)) {
         return;
@@ -125,11 +125,11 @@ void ParenthesisLayout::layout_chord_parentheses(const Chord *chord, Chord::Layo
     }
 }
 
-void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis *right_paren, Shape &dummy_item_shape,
+void ParenthesisLayout::layout_parentheses(const Parenthesis *left_paren, const Parenthesis *right_paren, Shape &dummy_item_shape,
                                            bool item_add_to_skyline, [[maybe_unused]] const LayoutContext &ctx) {
     if (!left_paren || !right_paren) {
         // 1 parenthesis
-        Parenthesis *paren = left_paren ? left_paren : right_paren;
+        const Parenthesis *paren = left_paren ? left_paren : right_paren;
         Parenthesis::LayoutData *ldata = ctx.mut_ldata(paren);
         const bool left_bracket = paren->direction() == DirectionH::LEFT;
         double min_dist = 0.0;
@@ -193,7 +193,7 @@ void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis 
     right_ldata->move_x(-(item_to_right_paren - paren_to_item_dist));
 }
 
-void ParenthesisLayout::layout_parenthesis(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
+void ParenthesisLayout::layout_parenthesis(const Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
     set_layout_values(item, ldata, ctx);
 
     if (ldata->sym_id == SymId::NO_SYM) {
@@ -280,7 +280,7 @@ double ParenthesisLayout::compute_internal_parenthesis_padding(const EngravingIt
     return padding;
 }
 
-void ParenthesisLayout::create_path_and_shape(Parenthesis *item, Parenthesis::LayoutData *ldata) {
+void ParenthesisLayout::create_path_and_shape(const Parenthesis *item, Parenthesis::LayoutData *ldata) {
     const double spatium = item->spatium();
     const bool left_bracket = item->direction() == DirectionH::LEFT;
 
@@ -351,10 +351,10 @@ void ParenthesisLayout::create_path_and_shape(Parenthesis *item, Parenthesis::La
 
     ldata->set_shape(shape);
 
-    item->set_pos(start);
+    ldata->set_pos(start);
 }
 
-void ParenthesisLayout::create_smufl_shape(Parenthesis *item, Parenthesis::LayoutData *ldata) {
+void ParenthesisLayout::create_smufl_shape(const Parenthesis *item, Parenthesis::LayoutData *ldata) {
     Shape bbox = Shape(item->sym_bbox(ldata->sym_id), item);
     double scale = item->ldata()->sym_scale;
     bbox.scale(SizeF(scale, scale));
@@ -439,7 +439,7 @@ void ParenthesisLayout::create_smufl_shape(const EngravingItem *owner, Parenthes
     data.shape = loia::move(bbox);
 }
 
-void ParenthesisLayout::set_layout_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
+void ParenthesisLayout::set_layout_values(const Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
     if (!item->ownership_parent()) {
         return;
     }
@@ -461,7 +461,7 @@ void ParenthesisLayout::set_layout_values(Parenthesis *item, Parenthesis::Layout
     }
 }
 
-void ParenthesisLayout::set_clef_values(Parenthesis *item, Parenthesis::LayoutData *ldata) {
+void ParenthesisLayout::set_clef_values(const Parenthesis *item, Parenthesis::LayoutData *ldata) {
     const EngravingItem *parent = item->ownership_parent_item();
     const Fraction tick = parent->tick();
     const Measure *measure = item->find_measure();
@@ -483,7 +483,7 @@ void ParenthesisLayout::set_clef_values(Parenthesis *item, Parenthesis::LayoutDa
     ldata->start_y.mut_value() += offset;
 }
 
-void ParenthesisLayout::set_time_sig_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
+void ParenthesisLayout::set_time_sig_values(const Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
     const TimeSig *parent_ts = to_time_sig(item->ownership_parent());
     if (ctx.conf().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() == TimeSigPlacement::NORMAL) {
         return;
@@ -547,9 +547,9 @@ void ParenthesisLayout::set_chord_values(const Chord *chord, const NoteParenthes
     data.end_point_thickness = 0.05;
 }
 
-void ParenthesisLayout::set_harmony_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
+void ParenthesisLayout::set_harmony_values(const Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
     const double spatium = item->spatium();
-    Harmony *parent = to_harmony(item->ownership_parent());
+    const Harmony *parent = to_harmony(item->ownership_parent());
     RectF bbox = parent->ldata()->bbox();
 
     double end_point_thickness = 0.03;
@@ -600,9 +600,9 @@ void ParenthesisLayout::set_harmony_values(Parenthesis *item, Parenthesis::Layou
     ldata->set_pos_x(item->direction() == DirectionH::RIGHT ? bbox.right() + padding_value : bbox.left() - padding_value);
 }
 
-void ParenthesisLayout::set_default_values(Parenthesis *item, Parenthesis::LayoutData *ldata) {
+void ParenthesisLayout::set_default_values(const Parenthesis *item, Parenthesis::LayoutData *ldata) {
     const double spatium = item->spatium();
-    EngravingItem *parent = item->layout_parent();
+    const EngravingItem *parent = item->layout_parent();
     RectF bbox = parent->ldata()->bbox();
 
     ldata->set_mag(parent->mag());

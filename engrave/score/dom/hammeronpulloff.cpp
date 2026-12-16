@@ -49,7 +49,7 @@ HammerOnPullOff::HammerOnPullOff(DummyParentOr<EngravingItem> parent) : Slur(par
 
 HammerOnPullOff::HammerOnPullOff(const HammerOnPullOff &other) : Slur(ElementType::HAMMER_ON_PULL_OFF, other) {}
 
-void HammerOnPullOff::update_hopo_text(SlurTieSegmentData &seg) {
+void HammerOnPullOff::update_hopo_text(SlurTieSegmentData &seg) const {
     Chord *start_chord = nullptr;
     if (seg.is_single_begin_type()) {
         EngravingItem *start_el = start_element();

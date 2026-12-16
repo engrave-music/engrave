@@ -141,7 +141,7 @@ SymId Rest::get_symbol(DurationType type, int line, int lines) const {
     }
 }
 
-double Rest::sym_width_no_ledger_lines(LayoutData *ldata) const {
+double Rest::sym_width_no_ledger_lines(const LayoutData *ldata) const {
     if (ldata->sym == SymId::REST_HALF_LEGER_LINE) {
         return sym_width(SymId::REST_HALF);
     }
@@ -191,7 +191,7 @@ double Rest::up_pos_impl() const { return sym_bbox(ldata()->sym()).y(); }
 
 double Rest::down_pos_impl() const { return sym_bbox(ldata()->sym()).y() + sym_height(ldata()->sym()); }
 
-void Rest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Rest::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     ChordRest::scan_elements_impl(func);
     for (EngravingItem *e : el()) {
         e->scan_elements(func);
@@ -246,7 +246,7 @@ double Rest::center_x() const {
     return bbox.left() + bbox.width() / 2;
 }
 
-bool Rest::accent() { return voice() >= 2 && is_small(); }
+bool Rest::accent() const { return voice() >= 2 && is_small(); }
 
 void Rest::set_accent(bool flag) {
     before_write();

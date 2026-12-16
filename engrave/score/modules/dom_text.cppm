@@ -105,7 +105,7 @@ public:
 
     EngravingItem *linked_clone_impl();
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);

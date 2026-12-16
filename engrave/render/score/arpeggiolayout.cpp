@@ -38,7 +38,7 @@ using namespace engrave::score::rendering::score;
 //   layoutArpeggio2
 //    called after layout of page
 
-void ArpeggioLayout::layout_arpeggio2(Arpeggio *item, LayoutContext &ctx) {
+void ArpeggioLayout::layout_arpeggio2(const Arpeggio *item, LayoutContext &ctx) {
     if (!item) {
         return;
     }
@@ -106,7 +106,7 @@ double ArpeggioLayout::inset_width(const Arpeggio *item) {
     return 0.0;
 }
 
-void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
+void ArpeggioLayout::clear_accidentals(const Arpeggio *item, LayoutContext &ctx) {
     //   This function finds collisions with accidentals outside of an arpeggio's span
     //   Assumptions are made to deal with cross staff height, as we don't know this yet.
     //   Once a chord is found, its shape is stripped down to only accidentals which collide
@@ -132,12 +132,12 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
     double largest_overlap = 0.0;
 
     for (track_idx_t track = track_range.start_track; track < track_range.end_track; ++track) {
-        EngravingItem *e = seg->effective_element(track);
+        const EngravingItem *e = seg->effective_element(track);
         if (!e || !e->is_chord()) {
             continue;
         }
 
-        Chord *chord = to_chord(e);
+        const Chord *chord = to_chord(e);
         // Only check chords the arpeggio doesn't span on staves the arpeggios span
         // We already calculated the gap between chords it does span in ChordLayout::layoutPitched
         bool above_start = loia::Pair{chord->v_staff_idx(), chord->down_line()} < loia::Pair{item->v_staff_idx(), item->chord()->up_line()};
@@ -211,11 +211,11 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
         return 0.0;
     }
 
-    loia::Vec<Accidental *> accidentals_value;
+    loia::Vec<const Accidental *> accidentals_value;
 
     // generate list of accidentals if none provided
-    for (Note *note : chord->notes()) {
-        Accidental *accidental = note->accidental();
+    for (const Note *note : chord->notes()) {
+        const Accidental *accidental = note->accidental();
         if (accidental && accidental->visible()) {
             accidentals_value.push_back(accidental);
         }
@@ -229,7 +229,7 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
 }
 
 double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext &ctx, double input_mag, const Chord *chord,
-                                      const loia::Vec<Accidental *> &accidentals) {
+                                      const loia::Vec<const Accidental *> &accidentals) {
     if (!item || !chord) {
         return 0.0;
     }
@@ -241,9 +241,9 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
     // Only be concerned about the top/bottom of an arpeggio line if this is the start/end chord
 
     const Segment *seg = item->chord()->segment();
-    Chord *end_chord = item->chord();
+    const Chord *end_chord = item->chord();
     const PaddingTable &padding_table = item->score()->padding_tables().horizontal_padding_table();
-    if (EngravingItem *e = seg->effective_element(item->end_track())) {
+    if (const EngravingItem *e = seg->effective_element(item->end_track())) {
         end_chord = e->is_chord() ? to_chord(e) : end_chord;
     }
     bool arp_start_stave = chord->v_staff_idx() == item->v_staff_idx();
@@ -298,11 +298,11 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
 }
 
 double ArpeggioLayout::compute_height(const Arpeggio *item) {
-    Chord *chord = item->chord();
+    const Chord *chord = item->chord();
     double y = chord->up_note()->page_pos().y() - chord->up_note()->head_height() * .5;
 
-    Note *down_note = chord->down_note();
-    EngravingItem *e = chord->segment()->effective_element(item->track() + item->span() - 1);
+    const Note *down_note = chord->down_note();
+    const EngravingItem *e = chord->segment()->effective_element(item->track() + item->span() - 1);
     if (e && e->is_chord()) {
         down_note = to_chord(e)->down_note();
     }

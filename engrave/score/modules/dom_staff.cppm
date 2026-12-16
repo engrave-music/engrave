@@ -162,6 +162,8 @@ public:
 
     inline void set_is_trailer(bool val) { mutldata()->is_trailer = val; }
 
+    inline void set_is_trailer(bool val, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->is_trailer = val; }
+
     bool is_mid_measure_clef() const;
 
     void manage_exclusion_from_parts_impl(bool exclude);
@@ -557,7 +559,7 @@ public:
     PointF canvas_pos_impl() const; ///< position in canvas coordinates
     PointF page_pos_impl() const;   ///< position in page coordinates
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
     void set_track_impl(track_idx_t t);
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -633,6 +635,7 @@ public:
     void style_changed_impl();
 
     void calc_y();
+    void calc_y(rendering::score::LayoutDataStore &store) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Optional<BarLineType> bar_line_type;
@@ -771,7 +774,7 @@ public:
     double head_width() const;
 
     // re-implemented virtual functions
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
     void set_track_impl(track_idx_t val);
 
     void remove_impl(EngravingItem *);

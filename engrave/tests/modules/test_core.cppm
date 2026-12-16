@@ -487,7 +487,7 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
                                                                        engrave::Format format = engrave::Format::MSCX);
 
 loia::String chordline_offset_fixture();
-loia::Vec<engrave::score::ChordLine *> offset_test_lines(engrave::score::Score &score);
+loia::Vec<const engrave::score::ChordLine *> offset_test_lines(const engrave::score::Score &score);
 loia::String legacy_segment_fixture(loia::StrView spanners);
 loia::String cross_staff_grace_beam_fixture(bool after, int anchor_index);
 loia::String s18_break_fixture(loia::StrView breaks);

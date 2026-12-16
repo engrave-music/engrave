@@ -228,6 +228,7 @@ public:
     Text *create_layout_text() const;
 
     void set_up(bool val);
+    void set_up(bool val, rendering::score::LayoutDataStore &store) const;
 
     inline bool up() const {
         return is_layout_data_current() && ldata()->up.has_value() ? ldata()->up.value() : direction_ != DirectionV::DOWN;
@@ -307,11 +308,11 @@ public:
     bool has_interval_above() const;
     bool has_interval_below() const;
     bool has_full_interval_choice() const;
-    bool show_cue_note();
+    bool show_cue_note() const;
 
     void compute_notes_above_and_below(AccidentalState *acc_state);
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void remove_impl(EngravingItem *e);
 
@@ -433,6 +434,8 @@ public:
 
     inline void set_text(TappingText *text) { mutldata()->tapping_text = text; }
 
+    inline void set_text(TappingText *text, rendering::score::LayoutDataStore &store) const { store.mut_data(*this)->tapping_text = text; }
+
     inline const TappingHalfSlurData *half_slur_above() const {
         if (!is_layout_data_current()) return nullptr;
         const auto &opt = ldata()->half_slur_above;
@@ -444,6 +447,11 @@ public:
         return opt ? &*opt : nullptr;
     }
 
+    inline TappingHalfSlurData *mut_half_slur_above(rendering::score::LayoutDataStore &store) const {
+        auto &opt = store.mut_data(*this)->half_slur_above;
+        return opt ? &*opt : nullptr;
+    }
+
     inline const TappingHalfSlurData *half_slur_below() const {
         if (!is_layout_data_current()) return nullptr;
         const auto &opt = ldata()->half_slur_below;
@@ -452,6 +460,11 @@ public:
 
     inline TappingHalfSlurData *mut_half_slur_below() {
         auto &opt = mutldata()->half_slur_below;
+        return opt ? &*opt : nullptr;
+    }
+
+    inline TappingHalfSlurData *mut_half_slur_below(rendering::score::LayoutDataStore &store) const {
+        auto &opt = store.mut_data(*this)->half_slur_below;
         return opt ? &*opt : nullptr;
     }
 
@@ -487,7 +500,7 @@ private:
     DECLARE_CLASSOF(ElementType::TAPPING_TEXT)
 
 public:
-    TappingText(Tapping *parent = nullptr);
+    TappingText(const Tapping *parent = nullptr);
     TappingText(const TappingText &t);
 
     inline Tapping *tapping() const { return to_tapping(ownership_parent()); }

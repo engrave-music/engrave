@@ -403,7 +403,12 @@ SystemText *Factory::create_system_text(DummyParentOr<Segment> parent, TextStyle
     return alloc_for_parent<SystemText>(parent, text_style_type, type);
 }
 
-CREATE_ITEM_IMPL(TappingText, Tapping *, create_tapping_text)
+TappingText *Factory::create_tapping_text(const Tapping *parent) {
+    DummyParent *dummy = parent && parent->score() ? parent->score()->dummy() : nullptr;
+    Score *sc = dummy ? dummy->score() : nullptr;
+    const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::TAPPING_TEXT, parent, sc);
+    return alloc_dom<TappingText>(sc, is_layout, parent);
+}
 
 CREATE_ITEM_IMPL(InstrumentChange, DummyParentOr<Segment>, create_instrument_change)
 

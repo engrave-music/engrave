@@ -387,7 +387,7 @@ loia::Optional<MutationClass> element_property_mutation(ElementType type, Pid pi
 export namespace engrave::score {
 
 struct TreeDispatch {
-    static void scan_elements(EngravingObject &obj, loia::FnRef<void(EngravingItem *)> func);
+    static void scan_elements(const EngravingObject &obj, loia::FnRef<void(const EngravingItem *)> func);
     static void set_score(EngravingObject &obj, Score *s);
     static void unlink_tracked(EngravingObject &obj);
 
@@ -664,7 +664,7 @@ struct Shape {
     void remove_invisibles();
     void remove_types(const loia::FlatSet<ElementType> &types);
 
-    void add_horizontal_spacing(EngravingItem *item, double left, double right);
+    void add_horizontal_spacing(const EngravingItem *item, double left, double right);
 
     Shape &translate(const PointF &);
     void translate_x(double);

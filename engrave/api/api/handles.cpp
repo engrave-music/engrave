@@ -68,7 +68,10 @@ void visit_measure_base(MeasureBase *mb, const Function &visit) {
     };
     const auto visit_tree = [&visit_item](EngravingItem *item) {
         visit_item(item);
-        item->scan_elements(visit_item);
+        item->scan_elements([&visit_item](const EngravingItem *scanned) {
+            if (EngravingItem *mut = scanned->score() ? scanned->score()->resolve(engrave::score::ItemId{scanned->dom_id()}) : nullptr)
+                visit_item(mut);
+        });
     };
     visit(mb);
     if (!mb->is_measure()) {

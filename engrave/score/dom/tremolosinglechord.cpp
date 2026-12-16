@@ -153,11 +153,13 @@ PainterPath TremoloSingleChord::base_path(double /*stretch*/) const {
     return ppath;
 }
 
-void TremoloSingleChord::compute_shape() {
+void TremoloSingleChord::compute_shape() { compute_shape(ensure_layout_store()); }
+
+void TremoloSingleChord::compute_shape(rendering::score::LayoutDataStore &store) const {
     if (is_buzz_roll()) {
-        setbbox(sym_bbox(SymId::BUZZ_ROLL));
+        store.mut_data(*this)->set_bbox(sym_bbox(SymId::BUZZ_ROLL));
     } else {
-        setbbox(base_path().bounding_rect());
+        store.mut_data(*this)->set_bbox(base_path().bounding_rect());
     }
 }
 
@@ -233,7 +235,7 @@ PropertyValue TremoloSingleChord::property_default_impl(Pid property_id) const {
 //   scanElements
 //---------------------------------------------------------
 
-void TremoloSingleChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void TremoloSingleChord::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (chord() && chord()->tremolo_chord_type() == TremoloChordType::TREMOLO_SECOND_CHORD) {
         return;
     }

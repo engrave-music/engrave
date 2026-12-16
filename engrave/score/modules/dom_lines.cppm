@@ -931,7 +931,7 @@ public:
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
 
-    inline NoteLineEndPlacement line_end_placement() { return line_end_placement_; }
+    inline NoteLineEndPlacement line_end_placement() const { return line_end_placement_; }
 
     inline void set_line_end_placement(NoteLineEndPlacement v) {
         before_write();

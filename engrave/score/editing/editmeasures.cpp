@@ -294,6 +294,10 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
 
 void engrave::score::apply_change_mmrest(Measure *m, Measure *mmrest) { m->set_mm_rest(mmrest); }
 
+void engrave::score::apply_change_mmrest(const Measure *m, Measure *mmrest, rendering::score::LayoutDataStore &store) {
+    m->set_mm_rest(mmrest, store);
+}
+
 void engrave::score::apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
     measure->set_measure_repeat_count(count, staff);
 }

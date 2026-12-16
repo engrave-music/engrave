@@ -205,7 +205,7 @@ bool Slur::is_cross_staff() const {
     return to_chord_rest(start)->staff_move() != 0 || to_chord_rest(end)->staff_move() != 0 || start->v_staff_idx() != end->v_staff_idx();
 }
 
-bool Slur::has_cross_beams() {
+bool Slur::has_cross_beams() const {
     return (start_cr() && start_cr()->beam() && start_cr()->beam()->cross()) || (end_cr() && end_cr()->beam() && end_cr()->beam()->cross());
 }
 

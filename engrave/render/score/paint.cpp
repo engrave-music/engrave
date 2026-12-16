@@ -68,7 +68,7 @@ void Paint::paint_score(Painter *painter, const Score *score, const ScoreRendere
         if (painter->has_error()) {
             break;
         }
-        Page *page = pages[pi];
+        const Page *page = pages[pi];
 
         PointF page_pos = page->pos();
         RectF page_rect = page->ldata()->bbox();
@@ -568,7 +568,7 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
 
         if (line->is_trill() && seg->is_single_begin_type()) {
             const Trill *trill = to_trill(line);
-            if (Accidental *a = trill->accidental(); a && seen.insert(a).second) {
+            if (const Accidental *a = trill->accidental(); a && seen.insert(a).second) {
                 const PointF a_page_pos = seg_page_pos + a->pos();
                 if (a->collect_for_drawing() && a->ldata()->bbox().translated(a_page_pos).intersects(rect) && a->display_visible() &&
                     !a->ldata()->is_skip_draw()) {
@@ -582,8 +582,8 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
                     });
                 }
             }
-            if (Chord *cue = trill->cue_note_chord()) {
-                cue->scan_elements([&](EngravingItem *child) {
+            if (const Chord *cue = trill->cue_note_chord()) {
+                cue->scan_elements([&](const EngravingItem *child) {
                     if (seen.insert(child).second) {
                         append_item_and_layout_artifacts(child, rect, entries, seen);
                     }
@@ -726,14 +726,14 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
 }
 } // namespace
 
-loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &rect) {
+loia::Vec<PaintSortEntry> Paint::collect_paint_entries(const Page *page, const RectF &rect) {
     loia::Vec<PaintSortEntry> entries;
     if (!page) {
         return entries;
     }
     loia::HashSet<const EngravingItem *> seen;
-    for (System *s : page->systems()) {
-        for (MeasureBase *mb : s->measures()) {
+    for (const System *s : page->systems()) {
+        for (const MeasureBase *mb : s->measures()) {
             if (mb->is_measure()) {
                 append_staff_lines(to_measure(mb), rect, entries);
             }
@@ -744,7 +744,7 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
             append_spanner_segment_refs(s, rect, entries, seen);
         }
     }
-    page->scan_elements([&](EngravingItem *item) {
+    page->scan_elements([&](const EngravingItem *item) {
         if (!seen.insert(item).second) {
             return;
         }
@@ -771,7 +771,7 @@ void Paint::paint_items(Painter &painter, loia::Vec<PaintSortEntry> &entries) {
     }
 }
 
-void Paint::paint_items(Painter &painter, const loia::Vec<EngravingItem *> &items) {
+void Paint::paint_items(Painter &painter, const loia::Vec<const EngravingItem *> &items) {
     loia::Vec<PaintSortEntry> entries;
     entries.reserve(items.size());
 

@@ -11,10 +11,10 @@ import :api;
 namespace engrave::score::rendering::score {
 struct AlignmentLayout {
     static void align_items_with_their_snapping_chain(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system);
-    static void align_items_for_system(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system);
-    static void align_items_group(LayoutDataStore &store, const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_for_system(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements, const System *system);
+    static void align_items_group(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements, const System *system);
     static void align_items_group(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system);
-    static void align_hopo_letters(LayoutDataStore &store, HammerOnPullOff *hopo, const System *system);
+    static void align_hopo_letters(LayoutDataStore &store, const HammerOnPullOff *hopo, const System *system);
 
 private:
     static void move_item_to_y(LayoutDataStore &store, const EngravingItem *item, double y, const System *system);
@@ -59,12 +59,12 @@ struct Autoplace {
 
 struct HorizontalSpacing {
 
-    static double compute_spacing_for_full_system(LayoutDataStore &store, System *system, double stretch_reduction = 1.0,
+    static double compute_spacing_for_full_system(LayoutDataStore &store, const System *system, double stretch_reduction = 1.0,
                                                   double squeeze_factor = 1.0, bool override_min_measure_width = false);
-    static double update_spacing_for_last_added_measure(LayoutDataStore &store, System *system,
+    static double update_spacing_for_last_added_measure(LayoutDataStore &store, const System *system,
                                                         bool start_of_continuous_layout_region = false);
-    static void squeeze_system_to_fit(LayoutDataStore &store, System *system, double &cur_sys_width, double target_sys_width);
-    static void justify_system(LayoutDataStore &store, System *system, double cur_sys_width, double target_system_width);
+    static void squeeze_system_to_fit(LayoutDataStore &store, const System *system, double &cur_sys_width, double target_sys_width);
+    static void justify_system(LayoutDataStore &store, const System *system, double cur_sys_width, double target_system_width);
 
     static double min_horizontal_distance(const Shape &f, const Shape &s, double spatium, double squeeze_factor = 1.0);
     //! NOTE Temporary solution
@@ -79,12 +79,12 @@ struct HorizontalSpacing {
 
 private:
     struct HorizontalSpacingContext {
-        System *system = nullptr;
+        const System *system = nullptr;
         double spatium = 0.0;
         double x_cur = 0.0;
         double x_left_barrier = 0.0;
         bool system_is_full = false;
-        Measure *start_meas = nullptr;
+        const Measure *start_meas = nullptr;
         double stretch_reduction = 1.0;
         double squeeze_factor = 1.0;
         double spacing_density = 1.0;
@@ -92,11 +92,11 @@ private:
     };
 
     struct SegmentPosition {
-        Segment *segment;
+        const Segment *segment;
         double x_pos_in_system_coords;
         bool ignore_for_spacing;
 
-        inline SegmentPosition(Segment *s, double x, bool ignore_for_spacing = false)
+        inline SegmentPosition(const Segment *s, double x, bool ignore_for_spacing = false)
             : segment(s), x_pos_in_system_coords(x), ignore_for_spacing(ignore_for_spacing) {}
     };
 
@@ -104,9 +104,9 @@ private:
         double spring_const = 0.0;
         double width = 0.0;
         double pre_tension = 0.0;
-        Segment *segment = nullptr;
+        const Segment *segment = nullptr;
 
-        inline Spring(double sc, double w, double pt, Segment *s) : spring_const(sc), width(w), pre_tension(pt), segment(s) {}
+        inline Spring(double sc, double w, double pt, const Segment *s) : spring_const(sc), width(w), pre_tension(pt), segment(s) {}
     };
 
     struct CrossBeamSpacing {
@@ -118,39 +118,41 @@ private:
         bool ensure_min_stem_distance = false;
     };
 
-    static void space_measure_group(LayoutDataStore &store, const loia::Vec<Measure *> &measure_group, HorizontalSpacingContext &ctx);
-    static double get_first_segment_x_pos(Segment *segment, HorizontalSpacingContext &ctx);
-    static loia::Vec<SegmentPosition> space_segments(const loia::Vec<Segment *> &seg_list, int start_seg_idx,
+    static void space_measure_group(LayoutDataStore &store, const loia::Vec<const Measure *> &measure_group, HorizontalSpacingContext &ctx);
+    static double get_first_segment_x_pos(const Segment *segment, HorizontalSpacingContext &ctx);
+    static loia::Vec<SegmentPosition> space_segments(LayoutDataStore &store, const loia::Vec<const Segment *> &seg_list, int start_seg_idx,
                                                      HorizontalSpacingContext &ctx);
     static bool ignore_segment_for_spacing(const Segment *segment);
     static bool ignore_all_segments_for_spacing(const loia::Vec<SegmentPosition> &segment_positions);
-    static void space_against_previous_segments(Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
+    static void space_against_previous_segments(const Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
                                                 HorizontalSpacingContext &ctx);
     static bool stop_checking_previous_segments(const SegmentPosition &prev, const SegmentPosition &cur_seg_pos);
-    static void check_lyrics_against_left_margin(Segment *segment, double &x, HorizontalSpacingContext &ctx);
+    static void check_lyrics_against_left_margin(const Segment *segment, double &x, HorizontalSpacingContext &ctx);
     static void check_lyrics_against_right_margin(loia::Vec<SegmentPosition> &seg_positions, const HorizontalSpacingContext &ctx);
-    static double space_lyrics_against_barlines(Segment *first_seg, Segment *second_seg, const HorizontalSpacingContext &ctx);
+    static double space_lyrics_against_barlines(const Segment *first_seg, const Segment *second_seg, const HorizontalSpacingContext &ctx);
     static void check_large_time_sig_against_right_margin(loia::Vec<SegmentPosition> &seg_positions);
-    static void move_right_aligned_segments(loia::Vec<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx);
+    static void move_right_aligned_segments(LayoutDataStore &store, loia::Vec<SegmentPosition> &placed_segments,
+                                            const HorizontalSpacingContext &ctx);
     static void check_collisions_with_cross_staff_stems(const Segment *this_seg, const Segment *next_seg, staff_idx_t staff_idx,
                                                         double &cur_min_dist);
 
-    static double chord_rest_segment_natural_width(Segment *segment, HorizontalSpacingContext &ctx);
+    static double chord_rest_segment_natural_width(LayoutDataStore &store, const Segment *segment, HorizontalSpacingContext &ctx);
     static double compute_segment_duration_stretch(const Segment *cur_seg, const Segment *prev_seg);
     static double duration_stretch_for_mm_rests(const Segment *segment);
     static double duration_stretch_for_ticks(double slope, const Fraction &ticks);
     static bool needs_cue_size_spacing(const Segment *segment);
     static bool needs_header_spacing_exceptions(const Segment *seg, const Segment *next_seg);
 
-    static void apply_cross_beam_spacing_correction(Segment *this_seg, Segment *next_seg, double &width);
-    static CrossBeamSpacing compute_cross_beam_spacing(Segment *this_seg, Segment *next_seg);
+    static void apply_cross_beam_spacing_correction(LayoutDataStore &store, const Segment *this_seg, const Segment *next_seg,
+                                                    double &width);
+    static CrossBeamSpacing compute_cross_beam_spacing(const Segment *this_seg, const Segment *next_seg);
     static double min_stem_dist_on_non_adjacent_cross(const Segment *this_seg, const Segment *next_seg);
 
-    static void enforce_minimum_measure_widths(LayoutDataStore &store, const loia::Vec<Measure *> measure_group);
-    static double compute_min_measure_width(Measure *m);
-    static void stretch_measure_to_target_width(Measure *m, double target_width);
+    static void enforce_minimum_measure_widths(LayoutDataStore &store, const loia::Vec<const Measure *> &measure_group);
+    static double compute_min_measure_width(const Measure *m);
+    static void stretch_measure_to_target_width(LayoutDataStore &store, const Measure *m, double target_width);
 
-    static void stretch_segments_to_width(loia::Vec<Spring> &springs, double width);
+    static void stretch_segments_to_width(LayoutDataStore &store, loia::Vec<Spring> &springs, double width);
 
     static void set_positions_and_widths(LayoutDataStore &store, const loia::Vec<SegmentPosition> &segment_positions);
 
@@ -190,7 +192,7 @@ struct VerticalGapData {
     SysStaff *sys_staff = nullptr;
     const Staff *staff = nullptr;
 
-    VerticalGapData(const MStyle *style, bool first, System *sys, const Staff *st, SysStaff *sst, Spacer *next_spacer, double y);
+    VerticalGapData(const MStyle *style, bool first, System *sys, const Staff *st, SysStaff *sst, const Spacer *next_spacer, double y);
 
     void add_space_between_sections();
     void add_space_around_v_box(bool above);

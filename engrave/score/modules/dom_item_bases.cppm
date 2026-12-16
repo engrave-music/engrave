@@ -61,7 +61,7 @@ public:
 
     inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     BSymbol &operator=(const BSymbol &) = delete;
 
@@ -269,7 +269,7 @@ public:
 
     Tuplet *top_tuplet() const;
 
-    Beam *beam() const;
+    const Beam *beam() const;
 
     Fraction actual_ticks_at(const Fraction &tick) const;
     Fraction actual_ticks() const;
@@ -361,6 +361,10 @@ public:
         if (s || has_layout_data()) mutldata()->system = s;
     }
 
+    inline void set_system(System *s, rendering::score::LayoutDataStore &store) const {
+        if (s || store.find(*this)) store.mut_data(*this)->system = s;
+    }
+
     EngravingItem *layout_parent_impl() const;
 
     //! A measure or frame is owned by its score, or by the frame it is nested in.
@@ -375,7 +379,7 @@ public:
     Page *prev_page() const;
     Page *next_page() const;
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void set_score_impl(Score *s);
 
@@ -776,14 +780,16 @@ public:
     inline bool segments_empty() const { return nsegments() == 0; }
 
     void erase_spanner_segments();
+    void erase_spanner_segments(rendering::score::LayoutDataStore &store) const;
     void erase_detached_segments();
+    void erase_detached_segments(rendering::score::LayoutDataStore &store) const;
     void detach_all_segments();
     bool either_end_visible() const;
 
     void trigger_layout_impl();
     void removed_impl();
 
-    inline void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
+    inline void scan_elements_impl(loia::FnRef<void(const EngravingItem *)>) const {}
 
     bool remove_spanner_back();
     void remove_unmanaged();
@@ -823,9 +829,13 @@ public:
 
     ChordRest *start_cr();
     ChordRest *end_cr();
+    const ChordRest *start_cr() const;
+    const ChordRest *end_cr() const;
 
     Chord *start_chord();
     Chord *end_chord();
+    const Chord *start_chord() const;
+    const Chord *end_chord() const;
 
     ChordRest *find_start_cr() const;
     ChordRest *find_end_cr() const;
@@ -1529,10 +1539,10 @@ public:
     bool is_before = false;
 
     Shape shape() const;
-    EngravingItem *parent_element = nullptr;
+    const EngravingItem *parent_element = nullptr;
 
     BeamSegment() noexcept = default;
-    BeamSegment(EngravingItem *b);
+    BeamSegment(const EngravingItem *b);
 };
 
 struct BeamBase : EngravingItem {
@@ -1898,20 +1908,30 @@ public:
 
     loia::usize value_line_segment_count() const;
     LineSegmentDataBase *value_line_segment_at(loia::usize idx);
+    LineSegmentDataBase *value_line_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const;
     const LineSegmentDataBase *value_line_segment_at(loia::usize idx) const;
     loia::usize raw_value_line_segment_count() const;
     LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx);
+    LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const;
     const LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx) const;
     LineSegmentDataBase *front_value_line_segment();
+    LineSegmentDataBase *front_value_line_segment(rendering::score::LayoutDataStore &store) const;
     const LineSegmentDataBase *front_value_line_segment() const;
     LineSegmentDataBase *back_value_line_segment();
+    LineSegmentDataBase *back_value_line_segment(rendering::score::LayoutDataStore &store) const;
     const LineSegmentDataBase *back_value_line_segment() const;
     void move_value_line_segment_to_system(loia::u32 seg_idx, System *s);
+    void move_value_line_segment_to_system(loia::u32 seg_idx, System *s, rendering::score::LayoutDataStore &store) const;
     loia::u32 get_next_value_line_segment(System *system);
+    loia::u32 get_next_value_line_segment(System *system, rendering::score::LayoutDataStore &store) const;
     void fixup_value_line_segments(loia::u32 target_number);
+    void fixup_value_line_segments(loia::u32 target_number, rendering::score::LayoutDataStore &store) const;
     void erase_value_line_segments();
+    void erase_value_line_segments(rendering::score::LayoutDataStore &store) const;
     void erase_detached_value_line_segments();
+    void erase_detached_value_line_segments(rendering::score::LayoutDataStore &store) const;
     void sort_value_line_segments_by_system();
+    void sort_value_line_segments_by_system(rendering::score::LayoutDataStore &store) const;
 
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

@@ -1505,7 +1505,7 @@ void Note::set_visible_impl(bool v) {
     }
 }
 
-bool Note::is_exact_unison(Note *other) { return other->pitch() == pitch_ && other->tpc() == tpc(); }
+bool Note::is_exact_unison(const Note *other) const { return other->pitch() == pitch_ && other->tpc() == tpc(); }
 
 void Note::setup_after_read(const Fraction &ctx_tick, bool repair_pitch, bool legacy_heads) {
     before_write();
@@ -1720,7 +1720,7 @@ void Note::update_accidental(AccidentalState *as) {
 
 NoteType Note::note_type() const { return chord()->note_type(); }
 
-void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Note::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     func(this);
 
     for (EngravingItem *e : el()) {
@@ -2109,9 +2109,11 @@ void Note::update_line() {
     update_rel_line(abs_line, false);
 }
 
-void Note::update_layout_line() {
+void Note::update_layout_line() { update_layout_line(ensure_layout_store()); }
+
+void Note::update_layout_line(rendering::score::LayoutDataStore &store) const {
     if (const loia::Optional<int> computed = compute_line()) {
-        mutldata()->layout_line = *computed;
+        store.mut_data(*this)->layout_line = *computed;
     }
 }
 
@@ -2614,7 +2616,7 @@ bool Note::has_another_straight_above_or_below(bool above) const {
     return false;
 }
 
-PointF Note::pos_in_staff_coordinates() {
+PointF Note::pos_in_staff_coordinates() const {
     double X = x() + chord()->x() + chord()->segment()->x() + chord()->measure()->x();
     return PointF(X, y());
 }
@@ -2627,11 +2629,15 @@ void Note::set_is_trill_cue_note(bool v) {
     }
 }
 
-void Note::add_line_attach_point(PointF point, EngravingItem *line, bool start) {
+void Note::add_line_attach_point(PointF point, const EngravingItem *line, bool start) {
+    add_line_attach_point(point, line, start, ensure_layout_store());
+}
+
+void Note::add_line_attach_point(PointF point, const EngravingItem *line, bool start, rendering::score::LayoutDataStore &store) const {
     // IMPORTANT: the point is expected in *staff* coordinates
     // We transform into note coordinates by subtracting the note position in staff coordinates
     point -= pos_in_staff_coordinates();
-    mutldata()->line_attach_points.push_back(LineAttachPoint(line, point.x(), point.y(), start));
+    store.mut_data(*this)->line_attach_points.push_back(LineAttachPoint(line, point.x(), point.y(), start));
 }
 
 int Note::string_or_line() const {

@@ -328,9 +328,9 @@ loia::String chordline_offset_fixture() {
     return read_text(engrave::fs::join(engrave::test::source_root(), "engrave/tests/data/chordline-offsets/offsets-500.mscx"));
 }
 
-loia::Vec<engrave::score::ChordLine *> offset_test_lines(engrave::score::Score &score) {
-    loia::Vec<engrave::score::ChordLine *> lines;
-    score.scan_elements([&](engrave::score::EngravingItem *item) {
+loia::Vec<const engrave::score::ChordLine *> offset_test_lines(const engrave::score::Score &score) {
+    loia::Vec<const engrave::score::ChordLine *> lines;
+    score.scan_elements([&](const engrave::score::EngravingItem *item) {
         if (item->is_chord_line()) lines.push_back(engrave::score::to_chord_line(item));
     });
     return lines;

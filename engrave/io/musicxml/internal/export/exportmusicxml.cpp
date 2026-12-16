@@ -3395,7 +3395,7 @@ static loia::String beam_fan_attribute(const Beam *const b) {
 //    <beam number="1">backward hook</beam>
 //    <beam number="1">forward hook</beam>
 
-static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
+static void write_beam(XmlWriter &xml, ChordRest *const cr, const Beam *const b) {
     const auto &elements = b->rendered_elements();
     const loia::usize idx = engrave::base::index_of(elements, cr);
     if (idx == engrave::base::nidx) {
@@ -6762,8 +6762,8 @@ static void init_reverse_instr_map(MusicXmlReverseInstrumentMap &rim, const Musi
 //  hasPageBreak
 //---------------------------------------------------------
 
-static MeasureBase *last_measure_base(const System *const system) {
-    MeasureBase *mb = nullptr;
+static const MeasureBase *last_measure_base(const System *const system) {
+    const MeasureBase *mb = nullptr;
     if (system) {
         const auto &measures = system->measures();
         IF_ASSERT_FAILED(!(measures.empty())) { return nullptr; }
@@ -7697,17 +7697,17 @@ static bool system_has_measures(const System *const system) { return system->fir
 //  findTextFramesToWriteAsWordsAbove
 //---------------------------------------------------------
 
-static loia::Vec<TBox *> find_text_frames_to_write_as_words_above(const Measure *const measure) {
+static loia::Vec<const TBox *> find_text_frames_to_write_as_words_above(const Measure *const measure) {
     const System *system = measure->covering_mm_rest_or_this()->system();
     const Page *page = system->page();
     const loia::usize system_index = engrave::base::index_of(page->systems(), system);
-    loia::Vec<TBox *> tboxes;
+    loia::Vec<const TBox *> tboxes;
     if (is_first_measure_in_system(measure)) {
         for (int idx = static_cast<int>(system_index - 1); idx >= 0 && !system_has_measures(page->system(idx)); --idx) {
             const System *sys = page->system(idx);
-            for (MeasureBase *mb : sys->measures()) {
+            for (const MeasureBase *mb : sys->measures()) {
                 if (mb->is_t_box()) {
-                    TBox *const tbox = to_t_box(mb);
+                    const TBox *const tbox = to_t_box(mb);
                     tboxes.insert(tboxes.begin(), tbox);
                 }
             }
@@ -7720,17 +7720,17 @@ static loia::Vec<TBox *> find_text_frames_to_write_as_words_above(const Measure 
 //  findTextFramesToWriteAsWordsBelow
 //---------------------------------------------------------
 
-static loia::Vec<TBox *> find_text_frames_to_write_as_words_below(const Measure *const measure) {
+static loia::Vec<const TBox *> find_text_frames_to_write_as_words_below(const Measure *const measure) {
     const System *system = measure->covering_mm_rest_or_this()->system();
     const Page *page = system->page();
     const loia::usize system_index = static_cast<int>(engrave::base::index_of(page->systems(), system));
-    loia::Vec<TBox *> tboxes;
+    loia::Vec<const TBox *> tboxes;
     if (is_first_measure_in_last_system(measure)) {
         for (loia::usize idx = system_index + 1; idx < page->systems().size() /* && !systemHasMeasures(page->system(idx))*/; ++idx) {
             const System *sys = page->system(static_cast<int>(idx));
-            for (MeasureBase *mb : sys->measures()) {
+            for (const MeasureBase *mb : sys->measures()) {
                 if (mb->is_t_box()) {
-                    TBox *const tbox = to_t_box(mb);
+                    const TBox *const tbox = to_t_box(mb);
                     tboxes.insert(tboxes.begin(), tbox);
                 }
             }
@@ -8157,7 +8157,7 @@ void ExportMusicXml::write_parts() {
                     if (m->is_mm_rest()) {
                         // in case of a multimeasure rest (which is a single measure in MuseScore), write the measure range it replaces
                         const Measure *m2 = m->mm_rest_last()->next_measure();
-                        for (Measure *m1 = m->mm_rest_first(); m1 != m2; m1 = m1->next_measure()) {
+                        for (const Measure *m1 = m->mm_rest_first(); m1 != m2; m1 = m1->next_measure()) {
                             if (m1->is_measure()) {
                                 write_measure(m1, static_cast<int>(part_index), staff_count, mnsh, fb_map, mpc, spanners_stopped);
                                 mpc.measure_written(m1);

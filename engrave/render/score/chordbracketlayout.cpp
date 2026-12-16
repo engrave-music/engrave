@@ -37,9 +37,9 @@ using namespace engrave::score::rendering::score;
 namespace {
 template <typename Fn>
 void for_each_chord_bracket(const Segment &segment, Fn &&fn) {
-    segment.for_each_effective_element([&](EngravingItem *item) {
+    segment.for_each_effective_element([&](const EngravingItem *item) {
         if (!item->is_chord()) return;
-        for (EngravingItem *child : to_chord(item)->el()) {
+        for (const EngravingItem *child : to_chord(item)->el()) {
             if (child && child->is_chord_bracket()) fn(to_chord_bracket(child));
         }
     });
@@ -52,7 +52,7 @@ void for_each_chord_bracket(const Segment &segment, Fn &&fn) {
 
 ChordBracketLayout::BracketVisualSpan ChordBracketLayout::bracket_visual_span(const ChordBracket *bracket) {
     const Chord *start_chord = bracket->chord();
-    EngravingItem *end_item = start_chord->segment()->effective_element(bracket->end_track());
+    const EngravingItem *end_item = start_chord->segment()->effective_element(bracket->end_track());
     const Chord *end_chord = end_item && end_item->is_chord() ? to_chord(end_item) : start_chord;
 
     const auto top_y = [](const Chord *chord) {
@@ -144,9 +144,9 @@ Shape ChordBracketLayout::bracket_collision_shape(const ChordBracket *bracket, c
 //---------------------------------------------------------
 //   layoutHorizontal
 //---------------------------------------------------------
-void ChordBracketLayout::layout_horizontal(LayoutDataStore &store, ChordBracket *bracket) {
-    Chord *owner = bracket->chord();
-    Segment *segment = owner->segment();
+void ChordBracketLayout::layout_horizontal(LayoutDataStore &store, const ChordBracket *bracket) {
+    const Chord *owner = bracket->chord();
+    const Segment *segment = owner->segment();
     const TrackRange range = bracket->part()->track_range();
     const BracketVisualSpan span = bracket_visual_span(bracket);
 
@@ -154,12 +154,12 @@ void ChordBracketLayout::layout_horizontal(LayoutDataStore &store, ChordBracket 
     const double base_x = owner->pos().x() + bracket->offset().x();
 
     for (track_idx_t track = range.start_track; track < range.end_track; ++track) {
-        EngravingItem *item = segment->effective_element(track);
+        const EngravingItem *item = segment->effective_element(track);
         if (!item || !item->is_chord()) {
             continue;
         }
 
-        Chord *chord = to_chord(item);
+        const Chord *chord = to_chord(item);
         ChordLayout::fill_shape(chord, store.mut_data(*chord));
         Shape chord_shape = chord->shape();
         static const auto ignored_types = [] {
@@ -190,13 +190,13 @@ void ChordBracketLayout::layout_horizontal(LayoutDataStore &store, ChordBracket 
 //   layoutSegment
 //---------------------------------------------------------
 
-void ChordBracketLayout::layout_segment(Segment *segment, LayoutContext &ctx) {
+void ChordBracketLayout::layout_segment(const Segment *segment, LayoutContext &ctx) {
     if (!segment) {
         return;
     }
 
-    for_each_chord_bracket(*segment, [&](ChordBracket *bracket) {
-        Chord *owner = bracket->chord();
+    for_each_chord_bracket(*segment, [&](const ChordBracket *bracket) {
+        const Chord *owner = bracket->chord();
         if (!owner || owner->segment() != segment || !bracket->part() || owner->on_tab_staff()) {
             return;
         }
@@ -222,7 +222,7 @@ void ChordBracketLayout::update_horizontal_spacing(const Segment *first_segment,
     }
 
     auto update_for_brackets = [&](const Segment *segment, const Shape &other_shape, bool right_side) {
-        for_each_chord_bracket(*segment, [&](ChordBracket *bracket) {
+        for_each_chord_bracket(*segment, [&](const ChordBracket *bracket) {
             const Chord *owner = bracket->chord();
             if (!owner || owner->on_tab_staff() || !bracket->visible() || !bracket->add_to_skyline() ||
                 bracket->right_side() != right_side) {
@@ -260,7 +260,7 @@ void ChordBracketLayout::update_horizontal_spacing(const Segment *first_segment,
 //   updateVerticalGeometry
 //---------------------------------------------------------
 
-void ChordBracketLayout::update_vertical_geometry(ChordBracket *bracket, LayoutContext &ctx) {
+void ChordBracketLayout::update_vertical_geometry(const ChordBracket *bracket, LayoutContext &ctx) {
     if (!bracket || !bracket->chord() || !bracket->chord()->segment()) {
         return;
     }
@@ -271,12 +271,12 @@ void ChordBracketLayout::update_vertical_geometry(ChordBracket *bracket, LayoutC
     ctx.mut_ldata(bracket)->set_pos_x(x);
 
     // Refresh cached shapes after restoring the segment-level position.
-    Chord *chord = bracket->chord();
-    Segment *segment = chord->segment();
+    const Chord *chord = bracket->chord();
+    const Segment *segment = chord->segment();
     ChordLayout::fill_shape(chord, ctx.mut_ldata(chord));
 
     const BracketVisualSpan span = bracket_visual_span(bracket);
     for (staff_idx_t staff_idx = span.top_staff; staff_idx <= span.bottom_staff; ++staff_idx) {
-        segment->create_shape(staff_idx);
+        segment->create_shape(staff_idx, ctx.mut_layout_data());
     }
 }

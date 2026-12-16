@@ -1422,7 +1422,6 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
     else if (note_bits & ::engrave::io::guitarpro::GuitarPro::note_sforzato) {
         OwnedPtr<Articulation> art(Factory::create_articulation(note->score()->dummy()));
         art->set_sym_id(SymId::ARTIC_ACCENT_ABOVE);
-        note->add(art.get());
         if (EditChord::toggle_articulation(note->score(), note, art.get())) {
             static_cast<void>(art.release());
         }

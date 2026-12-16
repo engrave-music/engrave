@@ -117,8 +117,8 @@ const SlurTieSegmentData *SlurTie::slur_segment_at(loia::usize n) const {
     return n < segs.size() ? &segs[n] : nullptr;
 }
 
-void SlurTie::move_segment_to_system(loia::u32 seg_idx, System *s) {
-    auto &segs = mutldata()->slur_segments;
+void SlurTie::move_segment_to_system(loia::u32 seg_idx, System *s, rendering::score::LayoutDataStore &store) const {
+    auto &segs = store.mut_data(*this)->slur_segments;
     IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
     SlurTieSegmentData &seg = segs[seg_idx];
     if (s) {
@@ -138,8 +138,10 @@ void SlurTie::move_segment_to_system(loia::u32 seg_idx, System *s) {
     }
 }
 
-loia::u32 SlurTie::get_next_layout_system_segment(System *system) {
-    auto &segs = mutldata()->slur_segments;
+void SlurTie::move_segment_to_system(loia::u32 seg_idx, System *s) { move_segment_to_system(seg_idx, s, ensure_layout_store()); }
+
+loia::u32 SlurTie::get_next_layout_system_segment(System *system, rendering::score::LayoutDataStore &store) const {
+    auto &segs = store.mut_data(*this)->slur_segments;
     loia::u32 found = loia::max_value<loia::u32>();
     loia::u32 detached = loia::max_value<loia::u32>();
     for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
@@ -158,13 +160,15 @@ loia::u32 SlurTie::get_next_layout_system_segment(System *system) {
         found = static_cast<loia::u32>(segs.size());
         segs.emplace_back();
     }
-    move_segment_to_system(found, system);
+    move_segment_to_system(found, system, store);
     return found;
 }
 
-void SlurTie::erase_slur_segments() {
-    if (!has_layout_data()) return;
-    auto &segs = mutldata()->slur_segments;
+loia::u32 SlurTie::get_next_layout_system_segment(System *system) { return get_next_layout_system_segment(system, ensure_layout_store()); }
+
+void SlurTie::erase_slur_segments(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return;
+    auto &segs = store.mut_data(*this)->slur_segments;
     for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         if (segs[i].system) {
             segs[i].system->remove_segment_ref(this, i);
@@ -172,6 +176,11 @@ void SlurTie::erase_slur_segments() {
         }
     }
     segs.clear();
+}
+
+void SlurTie::erase_slur_segments() {
+    if (!has_layout_data()) return;
+    erase_slur_segments(ensure_layout_store());
 }
 
 void SlurTie::erase_detached_slur_segments() {
@@ -222,8 +231,8 @@ PropertyValue SlurTie::property_default_impl(Pid id) const {
     }
 }
 
-void SlurTie::fixup_segments(unsigned nsegs) {
-    auto &segs = mutldata()->slur_segments;
+void SlurTie::fixup_segments(unsigned nsegs, rendering::score::LayoutDataStore &store) const {
+    auto &segs = store.mut_data(*this)->slur_segments;
     while (segs.size() > nsegs) {
         const loia::u32 idx = static_cast<loia::u32>(segs.size() - 1);
         if (segs.back().system) {
@@ -241,6 +250,8 @@ void SlurTie::fixup_segments(unsigned nsegs) {
         apply_slur_tie_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
     }
 }
+
+void SlurTie::fixup_segments(unsigned nsegs) { fixup_segments(nsegs, ensure_layout_store()); }
 
 double SlurTie::scaling_factor() const {
     if (is_slur()) {

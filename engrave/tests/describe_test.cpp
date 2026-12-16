@@ -70,10 +70,10 @@ const char *backend_name(engrave::Format format) {
 // One loaded corpus score per file, with the first live instance of each type.
 struct Corpus {
     loia::Vec<loia::Box<engrave::score::MasterScore>> scores;
-    loia::HashMap<ElementType, EngravingObject *> instances;
+    loia::HashMap<ElementType, const EngravingObject *> instances;
     loia::Vec<loia::String> unreadable;
 
-    void add(EngravingObject *object) { instances.try_emplace(object->type(), object); }
+    void add(const EngravingObject *object) { instances.try_emplace(object->type(), object); }
 
     // The engine's scanElements visits an item's children, not the item, so the
     // walk adds every level itself: the score's parts and staves, then each
@@ -86,9 +86,9 @@ struct Corpus {
             add(part);
             for (engrave::score::Staff *staff : part->staves()) add(staff);
         }
-        const auto scan = [this](engrave::score::EngravingItem *item) {
+        const auto scan = [this](const engrave::score::EngravingItem *item) {
             add(item);
-            item->scan_elements([this](engrave::score::EngravingItem *child) { add(child); });
+            item->scan_elements([this](const engrave::score::EngravingItem *child) { add(child); });
         };
         for (engrave::score::MeasureBase *base = score->first(); base; base = base->next()) {
             add(base);
@@ -104,7 +104,7 @@ struct Corpus {
         }
         // The engine's own walk reaches the system-level items (pages, systems,
         // instrument names, brackets) that the measure walk above does not.
-        score->scan_elements([this](engrave::score::EngravingItem *item) { add(item); });
+        score->scan_elements([this](const engrave::score::EngravingItem *item) { add(item); });
     }
 
     void load(const loia::String &file) {

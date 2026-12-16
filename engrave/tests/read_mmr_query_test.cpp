@@ -131,8 +131,8 @@ TEST("Read/PlaybackFinalizationPublishesStableReadsAndReplay") {
     CHECK(master.repeat_list(false).ticks() == 1920);
 
     TempoText *mark = nullptr;
-    master.scan_elements([&mark](EngravingItem *item) {
-        if (item->is_tempo_text()) mark = to_tempo_text(item);
+    master.scan_elements([&](const EngravingItem *item) {
+        if (item->is_tempo_text()) mark = to_tempo_text(master.resolve(ItemId{item->dom_id()}));
     });
     REQUIRE(mark != nullptr);
     const auto midi_before = document.export_score({.format = engrave::Format::MIDI});
@@ -194,8 +194,9 @@ TEST("Read/VoltaAndJumpReplayPublishesRepeatState") {
         REQUIRE(document, "{}", type);
         auto &master = master_of(**document);
         EngravingItem *target = nullptr;
-        master.scan_elements([&](EngravingItem *item) {
-            if ((loia::StrView(type) == "Volta" && item->is_volta()) || (loia::StrView(type) == "Jump" && item->is_jump())) target = item;
+        master.scan_elements([&](const EngravingItem *item) {
+            if ((loia::StrView(type) == "Volta" && item->is_volta()) || (loia::StrView(type) == "Jump" && item->is_jump()))
+                target = master.resolve(ItemId{item->dom_id()});
         });
         if (loia::StrView(type) == "Volta") {
             for (const auto &[tick, spanner] : master.spanner()) {

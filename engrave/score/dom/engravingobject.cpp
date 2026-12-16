@@ -426,7 +426,7 @@ void EngravingObject::move_to_dummy() {
     }
 }
 
-void EngravingObject::scan_elements(loia::FnRef<void(EngravingItem *)> func) { TreeDispatch::scan_elements(*this, func); }
+void EngravingObject::scan_elements(loia::FnRef<void(const EngravingItem *)> func) const { TreeDispatch::scan_elements(*this, func); }
 
 void EngravingObject::set_score(Score *s) { TreeDispatch::set_score(*this, s); }
 

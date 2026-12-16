@@ -356,13 +356,15 @@ void Accidental::set_accidental_type(AccidentalType t) {
     }
 }
 
-void Accidental::compute_mag() {
+void Accidental::compute_mag(rendering::score::LayoutDataStore &store) const {
     double m = layout_parent() ? layout_parent()->mag() : 1.0;
     if (is_small()) {
         m *= style().style_d(Sid::SMALL_NOTE_MAG);
     }
-    mutldata()->set_mag(m);
+    store.mut_data(*this)->set_mag(m);
 }
+
+void Accidental::compute_mag() { compute_mag(ensure_layout_store()); }
 
 //---------------------------------------------------------
 //   value2subtype

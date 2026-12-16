@@ -10,11 +10,11 @@ import :api;
 
 namespace engrave::score::rendering::score {
 struct DynamicsLayout {
-    static void layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void layout_dynamic(const Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
 
 private:
-    static void do_layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
-    static double compute_custom_text_offset(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void do_layout_dynamic(const Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
+    static double compute_custom_text_offset(const Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf);
     static void layout_dynamic_to_end_of_previous(const Dynamic *item, TextBase::LayoutData *ldata);
     static void manage_barline_collisions(const Dynamic *item, TextBase::LayoutData *ldata);
 };
@@ -68,20 +68,20 @@ private:
 struct LyricsLayout {
 private:
     struct LyricsLineRef {
-        LyricsLine *line = nullptr;
+        const LyricsLine *line = nullptr;
         loia::u32 seg_idx = 0;
     };
 
     struct LyricsVerse {
     private:
-        loia::Vec<Lyrics *> lyrics_;
+        loia::Vec<const Lyrics *> lyrics_;
         loia::Vec<LyricsLineRef> lines_;
     public:
-        inline void add_lyrics(Lyrics *l) { lyrics_.push_back(l); }
+        inline void add_lyrics(const Lyrics *l) { lyrics_.push_back(l); }
 
-        inline void add_line(LyricsLine *line, loia::u32 seg_idx) { lines_.push_back({line, seg_idx}); }
+        inline void add_line(const LyricsLine *line, loia::u32 seg_idx) { lines_.push_back({line, seg_idx}); }
 
-        inline const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
+        inline const loia::Vec<const Lyrics *> &lyrics() const { return lyrics_; }
 
         inline const loia::Vec<LyricsLineRef> &lines() const { return lines_; }
     };
@@ -93,21 +93,21 @@ public:
 
     static void layout(Lyrics *item, LayoutContext &ctx);
     static void layout(LyricsLine *item);
-    static void layout(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
+    static void layout(const LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
 
     static void compute_vertical_positions(System *system, LayoutContext &ctx);
 
 private:
     static void create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx);
 
-    static void layout_melisma_line(LyricsLine *line, LyricsLineSegmentData &seg);
-    static void layout_dashes(LyricsLine *line, LyricsLineSegmentData &seg);
+    static void layout_melisma_line(const LyricsLine *line, LyricsLineSegmentData &seg);
+    static void layout_dashes(const LyricsLine *line, LyricsLineSegmentData &seg);
 
-    static Lyrics *find_next_lyrics(const ChordRest *end_chord_rest, int verse_number,
-                                    loia::Optional<PlacementV> placement = loia::nullopt);
+    static const Lyrics *find_next_lyrics(const ChordRest *end_chord_rest, int verse_number,
+                                          loia::Optional<PlacementV> placement = loia::nullopt);
 
     static void compute_vertical_positions(staff_idx_t staff_idx, System *system, LayoutContext &ctx);
-    static void collect_lyrics_verses(staff_idx_t staff_idx, System *system, LyricsVersesMap &lyrics_verses_above,
+    static void collect_lyrics_verses(staff_idx_t staff_idx, const System *system, LyricsVersesMap &lyrics_verses_above,
                                       LyricsVersesMap &lyrics_verses_below);
 
     static void set_default_positions(staff_idx_t staff_idx, const LyricsVersesMap &lyrics_verses_above,
@@ -116,8 +116,9 @@ private:
     static void check_collisions_with_staff_elements(System *system, staff_idx_t staff_idx, LayoutContext &ctx,
                                                      const LyricsVersesMap &lyrics_verses_above,
                                                      const LyricsVersesMap &lyrics_verses_below);
-    static SkylineLine create_skyline_for_verse(int verse, bool north, const LyricsVersesMap &lyrics_verses, System *system);
-    static void move_this_verse_and_outer_ones(int verse, bool above, double diff, const LyricsVersesMap &lyrics_verses);
+    static SkylineLine create_skyline_for_verse(int verse, bool north, const LyricsVersesMap &lyrics_verses, const System *system);
+    static void move_this_verse_and_outer_ones(int verse, bool above, double diff, const LyricsVersesMap &lyrics_verses,
+                                               LayoutContext &ctx);
 
     static void add_to_skyline(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const LyricsVersesMap &lyrics_verses_above,
                                const LyricsVersesMap &lyrics_verses_below);
@@ -136,7 +137,7 @@ private:
 };
 
 struct MaskLayout {
-    static void compute_masks(LayoutContext &ctx, Page *page);
+    static void compute_masks(LayoutContext &ctx, const Page *page);
 
 private:
     struct SystemTextMaskSource {
@@ -148,10 +149,11 @@ private:
 
     static void compute_barline_masks(const Segment *barline_sement, const System *system,
                                       const loia::Vec<SystemTextMaskSource> &all_system_text, LayoutContext &ctx);
-    static void mask_barline_for_text(LayoutDataStore &store, BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text);
+    static void mask_barline_for_text(LayoutDataStore &store, const BarLine *barline,
+                                      const loia::Vec<SystemTextMaskSource> &all_system_text);
     static loia::Vec<SystemTextMaskSource> collect_all_system_text(const System *system);
 
-    static void compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &seg);
+    static void compute_slur_tie_masks(const SlurTie *slur_tie, SlurTieSegmentData &seg);
 
     static Shape create_filtered_item_shape(const Shape &overlying_item_shape, const Shape &masked_item_shape,
                                             const double collision_padding);
@@ -160,7 +162,7 @@ private:
 
     static void cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, double min_fragment_length);
 
-    static void mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx);
+    static void mask_tab_string_lines_for_frets(const Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx);
 };
 
 struct MeasureNumberLayout {

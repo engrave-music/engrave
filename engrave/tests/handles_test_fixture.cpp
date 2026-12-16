@@ -77,8 +77,8 @@ loia::String detail(const EngravingObject &object) {
 
 Note *first_note(Score &score) {
     Note *found = nullptr;
-    score.scan_elements([&found](EngravingItem *item) {
-        if (!found && item->is_note()) found = engrave::score::to_note(item);
+    score.scan_elements([&](const EngravingItem *item) {
+        if (!found && item->is_note()) found = engrave::score::to_note(score.resolve(engrave::score::ItemId{item->dom_id()}));
     });
     return found;
 }

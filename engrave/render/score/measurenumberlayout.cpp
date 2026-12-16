@@ -60,7 +60,7 @@ void MeasureNumberLayout::layout_measure_number(const MeasureNumber *item, Measu
             ldata->set_pos_x(0.0);
         }
     } else {
-        Segment *first_cr_seg = measure->first(SegmentType::CHORD_REST);
+        const Segment *first_cr_seg = measure->first(SegmentType::CHORD_REST);
         MeasureLayout::MeasureStartEndPos measure_start_end_pos =
             MeasureLayout::get_measure_start_end_pos(measure, first_cr_seg, item->staff_idx(), false, false, ctx);
 
@@ -165,10 +165,10 @@ void MeasureNumberLayout::layout_measure_number_base(const MeasureNumberBase *it
 }
 
 const Segment *MeasureNumberLayout::ref_barline_segment(const MeasureNumber *item, bool align_to_barline, AlignH h_placement) {
-    Segment *barline_seg = nullptr;
-    Measure *measure = item->measure();
+    const Segment *barline_seg = nullptr;
+    const Measure *measure = item->measure();
     if (align_to_barline || h_placement == AlignH::LEFT) {
-        for (Segment *seg = measure->rendered().first(); seg && seg->tick() == measure->tick() && seg->system() == measure->system();
+        for (const Segment *seg = measure->rendered().first(); seg && seg->tick() == measure->tick() && seg->system() == measure->system();
              seg = rendered_prev1_enabled(*seg, true)) {
             if (seg->is_type(SegmentType::BAR_LINE_TYPES) && seg->is_active()) {
                 barline_seg = seg;
@@ -176,7 +176,7 @@ const Segment *MeasureNumberLayout::ref_barline_segment(const MeasureNumber *ite
             }
         }
     } else {
-        for (Segment *seg = measure->first(SegmentType::CHORD_REST);
+        for (const Segment *seg = measure->first(SegmentType::CHORD_REST);
              seg && seg->tick() <= measure->end_tick() && seg->system() == measure->system(); seg = rendered_next1_enabled(*seg)) {
             if (seg->is_type(SegmentType::BAR_LINE_TYPES) && seg->is_active()) {
                 barline_seg = seg;
@@ -197,7 +197,7 @@ void MeasureNumberLayout::check_barline_collisions(const MeasureNumber *item, co
     const RectF &item_b_box = ldata->bbox();
     staff_idx_t staff_idx = item->staff_idx();
     staff_idx_t barline_staff = engrave::base::nidx;
-    System *system = item->measure()->system();
+    const System *system = item->measure()->system();
     if (placement == PlacementV::ABOVE) {
         barline_staff = system->prev_visible_staff(staff_idx);
     } else {
@@ -213,7 +213,7 @@ void MeasureNumberLayout::check_barline_collisions(const MeasureNumber *item, co
         return;
     }
 
-    BarLine *barline = to_bar_line(barline_seg->effective_element(staff2track(barline_staff)));
+    const BarLine *barline = to_bar_line(barline_seg->effective_element(staff2track(barline_staff)));
     if (!barline) {
         return;
     }

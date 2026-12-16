@@ -38,32 +38,32 @@ using namespace engrave::score::rendering::score;
 void SegmentLayout::layout_measure_independent_elements(const Segment &segment, track_idx_t track, const LayoutContext &ctx) {
 
     if (segment.is_just_type(SegmentType::KEY_SIG)) {
-        KeySig *ks = to_key_sig(segment.effective_element(track));
+        const KeySig *ks = to_key_sig(segment.effective_element(track));
         if (ks) {
             TLayout::layout_key_sig(ks, ctx.mut_ldata(ks), ctx.conf());
         }
     } else if (segment.is_just_type(SegmentType::CLEF)) {
-        Clef *cl = item_cast<Clef *>(segment.effective_element(track));
+        const Clef *cl = item_cast<const Clef *>(segment.effective_element(track));
         if (cl) {
             TLayout::layout_clef(cl, ctx.mut_ldata(cl), ctx.conf());
         }
     } else if (segment.is_type(SegmentType::HEADER_CLEF)) {
-        Clef *cl = item_cast<Clef *>(segment.effective_element(track));
+        const Clef *cl = item_cast<const Clef *>(segment.effective_element(track));
         if (cl) {
             TLayout::layout_clef(cl, ctx.mut_ldata(cl), ctx.conf());
         }
     } else if (segment.is_type(SegmentType::TIME_SIG)) {
-        TimeSig *ts = item_cast<TimeSig *>(segment.effective_element(track));
+        const TimeSig *ts = item_cast<const TimeSig *>(segment.effective_element(track));
         if (ts) {
             TLayout::layout_time_sig(ts, ctx.mut_ldata(ts), ctx);
         }
     } else if (segment.is_type(SegmentType::AMBITUS)) {
-        Ambitus *am = item_cast<Ambitus *>(segment.effective_element(track));
+        const Ambitus *am = item_cast<const Ambitus *>(segment.effective_element(track));
         if (am) {
             TLayout::layout_ambitus(am, ctx.mut_ldata(am), ctx);
         }
     } else if (segment.is_type(SegmentType::BAR_LINE)) {
-        BarLine *bl = to_bar_line(segment.effective_element(track));
+        const BarLine *bl = to_bar_line(segment.effective_element(track));
         if (bl) {
             TLayout::layout_bar_line(bl, ctx.mut_ldata(bl), ctx);
         }
@@ -80,7 +80,7 @@ void SegmentLayout::set_chord_mag(const Staff *staff, const Segment &segment, tr
     const double grace_note_mag = conf.style_d(Sid::GRACE_NOTE_MAG);
 
     for (track_idx_t t = start_track; t < end_track; ++t) {
-        ChordRest *cr = to_chord_rest(segment.effective_element(t));
+        const ChordRest *cr = to_chord_rest(segment.effective_element(t));
         if (!cr) {
             continue;
         }
@@ -92,8 +92,8 @@ void SegmentLayout::set_chord_mag(const Staff *staff, const Segment &segment, tr
 
         if (cr->is_chord()) {
             double grace_mag = m * grace_note_mag;
-            Chord *chord = to_chord(cr);
-            for (Chord *c : chord->grace_notes()) {
+            const Chord *chord = to_chord(cr);
+            for (const Chord *c : chord->grace_notes()) {
                 conf.mut_ldata(c)->set_mag(grace_mag);
             }
         }
@@ -101,16 +101,17 @@ void SegmentLayout::set_chord_mag(const Staff *staff, const Segment &segment, tr
     }
 }
 
-void SegmentLayout::check_staff_move_validity(const Segment &segment, track_idx_t start_track, track_idx_t end_track) {
+void SegmentLayout::check_staff_move_validity(const Segment &segment, track_idx_t start_track, track_idx_t end_track,
+                                              const LayoutContext &ctx) {
 
     IF_ASSERT_FAILED(segment.is_just_type(SegmentType::CHORD_REST)) { return; }
 
     for (track_idx_t t = start_track; t < end_track; ++t) {
-        ChordRest *cr = to_chord_rest(segment.effective_element(t));
+        const ChordRest *cr = to_chord_rest(segment.effective_element(t));
         if (cr) {
             // Check if requested cross-staff is possible
             if (cr->authored_staff_move() || cr->stored_staff_move() || (cr->has_layout_data() && cr->ldata()->has_effective_staff_move)) {
-                cr->check_staff_move_validity();
+                cr->check_staff_move_validity(ctx.mut_layout_data());
             }
         }
     }
@@ -131,8 +132,8 @@ void SegmentLayout::layout_chord_drumset(const Staff *staff, const Segment &segm
 
     const StaffType *st = staff->staff_type_for_element(&segment);
 
-    auto layout_drumset = [&conf](Chord *c, const Drumset *drumset, const StaffType *st, double spatium) {
-        for (Note *note : c->notes()) {
+    auto layout_drumset = [&conf](const Chord *c, const Drumset *drumset, const StaffType *st, double spatium) {
+        for (const Note *note : c->notes()) {
             int pitch = note->pitch();
             if (!drumset->is_valid(pitch)) {
                 // LOGD("unmapped drum note %d", pitch);
@@ -149,12 +150,12 @@ void SegmentLayout::layout_chord_drumset(const Staff *staff, const Segment &segm
 
     double spatium = conf.spatium();
     for (track_idx_t t = start_track; t < end_track; ++t) {
-        Chord *chord = item_cast<Chord *>(segment.effective_element(t), CastMode::MAYBE_BAD); // maybe Rest
+        const Chord *chord = item_cast<const Chord *>(segment.effective_element(t), CastMode::MAYBE_BAD); // maybe Rest
         if (!chord) {
             continue;
         }
 
-        for (Chord *c : chord->grace_notes()) {
+        for (const Chord *c : chord->grace_notes()) {
             layout_drumset(c, drumset, st, spatium);
         }
 
@@ -166,15 +167,15 @@ void SegmentLayout::compute_chords_up(const Segment &segment, track_idx_t start_
     IF_ASSERT_FAILED(segment.is_just_type(SegmentType::CHORD_REST)) { return; }
 
     for (track_idx_t t = start_track; t < end_track; ++t) {
-        ChordRest *cr = to_chord_rest(segment.effective_element(t));
+        const ChordRest *cr = to_chord_rest(segment.effective_element(t));
         if (!cr) {
             continue;
         }
 
         if (cr->is_chord()) {
-            Chord *chord = to_chord(cr);
+            const Chord *chord = to_chord(cr);
 
-            for (Chord *c : chord->grace_notes()) {
+            for (const Chord *c : chord->grace_notes()) {
                 ChordLayout::compute_up(c, ctx);
             }
 
@@ -187,15 +188,15 @@ void SegmentLayout::layout_chords_stem(const Segment &segment, track_idx_t start
     IF_ASSERT_FAILED(segment.is_just_type(SegmentType::CHORD_REST)) { return; }
 
     for (track_idx_t t = start_track; t < end_track; ++t) {
-        ChordRest *cr = to_chord_rest(segment.effective_element(t));
+        const ChordRest *cr = to_chord_rest(segment.effective_element(t));
         if (!cr) {
             continue;
         }
 
         if (cr->is_chord()) {
-            Chord *chord = to_chord(cr);
+            const Chord *chord = to_chord(cr);
 
-            for (Chord *c : chord->grace_notes()) {
+            for (const Chord *c : chord->grace_notes()) {
                 ChordLayout::layout_stem(c, ctx);
             }
 

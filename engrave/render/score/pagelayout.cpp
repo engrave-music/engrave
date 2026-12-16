@@ -109,7 +109,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
     System *next_system = nullptr;
     int system_idx = -1;
 
-    auto get_page_lock = [&ctx](MeasureBase *mb) -> const RangeLock * {
+    auto get_page_lock = [&ctx](const MeasureBase *mb) -> const RangeLock * {
         return mb && ctx.conf().view_mode() == LayoutMode::PAGE && mb->is_start_of_page_lock() ? mb->page_lock() : nullptr;
     };
 
@@ -156,10 +156,10 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
             } else {
                 distance = ctx.conf().style_absolute(Sid::STAFF_UPPER_BORDER);
                 bool fixed_distance = false;
-                for (MeasureBase *mb : ctx.mut_state().cur_system()->measures()) {
+                for (const MeasureBase *mb : ctx.state().cur_system()->measures()) {
                     if (mb->is_measure()) {
-                        Measure *m = to_measure(mb);
-                        Spacer *sp = m->vspacer_up(0);
+                        const Measure *m = to_measure(mb);
+                        const Spacer *sp = m->vspacer_up(0);
                         if (sp) {
                             if (sp->spacer_type() == SpacerType::FIXED) {
                                 distance = sp->absolute_gap();
@@ -223,7 +223,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         LOIA_DEBUG_ASSERT(ctx.state().cur_system() != next_system);
         ctx.mut_state().set_cur_system(next_system);
 
-        MeasureBase *end_mb = ctx.state().prev_system()->last();
+        const MeasureBase *end_mb = ctx.state().prev_system()->last();
         bool end_of_page_lock = end_mb && end_mb->is_end_of_page_lock();
         const MeasureBase *next_mb = end_mb ? end_mb->next_mm() : nullptr;
         bool page_lock_start = next_mb && next_mb->is_start_of_page_lock();
@@ -234,7 +234,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         if (!is_page_break && !page_lock) {
             double dist = SystemLayout::min_distance(ctx.mut_state().prev_system(), ctx.state().cur_system(), ctx) +
                           ctx.state().cur_system()->height();
-            Box *vbox = ctx.state().cur_system()->vbox();
+            const Box *vbox = ctx.state().cur_system()->vbox();
             if (vbox) {
                 if (footer_extension > 0) {
                     dist += footer_extension;
@@ -275,25 +275,25 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
 
     // All staves have been hidden, so correct last system's header
     System *last_sys = ctx.mut_state().page()->systems().back();
-    Measure *last_sys_measure = last_sys->first_measure();
+    const Measure *last_sys_measure = last_sys->first_measure();
     if (last_sys_measure) {
         MeasureLayout::add_system_header(last_sys_measure, false, ctx);
     }
 
     Fraction stick2 = Fraction(-1, 1);
     for (System *s : page->systems()) {
-        for (MeasureBase *mb : s->measures()) {
+        for (const MeasureBase *mb : s->measures()) {
             if (!mb->is_measure()) {
                 continue;
             }
-            Measure *m = to_measure(mb);
+            const Measure *m = to_measure(mb);
             if (stick2 == Fraction(-1, 1)) {
                 stick2 = m->tick();
             }
 
             for (loia::usize track = 0; track < ctx.dom().ntracks(); ++track) {
-                for (auto *segment : m->rendered()) {
-                    EngravingItem *e2 = segment->effective_element(track);
+                for (const auto *segment : m->rendered()) {
+                    const EngravingItem *e2 = segment->effective_element(track);
                     if (!e2) {
                         continue;
                     }
@@ -301,24 +301,24 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                         if (!ctx.dom().staff(track2staff(track))->layout_show()) {
                             continue;
                         }
-                        ChordRest *cr = to_chord_rest(e2);
+                        const ChordRest *cr = to_chord_rest(e2);
                         if (BeamLayout::is_start_of_cross_beam(cr)) { // layout cross staff beams
                             TLayout::layout_beam(cr->beam(), ctx);
                             BeamLayout::check_cross_pos_and_stem_consistency(cr->beam(), ctx);
                         }
                         if (TupletLayout::not_top_tuplet(cr)) {
                             // fix layout of tuplets
-                            DurationElement *de = cr;
+                            const DurationElement *de = cr;
                             while (de->tuplet() && de->tuplet()->elements().front() == de) {
-                                Tuplet *t = de->tuplet();
+                                const Tuplet *t = de->tuplet();
                                 TLayout::layout_tuplet(t, ctx);
                                 de = t;
                             }
                         }
 
                         if (cr->is_chord()) {
-                            Chord *c = to_chord(cr);
-                            for (Chord *cc : c->grace_notes()) {
+                            const Chord *c = to_chord(cr);
+                            for (const Chord *cc : c->grace_notes()) {
                                 if (cc->beam() && cc->beam()->rendered_elements().front() == cc) {
                                     TLayout::layout_beam(cc->beam(), ctx);
                                     BeamLayout::check_cross_pos_and_stem_consistency(cc->beam(), ctx);
@@ -331,11 +331,11 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                                 }
                             }
                             ArpeggioLayout::layout_arpeggio2(c->arpeggio(), ctx);
-                            for (EngravingItem *e : c->el()) {
+                            for (const EngravingItem *e : c->el()) {
                                 if (e->is_chord_bracket()) {
-                                    ChordBracket *bracket = to_chord_bracket(e);
+                                    const ChordBracket *bracket = to_chord_bracket(e);
                                     if (c->on_tab_staff()) {
-                                        TLayout::layout_item(bracket, ctx);
+                                        TLayout::layout_chord_bracket(bracket, ctx.mut_ldata(bracket), ctx.conf());
                                     } else {
                                         ChordBracketLayout::update_vertical_geometry(bracket, ctx);
                                     }
@@ -343,9 +343,9 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                             }
                             ChordLayout::layout_spanners(c, ctx);
                             if (c->tremolo_two_chord()) {
-                                TremoloTwoChord *t = c->tremolo_two_chord();
-                                Chord *c1 = t->chord1();
-                                Chord *c2 = t->chord2();
+                                const TremoloTwoChord *t = c->tremolo_two_chord();
+                                const Chord *c1 = t->chord1();
+                                const Chord *c2 = t->chord2();
                                 if (c1 && c2 && (c1->staff_move() || c2->staff_move())) {
                                     // For cross-staff tremolo, vertical justification may have changed
                                     // staff distances, and therefore also stem directions, so re-compute them
@@ -365,15 +365,15 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
 
     // If this is the last page we layout, we must also relayout the first barlines of the
     // next page, because they may have been altered while collecting the systems.
-    MeasureBase *last_of_this_page = ctx.mut_state().page()->systems().back()->measures().back();
-    MeasureBase *first_of_next_page = last_of_this_page ? last_of_this_page->next() : nullptr;
+    const MeasureBase *last_of_this_page = ctx.state().page()->systems().back()->measures().back();
+    const MeasureBase *first_of_next_page = last_of_this_page ? last_of_this_page->next() : nullptr;
     if (first_of_next_page && first_of_next_page->is_measure() && first_of_next_page->tick() > ctx.state().end_tick()) {
-        for (auto *rendered : to_measure(first_of_next_page)->rendered()) {
-            Segment &segment = *rendered;
+        for (const auto *rendered : to_measure(first_of_next_page)->rendered()) {
+            const Segment &segment = *rendered;
             if (!segment.is_type(SegmentType::BAR_LINE_TYPES)) {
                 continue;
             }
-            for (EngravingItem *item : segment.effective_elements()) {
+            for (const EngravingItem *item : segment.effective_elements()) {
                 if (item && item->is_bar_line()) {
                     TLayout::layout_bar_line2(to_bar_line(item), ctx);
                 }
@@ -432,16 +432,16 @@ void PageLayout::layout_cross_staff_slurs(LayoutContext &ctx, System *system) {
     Fraction etick = system->end_tick();
 
     const auto spanners = ctx.mut_layout_data().rendered_spanners(stick.ticks(), etick.ticks());
-    for (Spanner *sp : spanners) {
+    for (const Spanner *sp : spanners) {
         if (!sp->is_slur() || sp->tick() == etick || !system->staff(sp->staff_idx())->show()) {
             continue;
         }
-        Slur *slur = to_slur(sp);
+        const Slur *slur = to_slur(sp);
         if (slur->is_cross_staff() || slur->has_cross_beams()) {
             SlurTieLayout::layout_system(slur, system, ctx);
 
-            ChordRest *scr = to_chord_rest(slur->start_element());
-            ChordRest *ecr = to_chord_rest(slur->end_element());
+            const ChordRest *scr = to_chord_rest(slur->start_element());
+            const ChordRest *ecr = to_chord_rest(slur->end_element());
             if (scr && scr->is_chord()) {
                 ChordLayout::layout_articulations3(to_chord(scr), slur, ctx);
             }
@@ -466,6 +466,8 @@ void PageLayout::repair_shared_spanners(LayoutContext &ctx) {
 
         if (span->is_slur()) {
             Slur *slur = to_slur(span);
+            if (!slur->start_element()) static_cast<void>(slur->start_cr());
+            if (!slur->end_element()) static_cast<void>(slur->end_cr());
             loia::Vec<System *> covered;
             bool stale = false;
             Fraction end = slur->tick2();
@@ -603,12 +605,12 @@ void PageLayout::layout_artic_and_fingering_on_cross_staff_beams(LayoutContext &
             if (!segment.is_chord_rest_type()) {
                 continue;
             }
-            for (EngravingItem *item : segment.effective_elements()) {
+            for (const EngravingItem *item : segment.effective_elements()) {
                 if (!item || !item->is_chord()) {
                     continue;
                 }
 
-                Chord *c = to_chord(item);
+                const Chord *c = to_chord(item);
                 bool has_cross_beam = c->beam() && (c->beam()->cross() || c->staff_move() != 0);
                 if (!has_cross_beam) {
                     continue;
@@ -617,12 +619,12 @@ void PageLayout::layout_artic_and_fingering_on_cross_staff_beams(LayoutContext &
                 ChordLayout::layout_articulations(c, ctx);
                 ChordLayout::layout_articulations2(c, ctx, true);
 
-                for (Note *note : c->notes()) {
-                    for (EngravingItem *e : note->el()) {
+                for (const Note *note : c->notes()) {
+                    for (const EngravingItem *e : note->el()) {
                         if (!e || !e->is_fingering()) {
                             continue;
                         }
-                        Fingering *fingering = to_fingering(e);
+                        const Fingering *fingering = to_fingering(e);
                         if (fingering->is_on_cross_beam_side()) {
                             TLayout::layout_fingering(fingering, ctx.mut_ldata(fingering));
                             if (fingering->add_to_skyline()) {
@@ -747,7 +749,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     double y_bottom{0.0};
     double spacer_offset{0.0};
     bool vbox{false};
-    Spacer *next_spacer{nullptr};
+    const Spacer *next_spacer{nullptr};
     bool transfer_normal_bracket{false};
     bool transfer_curly_bracket{false};
     for (System *system : page->systems()) {
@@ -1012,14 +1014,14 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
     RectF system_b_box = system->ldata()->bbox();
     double x_default = 0.0;
     if (left) {
-        if (Measure *first_m = system->first_measure(); first_m && ctx.conf().style_b(Sid::DIVIDER_LEFT_ALIGN_TO_SYSTEM_BARLINE)) {
+        if (const Measure *first_m = system->first_measure(); first_m && ctx.conf().style_b(Sid::DIVIDER_LEFT_ALIGN_TO_SYSTEM_BARLINE)) {
             // Align to the outermost left system barline
             double left_most_system = first_m->x();
             for (const System *sys : system->page()->systems()) {
                 if (sys->vbox()) {
                     continue;
                 }
-                Measure *fm = sys->first_measure();
+                const Measure *fm = sys->first_measure();
                 if (fm) {
                     left_most_system = loia::min(left_most_system, fm->x());
                 }
@@ -1029,14 +1031,14 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
             x_default = 0.0;
         }
     } else {
-        if (Measure *last_m = system->last_measure(); last_m && ctx.conf().style_b(Sid::DIVIDER_RIGHT_ALIGN_TO_SYSTEM_BARLINE)) {
+        if (const Measure *last_m = system->last_measure(); last_m && ctx.conf().style_b(Sid::DIVIDER_RIGHT_ALIGN_TO_SYSTEM_BARLINE)) {
             // Align to the outermost right system barline
             double right_most_system = last_m->x() + last_m->width();
             for (const System *sys : system->page()->systems()) {
                 if (sys->vbox()) {
                     continue;
                 }
-                Measure *lm = sys->last_measure();
+                const Measure *lm = sys->last_measure();
                 if (lm) {
                     right_most_system = loia::max(right_most_system, lm->x() + lm->width());
                 }

@@ -942,8 +942,8 @@ void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildK
     }
 }
 
-void apply_guitar_bend_hold_overrides(GuitarBend &bend) {
-    GuitarBend::LayoutData *ldata = bend.mutldata();
+void apply_guitar_bend_hold_overrides(const GuitarBend &bend, rendering::score::LayoutDataStore &store) {
+    GuitarBend::LayoutData *ldata = store.mut_data(bend);
     ldata->hold_color = bend.configuration()->default_color();
     ldata->hold_line_width = 0.15_sp;
     ldata->hold_line_style = LineType::DASHED;
@@ -996,6 +996,13 @@ void apply_guitar_bend_hold_overrides(GuitarBend &bend) {
             case Pid::DASH_GAP_LEN: ldata->hold_dash_gap_len = value.to_double(); break;
             default: break;
         }
+    }
+}
+
+void apply_guitar_bend_hold_overrides(GuitarBend &bend) {
+    static_cast<void>(bend.mutldata());
+    if (auto *store = bend.score() ? bend.score()->layout_data_store() : nullptr) {
+        apply_guitar_bend_hold_overrides(bend, *store);
     }
 }
 

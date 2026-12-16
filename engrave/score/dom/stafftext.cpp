@@ -75,7 +75,7 @@ PropertyValue StaffText::property_default_impl(Pid id) const {
     }
 }
 
-void StaffText::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void StaffText::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (SoundFlag *sf = sound_flag()) {
         sf->scan_elements(func);
     }

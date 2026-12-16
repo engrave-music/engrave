@@ -102,10 +102,12 @@ public:
 
     bool empty() const;
 
-    loia::SmallVec<ChordRest *, 8> rendered_elements() const;
-    loia::Vec<ChordRest *> &rendered_elements();
-    void add_rendered(ChordRest *cr);
-    void remove_rendered(ChordRest *cr);
+    loia::Vec<const ChordRest *> rendered_elements() const;
+    loia::Vec<const ChordRest *> &rendered_elements();
+    void add_rendered(const ChordRest *cr);
+    void add_rendered(const ChordRest *cr, rendering::score::LayoutDataStore &store) const;
+    void remove_rendered(const ChordRest *cr);
+    void remove_rendered(const ChordRest *cr, rendering::score::LayoutDataStore &store) const;
 
     bool contains(const ChordRest *cr) const;
 
@@ -154,6 +156,7 @@ public:
     inline double slope() const { return ldata()->slope; }
 
     void compute_and_set_slope();
+    void compute_and_set_slope(rendering::score::LayoutDataStore &store) const;
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -169,23 +172,32 @@ public:
 
     inline int max_cr_move_impl() const { return ldata()->max_cr_move; }
 
-    void add_skyline(Skyline &);
+    void add_skyline(Skyline &) const;
+    void add_skyline(Skyline &sk, rendering::score::LayoutDataStore &store) const;
 
     void trigger_layout_impl();
 
-    bool has_all_rests();
+    bool has_all_rests() const;
 
     inline const loia::Vec<TremAnchor> &trem_anchors() const { return ldata()->trem_anchors; }
 
     inline loia::Vec<TremAnchor> &trem_anchors() { return mutldata()->trem_anchors; }
 
+    inline loia::Vec<TremAnchor> &trem_anchors(rendering::score::LayoutDataStore &store) const {
+        return store.mut_data(*this)->trem_anchors;
+    }
+
     inline const loia::Vec<BeamFragment> &beam_fragments() const { return ldata()->fragments; }
 
     inline loia::Vec<BeamFragment> &beam_fragments() { return mutldata()->fragments; }
 
+    inline loia::Vec<BeamFragment> &beam_fragments(rendering::score::LayoutDataStore &store) const {
+        return store.mut_data(*this)->fragments;
+    }
+
     struct LayoutData : BeamBase::LayoutData {
         loia::Vec<BeamFragment> fragments;
-        loia::Optional<loia::Vec<ChordRest *>> members;
+        loia::Optional<loia::Vec<const ChordRest *>> members;
         loia::Optional<staff_idx_t> visual_staff_idx;
         bool cross = false;
         bool full_cross = false;
@@ -198,6 +210,8 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Beam)
 
+    using BeamBase::clear_beam_segments;
+    void clear_beam_segments(rendering::score::LayoutDataStore &store) const;
     void clear_beam_segments_impl();
 
     inline const StaffType *tab() const { return ldata()->tab; }
@@ -243,9 +257,9 @@ inline const Beam *to_beam(const EngravingObject *e) {
 
 export namespace engrave::score {
 struct BeamGroupStep {
-    ChordRest *pending = nullptr;
-    ChordRest *discard = nullptr;
-    ChordRest *first = nullptr;
+    const ChordRest *pending = nullptr;
+    const ChordRest *discard = nullptr;
+    const ChordRest *first = nullptr;
     bool finish_before = false;
     bool finish_after = false;
     bool detach = false;
@@ -257,7 +271,7 @@ struct BeamGroupStep {
 loia::Vec<ChordRest *> compute_beam_group(ChordRest &anchor);
 loia::usize beam_fragment_bound(loia::Span<ChordRest *const> members);
 
-inline BeamGroupStep beam_group_step(ChordRest *pending, bool active, ChordRest *cr, BeamMode mode, bool grace) {
+inline BeamGroupStep beam_group_step(const ChordRest *pending, bool active, const ChordRest *cr, BeamMode mode, bool grace) {
     if (cr->is_rest() && mode == BeamMode::NONE && cr->on_jianpu_staff()) mode = BeamMode::AUTO;
     BeamGroupStep step;
     step.pending = pending;
@@ -318,7 +332,7 @@ public:
 
     inline Chord *chord() const { return to_chord(ownership_parent()); }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void set_tremolo_type(TremoloType t);
 
@@ -356,6 +370,7 @@ public:
     engrave::base::draw::PainterPath base_path(double stretch = 0) const;
 
     void compute_shape();
+    void compute_shape(rendering::score::LayoutDataStore &store) const;
 
 private:
     friend struct TxAccess;
@@ -397,7 +412,7 @@ public:
 
     inline Chord *chord() const { return to_chord(ownership_parent()); }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void set_tremolo_type(TremoloType t);
 
@@ -452,6 +467,8 @@ public:
 
     inline BeamFragment &beam_fragment() { return mutldata()->beam_fragment; }
 
+    inline BeamFragment &beam_fragment(rendering::score::LayoutDataStore &store) const { return store.mut_data(*this)->beam_fragment; }
+
     inline bool play_tremolo() const { return play_tremolo_; }
 
     inline void set_play_tremolo(bool v) {
@@ -471,6 +488,8 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(TremoloTwoChord)
 
+    using BeamBase::clear_beam_segments;
+    void clear_beam_segments(rendering::score::LayoutDataStore &store) const;
     void clear_beam_segments_impl();
 
     int max_cr_move_impl() const;
@@ -617,7 +636,7 @@ public:
 
     bool contains(const DurationElement *el) const;
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     void reset_impl();
 

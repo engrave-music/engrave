@@ -38,7 +38,7 @@ using namespace engrave::score::rendering::score;
 ///   all internal calculation is done in quarter spaces
 ///   using integers to eliminate all possibilities for rounding errors
 //-----------------------------------------------------------------------------
-double StemLayout::calc_default_stem_length(Chord *item, const LayoutContext &ctx) {
+double StemLayout::calc_default_stem_length(const Chord *item, const LayoutContext &ctx) {
     // returns default length even if the chord doesn't have a stem
     const MStyle &style = ctx.conf().style();
     const Chord::LayoutData *ldata = item->ldata();
@@ -118,7 +118,7 @@ double StemLayout::calc_default_stem_length(Chord *item, const LayoutContext &ct
 
     double final_stem_length = (chord_height / 4.0 * spatium) + ((stem_length / 4.0 * spatium) * item->intrinsic_mag());
     double extra_length = 0.;
-    Note *start_note = ldata->up ? item->down_note() : item->up_note();
+    const Note *start_note = ldata->up ? item->down_note() : item->up_note();
     if (!start_note->fixed()) {
         // when the chord's magnitude is < 1, the stem length with mag can find itself below the middle line.
         // in those cases, we have to add the extra amount to it to bring it to a minimum.
@@ -194,7 +194,7 @@ double StemLayout::stem_pos_x(const Chord *item) {
     double x_pos = ref_note->pos().x() + 0.5 * ref_note->width();
     if (item->is_grace_bend_end()) {
         const auto grace_before = item->grace_notes_before();
-        Chord *grace = grace_before.empty() ? nullptr : grace_before.front();
+        const Chord *grace = grace_before.empty() ? nullptr : grace_before.front();
         if (grace) {
             x_pos += grace->pos().x();
         }
@@ -390,7 +390,7 @@ int StemLayout::stem_optical_adjustment(const Chord *item, int stem_end_position
     return 0;
 }
 
-int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
+int StemLayout::calc_min_stem_length(const Chord *item, const LayoutContext &ctx) {
     int min_stem_length = 0; // in quarter spaces
     double spatium = item->spatium();
     const MStyle &style = ctx.conf().style();
@@ -407,9 +407,9 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
 
         int outside_staff_offset = 0;
         if (!staff->is_tab_staff(item->tick())) {
-            Note *line_note = ldata->up ? item->up_note() : item->down_note();
+            const Note *line_note = ldata->up ? item->up_note() : item->down_note();
             if (line_note->line() == ::engrave::score::invalid_line) {
-                line_note->update_layout_line();
+                line_note->update_layout_line(ctx.mut_layout_data());
             }
 
             int line = line_note->line();

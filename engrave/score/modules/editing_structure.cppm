@@ -55,6 +55,7 @@ void remove_measure_chain(MeasureBase *first, MeasureBase *last, bool move_staff
 void apply_measure_length(Measure *measure, Fraction length);
 void apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
 void apply_change_mmrest(Measure *input_m, Measure *mmr);
+void apply_change_mmrest(const Measure *input_m, Measure *mmr, rendering::score::LayoutDataStore &store);
 void apply_time_insertion(Score &score, Fraction tick, Fraction length, bool unmanaged);
 
 struct EditRehearsalMark {
@@ -101,14 +102,14 @@ private:
 };
 
 struct MMRestRun {
-    Measure *first;
-    Measure *last = nullptr;
+    const Measure *first;
+    const Measure *last = nullptr;
     int count = 0;
     Fraction duration{};
 };
 
 bool mm_rest_annotation(ElementType type);
-MMRestRun mm_rest_run(const Score &, const MStyle &, Measure *);
+MMRestRun mm_rest_run(const Score &, const MStyle &, const Measure *);
 loia::Vec<MMRestRun> mm_rest_plan(const Score &, const MStyle &);
 
 struct EditPageLocks {

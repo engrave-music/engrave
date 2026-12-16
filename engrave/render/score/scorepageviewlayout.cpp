@@ -42,7 +42,7 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
 
     state.set_end_tick(etick);
 
-    MeasureBase *m = nullptr;
+    const MeasureBase *m = nullptr;
     {
         m = score->tick2measure(stick);
         if (m == nullptr) {
@@ -86,7 +86,7 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
         }
         state.set_page_idx(page_idx);
 
-        MeasureBase *next_measure = nullptr;
+        const MeasureBase *next_measure = nullptr;
         if (system_index == 0) {
             next_measure = ctx.conf().is_show_v_box() ? score->first() : score->first_measure();
         } else {

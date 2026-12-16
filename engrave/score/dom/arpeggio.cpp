@@ -135,17 +135,20 @@ void Arpeggio::find_and_attach_to_chords() {
     }
 }
 
-void Arpeggio::find_and_attach_to_rendered_chords() {
+void Arpeggio::find_and_attach_to_rendered_chords() { find_and_attach_to_rendered_chords(ensure_layout_store()); }
+
+void Arpeggio::find_and_attach_to_rendered_chords(rendering::score::LayoutDataStore &store) const {
     const track_idx_t strack = track();
     const Chord *chord_value = chord();
     const auto bounds = arpeggio_bounds(*this, span_);
     if (!bounds) return;
-    const int prev_span = ldata()->span.value_or(0);
+    const auto *existing = store.find(*this);
+    const int prev_span = existing ? existing->span.value_or(0) : 0;
     track_idx_t last_track = strack;
     for (track_idx_t track = strack; track < bounds->end; ++track) {
-        EngravingItem *e = chord_value->segment()->effective_element(track);
+        const EngravingItem *e = chord_value->segment()->effective_element(track);
         if (e && e->is_chord()) {
-            to_chord(e)->set_layout_span_arpeggio(this);
+            to_chord(e)->set_layout_span_arpeggio(this, store);
             last_track = track;
         }
     }
@@ -154,13 +157,13 @@ void Arpeggio::find_and_attach_to_rendered_chords() {
     if (prev_span > new_span) {
         const track_idx_t prev_end = strack + loia::min(static_cast<track_idx_t>(prev_span), bounds->limit - strack);
         for (track_idx_t track = last_track + 1; track < prev_end; ++track) {
-            EngravingItem *e = chord_value->segment()->effective_element(track);
+            const EngravingItem *e = chord_value->segment()->effective_element(track);
             if (e && e->is_chord()) {
-                to_chord(e)->clear_layout_span_arpeggio(this);
+                to_chord(e)->clear_layout_span_arpeggio(this, store);
             }
         }
     }
-    mutldata()->span = new_span;
+    store.mut_data(*this)->span = new_span;
 }
 
 void Arpeggio::detach_from_chords(track_idx_t strack, track_idx_t etrack) {

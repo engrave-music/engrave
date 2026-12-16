@@ -73,7 +73,7 @@ DurationElement::~DurationElement() {
     }
 }
 
-Beam *DurationElement::beam() const { return is_chord_rest() ? to_chord_rest(this)->beam() : nullptr; }
+const Beam *DurationElement::beam() const { return is_chord_rest() ? to_chord_rest(this)->beam() : nullptr; }
 
 Fraction DurationElement::measure_repeat_ticks() const { return to_measure_repeat(this)->ticks_impl(); }
 

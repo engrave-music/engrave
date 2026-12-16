@@ -101,17 +101,17 @@ void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId star
 
 namespace {
 template <typename Fn>
-decltype(auto) visit_value_line_segments(SLine *line, Fn &&fn) {
+decltype(auto) visit_value_line_segments(const SLine *line, rendering::score::LayoutDataStore &store, Fn &&fn) {
     switch (line->type()) {
         case ElementType::LYRICSLINE:
-        case ElementType::PARTIAL_LYRICSLINE: return fn(static_cast<LyricsLine *>(line)->mutldata()->segments);
-        case ElementType::TRILL: return fn(static_cast<Trill *>(line)->mutldata()->segments);
-        case ElementType::VIBRATO: return fn(static_cast<Vibrato *>(line)->mutldata()->segments);
-        case ElementType::GLISSANDO: return fn(static_cast<Glissando *>(line)->mutldata()->segments);
-        case ElementType::GUITAR_BEND: return fn(static_cast<GuitarBend *>(line)->mutldata()->bend_segments);
+        case ElementType::PARTIAL_LYRICSLINE: return fn(store.mut_data(*static_cast<const LyricsLine *>(line))->segments);
+        case ElementType::TRILL: return fn(store.mut_data(*static_cast<const Trill *>(line))->segments);
+        case ElementType::VIBRATO: return fn(store.mut_data(*static_cast<const Vibrato *>(line))->segments);
+        case ElementType::GLISSANDO: return fn(store.mut_data(*static_cast<const Glissando *>(line))->segments);
+        case ElementType::GUITAR_BEND: return fn(store.mut_data(*static_cast<const GuitarBend *>(line))->bend_segments);
         default:
             if (line->is_text_line_base()) {
-                return fn(static_cast<TextLineBase *>(line)->mutldata()->segments);
+                return fn(store.mut_data(*static_cast<const TextLineBase *>(line))->segments);
             }
             ASSERT_X("SLine::visit_value_line_segments: unexpected type");
             loia::panic("SLine::visit_value_line_segments: unexpected type");
@@ -157,14 +157,14 @@ decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
 }
 
 template <typename Seg>
-void clear_segment_snap_links([[maybe_unused]] SLine *line, [[maybe_unused]] loia::u32 idx, [[maybe_unused]] Seg &seg) noexcept {
+void clear_segment_snap_links([[maybe_unused]] const SLine *line, [[maybe_unused]] loia::u32 idx, [[maybe_unused]] Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
         clear_snap_peer_links(SnapNode{line, idx}, seg.snapped_before, seg.snapped_after);
     }
 }
 
 template <typename Seg>
-void remap_segment_snap_links([[maybe_unused]] SLine *line, [[maybe_unused]] loia::u32 old_idx, [[maybe_unused]] loia::u32 new_idx,
+void remap_segment_snap_links([[maybe_unused]] const SLine *line, [[maybe_unused]] loia::u32 old_idx, [[maybe_unused]] loia::u32 new_idx,
                               [[maybe_unused]] Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
         remap_snap_peer_links(SnapNode{line, old_idx}, SnapNode{line, new_idx}, seg.snapped_before, seg.snapped_after);
@@ -195,9 +195,15 @@ loia::usize SLine::value_line_segment_count() const {
     return visit_value_line_segments_const(this, [](const auto &segs) { return segs.size(); });
 }
 
+LineSegmentDataBase *SLine::value_line_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const {
+    if (!is_layout_data_current()) return nullptr;
+    return visit_value_line_segments(this, store,
+                                     [idx](auto &segs) -> LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+}
+
 LineSegmentDataBase *SLine::value_line_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
-    return visit_value_line_segments(this, [idx](auto &segs) -> LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+    return value_line_segment_at(idx, ensure_layout_store());
 }
 
 const LineSegmentDataBase *SLine::value_line_segment_at(loia::usize idx) const {
@@ -211,9 +217,15 @@ loia::usize SLine::raw_value_line_segment_count() const {
     return visit_raw_value_line_segments_const(this, [](const auto &segs) { return segs.size(); });
 }
 
+LineSegmentDataBase *SLine::raw_value_line_segment_at(loia::usize idx, rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return nullptr;
+    return visit_value_line_segments(this, store,
+                                     [idx](auto &segs) -> LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+}
+
 LineSegmentDataBase *SLine::raw_value_line_segment_at(loia::usize idx) {
     if (!has_layout_data()) return nullptr;
-    return visit_value_line_segments(this, [idx](auto &segs) -> LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+    return raw_value_line_segment_at(idx, ensure_layout_store());
 }
 
 const LineSegmentDataBase *SLine::raw_value_line_segment_at(loia::usize idx) const {
@@ -222,9 +234,18 @@ const LineSegmentDataBase *SLine::raw_value_line_segment_at(loia::usize idx) con
         this, [idx](const auto &segs) -> const LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
 }
 
+LineSegmentDataBase *SLine::front_value_line_segment(rendering::score::LayoutDataStore &store) const {
+    return value_line_segment_at(0, store);
+}
+
 LineSegmentDataBase *SLine::front_value_line_segment() { return value_line_segment_at(0); }
 
 const LineSegmentDataBase *SLine::front_value_line_segment() const { return value_line_segment_at(0); }
+
+LineSegmentDataBase *SLine::back_value_line_segment(rendering::score::LayoutDataStore &store) const {
+    const loia::usize n = value_line_segment_count();
+    return n > 0 ? value_line_segment_at(n - 1, store) : nullptr;
+}
 
 LineSegmentDataBase *SLine::back_value_line_segment() {
     const loia::usize n = value_line_segment_count();
@@ -236,15 +257,16 @@ const LineSegmentDataBase *SLine::back_value_line_segment() const {
     return n > 0 ? value_line_segment_at(n - 1) : nullptr;
 }
 
-void SLine::move_value_line_segment_to_system(loia::u32 seg_idx, System *s) {
+void SLine::move_value_line_segment_to_system(loia::u32 seg_idx, System *s, rendering::score::LayoutDataStore &store) const {
     const ElementType seg_type = spanner_segment_type(type());
-    visit_value_line_segments(this, [&](auto &segs) {
+    visit_value_line_segments(this, store, [&](auto &segs) {
         IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
         auto &seg = segs[seg_idx];
         if (s) {
             seg.authored_ordinal = seg_idx;
             if constexpr (loia::is_same_v<loia::remove_cvref_t<decltype(seg)>, GuitarBendSegmentData>) {
-                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, seg);
+                apply_guitar_bend_segment_overrides(*static_cast<const GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, seg_idx},
+                                                    seg);
             } else {
                 apply_line_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, seg);
             }
@@ -264,9 +286,13 @@ void SLine::move_value_line_segment_to_system(loia::u32 seg_idx, System *s) {
     });
 }
 
-loia::u32 SLine::get_next_value_line_segment(System *system) {
+void SLine::move_value_line_segment_to_system(loia::u32 seg_idx, System *s) {
+    move_value_line_segment_to_system(seg_idx, s, ensure_layout_store());
+}
+
+loia::u32 SLine::get_next_value_line_segment(System *system, rendering::score::LayoutDataStore &store) const {
     loia::u32 found = loia::max_value<loia::u32>();
-    visit_value_line_segments(this, [&](auto &segs) {
+    visit_value_line_segments(this, store, [&](auto &segs) {
         loia::u32 detached = loia::max_value<loia::u32>();
         for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
             if (segs[i].system == system) {
@@ -285,13 +311,15 @@ loia::u32 SLine::get_next_value_line_segment(System *system) {
             segs.emplace_back();
         }
     });
-    move_value_line_segment_to_system(found, system);
+    move_value_line_segment_to_system(found, system, store);
     return found;
 }
 
-void SLine::fixup_value_line_segments(loia::u32 target_number) {
+loia::u32 SLine::get_next_value_line_segment(System *system) { return get_next_value_line_segment(system, ensure_layout_store()); }
+
+void SLine::fixup_value_line_segments(loia::u32 target_number, rendering::score::LayoutDataStore &store) const {
     const ElementType seg_type = spanner_segment_type(type());
-    visit_value_line_segments(this, [&](auto &segs) {
+    visit_value_line_segments(this, store, [&](auto &segs) {
         while (segs.size() > target_number) {
             const loia::u32 idx = static_cast<loia::u32>(segs.size() - 1);
             clear_segment_snap_links(this, idx, segs.back());
@@ -307,7 +335,8 @@ void SLine::fixup_value_line_segments(loia::u32 target_number) {
         for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
             segs[i].authored_ordinal = i;
             if constexpr (loia::is_same_v<loia::remove_cvref_t<decltype(segs[i])>, GuitarBendSegmentData>) {
-                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
+                apply_guitar_bend_segment_overrides(*static_cast<const GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, i},
+                                                    segs[i]);
             } else {
                 apply_line_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
             }
@@ -315,10 +344,12 @@ void SLine::fixup_value_line_segments(loia::u32 target_number) {
     });
 }
 
-void SLine::erase_value_line_segments() {
-    if (!has_layout_data()) return;
+void SLine::fixup_value_line_segments(loia::u32 target_number) { fixup_value_line_segments(target_number, ensure_layout_store()); }
+
+void SLine::erase_value_line_segments(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return;
     const ElementType seg_type = spanner_segment_type(type());
-    visit_value_line_segments(this, [&](auto &segs) {
+    visit_value_line_segments(this, store, [&](auto &segs) {
         for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
             clear_segment_snap_links(this, i, segs[i]);
             if (segs[i].system) {
@@ -330,10 +361,15 @@ void SLine::erase_value_line_segments() {
     });
 }
 
-void SLine::erase_detached_value_line_segments() {
+void SLine::erase_value_line_segments() {
     if (!has_layout_data()) return;
+    erase_value_line_segments(ensure_layout_store());
+}
+
+void SLine::erase_detached_value_line_segments(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return;
     const ElementType seg_type = spanner_segment_type(type());
-    visit_value_line_segments(this, [&](auto &segs) {
+    visit_value_line_segments(this, store, [&](auto &segs) {
         loia::u32 write = 0;
         for (loia::u32 read = 0; read < static_cast<loia::u32>(segs.size()); ++read) {
             if (!segs[read].system) {
@@ -352,11 +388,15 @@ void SLine::erase_detached_value_line_segments() {
     });
 }
 
-void SLine::sort_value_line_segments_by_system() {
-    before_write();
+void SLine::erase_detached_value_line_segments() {
     if (!has_layout_data()) return;
+    erase_detached_value_line_segments(ensure_layout_store());
+}
+
+void SLine::sort_value_line_segments_by_system(rendering::score::LayoutDataStore &store) const {
+    if (!store.find(*this)) return;
     const ElementType seg_type = spanner_segment_type(type());
-    visit_value_line_segments(this, [&](auto &segs) {
+    visit_value_line_segments(this, store, [&](auto &segs) {
         for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
             clear_segment_snap_links(this, i, segs[i]);
             if (segs[i].system) {
@@ -375,6 +415,12 @@ void SLine::sort_value_line_segments_by_system() {
             }
         }
     });
+}
+
+void SLine::sort_value_line_segments_by_system() {
+    before_write();
+    if (!has_layout_data()) return;
+    sort_value_line_segments_by_system(ensure_layout_store());
 }
 
 PointF SLine::line_pos(Grip grip, System **system) const {

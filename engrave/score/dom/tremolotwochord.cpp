@@ -347,22 +347,33 @@ PropertyValue TremoloTwoChord::property_default_impl(Pid property_id) const {
 //   scanElements
 //---------------------------------------------------------
 
-void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (chord() && chord()->tremolo_chord_type() == TremoloChordType::TREMOLO_SECOND_CHORD) {
         return;
     }
     EngravingItem::scan_elements_impl(func);
 }
 
-void TremoloTwoChord::clear_beam_segments_impl() {
-    if (Chord *c1 = chord1(); c1 && c1->has_layout_data() && c1->ldata()->beamlet && c1->ldata()->beamlet->beam == this) {
-        c1->clear_beamlet();
+void TremoloTwoChord::clear_beam_segments(rendering::score::LayoutDataStore &store) const {
+    if (const Chord *c1 = chord1(); c1) {
+        if (const auto *ld1 = store.find(*c1); ld1 && ld1->beamlet && ld1->beamlet->beam == this) {
+            store.mut_data(*c1)->beamlet = loia::nullopt;
+        }
     }
-    if (Chord *c2 = chord2(); c2 && c2->has_layout_data() && c2->ldata()->beamlet && c2->ldata()->beamlet->beam == this) {
-        c2->clear_beamlet();
+    if (const Chord *c2 = chord2(); c2) {
+        if (const auto *ld2 = store.find(*c2); ld2 && ld2->beamlet && ld2->beamlet->beam == this) {
+            store.mut_data(*c2)->beamlet = loia::nullopt;
+        }
     }
+    if (store.find(*this)) {
+        store.mut_data(*this)->beam_segments.clear();
+    }
+}
 
-    BeamBase::clear_beam_segments_impl();
+void TremoloTwoChord::clear_beam_segments_impl() {
+    if (auto *store = score_ ? score_->layout_data_store() : nullptr) {
+        clear_beam_segments(*store);
+    }
 }
 
 int TremoloTwoChord::max_cr_move_impl() const {

@@ -272,13 +272,15 @@ Parenthesis *LayoutDataStore::layout_right_paren(const EngravingItem &item) cons
     return found != layout_parens_.end() ? found->second.right : nullptr;
 }
 
-Parenthesis *LayoutDataStore::ensure_layout_paren(EngravingItem &item, DirectionH dir) {
+Parenthesis *LayoutDataStore::ensure_layout_paren(const EngravingItem &item, DirectionH dir) {
     LOIA_DEBUG_ASSERT(dir == DirectionH::LEFT || dir == DirectionH::RIGHT);
     auto &slot = layout_parens_[&item];
     Parenthesis *&target = (dir == DirectionH::LEFT) ? slot.left : slot.right;
     if (!target) {
         ScopedLayoutAllocation allocation(*this);
-        Parenthesis *paren = Factory::create_parenthesis(&item);
+        EngravingItem *parent = item.dom_id().is_layout_pool() ? layout_dom_pool_->get_unchecked(ItemId{item.dom_id()}) :
+                                                                 score_->resolve(ItemId{item.dom_id()});
+        Parenthesis *paren = parent ? Factory::create_parenthesis(parent) : Factory::create_parenthesis(score_->dummy());
         paren->set_track(item.track());
         paren->set_direction(dir);
         paren->set_generated(true);

@@ -32,7 +32,27 @@ import :spacing;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-VerticalGapData::VerticalGapData(const MStyle *style, bool first, System *sys, const Staff *st, SysStaff *sst, Spacer *next_spacer,
+static const Spacer *find_up_spacer(const System *system, staff_idx_t staff_idx, const Spacer *prev_down_spacer) {
+    if (staff_idx == engrave::base::nidx) {
+        return nullptr;
+    }
+    if (prev_down_spacer && prev_down_spacer->spacer_type() == SpacerType::FIXED) {
+        return prev_down_spacer;
+    }
+    const Spacer *spacer{prev_down_spacer};
+    for (const MeasureBase *mb : system->measures()) {
+        if (!(mb && mb->is_measure())) {
+            continue;
+        }
+        const Spacer *sp{to_measure(mb)->vspacer_up(staff_idx)};
+        if (sp && (!spacer || ((spacer->spacer_type() == SpacerType::UP) && (sp->gap() > spacer->gap())))) {
+            spacer = sp;
+        }
+    }
+    return spacer;
+}
+
+VerticalGapData::VerticalGapData(const MStyle *style, bool first, System *sys, const Staff *st, SysStaff *sst, const Spacer *next_spacer,
                                  double y)
     : style(style), system(sys), sys_staff(sst), staff(st), fixed_height_(first) {
     if (fixed_height_) {
@@ -42,7 +62,7 @@ VerticalGapData::VerticalGapData(const MStyle *style, bool first, System *sys, c
         normalised_spacing_ = system->y() + (sys_staff ? sys_staff->bbox().y() : 0.0) - y;
         max_actual_spacing_ = style->style_absolute(Sid::MAX_STAFF_SPREAD);
 
-        Spacer *spacer{staff ? system->up_spacer(staff->idx(), next_spacer) : nullptr};
+        const Spacer *spacer{staff ? find_up_spacer(system, staff->idx(), next_spacer) : nullptr};
 
         if (spacer) {
             fixed_spacer_ = spacer->spacer_type() == SpacerType::FIXED;

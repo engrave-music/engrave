@@ -66,7 +66,7 @@ void engrave::score::rendering::score::reset_score_layout_data(LayoutContext &ct
     if (ctx.state().is_layout_all()) {
         ctx.mut_layout_data().for_each_output([&](const EngravingItem &item, ItemLayoutData &) { reset_item_layout_data(item, ctx); });
     } else {
-        MeasureBase *m = ctx.mut_state().next_measure();
+        const MeasureBase *m = ctx.state().next_measure();
         while (m && m->tick() <= ctx.state().end_tick()) {
             reset_layout_data(m, ctx);
             m = m->next();

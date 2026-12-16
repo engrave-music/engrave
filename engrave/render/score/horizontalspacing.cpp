@@ -38,7 +38,7 @@ import :items;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-double HorizontalSpacing::compute_spacing_for_full_system(LayoutDataStore &store, System *system, double stretch_reduction,
+double HorizontalSpacing::compute_spacing_for_full_system(LayoutDataStore &store, const System *system, double stretch_reduction,
                                                           double squeeze_factor, bool override_min_measure_width) {
 
     const auto score_staves = system->score()->staves();
@@ -59,16 +59,17 @@ double HorizontalSpacing::compute_spacing_for_full_system(LayoutDataStore &store
     ctx.x_left_barrier = system->left_margin();
     ctx.system_is_full = true;
 
-    loia::Vec<Measure *> measure_group;
+    loia::Vec<const Measure *> measure_group;
     measure_group.reserve(system->measures().size());
 
-    for (MeasureBase *mb : system->measures()) {
+    for (const MeasureBase *mb : system->measures()) {
         if (mb->is_h_box()) {
             space_measure_group(store, measure_group, ctx);
             measure_group.clear();
 
             store.mut_data(*mb)->set_pos_x(ctx.x_cur);
-            mb->compute_min_width();
+            const HBox *hbox = to_h_box(mb);
+            store.mut_data(*mb)->set_width(hbox->absolute_from_spatium(hbox->box_width() + hbox->top_gap() + hbox->bottom_gap()));
             ctx.x_cur += mb->width();
         } else {
             measure_group.push_back(to_measure(mb));
@@ -80,7 +81,7 @@ double HorizontalSpacing::compute_spacing_for_full_system(LayoutDataStore &store
     return ctx.x_cur;
 }
 
-double HorizontalSpacing::update_spacing_for_last_added_measure(LayoutDataStore &store, System *system,
+double HorizontalSpacing::update_spacing_for_last_added_measure(LayoutDataStore &store, const System *system,
                                                                 bool start_of_continuous_layout_region) {
 
     const auto score_staves = system->score()->staves();
@@ -97,8 +98,8 @@ double HorizontalSpacing::update_spacing_for_last_added_measure(LayoutDataStore 
     loia::usize measure_count = system->measures().size();
     IF_ASSERT_FAILED(measure_count > 0) { return 0.0; }
 
-    MeasureBase *second_to_last = measure_count >= 2 ? system->measures()[measure_count - 2] : nullptr;
-    MeasureBase *last = system->measures()[measure_count - 1];
+    const MeasureBase *second_to_last = measure_count >= 2 ? system->measures()[measure_count - 2] : nullptr;
+    const MeasureBase *last = system->measures()[measure_count - 1];
 
     if (second_to_last) {
         ctx.x_cur = second_to_last->x();
@@ -111,21 +112,23 @@ double HorizontalSpacing::update_spacing_for_last_added_measure(LayoutDataStore 
 
     if (last->is_h_box()) {
         store.mut_data(*last)->set_pos_x(ctx.x_cur);
-        last->compute_min_width();
+        const HBox *hbox = to_h_box(last);
+        store.mut_data(*last)->set_width(hbox->absolute_from_spatium(hbox->box_width() + hbox->top_gap() + hbox->bottom_gap()));
         ctx.x_cur += last->width();
     } else if (!second_to_last || second_to_last->is_h_box() || start_of_continuous_layout_region) {
-        space_measure_group(store, loia::Vec<Measure *>::of(to_measure(last)), ctx);
+        space_measure_group(store, loia::Vec<const Measure *>::of(to_measure(last)), ctx);
     } else {
         ctx.start_meas = to_measure(last);
-        space_measure_group(store, loia::Vec<Measure *>::of(to_measure(second_to_last), to_measure(last)), ctx);
+        space_measure_group(store, loia::Vec<const Measure *>::of(to_measure(second_to_last), to_measure(last)), ctx);
     }
 
     return ctx.x_cur;
 }
 
-void HorizontalSpacing::squeeze_system_to_fit(LayoutDataStore &store, System *system, double &cur_sys_width, double target_sys_width) {
+void HorizontalSpacing::squeeze_system_to_fit(LayoutDataStore &store, const System *system, double &cur_sys_width,
+                                              double target_sys_width) {
 
-    Measure *first_measure = system->first_measure();
+    const Measure *first_measure = system->first_measure();
     if (!first_measure) {
         return;
     }
@@ -150,28 +153,28 @@ void HorizontalSpacing::squeeze_system_to_fit(LayoutDataStore &store, System *sy
     double smaller_step = 0.25 * squeeze_step;
     double width_reduction = 1 - smaller_step;
     while (cur_sys_width > target_sys_width && engrave::base::real_is_equal_or_more(width_reduction, 0.0)) {
-        for (MeasureBase *mb : system->measures()) {
+        for (const MeasureBase *mb : system->measures()) {
             if (!mb->is_measure()) {
                 continue;
             }
 
-            Measure *m = to_measure(mb);
+            const Measure *m = to_measure(mb);
             double prev_width = m->width();
-            for (Segment &segment : m->segments()) {
+            for (const Segment &segment : m->segments()) {
                 if (!segment.is_chord_rest_type()) {
                     continue;
                 }
                 double cur_segment_width = segment.width();
-                segment.set_width(cur_segment_width * width_reduction);
+                store.mut_data(segment)->set_width(cur_segment_width * width_reduction);
             }
-            m->respace_segments();
+            m->respace_segments(store);
             cur_sys_width += m->width() - prev_width;
         }
         width_reduction -= smaller_step;
     }
 }
 
-void HorizontalSpacing::justify_system(LayoutDataStore &store, System *system, double cur_sys_width, double target_system_width) {
+void HorizontalSpacing::justify_system(LayoutDataStore &store, const System *system, double cur_sys_width, double target_system_width) {
     double rest = target_system_width - cur_sys_width;
     if (engrave::base::real_is_null(rest)) {
         return;
@@ -181,12 +184,12 @@ void HorizontalSpacing::justify_system(LayoutDataStore &store, System *system, d
 
     loia::Vec<Spring> springs;
 
-    for (MeasureBase *mb : system->measures()) {
+    for (const MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
             continue;
         }
-        for (auto *rendered : to_measure(mb)->rendered()) {
-            Segment &s = *rendered;
+        for (const auto *rendered : to_measure(mb)->rendered()) {
+            const Segment &s = *rendered;
             if (s.is_chord_rest_type() && s.effective_ticks() > Fraction(0, 1) && s.ldata()->visible && s.enabled() &&
                 !s.all_elements_invisible()) {
                 double spring_const = 1 / s.stretch();
@@ -197,19 +200,19 @@ void HorizontalSpacing::justify_system(LayoutDataStore &store, System *system, d
         }
     }
 
-    stretch_segments_to_width(springs, rest);
+    stretch_segments_to_width(store, springs, rest);
 
     double x = system->left_margin();
-    for (MeasureBase *mb : system->measures()) {
+    for (const MeasureBase *mb : system->measures()) {
         if (mb->is_measure()) {
-            to_measure(mb)->respace_segments();
+            to_measure(mb)->respace_segments(store);
         }
         store.mut_data(*mb)->set_pos_x(x);
         x += mb->width();
     }
 }
 
-void HorizontalSpacing::space_measure_group(LayoutDataStore &store, const loia::Vec<Measure *> &measure_group,
+void HorizontalSpacing::space_measure_group(LayoutDataStore &store, const loia::Vec<const Measure *> &measure_group,
                                             HorizontalSpacingContext &ctx) {
     if (measure_group.empty()) {
         return;
@@ -217,24 +220,24 @@ void HorizontalSpacing::space_measure_group(LayoutDataStore &store, const loia::
 
     store.mut_data(*measure_group.front())->set_pos_x(ctx.x_cur);
 
-    loia::Vec<Segment *> seg_list;
+    loia::Vec<const Segment *> seg_list;
     seg_list.reserve(2 * measure_group.size());
 
     int start_seg_idx = -1;
-    for (Measure *measure : measure_group) {
+    for (const Measure *measure : measure_group) {
         if (measure == ctx.start_meas) {
             start_seg_idx = int(seg_list.size());
         }
-        for (auto *rendered : measure->rendered()) {
-            Segment &segment = *rendered;
+        for (const auto *rendered : measure->rendered()) {
+            const Segment &segment = *rendered;
             seg_list.push_back(&segment);
         }
     }
 
     IF_ASSERT_FAILED(!seg_list.empty()) { return; }
 
-    loia::Vec<SegmentPosition> segment_positions = space_segments(seg_list, start_seg_idx, ctx);
-    move_right_aligned_segments(segment_positions, ctx);
+    loia::Vec<SegmentPosition> segment_positions = space_segments(store, seg_list, start_seg_idx, ctx);
+    move_right_aligned_segments(store, segment_positions, ctx);
 
     set_positions_and_widths(store, segment_positions);
 
@@ -242,17 +245,18 @@ void HorizontalSpacing::space_measure_group(LayoutDataStore &store, const loia::
         enforce_minimum_measure_widths(store, measure_group);
     }
 
-    Measure *last_meas = measure_group.back();
+    const Measure *last_meas = measure_group.back();
     ctx.x_cur = last_meas->x() + last_meas->width();
 }
 
-loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(const loia::Vec<Segment *> &seg_list, int start_seg_idx,
-                                                                                HorizontalSpacingContext &ctx) {
+loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(LayoutDataStore &store,
+                                                                                const loia::Vec<const Segment *> &seg_list,
+                                                                                int start_seg_idx, HorizontalSpacingContext &ctx) {
     loia::Vec<SegmentPosition> placed_segments;
     placed_segments.reserve(seg_list.size());
 
     for (loia::usize i = 0; i < seg_list.size(); ++i) {
-        Segment *cur_seg = seg_list[i];
+        const Segment *cur_seg = seg_list[i];
         if (ignore_segment_for_spacing(cur_seg)) {
             placed_segments.emplace_back(cur_seg, ctx.x_cur, /*ignoreForSpacing*/ true);
             continue;
@@ -264,7 +268,7 @@ loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(
             continue;
         }
 
-        cur_seg->clear_width_offset();
+        cur_seg->clear_width_offset(store);
 
         if (placed_segments.empty() || ignore_all_segments_for_spacing(placed_segments)) {
             double x_first = get_first_segment_x_pos(cur_seg, ctx);
@@ -287,17 +291,17 @@ loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(
                 ctx.x_cur = loia::max(ctx.x_cur, x_min_system_header_dist);
             }
 
-            double chord_rest_seg_width = chord_rest_segment_natural_width(cur_seg, ctx);
+            double chord_rest_seg_width = chord_rest_segment_natural_width(store, cur_seg, ctx);
 
-            Segment *next_seg = i < seg_list.size() - 1 ? seg_list[i + 1] : nullptr;
+            const Segment *next_seg = i < seg_list.size() - 1 ? seg_list[i + 1] : nullptr;
             if (next_seg) {
                 double next_seg_leading_space = next_seg->extra_leading_space().to_absolute(ctx.spatium);
                 if (!engrave::base::real_is_null(next_seg_leading_space)) {
                     next_seg_leading_space = loia::max(next_seg_leading_space, -chord_rest_seg_width);
-                    cur_seg->add_width_offset(next_seg_leading_space);
+                    cur_seg->add_width_offset(next_seg_leading_space, store);
                 }
                 if (next_seg->is_chord_rest_type()) {
-                    apply_cross_beam_spacing_correction(cur_seg, next_seg, chord_rest_seg_width);
+                    apply_cross_beam_spacing_correction(store, cur_seg, next_seg, chord_rest_seg_width);
                 }
             }
 
@@ -327,7 +331,7 @@ bool HorizontalSpacing::ignore_all_segments_for_spacing(const loia::Vec<SegmentP
     return true;
 }
 
-void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
+void HorizontalSpacing::space_against_previous_segments(const Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
                                                         HorizontalSpacingContext &ctx) {
     double x = loia::lowest_value<double>();
     int prev_cr_segments_count = 0;
@@ -344,7 +348,7 @@ void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::
             continue;
         }
 
-        Segment *prev_seg = prev_seg_pos.segment;
+        const Segment *prev_seg = prev_seg_pos.segment;
         double x_prev_seg = prev_seg_pos.x_pos_in_system_coords;
 
         if (prev_seg->is_chord_rest_type()) {
@@ -403,8 +407,8 @@ void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::
 }
 
 bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &prev_seg_pos, const SegmentPosition &cur_seg_pos) {
-    Segment *prev_seg = prev_seg_pos.segment;
-    Segment *cur_seg = cur_seg_pos.segment;
+    const Segment *prev_seg = prev_seg_pos.segment;
+    const Segment *cur_seg = cur_seg_pos.segment;
 
     Fraction prev_seg_end_tick = prev_seg->tick() + prev_seg->effective_ticks();
     Fraction cur_seg_tick = cur_seg->tick();
@@ -454,7 +458,7 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
     return false;
 }
 
-void HorizontalSpacing::check_lyrics_against_left_margin(Segment *segment, double &x, HorizontalSpacingContext &ctx) {
+void HorizontalSpacing::check_lyrics_against_left_margin(const Segment *segment, double &x, HorizontalSpacingContext &ctx) {
     for (const Shape &staff_shape : segment->shapes()) {
         for (const ShapeElement &shape_el : staff_shape.elements()) {
             if (shape_el.is_type(ElementType::LYRICS)) {
@@ -483,7 +487,7 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
     for (loia::usize i = seg_positions.size(); i > 1; --i) {
         SegmentPosition &seg_pos = seg_positions[i - 1];
         double x = seg_pos.x_pos_in_system_coords;
-        Segment *seg = seg_pos.segment;
+        const Segment *seg = seg_pos.segment;
         if (!seg->measure()->is_last_in_system()) {
             break;
         }
@@ -524,7 +528,8 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
     }
 }
 
-double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segment *second_seg, const HorizontalSpacingContext &ctx) {
+double HorizontalSpacing::space_lyrics_against_barlines(const Segment *first_seg, const Segment *second_seg,
+                                                        const HorizontalSpacingContext &ctx) {
     if (!(first_seg->is_type(SegmentType::CHORD_REST) && second_seg->is_type(SegmentType::BAR_LINE_TYPES)) &&
         !(first_seg->is_type(SegmentType::BAR_LINE_TYPES) && second_seg->is_type(SegmentType::CHORD_REST))) {
         return 0.0;
@@ -533,8 +538,8 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
     double w = 0.0;
 
     bool cr_seg_is_before = first_seg->is_chord_rest_type();
-    Segment *cr_segment = cr_seg_is_before ? first_seg : second_seg;
-    Segment *barline_segment = cr_seg_is_before ? second_seg : first_seg;
+    const Segment *cr_segment = cr_seg_is_before ? first_seg : second_seg;
+    const Segment *barline_segment = cr_seg_is_before ? second_seg : first_seg;
 
     staff_idx_t nstaves = cr_segment->score()->nstaves();
 
@@ -548,7 +553,7 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
             continue;
         }
 
-        BarLine *barline = to_bar_line(barline_segment->effective_element(staff2track(staff_idx)));
+        const BarLine *barline = to_bar_line(barline_segment->effective_element(staff2track(staff_idx)));
         if (!barline || !barline->span_staff()) {
             continue;
         }
@@ -558,12 +563,12 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
         track_idx_t start_track = staff2track(staff_idx);
         track_idx_t end_track = staff2track(next_staff) + ::engrave::score::voices;
         for (track_idx_t track = start_track; track < end_track; ++track) {
-            ChordRest *chord_rest = to_chord_rest(cr_segment->effective_element(track));
+            const ChordRest *chord_rest = to_chord_rest(cr_segment->effective_element(track));
             if (!chord_rest) {
                 continue;
             }
 
-            for (Lyrics *lyrics : chord_rest->lyrics()) {
+            for (const Lyrics *lyrics : chord_rest->lyrics()) {
                 if (!(lyrics->avoid_barlines() && lyrics->visible() && lyrics->autoplace())) {
                     continue;
                 }
@@ -616,9 +621,10 @@ void HorizontalSpacing::check_large_time_sig_against_right_margin(loia::Vec<Segm
     }
 }
 
-void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx) {
+void HorizontalSpacing::move_right_aligned_segments(LayoutDataStore &store, loia::Vec<SegmentPosition> &placed_segments,
+                                                    const HorizontalSpacingContext &ctx) {
     for (loia::usize i = 0; i < placed_segments.size(); ++i) {
-        Segment *segment = placed_segments[i].segment;
+        const Segment *segment = placed_segments[i].segment;
         if (!segment->is_right_aligned()) {
             continue;
         }
@@ -631,7 +637,7 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
                 continue;
             }
 
-            Segment *following_seg = seg_pos.segment;
+            const Segment *following_seg = seg_pos.segment;
             if (following_seg->has_time_sig_above_staves()) {
                 continue;
             }
@@ -655,9 +661,9 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
                 next_seg_pos = placed_segments[j];
             }
             double next_seg_x = next_seg_pos.x_pos_in_system_coords;
-            Segment *prev_cr_seg = segment->prev(SegmentType::CHORD_REST);
+            const Segment *prev_cr_seg = segment->prev(SegmentType::CHORD_REST);
             if (prev_cr_seg) {
-                prev_cr_seg->add_width_offset(-next_seg_x + x);
+                prev_cr_seg->add_width_offset(-next_seg_x + x, store);
             }
         }
     }
@@ -666,12 +672,12 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
 void HorizontalSpacing::check_collisions_with_cross_staff_stems(const Segment *this_seg, const Segment *next_seg, staff_idx_t staff_idx,
                                                                 double &cur_min_dist) {
     // Returning true aborts the scan early, matching the original early returns.
-    loia::ignore = next_seg->any_effective_element([&](EngravingItem *item) {
+    loia::ignore = next_seg->any_effective_element([&](const EngravingItem *item) {
         if (item->v_staff_idx() != staff_idx) return false;
-        ChordRest *cr = to_chord_rest(item);
+        const ChordRest *cr = to_chord_rest(item);
         if (!cr->beam() || !cr->beam()->cross()) return false;
-        Chord *potential_colliding_chord = nullptr;
-        for (ChordRest *beam_element : cr->beam()->rendered_elements()) {
+        const Chord *potential_colliding_chord = nullptr;
+        for (const ChordRest *beam_element : cr->beam()->rendered_elements()) {
             if (beam_element->is_chord() && beam_element->parent() == this_seg) {
                 potential_colliding_chord = to_chord(beam_element);
                 break;
@@ -705,14 +711,14 @@ void HorizontalSpacing::check_collisions_with_cross_staff_stems(const Segment *t
     });
 }
 
-double HorizontalSpacing::chord_rest_segment_natural_width(Segment *segment, HorizontalSpacingContext &ctx) {
+double HorizontalSpacing::chord_rest_segment_natural_width(LayoutDataStore &store, const Segment *segment, HorizontalSpacingContext &ctx) {
     double duration_stretch = compute_segment_duration_stretch(segment, segment->prev(SegmentType::CHORD_REST));
 
-    Measure *measure = segment->measure();
+    const Measure *measure = segment->measure();
     double user_stretch = loia::clamp(measure->user_stretch(), 0.1, 10.0); // TODO: enforce via UI, not here
 
     double seg_total_stretch = duration_stretch * user_stretch;
-    segment->set_stretch(seg_total_stretch);
+    segment->set_stretch(seg_total_stretch, store);
 
     static constexpr Spatium default_quarter_note_space_spatium = 3.5_sp;
     double default_quarter_note_space_value = default_quarter_note_space_spatium.to_absolute(measure->spatium());
@@ -789,7 +795,7 @@ bool HorizontalSpacing::needs_cue_size_spacing(const Segment *segment) {
     IF_ASSERT_FAILED(segment->is_chord_rest_type()) { return false; }
 
     bool has_cue_sized_cr = false;
-    for (EngravingItem *item : segment->effective_elements()) {
+    for (const EngravingItem *item : segment->effective_elements()) {
         if (!item) {
             continue;
         }
@@ -804,7 +810,8 @@ bool HorizontalSpacing::needs_cue_size_spacing(const Segment *segment) {
     return has_cue_sized_cr;
 }
 
-void HorizontalSpacing::apply_cross_beam_spacing_correction(Segment *this_seg, Segment *next_seg, double &width) {
+void HorizontalSpacing::apply_cross_beam_spacing_correction(LayoutDataStore &store, const Segment *this_seg, const Segment *next_seg,
+                                                            double &width) {
     CrossBeamSpacing cross_beam_spacing = compute_cross_beam_spacing(this_seg, next_seg);
 
     const Score *score = this_seg->score();
@@ -814,10 +821,10 @@ void HorizontalSpacing::apply_cross_beam_spacing_correction(Segment *this_seg, S
     double displacement = score->note_head_width() - style.style_absolute(Sid::STEM_WIDTH);
 
     if (cross_beam_spacing.up_down && cross_beam_spacing.can_be_adjusted) {
-        this_seg->add_width_offset(displacement);
+        this_seg->add_width_offset(displacement, store);
         width += displacement;
     } else if (cross_beam_spacing.down_up && cross_beam_spacing.can_be_adjusted) {
-        this_seg->add_width_offset(-displacement);
+        this_seg->add_width_offset(-displacement, store);
         width -= displacement;
     }
 
@@ -845,23 +852,23 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
     // (which causes them to escape the previous cross-staff spacing checks) c) stemmed up->down (see #27786)
     const PaddingTable &padding_table = this_seg->score()->padding_tables().horizontal_padding_table();
     double dist = loia::lowest_value<double>();
-    next_seg->for_each_effective_element([&](EngravingItem *item) {
+    next_seg->for_each_effective_element([&](const EngravingItem *item) {
         if (!item->is_chord()) {
             return;
         }
 
-        Chord *chord = to_chord(item);
+        const Chord *chord = to_chord(item);
         if (!chord->stem() || chord->up() || !(chord->beam() && chord->beam()->cross())) {
             return;
         }
 
-        Beam *beam = chord->beam();
-        loia::Vec<ChordRest *> beam_elements = beam->rendered_elements();
-        Chord *prev_chord_on_beam = nullptr;
+        const Beam *beam = chord->beam();
+        const auto beam_elements = beam->rendered_elements();
+        const Chord *prev_chord_on_beam = nullptr;
         for (loia::usize i = 0; i < beam_elements.size(); ++i) {
             if (beam_elements[i] == chord) {
                 if (i > 0) {
-                    ChordRest *prev_chord_rest = beam_elements[i - 1];
+                    const ChordRest *prev_chord_rest = beam_elements[i - 1];
                     prev_chord_on_beam = prev_chord_rest->is_chord() ? to_chord(prev_chord_rest) : nullptr;
                 }
                 break;
@@ -882,7 +889,7 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
     return dist;
 }
 
-HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacing(Segment *this_seg, Segment *next_seg) {
+HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacing(const Segment *this_seg, const Segment *next_seg) {
     CrossBeamSpacing cross_beam_type;
 
     if (!this_seg->is_chord_rest_type() || !next_seg || !next_seg->is_chord_rest_type()) {
@@ -891,14 +898,14 @@ HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacin
 
     bool prevent_cross_staff_kerning = false;
     bool ensure_min_stem_distance = false;
-    this_seg->for_each_effective_element([&](EngravingItem *e) {
+    this_seg->for_each_effective_element([&](const EngravingItem *e) {
         if (!e->is_chord() || !e->visible() || !e->staff()->visible()) {
             return;
         }
 
-        Chord *this_chord = to_chord(e);
-        ChordRest *next_cr = to_chord_rest(next_seg->effective_element(this_chord->track()));
-        Chord *next_chord = next_cr && next_cr->is_chord() ? to_chord(next_cr) : nullptr;
+        const Chord *this_chord = to_chord(e);
+        const ChordRest *next_cr = to_chord_rest(next_seg->effective_element(this_chord->track()));
+        const Chord *next_chord = next_cr && next_cr->is_chord() ? to_chord(next_cr) : nullptr;
         if (!next_chord) {
             return;
         }
@@ -924,26 +931,26 @@ HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacin
 
     // Spacing can be adjusted for cross-beam cases only if there aren't
     // chords in other voices in this or next segment.
-    const bool skip_adjustment = this_seg->any_effective_element([&](EngravingItem *e) {
+    const bool skip_adjustment = this_seg->any_effective_element([&](const EngravingItem *e) {
         if (!e->is_chord_rest() || !e->staff()->visible()) {
             return false;
         }
-        ChordRest *this_cr = to_chord_rest(e);
+        const ChordRest *this_cr = to_chord_rest(e);
         if (!this_cr->visible() || this_cr->is_full_measure_rest() || (this_cr->is_rest() && to_rest(this_cr)->is_gap())) {
             return false;
         }
-        Beam *beam = this_cr->beam();
+        const Beam *beam = this_cr->beam();
         if (!beam && this_cr->actual_ticks() <= this_seg->effective_ticks()) {
             can_be_adjusted = false;
         }
         if (!beam || (beam->rendered_elements().size() == 2 && this_cr->up())) {
             return false;
         }
-        return next_seg->any_effective_element([&](EngravingItem *ee) {
+        return next_seg->any_effective_element([&](const EngravingItem *ee) {
             if (!ee->is_chord_rest() || !ee->staff()->visible()) {
                 return false;
             }
-            ChordRest *next_cr = to_chord_rest(ee);
+            const ChordRest *next_cr = to_chord_rest(ee);
             if (!next_cr->visible() || next_cr->is_full_measure_rest() || (this_cr->is_rest() && to_rest(this_cr)->is_gap())) {
                 return false;
             }
@@ -979,7 +986,7 @@ HorizontalSpacing::CrossBeamSpacing HorizontalSpacing::compute_cross_beam_spacin
     return cross_beam_type;
 }
 
-double HorizontalSpacing::compute_min_measure_width(Measure *m) {
+double HorizontalSpacing::compute_min_measure_width(const Measure *m) {
     const MStyle &style = m->style();
     double min_width = style.style_absolute(Sid::MIN_MEASURE_WIDTH);
     double max_sys_width = m->system()->width() - m->system()->left_margin();
@@ -993,7 +1000,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
         min_width *= (m->ticks() / m->timesig()).to_double();
     }
 
-    Segment *first_cr_segment = m->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
+    const Segment *first_cr_segment = m->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
     if (!first_cr_segment) {
         return min_width;
     }
@@ -1014,16 +1021,16 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
     return min_width;
 }
 
-void HorizontalSpacing::enforce_minimum_measure_widths(LayoutDataStore &store, const loia::Vec<Measure *> measure_group) {
+void HorizontalSpacing::enforce_minimum_measure_widths(LayoutDataStore &store, const loia::Vec<const Measure *> &measure_group) {
     for (loia::usize i = 0; i < measure_group.size(); ++i) {
-        Measure *measure = measure_group[i];
+        const Measure *measure = measure_group[i];
         if (measure->is_mm_rest()) {
             continue; // minimum mmRest width is already enforced during spacing
         }
         double min_width = compute_min_measure_width(measure);
         double diff = min_width - measure->width();
         if (diff > 0) {
-            stretch_measure_to_target_width(measure, min_width);
+            stretch_measure_to_target_width(store, measure, min_width);
             for (loia::usize j = i + 1; j < measure_group.size(); ++j) {
                 store.mut_data(*measure_group[j])->move_x(diff);
             }
@@ -1031,12 +1038,12 @@ void HorizontalSpacing::enforce_minimum_measure_widths(LayoutDataStore &store, c
     }
 }
 
-void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double target_width) {
+void HorizontalSpacing::stretch_measure_to_target_width(LayoutDataStore &store, const Measure *m, double target_width) {
     IF_ASSERT_FAILED(target_width > m->width()) { return; }
 
     loia::Vec<Spring> springs;
-    for (auto *rendered : m->rendered()) {
-        Segment &s = *rendered;
+    for (const auto *rendered : m->rendered()) {
+        const Segment &s = *rendered;
         if (s.is_chord_rest_type() && s.ldata()->visible && s.enabled() && !s.all_elements_invisible()) {
             double spring_const = 1 / s.stretch();
             double width = s.width() - s.width_offset();
@@ -1045,12 +1052,12 @@ void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double targe
         }
     }
 
-    stretch_segments_to_width(springs, target_width - m->width());
+    stretch_segments_to_width(store, springs, target_width - m->width());
 
-    m->respace_segments();
+    m->respace_segments(store);
 }
 
-void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, double width) {
+void HorizontalSpacing::stretch_segments_to_width(LayoutDataStore &store, loia::Vec<Spring> &springs, double width) {
     if (springs.empty() || engrave::base::real_is_equal_or_less(width, 0.0)) {
         return;
     }
@@ -1071,7 +1078,7 @@ void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, do
     for (const Spring &spring2 : springs) {
         if (force > spring2.pre_tension) {
             double new_width = force / spring2.spring_const;
-            spring2.segment->set_width(new_width + spring2.segment->width_offset());
+            store.mut_data(*spring2.segment)->set_width(new_width + spring2.segment->width_offset());
         }
     }
 }
@@ -1080,15 +1087,15 @@ void HorizontalSpacing::set_positions_and_widths(LayoutDataStore &store, const l
     loia::usize segments_size = segment_positions.size();
     for (loia::usize i = 0; i < segments_size; ++i) {
         const SegmentPosition &seg_pos = segment_positions[i];
-        Segment *cur_seg = seg_pos.segment;
+        const Segment *cur_seg = seg_pos.segment;
         double cur_x = seg_pos.x_pos_in_system_coords;
 
         if (seg_pos.ignore_for_spacing) {
-            cur_seg->set_width(0.0);
+            store.mut_data(*cur_seg)->set_width(0.0);
             continue;
         }
 
-        Segment *next_seg = cur_seg;
+        const Segment *next_seg = cur_seg;
         double next_x = cur_x;
         for (loia::usize j = i + 1; j < segments_size; ++j) {
             const SegmentPosition &next_seg_pos = segment_positions[j];
@@ -1099,8 +1106,8 @@ void HorizontalSpacing::set_positions_and_widths(LayoutDataStore &store, const l
             }
         }
 
-        Measure *cur_seg_measure = cur_seg->measure();
-        Measure *next_seg_measure = next_seg->measure();
+        const Measure *cur_seg_measure = cur_seg->measure();
+        const Measure *next_seg_measure = next_seg->measure();
 
         bool leading_non_cr_exception = ((next_seg->is_key_sig_type() || next_seg->is_time_sig_type() || next_seg->is_clef_type()) &&
                                          !cur_seg->is_type(SegmentType::BAR_LINE_TYPES));
@@ -1109,14 +1116,14 @@ void HorizontalSpacing::set_positions_and_widths(LayoutDataStore &store, const l
 
         double seg_width = compute_width_by_difference_from_next ? next_x - cur_x : cur_seg->min_right();
 
-        cur_seg->set_width(seg_width);
+        store.mut_data(*cur_seg)->set_width(seg_width);
 
         if (cur_seg_measure != next_seg_measure) {
-            cur_seg_measure->set_width(cur_x + seg_width - cur_seg_measure->x());
+            store.mut_data(*cur_seg_measure)->set_width(cur_x + seg_width - cur_seg_measure->x());
             store.mut_data(*next_seg_measure)->set_pos_x(cur_x + seg_width);
         }
 
-        cur_seg->set_x_pos_in_system_coords(cur_x);
+        cur_seg->set_x_pos_in_system_coords(cur_x, store);
 
         if (next_seg == cur_seg) {
             double next_seg_width = 0.0;
@@ -1125,7 +1132,7 @@ void HorizontalSpacing::set_positions_and_widths(LayoutDataStore &store, const l
                 if (next_seg->make_space_for_time_sig_above_staves()) {
                     next_seg_width = next_seg->min_right();
                 }
-                Segment *prev_seg = segment_positions[i - 1].segment;
+                const Segment *prev_seg = segment_positions[i - 1].segment;
                 double x_diff = segment_positions[i - 1].x_pos_in_system_coords - cur_x;
                 double min_space_for_prev_seg = x_diff + prev_seg->min_right();
                 if (prev_seg->trailer()) {
@@ -1137,14 +1144,14 @@ void HorizontalSpacing::set_positions_and_widths(LayoutDataStore &store, const l
             } else {
                 next_seg_width = next_seg->min_right();
             }
-            next_seg->set_width(next_seg_width);
-            next_seg_measure->set_width(next_x + next_seg_width - next_seg_measure->x());
-            next_seg->set_x_pos_in_system_coords(next_x);
+            store.mut_data(*next_seg)->set_width(next_seg_width);
+            store.mut_data(*next_seg_measure)->set_width(next_x + next_seg_width - next_seg_measure->x());
+            next_seg->set_x_pos_in_system_coords(next_x, store);
         }
     }
 }
 
-double HorizontalSpacing::get_first_segment_x_pos(Segment *segment, HorizontalSpacingContext &ctx) {
+double HorizontalSpacing::get_first_segment_x_pos(const Segment *segment, HorizontalSpacingContext &ctx) {
     const MStyle &style = segment->style();
 
     double x = 0.0;
@@ -1251,7 +1258,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
     }
 
     if (f->is_header_clef_type() && ns->has_time_sig_above_staves()) {
-        Segment *possible_key_sig = rendered_after(*f).where([](const Segment &s) { return s.is_active(); }).first();
+        const Segment *possible_key_sig = rendered_after(*f).where([](const Segment &s) { return s.is_active(); }).first();
         if (possible_key_sig && possible_key_sig->is_key_sig_type() && !ignore_segment_for_spacing(possible_key_sig)) {
             return 0.0;
         }
@@ -1670,17 +1677,17 @@ KerningType HorizontalSpacing::compute_note_kerning_type(const Note *note, const
         return KerningType::KERN_UNTIL_RIGHT_EDGE;
     }
 
-    EngravingObject *next_parent = item2->ownership_parent();
+    const EngravingObject *next_parent = item2->ownership_parent();
     if (next_parent && next_parent->is_note() && to_note(next_parent)->is_trill_cue_note()) {
         return KerningType::NON_KERNING;
     }
 
-    Chord *c = note->chord();
+    const Chord *c = note->chord();
     if (!c) {
         return KerningType::KERNING;
     }
     if (type2 == ElementType::LYRICS && c->is_melisma_end()) {
-        Note *melisma_end_note = c->up() ? c->down_note() : c->up_note();
+        const Note *melisma_end_note = c->up() ? c->down_note() : c->up_note();
         return note == melisma_end_note ? KerningType::NON_KERNING : KerningType::KERNING;
     }
     if (c->allow_kerning_above() && c->allow_kerning_below()) {
@@ -1717,7 +1724,7 @@ KerningType HorizontalSpacing::compute_stem_slash_kerning_type(const Chord *chor
     const Chord *next_chord = nullptr;
     if (item2->is_chord()) {
         next_chord = to_chord(item2);
-    } else if (EngravingObject *next_parent = item2->ownership_parent()) {
+    } else if (const EngravingObject *next_parent = item2->ownership_parent()) {
         if (next_parent->is_chord()) {
             next_chord = to_chord(next_parent);
         } else if (next_parent->is_note()) {
@@ -1745,7 +1752,7 @@ KerningType HorizontalSpacing::compute_lyrics_kerning_type(const Lyrics *lyrics1
     }
 
     if ((type2 == ElementType::NOTE || type2 == ElementType::REST) && lyrics1->style().style_b(Sid::LYRICS_MELISMA_FORCE)) {
-        LyricsLine *melisma_line = lyrics1->rendered_separator();
+        const LyricsLine *melisma_line = lyrics1->rendered_separator();
         if (melisma_line && melisma_line->is_end_melisma() && item2->tick() >= melisma_line->tick2()) {
             return KerningType::NON_KERNING;
         }

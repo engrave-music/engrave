@@ -35,7 +35,7 @@ struct TreeDispatch::Impl {
     static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
 
     struct Entry {
-        void (*scan_elements)(EngravingObject &, loia::FnRef<void(EngravingItem *)>);
+        void (*scan_elements)(const EngravingObject &, loia::FnRef<void(const EngravingItem *)>);
         void (*set_score)(EngravingObject &, Score *);
         void (*unlink_tracked)(EngravingObject &);
         void (*add)(EngravingItem &, EngravingItem *);
@@ -50,7 +50,9 @@ struct TreeDispatch::Impl {
         static_assert(loia::is_base_of_v<EngravingObject, T>);
         static_assert(!loia::is_base_of_v<EngravingItem, T>);
         return {
-            +[](EngravingObject &o, loia::FnRef<void(EngravingItem *)> func) { static_cast<T &>(o).T::scan_elements_impl(func); },
+            +[](const EngravingObject &o, loia::FnRef<void(const EngravingItem *)> func) {
+                static_cast<const T &>(o).T::scan_elements_impl(func);
+            },
             +[](EngravingObject &o, Score *s) { static_cast<T &>(o).T::set_score_impl(s); },
             +[](EngravingObject &o) { static_cast<T &>(o).T::unlink_tracked_impl(); },
             +[](EngravingItem &, EngravingItem *) {},
@@ -65,7 +67,9 @@ struct TreeDispatch::Impl {
     static constexpr Entry make_item_entry() noexcept {
         static_assert(loia::is_base_of_v<EngravingItem, T>);
         return {
-            +[](EngravingObject &o, loia::FnRef<void(EngravingItem *)> func) { static_cast<T &>(o).T::scan_elements_impl(func); },
+            +[](const EngravingObject &o, loia::FnRef<void(const EngravingItem *)> func) {
+                static_cast<const T &>(o).T::scan_elements_impl(func);
+            },
             +[](EngravingObject &o, Score *s) { static_cast<T &>(o).T::set_score_impl(s); },
             +[](EngravingObject &o) { static_cast<T &>(o).T::unlink_tracked_impl(); },
             +[](EngravingItem &i, EngravingItem *e) { static_cast<T &>(i).T::add_impl(e); },
@@ -267,7 +271,7 @@ struct TreeDispatch::Impl {
 
 constinit const loia::Array<TreeDispatch::Impl::Entry, 256> TreeDispatch::Impl::table = TreeDispatch::Impl::make_table();
 
-void TreeDispatch::scan_elements(EngravingObject &obj, loia::FnRef<void(EngravingItem *)> func) {
+void TreeDispatch::scan_elements(const EngravingObject &obj, loia::FnRef<void(const EngravingItem *)> func) {
     Impl::table[static_cast<unsigned char>(obj.type())].scan_elements(obj, func);
 }
 

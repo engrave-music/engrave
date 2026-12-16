@@ -174,8 +174,8 @@ static loia::usize next_visible_spanned_staff(const BarLine *bl) {
     return staff_idx;
 }
 
-void BarLine::calc_y() {
-    BarLine::LayoutData *data = mutldata();
+void BarLine::calc_y(rendering::score::LayoutDataStore &store) const {
+    BarLine::LayoutData *data = store.mut_data(*this);
     const bool eff_span_staff = span_staff();
     const int eff_span_from = span_from();
     const int eff_span_to = span_to();
@@ -283,6 +283,8 @@ void BarLine::calc_y() {
     data->y2 = y2;
 }
 
+void BarLine::calc_y() { calc_y(ensure_layout_store()); }
+
 bool BarLine::is_top() const {
     staff_idx_t idx = staff_idx();
     if (idx == 0) {
@@ -328,7 +330,7 @@ void BarLine::style_changed_impl() {
     EngravingItem::style_changed_impl();
 }
 
-void BarLine::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void BarLine::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     func(this);
     for (EngravingItem *e : el()) {
         if (e) e->scan_elements(func);

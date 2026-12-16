@@ -128,7 +128,7 @@ void Spacer::trigger_layout_impl() {
 
     // For the last notation system on a page, include the next system boundary
     // so page-end spacing can be recomputed without relaying out the whole score.
-    Measure *first_measure = system->first_measure();
+    const Measure *first_measure = system->first_measure();
     if (!first_measure) {
         m->trigger_layout();
         return;
@@ -137,7 +137,7 @@ void Spacer::trigger_layout_impl() {
     Fraction start_tick = first_measure->tick();
     Fraction end_tick = s->end_tick();
     if (next_system) {
-        if (Measure *next_first_measure = next_system->first_measure()) {
+        if (const Measure *next_first_measure = next_system->first_measure()) {
             end_tick = next_first_measure->tick();
         }
     }

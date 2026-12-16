@@ -569,6 +569,18 @@ Chord *Spanner::start_chord() {
     return nullptr;
 }
 
+const Chord *Spanner::start_chord() const {
+    if (anchor() != Anchor::CHORDREST) {
+        return nullptr;
+    }
+    const EngravingItem *se = start_element();
+    if (!se) {
+        se = find_start_chord();
+    }
+
+    return (se && se->is_chord()) ? to_chord(se) : nullptr;
+}
+
 Chord *Spanner::end_chord() {
     if (anchor() != Anchor::CHORDREST) {
         return nullptr;
@@ -588,6 +600,18 @@ Chord *Spanner::end_chord() {
     return nullptr;
 }
 
+const Chord *Spanner::end_chord() const {
+    if (anchor() != Anchor::CHORDREST) {
+        return nullptr;
+    }
+    const EngravingItem *ee = end_element();
+    if (!ee && type() == ElementType::SLUR) {
+        ee = find_end_chord();
+    }
+
+    return (ee && ee->is_chord()) ? to_chord(ee) : nullptr;
+}
+
 ChordRest *Spanner::start_cr() {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     EngravingItem *se = start_element();
@@ -601,6 +625,15 @@ ChordRest *Spanner::start_cr() {
     return (se && se->is_chord_rest()) ? to_chord_rest(se) : nullptr;
 }
 
+const ChordRest *Spanner::start_cr() const {
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
+    const EngravingItem *se = start_element();
+    if (!se || se->score() != score()) {
+        se = find_start_cr();
+    }
+    return (se && se->is_chord_rest()) ? to_chord_rest(se) : nullptr;
+}
+
 ChordRest *Spanner::end_cr() {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     EngravingItem *ee = end_element();
@@ -610,6 +643,15 @@ ChordRest *Spanner::end_cr() {
         if (!score() || !score()->is_layout_locked() || is_layout_owned()) {
             set_end_element_impl(ee);
         }
+    }
+    return (ee && ee->is_chord_rest()) ? to_chord_rest(ee) : nullptr;
+}
+
+const ChordRest *Spanner::end_cr() const {
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
+    const EngravingItem *ee = end_element();
+    if (!ee || ee->score() != score()) {
+        ee = find_end_cr();
     }
     return (ee && ee->is_chord_rest()) ? to_chord_rest(ee) : nullptr;
 }
@@ -957,26 +999,65 @@ void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (erased && has_layout_data()) score()->layout_data_store()->erase(*this);
 }
 
-void Spanner::erase_spanner_segments() {
+void Spanner::erase_spanner_segments(rendering::score::LayoutDataStore &store) const {
     if (is_slur_tie()) {
-        static_cast<SlurTie *>(this)->erase_slur_segments();
+        if (!store.find(*this)) return;
+        auto &segs = store.mut_data(*static_cast<const SlurTie *>(this))->slur_segments;
+        for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
+            if (segs[i].system) {
+                segs[i].system->remove_segment_ref(this, i);
+                segs[i].system = nullptr;
+            }
+        }
+        segs.clear();
         return;
     }
     if (is_s_line() || is_lyrics_line()) {
-        static_cast<SLine *>(this)->erase_value_line_segments();
-        if (is_guitar_bend()) {
-            static_cast<GuitarBend *>(this)->erase_hold_segments();
+        static_cast<const SLine *>(this)->erase_value_line_segments(store);
+        if (is_guitar_bend() && store.find(*this)) {
+            auto &segs = store.mut_data(*static_cast<const GuitarBend *>(this))->hold_segments;
+            for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
+                if (segs[i].system) {
+                    segs[i].system->remove_segment_ref(this, i, ElementType::GUITAR_BEND_HOLD_SEGMENT);
+                    segs[i].system = nullptr;
+                }
+            }
+            segs.clear();
         }
     }
 }
 
-void Spanner::erase_detached_segments() {
+void Spanner::erase_spanner_segments() {
+    if (!has_layout_data()) return;
+    erase_spanner_segments(ensure_layout_store());
+}
+
+void Spanner::erase_detached_segments(rendering::score::LayoutDataStore &store) const {
     if (is_slur_tie()) {
-        static_cast<SlurTie *>(this)->erase_detached_slur_segments();
+        if (!store.find(*this)) return;
+        auto &segs = store.mut_data(*static_cast<const SlurTie *>(this))->slur_segments;
+        loia::u32 write = 0;
+        for (loia::u32 read = 0; read < static_cast<loia::u32>(segs.size()); ++read) {
+            if (!segs[read].system) {
+                continue;
+            }
+            if (write != read) {
+                segs[write] = loia::move(segs[read]);
+                segs[write].authored_ordinal = write;
+                segs[write].system->remap_segment_ref(this, read, write);
+            }
+            ++write;
+        }
+        segs.resize(write);
         return;
     }
     if (is_s_line() || is_lyrics_line()) {
-        static_cast<SLine *>(this)->erase_detached_value_line_segments();
+        static_cast<const SLine *>(this)->erase_detached_value_line_segments(store);
     }
+}
+
+void Spanner::erase_detached_segments() {
+    if (!has_layout_data()) return;
+    erase_detached_segments(ensure_layout_store());
 }
 } // namespace engrave::score

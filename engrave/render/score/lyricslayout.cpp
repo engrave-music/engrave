@@ -39,7 +39,7 @@ using namespace engrave::score::rendering::score;
 
 void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
     if (!item->ownership_parent()) { // palette & clone trick
-        item->set_pos(PointF());
+        ctx.mut_ldata(item)->set_pos(PointF());
         TextLayout::layout_base_text_base1(item, ctx);
         return;
     }
@@ -114,7 +114,7 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
     }
 
     // Negate ChordRest offset
-    ChordRest *cr = item->chord_rest();
+    const ChordRest *cr = item->chord_rest();
     double x = -cr->x();
 
     /* Preserve the vertical position: a lyric's Y is set in computeVerticalPositions(). Necessary
@@ -181,7 +181,7 @@ void LyricsLayout::layout(LyricsLine *item) {
 
         const ChordRest *end_cr = nullptr;
         if (end_cr_seg && !end_cr_seg->empty()) {
-            for (EngravingItem *cr : end_cr_seg->effective_elements()) {
+            for (const EngravingItem *cr : end_cr_seg->effective_elements()) {
                 if (cr && cr->is_chord_rest()) {
                     end_cr = to_chord_rest(cr);
                     break;
@@ -199,7 +199,7 @@ void LyricsLayout::layout(LyricsLine *item) {
     }
 }
 
-void LyricsLayout::layout(LyricsLine *line, LyricsLineSegmentData &seg, [[maybe_unused]] LayoutContext &ctx) {
+void LyricsLayout::layout(const LyricsLine *line, LyricsLineSegmentData &seg, [[maybe_unused]] LayoutContext &ctx) {
     LOIA_DEBUG_ASSERT(line->is_partial_lyrics_line() || line->lyrics());
 
     seg.dashes.clear();
@@ -219,11 +219,11 @@ void LyricsLayout::layout(LyricsLine *line, LyricsLineSegmentData &seg, [[maybe_
     seg.shape.add(rect, line, spanner_segment_type(line->type()), false, seg.visible);
 }
 
-void LyricsLayout::layout_melisma_line(LyricsLine *lyrics_line, LyricsLineSegmentData &seg) {
+void LyricsLayout::layout_melisma_line(const LyricsLine *lyrics_line, LyricsLineSegmentData &seg) {
     const bool is_partial_lyrics_line = lyrics_line->is_partial_lyrics_line();
-    Lyrics *start_lyrics = lyrics_line->lyrics();
+    const Lyrics *start_lyrics = lyrics_line->lyrics();
 
-    System *system = seg.system;
+    const System *system = seg.system;
     if (!system) {
         return;
     }
@@ -250,14 +250,14 @@ void LyricsLayout::layout_melisma_line(LyricsLine *lyrics_line, LyricsLineSegmen
     seg.dashes.push_back(LineF(PointF(), seg.pos2()));
 }
 
-void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData &seg) {
+void LyricsLayout::layout_dashes(const LyricsLine *lyrics_line, LyricsLineSegmentData &seg) {
     const bool is_partial_lyrics_line = lyrics_line->is_partial_lyrics_line();
 
-    ChordRest *end_cr =
+    const ChordRest *end_cr =
         lyrics_line->end_element() && lyrics_line->end_element()->is_chord_rest() ? to_chord_rest(lyrics_line->end_element()) : nullptr;
-    Lyrics *end_lyrics = nullptr;
+    const Lyrics *end_lyrics = nullptr;
     if (end_cr) {
-        for (Lyrics *lyr : end_cr->lyrics()) {
+        for (const Lyrics *lyr : end_cr->lyrics()) {
             if (lyr->verse() == lyrics_line->verse()) {
                 end_lyrics = lyr;
                 break;
@@ -266,16 +266,16 @@ void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData 
     }
 
     // When the end element is a timetick segment rather than a chordrest, the start element should be a chord with a following repeat
-    ChordRest *start_cr = lyrics_line->start_element() && lyrics_line->start_element()->is_chord_rest() ?
-                              to_chord_rest(lyrics_line->start_element()) :
-                              nullptr;
+    const ChordRest *start_cr = lyrics_line->start_element() && lyrics_line->start_element()->is_chord_rest() ?
+                                    to_chord_rest(lyrics_line->start_element()) :
+                                    nullptr;
     bool has_following_jump = end_cr ? end_cr->has_following_jump_item() : (start_cr ? start_cr->has_following_jump_item() : false);
 
     if (!end_lyrics && !is_partial_lyrics_line && !has_following_jump) {
         return;
     }
 
-    System *system = seg.system;
+    const System *system = seg.system;
     if (!system) {
         return;
     }
@@ -351,17 +351,17 @@ void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData 
     }
 }
 
-Lyrics *LyricsLayout::find_next_lyrics(const ChordRest *end_chord_rest, int verse_number, loia::Optional<PlacementV> placement) {
+const Lyrics *LyricsLayout::find_next_lyrics(const ChordRest *end_chord_rest, int verse_number, loia::Optional<PlacementV> placement) {
     if (!end_chord_rest) {
         return nullptr;
     }
-    for (Segment *segment = end_chord_rest->segment()->next1(SegmentType::CHORD_REST); segment;
+    for (const Segment *segment = end_chord_rest->segment()->next1(SegmentType::CHORD_REST); segment;
          segment = segment->next1(SegmentType::CHORD_REST)) {
         if (!segment->effective_element(end_chord_rest->track())) {
             continue;
         }
-        ChordRest *next_cr = to_chord_rest(segment->effective_element(end_chord_rest->track()));
-        for (Lyrics *lyr : next_cr->lyrics()) {
+        const ChordRest *next_cr = to_chord_rest(segment->effective_element(end_chord_rest->track()));
+        for (const Lyrics *lyr : next_cr->lyrics()) {
             if (lyr->verse() == verse_number && (!placement || lyr->placement() == placement)) {
                 return lyr;
             }
@@ -441,25 +441,25 @@ void LyricsLayout::compute_vertical_positions(staff_idx_t staff_idx, System *sys
     add_to_skyline(system, staff_idx, ctx, lyrics_verses_above, lyrics_verses_below);
 }
 
-void LyricsLayout::collect_lyrics_verses(staff_idx_t staff_idx, System *system, LyricsVersesMap &lyrics_verses_above,
+void LyricsLayout::collect_lyrics_verses(staff_idx_t staff_idx, const System *system, LyricsVersesMap &lyrics_verses_above,
                                          LyricsVersesMap &lyrics_verses_below) {
     track_idx_t start_track = staff_idx * ::engrave::score::voices;
     track_idx_t end_track = start_track + ::engrave::score::voices;
 
-    for (MeasureBase *mb : system->measures()) {
+    for (const MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
             continue;
         }
-        for (Segment &segment : to_measure(mb)->segments()) {
+        for (const Segment &segment : to_measure(mb)->segments()) {
             if (!segment.is_chord_rest_type()) {
                 continue;
             }
             for (track_idx_t track = start_track; track < end_track; ++track) {
-                EngravingItem *element = segment.effective_element(track);
+                const EngravingItem *element = segment.effective_element(track);
                 if (!element) {
                     continue;
                 }
-                for (Lyrics *lyrics : to_chord_rest(element)->lyrics()) {
+                for (const Lyrics *lyrics : to_chord_rest(element)->lyrics()) {
                     int verse = lyrics->verse();
                     if (lyrics->place_above()) {
                         lyrics_verses_above[verse].add_lyrics(lyrics);
@@ -475,7 +475,7 @@ void LyricsLayout::collect_lyrics_verses(staff_idx_t staff_idx, System *system, 
         if (!ref.spanner || !ref.spanner->is_lyrics_line()) {
             continue;
         }
-        LyricsLine *lyrics_line = to_lyrics_line(ref.spanner);
+        const LyricsLine *lyrics_line = to_lyrics_line(ref.spanner);
         const LyricsLineSegmentData *seg = lyrics_line->lyrics_segment_at(ref.seg_idx);
         if (!seg || seg->system != system || seg->staff_idx() != staff_idx || engrave::base::real_is_null(seg->pos2().x())) {
             continue;
@@ -495,36 +495,42 @@ void LyricsLayout::set_default_positions(staff_idx_t staff_idx, const LyricsVers
     double lyrics_line_height_factor = ctx.conf().style_d(Sid::LYRICS_LINE_HEIGHT);
 
     const double max_verse_above = !lyrics_verses_above.empty() ? lyrics_verses_above.crbegin()->first : 0;
-    for (auto &pair : lyrics_verses_above) {
+    for (const auto &pair : lyrics_verses_above) {
         int verse = pair.first;
         const LyricsVerse &lyrics_verse = pair.second;
-        for (Lyrics *lyrics : lyrics_verse.lyrics()) {
+        for (const Lyrics *lyrics : lyrics_verse.lyrics()) {
             double y = -(max_verse_above - verse) * lyrics->line_spacing() * lyrics_line_height_factor;
             PointF default_pos = lyrics->default_pos();
             y += default_pos.y();
-            lyrics->set_y_relative_to_staff(y);
+            ctx.mut_ldata(lyrics)->set_pos_y(y - lyrics->chord_rest()->pos().y() - lyrics->staff_offset_y());
         }
         for (const LyricsLineRef &ref : lyrics_verse.lines()) {
             double y = -(max_verse_above - verse) * ref.line->line_spacing() * lyrics_line_height_factor;
-            if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
-                seg->pos.ry() += y + ref.line->base_line_shift();
+            if (ref.line->is_layout_data_current()) {
+                auto &segs = ctx.mut_ldata(ref.line)->segments;
+                if (ref.seg_idx < segs.size()) {
+                    segs[ref.seg_idx].pos.ry() += y + ref.line->base_line_shift();
+                }
             }
         }
     }
 
-    for (auto &pair : lyrics_verses_below) {
+    for (const auto &pair : lyrics_verses_below) {
         int verse = pair.first;
         const LyricsVerse &lyrics_verse = pair.second;
-        for (Lyrics *lyrics : lyrics_verse.lyrics()) {
+        for (const Lyrics *lyrics : lyrics_verse.lyrics()) {
             double y = staff_height + verse * lyrics->line_spacing() * lyrics_line_height_factor;
             PointF default_pos = lyrics->default_pos();
             y += default_pos.y();
-            lyrics->set_y_relative_to_staff(y);
+            ctx.mut_ldata(lyrics)->set_pos_y(y - lyrics->chord_rest()->pos().y() - lyrics->staff_offset_y());
         }
         for (const LyricsLineRef &ref : lyrics_verse.lines()) {
             double y = staff_height + verse * ref.line->line_spacing() * lyrics_line_height_factor;
-            if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
-                seg->pos.ry() += y + ref.line->base_line_shift();
+            if (ref.line->is_layout_data_current()) {
+                auto &segs = ctx.mut_ldata(ref.line)->segments;
+                if (ref.seg_idx < segs.size()) {
+                    segs[ref.seg_idx].pos.ry() += y + ref.line->base_line_shift();
+                }
             }
         }
     }
@@ -546,7 +552,7 @@ void LyricsLayout::check_collisions_with_staff_elements(System *system, staff_id
         double min_distance = -verse_skyline.min_distance(staff_skyline_north);
         if (min_distance < lyrics_min_dist) {
             double diff = lyrics_min_dist - min_distance;
-            move_this_verse_and_outer_ones(verse, true, -diff, lyrics_verses_above);
+            move_this_verse_and_outer_ones(verse, true, -diff, lyrics_verses_above, ctx);
         }
     }
 
@@ -556,19 +562,19 @@ void LyricsLayout::check_collisions_with_staff_elements(System *system, staff_id
         double min_distance = -staff_skyline_south.min_distance(verse_skyline);
         if (min_distance < lyrics_min_dist) {
             double diff = lyrics_min_dist - min_distance;
-            move_this_verse_and_outer_ones(verse, false, diff, lyrics_verses_below);
+            move_this_verse_and_outer_ones(verse, false, diff, lyrics_verses_below, ctx);
         }
     }
 }
 
-SkylineLine LyricsLayout::create_skyline_for_verse(int verse, bool north, const LyricsVersesMap &lyrics_verses, System *system) {
+SkylineLine LyricsLayout::create_skyline_for_verse(int verse, bool north, const LyricsVersesMap &lyrics_verses, const System *system) {
     double system_x = system->page_x();
 
     SkylineLine lyrics_skyline(north);
 
     if (lyrics_verses.count(verse) > 0) {
         const LyricsVerse &lyrics_verse = lyrics_verses.at(verse);
-        for (Lyrics *lyrics : lyrics_verse.lyrics()) {
+        for (const Lyrics *lyrics : lyrics_verse.lyrics()) {
             if (lyrics->add_to_skyline()) {
                 Shape lyrics_shape =
                     lyrics->high_res_shape().translated(PointF(lyrics->page_x() - system_x, lyrics->y_relative_to_staff()));
@@ -587,12 +593,16 @@ SkylineLine LyricsLayout::create_skyline_for_verse(int verse, bool north, const 
     return lyrics_skyline;
 }
 
-void LyricsLayout::move_this_verse_and_outer_ones(int verse, bool above, double diff, const LyricsVersesMap &lyrics_verses) {
+void LyricsLayout::move_this_verse_and_outer_ones(int verse, bool above, double diff, const LyricsVersesMap &lyrics_verses,
+                                                  LayoutContext &ctx) {
     for (const auto &[number, group] : lyrics_verses) {
         if (above ? number > verse : number < verse) continue;
-        for (Lyrics *lyrics : group.lyrics()) lyrics->move(PointF(0.0, diff));
+        for (const Lyrics *lyrics : group.lyrics()) ctx.mut_ldata(lyrics)->move(PointF(0.0, diff));
         for (const LyricsLineRef &ref : group.lines()) {
-            if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) seg->pos.ry() += diff;
+            if (ref.line->is_layout_data_current()) {
+                auto &segs = ctx.mut_ldata(ref.line)->segments;
+                if (ref.seg_idx < segs.size()) segs[ref.seg_idx].pos.ry() += diff;
+            }
         }
     }
 }
@@ -604,9 +614,9 @@ void LyricsLayout::add_to_skyline(System *system, staff_idx_t staff_idx, LayoutC
     double lyrics_vertical_padding =
         ctx.conf().style_absolute(Sid::LYRICS_MIN_BOTTOM_DISTANCE) - ctx.conf().style_absolute(Sid::MIN_VERTICAL_DISTANCE);
     Skyline &skyline = system->staff(staff_idx)->skyline();
-    for (auto &pair : lyrics_verses_above) {
+    for (const auto &pair : lyrics_verses_above) {
         const LyricsVerse &lyrics_verse = pair.second;
-        for (Lyrics *lyrics : lyrics_verse.lyrics()) {
+        for (const Lyrics *lyrics : lyrics_verse.lyrics()) {
             if (lyrics->add_to_skyline()) {
                 Shape lyrics_shape =
                     lyrics->high_res_shape().translated(PointF(lyrics->page_x() - system_x, lyrics->y_relative_to_staff()));
@@ -622,9 +632,9 @@ void LyricsLayout::add_to_skyline(System *system, staff_idx_t staff_idx, LayoutC
             }
         }
     }
-    for (auto &pair : lyrics_verses_below) {
+    for (const auto &pair : lyrics_verses_below) {
         const LyricsVerse &lyrics_verse = pair.second;
-        for (Lyrics *lyrics : lyrics_verse.lyrics()) {
+        for (const Lyrics *lyrics : lyrics_verse.lyrics()) {
             if (lyrics->add_to_skyline()) {
                 Shape lyrics_shape =
                     lyrics->high_res_shape().translated(PointF(lyrics->page_x() - system_x, lyrics->y_relative_to_staff()));
@@ -706,7 +716,7 @@ double LyricsLayout::lyrics_line_end_x(const LyricsLine *lyrics_line, const Lyri
 
     // Full dashes or melisma before a repeat - possibly with a partial dash/repeat on the other side of the repeat
     if (end_chord_rest && has_following_jump && !lyrics_line->next_lyrics()) {
-        Measure *end_measure = lyrics_line->find_end_measure();
+        const Measure *end_measure = lyrics_line->find_end_measure();
         // check if there is a partial lyrics line in a following measure
         if (repeat_has_partial_lyric_line(end_measure) || end_chord_rest == lyrics_line->start_element()) {
             return end_measure->ending_x_for_open_ended_lines();
@@ -730,7 +740,7 @@ double LyricsLayout::lyrics_line_end_x(const LyricsLine *lyrics_line, const Lyri
 }
 
 void LyricsLayout::adjust_lyrics_line_y_offset(const LyricsLine *lyrics_line, LyricsLineSegmentData &seg, const Lyrics *end_lyrics) {
-    ChordRest *end_chord_rest =
+    const ChordRest *end_chord_rest =
         lyrics_line->end_element() && lyrics_line->end_element()->is_chord_rest() ? to_chord_rest(lyrics_line->end_element()) : nullptr;
     const Lyrics *start_lyrics = lyrics_line->lyrics();
     const bool melisma = lyrics_line->is_end_melisma();
@@ -739,7 +749,7 @@ void LyricsLayout::adjust_lyrics_line_y_offset(const LyricsLine *lyrics_line, Ly
     if (lyrics_line->is_partial_lyrics_line()) {
         // A partial lyrics line's placement is independent of the lyrics around it, so only
         // take the Y from a lyric which is on the same side of the staff:
-        Lyrics *next_lyrics = find_next_lyrics(end_chord_rest, lyrics_line->verse(), lyrics_line->placement());
+        const Lyrics *next_lyrics = find_next_lyrics(end_chord_rest, lyrics_line->verse(), lyrics_line->placement());
         if (next_lyrics) {
             PointF next_lyrics_default_pos = next_lyrics->default_pos();
             seg.pos.set_y(next_lyrics->offset().y() + next_lyrics_default_pos.y());

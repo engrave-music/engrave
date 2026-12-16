@@ -194,7 +194,7 @@ struct Factory {
     static SystemText *create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::SYSTEM,
                                           ElementType type = ElementType::SYSTEM_TEXT);
 
-    static TappingText *create_tapping_text(Tapping *parent);
+    static TappingText *create_tapping_text(const Tapping *parent);
 
     static InstrumentChange *create_instrument_change(DummyParentOr<Segment> parent);
     static InstrumentChange *create_instrument_change(DummyParentOr<Segment> parent, const Instrument &instrument);

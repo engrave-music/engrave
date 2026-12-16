@@ -75,7 +75,7 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
 }
 
 System::BracketData *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, const BracketItem *bi, loia::usize column,
-                                                        staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, Measure *measure) {
+                                                        staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, const Measure *measure) {
     if (!measure) {
         return nullptr;
     }
@@ -141,7 +141,7 @@ System::BracketData *SystemHeaderLayout::create_bracket(System *system, LayoutCo
     return nullptr;
 }
 
-void SystemHeaderLayout::add_brackets(System *system, Measure *measure, LayoutContext &ctx) {
+void SystemHeaderLayout::add_brackets(System *system, const Measure *measure, LayoutContext &ctx) {
     if (system->staves().empty()) { // ignore vbox
         return;
     }
@@ -315,7 +315,7 @@ void SystemHeaderLayout::layout_brackets_vertical(System *system, LayoutContext 
     }
 }
 
-bool SystemHeaderLayout::stack_labels_vertically(System *system) {
+bool SystemHeaderLayout::stack_labels_vertically(const System *system) {
     const MStyle &style = system->style();
     // Ignore long/short overrides
     bool long_name = system->ldata()->use_long_names();
@@ -428,7 +428,7 @@ void SystemHeaderLayout::compute_stacked_brackets_width(const System *system, co
     }
 }
 
-double SystemHeaderLayout::name_width_including_group_brackets(InstrumentName *name, System *system) {
+double SystemHeaderLayout::name_width_including_group_brackets(const InstrumentName *name, const System *system) {
     const System::LayoutData *ldata = system->ldata();
     double group_brackets_width = ldata->group_brackets_width_at_staff_idx(name->effective_staff_idx());
     double result = name->width();
@@ -446,8 +446,8 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
     ldata->set_second_column_width(0.0);
     ldata->set_total_names_width(0.0);
 
-    loia::HashSet<Part *> parts_with_individual_staff_names;
-    loia::HashSet<Part *> parts_with_group_names;
+    loia::HashSet<const Part *> parts_with_individual_staff_names;
+    loia::HashSet<const Part *> parts_with_group_names;
 
     loia::Vec<InstrumentName *> group_names;
     loia::Vec<InstrumentName *> instrument_names;
@@ -501,7 +501,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
     for (staff_idx_t staff_idx = 0; staff_idx < system->staves().size(); ++staff_idx) {
         const SysStaff *sys_staff = system->staff(staff_idx);
         const Staff *staff = ctx.dom().staff(staff_idx);
-        Part *part = staff->part();
+        const Part *part = staff->part();
 
         if (!part->layout_show() || part->layout_visible_staves_count() == 0) {
             // We know that the part is hidden in the entire score so safe to skip
@@ -560,7 +560,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         if (shared_staff_name->ldata()->column() == 0) {
             continue;
         }
-        Part *part = ctx.dom().staff(shared_staff_name->staff_idx())->part();
+        const Part *part = ctx.dom().staff(shared_staff_name->staff_idx())->part();
         for (staff_idx_t idx : part->stave_idx_list()) {
             if (InstrumentName *n = system->staff(idx)->name(InstrumentNameRole::STAFF); n && !n->ldata()->is_skip_draw()) {
                 ldata->set_total_names_width(loia::max(ldata->total_names_width(), sum_width(shared_staff_name, n)));
@@ -593,7 +593,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         if (instr_name->ldata()->column() == 0) {
             continue;
         }
-        Part *part = ctx.dom().staff(instr_name->staff_idx())->part();
+        const Part *part = ctx.dom().staff(instr_name->staff_idx())->part();
         if (instr_name->instrument_name_type() == InstrumentNameType::LONG && system->visible_staves_of_part(part).size() % 2 == 0) {
             continue;
         }
@@ -697,7 +697,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         const RectF &bbox = group_name->ldata()->bbox();
         double y_center = 0.5 * (bbox.bottom() + bbox.top());
 
-        loia::Vec<Part *> visible_parts = system->visible_parts_of_group(idx, group_name->ldata()->end_idx_of_group());
+        const auto visible_parts = system->visible_parts_of_group(idx, group_name->ldata()->end_idx_of_group());
         loia::usize visible_parts_count = visible_parts.size();
         DO_ASSERT(visible_parts_count > 0);
 
@@ -705,12 +705,12 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         double y2 = 0;
 
         if (visible_parts_count % 2 == 0) {
-            Part *part_above_mid = visible_parts[visible_parts_count / 2 - 1];
+            const Part *part_above_mid = visible_parts[visible_parts_count / 2 - 1];
             staff_idx_t staff_idx_above_mid = system->last_visible_sys_staff_of_part(part_above_mid);
             DO_ASSERT(staff_idx_above_mid != engrave::base::nidx);
             SysStaff *staff_above_mid = system->staff(staff_idx_above_mid);
 
-            Part *part_below_mid = visible_parts[visible_parts_count / 2];
+            const Part *part_below_mid = visible_parts[visible_parts_count / 2];
             staff_idx_t staff_idx_below_mid = system->first_visible_sys_staff_of_part(part_below_mid);
             DO_ASSERT(staff_idx_below_mid != engrave::base::nidx);
             SysStaff *staff_below_mid = system->staff(staff_idx_below_mid);
@@ -722,7 +722,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
             continue;
         }
 
-        Part *mid_part = visible_parts[visible_parts_count / 2];
+        const Part *mid_part = visible_parts[visible_parts_count / 2];
         InstrumentName *instr_name = system->staff(*mid_part->stave_idx_list().begin())->name(InstrumentNameRole::PART);
         loia::Vec<staff_idx_t> visible_staves = system->visible_staves_of_part(mid_part);
         loia::usize visible_staves_count = visible_staves.size();
@@ -887,14 +887,14 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system, Lay
             return;
         }
 
-        loia::Vec<Part *> visible_parts_of_group = system->visible_parts_of_group(staff_idx, name->ldata()->end_idx_of_group());
+        const auto visible_parts_of_group = system->visible_parts_of_group(staff_idx, name->ldata()->end_idx_of_group());
         loia::usize visible_parts_count = visible_parts_of_group.size();
         if (visible_parts_count % 2 == 0) {
             store.mut_data(*name)->set_pos_x(total_names_width - bbox.right());
             return;
         }
 
-        Part *center_part = visible_parts_of_group[visible_parts_count / 2];
+        const Part *center_part = visible_parts_of_group[visible_parts_count / 2];
         if (InstrumentName *instr_name = system->staff(*center_part->stave_idx_list().begin())->name(InstrumentNameRole::PART)) {
             store.mut_data(*name)->set_pos_x(instr_name->x() + instr_name->ldata()->bbox().left() - bbox.right() -
                                              ldata->instrument_name_offset());
@@ -1000,14 +1000,16 @@ InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staf
     return iname;
 }
 
-loia::String SystemHeaderLayout::formatted_instrument_name(System *system, Part *part, const Fraction &tick, bool long_names) {
-    Instrument *instr = part->instrument(tick);
+loia::String SystemHeaderLayout::formatted_instrument_name(const System *system, const Part *part, const Fraction &tick, bool long_names) {
+    const Instrument *instr = part->instrument(tick);
     const InstrumentLabel &label = instr->instrument_label();
 
     const MStyle &style = system->style();
     bool trailing_dot = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
 
-    if (system->ldata()->parts_with_group_name().contains(part)) {
+    const auto &parts_with_group = system->ldata()->parts_with_group_name();
+    if (loia::any_of(parts_with_group.begin(), parts_with_group.end(),
+                     [part](const auto &entry) noexcept { return entry.first == part; })) {
         if (label.use_custom_individual_name()) {
             return long_names ? label.custom_name_long_individual() : label.custom_name_short_individual();
         }
@@ -1073,10 +1075,10 @@ loia::String SystemHeaderLayout::formatted_instrument_name(const Instrument &ins
     }
 }
 
-loia::String SystemHeaderLayout::formatted_group_name(System *system, Part *part, const Fraction &tick, bool long_names) {
+loia::String SystemHeaderLayout::formatted_group_name(const System *system, const Part *part, const Fraction &tick, bool long_names) {
     const MStyle &style = system->style();
 
-    Instrument *instr = part->instrument(tick);
+    const Instrument *instr = part->instrument(tick);
     const InstrumentLabel &label = instr->instrument_label();
 
     if (label.use_custom_group_name()) {
@@ -1111,12 +1113,12 @@ loia::String SystemHeaderLayout::formatted_group_name(System *system, Part *part
 }
 
 loia::String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
-                                                              const loia::Vec<Part *> &origin_parts) {
-    if (origin_parts.empty()) {
+                                                              const SharedPart *shared_part) {
+    if (!shared_part || shared_part->origin_part_ids().empty()) {
         return loia::String();
     }
 
-    const Score *score = origin_parts.front()->score();
+    const Score *score = shared_part->score();
     const MStyle &style = score->style();
     bool trailing_dot_single = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
     bool trailing_dot_multiple = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_MULTIPLE);
@@ -1328,7 +1330,7 @@ void SystemHeaderLayout::set_instrument_names(System *system, LayoutContext &ctx
     bool first_system = ctx.state().first_system();
 
     for (loia::usize staff_idx = 0; staff_idx < system->staves().size(); /*empty*/) {
-        Part *part = ctx.dom().staff(staff_idx)->part();
+        const Part *part = ctx.dom().staff(staff_idx)->part();
         loia::usize part_nstaves = part->nstaves();
         loia::usize visible_staves_count = part->layout_visible_staves_count();
 
@@ -1364,8 +1366,8 @@ void SystemHeaderLayout::set_instrument_names(System *system, LayoutContext &ctx
     }
 }
 
-void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_idx_t start_staff_idx, System *system, LayoutContext &ctx,
-                                               const Fraction &tick) {
+void SystemHeaderLayout::set_shared_part_names(const SharedPart *shared_part, staff_idx_t start_staff_idx, System *system,
+                                               LayoutContext &ctx, const Fraction &tick) {
     InstrumentLabelVisibility visibility =
         resolve_instrument_label_visibility(ctx.dom().staff(start_staff_idx), tick, ctx, ctx.state().first_system());
     InstrumentNameType type = resolve_instrument_name_type(visibility);
@@ -1392,7 +1394,6 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
     bool use_group = use_group_names(instr->group(), ctx) && shared_part->is_same_instruments_at_tick(tick);
 
     const SharedTrackMap &track_map = shared_part->track_map_at_tick(tick);
-    const loia::Vec<Part *> origin_parts = shared_part->origin_parts();
 
     // If using group names, assign normal PART name (one name covers all shared staves). Obtains the style
     //
@@ -1408,7 +1409,7 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
 
     for (loia::usize rel_staff_idx = 0; rel_staff_idx < shared_part->nstaves(); ++rel_staff_idx) {
         loia::usize global_staff_idx = start_staff_idx + rel_staff_idx;
-        Part *origin_part = shared_part->origin_part_for_staff(global_staff_idx, tick);
+        const Part *origin_part = shared_part->origin_part_for_staff(global_staff_idx, tick);
 
         InstrumentLabelVisibility part_visibility =
             resolve_instrument_label_visibility(ctx.dom().staff(global_staff_idx), tick, ctx, ctx.state().first_system());
@@ -1436,7 +1437,7 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
 
         loia::String staff_label;
         if (!hide_part_name) {
-            staff_label = formatted_shared_staff_label(global_staff_idx, track_map, origin_parts);
+            staff_label = formatted_shared_staff_label(global_staff_idx, track_map, shared_part);
         }
 
         update_name(system, global_staff_idx, ctx, staff_label, part_name_type, InstrumentNameRole::STAFF);
@@ -1450,7 +1451,7 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
     ldata->clear_parts_with_group_names();
 
     for (staff_idx_t start_of_group = 0; start_of_group < system->staves().size();) {
-        Part *cur_part = ctx.dom().staff(start_of_group)->part();
+        const Part *cur_part = ctx.dom().staff(start_of_group)->part();
         const Instrument *cur_instrument = cur_part->instrument(tick);
         const InstrumentLabel &cur_label = cur_instrument->instrument_label();
         if (!cur_instrument->instrument_label().allow_group_name() || !cur_part->layout_show() || cur_part->is_shared_part()) {
@@ -1522,8 +1523,10 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
 
     for (staff_idx_t staff_idx = 0; staff_idx < system->staves().size(); ++staff_idx) {
         if (system->staff(staff_idx)->name(InstrumentNameRole::GROUP)) {
-            Part *part = ctx.dom().staff(staff_idx)->part();
-            if (!ldata->parts_with_group_name().contains(part)) {
+            const Part *part = ctx.dom().staff(staff_idx)->part();
+            const auto &parts_with_group = ldata->parts_with_group_name();
+            if (loia::none_of(parts_with_group.begin(), parts_with_group.end(),
+                              [part](const auto &entry) noexcept { return entry.first == part; })) {
                 // name is empty here, so the InstrumentNameType is unused (see updateName)
                 update_name(system, staff_idx, ctx, loia::String(), InstrumentNameType::SHORT, InstrumentNameRole::GROUP);
             }

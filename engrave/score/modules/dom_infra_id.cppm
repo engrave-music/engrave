@@ -35,6 +35,10 @@ import engrave.mpe;
 import engrave.score.types;
 import :fwd;
 
+export namespace engrave::score::rendering::score {
+struct LayoutDataStore;
+} // namespace engrave::score::rendering::score
+
 export namespace engrave::score {
 enum struct AuthoredChildRole : loia::u8 {
     NONE,
@@ -191,6 +195,7 @@ void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole
 void apply_line_segment_overrides(const SLine &owner, AuthoredChildKey key, LineSegmentDataBase &seg);
 void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildKey key, GuitarBendSegmentData &seg);
 void apply_guitar_bend_hold_overrides(GuitarBend &bend);
+void apply_guitar_bend_hold_overrides(const GuitarBend &bend, rendering::score::LayoutDataStore &store);
 void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, loia::u32 seg_idx, GuitarBendHoldSegmentData &seg);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 
@@ -340,7 +345,11 @@ T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;
 
 template <typename T>
 struct DomHandleRange {
-    using Handle = DomHandle<loia::remove_cv_t<T>>;
+    template <typename>
+    friend struct DomHandleRange;
+
+    using HandleT = loia::remove_cv_t<T>;
+    using Handle = DomHandle<HandleT>;
     using value_type = T *;
     using size_type = loia::usize;
     using difference_type = loia::isize;
@@ -411,6 +420,10 @@ struct DomHandleRange {
     constexpr DomHandleRange() noexcept = default;
 
     constexpr DomHandleRange(const Score *score, loia::Span<const Handle> handles) noexcept : score_(score), handles_(handles) {}
+
+    template <typename U>
+        requires(!loia::is_same_v<T, U> && loia::is_same_v<T, const U>)
+    constexpr DomHandleRange(const DomHandleRange<U> &other) noexcept : score_(other.score_), handles_(other.handles_) {}
 
     constexpr Iterator begin() const noexcept { return Iterator(score_, handles_.data()); }
 

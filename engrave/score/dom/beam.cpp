@@ -149,26 +149,26 @@ bool Beam::contains(const ChordRest *cr) const {
     return loia::find(elements_.begin(), elements_.end(), id) != elements_.end();
 }
 
-loia::SmallVec<ChordRest *, 8> Beam::rendered_elements() const {
+loia::Vec<const ChordRest *> Beam::rendered_elements() const {
     if (has_layout_data() && ldata()->members) {
-        const auto &members = *ldata()->members;
-        loia::SmallVec<ChordRest *, 8> result;
-        result.reserve(members.size());
-        for (ChordRest *cr : members) {
-            result.push_back(cr);
-        }
-        return result;
+        return *ldata()->members;
     }
-    return elements();
+    const auto resolved = elements();
+    loia::Vec<const ChordRest *> result;
+    result.reserve(resolved.size());
+    for (const ChordRest *cr : resolved) {
+        result.push_back(cr);
+    }
+    return result;
 }
 
-loia::Vec<ChordRest *> &Beam::rendered_elements() {
+loia::Vec<const ChordRest *> &Beam::rendered_elements() {
     auto *data = mutldata();
     if (!data->members) {
-        loia::Vec<ChordRest *> resolved;
+        loia::Vec<const ChordRest *> resolved;
         resolved.reserve(elements_.size());
         for (ChordRestId id : elements_) {
-            if (ChordRest *cr = resolve(id)) {
+            if (const ChordRest *cr = resolve(id)) {
                 resolved.push_back(cr);
             }
         }
@@ -177,21 +177,47 @@ loia::Vec<ChordRest *> &Beam::rendered_elements() {
     return *data->members;
 }
 
-void Beam::add_rendered(ChordRest *cr) {
-    auto &members = rendered_elements();
+void Beam::add_rendered(const ChordRest *cr, rendering::score::LayoutDataStore &store) const {
+    auto *data = store.mut_data(*this);
+    if (!data->members) {
+        loia::Vec<const ChordRest *> resolved;
+        resolved.reserve(elements_.size());
+        for (ChordRestId id : elements_) {
+            if (const ChordRest *el = resolve(id)) {
+                resolved.push_back(el);
+            }
+        }
+        data->members = loia::move(resolved);
+    }
+    auto &members = *data->members;
     if (!engrave::base::contains(members, cr)) {
         const auto at = loia::upper_bound(members.begin(), members.end(), cr,
                                           [](const auto *left, const auto *right) noexcept { return left->tick() < right->tick(); });
         members.insert(at, cr);
     }
-    cr->mutldata()->rendered_beam = this;
+    store.mut_data(*cr)->rendered_beam = this;
 }
 
-void Beam::remove_rendered(ChordRest *cr) {
-    engrave::base::remove(rendered_elements(), cr);
-    cr->mutldata()->rendered_beam = nullptr;
-    cr->clear_beamlet();
+void Beam::add_rendered(const ChordRest *cr) { add_rendered(cr, ensure_layout_store()); }
+
+void Beam::remove_rendered(const ChordRest *cr, rendering::score::LayoutDataStore &store) const {
+    auto *data = store.mut_data(*this);
+    if (!data->members) {
+        loia::Vec<const ChordRest *> resolved;
+        resolved.reserve(elements_.size());
+        for (ChordRestId id : elements_) {
+            if (const ChordRest *el = resolve(id)) {
+                resolved.push_back(el);
+            }
+        }
+        data->members = loia::move(resolved);
+    }
+    engrave::base::remove(*data->members, cr);
+    store.mut_data(*cr)->rendered_beam = nullptr;
+    cr->clear_beamlet(store);
 }
+
+void Beam::remove_rendered(const ChordRest *cr) { remove_rendered(cr, ensure_layout_store()); }
 
 //---------------------------------------------------------
 //   add
@@ -400,10 +426,10 @@ loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
     const auto consume = [&](ChordRest *cr, BeamMode mode, bool grace) {
         const auto step = beam_group_step(pending, !group.empty(), cr, mode, grace);
         if (step.finish_before) finish();
-        if (step.first) group.push_back(step.first);
+        if (step.first) group.push_back(step.first == cr ? cr : pending);
         if (step.append) group.push_back(cr);
         if (step.finish_after) finish();
-        pending = step.pending;
+        pending = step.pending == nullptr ? nullptr : (step.pending == cr ? cr : pending);
     };
     if (anchor->is_grace()) {
         auto *main = to_chord(anchor->ownership_parent());
@@ -594,15 +620,18 @@ void Beam::set_no_slope(bool b) {
     if (b && has_manual_beam_position()) set_beam_pos(beam_pos());
 }
 
-void Beam::compute_and_set_slope() {
-    double x_diff = end_anchor().x() - start_anchor().x();
-    double y_diff = end_anchor().y() - start_anchor().y();
+void Beam::compute_and_set_slope() { compute_and_set_slope(ensure_layout_store()); }
+
+void Beam::compute_and_set_slope(rendering::score::LayoutDataStore &store) const {
+    auto *ld = store.mut_data(*this);
+    double x_diff = ld->end_anchor.x() - ld->start_anchor.x();
+    double y_diff = ld->end_anchor.y() - ld->start_anchor.y();
     if (loia::abs(x_diff) < 0.5 * visual_spatium()) {
         // Temporary safeguard: a beam this short is invalid, and exists only as a temporary state,
         // so don't try to compute the slope as it will be wrong. Needs a better solution in future.
-        mutldata()->slope = 0.0;
+        ld->slope = 0.0;
     } else {
-        mutldata()->slope = y_diff / x_diff;
+        ld->slope = y_diff / x_diff;
     }
 }
 
@@ -682,7 +711,7 @@ PropertyValue Beam::property_default_impl(Pid id) const {
 //    add beam shape to skyline
 //---------------------------------------------------------
 
-void Beam::add_skyline(Skyline &sk) {
+void Beam::add_skyline(Skyline &sk) const {
     if (beam_segments().empty() || !add_to_skyline()) {
         return;
     }
@@ -691,12 +720,26 @@ void Beam::add_skyline(Skyline &sk) {
     sk.add(beam_segments().front().shape());
 }
 
+void Beam::add_skyline(Skyline &sk, rendering::score::LayoutDataStore &store) const {
+    const auto *ld = store.find(*this);
+    if (!ld || ld->beam_segments.empty() || !add_to_skyline()) {
+        return;
+    }
+
+    // Only add the outer segment, no need to add the inner one
+    sk.add(ld->beam_segments.front().shape());
+}
+
 //---------------------------------------------------------
 //   tick
 //---------------------------------------------------------
 
 Fraction Beam::tick_impl() const {
-    const auto members = is_layout_copy() ? rendered_elements() : elements();
+    if (is_layout_copy()) {
+        const auto members = rendered_elements();
+        return (members.empty() || !members.front()->segment()) ? Fraction(0, 1) : members.front()->segment()->tick();
+    }
+    const auto members = elements();
     return (members.empty() || !members.front()->segment()) ? Fraction(0, 1) : members.front()->segment()->tick();
 }
 
@@ -705,7 +748,11 @@ Fraction Beam::tick_impl() const {
 //---------------------------------------------------------
 
 Fraction Beam::rtick_impl() const {
-    const auto members = is_layout_copy() ? rendered_elements() : elements();
+    if (is_layout_copy()) {
+        const auto members = rendered_elements();
+        return members.empty() ? Fraction(0, 1) : members.front()->segment()->rtick();
+    }
+    const auto members = elements();
     return members.empty() ? Fraction(0, 1) : members.front()->segment()->rtick();
 }
 
@@ -716,7 +763,7 @@ Fraction Beam::rtick_impl() const {
 
 Fraction Beam::ticks() const {
     Fraction ticks = Fraction(0, 1);
-    for (ChordRest *cr : rendered_elements()) {
+    for (const ChordRest *cr : rendered_elements()) {
         ticks += cr->actual_ticks();
     }
     return ticks;
@@ -727,8 +774,8 @@ Fraction Beam::ticks() const {
 //---------------------------------------------------------
 //   containsChord
 //---------------------------------------------------------
-bool Beam::has_all_rests() {
-    for (ChordRest *cr : rendered_elements()) {
+bool Beam::has_all_rests() const {
+    for (const ChordRest *cr : rendered_elements()) {
         if (cr && cr->is_chord()) {
             return false;
         }
@@ -736,19 +783,37 @@ bool Beam::has_all_rests() {
     return true;
 }
 
-void Beam::clear_beam_segments_impl() {
-    for (ChordRest *chord_rest : rendered_elements()) {
-        chord_rest->clear_beamlet();
+void Beam::clear_beam_segments(rendering::score::LayoutDataStore &store) const {
+    const auto *ld = store.find(*this);
+    if (ld && ld->members) {
+        for (const ChordRest *chord_rest : *ld->members) {
+            if (store.find(*chord_rest)) {
+                store.mut_data(*chord_rest)->beamlet = loia::nullopt;
+            }
+        }
+    } else {
+        for (const ChordRest *chord_rest : elements()) {
+            if (store.find(*chord_rest)) {
+                store.mut_data(*chord_rest)->beamlet = loia::nullopt;
+            }
+        }
     }
+    if (ld) {
+        store.mut_data(*this)->beam_segments.clear();
+    }
+}
 
-    BeamBase::clear_beam_segments_impl();
+void Beam::clear_beam_segments_impl() {
+    if (auto *store = score_ ? score_->layout_data_store() : nullptr) {
+        clear_beam_segments(*store);
+    }
 }
 
 //-------------------------------------------------------
 // BEAM SEGMENT CLASS
 //-------------------------------------------------------
 
-BeamSegment::BeamSegment(EngravingItem *b) : parent_element(b) {
+BeamSegment::BeamSegment(const EngravingItem *b) : parent_element(b) {
     DO_ASSERT(parent_element->is_type(ElementType::BEAM) || parent_element->is_type(ElementType::TREMOLO_TWOCHORD));
 }
 

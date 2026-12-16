@@ -54,15 +54,19 @@ void Skyline::add(const ShapeElement &r) {
     if (r.is_type(ElementType::STEM) && item && item->is_chord()) {
         const Chord *chord = to_chord(item);
         if (chord) {
-            Beam *beam = chord->beam();
-            TremoloTwoChord *tremolo = chord->tremolo_two_chord();
+            const Beam *beam = chord->beam();
+            const TremoloTwoChord *tremolo = chord->tremolo_two_chord();
             bool is_cross = (beam && beam->cross()) || (tremolo && tremolo->chord1()->staff_move() != tremolo->chord2()->staff_move());
             if (is_cross) {
-                loia::Vec<ChordRest *> elements;
+                loia::Vec<const ChordRest *> elements;
                 if (beam) {
-                    elements = beam->rendered_elements();
+                    const auto rendered = beam->rendered_elements();
+                    elements.reserve(rendered.size());
+                    for (const ChordRest *cr : rendered) {
+                        elements.push_back(cr);
+                    }
                 } else if (tremolo) {
-                    elements = loia::Vec<ChordRest *>::of(tremolo->chord1(), tremolo->chord2());
+                    elements = loia::Vec<const ChordRest *>::of(tremolo->chord1(), tremolo->chord2());
                 }
                 int this_staff_move = chord->staff_move();
                 if (this_staff_move < 0) {
@@ -70,7 +74,7 @@ void Skyline::add(const ShapeElement &r) {
                 } else if (this_staff_move > 0) {
                     cross_south = true;
                 }
-                for (ChordRest *element : elements) {
+                for (const ChordRest *element : elements) {
                     int staff_move = element->staff_move();
                     if (staff_move < this_staff_move) {
                         cross_north = true;

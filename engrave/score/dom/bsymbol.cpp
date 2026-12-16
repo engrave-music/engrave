@@ -105,7 +105,7 @@ void BSymbol::add_impl(EngravingItem *e) {
 //   scanElements
 //---------------------------------------------------------
 
-void BSymbol::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void BSymbol::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     func(this);
     for (EngravingItem *e : leafs()) {
         if (e) e->scan_elements(func);

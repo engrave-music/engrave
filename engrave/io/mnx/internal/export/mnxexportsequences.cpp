@@ -434,7 +434,7 @@ bool MnxExporter::create_rest(model::Event &mnx_event, ChordRest *chord_rest) {
 void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
     IF_ASSERT_FAILED(chord_rest) { return; }
 
-    Beam *beam = chord_rest->beam();
+    const Beam *beam = chord_rest->beam();
     if (!beam) {
         return;
     }
@@ -457,7 +457,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
     enum struct BeamAction { BEGIN, CONTINUE, END, FORWARD_HOOK, BACKWARD_HOOK };
 
-    auto append_beam_level = [&](auto &&self, model::RecursiveVec<model::Beam> &mnx_beam_array, loia::Span<ChordRest *const> beam_elements,
+    auto append_beam_level = [&](auto &&self, model::RecursiveVec<model::Beam> &mnx_beam_array, const auto &beam_elements,
                                  loia::usize start_idx, loia::usize end_idx, int level) -> void {
         auto beam_action_for_level = [&](loia::usize idx) -> loia::Optional<BeamAction> {
             int prev_beams = -1;
@@ -568,8 +568,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
         }
     };
 
-    append_beam_level(append_beam_level, mnx_beams, loia::Span<ChordRest *const>(elements.data(), elements.size()), 0, elements.size() - 1,
-                      1);
+    append_beam_level(append_beam_level, mnx_beams, elements, 0, elements.size() - 1, 1);
 }
 
 template <class Content>

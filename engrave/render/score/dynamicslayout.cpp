@@ -31,7 +31,7 @@ import :text;
 
 using namespace engrave::score::rendering::score;
 
-void DynamicsLayout::layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
+void DynamicsLayout::layout_dynamic(const Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
     do_layout_dynamic(item, ldata, conf);
 
     // If the dynamic contains custom text, keep it aligned
@@ -43,7 +43,7 @@ void DynamicsLayout::layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, c
     }
 }
 
-void DynamicsLayout::do_layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
+void DynamicsLayout::do_layout_dynamic(const Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
     ldata->disconnect_snapped_items();
 
     SnapNode snap_before_hairpin_across_sys_break = item->find_snap_before_hairpin_across_system_break();
@@ -93,7 +93,7 @@ void DynamicsLayout::do_layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata
     }
 }
 
-double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
+double DynamicsLayout::compute_custom_text_offset(const Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
     if (!item->center_on_notehead() || item->dynamic_type() == DynamicType::OTHER) {
         return 0.0;
     }
@@ -128,9 +128,9 @@ double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::Layout
 }
 
 void DynamicsLayout::layout_dynamic_to_end_of_previous(const Dynamic *item, TextBase::LayoutData *ldata) {
-    Segment *cur_segment = item->segment();
-    Segment *left_most_segment = cur_segment;
-    Segment *prev_seg = cur_segment;
+    const Segment *cur_segment = item->segment();
+    const Segment *left_most_segment = cur_segment;
+    const Segment *prev_seg = cur_segment;
     while (true) {
         prev_seg = rendered_prev1_enabled(*prev_seg);
         if (!prev_seg || prev_seg->tick() != cur_segment->tick()) {
@@ -151,12 +151,12 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
         return;
     }
 
-    Segment *this_segment = item->segment();
+    const Segment *this_segment = item->segment();
     if (!this_segment) {
         return;
     }
 
-    System *system = this_segment->measure()->system();
+    const System *system = this_segment->measure()->system();
     if (!system) {
         return;
     }
@@ -192,8 +192,9 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
     RectF reference_b_box = ldata->bbox();
 
     // Check barlines to the right
-    Segment *right_bar_line_segment = nullptr;
-    for (Segment *segment = this_segment; segment && segment->measure()->system() == system; segment = rendered_next1_enabled(*segment)) {
+    const Segment *right_bar_line_segment = nullptr;
+    for (const Segment *segment = this_segment; segment && segment->measure()->system() == system;
+         segment = rendered_next1_enabled(*segment)) {
         if (segment->segment_type() & SegmentType::BAR_LINE_TYPES) {
             right_bar_line_segment = segment;
             break;
@@ -201,7 +202,7 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
     }
 
     if (right_bar_line_segment) {
-        EngravingItem *e = right_bar_line_segment->effective_element(bar_line_staff * ::engrave::score::voices);
+        const EngravingItem *e = right_bar_line_segment->effective_element(bar_line_staff * ::engrave::score::voices);
         if (e) {
             double right_margin = e->ldata()->bbox().translated(e->page_pos()).left() -
                                   reference_b_box.translated(item->page_pos() - item->offset()).right() - min_bar_line_distance;
@@ -212,15 +213,16 @@ void DynamicsLayout::manage_barline_collisions(const Dynamic *item, TextBase::La
     }
 
     // Check barlines to the left
-    Segment *left_bar_line_segment = nullptr;
-    for (Segment *segment = this_segment; segment && segment->measure()->system() == system; segment = rendered_prev1_enabled(*segment)) {
+    const Segment *left_bar_line_segment = nullptr;
+    for (const Segment *segment = this_segment; segment && segment->measure()->system() == system;
+         segment = rendered_prev1_enabled(*segment)) {
         if (segment->segment_type() & SegmentType::BAR_LINE_TYPES) {
             left_bar_line_segment = segment;
             break;
         }
     }
     if (left_bar_line_segment) {
-        EngravingItem *e = left_bar_line_segment->effective_element(bar_line_staff * ::engrave::score::voices);
+        const EngravingItem *e = left_bar_line_segment->effective_element(bar_line_staff * ::engrave::score::voices);
         if (e) {
             double left_margin = reference_b_box.translated(item->page_pos() - item->offset()).left() -
                                  e->ldata()->bbox().translated(e->page_pos()).right() - min_bar_line_distance;

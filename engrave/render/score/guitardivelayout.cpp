@@ -38,22 +38,22 @@ using namespace engrave::score;
 using namespace engrave::base::draw;
 using namespace engrave::score::rendering::score;
 
-void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bends, const LayoutContext &ctx) {
-    loia::Vec<GuitarBend *> dives;
-    for (GuitarBend *bend : bends) {
+void GuitarDiveLayout::update_dive_sequences(const loia::Vec<const GuitarBend *> &bends, const LayoutContext &ctx) {
+    loia::Vec<const GuitarBend *> dives;
+    for (const GuitarBend *bend : bends) {
         if ((bend->bend_type() == GuitarBendType::DIVE || bend->bend_type() == GuitarBendType::PRE_DIVE) &&
             bend->staff_type()->is_tab_staff()) {
             dives.push_back(bend);
         }
     }
 
-    for (GuitarBend *dive : dives) {
-        dive->compute_bend_text();
+    for (const GuitarBend *dive : dives) {
+        dive->compute_bend_text(ctx.mut_layout_data());
         ctx.mut_ldata(dive)->reset_dive_levels();
     }
 
     for (loia::usize i = dives.size(); i-- > 0;) {
-        GuitarBend *dive = dives[i];
+        const GuitarBend *dive = dives[i];
         if (!dive->ldata()->dive_levels().empty()) {
             continue;
         }
@@ -62,7 +62,7 @@ void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bend
         DirectionV tab_pos = dive->dive_tab_pos();
 
         loia::FlatSet<int> dive_levels;
-        loia::HashSet<GuitarBend *> dive_sequence;
+        loia::HashSet<const GuitarBend *> dive_sequence;
 
         dive_levels.insert(dive->tot_bend_amount_including_preceding_bends());
         dive_sequence.insert(dive);
@@ -70,9 +70,9 @@ void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bend
         // Consider dives part of the same sequence if they are directly connected
         // or if they are spanned by the same whammy bar line
 
-        if (WhammyBar *whammy_bar = dive->find_overlapping_whammy_bar(dive->tick(), dive->tick2())) {
+        if (const WhammyBar *whammy_bar = dive->find_overlapping_whammy_bar(dive->tick(), dive->tick2())) {
             for (loia::usize j = i; j-- > 0;) {
-                GuitarBend *earlier_dive = dives[j];
+                const GuitarBend *earlier_dive = dives[j];
                 if (earlier_dive->tick() >= whammy_bar->tick()) {
                     dive_levels.insert(earlier_dive->tot_bend_amount_including_preceding_bends());
                     dive_sequence.insert(earlier_dive);
@@ -83,7 +83,7 @@ void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bend
             }
         }
 
-        GuitarBend *prev_dive = dive->find_preceding_bend();
+        const GuitarBend *prev_dive = dive->find_preceding_bend();
         while (prev_dive) {
             dive_levels.insert(prev_dive->tot_bend_amount_including_preceding_bends());
             dive_sequence.insert(prev_dive);
@@ -96,49 +96,49 @@ void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bend
         bool layout_above_staff =
             tab_pos == DirectionV::UP || (tab_pos == DirectionV::AUTO && ctx.conf().style_b(Sid::GUITAR_DIVES_ABOVE_STAFF));
 
-        for (GuitarBend *d : dive_sequence) {
+        for (const GuitarBend *d : dive_sequence) {
             ctx.mut_ldata(d)->set_dive_levels(dive_levels);
             ctx.mut_ldata(d)->set_above_staff(layout_above_staff);
         }
     }
 }
 
-void GuitarDiveLayout::layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
+void GuitarDiveLayout::layout_dive_tab_staff(const GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
     if (bend->bend_type() == GuitarBendType::DIP) {
         layout_dip(bend, seg, ctx);
         return;
     }
     if (bend->bend_type() == GuitarBendType::SCOOP) {
-        layout_scoop(bend, seg);
+        layout_scoop(bend, seg, ctx);
         return;
     }
 
-    Note *start_note = bend->start_note();
-    Note *end_note = bend->end_note();
+    const Note *start_note = bend->start_note();
+    const Note *end_note = bend->end_note();
     if (!start_note || !end_note) {
         return;
     }
 
-    Chord *start_chord = start_note->chord();
-    Chord *end_chord = end_note->chord();
+    const Chord *start_chord = start_note->chord();
+    const Chord *end_chord = end_note->chord();
     if (start_note->string() != start_chord->up_string() || end_note->string() != end_chord->up_string()) {
         return; // On TAB only one dive line can exist and only from the top note
     }
 
     if (bend->bend_type() == GuitarBendType::PRE_DIVE) {
         bool align_to_grace = ctx.conf().style_b(Sid::ALIGN_PRE_BEND_AND_PRE_DIVE_TO_GRACE_NOTE);
-        for (Note *note : start_chord->notes()) {
+        for (const Note *note : start_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
                 ctx.mut_ldata(note)->visible = align_to_grace;
             }
         }
-        for (Note *note : end_chord->notes()) {
+        for (const Note *note : end_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
                 ctx.mut_ldata(note)->visible = !align_to_grace;
             }
         }
     } else if (bend->is_full_release_dive() || seg.is_end_type()) {
-        for (Note *note : end_chord->notes()) {
+        for (const Note *note : end_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
                 ctx.mut_ldata(note)->visible = true;
             }
@@ -149,7 +149,7 @@ void GuitarDiveLayout::layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegment
         }
         TLayout::layout_chord(end_note->chord(), ctx);
     } else if (!bend->is_full_release_dive() || !ctx.conf().style_b(Sid::SHOW_FRET_ON_FULL_BEND_RELEASE)) {
-        for (Note *note : end_chord->notes()) {
+        for (const Note *note : end_chord->notes()) {
             if (!note->override_bend_visibility_rules()) {
                 ctx.mut_ldata(note)->visible = false;
             }
@@ -213,7 +213,7 @@ void GuitarDiveLayout::layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegment
 
 PointF GuitarDiveLayout::compute_start_pos_on_staff(const GuitarBend *bend, const GuitarBendSegmentData &seg, LayoutContext &ctx) {
     if (bend->bend_type() == GuitarBendType::PRE_DIVE) {
-        Note *note = ctx.conf().style_b(Sid::ALIGN_PRE_BEND_AND_PRE_DIVE_TO_GRACE_NOTE) ? bend->start_note() : bend->end_note();
+        const Note *note = ctx.conf().style_b(Sid::ALIGN_PRE_BEND_AND_PRE_DIVE_TO_GRACE_NOTE) ? bend->start_note() : bend->end_note();
         if (bend->bend_amount_in_quarter_tones() > 0) {
             note = note->chord()->up_note();
         } else {
@@ -233,7 +233,7 @@ PointF GuitarDiveLayout::compute_start_pos_on_staff(const GuitarBend *bend, cons
     }
 
     PointF start_pos;
-    Note *start_note = bend->start_note();
+    const Note *start_note = bend->start_note();
     RectF start_note_bbox = get_note_and_parentheses_shape(start_note);
     if (seg.is_single_begin_type()) {
         start_pos = start_note->system_pos();
@@ -252,7 +252,7 @@ PointF GuitarDiveLayout::compute_end_pos_on_staff(const GuitarBend *bend, const 
 
     double x = 0.0;
     if (seg.is_single_end_type()) {
-        Note *end_note = bend->end_note();
+        const Note *end_note = bend->end_note();
         PointF end_note_pos = end_note->system_pos();
         RectF end_note_bbox = get_note_and_parentheses_shape(end_note);
 
@@ -269,7 +269,7 @@ PointF GuitarDiveLayout::compute_end_pos_on_staff(const GuitarBend *bend, const 
         if (bend->is_full_release_dive()) {
             /* Full release dives end at the same y as they started, so we can use the startNote's position
              * here in the case that the segment is BEGIN type (bc its endNote hasn't been laid out yet) */
-            Note *start_note = bend->start_note();
+            const Note *start_note = bend->start_note();
             PointF start_note_pos = start_note->system_pos();
             RectF start_note_bbox = get_note_and_parentheses_shape(start_note);
             double y = start_note_pos.y() + start_note_bbox.top() + 0.5 * bend->line_width();
@@ -334,9 +334,10 @@ PointF GuitarDiveLayout::compute_start_pos_above_staff(const GuitarBend *bend, c
     PointF start_pos;
 
     if (seg.is_single_begin_type()) {
-        Note *note = bend->bend_type() == GuitarBendType::PRE_BEND && !ctx.conf().style_b(Sid::ALIGN_PRE_BEND_AND_PRE_DIVE_TO_GRACE_NOTE) ?
-                         bend->end_note() :
-                         bend->start_note();
+        const Note *note =
+            bend->bend_type() == GuitarBendType::PRE_BEND && !ctx.conf().style_b(Sid::ALIGN_PRE_BEND_AND_PRE_DIVE_TO_GRACE_NOTE) ?
+                bend->end_note() :
+                bend->start_note();
         RectF note_bbox = get_note_and_parentheses_shape(note);
         start_pos.set_x(note->system_pos().x() + 0.5 * note_bbox.width());
 
@@ -366,7 +367,7 @@ PointF GuitarDiveLayout::compute_end_pos_above_staff(const GuitarBend *bend, con
 
     double x = 0.0;
     if (seg.is_single_end_type()) {
-        Note *end_note = bend->end_note();
+        const Note *end_note = bend->end_note();
         PointF end_note_pos = end_note->system_pos();
         RectF end_note_bbox = get_note_and_parentheses_shape(end_note);
         x = bend->bend_type() == GuitarBendType::PRE_DIVE ? seg.effective_pos().x() : end_note_pos.x() + 0.5 * end_note_bbox.width();
@@ -404,7 +405,7 @@ PointF GuitarDiveLayout::compute_end_pos_above_staff(const GuitarBend *bend, con
 
 GuitarDiveLayout::PrevSegmentRef GuitarDiveLayout::find_prev_hold_or_bend_segment(const GuitarBend *bend, const GuitarBendSegmentData &seg,
                                                                                   bool exclude_full_release_dive) {
-    GuitarBend *prev_bend = bend->find_preceding_bend();
+    const GuitarBend *prev_bend = bend->find_preceding_bend();
     if (!prev_bend) {
         return {};
     }
@@ -422,8 +423,8 @@ GuitarDiveLayout::PrevSegmentRef GuitarDiveLayout::find_prev_hold_or_bend_segmen
     return {};
 }
 
-void GuitarDiveLayout::layout_dip(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
-    Note *start_note = bend->start_note();
+void GuitarDiveLayout::layout_dip(const GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
+    const Note *start_note = bend->start_note();
     IF_ASSERT_FAILED(start_note) { return; }
 
     PointF note_pos = start_note->system_pos();
@@ -457,8 +458,8 @@ void GuitarDiveLayout::layout_dip(GuitarBend *bend, GuitarBendSegmentData &seg, 
     bend_text.pos = PointF(vertex.x() - 0.5 * bend_text.bbox.width(), bbox.top() - vertical_text_pad - bend_text.bbox.height());
 }
 
-void GuitarDiveLayout::layout_scoop(GuitarBend *bend, GuitarBendSegmentData &seg) {
-    Note *start_note = bend->start_note();
+void GuitarDiveLayout::layout_scoop(const GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
+    const Note *start_note = bend->start_note();
     IF_ASSERT_FAILED(start_note) { return; }
 
     const SymId scoop_sym = SymId::GUITAR_VIBRATO_BAR_SCOOP;
@@ -487,7 +488,10 @@ void GuitarDiveLayout::layout_scoop(GuitarBend *bend, GuitarBendSegmentData &seg
     double x_move =
         -HorizontalSpacing::min_horizontal_distance(Shape(bbox.translated(0.0, start_note->y())), chord_shape, spatium) - left_pad;
 
-    start_note->chord()->segment()->staff_shape(start_note->staff_idx()).add(bbox.translated(x_move, y_move + start_note->y()));
+    start_note->chord()
+        ->segment()
+        ->staff_shape(start_note->staff_idx(), ctx.mut_layout_data())
+        .add(bbox.translated(x_move, y_move + start_note->y()));
 
     seg.pos = pos + PointF(x_move, y_move);
     seg.p2 = PointF();

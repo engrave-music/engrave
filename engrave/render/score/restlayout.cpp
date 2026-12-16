@@ -74,6 +74,62 @@ void layout_rest_dots(const Rest *item, Rest::LayoutData *ldata, const LayoutCon
         }
     }
 }
+
+void collect_chords_and_rest_const(const Segment *segment, staff_idx_t staff_idx, loia::Vec<const Chord *> &chords,
+                                   loia::Vec<const Rest *> &rests) {
+    if (!segment) {
+        return;
+    }
+
+    const track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    const track_idx_t end_track = start_track + ::engrave::score::voices;
+
+    for (track_idx_t track = start_track; track < end_track; ++track) {
+        const EngravingItem *e = segment->effective_element(track);
+        if (!e) {
+            continue;
+        }
+        if (e->is_chord() && !to_chord_rest(e)->staff_move()) {
+            chords.push_back(to_chord(e));
+        } else if (e->is_rest() && !to_chord_rest(e)->staff_move() && !to_rest(e)->is_full_measure_rest()) {
+            rests.push_back(to_rest(e));
+        }
+    }
+}
+
+void collect_chords_overlapping_rests_const(const Segment *segment, staff_idx_t staff_idx, loia::Vec<const Chord *> &chords) {
+    const track_idx_t start_track = staff_idx * ::engrave::score::voices;
+    const track_idx_t end_track = start_track + ::engrave::score::voices;
+
+    loia::BTreeSet<track_idx_t> tracks_to_check;
+    for (track_idx_t track = start_track; track < end_track; ++track) {
+        const EngravingItem *item = segment->effective_element(track);
+        if (!item || !item->is_rest()) {
+            tracks_to_check.insert(track);
+        }
+    }
+
+    const Fraction cur_tick = segment->rtick();
+    for (const auto *prev_seg : rendered_before(*segment)) {
+        if (!prev_seg->is_chord_rest_type()) {
+            continue;
+        }
+        const Fraction prev_seg_tick = prev_seg->rtick();
+        for (track_idx_t track : tracks_to_check) {
+            const EngravingItem *e = prev_seg->effective_element(track);
+            if (!e || !e->is_chord()) {
+                continue;
+            }
+            const Chord *chord = to_chord(e);
+            const Fraction chord_end_tick = prev_seg_tick + chord->actual_ticks();
+            if (chord_end_tick <= cur_tick) {
+                continue;
+            }
+
+            chords.push_back(chord);
+        }
+    }
+}
 } // namespace
 
 void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx) {
@@ -95,19 +151,19 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
 
     //! NOTE The types are listed here explicitly to show what types there are (see Rest::add method)
     //! and accordingly show what depends on.
-    for (EngravingItem *e : item->el()) {
+    for (const EngravingItem *e : item->el()) {
         switch (e->type()) {
             case ElementType::DEAD_SLAPPED: {
-                DeadSlapped *ds = item_cast<DeadSlapped *>(e);
+                const DeadSlapped *ds = item_cast<const DeadSlapped *>(e);
                 TLayout::layout_dead_slapped(ds, ctx.mut_ldata(ds));
             } break;
             case ElementType::SYMBOL: {
-                Symbol *s = item_cast<Symbol *>(e);
+                const Symbol *s = item_cast<const Symbol *>(e);
                 // LD_X not clear yet
                 TLayout::layout_symbol(s, ctx.mut_ldata(s), ctx);
             } break;
             case ElementType::IMAGE: {
-                Image *im = item_cast<Image *>(e);
+                const Image *im = item_cast<const Image *>(e);
                 TLayout::layout_image(im, ctx.mut_ldata(im));
             } break;
             default: UNREACHABLE;
@@ -249,26 +305,26 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     layout_rest_dots(item, ldata, ctx, loia::usize(dots), dots_x, 0.0);
 }
 
-void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx) {
+void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, const Segment *segment, staff_idx_t staff_idx) {
     const Staff *staff_for_idx = ctx.dom().staff(staff_idx);
     if (staff_for_idx && staff_for_idx->is_jianpu_staff(segment->tick())) {
         // Jianpu rests stack in per-voice bands (ChordLayout::layout_voice_offsets) instead.
         return;
     }
 
-    loia::Vec<Rest *> rests;
-    loia::Vec<Chord *> chords;
+    loia::Vec<const Rest *> rests;
+    loia::Vec<const Chord *> chords;
 
-    collect_chords_and_rest(segment, staff_idx, chords, rests);
+    collect_chords_and_rest_const(segment, staff_idx, chords, rests);
 
     if (rests.empty()) {
         return;
     }
 
-    collect_chords_overlapping_rests(segment, staff_idx, chords);
+    collect_chords_overlapping_rests_const(segment, staff_idx, chords);
 
-    for (Rest *rest : rests) {
-        rest->vertical_clearance().reset();
+    for (const Rest *rest : rests) {
+        rest->vertical_clearance(ctx.mut_layout_data()).reset();
     }
 
     const Staff *staff = ctx.dom().staff(staff_idx);
@@ -283,8 +339,8 @@ void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *se
     resolve_rest_vs_rest(rests, staff, segment, ctx);
 }
 
-void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff,
-                                       Segment *segment) {
+void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<const Rest *> &rests, loia::Vec<const Chord *> &chords,
+                                       const Staff *staff, const Segment *segment) {
     Fraction tick = segment->tick();
     int lines = staff->lines(tick);
     double spatium = staff->spatium(tick);
@@ -293,14 +349,14 @@ void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *>
         return;
     }
 
-    for (Rest *rest : rests) {
+    for (const Rest *rest : rests) {
         if (!rest->visible() || !rest->autoplace()) {
             continue;
         }
         bool is_whole_or_half = rest->is_whole_rest() || rest->duration_type() == DurationType::V_HALF;
         double min_rest_to_chord_clearance = is_whole_or_half ? 0.55 * spatium : 0.35 * spatium;
-        RestVerticalClearance &rest_vertical_clearance = rest->vertical_clearance();
-        for (Chord *chord : chords) {
+        RestVerticalClearance &rest_vertical_clearance = rest->vertical_clearance(store);
+        for (const Chord *chord : chords) {
             if (!chord->visible() || !chord->autoplace()) {
                 continue;
             }
@@ -327,7 +383,7 @@ void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *>
             if (chord->segment() == rest->segment()) {
                 clearance = rest_above ? rest_shape.vertical_clearance(chord_shape) : chord_shape.vertical_clearance(rest_shape);
             } else {
-                Note *limit_note = rest_above ? chord->up_note() : chord->down_note();
+                const Note *limit_note = rest_above ? chord->up_note() : chord->down_note();
                 RectF note_shape = limit_note->sym_bbox(limit_note->note_head()).translated(limit_note->pos());
                 clearance = rest_above ? note_shape.top() - rest_shape.bottom() : rest_shape.top() - note_shape.bottom();
                 min_rest_to_chord_clearance = 0.0;
@@ -347,7 +403,7 @@ void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *>
                 continue;
             }
 
-            rest->vertical_clearance().set_locked(true);
+            rest->vertical_clearance(store).set_locked(true);
             bool out_above_staff = rest_above && rest_shape.bottom() + margin < min_rest_to_chord_clearance;
             bool out_below_staff = !rest_above && rest_shape.top() - margin > (lines - 1) * line_distance - min_rest_to_chord_clearance;
             bool use_half_space_steps = (out_above_staff || out_below_staff) && !is_whole_or_half;
@@ -361,7 +417,7 @@ void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *>
                 y_move = steps * line_distance * up_sign;
                 store.mut_data(*rest)->move_y(y_move);
             }
-            for (Rest *merged_rest : rest->ldata()->merged_rests) {
+            for (const Rest *merged_rest : rest->ldata()->merged_rests) {
                 store.mut_data(*merged_rest)->move_y(y_move);
             }
             if (is_whole_or_half) {
@@ -371,7 +427,7 @@ void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<Rest *>
     }
 }
 
-void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *staff, Segment *segment, LayoutContext &ctx,
+void RestLayout::resolve_rest_vs_rest(loia::Vec<const Rest *> &rests, const Staff *staff, const Segment *segment, LayoutContext &ctx,
                                       bool consider_beams) {
     if (rests.empty()) {
         return;
@@ -387,25 +443,28 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
     const double min_rest_to_rest_clearance = 0.55 * spatium;
 
     for (loia::usize i = 0; i < rests.size() - 1; ++i) {
-        Rest *rest1 = rests[i];
+        const Rest *rest1 = rests[i];
         if (!rest1->visible() || !rest1->autoplace()) {
             continue;
         }
 
-        RestVerticalClearance &rest1_clearance = rest1->vertical_clearance();
+        RestVerticalClearance &rest1_clearance = rest1->vertical_clearance(ctx.mut_layout_data());
         Shape shape1 = rest1->shape().translate(rest1->pos() - rest1->offset());
 
-        Rest *rest2 = rests[i + 1];
+        const Rest *rest2 = rests[i + 1];
         if (!rest2->visible() || !rest2->autoplace()) {
             continue;
         }
 
-        if (engrave::base::contains(rest1->ldata()->merged_rests, rest2) || engrave::base::contains(rest2->ldata()->merged_rests, rest1)) {
+        const auto &merged1 = rest1->ldata()->merged_rests;
+        const auto &merged2 = rest2->ldata()->merged_rests;
+        if (loia::find(merged1.begin(), merged1.end(), rest2) != merged1.end() ||
+            loia::find(merged2.begin(), merged2.end(), rest1) != merged2.end()) {
             continue;
         }
 
         Shape shape2 = rest2->shape().translate(rest2->pos() - rest2->offset());
-        RestVerticalClearance &rest2_clearance = rest2->vertical_clearance();
+        RestVerticalClearance &rest2_clearance = rest2->vertical_clearance(ctx.mut_layout_data());
 
         double clearance;
         bool first_above = rest1->voice() < rest2->voice();
@@ -450,20 +509,20 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
         ctx.mut_ldata(rest1)->move_y(step1 * line_distance * (first_above ? -1 : 1));
         ctx.mut_ldata(rest2)->move_y(step2 * line_distance * (first_above ? 1 : -1));
 
-        Beam *beam1 = rest1->beam();
-        Beam *beam2 = rest2->beam();
+        const Beam *beam1 = rest1->beam();
+        const Beam *beam2 = rest2->beam();
         if (beam1 && beam2 && consider_beams) {
             shape1 = rest1->shape().translate(rest1->pos() - rest1->offset());
             shape2 = rest2->shape().translate(rest2->pos() - rest2->offset());
 
-            ChordRest *beam1_start = beam1->rendered_elements().front();
-            ChordRest *beam1_end = beam1->rendered_elements().back();
+            const ChordRest *beam1_start = beam1->rendered_elements().front();
+            const ChordRest *beam1_end = beam1->rendered_elements().back();
             double y1_start = BeamLayout::chord_beam_anchor_y(beam1, beam1_start) - beam1_start->page_pos().y();
             double y1_end = BeamLayout::chord_beam_anchor_y(beam1, beam1_end) - beam1_end->page_pos().y();
             double beam1_ymid = 0.5 * (y1_start + y1_end);
 
-            ChordRest *beam2_start = beam2->rendered_elements().front();
-            ChordRest *beam2_end = beam2->rendered_elements().back();
+            const ChordRest *beam2_start = beam2->rendered_elements().front();
+            const ChordRest *beam2_end = beam2->rendered_elements().back();
             double y2_start = BeamLayout::chord_beam_anchor_y(beam2, beam2_start) - beam2_start->page_pos().y();
             double y2_end = BeamLayout::chord_beam_anchor_y(beam2, beam2_end) - beam2_end->page_pos().y();
             double beam2_ymid = 0.5 * (y2_start + y2_end);
@@ -491,8 +550,8 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
                 ctx.mut_ldata(rest2)->move_y(-half_line_distance);
             }
 
-            rest1->vertical_clearance().set_locked(true);
-            rest2->vertical_clearance().set_locked(true);
+            rest1->vertical_clearance(ctx.mut_layout_data()).set_locked(true);
+            rest2->vertical_clearance(ctx.mut_layout_data()).set_locked(true);
             TLayout::layout_beam(beam1, ctx);
             TLayout::layout_beam(beam2, ctx);
         }
@@ -517,16 +576,16 @@ void RestLayout::align_rests(const System *system, LayoutContext &ctx) {
             continue;
         }
 
-        Rest *first_rest = group.front();
+        const Rest *first_rest = group.front();
         const bool align_upwards = first_rest->voice() == 0;
         const double line_dist = first_rest->staff()->line_distance(first_rest->tick()) * first_rest->spatium();
 
         double y_outer_rest = align_upwards ? loia::max_value<double>() : loia::lowest_value<double>();
-        for (Rest *rest : group) {
+        for (const Rest *rest : group) {
             double y_rest = rest->ldata()->pos().y();
             y_outer_rest = align_upwards ? loia::min(y_outer_rest, y_rest) : loia::max(y_outer_rest, y_rest);
         }
-        for (Rest *rest : group) {
+        for (const Rest *rest : group) {
             double y_cur = rest->ldata()->pos().y();
             double y_result = y_outer_rest;
             double rest_vert_clearance =
@@ -577,11 +636,11 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
                         ++interruption_idx;
                     }
 
-                    EngravingItem *item = segment->effective_element(track);
+                    const EngravingItem *item = segment->effective_element(track);
                     if (!(item && item->is_rest() && item->visible())) {
                         continue;
                     }
-                    Rest *rest = to_rest(item);
+                    const Rest *rest = to_rest(item);
                     if (rest->staff_move() == 0 && !rest->is_gap() && rest->align_with_other_rests()) {
                         rest_groups.back().push_back(rest);
                     }
@@ -602,7 +661,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
     // Compute all-voices interruptions
     for (const auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
         for (track_idx_t track = s_track; track < e_track; ++track) {
-            EngravingItem *item = segment->effective_element(track);
+            const EngravingItem *item = segment->effective_element(track);
             if (!item) {
                 continue;
             }
@@ -622,7 +681,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
         }
     }
 
-    auto interrupt_here = [&](ChordRest *chord_rest) {
+    auto interrupt_here = [&](const ChordRest *chord_rest) {
         Fraction cr_ticks = chord_rest->ticks();
         if (cr_ticks > Fraction(1, 8)) {
             return true;
@@ -652,7 +711,7 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
     for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
         track_idx_t track = s_track + voice;
         for (const auto *segment : measure->segments_view(SegmentType::CHORD_REST)) {
-            if (ChordRest *this_cr = to_chord_rest(segment->effective_element(track))) {
+            if (const ChordRest *this_cr = to_chord_rest(segment->effective_element(track))) {
                 if (this_cr->is_rest()) {
                     const Segment *prev_segment = segment->prev_with_elements_on_track(track);
                     bool has_adjacent_rest = prev_segment && prev_segment->effective_element(track)->is_rest();
@@ -678,24 +737,24 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
 
 void RestLayout::check_full_measure_rest_collisions(const System *system, LayoutContext &ctx) {
     for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-        for (MeasureBase *mb : system->measures()) {
+        for (const MeasureBase *mb : system->measures()) {
             if (!(mb->is_measure() && to_measure(mb)->rendered().has_voices(staff_idx))) {
                 continue;
             }
 
-            Measure *measure = to_measure(mb);
+            const Measure *measure = to_measure(mb);
             // Jianpu voice bands already keep the voices apart (ChordLayout::layout_voice_offsets).
             if (ctx.dom().staff(staff_idx)->is_jianpu_staff(measure->tick())) {
                 continue;
             }
-            Rest *full_measure_rest = nullptr;
+            const Rest *full_measure_rest = nullptr;
 
-            Segment *first_cr_seg = measure->first(SegmentType::CHORD_REST);
+            const Segment *first_cr_seg = measure->first(SegmentType::CHORD_REST);
             IF_ASSERT_FAILED(first_cr_seg) { continue; }
             track_idx_t start_track = staff2track(staff_idx);
             track_idx_t end_track = start_track + ::engrave::score::voices;
             for (track_idx_t track = start_track; track < end_track; ++track) {
-                EngravingItem *item = first_cr_seg->effective_element(track);
+                const EngravingItem *item = first_cr_seg->effective_element(track);
                 if (item && item->is_rest() && to_rest(item)->is_full_measure_rest()) {
                     full_measure_rest = to_rest(item);
                     break;
@@ -806,15 +865,15 @@ int RestLayout::compute_natural_line(int lines) {
 
 int RestLayout::compute_voice_offset(const Rest *item, Rest::LayoutData *ldata) {
     ldata->merged_rests.clear();
-    Segment *s = item->segment();
-    Measure *measure = item->measure();
+    const Segment *s = item->segment();
+    const Measure *measure = item->measure();
     bool offset_voices =
         s && measure && (item->voice() > 0 || measure->rendered().has_voices(item->staff_idx(), item->tick(), item->actual_ticks()));
     if (offset_voices && item->voice() == 0) {
         // do not offset voice 1 rest if there exists a matching invisible rest in voice 2;
-        EngravingItem *e = s->effective_element(item->track() + 1);
+        const EngravingItem *e = s->effective_element(item->track() + 1);
         if (e && e->is_rest() && !e->visible() && !to_rest(e)->is_gap()) {
-            Rest *r = to_rest(e);
+            const Rest *r = to_rest(e);
             if (r->global_ticks() == item->global_ticks()) {
                 offset_voices = false;
             }
@@ -826,7 +885,7 @@ int RestLayout::compute_voice_offset(const Rest *item, Rest::LayoutData *ldata) 
         // if the staff contains slash notation then only offset rests in voices 3 and 4
         track_idx_t base_track = item->staff_idx() * ::engrave::score::voices;
         for (voice_idx_t v = 0; v < ::engrave::score::voices; ++v) {
-            EngravingItem *e = s->effective_element(base_track + v);
+            const EngravingItem *e = s->effective_element(base_track + v);
             if (e && e->is_chord() && to_chord(e)->slash()) {
                 offset_voices = false;
                 break;
@@ -844,11 +903,11 @@ int RestLayout::compute_voice_offset(const Rest *item, Rest::LayoutData *ldata) 
             if (v == item->voice()) {
                 continue;
             }
-            EngravingItem *e = s->effective_element(base_track + v);
+            const EngravingItem *e = s->effective_element(base_track + v);
             // try to find match in any other voice
             if (e) {
                 if (e->is_rest()) {
-                    Rest *r = to_rest(e);
+                    const Rest *r = to_rest(e);
                     if (r->global_ticks() == item->global_ticks() && r->duration_type() == item->duration_type()) {
                         match_found = true;
                         ldata->merged_rests.push_back(r);

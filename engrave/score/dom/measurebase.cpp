@@ -469,7 +469,7 @@ void MeasureBase::trigger_layout_impl() {
 //   scanElements
 //---------------------------------------------------------
 
-void MeasureBase::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void MeasureBase::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     if (is_measure()) {
         for (EngravingItem *e : el()) {
             staff_idx_t staff_idx = e->staff_idx();

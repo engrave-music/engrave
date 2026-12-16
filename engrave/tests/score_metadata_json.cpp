@@ -232,7 +232,7 @@ Json page_format_json(const MStyle &style) {
     return Json(loia::move(format));
 }
 
-void find_text_by_type(TextStyleType text_style_type, loia::Vec<loia::String> &strings, EngravingItem *element) {
+void find_text_by_type(TextStyleType text_style_type, loia::Vec<loia::String> &strings, const EngravingItem *element) {
     if (!element || !element->is_text_base()) {
         return;
     }
@@ -243,7 +243,7 @@ void find_text_by_type(TextStyleType text_style_type, loia::Vec<loia::String> &s
     }
 }
 
-Json type_data_json(Score *score) {
+Json type_data_json(const Score *score) {
     loia::JsonObject types_data = loia::JsonObject::sorted();
     static constexpr loia::Array<loia::Pair<const char *, TextStyleType>, 4> names_types_list{{
         {"titles", TextStyleType::TITLE},
@@ -255,7 +255,7 @@ Json type_data_json(Score *score) {
     for (const auto &name_type : names_types_list) {
         loia::JsonArray type_data;
         loia::Vec<loia::String> type_text_strings;
-        score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
+        score->scan_elements([&](const EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
             type_data.push_back(type_str.view());
         }

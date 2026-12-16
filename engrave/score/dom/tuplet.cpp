@@ -214,7 +214,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
     return true;
 }
 
-void Tuplet::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) { func(this); }
+void Tuplet::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const { func(this); }
 
 void Tuplet::add_impl(EngravingItem *e) {
     before_write();

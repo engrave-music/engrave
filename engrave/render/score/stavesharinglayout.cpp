@@ -71,7 +71,7 @@ void add_shared_output(EngravingItem *item) {
     } else if (item->is_tuplet()) {
         output(item).score_output().shared_tuplets.push_back(to_tuplet(item));
     } else if (parent->is_segment()) {
-        to_segment(parent)->add_display_item(item);
+        to_segment(parent)->add_display_item(item, output(item));
     } else {
         LOIA_DEBUG_ASSERT(parent->is_layout_copy());
         parent->add(item);
@@ -110,14 +110,14 @@ void remove_shared_output(EngravingItem *item) {
     } else if (item->is_tuplet()) {
         engrave::base::remove(store.score_output().shared_tuplets, to_tuplet(item));
     } else if (auto *parent = item->ownership_parent_item(); parent->is_segment()) {
-        to_segment(parent)->remove_display_item(item);
+        to_segment(parent)->remove_display_item(item, store);
     } else {
         parent->remove(item);
     }
     delete item;
 }
 
-EngravingItem *shared_slot(Segment *segment, track_idx_t track) {
+EngravingItem *shared_slot(const Segment *segment, track_idx_t track) {
     const auto &copies = segment->ldata()->display_copies;
     return track < copies.size() ? copies[track] : nullptr;
 }
@@ -128,7 +128,7 @@ void connect_output(EngravingItem *shared, EngravingItem *origin) {
 }
 } // namespace
 
-bool StaveSharingLayout::update_stave_sharing_for_full_system(MeasureBase *first_mb, MeasureBase *last_mb, LayoutContext &ctx,
+bool StaveSharingLayout::update_stave_sharing_for_full_system(const MeasureBase *first_mb, const MeasureBase *last_mb, LayoutContext &ctx,
                                                               bool display_measures) {
     StaveSharingContext ssctx(first_mb, last_mb, ctx, display_measures);
     if (ssctx.cr_segments.empty()) return false;
@@ -158,7 +158,7 @@ bool StaveSharingLayout::update_stave_sharing_for_last_added_measure(System *sys
 
 void StaveSharingLayout::relayout_measures_on_track_map_changed(System *system, LayoutContext &ctx) {
     SystemHeaderLayout::update_system_header_width(system, ctx);
-    for (MeasureBase *mb : system->measures()) {
+    for (const MeasureBase *mb : system->measures()) {
         if (mb->is_measure()) {
             ctx.mut_ldata(to_measure(mb))->set_need_layout(true);
             MeasureLayout::layout_measure(mb, ctx);
@@ -166,7 +166,7 @@ void StaveSharingLayout::relayout_measures_on_track_map_changed(System *system, 
     }
 }
 
-void StaveSharingLayout::update_notation_without_recomputing_track_map(Measure *measure, LayoutContext &ctx) {
+void StaveSharingLayout::update_notation_without_recomputing_track_map(const Measure *measure, LayoutContext &ctx) {
     StaveSharingContext ssctx(measure, measure, ctx);
     if (ssctx.cr_segments.empty()) {
         return;
@@ -234,7 +234,7 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
     loia::sort(by_shared_track.begin(), by_shared_track.end());
 
     TrackGroup group;
-    loia::HashSet<Note *> unison_notes;
+    loia::HashSet<const Note *> unison_notes;
     track_idx_t prev_shared = engrave::base::nidx;
     for (const auto &[shared, origin] : by_shared_track) {
         if (shared != prev_shared) {
@@ -355,7 +355,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
         processed_tracks.insert(track1);
 
         TrackGroup cur_track_group = TrackGroup::of(track1);
-        loia::HashSet<Note *> local_unison_notes;
+        loia::HashSet<const Note *> local_unison_notes;
 
         track_idx_t last_in_this_voice = track1;
         for (loia::usize j = i + 1; j < origin_tracks.size(); ++j) {
@@ -468,13 +468,13 @@ bool StaveSharingLayout::same_jianpu_numbering(track_idx_t prev_track, track_idx
 }
 
 bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_track, StaveSharingContext &ctx) {
-    for (Segment *segment : ctx.segments_in_range(ctx.cr_segments)) {
+    for (const Segment *segment : ctx.segments_in_range(ctx.cr_segments)) {
         if (!same_instrument(prev_track, next_track, segment->tick(), ctx)) {
             return false;
         }
 
-        ChordRest *cr1 = to_chord_rest(segment->effective_element(prev_track));
-        ChordRest *cr2 = to_chord_rest(segment->effective_element(next_track));
+        const ChordRest *cr1 = to_chord_rest(segment->effective_element(prev_track));
+        const ChordRest *cr2 = to_chord_rest(segment->effective_element(next_track));
         if (bool(cr1) != bool(cr2)) {
             return false;
         }
@@ -499,10 +499,10 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
             return false;
         }
 
-        Chord *c1 = to_chord(cr1);
-        Chord *c2 = to_chord(cr2);
+        const Chord *c1 = to_chord(cr1);
+        const Chord *c2 = to_chord(cr2);
 
-        auto check_chords_for_unison = [&](Chord *c1, Chord *c2) {
+        auto check_chords_for_unison = [&](const Chord *c1, const Chord *c2) {
             if (c1->duration_type() != c2->duration_type() || c1->note_type() != c2->note_type()) {
                 return false;
             }
@@ -514,8 +514,8 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
             }
 
             for (loia::usize i = 0; i < notes1.size(); ++i) {
-                Note *n1 = notes1[i];
-                Note *n2 = notes2[i];
+                const Note *n1 = notes1[i];
+                const Note *n2 = notes2[i];
 
                 if (!n1->is_exact_unison(n2)) {
                     return false;
@@ -549,7 +549,7 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
         }
     }
 
-    for (Segment *segment : ctx.segments_in_range(ctx.all_segments)) {
+    for (const Segment *segment : ctx.segments_in_range(ctx.all_segments)) {
         if (!check_segment_for_same_voice(segment, prev_track, next_track)) {
             return false;
         }
@@ -563,16 +563,16 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
 }
 
 bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_t next_track, StaveSharingContext &ctx,
-                                              const TrackGroup &cur_track_group, loia::HashSet<Note *> &local_unison_notes,
+                                              const TrackGroup &cur_track_group, loia::HashSet<const Note *> &local_unison_notes,
                                               const Staff *destination) {
-    loia::Vec<Note *> potential_unison_notes;
+    loia::Vec<const Note *> potential_unison_notes;
 
-    for (Segment *segment : ctx.segments_in_range(ctx.cr_segments)) {
+    for (const Segment *segment : ctx.segments_in_range(ctx.cr_segments)) {
         if (!same_instrument(prev_track, next_track, segment->tick(), ctx)) {
             return false;
         }
-        ChordRest *cr1 = to_chord_rest(segment->effective_element(prev_track));
-        ChordRest *cr2 = to_chord_rest(segment->effective_element(next_track));
+        const ChordRest *cr1 = to_chord_rest(segment->effective_element(prev_track));
+        const ChordRest *cr2 = to_chord_rest(segment->effective_element(next_track));
         if (bool(cr1) != bool(cr2)) {
             return false;
         }
@@ -597,10 +597,10 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
             return false;
         }
 
-        Chord *c1 = to_chord(cr1);
-        Chord *c2 = to_chord(cr2);
+        const Chord *c1 = to_chord(cr1);
+        const Chord *c2 = to_chord(cr2);
 
-        auto check_chords_for_same_voice = [&](Chord *c1, Chord *c2) {
+        auto check_chords_for_same_voice = [&](const Chord *c1, const Chord *c2) {
             if (c1->duration_type() != c2->duration_type() || c1->note_type() != c2->note_type()) {
                 return false;
             }
@@ -612,8 +612,8 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
             }
 
             for (loia::usize i = 0; i < notes1.size(); ++i) {
-                Note *n1 = notes1[i];
-                Note *n2 = notes2[i];
+                const Note *n1 = notes1[i];
+                const Note *n2 = notes2[i];
 
                 if (n2->pitch() > n1->pitch()) {
                     return false;
@@ -635,8 +635,8 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
                     if (track == prev_track) {
                         continue;
                     }
-                    if (ChordRest *cr = to_chord_rest(segment->effective_element(track)); cr && cr->is_chord()) {
-                        for (Note *n : to_chord(cr)->notes()) {
+                    if (const ChordRest *cr = to_chord_rest(segment->effective_element(track)); cr && cr->is_chord()) {
+                        for (const Note *n : to_chord(cr)->notes()) {
                             if (!n2->is_exact_unison(n)) {
                                 return false;
                             }
@@ -670,7 +670,7 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
         }
     }
 
-    for (Segment *segment : ctx.segments_in_range(ctx.all_segments)) {
+    for (const Segment *segment : ctx.segments_in_range(ctx.all_segments)) {
         if (!check_segment_for_same_voice(segment, prev_track, next_track)) {
             return false;
         }
@@ -680,14 +680,14 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
         return false;
     }
 
-    for (Note *unison_note : potential_unison_notes) {
+    for (const Note *unison_note : potential_unison_notes) {
         local_unison_notes.insert(unison_note);
     }
 
     return true;
 }
 
-bool StaveSharingLayout::check_segment_for_same_voice(Segment *segment, track_idx_t prev_track, track_idx_t next_track) {
+bool StaveSharingLayout::check_segment_for_same_voice(const Segment *segment, track_idx_t prev_track, track_idx_t next_track) {
     if (segment->header()) {
         return true;
     }
@@ -710,7 +710,7 @@ bool StaveSharingLayout::check_segment_for_same_voice(Segment *segment, track_id
     return true;
 }
 
-bool StaveSharingLayout::check_clef_key_time_sig_for_same_voice(Segment *segment, track_idx_t prev_track, track_idx_t next_track) {
+bool StaveSharingLayout::check_clef_key_time_sig_for_same_voice(const Segment *segment, track_idx_t prev_track, track_idx_t next_track) {
     prev_track = track_zero_voice(prev_track);
     next_track = track_zero_voice(next_track);
 
@@ -771,11 +771,11 @@ bool StaveSharingLayout::seg_has_local_key_sig(const Segment *segment, const Sha
     return false;
 }
 
-bool StaveSharingLayout::check_segment_annotations_for_same_voice(Segment *segment, track_idx_t prev_track, track_idx_t next_track) {
-    loia::BTreeMultiMap<ElementType, EngravingItem *> annotations_on_prev_track;
-    loia::BTreeMultiMap<ElementType, EngravingItem *> annotations_on_next_track;
+bool StaveSharingLayout::check_segment_annotations_for_same_voice(const Segment *segment, track_idx_t prev_track, track_idx_t next_track) {
+    loia::BTreeMultiMap<ElementType, const EngravingItem *> annotations_on_prev_track;
+    loia::BTreeMultiMap<ElementType, const EngravingItem *> annotations_on_next_track;
 
-    for (EngravingItem *annotation : segment->effective_annotations()) {
+    for (const EngravingItem *annotation : segment->effective_annotations()) {
         if (annotation->is_instrument_change()) {
             // Instrument change labels should not prevent combining
             continue;
@@ -800,9 +800,9 @@ bool StaveSharingLayout::check_segment_annotations_for_same_voice(Segment *segme
         }
 
         if (item->is_text_base()) {
-            EngravingItem *matching_annotation = nullptr;
+            const EngravingItem *matching_annotation = nullptr;
             for (auto i = range.first; i != range.second; ++i) {
-                EngravingItem *next_item = i->second;
+                const EngravingItem *next_item = i->second;
                 if (next_item->type() == type && to_text_base(item)->styled_text() == to_text_base(next_item)->styled_text()) {
                     matching_annotation = next_item;
                     break;
@@ -820,10 +820,10 @@ bool StaveSharingLayout::check_segment_annotations_for_same_voice(Segment *segme
     return true;
 }
 
-bool StaveSharingLayout::check_items_for_same_voice(Segment *segment, track_idx_t prev_track, track_idx_t next_track,
+bool StaveSharingLayout::check_items_for_same_voice(const Segment *segment, track_idx_t prev_track, track_idx_t next_track,
                                                     loia::FnRef<bool(const EngravingItem *, const EngravingItem *)> is_equal) {
-    EngravingItem *item1 = segment->effective_element(prev_track);
-    EngravingItem *item2 = segment->effective_element(next_track);
+    const EngravingItem *item1 = segment->effective_element(prev_track);
+    const EngravingItem *item2 = segment->effective_element(next_track);
 
     if (bool(item1) != bool(item2)) {
         return false;
@@ -857,7 +857,7 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
 
     // A note owns one link in each direction. Across independently fitted
     // intervals we cannot guarantee that the other endpoints will share it.
-    const auto can_merge_endpoints = [&](Note *a, Note *b) {
+    const auto can_merge_endpoints = [&](const Note *a, const Note *b) {
         if (!a || !b) return a == b;
         return a->tick() == b->tick() && a->tick() >= ctx.s_tick && a->tick() < ctx.e_tick && a->track() == note1->track() &&
                b->track() == note2->track() && a->is_exact_unison(b);
@@ -873,13 +873,14 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
         return false;
     }
 
-    for (Spanner *sp1 : spanner_back1) {
-        auto i = loia::find_if(spanner_back2.begin(), spanner_back2.end(), [sp1](Spanner *sp2) { return sp2->type() == sp1->type(); });
+    for (const Spanner *sp1 : spanner_back1) {
+        auto i =
+            loia::find_if(spanner_back2.begin(), spanner_back2.end(), [sp1](const Spanner *sp2) { return sp2->type() == sp1->type(); });
         if (i == spanner_back2.end()) {
             return false;
         }
 
-        Spanner *sp2 = *i;
+        const Spanner *sp2 = *i;
         if (bool(sp1->start_element()) != bool(sp2->start_element())) {
             return false;
         }
@@ -891,13 +892,13 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
         return false;
     }
 
-    for (Spanner *sp1 : spanner_for1) {
-        auto i = loia::find_if(spanner_for2.begin(), spanner_for2.end(), [sp1](Spanner *sp2) { return sp2->type() == sp1->type(); });
+    for (const Spanner *sp1 : spanner_for1) {
+        auto i = loia::find_if(spanner_for2.begin(), spanner_for2.end(), [sp1](const Spanner *sp2) { return sp2->type() == sp1->type(); });
         if (i == spanner_for2.end()) {
             return false;
         }
 
-        Spanner *sp2 = *i;
+        const Spanner *sp2 = *i;
         if (bool(sp1->end_element()) != bool(sp2->end_element())) {
             return false;
         }
@@ -907,10 +908,10 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
 }
 
 bool StaveSharingLayout::check_spanners_for_same_voice(track_idx_t prev_track, track_idx_t next_track, StaveSharingContext &ctx) {
-    loia::BTreeMultiMap<ElementType, Spanner *> spanners_on_prev_track;
-    loia::BTreeMultiMap<ElementType, Spanner *> spanners_on_next_track;
+    loia::BTreeMultiMap<ElementType, const Spanner *> spanners_on_prev_track;
+    loia::BTreeMultiMap<ElementType, const Spanner *> spanners_on_next_track;
 
-    for (Spanner *spanner : ctx.overlapping_spanners) {
+    for (const Spanner *spanner : ctx.overlapping_spanners) {
         if (!ctx.cur_shared_part->authored_states().empty() && (spanner->tick() >= ctx.e_tick || spanner->tick2() < ctx.s_tick)) continue;
         if (spanner->track() == prev_track) {
             spanners_on_prev_track.insert({spanner->type(), spanner});
@@ -930,9 +931,9 @@ bool StaveSharingLayout::check_spanners_for_same_voice(track_idx_t prev_track, t
             return false;
         }
 
-        Spanner *matching_spanner = nullptr;
+        const Spanner *matching_spanner = nullptr;
         for (auto i = range.first; i != range.second; ++i) {
-            Spanner *next_spanner = i->second;
+            const Spanner *next_spanner = i->second;
             if (next_spanner->tick() == spanner->tick() && next_spanner->ticks() == spanner->ticks()) {
                 matching_spanner = next_spanner;
                 break;
@@ -947,7 +948,7 @@ bool StaveSharingLayout::check_spanners_for_same_voice(track_idx_t prev_track, t
     return true;
 }
 
-bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord *chord2) {
+bool StaveSharingLayout::check_articulations_for_same_voice(const Chord *chord1, const Chord *chord2) {
     const auto articulations1 = chord1->articulations();
     const auto articulations2 = chord2->articulations();
 
@@ -956,8 +957,8 @@ bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord
     }
 
     for (loia::usize i = 0; i < articulations1.size(); ++i) {
-        Articulation *art1 = articulations1[i];
-        Articulation *art2 = articulations2[i];
+        const Articulation *art1 = articulations1[i];
+        const Articulation *art2 = articulations2[i];
         if (art1->type() != art2->type() || art1->canonical_subtype() != art2->canonical_subtype()) {
             return false;
         }
@@ -969,7 +970,7 @@ bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord
 bool StaveSharingLayout::can_go_to_same_stave(track_idx_t prev_track, track_idx_t next_track, bool allow_voice_crossing,
                                               StaveSharingContext &ctx) {
 
-    for (Segment *segment : ctx.segments_in_range(ctx.all_segments)) {
+    for (const Segment *segment : ctx.segments_in_range(ctx.all_segments)) {
         if (!same_instrument(prev_track, next_track, segment->tick(), ctx)) {
             return false;
         }
@@ -985,11 +986,11 @@ bool StaveSharingLayout::can_go_to_same_stave(track_idx_t prev_track, track_idx_
         if (!segment->is_chord_rest_type() || allow_voice_crossing) {
             continue;
         }
-        ChordRest *cr1 = to_chord_rest(segment->effective_element(prev_track));
-        ChordRest *cr2 = to_chord_rest(segment->effective_element(next_track));
+        const ChordRest *cr1 = to_chord_rest(segment->effective_element(prev_track));
+        const ChordRest *cr2 = to_chord_rest(segment->effective_element(next_track));
         if (cr1 && cr2 && cr1->is_chord() && cr2->is_chord()) {
-            Chord *c1 = to_chord(cr1);
-            Chord *c2 = to_chord(cr2);
+            const Chord *c1 = to_chord(cr1);
+            const Chord *c2 = to_chord(cr2);
             if (c2->up_note()->pitch() > c1->down_note()->pitch()) {
                 return false;
             }
@@ -1019,7 +1020,7 @@ void StaveSharingLayout::compute_segments_to_update(StaveSharingContext &ctx) {
 
     ctx.segments_to_update.clear();
     ctx.cr_segments_to_update.clear();
-    Measure *last_measure = ctx.cr_segments.back()->measure();
+    const Measure *last_measure = ctx.cr_segments.back()->measure();
     for (auto *rendered : last_measure->rendered()) {
         Segment &seg = *rendered;
         ctx.segments_to_update.push_back(&seg);
@@ -1329,7 +1330,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                 continue;
             }
 
-            auto make_shared_notes = [&](Chord *origin_chord, Chord *shared_chord) {
+            auto make_shared_notes = [&](const Chord *origin_chord, Chord *shared_chord) {
                 Note *origin_note = origin_chord->up_note();
                 Note *shared_note = nullptr;
                 for (Note *n : shared_chord->notes()) {
@@ -1357,7 +1358,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                 make_shared_articulations(origin_chord, shared_chord);
             };
 
-            Chord *origin_chord = to_chord(origin_cr);
+            const Chord *origin_chord = to_chord(origin_cr);
             Chord *shared_chord = to_chord(shared_cr);
 
             make_shared_notes(origin_chord, shared_chord);
@@ -1365,7 +1366,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
             const auto origin_graces = origin_chord->grace_notes();
             const auto shared_graces = shared_chord->grace_notes();
             for (loia::usize i = 0; i < origin_graces.size(); ++i) {
-                Chord *origin_grace = origin_graces[i];
+                const Chord *origin_grace = origin_graces[i];
                 Chord *shared_grace = i < shared_graces.size() ? shared_graces[i] : nullptr;
                 if (!shared_grace) {
                     shared_grace = to_chord(origin_grace->clone_layout());
@@ -1405,7 +1406,7 @@ void StaveSharingLayout::make_shared_breaths(StaveSharingContext &ctx) {
     }
 }
 
-void StaveSharingLayout::make_shared_articulations(Chord *origin_chord, Chord *shared_chord) {
+void StaveSharingLayout::make_shared_articulations(const Chord *origin_chord, Chord *shared_chord) {
 
     for (Articulation *origin_art : origin_chord->articulations()) {
         Articulation *shared_art = nullptr;
@@ -1429,7 +1430,7 @@ void StaveSharingLayout::make_shared_articulations(Chord *origin_chord, Chord *s
     }
 }
 
-void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, Note *shared_note) {
+void StaveSharingLayout::make_shared_ties_and_note_spanners(const Note *origin_note, Note *shared_note) {
 
     Tie *tie_back = origin_note->tie_back();
     if (tie_back) {
@@ -1533,7 +1534,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
             if (!track_map.contains(origin_track) || origin_item->is_stave_sharing_label()) continue;
 
             if (origin_item->is_fermata()) {
-                EngravingItem *fermata_origin_base_item = seg->effective_element(origin_track);
+                const EngravingItem *fermata_origin_base_item = seg->effective_element(origin_track);
                 if (fermata_origin_base_item && fermata_origin_base_item->is_chord()) {
                     fermata_origin_base_item = to_chord(fermata_origin_base_item)->up_note();
                 }
@@ -1571,7 +1572,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
             shared_annotations.push_back(shared_item);
 
             if (shared_item->is_instrument_change()) {
-                InstrumentChange *origin_change = to_instrument_change(origin_item);
+                const InstrumentChange *origin_change = to_instrument_change(origin_item);
                 InstrumentChange *shared_change = to_instrument_change(shared_item);
                 auto text = format_instrument_change_lable(origin_change, shared_change, ctx);
 
@@ -1648,6 +1649,10 @@ void StaveSharingLayout::make_shared_spanners(StaveSharingContext &ctx) {
             to_hairpin(shared_spanner)->set_voice_assignment(VoiceAssignment::ALL_VOICE_IN_STAFF);
             shared_spanner->trigger_layout();
         }
+        if (shared_spanner->is_slur()) {
+            if (!shared_spanner->start_element()) static_cast<void>(shared_spanner->start_cr());
+            if (!shared_spanner->end_element()) static_cast<void>(shared_spanner->end_cr());
+        }
         if (shared_spanner->is_hairpin() && to_hairpin(shared_spanner)->voice_assignment() != old_assignment) {
             Hairpin *hp = to_hairpin(shared_spanner);
             const loia::usize seg_count = hp->value_line_segment_count();
@@ -1700,18 +1705,19 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
     }
 }
 
-bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_restate_on_new_system, StaveSharingContext &ctx) {
+bool StaveSharingLayout::unison_note_needs_label(const Note *unison_note, bool &needs_restate_on_new_system, StaveSharingContext &ctx) {
     loia::Vec<track_idx_t> origin_tracks_of_this_note;
-    for (EngravingItem *origin_note : unison_note->origin_items()) {
+    for (const EngravingItem *origin_note : unison_note->origin_items()) {
         origin_tracks_of_this_note.push_back(origin_note->track());
     }
 
-    Note *prev_note = nullptr;
+    const Note *prev_note = nullptr;
     track_idx_t cur_track = unison_note->track();
-    Segment *cur_segment = unison_note->chord()->segment();
-    for (Segment *seg = rendered_prev1(*cur_segment, SegmentType::CHORD_REST); seg; seg = rendered_prev1(*seg, SegmentType::CHORD_REST)) {
-        if (EngravingItem *el = seg->effective_element(cur_track); el && el->is_chord()) {
-            for (Note *note : to_chord(el)->notes()) {
+    const Segment *cur_segment = unison_note->chord()->segment();
+    for (const Segment *seg = rendered_prev1(*cur_segment, SegmentType::CHORD_REST); seg;
+         seg = rendered_prev1(*seg, SegmentType::CHORD_REST)) {
+        if (const EngravingItem *el = seg->effective_element(cur_track); el && el->is_chord()) {
+            for (const Note *note : to_chord(el)->notes()) {
                 if (!note->origin_items().empty()) {
                     prev_note = note;
                     break;
@@ -1728,7 +1734,7 @@ bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_
     }
 
     loia::Vec<track_idx_t> origin_tracks_of_prev_note;
-    for (EngravingItem *origin_note : prev_note->origin_items()) {
+    for (const EngravingItem *origin_note : prev_note->origin_items()) {
         origin_tracks_of_prev_note.push_back(origin_note->track());
     }
 
@@ -1740,8 +1746,8 @@ bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_
     return origin_tracks_of_prev_note != origin_tracks_of_this_note || needs_restate_on_new_system;
 }
 
-loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const SharedTrackMap &track_map, bool needs_restate_on_new_system,
-                                                     const StaveSharingContext &ctx) {
+loia::String StaveSharingLayout::format_unison_label(const Note *unison_note, const SharedTrackMap &track_map,
+                                                     bool needs_restate_on_new_system, const StaveSharingContext &ctx) {
     const MStyle &style = ctx.style;
 
     loia::String result;
@@ -2032,21 +2038,21 @@ void StaveSharingLayout::add_measure_rests_if_need(StaveSharingContext &ctx) {
     staff_idx_t start_staff = track2staff(track_range.start_track);
     staff_idx_t end_staff = track2staff(track_range.end_track);
 
-    Measure *prev = nullptr;
-    for (Segment *segment : ctx.segments_to_update) {
-        Measure *measure = segment->measure();
+    const Measure *prev = nullptr;
+    for (const Segment *segment : ctx.segments_to_update) {
+        const Measure *measure = segment->measure();
         if (measure == prev) continue;
         prev = measure;
         for (staff_idx_t staff_idx = start_staff; staff_idx < end_staff; ++staff_idx) {
             if (!measure->rendered().is_empty(staff_idx)) {
                 continue;
             }
-            if (ChordRest *first_cr = measure->first_chord_rest(staff_idx * ::engrave::score::voices);
+            if (const ChordRest *first_cr = measure->first_chord_rest(staff_idx * ::engrave::score::voices);
                 first_cr && first_cr->is_full_measure_rest()) {
                 continue;
             }
 
-            auto *seg = measure->get_rendered_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+            auto *seg = measure->get_rendered_segment_r(SegmentType::CHORD_REST, Fraction(0, 1), ctx.layout_ctx.mut_layout_data());
             if (seg->effective_element(staff_idx * ::engrave::score::voices)) continue;
             Rest *rest = nullptr;
             {
@@ -2070,7 +2076,8 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
             const auto durations = to_rhythmic_duration_list((until - tick) * stretch, true, (tick - measure->tick()) * stretch,
                                                              ctx.score->sigmap()->timesig(tick).nominal(), measure, 0, stretch);
             for (const TDuration &duration : durations) {
-                auto *segment = measure->get_rendered_segment_r(SegmentType::CHORD_REST, tick - measure->tick());
+                auto *segment =
+                    measure->get_rendered_segment_r(SegmentType::CHORD_REST, tick - measure->tick(), ctx.layout_ctx.mut_layout_data());
                 if (auto *copy = shared_slot(segment, track)) remove_shared_output(copy);
                 Rest *rest = nullptr;
                 {
@@ -2091,11 +2098,11 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
             if (measure == prev) continue;
             prev = measure;
             Fraction filled_until = measure->tick();
-            ChordRest *previous = nullptr;
-            for (auto *segment = measure->rendered().first(); segment;) {
-                auto *next = rendered_after(*segment).first();
+            const ChordRest *previous = nullptr;
+            for (const auto *segment = measure->rendered().first(); segment;) {
+                const auto *next = rendered_after(*segment).first();
                 if (segment->is_chord_rest_type()) {
-                    if (auto *cr = to_chord_rest(segment->effective_element(track))) {
+                    if (const auto *cr = to_chord_rest(segment->effective_element(track))) {
                         const Fraction tick = segment->tick();
                         if (tick > filled_until) {
                             fill(measure, filled_until, tick);
@@ -2121,10 +2128,10 @@ loia::Span<Segment *const> StaveSharingLayout::StaveSharingContext::segments_in_
     return {first, loia::lower_bound(first, segments.end(), e_tick, by_tick)};
 }
 
-StaveSharingLayout::StaveSharingContext::StaveSharingContext(MeasureBase *first, MeasureBase *last, LayoutContext &ctx,
+StaveSharingLayout::StaveSharingContext::StaveSharingContext(const MeasureBase *first, const MeasureBase *last, LayoutContext &ctx,
                                                              bool display_measures)
     : layout_ctx(ctx), style(ctx.conf().style()) {
-    for (MeasureBase *mb = first; mb; mb = display_measures ? mb->next_mm() : mb->next()) {
+    for (const MeasureBase *mb = first; mb; mb = display_measures ? mb->next_mm() : mb->next()) {
         if (mb->is_measure()) {
             for (auto *rendered : to_measure(mb)->rendered()) {
                 all_segments.push_back(rendered);

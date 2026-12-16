@@ -143,7 +143,7 @@ void Ornament::set_track_impl(track_idx_t val) {
     track_ = static_cast<loia::u32>(val);
 }
 
-void Ornament::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+void Ornament::scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const {
     func(this);
     for (Accidental *accidental : accidentals_above_and_below()) {
         if (accidental) {
@@ -220,7 +220,7 @@ bool Ornament::has_full_interval_choice() const {
     return id == SymId::ORNAMENT_TRILL;
 }
 
-bool Ornament::show_cue_note() {
+bool Ornament::show_cue_note() const {
     if (show_cue_note_ == AutoOnOff::AUTO) {
         return (has_full_interval_choice() && style().style_b(Sid::TRILL_ALWAYS_SHOW_CUE_NOTE)) ||
                interval_above_value.step != IntervalStep::SECOND;

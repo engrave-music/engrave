@@ -303,6 +303,7 @@ public:
     int line() const;
 
     void compute_mag();
+    void compute_mag(rendering::score::LayoutDataStore &store) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         struct Sym {
@@ -319,8 +320,6 @@ public:
         ld_field<int> stacking_number = {"[Accidental] stackingNumber", 0};
         ld_field<int> vertical_subgroup = {"[Accidental] verticalSubgroup", 0};
         ld_field<int> column = {"[Accidental] column", 0};
-        ld_field<loia::Vec<Accidental *>> octaves = {"[Accidental] octaves", loia::Vec<Accidental *>{}};
-        ld_field<loia::Vec<Accidental *>> seconds = {"[Accidental] seconds", loia::Vec<Accidental *>{}};
 
         inline bool is_valid() const { return EngravingItem::LayoutData::is_valid() && !syms.empty(); }
     };
@@ -497,6 +496,7 @@ public:
     staff_idx_t v_staff_idx_impl() const;
     void find_and_attach_to_chords();
     void find_and_attach_to_rendered_chords();
+    void find_and_attach_to_rendered_chords(rendering::score::LayoutDataStore &store) const;
 
     void detach_from_chords(track_idx_t strack, track_idx_t etrack);
     void rebase_start_anchor(AnchorRebaseDirection direction);
@@ -1065,7 +1065,7 @@ public:
         ChordRest::clear_dom_links_for_tx();
     }
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) const;
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
 
     EngravingItem *linked_clone_impl();
 
@@ -1094,10 +1094,12 @@ public:
     inline const loia::Vec<LedgerLineData> &ledger_lines() const { return ldata()->ledger_lines; }
 
     void resize_ledger_lines_to(loia::usize new_size);
+    void resize_ledger_lines_to(loia::usize new_size, rendering::score::LayoutDataStore &store) const;
 
     inline double default_stem_length() const { return ldata()->default_stem_length; }
 
     void set_beam_extension(double extension);
+    void set_beam_extension(double extension, rendering::score::LayoutDataStore &store) const;
 
     inline DomHandleRange<Note> notes() const noexcept { return DomHandleRange<Note>(score(), notes_.as_span()); }
 
@@ -1145,6 +1147,11 @@ public:
 
     inline StemData *mut_stem() { return has_layout_data() && ldata()->stem ? &*mutldata()->stem : nullptr; }
 
+    inline StemData *mut_stem(rendering::score::LayoutDataStore &store) const {
+        const auto *existing = store.find(*this);
+        return existing && existing->stem ? &*store.mut_data(*this)->stem : nullptr;
+    }
+
     inline double stem_length() const {
         const StemData *s = stem();
         return s ? absolute_from_spatium(s->base_length + stem_user_length()) : 0.0;
@@ -1187,7 +1194,9 @@ public:
 
     void set_span_arpeggio(Arpeggio *a);
     void set_layout_span_arpeggio(Arpeggio *a);
+    void set_layout_span_arpeggio(const Arpeggio *a, rendering::score::LayoutDataStore &store) const;
     void clear_layout_span_arpeggio(const Arpeggio *expected = nullptr);
+    void clear_layout_span_arpeggio(const Arpeggio *expected, rendering::score::LayoutDataStore &store) const;
 
     void change_span_arpeggio(Arpeggio *a);
 
@@ -1214,6 +1223,11 @@ public:
 
     inline StemSlashData *mut_stem_slash() { return has_layout_data() && ldata()->stem_slash ? &*mutldata()->stem_slash : nullptr; }
 
+    inline StemSlashData *mut_stem_slash(rendering::score::LayoutDataStore &store) const {
+        const auto *existing = store.find(*this);
+        return existing && existing->stem_slash ? &*store.mut_data(*this)->stem_slash : nullptr;
+    }
+
     inline bool show_stem_slash() const { return show_stem_slash_; }
 
     void set_show_stem_slash_in_advance();
@@ -1224,7 +1238,7 @@ public:
         show_stem_slash_ = show;
     }
 
-    bool slash();
+    bool slash() const;
     void set_slash(bool flag, bool stemless);
     void remove_markings_impl(bool keep_tremolo = false);
 
@@ -1262,6 +1276,11 @@ public:
 
     inline HookData *mut_hook() { return has_layout_data() && ldata()->hook ? &*mutldata()->hook : nullptr; }
 
+    inline HookData *mut_hook(rendering::score::LayoutDataStore &store) const {
+        const auto *existing = store.find(*this);
+        return existing && existing->hook ? &*store.mut_data(*this)->hook : nullptr;
+    }
+
     PointF hook_smufl_anchor() const;
 
     void add_impl(EngravingItem *);
@@ -1296,9 +1315,9 @@ public:
         no_stem_ = val;
     }
 
-    inline double space_lw() { return ldata()->space_lw; }
+    inline double space_lw() const { return ldata()->space_lw; }
 
-    inline double space_rw() { return ldata()->space_rw; }
+    inline double space_rw() const { return ldata()->space_rw; }
 
     inline AutoOnOff combine_voice() const { return combine_voice_; }
 
@@ -1326,7 +1345,7 @@ public:
     inline const loia::Vec<ArticulationId> &articulation_ids() const noexcept { return articulations_; }
 
     loia::FlatSet<SymId> articulation_symbol_ids() const;
-    Articulation *has_articulation(const Articulation *);
+    Articulation *has_articulation(const Articulation *) const;
     Tapping *tapping() const;
 
     inline bool has_single_articulation() const { return articulations_.size() == 1; }
@@ -1347,7 +1366,7 @@ public:
 
     Fraction end_tick_including_tied() const;
 
-    Note *first_grace_or_note();
+    Note *first_grace_or_note() const;
 
     void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps);
 
@@ -1358,6 +1377,7 @@ public:
     inline bool allow_kerning_below() const { return ldata()->allow_kerning_below; }
 
     void compute_kerning_exceptions();
+    void compute_kerning_exceptions(rendering::score::LayoutDataStore &store) const;
 
     Ornament *find_ornament(bool for_playback = false) const;
 
@@ -1372,6 +1392,7 @@ public:
     void remove_starting_spanner(Spanner *spanner);
     void add_ending_spanner(Spanner *spanner);
     void add_layout_ending_spanner(Spanner *spanner);
+    void add_layout_ending_spanner(const Spanner *spanner, rendering::score::LayoutDataStore &store) const;
     void remove_ending_spanner(Spanner *spanner);
 
     void remove_spanner_borrowers(auto is_retired) {
@@ -1400,6 +1421,8 @@ public:
     };
 
     inline StartEndSlurs &start_end_slurs() { return mutldata()->start_end_slurs; }
+
+    inline StartEndSlurs &start_end_slurs(rendering::score::LayoutDataStore &store) const { return store.mut_data(*this)->start_end_slurs; }
 
     bool all_notes_tied_to_next() const;
     bool all_elements_invisible() const;
@@ -1511,7 +1534,7 @@ inline constexpr int max_dots = 4;
 // with respect to the note. Each note can hold a vector of line attach points, which
 // it may use to make spacing decision with the surrounding items.
 struct LineAttachPoint {
-    inline LineAttachPoint(EngravingItem *l, double x, double y, bool start) : line_(l), pos_(PointF(x, y)), start_(start) {}
+    inline LineAttachPoint(const EngravingItem *l, double x, double y, bool start) : line_(l), pos_(PointF(x, y)), start_(start) {}
 
     inline const EngravingItem *line() const { return line_; }
 
@@ -1520,7 +1543,7 @@ struct LineAttachPoint {
     inline bool start() const { return start_; }
 
 private:
-    EngravingItem *line_ = nullptr;
+    const EngravingItem *line_ = nullptr;
     PointF pos_ = PointF(0.0, 0.0);
     bool start_ = true;
 };
@@ -1629,7 +1652,7 @@ public:
     double mag_impl() const;
     const EngravingItem *element_base_impl() const;
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_elements_impl(loia::FnRef<void(const EngravingItem *)> func) const;
     void set_track_impl(track_idx_t val);
 
     staff_idx_t v_staff_idx_impl() const;
@@ -1971,6 +1994,7 @@ public:
     void update_line();
     loia::Optional<int> compute_line() const;
     void update_layout_line();
+    void update_layout_line(rendering::score::LayoutDataStore &store) const;
     void set_nval(const NoteVal &, Fraction = {-1, 1});
 
     inline loia::Span<const NoteEvent> play_events() const {
@@ -2069,13 +2093,25 @@ public:
 
     inline loia::Vec<LineAttachPoint> &line_attach_points() { return mutldata()->line_attach_points; }
 
+    inline loia::Vec<LineAttachPoint> &line_attach_points(rendering::score::LayoutDataStore &store) const {
+        return store.mut_data(*this)->line_attach_points;
+    }
+
     inline const loia::Vec<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
 
-    inline void add_start_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, true); }
+    inline void add_start_line_attach_point(PointF point, const EngravingItem *line) { add_line_attach_point(point, line, true); }
 
-    inline void add_end_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, false); }
+    inline void add_start_line_attach_point(PointF point, const EngravingItem *line, rendering::score::LayoutDataStore &store) const {
+        add_line_attach_point(point, line, true, store);
+    }
 
-    PointF pos_in_staff_coordinates();
+    inline void add_end_line_attach_point(PointF point, const EngravingItem *line) { add_line_attach_point(point, line, false); }
+
+    inline void add_end_line_attach_point(PointF point, const EngravingItem *line, rendering::score::LayoutDataStore &store) const {
+        add_line_attach_point(point, line, false, store);
+    }
+
+    PointF pos_in_staff_coordinates() const;
 
     inline bool is_trill_cue_note() const { return is_trill_cue_note_; }
 
@@ -2118,7 +2154,7 @@ public:
 
     inline const TieJumpPointList *tie_jump_points() const { return &jump_points_; }
 
-    bool is_exact_unison(Note *other);
+    bool is_exact_unison(const Note *other) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::String fret_string;
@@ -2175,7 +2211,8 @@ private:
 
     void get_note_list_for_dots(loia::Vec<Note *> &top_down_notes, loia::Vec<Note *> &bottom_up_notes, loia::Vec<int> &anchored_dots);
 
-    void add_line_attach_point(PointF point, EngravingItem *line, bool start);
+    void add_line_attach_point(PointF point, const EngravingItem *line, bool start);
+    void add_line_attach_point(PointF point, const EngravingItem *line, bool start, rendering::score::LayoutDataStore &store) const;
 
     engrave::base::mpe::NoteAttack attack_ = engrave::base::mpe::NoteAttack::NORMAL;
 

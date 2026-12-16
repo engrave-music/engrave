@@ -107,15 +107,19 @@ void ScoreRenderer::layout_text1(const TextBase *item, LayoutDataStore &store, b
     }
 }
 
-void ScoreRenderer::layout_beam1(Beam *item) {
+void ScoreRenderer::layout_beam1(Beam *item) { layout_beam1(item, *item->score()->layout_data_store()); }
+
+void ScoreRenderer::layout_beam1(const Beam *item, LayoutDataStore &store) {
     if (layout_hook) layout_hook(item);
-    LayoutContext ctx(*item->score(), *item->score()->layout_data_store());
+    LayoutContext ctx(*item->score(), store);
     TLayout::layout_beam1(item, ctx);
 }
 
-void ScoreRenderer::layout_stem(Chord *item) {
+void ScoreRenderer::layout_stem(Chord *item) { layout_stem(item, *item->score()->layout_data_store()); }
+
+void ScoreRenderer::layout_stem(const Chord *item, LayoutDataStore &store) {
     if (layout_hook) layout_hook(item);
-    LayoutContext ctx(*item->score(), *item->score()->layout_data_store());
+    LayoutContext ctx(*item->score(), store);
     ChordLayout::layout_stem(item, ctx);
 }
 

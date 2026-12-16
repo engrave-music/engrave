@@ -1507,7 +1507,7 @@ struct LayoutDataStore {
     void retire_layout_copy(const EngravingItem &item);
     Parenthesis *layout_left_paren(const EngravingItem &item) const noexcept;
     Parenthesis *layout_right_paren(const EngravingItem &item) const noexcept;
-    Parenthesis *ensure_layout_paren(EngravingItem &item, DirectionH dir);
+    Parenthesis *ensure_layout_paren(const EngravingItem &item, DirectionH dir);
     void remove_layout_paren(const EngravingItem &item, DirectionH dir);
     void retire_layout_parens(const EngravingItem &item);
     void discard_score_output();

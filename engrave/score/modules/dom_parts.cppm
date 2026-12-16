@@ -1100,6 +1100,7 @@ public:
     void insert_time_shared(const Fraction &tick, const Fraction &len);
 
     bool is_same_instruments_at_tick(const Fraction &tick);
+    bool is_same_instruments_at_tick(const Fraction &tick) const;
 
     inline bool is_same_instruments() const { return is_same_instruments_; }
 
@@ -1175,7 +1176,7 @@ public:
         **instrument_ = i;
     }
 
-    inline Segment *segment() { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     struct LayoutData : public EngravingItem::LayoutData {
         double lw = 0.0;

@@ -35,7 +35,7 @@ import :items;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void TremoloLayout::layout(TremoloTwoChord *item, const LayoutContext &ctx) {
+void TremoloLayout::layout(const TremoloTwoChord *item, const LayoutContext &ctx) {
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
     if (!item->chord1() && item->ownership_parent()->is_chord()) {
@@ -45,12 +45,12 @@ void TremoloLayout::layout(TremoloTwoChord *item, const LayoutContext &ctx) {
     layout_two_notes_tremolo(item, ctx);
 }
 
-void TremoloLayout::layout(TremoloSingleChord *item, const LayoutContext &ctx) {
+void TremoloLayout::layout(const TremoloSingleChord *item, const LayoutContext &ctx) {
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
-    item->compute_shape(); // set bbox
+    item->compute_shape(ctx.mut_layout_data()); // set bbox
 
-    Note *anchor1 = item->chord()->up() ? item->chord()->up_note() : item->chord()->down_note();
+    const Note *anchor1 = item->chord()->up() ? item->chord()->up_note() : item->chord()->down_note();
     const Chord::StemData *stem = item->chord()->stem();
     double x, y, h;
     if (stem) {
@@ -62,7 +62,7 @@ void TremoloLayout::layout(TremoloSingleChord *item, const LayoutContext &ctx) {
         x = anchor1->x() + anchor1->head_width() * 0.5;
 
         bool has_mirrored_note = false;
-        for (Note *n : item->chord()->notes()) {
+        for (const Note *n : item->chord()->notes()) {
             if (n->ldata()->mirror.value()) {
                 has_mirrored_note = true;
                 break;
@@ -84,7 +84,7 @@ void TremoloLayout::layout(TremoloSingleChord *item, const LayoutContext &ctx) {
 //   layoutOneNoteTremolo
 //---------------------------------------------------------
 
-void TremoloLayout::layout_one_note_tremolo(TremoloSingleChord *item, const LayoutContext &ctx, double x, double y, double h,
+void TremoloLayout::layout_one_note_tremolo(const TremoloSingleChord *item, const LayoutContext &ctx, double x, double y, double h,
                                             double spatium) {
     const StaffType *staff_type = item->staff_type();
 
@@ -130,18 +130,18 @@ void TremoloLayout::layout_one_note_tremolo(TremoloSingleChord *item, const Layo
     } else {
         y = loia::max(y, 0.0);
     }
-    item->set_pos(x, y);
+    ctx.mut_ldata(item)->set_pos(x, y);
     ChordLayout::refresh_shape(ctx.mut_layout_data(), item->chord());
 }
 
-void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
+void TremoloLayout::calc_is_up(LayoutDataStore &store, const TremoloTwoChord *item) {
     if (item->has_manual_beam_position()) {
         bool start_chord_up = ChordLayout::is_chord_pos_below_trem(item->chord1(), item);
         bool end_chord_up = ChordLayout::is_chord_pos_below_trem(item->chord2(), item);
 
-        item->set_up(start_chord_up || end_chord_up);
-        item->chord1()->set_up(start_chord_up);
-        item->chord2()->set_up(end_chord_up);
+        store.mut_data(*item)->computed_up = start_chord_up || end_chord_up;
+        item->chord1()->set_up(start_chord_up, store);
+        item->chord2()->set_up(end_chord_up, store);
         return;
     }
 
@@ -177,28 +177,28 @@ void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
         is_up = item->chord1()->track() % 2 == 0;
     }
 
-    item->set_up(is_up);
-    item->chord1()->set_up(item->chord1()->staff_move() == 0 ? is_up : !is_up); // if on a different staff, flip stem dir
-    item->chord2()->set_up(item->chord2()->staff_move() == 0 ? is_up : !is_up);
+    store.mut_data(*item)->computed_up = is_up;
+    item->chord1()->set_up(item->chord1()->staff_move() == 0 ? is_up : !is_up, store); // if on a different staff, flip stem dir
+    item->chord2()->set_up(item->chord2()->staff_move() == 0 ? is_up : !is_up, store);
 }
 
 //---------------------------------------------------------
 //   layoutTwoNotesTremolo
 //---------------------------------------------------------
 
-void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const LayoutContext &ctx) {
+void TremoloLayout::layout_two_notes_tremolo(const TremoloTwoChord *item, const LayoutContext &ctx) {
 
     TremoloTwoChord::LayoutData *ldata = ctx.mut_ldata(item);
 
     // make sure both stems are in the same direction
     if (item->chord1()->beam() && item->chord1()->beam() == item->chord2()->beam()) {
-        Beam *beam = item->chord1()->beam();
-        item->set_up(beam->up());
+        const Beam *beam = item->chord1()->beam();
+        ldata->computed_up = beam->up();
         ldata->computed_direction = beam->direction();
         // stem stuff is already taken care of by the beams
     } else {
         ldata->computed_direction.reset();
-        TremoloLayout::calc_is_up(item);
+        TremoloLayout::calc_is_up(ctx.mut_layout_data(), item);
 
         if (!item->has_manual_beam_position()) {
             // user modified trems will be dealt with later
@@ -208,8 +208,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     }
 
     BeamTremoloLayout::setup_l_data(item, ctx.mut_ldata(item), ctx);
-    item->set_start_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord1(), ChordBeamAnchorType::START));
-    item->set_end_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord2(), ChordBeamAnchorType::END));
+    ldata->start_anchor = BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord1(), ChordBeamAnchorType::START);
+    ldata->end_anchor = BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord2(), ChordBeamAnchorType::END);
 
     // deal with manual adjustments here and return
     const int dir_idx = item->effective_direction_idx();
@@ -217,8 +217,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         item->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(dir_idx)}, Pid::BEAM_POS);
     if (manual_pos_entry) {
         const auto authored = manual_pos_entry->value.value<PairF>();
-        item->beam_fragment().py1[dir_idx] = authored.first * item->spatium();
-        item->beam_fragment().py2[dir_idx] = authored.second * item->spatium();
+        item->beam_fragment(ctx.mut_layout_data()).py1[dir_idx] = authored.first * item->spatium();
+        item->beam_fragment(ctx.mut_layout_data()).py2[dir_idx] = authored.second * item->spatium();
         double start_y = authored.first * item->spatium();
         double end_y = authored.second * item->spatium();
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
@@ -228,8 +228,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         }
         start_y += item->page_pos().y();
         end_y += item->page_pos().y();
-        item->start_anchor().set_y(start_y);
-        item->end_anchor().set_y(end_y);
+        ldata->start_anchor.set_y(start_y);
+        ldata->end_anchor.set_y(end_y);
 
         ChordLayout::layout_stem(item->chord1(), ctx);
         ChordLayout::layout_stem(item->chord2(), ctx);
@@ -238,16 +238,16 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         return;
     }
     ldata->set_pos_y(0.);
-    loia::Vec<ChordRest *> chord_rests = loia::Vec<ChordRest *>::of(item->chord1(), item->chord2());
+    loia::Vec<const ChordRest *> chord_rests = loia::Vec<const ChordRest *>::of(item->chord1(), item->chord2());
     loia::Vec<BeamBase::NotePosition> notes;
     double mag = 0.0;
 
     notes.clear();
-    for (ChordRest *cr : chord_rests) {
+    for (const ChordRest *cr : chord_rests) {
         double m = cr->is_small() ? ctx.conf().style_d(Sid::SMALL_NOTE_MAG) : 1.0;
         mag = loia::max(mag, m);
         if (cr->is_chord()) {
-            Chord *chord = to_chord(cr);
+            const Chord *chord = to_chord(cr);
             //int i = chord->staffMove();
             //_minMove = std::min(_minMove, i); todo: investigate this
             //_maxMove = std::max(_maxMove, i);
@@ -262,8 +262,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     ldata->set_mag(mag);
     BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, notes);
 
-    item->beam_fragment().py1[dir_idx] = item->start_anchor().y() - item->page_pos().y();
-    item->beam_fragment().py2[dir_idx] = item->end_anchor().y() - item->page_pos().y();
+    item->beam_fragment(ctx.mut_layout_data()).py1[dir_idx] = item->start_anchor().y() - item->page_pos().y();
+    item->beam_fragment(ctx.mut_layout_data()).py2[dir_idx] = item->end_anchor().y() - item->page_pos().y();
     create_beam_segments(item, ctx);
 }
 
@@ -273,11 +273,11 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
 //    Returns a modified pair of stem lengths of two chords
 //---------------------------------------------------------
 
-loia::Pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremolo(TremoloTwoChord *tremolo, double stem_len1,
+loia::Pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremolo(const TremoloTwoChord *tremolo, double stem_len1,
                                                                                   double stem_len2) {
     const double spatium = tremolo->spatium();
-    Chord *c1 = tremolo->chord1();
-    Chord *c2 = tremolo->chord2();
+    const Chord *c1 = tremolo->chord1();
+    const Chord *c2 = tremolo->chord2();
     const Chord::StemData *s1 = c1->stem();
     const Chord::StemData *s2 = c2->stem();
     const double sgn1 = c1->up() ? -1.0 : 1.0;
@@ -302,12 +302,12 @@ loia::Pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremol
     return {stem_len1, stem_len2};
 }
 
-void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutContext &ctx) {
+void TremoloLayout::create_beam_segments(const TremoloTwoChord *item, const LayoutContext &ctx) {
     // TODO: This should be a style setting, to replace tremoloStrokeLengthMultiplier
     static constexpr double stem_gap_sp = 1.0;
     const bool default_style = (!item->custom_style_applicable()) || (item->tremolo_style() == TremoloStyle::DEFAULT);
 
-    item->clear_beam_segments();
+    item->clear_beam_segments(ctx.mut_layout_data());
 
     bool is_grace = item->chord1()->is_grace();
     const PointF page_pos = item->page_pos();
@@ -346,7 +346,7 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
     }
     main_stroke.level = 0;
 
-    item->beam_segments().push_back(main_stroke);
+    ctx.mut_ldata(item)->beam_segments.push_back(main_stroke);
 
     LineF line = main_stroke.line;
     double half_width = 0.5 * ctx.conf().style_absolute(Sid::BEAM_WIDTH);
@@ -361,25 +361,25 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
         BeamSegment stroke(item);
         stroke.level = i;
         stroke.line = LineF(start_anchor + (beam_offset * (double) i), end_anchor + (beam_offset * (double) i));
-        item->beam_segments().push_back(stroke);
+        ctx.mut_ldata(item)->beam_segments.push_back(stroke);
         bbox.unite(bbox.translated(0., beam_offset.y() * (double) i));
     }
-    item->setbbox(bbox);
+    ctx.mut_ldata(item)->set_bbox(bbox);
 
     // size stems properly
     if (item->chord1()->stem() && item->chord2()->stem() && !(item->chord1()->beam() && item->chord1()->beam() == item->chord2()->beam())) {
         // we don't need to do anything if these chords are part of the same beam--their stems are taken care of
         // by the beam layout
         int beam_spacing = ctx.conf().style_b(Sid::USE_WIDE_BEAMS) ? 4 : 3;
-        for (ChordRest *cr : loia::Array{item->chord1(), item->chord2()}) {
-            Chord *chord = to_chord(cr);
+        for (const ChordRest *cr : loia::Array<const ChordRest *, 2>{item->chord1(), item->chord2()}) {
+            const Chord *chord = to_chord(cr);
             double addition = 0.0;
             if (cr->up() != item->up() && item->lines() > 1) {
                 // need to adjust further for beams on the opposite side
                 addition += (item->lines() - 1.) * beam_spacing / 4. * item->spatium() * item->mag();
             }
             // calling extendStem with addition 0.0 still sizes the stem to the manually adjusted height of the trem.
-            BeamTremoloLayout::extend_stem(item->ldata(), chord, addition);
+            BeamTremoloLayout::extend_stem(item->ldata(), chord, addition, ctx);
         }
     }
 }
