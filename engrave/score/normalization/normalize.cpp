@@ -444,7 +444,6 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
     auto &stats = tracking.stats;
     loia::Vec<Score *> work;
     for (auto *score : scores) {
-        score->spanner_map().publish_index();
         if (needs_normalization(*score, options, run_repair)) work.push_back(score);
     }
     stats.scores_skipped += scores.size() - work.size();
@@ -540,7 +539,7 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
             master.update_repeat_list(false);
         }
         if (run_repair) {
-            detail::repair_tie_jumps(master, work, options);
+            detail::repair_tie_jumps(master, options);
         }
         for (auto *score : work) {
             auto &state = score->normalize_state;

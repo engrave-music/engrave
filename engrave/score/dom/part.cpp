@@ -84,7 +84,14 @@ void Part::init_from_instr_template(const InstrumentTemplate *t) { set_instrumen
 
 const ID &Part::id() const { return id_; }
 
-void Part::set_id(const ID &id) { id_ = id; }
+void Part::set_id(const ID &id) {
+    if (id_ == id) return;
+    id_ = id;
+    if (!score() || score()->spanner_map().empty()) return;
+    for (loia::usize i = 0; i < score()->nstaves(); ++i) {
+        if (auto *st = score()->staff(i); st && st->part() == this) score()->spanner_map().change_staff_parts(i, i);
+    }
+}
 
 //---------------------------------------------------------
 //   staff

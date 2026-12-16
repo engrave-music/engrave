@@ -94,6 +94,9 @@ Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
 }
 
 Spanner::~Spanner() {
+    if (!is_checkpoint_copy_active() && dom_id() && score() && Score::is_alive(score())) {
+        score()->spanner_map().retire(SpannerId{dom_id()});
+    }
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
     if (score_store) score_store->retire_spanner_refs(*this);
     if (has_layout_data()) {
@@ -833,46 +836,25 @@ void Spanner::set_end_element_impl(EngravingItem *e) {
     end_element_ = dom_handle(e);
 }
 
-void Spanner::set_tick(const Fraction &v) {
-    if (tick_ == v) {
-        return;
-    }
-
-    touch_source_subtree(*this);
-    tick_ = v;
-
-    Score *score = this->score();
-
-    if (score && is_in_spanner_map() && score->spanner_map().contains(SpannerId{dom_id()})) {
-        score->spanner_map().update();
-    }
+void Spanner::replace_endpoints(const Fraction &start, const Fraction &duration) {
+    if (tick_ == start && ticks_ == duration) return;
+    if (tick_ != start) touch_source_subtree(*this);
+    tick_ = start;
+    ticks_ = duration;
+    if (score() && dom_id()) score()->spanner_map().replace_endpoints(SpannerId{dom_id()});
 }
+
+void Spanner::set_tick(const Fraction &v) { replace_endpoints(v, ticks_); }
 
 void Spanner::set_tick2(const Fraction &f) {
-    Fraction ticks = f - tick_;
-    IF_ASSERT_FAILED(f >= tick_) {
-        ticks = tick_ - f;
-        tick_ = f;
-    }
-    set_ticks(ticks);
-}
-
-void Spanner::set_ticks(const Fraction &f) {
-    if (ticks_ == f) {
-        return;
-    }
-
-    IF_ASSERT_FAILED(f.positive()) { ticks_ = -f; }
-    else {
-        ticks_ = f;
-    }
-
-    Score *score = this->score();
-
-    if (score && is_in_spanner_map() && score->spanner_map().contains(SpannerId{dom_id()})) {
-        score->spanner_map().update();
+    if (f < tick_) {
+        replace_endpoints(f, tick_ - f);
+    } else {
+        replace_endpoints(tick_, f - tick_);
     }
 }
+
+void Spanner::set_ticks(const Fraction &f) { replace_endpoints(tick_, f.negative() ? -f : f); }
 
 bool Spanner::is_voice_specific() const {
     static constexpr ElementType voice_specific_spanner_vals[] = {

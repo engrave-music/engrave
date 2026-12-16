@@ -1032,7 +1032,6 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
 
 void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Vec<staff_idx_t> &source_staves_indexes,
                            const TracksMap &track_list) {
-    engrave::score::SpannerMapBatchScope spanner_scope(dst_score->spanner_map());
     MeasureBaseList *measures = dst_score->measures();
     TieMap tie_map;
 
@@ -1130,7 +1129,6 @@ void Excerpt::link_measures(Score *excerpt_score, Score *master_score) {
 
 //! NOTE For staves in the same score
 void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanners) {
-    engrave::score::SpannerMapBatchScope spanner_scope(dst_staff->score()->spanner_map());
     Score *score = src_staff->score();
     TieMap tie_map;
 
@@ -1319,7 +1317,6 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
 
 //! NOTE For staves potentially in different scores
 void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &start_tick, const Fraction &end_tick) {
-    engrave::score::SpannerMapBatchScope spanner_scope(dst_staff->score()->spanner_map());
     Score *oscore = src_staff->score();
     Score *score = dst_staff->score();
 

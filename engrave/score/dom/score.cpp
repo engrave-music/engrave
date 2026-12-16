@@ -1023,6 +1023,7 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
     staff_idx_t idx = staff_idx(staff->part()) + ridx;
     rebase_stave_sharing_tracks(*this, staves_.size(), [idx](staff_idx_t old) { return old + (old >= idx); });
     staves_.insert(staves_.begin() + idx, EngravingObject::dom_handle(staff));
+    spanner_.change_staff_parts(idx, nstaves());
     brackets_.insert(brackets_.begin() + idx, loia::Vec<BracketItemId>());
     for (staff_idx_t i = idx + 1; i < static_cast<staff_idx_t>(brackets_.size()); ++i) {
         for (BracketItemId bi_id : brackets_[i]) {
@@ -1075,6 +1076,7 @@ void Score::append_staff(Staff *staff) {
     assign_id_if_need(*staff);
     staff->part()->append_staff(staff);
     staves_.push_back(EngravingObject::dom_handle(staff));
+    spanner_.change_staff_parts(nstaves() - 1, nstaves() - 1);
     brackets_.emplace_back();
 
     update_staves_number_for_systems();
@@ -1152,6 +1154,7 @@ void Score::remove_staff(Staff *staff) {
     }
 
     engrave::base::remove(staves_, EngravingObject::dom_handle(staff));
+    spanner_.change_staff_parts(idx, nstaves());
 
     loia::Vec<BracketItemId> removed_brackets = loia::move(brackets_[idx]);
     brackets_.erase(brackets_.begin() + idx);
@@ -1409,6 +1412,7 @@ void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
             }
         }
     }
+    spanner_.change_staff_parts(0, nstaves());
     set_layout_all();
     mark_instruments_as_primary(parts());
 }

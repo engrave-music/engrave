@@ -2170,7 +2170,6 @@ Err MusicXmlParserPass2::parse(const XmlStreamReader &parsed) {
  */
 
 Err MusicXmlParserPass2::parse() {
-    engrave::score::SpannerMapBatchScope spanner_scope(score_->spanner_map());
     bool found = false;
     while (e_.read_next_start_element()) {
         if (e_.name() == "score-partwise") {

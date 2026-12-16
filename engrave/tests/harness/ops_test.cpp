@@ -556,7 +556,7 @@ TEST("Edit/RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary") {
     }
 }
 
-TEST("Edit/SpannerPublicationAcrossNestedScopes") {
+TEST("Edit/SpannerQueriesSeeEachEndpointWrite") {
     auto document = make_doc();
     REQUIRE(document);
     auto &master = master_of(**document);
@@ -565,21 +565,16 @@ TEST("Edit/SpannerPublicationAcrossNestedScopes") {
     const auto &view = map;
     slur->set_tick({0, 1});
     slur->set_ticks({1, 4});
-    {
-        engrave::score::SpannerMapBatchScope outer(map);
-        map.add_spanner(slur.get());
-        {
-            engrave::score::SpannerMapBatchScope inner(map);
-            slur->set_tick({1, 4});
-            slur->set_ticks({1, 2});
-        }
-        map.publish_index();
-        CHECK(view.find_overlapping(0, 0).empty());
-        int matches = 0;
-        view.for_each_overlapping(480, 480, [&](const auto &iv) { matches += iv.value == slur.get(); });
-        CHECK(matches == 1);
-        REQUIRE(map.remove_spanner(slur.get()));
-    }
+    map.add_spanner(slur.get());
+    CHECK(view.find_overlapping(0, 0).size() == 1u);
+    slur->set_tick({1, 4});
+    CHECK(view.find_overlapping(0, 0).empty());
+    CHECK(view.find_overlapping(1440, 1440).empty());
+    slur->set_ticks({1, 2});
+    int matches = 0;
+    view.for_each_overlapping(1440, 1440, [&](const auto &iv) { matches += iv.value == slur.get(); });
+    CHECK(matches == 1);
+    REQUIRE(map.remove_spanner(slur.get()));
     CHECK(view.find_contained(0, 2000).empty());
 }
 

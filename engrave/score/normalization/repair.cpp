@@ -238,11 +238,10 @@ bool engrave::score::detail::repair_measure_content(Score &score, Measure *measu
     return melisma;
 }
 
-void engrave::score::detail::repair_tie_jumps(MasterScore &master, const loia::Vec<Score *> &work, const NormalizeOptions &options) {
+void engrave::score::detail::repair_tie_jumps(MasterScore &master, const NormalizeOptions &options) {
     // Tie-jump cleanup can mark lyrics for repair or remove partial slurs.
     // Do it before content normalization, in the same mutation session.
     if (options.mode == NormalizeMode::TRANSACTION && master.mutation_session()->is_active()) {
         master.update_repeat_list(true);
-        for (auto *score : work) score->spanner_map().update();
     }
 }

@@ -51,166 +51,636 @@ import :score;
 
 namespace engrave::score {
 
-Spanner *SpannerMap::resolve_spanner(const Score *score, SpannerId id) noexcept { return score ? score->resolve(id) : nullptr; }
+namespace spanner_index {
+using Index = loia::u32;
+using Word = loia::u64;
+constexpr Index leaf_tag = 1u << 31;
+constexpr Index capacity = 32;
 
-SpannerMap::IntervalList SpannerMap::resolve_intervals(const IdIntervalList &ids) const {
-    IntervalList results;
-    results.reserve(ids.size());
-    for (const IdInterval &iv : ids) {
-        if (Spanner *sp = resolve_spanner(score_, iv.value)) {
-            Interval resolved;
-            resolved.start = iv.start;
-            resolved.stop = iv.stop;
-            resolved.value = sp;
-            results.push_back(resolved);
+// One-based handles. Zero is empty in every arena, including the free chains.
+template <typename T>
+struct Arena {
+    loia::Vec<T> slots;
+    Index free_head = 0;
+
+    T &operator[](Index i) noexcept { return slots[i - 1]; }
+
+    const T &operator[](Index i) const noexcept { return slots[i - 1]; }
+
+    Index allocate() {
+        if (free_head) {
+            Index i = free_head;
+            free_head = (*this)[i].free_next;
+            return i;
+        }
+        if (slots.size() >= leaf_tag - 1) loia::panic("spanner arena exhausted");
+        slots.emplace_back();
+        return static_cast<Index>(slots.size());
+    }
+
+    void release(Index i) {
+        (*this)[i].free_next = free_head;
+        free_head = i;
+    }
+};
+
+enum struct Order { REGISTRY, MEMBERSHIP, STAFF, GROUP, REGULAR, CLIPPED };
+
+// Most significant field first. No object representation or padding participates.
+struct RadixKey {
+    loia::Array<Word, 4> words{};
+
+    bool operator<(const RadixKey &other) const noexcept {
+        for (int i = 0; i < 4; ++i) {
+            if (words[i] != other.words[i]) return words[i] < other.words[i];
+        }
+        return false;
+    }
+
+    unsigned difference(const RadixKey &other) const noexcept {
+        for (unsigned i = 0; i < 4; ++i) {
+            if (Word delta = words[i] ^ other.words[i]) return i * 64 + __builtin_clzll(delta);
+        }
+        return 256;
+    }
+
+    unsigned side(unsigned bit) const noexcept { return (words[bit / 64] >> (63 - bit % 64)) & 1; }
+};
+
+Word bias(int tick) noexcept { return static_cast<Index>(tick) ^ 0x80000000u; }
+
+Word handle(SpannerId id) noexcept { return (Word{id.id.slot} << 32) | id.id.gen_type; }
+
+struct Occ {
+    SpannerId id;
+    Word sequence = 0;
+    Word part = 0;
+    Word staff = 0;
+    int registered = 0;
+    int x = 0;
+    int start = 0;
+    int stop = 0;
+    int clipped = 0;
+    bool grouped = false;
+    // Thread the registry for linear traversal across leaf splits and endpoint changes.
+    Index prev = 0, next = 0, free_next = 0;
+
+    RadixKey key(Order order) const noexcept {
+        const Word r = bias(registered);
+        switch (order) {
+            case Order::REGISTRY: return {{0, 0, r, sequence}};
+            case Order::MEMBERSHIP: return {{handle(id), 0, r, sequence}};
+            case Order::STAFF: return {{staff, 0, r, sequence}};
+            case Order::REGULAR: return {{(bias(start) << 32) | bias(stop), 0, r, sequence}};
+            default: {
+                // Source (grouped, part, type, R) fits in the last three words.
+                const Word endpoints = order == Order::CLIPPED ? (bias(start) << 32) | bias(clipped) : 0;
+                const Word prefix = (Word{grouped} << 63) | (part >> 1);
+                const Word type = grouped ? static_cast<loia::u8>(id.type()) : 0;
+                return {{endpoints, prefix, (part << 63) | (type << 32) | r, sequence}};
+            }
         }
     }
-    return results;
-}
 
-//---------------------------------------------------------
-//   update
-//   updates the internal lookup tree, not the map itself
-//---------------------------------------------------------
+    bool same_group(const Occ &other) const noexcept {
+        return grouped && other.grouped && part == other.part && id.type() == other.id.type();
+    }
+};
 
-void SpannerMap::publish_index() {
-    if (!dirty_) return;
-    IdIntervalList regular_intervals;
-    IdIntervalList collision_free_intervals;
+struct Bounds {
+    int min_start, max_start, min_stop, max_stop;
 
-    collect_intervals(regular_intervals, collision_free_intervals);
+    static Bounds hull(Bounds a, Bounds b) noexcept {
+        return {loia::min(a.min_start, b.min_start), loia::max(a.max_start, b.max_start), loia::min(a.min_stop, b.min_stop),
+                loia::max(a.max_stop, b.max_stop)};
+    }
+};
 
-    index_.build(loia::move(regular_intervals));
-    collision_free_index_.build(loia::move(collision_free_intervals));
-    dirty_ = false;
-}
+struct Neighbors {
+    Index before = 0, at = 0, after = 0;
+};
 
-//---------------------------------------------------------
-//   findContained
-//---------------------------------------------------------
+struct NoBounds {};
 
-SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool exclude_collisions) const {
-    LOIA_DEBUG_ASSERT(!dirty_);
-    IdIntervalList ids;
-    (exclude_collisions ? collision_free_index_ : index_).find_contained(start, stop, ids);
-    return resolve_intervals(ids);
-}
+template <Order order>
+struct Radix {
+    static constexpr bool report = order == Order::REGULAR || order == Order::CLIPPED;
+    using Box = loia::conditional_t<report, Bounds, NoBounds>;
 
-//---------------------------------------------------------
-//   findOverlapping
-//---------------------------------------------------------
-
-SpannerMap::IntervalList SpannerMap::find_overlapping(int start, int stop, bool exclude_collisions) const {
-    LOIA_DEBUG_ASSERT(!dirty_);
-    IntervalList results;
-    for_each_overlapping(start, stop, [&](const Interval &iv) { results.push_back(iv); }, exclude_collisions);
-    return results;
-}
-
-void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdIntervalList &collision_free_intervals) const {
-    struct GroupEntry {
-        ID part;
-        ElementType type;
-        loia::usize ordinal;
-        Spanner *spanner;
+    struct Summary {
+        [[no_unique_address]] Box box{};
+        Index first = 0, last = 0;
+        Index free_next = 0;
     };
 
-    loia::Vec<GroupEntry> groups;
-    groups.reserve(map_.size());
-    regular_intervals.reserve(map_.size());
-    collision_free_intervals.reserve(map_.size());
-    for (const auto &pair : map_) {
-        auto *sp = resolve_spanner(score_, pair.second);
-        if (!sp) continue;
-        regular_intervals.emplace_back(sp->tick().ticks(), sp->tick2().ticks(), pair.second);
-        if (const auto *part = sp->part()) {
-            groups.push_back({part->id(), sp->type(), regular_intervals.size() - 1, sp});
-        } else {
-            collision_free_intervals.push_back(regular_intervals.back());
+    struct Fork : Summary {
+        loia::Array<Index, 2> child{};
+        loia::u16 bit = 0;
+    };
+
+    struct Leaf : Summary {
+        loia::Array<Index, capacity> ids{};
+        loia::Array<int, report ? capacity : 0> starts{}, stops{};
+        Index size = 0;
+    };
+
+    Arena<Fork> forks;
+    Arena<Leaf> leaves;
+    Index root = 0;
+
+    const Summary &summary(Index node) const noexcept {
+        if (node & leaf_tag) return leaves[node ^ leaf_tag];
+        return forks[node];
+    }
+
+    void join(Index node) {
+        auto &fork = forks[node];
+        const auto &left = summary(fork.child[0]);
+        const auto &right = summary(fork.child[1]);
+        fork.first = left.first;
+        fork.last = right.last;
+        if constexpr (report) fork.box = Bounds::hull(left.box, right.box);
+    }
+
+    // Repack just one run. The views read endpoints without chasing occurrence handles.
+    static void pack(Leaf &leaf, const Arena<Occ> &rows, const Index *ids, Index n) {
+        leaf.size = n;
+        leaf.first = ids[0];
+        leaf.last = ids[n - 1];
+        for (Index i = 0; i < n; ++i) {
+            leaf.ids[i] = ids[i];
+            if constexpr (report) {
+                const Occ &row = rows[ids[i]];
+                int start = leaf.starts[i] = row.start;
+                int stop = leaf.stops[i] = order == Order::CLIPPED ? row.clipped : row.stop;
+                Bounds lane{start, start, stop, stop};
+                leaf.box = i ? Bounds::hull(leaf.box, lane) : lane;
+            }
         }
     }
-    // Preserve multimap traversal order within each part/type, including equal ticks.
-    loia::sort(groups.begin(), groups.end(), [](const GroupEntry &a, const GroupEntry &b) noexcept {
-        if (a.part != b.part) return a.part < b.part;
-        if (a.type != b.type) return a.type < b.type;
-        return a.ordinal < b.ordinal;
-    });
-    const GroupEntry *prev = nullptr;
-    for (const auto &entry : groups) {
-        if (prev && prev->part == entry.part && prev->type == entry.type) {
-            auto &last = collision_free_intervals.back();
-            const int tick = entry.spanner->tick().ticks();
-            if (last.stop >= tick && !prev->spanner->is_linked(entry.spanner)) last.stop = tick - 1;
+
+    static Index position(const Leaf &leaf, const Arena<Occ> &rows, const RadixKey &key) {
+        Index lo = 0, hi = leaf.size;
+        while (lo < hi) {
+            Index mid = (lo + hi) / 2;
+            if (rows[leaf.ids[mid]].key(order) < key)
+                lo = mid + 1;
+            else
+                hi = mid;
         }
-        collision_free_intervals.push_back(regular_intervals[entry.ordinal]);
-        prev = &entry;
+        return lo;
     }
+
+    // Return the neighbors of an exact key, or bracket a missing key with before/after.
+    Neighbors locate(const Arena<Occ> &rows, const RadixKey &key) const {
+        Neighbors result;
+        Index node = root;
+        if (!node) return result;
+        while (!(node & leaf_tag)) {
+            const auto &fork = forks[node];
+            const unsigned diff = key.difference(rows[fork.first].key(order));
+            if (diff < fork.bit) {
+                if (key.side(diff))
+                    result.before = fork.last;
+                else
+                    result.after = fork.first;
+                return result;
+            }
+            const unsigned side = key.side(fork.bit);
+            if (side)
+                result.before = summary(fork.child[0]).last;
+            else
+                result.after = summary(fork.child[1]).first;
+            node = fork.child[side];
+        }
+        const Leaf &leaf = leaves[node ^ leaf_tag];
+        Index i = position(leaf, rows, key);
+        if (i) result.before = leaf.ids[i - 1];
+        if (i < leaf.size && !(key < rows[leaf.ids[i]].key(order))) result.at = leaf.ids[i++];
+        if (i < leaf.size) result.after = leaf.ids[i];
+        return result;
+    }
+
+    Index lower_bound(const Arena<Occ> &rows, const RadixKey &key) const {
+        const auto n = locate(rows, key);
+        return n.at ? n.at : n.after;
+    }
+
+    Index run(const Arena<Occ> &rows, const Index *ids, Index size) {
+        Index i = leaves.allocate();
+        pack(leaves[i], rows, ids, size);
+        return i | leaf_tag;
+    }
+
+    Index branch(unsigned bit, Index left, Index right) {
+        Index i = forks.allocate();
+        auto &f = forks[i];
+        f.bit = static_cast<loia::u16>(bit);
+        f.child[0] = left;
+        f.child[1] = right;
+        join(i);
+        return i;
+    }
+
+    Index insert_run(Index node, const Arena<Occ> &rows, Index id, const RadixKey &key) {
+        Leaf &leaf = leaves[node ^ leaf_tag];
+        Index i = position(leaf, rows, key);
+        Index n = leaf.size + 1;
+        loia::Array<Index, capacity + 1> ids;
+        for (Index j = 0; j < i; ++j) ids[j] = leaf.ids[j];
+        ids[i] = id;
+        for (Index j = i + 1; j < n; ++j) ids[j] = leaf.ids[j - 1];
+        if (n <= capacity) {
+            pack(leaf, rows, ids.data(), n);
+            return node;
+        }
+        const unsigned bit = rows[ids[0]].key(order).difference(rows[ids[n - 1]].key(order));
+        LOIA_DEBUG_ASSERT(bit < 256);
+        Index cut = 1;
+        while (!rows[ids[cut]].key(order).side(bit)) ++cut;
+        pack(leaf, rows, ids.data(), cut);
+        return branch(bit, node, run(rows, ids.data() + cut, n - cut));
+    }
+
+    Index insert_at(Index node, const Arena<Occ> &rows, Index id, const RadixKey &key) {
+        if (!node) return run(rows, &id, 1);
+        if (node & leaf_tag) return insert_run(node, rows, id, key);
+        const unsigned bit = forks[node].bit;
+        const unsigned diff = key.difference(rows[forks[node].first].key(order));
+        if (diff < bit) {
+            const Index single = run(rows, &id, 1);
+            return key.side(diff) ? branch(diff, node, single) : branch(diff, single, node);
+        }
+        const unsigned side = key.side(bit);
+        // Recursion may grow either arena. Reacquire by index on the way up.
+        Index child = insert_at(forks[node].child[side], rows, id, key);
+        forks[node].child[side] = child;
+        join(node);
+        return node;
+    }
+
+    Index erase_at(Index node, const Arena<Occ> &rows, Index id, const RadixKey &key) {
+        if (node & leaf_tag) {
+            auto &leaf = leaves[node ^ leaf_tag];
+            Index i = position(leaf, rows, key);
+            LOIA_DEBUG_ASSERT(i < leaf.size && leaf.ids[i] == id);
+            if (leaf.size == 1) {
+                leaves.release(node ^ leaf_tag);
+                return 0;
+            }
+            for (++i; i < leaf.size; ++i) leaf.ids[i - 1] = leaf.ids[i];
+            pack(leaf, rows, leaf.ids.data(), leaf.size - 1);
+            return node;
+        }
+        auto &fork = forks[node];
+        const unsigned side = key.side(fork.bit);
+        fork.child[side] = erase_at(fork.child[side], rows, id, key);
+        if (!fork.child[side]) {
+            Index sibling = fork.child[1 - side];
+            forks.release(node);
+            return sibling;
+        }
+        if ((fork.child[0] & leaf_tag) && (fork.child[1] & leaf_tag)) {
+            auto &left = leaves[fork.child[0] ^ leaf_tag];
+            const auto &right = leaves[fork.child[1] ^ leaf_tag];
+            if (left.size + right.size <= capacity) {
+                for (Index j = 0; j < right.size; ++j) left.ids[left.size + j] = right.ids[j];
+                pack(left, rows, left.ids.data(), left.size + right.size);
+                Index merged = fork.child[0];
+                leaves.release(fork.child[1] ^ leaf_tag);
+                forks.release(node);
+                return merged;
+            }
+        }
+        join(node);
+        return node;
+    }
+
+    void insert(const Arena<Occ> &rows, Index id) { root = insert_at(root, rows, id, rows[id].key(order)); }
+
+    void erase(const Arena<Occ> &rows, Index id) { root = erase_at(root, rows, id, rows[id].key(order)); }
+
+    template <typename Emit>
+    void visit(Index node, int lo, int hi, bool contained, bool all, const Emit &emit) const {
+        if (!node) return;
+        if (!all) {
+            const Bounds &b = summary(node).box;
+            if (contained) {
+                if (b.max_start < lo || b.min_stop > hi) return;
+                all = b.min_start >= lo && b.max_stop <= hi;
+            } else {
+                if (b.min_start > hi || b.max_stop < lo) return;
+                all = b.max_start <= hi && b.min_stop >= lo;
+            }
+        }
+        if (node & leaf_tag) {
+            const auto &leaf = leaves[node ^ leaf_tag];
+            for (Index i = 0; i < leaf.size; ++i) {
+                int s = leaf.starts[i], e = leaf.stops[i];
+                if (all || (contained ? s >= lo && e <= hi : s <= hi && e >= lo)) emit(s, e, leaf.ids[i]);
+            }
+            return;
+        }
+        const auto &fork = forks[node];
+        visit(fork.child[0], lo, hi, contained, all, emit);
+        visit(fork.child[1], lo, hi, contained, all, emit);
+    }
+};
+} // namespace spanner_index
+
+using namespace spanner_index;
+
+struct SpannerMap::Data {
+    const Score *score = nullptr;
+    Word sequence = 0;
+    Index count = 0;
+    Arena<Occ> rows;
+    Radix<Order::REGISTRY> registry;
+    Radix<Order::MEMBERSHIP> members;
+    Radix<Order::STAFF> staff;
+    Radix<Order::GROUP> groups;
+    Radix<Order::REGULAR> regular;
+    Radix<Order::CLIPPED> clipped;
+
+    Spanner *resolve(Index i) const noexcept { return score->resolve(rows[i].id); }
+
+    Index first(SpannerId id) const {
+        const Index i = members.lower_bound(rows, RadixKey{{handle(id), 0, 0, 0}});
+        return i && rows[i].id == id ? i : 0;
+    }
+
+    template <typename Update>
+    void for_members(SpannerId id, Update update) {
+        for (Index i = first(id); i && rows[i].id == id; i = members.locate(rows, rows[i].key(Order::MEMBERSHIP)).after) update(i);
+    }
+
+    int clipped_stop(Index i, Index successor) const {
+        const Occ &row = rows[i];
+        if (!successor || !row.same_group(rows[successor]) || row.stop < rows[successor].x) return row.stop;
+        auto *left = resolve(i);
+        auto *right = resolve(successor);
+        if (!left || !right || left->is_linked(right)) return row.stop;
+        const auto stop = static_cast<loia::i64>(rows[successor].x) - 1;
+        if (stop < loia::min_value<int>()) loia::panic("clipped spanner endpoint out of range");
+        return static_cast<int>(stop);
+    }
+
+    void reclip(Index i, Index successor) {
+        if (!i) return;
+        int stop = clipped_stop(i, successor);
+        if (rows[i].clipped == stop) return;
+        clipped.erase(rows, i);
+        rows[i].clipped = stop;
+        clipped.insert(rows, i);
+    }
+
+    void attach(Index i) {
+        Occ &row = rows[i];
+        row.clipped = row.stop;
+        if (row.grouped) {
+            const auto n = groups.locate(rows, row.key(Order::GROUP));
+            groups.insert(rows, i);
+            if (n.before && row.same_group(rows[n.before])) reclip(n.before, i);
+            row.clipped = clipped_stop(i, n.after);
+        }
+        clipped.insert(rows, i);
+    }
+
+    void detach(Index i) {
+        const Occ &row = rows[i];
+        clipped.erase(rows, i);
+        if (row.grouped) {
+            const auto n = groups.locate(rows, row.key(Order::GROUP));
+            groups.erase(rows, i);
+            if (n.before && row.same_group(rows[n.before])) reclip(n.before, n.after);
+        }
+    }
+
+    void refresh_edges(Index i) {
+        auto &row = rows[i];
+        if (!row.grouped) return;
+        const auto n = groups.locate(rows, row.key(Order::GROUP));
+        if (n.before && row.same_group(rows[n.before])) reclip(n.before, i);
+        reclip(i, n.after);
+    }
+
+    void regroup(Index i, const Spanner &sp) {
+        Occ &row = rows[i];
+        const auto *part = sp.part();
+        const Word value = part ? part->id().to_uint64() : 0;
+        if (row.staff != sp.staff_idx()) {
+            staff.erase(rows, i);
+            row.staff = sp.staff_idx();
+            staff.insert(rows, i);
+        }
+        if (row.grouped == (part != nullptr) && row.part == value) {
+            refresh_edges(i);
+            return;
+        }
+        detach(i);
+        row.part = value;
+        row.grouped = part != nullptr;
+        attach(i);
+    }
+
+    void erase(Index i) {
+        auto &row = rows[i];
+        detach(i);
+        regular.erase(rows, i);
+        staff.erase(rows, i);
+        members.erase(rows, i);
+        registry.erase(rows, i);
+        if (row.prev) rows[row.prev].next = row.next;
+        if (row.next) rows[row.next].prev = row.prev;
+        rows.release(i);
+        --count;
+    }
+};
+
+SpannerMap::SpannerMap(const Score *score) noexcept : data_(loia::make_box<Data>()) { data_->score = score; }
+
+SpannerMap::~SpannerMap() = default;
+SpannerMap::SpannerMap(SpannerMap &&) noexcept = default;
+SpannerMap &SpannerMap::operator=(SpannerMap &&) noexcept = default;
+
+SpannerMap SpannerMap::snapshot() const {
+    SpannerMap copy;
+    *copy.data_ = *data_;
+    return copy;
 }
 
-//---------------------------------------------------------
-//   addSpanner
-//---------------------------------------------------------
+void SpannerMap::clear() {
+    const Score *score = data_->score;
+    Word sequence = data_->sequence;
+    *data_ = Data{};
+    data_->score = score;
+    data_->sequence = sequence;
+}
 
-void SpannerMap::index_member(SpannerId id, int tick) {
-    auto &member = members_[id];
-    if (member.count++ == 0 || tick < member.first_tick) member.first_tick = tick;
+loia::usize SpannerMap::size() const noexcept { return data_->count; }
+
+loia::Optional<int> SpannerMap::registered_tick(SpannerId id) const noexcept {
+    if (Index i = data_->first(id)) return data_->rows[i].registered;
+    return loia::nullopt;
 }
 
 void SpannerMap::add_spanner(Spanner *s) {
-    LOIA_DEBUG_ASSERT(s != nullptr && !s->dom_id().is_null());
-    if (!score_) {
-        score_ = s->score();
-    }
+    LOIA_DEBUG_ASSERT(s && s->dom_id());
+    auto &d = *data_;
+    if (d.sequence == loia::max_value<Word>()) loia::panic("spanner sequence exhausted");
+    if (!d.score) d.score = s->score();
     const SpannerId id{s->dom_id()};
-    const int tick = s->tick().ticks();
-    map_.emplace(tick, id);
-    index_member(id, tick);
-    update();
+    if (!d.score || d.score->resolve(id) != s) return;
+    const Index i = d.rows.allocate();
+    Occ &row = d.rows[i];
+    row = Occ{};
+    row.id = id;
+    row.sequence = ++d.sequence;
+    row.registered = row.x = s->tick().ticks();
+    const int y = s->tick2().ticks();
+    row.start = loia::min(row.x, y);
+    row.stop = loia::max(row.x, y);
+    row.staff = s->staff_idx();
+    if (auto *part = s->part()) {
+        row.part = part->id().to_uint64();
+        row.grouped = true;
+    }
+    const auto n = d.registry.locate(d.rows, row.key(Order::REGISTRY));
+    row.prev = n.before;
+    row.next = n.after;
+    if (row.prev) d.rows[row.prev].next = i;
+    if (row.next) d.rows[row.next].prev = i;
+    d.registry.insert(d.rows, i);
+    d.members.insert(d.rows, i);
+    d.staff.insert(d.rows, i);
+    d.regular.insert(d.rows, i);
+    d.attach(i);
+    ++d.count;
 }
 
-//---------------------------------------------------------
-//   removeSpanner
-//---------------------------------------------------------
-
 bool SpannerMap::remove_spanner(Spanner *s) {
-    if (!s || s->dom_id().is_null()) {
-        return false;
-    }
-    const SpannerId target{s->dom_id()};
-    const auto member = members_.find(target);
-    if (member != members_.end()) {
-        const int tick = member->second.first_tick;
-        for (auto i = map_.lower_bound(tick); i != map_.end() && i->first == tick; ++i) {
-            if (i->second != target) continue;
-            auto next = map_.erase(i);
-            if (--member->second.count == 0) {
-                members_.erase(target);
-            } else {
-                // A multimap can hold another occurrence, including at a later tick.
-                while (next != map_.end() && next->second != target) ++next;
-                LOIA_DEBUG_ASSERT(next != map_.end());
-                member->second.first_tick = next->first;
-            }
-            update();
-            return true;
+    if (!s || !s->dom_id()) return false;
+    Index i = data_->first(SpannerId{s->dom_id()});
+    if (!i) return false;
+    data_->erase(i);
+    return true;
+}
+
+void SpannerMap::retire(SpannerId id) {
+    while (Index i = data_->first(id)) data_->erase(i);
+}
+
+void SpannerMap::replace_endpoints(SpannerId id) {
+    auto &d = *data_;
+    d.for_members(id, [&](Index i) {
+        const auto *sp = d.resolve(i);
+        if (!sp) return;
+        auto &row = d.rows[i];
+        const int x = sp->tick().ticks(), y = sp->tick2().ticks();
+        const int start = loia::min(x, y), stop = loia::max(x, y);
+        if (row.x == x && row.start == start && row.stop == stop) return;
+        d.regular.erase(d.rows, i);
+        d.clipped.erase(d.rows, i);
+        row.x = x;
+        row.start = start;
+        row.stop = stop;
+        row.clipped = stop;
+        if (row.grouped) {
+            const auto n = d.groups.locate(d.rows, row.key(Order::GROUP));
+            if (n.before && row.same_group(d.rows[n.before])) d.reclip(n.before, i);
+            row.clipped = d.clipped_stop(i, n.after);
         }
+        d.regular.insert(d.rows, i);
+        d.clipped.insert(d.rows, i);
+    });
+}
+
+void SpannerMap::change_group_or_links(SpannerId id) {
+    auto &d = *data_;
+    d.for_members(id, [&](Index i) {
+        if (const auto *sp = d.resolve(i)) d.regroup(i, *sp);
+    });
+}
+
+void SpannerMap::change_staff_parts(loia::usize first, loia::usize last) {
+    auto &d = *data_;
+    Index i = d.staff.lower_bound(d.rows, RadixKey{{first, 0, 0, 0}});
+    while (i && d.rows[i].staff <= last) {
+        const Index next = d.staff.locate(d.rows, d.rows[i].key(Order::STAFF)).after;
+        if (const auto *sp = d.resolve(i)) d.regroup(i, *sp);
+        i = next;
     }
-    LOGD("%s (%p) not found", s->type_name(), s);
-    return false;
+}
+
+SpannerMap::ConstIterator::ConstIterator(const SpannerMap *map, Index index) noexcept : map_(map), index_(index) { skip_dead(); }
+
+void SpannerMap::ConstIterator::skip_dead() noexcept {
+    while (index_ && !map_->data_->resolve(index_)) index_ = map_->data_->rows[index_].next;
+}
+
+SpannerMap::ConstIterator::value_type SpannerMap::ConstIterator::operator*() const noexcept {
+    return {map_->data_->rows[index_].registered, map_->data_->resolve(index_)};
+}
+
+SpannerMap::ConstIterator &SpannerMap::ConstIterator::operator++() noexcept {
+    index_ = map_->data_->rows[index_].next;
+    skip_dead();
+    return *this;
+}
+
+SpannerMap::ConstIterator SpannerMap::begin() const noexcept {
+    const auto &tree = data_->registry;
+    return {this, tree.root ? tree.summary(tree.root).first : 0};
+}
+
+SpannerMap::ConstIterator SpannerMap::MapView::lower_bound(int tick) const noexcept {
+    if (!owner) return {};
+    const auto &d = *owner->data_;
+    return {owner, d.registry.lower_bound(d.rows, RadixKey{{0, 0, bias(tick), 0}})};
+}
+
+SpannerMap::ConstIterator SpannerMap::MapView::upper_bound(int tick) const noexcept {
+    return tick == loia::max_value<int>() ? end() : lower_bound(tick + 1);
+}
+
+SpannerMap::ConstIterator SpannerMap::MapView::find(int tick) const noexcept {
+    auto it = lower_bound(tick);
+    return it != end() && it->first == tick ? it : end();
+}
+
+void SpannerMap::query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit) const {
+    const Data &d = *data_;
+    const auto visit = [&](int s, int e, Index i) {
+        if (Spanner *sp = d.resolve(i)) {
+            // The convenience constructor would normalize a clipped [100,99].
+            Interval result;
+            result.start = s;
+            result.stop = e;
+            result.value = sp;
+            emit(result);
+        }
+    };
+    if (clipped)
+        d.clipped.visit(d.clipped.root, start, stop, contained, false, visit);
+    else
+        d.regular.visit(d.regular.root, start, stop, contained, false, visit);
+}
+
+SpannerMap::IntervalList SpannerMap::find_contained(int start, int stop, bool clipped) const {
+    IntervalList result;
+    for_each_contained(start, stop, [&](const Interval &iv) { result.push_back(iv); }, clipped);
+    return result;
+}
+
+SpannerMap::IntervalList SpannerMap::find_overlapping(int start, int stop, bool clipped) const {
+    IntervalList result;
+    for_each_overlapping(start, stop, [&](const Interval &iv) { result.push_back(iv); }, clipped);
+    return result;
 }
 
 #ifndef NDEBUG
-//---------------------------------------------------------
-//   dump
-//---------------------------------------------------------
-
 void SpannerMap::dump() const {
-    LOGD("SpannerMap::dump");
-    for (auto i = map_.cbegin(); i != map_.cend(); ++i) {
-        Spanner *sp = resolve_spanner(score_, i->second);
-        LOGD("   %5d: %s %p", i->first, sp ? sp->type_name() : "<dead>", sp);
-    }
+    for (auto [tick, sp] : *this) LOGD("   %5d: %s %p", tick, sp->type_name(), sp);
 }
-
 #endif
 } // namespace engrave::score

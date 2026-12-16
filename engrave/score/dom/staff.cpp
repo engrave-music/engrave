@@ -99,6 +99,10 @@ Part *Staff::part() const { return resolve(part_); }
 void Staff::set_part(Part *p) {
     LOIA_DEBUG_ASSERT(!p || !p->dom_id().is_null());
     part_ = EngravingObject::dom_handle(p);
+    if (score() && Score::is_alive(score()) && !score()->spanner_map().empty()) {
+        const auto index = idx();
+        if (index < score()->nstaves()) score()->spanner_map().change_staff_parts(index, index);
+    }
 }
 
 staff_idx_t Staff::idx() const { return engrave::base::index_of(score()->staff_ids(), dom_handle<Staff>()); }

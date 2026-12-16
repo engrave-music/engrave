@@ -97,7 +97,7 @@ struct CheckpointAccess::Impl {
         loia::Vec<StaffId> system_object_staves;
         loia::Vec<RangeLock> system_locks;
         loia::Vec<RangeLock> page_locks;
-        SpannerMap::StorageMap spanner_map;
+        SpannerMap spanner_map;
         loia::Vec<SpannerId> unmanaged_spanner;
         loia::Vec<loia::Vec<BracketItemId>> brackets;
         loia::BTreeMap<loia::usize, loia::Array<SystemDividerId, 2>> system_dividers;
@@ -192,7 +192,7 @@ struct CheckpointAccess::Impl {
         out.system_object_staves = score.system_object_staves_;
         out.system_locks = score.system_locks_.all_locks();
         out.page_locks = score.page_locks_.all_locks();
-        out.spanner_map = score.spanner_.map_;
+        out.spanner_map = score.spanner_.snapshot();
         out.unmanaged_spanner = score.unmanaged_spanner_;
         out.brackets = score.brackets_;
         out.system_dividers = score.system_dividers_;
@@ -256,10 +256,7 @@ struct CheckpointAccess::Impl {
         score.system_locks_.clear();
         score.page_locks_.clear();
 
-        score.spanner_.clear();
-        score.spanner_.map_ = loia::move(snap.spanner_map);
-        for (const auto &entry : score.spanner_.map_) score.spanner_.index_member(entry.second, entry.first);
-
+        score.spanner_ = loia::move(snap.spanner_map);
         score.unmanaged_spanner_ = loia::move(snap.unmanaged_spanner);
         score.brackets_ = loia::move(snap.brackets);
         score.system_dividers_ = loia::move(snap.system_dividers);
@@ -300,7 +297,6 @@ struct CheckpointAccess::Impl {
     }
 
     static void restore_score_post(Score &score, const ScoreSnapshot &snap) {
-        score.spanner_.update();
         score.system_locks_.clear();
         for (const RangeLock &lock : snap.system_locks) {
             score.system_locks_.range_locks_.insert_or_assign(lock.start_mb_id(), lock);

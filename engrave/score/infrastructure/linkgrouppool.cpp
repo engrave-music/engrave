@@ -127,6 +127,9 @@ loia::u32 LinkGroupPool::merge_groups(loia::u32 dst_group_id, loia::u32 src_grou
             obj->link_group_id_ = dst_group_id;
         }
     }
+    for (DomId id : src.members) {
+        if (auto *obj = resolve(id); obj && obj->is_spanner()) obj->score()->spanner_map().change_group_or_links(SpannerId{id});
+    }
     free_group(src_group_id);
     return dst_group_id;
 }

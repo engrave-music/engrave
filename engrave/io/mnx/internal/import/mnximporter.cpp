@@ -772,7 +772,6 @@ loia::Expected<void, loia::String> MnxImporter::import_mnx() {
     auto *session = score_->mutation_session();
     session->begin();
     auto end_session = loia::make_defer([session]() noexcept { session->end(false); });
-    engrave::score::SpannerMapBatchScope spanner_scope(score_->spanner_map());
     failure_ = loia::nullopt;
     bindings_ = {};
     if (const auto &support = root().mnx.support) {

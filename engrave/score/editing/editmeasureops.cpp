@@ -579,8 +579,6 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
         return;
     }
 
-    loia::Vec<SpannerMapBatchScope> scopes;
-    for (auto *linked : score_list_view()) scopes.emplace_back(linked->spanner_map());
     loia::HashSet<const EngravingObject *> selected;
     loia::Vec<Spanner *> spanners_to_adjust;
     for (const auto &i : spanner_.map()) {

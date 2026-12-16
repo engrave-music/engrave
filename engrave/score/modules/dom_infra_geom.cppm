@@ -747,11 +747,8 @@ export namespace engrave::score {
 //---------------------------------------------------------
 
 struct SpannerMap {
-    using StorageMap = loia::BTreeMultiMap<int, SpannerId>;
     using Interval = FlatInterval<Spanner *>;
-    using IntervalList = FlatIntervalIndex<Spanner *>::IntervalList;
-    using IdInterval = FlatInterval<SpannerId>;
-    using IdIntervalList = FlatIntervalIndex<SpannerId>::IntervalList;
+    using IntervalList = loia::Vec<Interval>;
 
     struct ConstIterator {
         using value_type = loia::Pair<int, Spanner *>;
@@ -765,23 +762,13 @@ struct SpannerMap {
         };
 
         using pointer = ArrowProxy;
-
         ConstIterator() noexcept = default;
-
-        inline ConstIterator(StorageMap::const_iterator it, StorageMap::const_iterator end, const Score *score) noexcept
-            : it_(it), end_(end), score_(score) {
-            skip_dead();
-        }
-
-        inline value_type operator*() const noexcept { return {it_->first, resolve_spanner(score_, it_->second)}; }
+        ConstIterator(const SpannerMap *map, loia::u32 index) noexcept;
+        value_type operator*() const noexcept;
 
         inline ArrowProxy operator->() const noexcept { return ArrowProxy{**this}; }
 
-        inline ConstIterator &operator++() noexcept {
-            ++it_;
-            skip_dead();
-            return *this;
-        }
+        ConstIterator &operator++() noexcept;
 
         inline ConstIterator operator++(int) noexcept {
             ConstIterator prev = *this;
@@ -789,176 +776,90 @@ struct SpannerMap {
             return prev;
         }
 
-        inline bool operator==(const ConstIterator &other) const noexcept { return it_ == other.it_; }
+        inline bool operator==(const ConstIterator &) const noexcept = default;
 
     private:
-        inline void skip_dead() noexcept {
-            while (it_ != end_ && !resolve_spanner(score_, it_->second)) {
-                ++it_;
-            }
-        }
-
-        StorageMap::const_iterator it_{};
-        StorageMap::const_iterator end_{};
-        const Score *score_ = nullptr;
+        void skip_dead() noexcept;
+        const SpannerMap *map_ = nullptr;
+        loia::u32 index_ = 0;
     };
 
     struct MapView {
-        const StorageMap *storage = nullptr;
-        const Score *score = nullptr;
+        const SpannerMap *owner = nullptr;
 
-        inline ConstIterator begin() const noexcept {
-            return storage ? ConstIterator(storage->cbegin(), storage->cend(), score) : ConstIterator{};
-        }
+        inline ConstIterator begin() const noexcept { return owner ? owner->begin() : ConstIterator{}; }
 
-        inline ConstIterator end() const noexcept {
-            return storage ? ConstIterator(storage->cend(), storage->cend(), score) : ConstIterator{};
-        }
+        inline ConstIterator end() const noexcept { return {owner, 0}; }
 
         inline ConstIterator cbegin() const noexcept { return begin(); }
 
         inline ConstIterator cend() const noexcept { return end(); }
 
-        inline ConstIterator find(int tick) const noexcept {
-            if (!storage) return {};
-            auto it = storage->find(tick);
-            while (it != storage->cend() && it->first == tick && !resolve_spanner(score, it->second)) {
-                ++it;
-            }
-            if (it == storage->cend() || it->first != tick) {
-                return end();
-            }
-            return ConstIterator(it, storage->cend(), score);
-        }
+        ConstIterator find(int tick) const noexcept;
+        ConstIterator lower_bound(int tick) const noexcept;
+        ConstIterator upper_bound(int tick) const noexcept;
 
-        inline ConstIterator lower_bound(int tick) const noexcept {
-            return storage ? ConstIterator(storage->lower_bound(tick), storage->cend(), score) : ConstIterator{};
-        }
+        inline loia::usize size() const noexcept { return owner ? owner->size() : 0; }
 
-        inline ConstIterator upper_bound(int tick) const noexcept {
-            return storage ? ConstIterator(storage->upper_bound(tick), storage->cend(), score) : ConstIterator{};
-        }
-
-        inline loia::usize size() const noexcept { return storage ? storage->size() : 0; }
-
-        inline bool empty() const noexcept { return !storage || storage->empty(); }
+        inline bool empty() const noexcept { return !size(); }
     };
 
     using Map = MapView;
-
-    inline explicit SpannerMap(const Score *score = nullptr) noexcept : score_(score) {}
+    explicit SpannerMap(const Score *score = nullptr) noexcept;
+    ~SpannerMap();
+    SpannerMap(SpannerMap &&) noexcept;
+    SpannerMap &operator=(SpannerMap &&) noexcept;
+    SpannerMap(const SpannerMap &) = delete;
+    SpannerMap &operator=(const SpannerMap &) = delete;
 
     IntervalList find_contained(int start, int stop, bool exclude_collisions = false) const;
     IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) const;
 
+    // Callbacks may inspect the score. Take a snapshot with find_* before editing it.
     template <typename Visit>
-    void for_each_overlapping(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
-        LOIA_DEBUG_ASSERT(!dirty_);
-        (exclude_collisions ? collision_free_index_ : index_).for_each_overlapping(start, stop, [&](const IdInterval &iv) {
-            if (auto *sp = resolve_spanner(score_, iv.value)) {
-                Interval resolved;
-                resolved.start = iv.start;
-                resolved.stop = iv.stop;
-                resolved.value = sp;
-                visit(resolved);
-            }
-        });
+    inline void for_each_overlapping(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+        query(start, stop, false, exclude_collisions, loia::FnRef<void(const Interval &)>(visit));
     }
 
-    // Editing may need a snapshot before the outer publication boundary.
-    inline IntervalList find_overlapping(int start, int stop, bool exclude_collisions = false) {
-        publish_index();
-        return static_cast<const SpannerMap &>(*this).find_overlapping(start, stop, exclude_collisions);
+    template <typename Visit>
+    inline void for_each_contained(int start, int stop, Visit &&visit, bool exclude_collisions = false) const {
+        query(start, stop, true, exclude_collisions, loia::FnRef<void(const Interval &)>(visit));
     }
 
-    inline IntervalList find_contained(int start, int stop, bool exclude_collisions = false) {
-        publish_index();
-        return static_cast<const SpannerMap &>(*this).find_contained(start, stop, exclude_collisions);
-    }
+    inline MapView map() const noexcept { return MapView{this}; }
 
-    inline MapView map() const noexcept { return MapView{&map_, score_}; }
+    ConstIterator begin() const noexcept;
 
-    inline const StorageMap &id_map() const noexcept { return map_; }
+    inline ConstIterator end() const noexcept { return {this, 0}; }
 
-    void collect_intervals(IdIntervalList &regular_intervals, IdIntervalList &collision_free_intervals) const;
+    inline ConstIterator cbegin() const noexcept { return begin(); }
 
-    inline ConstIterator begin() const noexcept { return map().begin(); }
+    inline ConstIterator cend() const noexcept { return end(); }
 
-    inline ConstIterator end() const noexcept { return map().end(); }
+    inline bool empty() const noexcept { return !size(); }
 
-    inline ConstIterator cbegin() const noexcept { return map().cbegin(); }
+    loia::usize size() const noexcept;
 
-    inline ConstIterator cend() const noexcept { return map().cend(); }
+    inline bool contains(SpannerId id) const noexcept { return registered_tick(id).has_value(); }
 
-    inline bool empty() const noexcept { return map_.empty(); }
-
-    inline loia::usize size() const noexcept { return map_.size(); }
-
-    inline bool contains(SpannerId id) const noexcept { return members_.contains(id); }
-
-    inline loia::Optional<int> registered_tick(SpannerId id) const noexcept {
-        const auto it = members_.find(id);
-        if (it == members_.end()) return loia::nullopt;
-        return it->second.first_tick;
-    }
-
+    loia::Optional<int> registered_tick(SpannerId id) const noexcept;
     void add_spanner(Spanner *s);
     bool remove_spanner(Spanner *s);
-
-    inline void clear() {
-        map_.clear();
-        members_.clear();
-        index_.clear();
-        collision_free_index_.clear();
-        dirty_ = false;
-    }
-
-    inline void update() {
-        dirty_ = true;
-        if (!defer_depth_) publish_index();
-    }
-
-    void publish_index();
+    void retire(SpannerId id);
+    void replace_endpoints(SpannerId id);
+    void change_group_or_links(SpannerId id);
+    void change_staff_parts(loia::usize first, loia::usize last);
+    void clear();
 #ifndef NDEBUG
     void dump() const;
 #endif
 
 private:
     friend struct CheckpointAccess;
-    static Spanner *resolve_spanner(const Score *score, SpannerId id) noexcept;
-    IntervalList resolve_intervals(const IdIntervalList &ids) const;
-
-    const Score *score_ = nullptr;
-    StorageMap map_;
-
-    // Keep the stored key: set_tick can move a spanner before normalization rekeys it.
-    struct Membership {
-        int first_tick = 0;
-        loia::usize count = 0;
-    };
-
-    loia::HashMap<SpannerId, Membership> members_;
-    void index_member(SpannerId id, int tick);
-    FlatIntervalIndex<SpannerId> index_;
-    FlatIntervalIndex<SpannerId> collision_free_index_;
-    friend struct SpannerMapBatchScope;
-    loia::usize defer_depth_ = 0;
-    bool dirty_ = false;
-};
-
-struct SpannerMapBatchScope {
-    inline explicit SpannerMapBatchScope(SpannerMap &map) noexcept : map_(&map) { ++map_->defer_depth_; }
-
-    SpannerMapBatchScope(const SpannerMapBatchScope &) = delete;
-    SpannerMapBatchScope &operator=(const SpannerMapBatchScope &) = delete;
-
-    inline SpannerMapBatchScope(SpannerMapBatchScope &&other) noexcept : map_(other.map_) { other.map_ = nullptr; }
-
-    inline ~SpannerMapBatchScope() {
-        if (map_ && --map_->defer_depth_ == 0) map_->publish_index();
-    }
-private:
-    SpannerMap *map_;
+    SpannerMap snapshot() const;
+    void query(int start, int stop, bool contained, bool clipped, loia::FnRef<void(const Interval &)> emit) const;
+    struct Data;
+    loia::Box<Data> data_;
 };
 } // namespace engrave::score
 

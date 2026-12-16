@@ -459,8 +459,8 @@ void Score::remove_stale_tie_jump_points(bool undo) {
     // Copy, invalid slurs could be removed
     loia::Vec<SpannerId> spanner_ids;
     spanner_ids.reserve(spanner_.size());
-    for (const auto &[_, id] : spanner_.id_map()) {
-        spanner_ids.push_back(id);
+    for (const auto &[_, spanner] : spanner_) {
+        spanner_ids.emplace_back(spanner->dom_id());
     }
     for (SpannerId id : spanner_ids) {
         Spanner *sp = resolve(id);

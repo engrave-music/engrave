@@ -863,6 +863,15 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "spanner_map_test.cpp": [
+            "engrave.api.internal",
+            "engrave.base",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.test_core",
+            "loia",
+            "loia.test",
+        ],
         "static_tables_test.cpp": [
             "engrave",
             "engrave.base",

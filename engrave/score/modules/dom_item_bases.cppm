@@ -688,6 +688,7 @@ protected:
     inline bool is_in_spanner_map() const { return element_type_traits(type()).is_in_spanner_map; }
 
 private:
+    void replace_endpoints(const Fraction &start, const Fraction &duration);
     void reset_segment_overrides(PropertyGroup group);
 
     ItemId start_element_{};

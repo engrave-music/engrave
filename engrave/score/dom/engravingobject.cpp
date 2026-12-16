@@ -749,6 +749,8 @@ void EngravingObject::link_to(EngravingObject *element) {
         element->link_group_id_ = gid;
         link_group_id_ = gid;
     }
+    // Every newly linked pair includes this member. Refresh both adjacent edges.
+    if (is_spanner()) score_->spanner_map().change_group_or_links(SpannerId{dom_id_});
 }
 
 void EngravingObject::unlink() {
@@ -760,6 +762,7 @@ void EngravingObject::unlink() {
     if (LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
         pool->remove_member(gid, dom_id_);
     }
+    if (score_ && is_spanner()) score_->spanner_map().change_group_or_links(SpannerId{dom_id_});
 }
 
 bool EngravingObject::is_linked(const EngravingObject *se) const {

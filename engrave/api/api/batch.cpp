@@ -83,18 +83,14 @@ OperationPolicy operation_policy(const Op &op) {
         op);
 }
 
+// Consecutive source-only edits can share semantic preparation.
 struct SourceRun {
-    loia::Vec<engrave::score::SpannerMapBatchScope> scopes;
+    bool active = false;
 
     bool prepare(MasterScore &master, bool source_only) {
-        if (!source_only || master.need_update_ticks_and_time_sig_map()) scopes.clear();
-        return scopes.empty();
-    }
-
-    void begin(MasterScore &master, bool source_only) {
-        if (source_only && scopes.empty()) {
-            for (auto *score : master.score_list_view()) scopes.emplace_back(score->spanner_map());
-        }
+        const bool prepare = !active || !source_only || master.need_update_ticks_and_time_sig_map();
+        active = source_only;
+        return prepare;
     }
 };
 
@@ -721,7 +717,6 @@ Result<void> EditContext::run_nested(Nested &nested) {
         op_ = i;
         const auto policy = nested.policies[i];
         if (run.prepare(master_, policy.source_only) && i) prepare_semantics();
-        run.begin(master_, policy.source_only);
         auto selected = in_field(score(nested.score), "scope");
         Result<void> applied = selected ? Result<void>{} : Result<void>(loia::Unexpected(selected.error()));
         if (selected) {
@@ -884,7 +879,6 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             context_.prepare_semantics();
             defer_note_entry_ = false;
         }
-        run.begin(master, policy.source_only);
         const auto marking = master.cmd_state().mutation_count;
         if (context_.scope_) {
             auto selected = in_field(context_.score(*context_.scope_), "scope");
@@ -911,7 +905,6 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         applied_ops.push_back(i);
         ++context_.epoch_;
     }
-    run.scopes.clear();
     if (!failure) {
         context_.op_ = steps.size();
         if (auto prepared = session->prepare_commit(); !prepared) {

@@ -99,7 +99,7 @@ TEST("FlatIntervalIndex/ReversedConstructionAndZeroLengthIntervals") {
 }
 
 TEST("FlatIntervalIndex/TrimmedInvertedIntervalsPreserveClosedSemantics") {
-    // SpannerMap::collect_intervals trims colliding same-start intervals via `stop = next_start - 1`,
+    // SpannerMap trims colliding same-start intervals via `stop = next_start - 1`,
     // which can produce `stop < start`. The index must still match closed-endpoint predicates.
     Interval trimmed;
     trimmed.start = 100;
@@ -191,7 +191,7 @@ TEST("FlatIntervalIndex/BlockBoundarySizesAndOutputBufferReuse") {
     CHECK(idx.find_overlapping(0, 100).empty());
     CHECK(idx.find_contained(0, 100).empty());
 
-    // SpannerMap interface uses FlatIntervalIndex with Spanner* values.
+    // SpannerMap retains the public interval and result types.
     static_assert(loia::is_same_v<SpannerMap::Interval, FlatInterval<Spanner *>>);
     static_assert(loia::is_same_v<SpannerMap::IntervalList, FlatIntervalIndex<Spanner *>::IntervalList>);
     SpannerMap smap;
