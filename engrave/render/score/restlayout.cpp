@@ -80,8 +80,8 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
     const Staff *stf = item->staff();
     const bool is_jianpu = stf && stf->is_jianpu_staff(item->tick());
     // Layout data outlives a staff type change and a rest becoming a gap.
-    if ((item->is_gap() || !is_jianpu) && !ldata->jianpu_duration_lines.empty()) {
-        ldata->jianpu_duration_lines.clear();
+    if ((item->is_gap() || !is_jianpu) && !ldata->jianpu_duration_lines.read().empty()) {
+        ldata->jianpu_duration_lines.reset();
     }
 
     if (item->is_gap()) {
@@ -225,18 +225,22 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     // A rest that is not drawn shows none of its marks either.
     const bool drawn = !item->should_not_be_drawn();
     const int lines = drawn ? jianpu_augmentation_lines_for_duration(item->duration_type()) : 0;
-    auto &line_data = ldata->jianpu_duration_lines;
-    line_data.clear();
-    line_data.reserve(loia::usize(lines));
-    const bool visible = staff_visible && item->visible();
-    for (int i = 0; i < lines; ++i) {
-        ChordRest::JianpuDurationLineData line;
-        line.track = track;
-        line.visible = visible;
-        line.len = width;
-        line.pos = PointF(hx + width * 1.2 * (i + 1), hy);
-        TLayout::layout_jianpu_duration_line(item, line, ctx);
-        line_data.push_back(line);
+    if (lines <= 0) {
+        ldata->jianpu_duration_lines.reset();
+    } else {
+        auto &line_data = ldata->jianpu_duration_lines.ensure();
+        line_data.clear();
+        line_data.reserve(loia::usize(lines));
+        const bool visible = staff_visible && item->visible();
+        for (int i = 0; i < lines; ++i) {
+            ChordRest::JianpuDurationLineData line;
+            line.track = track;
+            line.visible = visible;
+            line.len = width;
+            line.pos = PointF(hx + width * 1.2 * (i + 1), hy);
+            TLayout::layout_jianpu_duration_line(item, line, ctx);
+            line_data.push_back(line);
+        }
     }
 
     // Dots the lines leave follow the last line, or the digit, centred on the digit.

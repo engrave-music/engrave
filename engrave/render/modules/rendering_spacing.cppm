@@ -227,8 +227,7 @@ private:
 //    helper class for spreading staves over a page
 //---------------------------------------------------------
 
-struct VerticalGapDataList : loia::Vec<VerticalGapData *> {
-    void delete_all();
+struct VerticalGapDataList : loia::Vec<VerticalGapData> {
     double sum_stretch_factor() const;
     double smallest(double limit = -1.0) const;
 };

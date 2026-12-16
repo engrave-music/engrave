@@ -92,9 +92,70 @@ struct AuthoredOverrideCarrier {
     track_idx_t track = engrave::base::nidx;
 };
 
+// An optional, independently copied value. Absent fields use the null niche of Box.
+template <typename T>
+struct ColdField {
+    ColdField() = default;
+
+    inline ColdField(const ColdField &other) {
+        if (other) value_ = loia::make_box<T>(*other);
+    }
+
+    ColdField(ColdField &&) noexcept = default;
+
+    inline ColdField &operator=(const ColdField &other) {
+        if (this != &other) *this = ColdField(other);
+        return *this;
+    }
+
+    ColdField &operator=(ColdField &&) noexcept = default;
+
+    inline explicit operator bool() const noexcept { return bool(value_); }
+
+    inline auto &operator*(this auto &self) noexcept { return **self.value_; }
+
+    inline auto *operator->(this auto &self) noexcept { return self.value_->get(); }
+
+    inline void reset() noexcept { value_.reset(); }
+
+    inline T &emplace() {
+        value_ = loia::make_box<T>();
+        return **value_;
+    }
+
+    inline T &ensure() { return value_ ? **value_ : emplace(); }
+
+    inline const T &read() const {
+        static const T empty{};
+        return value_ ? **value_ : empty;
+    }
+private:
+    loia::Optional<loia::Box<T>> value_;
+};
+
 struct AuthoredOverrideTable {
-    loia::Vec<AuthoredOverrideEntry> entries;
-    loia::Vec<AuthoredOverrideCarrier> carriers;
+private:
+    struct Storage {
+        loia::Vec<AuthoredOverrideEntry> entries;
+        loia::Vec<AuthoredOverrideCarrier> carriers;
+    };
+
+    ColdField<Storage> storage_;
+public:
+    AuthoredOverrideTable() = default;
+    ~AuthoredOverrideTable() noexcept;
+    AuthoredOverrideTable(const AuthoredOverrideTable &);
+    AuthoredOverrideTable(AuthoredOverrideTable &&) noexcept;
+    AuthoredOverrideTable &operator=(const AuthoredOverrideTable &);
+    AuthoredOverrideTable &operator=(AuthoredOverrideTable &&) noexcept;
+
+    inline const auto &entries() const { return storage_.read().entries; }
+
+    inline const auto &carriers() const { return storage_.read().carriers; }
+
+    inline auto &edit_entries() { return storage_.ensure().entries; }
+
+    inline auto &edit_carriers() { return storage_.ensure().carriers; }
 
     const AuthoredOverrideEntry *find(AuthoredChildKey child, Pid pid) const;
     void set(AuthoredOverrideEntry entry);
@@ -104,6 +165,8 @@ struct AuthoredOverrideTable {
     void erase_carrier(AuthoredChildKey child);
     bool has_entries(AuthoredChildKey child) const;
 };
+
+static_assert(sizeof(AuthoredOverrideTable) == sizeof(void *));
 
 loia::usize spanner_segment_bound(const Spanner &spanner);
 bool valid_child_key(const EngravingItem &owner, AuthoredChildKey key);

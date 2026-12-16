@@ -74,7 +74,7 @@ static const Note *jianpu_duration_note(const Chord *chord) {
 
 static void clear_jianpu_octave_dots(LayoutDataStore &store, const Chord *chord) {
     for (Note *note : chord->notes()) {
-        if (!note->jianpu_octave_dots().empty()) store.mut_data(*note)->jianpu_octave_dots.clear();
+        if (!note->jianpu_octave_dots().empty()) store.mut_data(*note)->jianpu.ensure().jianpu_octave_dots.clear();
     }
 }
 
@@ -180,7 +180,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             }
 
             // The digit alone: the bbox may already cover marks the offsets above count.
-            jianpu_offset_y += note_ldata->jianpu_digit_box.height();
+            jianpu_offset_y += note_ldata->jianpu.read().jianpu_digit_box.height();
             jianpu_offset_y += ctx.conf().style_absolute(Sid::JIANPU_NUMBER_VERTICAL_DISTANCE) * item_mag;
         }
 
@@ -416,7 +416,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     // Layout data outlives a change from a Jianpu staff type, and tablature lays out no Jianpu marks.
     clear_jianpu_octave_dots(ctx.mut_layout_data(), item);
     if (!item->jianpu_duration_lines().empty()) {
-        ctx.mut_ldata(item)->jianpu_duration_lines.clear();
+        ctx.mut_ldata(item)->jianpu_duration_lines.reset();
     }
 
     for (Chord *c : item->grace_notes()) {
@@ -1713,11 +1713,11 @@ void ChordLayout::layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx) 
     const Staff *staff = ctx.dom().staff(idx);
     const int lines = staff->is_jianpu_staff(tick) ? jianpu_augmentation_lines_for_duration(item->duration_type()) : 0;
     if (lines == 0) {
-        if (!item->jianpu_duration_lines().empty()) ctx.mut_ldata(item)->jianpu_duration_lines.clear();
+        if (!item->jianpu_duration_lines().empty()) ctx.mut_ldata(item)->jianpu_duration_lines.reset();
         return;
     }
 
-    auto &line_data = ctx.mut_ldata(item)->jianpu_duration_lines;
+    auto &line_data = ctx.mut_ldata(item)->jianpu_duration_lines.ensure();
     line_data.clear();
 
     if (item->notes().empty()) {
@@ -1732,8 +1732,8 @@ void ChordLayout::layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx) 
     const double head_width = note->head_width();
     // The first line keeps a fifth of a head width clear of the digit box, or of the
     // digit itself where a large font draws it wider than the box.
-    const double digit_right =
-        loia::max(note->pos().x() + note->bbox_x_shift() + head_width, note->pos().x() + note->ldata()->jianpu_ink_box.right());
+    const double digit_right = loia::max(note->pos().x() + note->bbox_x_shift() + head_width,
+                                         note->pos().x() + note->ldata()->jianpu.read().jianpu_ink_box.right());
     const double lengthening_y = note->pos().y();
     line_data.reserve(loia::usize(lines));
     for (int i = 0; i < lines; ++i) {
@@ -1772,7 +1772,7 @@ void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
         const JianpuKeyMapping mapping = jianpu_key_mapping(TLayout::jianpu_key_sig_event(*note));
         const int octave = pitch2_jianpu_octave(note->epitch(), note->tpc(), mapping.tonic_tpc, mapping.mode);
         if (octave == 0) {
-            if (!note->jianpu_octave_dots().empty()) ctx.mut_ldata(note)->jianpu_octave_dots.clear();
+            if (!note->jianpu_octave_dots().empty()) ctx.mut_ldata(note)->jianpu.ensure().jianpu_octave_dots.clear();
             continue;
         }
 
@@ -1791,7 +1791,7 @@ void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
         const double min_x = note->bbox_x_shift();
         const double max_x = min_x + note->head_width();
 
-        auto &dot_data = ctx.mut_ldata(note)->jianpu_octave_dots;
+        auto &dot_data = ctx.mut_ldata(note)->jianpu.ensure().jianpu_octave_dots;
         dot_data.clear();
         dot_data.reserve(loia::usize(dots));
         const bool visible = staff_visible && jianpu_digit_drawn(note);
@@ -1979,15 +1979,19 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
                 fill_shape(grace, ctx.mut_ldata(grace));
             }
             // Duration lines hang off the chord, not the note, so they do not follow the notes.
-            for (ChordRest::JianpuDurationLineData &line : ctx.mut_ldata(chord)->jianpu_duration_lines) {
-                line.pos.ry() += dy;
+            if (auto &lines = ctx.mut_ldata(chord)->jianpu_duration_lines) {
+                for (ChordRest::JianpuDurationLineData &line : *lines) {
+                    line.pos.ry() += dy;
+                }
             }
             fill_shape(chord, ctx.mut_ldata(chord));
         } else if (e->is_rest()) {
             Rest *rest = to_rest(e);
             ctx.mut_ldata(rest)->move_y(dy);
-            for (ChordRest::JianpuDurationLineData &line : ctx.mut_ldata(rest)->jianpu_duration_lines) {
-                line.pos.ry() += dy;
+            if (auto &lines = ctx.mut_ldata(rest)->jianpu_duration_lines) {
+                for (ChordRest::JianpuDurationLineData &line : *lines) {
+                    line.pos.ry() += dy;
+                }
             }
         }
     };

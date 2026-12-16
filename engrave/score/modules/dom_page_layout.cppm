@@ -319,8 +319,6 @@ public:
 
     void clear(); ///< Clear measure list.
 
-    inline loia::Vec<SysStaff *> &staves() { return staves_; }
-
     inline const loia::Vec<SysStaff *> &staves() const { return staves_; }
 
     double staff_ypage(staff_idx_t staff_idx) const;
@@ -446,6 +444,11 @@ public:
 
     void add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID);
     void remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
+
+    inline bool remove_spanner_refs(const loia::HashSet<const Spanner *> &retired) noexcept {
+        return segment_refs_.erase_if([&](const SpannerSegmentRef &ref) noexcept { return retired.contains(ref.spanner); }) != 0;
+    }
+
     void remove_spanner_refs(const Spanner *spanner) noexcept;
     void remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept;
     void remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
@@ -562,7 +565,10 @@ private:
     loia::Optional<SystemDividerLayout> system_divider_right_;
 
     loia::Vec<MeasureBase *> ml_;
+    // staves_ must outlive staff_owners_ so teardown never visits freed pointers.
     loia::Vec<SysStaff *> staves_;
+    // Stable staff addresses are borrowed by layout, including through a const System.
+    loia::Vec<loia::Box<SysStaff>> staff_owners_;
     loia::Vec<BracketData> brackets_;
     loia::Vec<SpannerSegmentRef> segment_refs_;
 

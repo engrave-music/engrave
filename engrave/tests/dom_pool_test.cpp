@@ -1051,6 +1051,32 @@ TEST("DomPool/ScoreHandlesMStaffMoveLayoutDualModeAndCompositeTeardown") {
     CHECK(authored->total_live() == live_before_chord);
 }
 
+TEST("DomPool/RollbackDoesNotReissueProvisionalOrSaturatedHandles") {
+    TypedDomPool<PoolItem, 8> pool(ElementType::NOTE);
+    auto [original, ptr] = pool.emplace(1u, 1u);
+    auto snap = pool.capture_snapshot();
+    pool.destroy(ptr, original.index());
+    auto provisional = pool.emplace(2u, 2u).first;
+    REQUIRE(provisional.index() == original.index());
+    pool.restore_snapshot(loia::move(snap));
+    REQUIRE(pool.get(original));
+    CHECK(!pool.get(provisional));
+    pool.destroy(pool.get(original), original.index());
+    auto [replacement, next] = pool.emplace(3u, 3u);
+    CHECK(replacement.index() == provisional.index());
+    CHECK(replacement.generation() > provisional.generation());
+    CHECK(!pool.get(provisional));
+    pool.set_generation_for_test(replacement.index(), DomId::max_generation);
+    const auto saturated = DomId::make(1u, DomId::max_generation, ElementType::NOTE);
+    REQUIRE(pool.get(saturated) == next);
+    pool.destroy(next, replacement.index());
+    REQUIRE(pool.release_all_chunks());
+    auto [fresh, last] = pool.emplace(4u, 4u);
+    CHECK(!pool.get(saturated));
+    CHECK(fresh.index() != saturated.index());
+    pool.destroy(last, fresh.index());
+}
+
 TEST("DomPool/ReleaseAllChunksPreservesMonotonicGenerations") {
     // 1. Direct TypedDomPool: generations continue monotonically across release_all_chunks().
     {

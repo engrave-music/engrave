@@ -719,8 +719,8 @@ TEST("MusicWrite/EmptyRestDotCarrierDoesNotBlockSplit") {
     REQUIRE(doc);
     auto *rest = read_test::master_of(**doc).find_cr({0, 1}, 0);
     REQUIRE((rest && rest->is_rest()));
-    CHECK(!engrave::score::to_rest(rest)->authored_overrides.carriers.empty());
-    CHECK(engrave::score::to_rest(rest)->authored_overrides.entries.empty());
+    CHECK(!engrave::score::to_rest(rest)->authored_overrides.carriers().empty());
+    CHECK(engrave::score::to_rest(rest)->authored_overrides.entries().empty());
     REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(1).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}))));
     REQUIRE(chord_at(read_test::master_of(**doc), {1, 4}, 0) != nullptr);
 }

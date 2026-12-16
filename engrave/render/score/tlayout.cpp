@@ -3459,39 +3459,41 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
             // A tied continuation shows no accidental: the tied-from digit already does.
             spelling.accidental = loia::String();
         }
-        ldata->jianpu_digit = spelling.step_name;
-        ldata->jianpu_accidental = jianpu_accidental_mark(spelling.accidental);
+        auto &notation = ldata->jianpu.ensure();
+        notation.jianpu_digit = spelling.step_name;
+        notation.jianpu_accidental = jianpu_accidental_mark(spelling.accidental);
 
         const double height = jianpu->jianpu_box_h() * item->mag_s();
         note_b_box = RectF(0, -height * .5, item->head_width(), height);
-        ldata->jianpu_digit_box = note_b_box;
+        notation.jianpu_digit_box = note_b_box;
 
         Font digit_font(jianpu->jianpu_font());
         digit_font.set_point_size_f(digit_font.point_size_f() * item->mag_s());
         const FontMetrics digit_fm(digit_font);
         // The digit is centred in the box and sits on its bottom.
-        ldata->jianpu_digit_baseline =
-            PointF(note_b_box.x() + (note_b_box.width() - digit_fm.width(ldata->jianpu_digit)) * .5, note_b_box.bottom());
+        notation.jianpu_digit_baseline =
+            PointF(note_b_box.x() + (note_b_box.width() - digit_fm.width(notation.jianpu_digit)) * .5, note_b_box.bottom());
 
         // The accidental is smaller, above and left of the digit, so that the digit stays
         // on the beams and dots.
-        ldata->jianpu_accidental_box = RectF();
-        if (!ldata->jianpu_accidental.empty()) {
+        notation.jianpu_accidental_box = RectF();
+        if (!notation.jianpu_accidental.empty()) {
             Font acc_font(digit_font);
             acc_font.set_point_size_f(digit_font.point_size_f() * Note::LayoutData::jianpu_accidental_mag);
             const FontMetrics acc_fm(acc_font);
             const double gap = acc_font.point_size_f() * 0.1;
-            ldata->jianpu_accidental_baseline = PointF(ldata->jianpu_digit_baseline.x() - acc_fm.width(ldata->jianpu_accidental) - gap,
-                                                       ldata->jianpu_digit_baseline.y() - digit_fm.ascent() * 0.5);
-            ldata->jianpu_accidental_box =
-                acc_fm.tight_bounding_rect(ldata->jianpu_accidental).translated(ldata->jianpu_accidental_baseline);
+            notation.jianpu_accidental_baseline =
+                PointF(notation.jianpu_digit_baseline.x() - acc_fm.width(notation.jianpu_accidental) - gap,
+                       notation.jianpu_digit_baseline.y() - digit_fm.ascent() * 0.5);
+            notation.jianpu_accidental_box =
+                acc_fm.tight_bounding_rect(notation.jianpu_accidental).translated(notation.jianpu_accidental_baseline);
         }
-        ldata->jianpu_ink_box =
-            note_b_box.united(digit_fm.tight_bounding_rect(ldata->jianpu_digit).translated(ldata->jianpu_digit_baseline));
-        if (ldata->jianpu_accidental_box.is_valid()) {
-            ldata->jianpu_ink_box = ldata->jianpu_ink_box.united(ldata->jianpu_accidental_box);
+        notation.jianpu_ink_box =
+            note_b_box.united(digit_fm.tight_bounding_rect(notation.jianpu_digit).translated(notation.jianpu_digit_baseline));
+        if (notation.jianpu_accidental_box.is_valid()) {
+            notation.jianpu_ink_box = notation.jianpu_ink_box.united(notation.jianpu_accidental_box);
         }
-        note_b_box = ldata->jianpu_ink_box;
+        note_b_box = notation.jianpu_ink_box;
     } else {
         SymId nh = item->note_head();
         ldata->cached_notehead_sym.set_value(nh);
@@ -3526,7 +3528,7 @@ KeySigEvent TLayout::jianpu_key_sig_event(const Note &note) {
 void TLayout::fill_note_shape(const Note *item, Note::LayoutData *ldata) {
     // The first element is the note's bbox (EngravingItem::LayoutData::bbox), so a Jianpu
     // note puts its whole ink there rather than the digit box alone.
-    RectF note_b_box = item->on_jianpu_staff() ? ldata->jianpu_ink_box : ldata->bbox();
+    RectF note_b_box = item->on_jianpu_staff() ? ldata->jianpu.read().jianpu_ink_box : ldata->bbox();
 
     Shape shape(Shape::Type::COMPOSITE);
     shape.add(note_b_box, item);

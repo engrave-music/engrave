@@ -741,12 +741,6 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
 void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer_padding, bool squeeze_to_fit) {
     VerticalGapDataList vgdl;
 
-    struct GapListCleanup {
-        VerticalGapDataList &list;
-
-        ~GapListCleanup() { list.delete_all(); }
-    } cleanup{vgdl};
-
     // Find and classify all gaps between staves.
     int ngaps{0};
     double prev_y_bottom{page->tm()};
@@ -758,12 +752,12 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     bool transfer_curly_bracket{false};
     for (System *system : page->systems()) {
         if (system->vbox()) {
-            VerticalGapData *vgd = new VerticalGapData(&ctx.conf().style(), !ngaps++, system, nullptr, nullptr, nullptr, prev_y_bottom);
+            vgdl.emplace_back(&ctx.conf().style(), !ngaps++, system, nullptr, nullptr, nullptr, prev_y_bottom);
+            auto *vgd = &vgdl.back();
             vgd->add_space_around_v_box(true);
             prev_y_bottom = system->y();
             y_bottom = system->y() + system->height();
             vbox = true;
-            vgdl.push_back(vgd);
             transfer_normal_bracket = false;
             transfer_curly_bracket = false;
         } else {
@@ -792,8 +786,8 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
                     continue;
                 }
 
-                VerticalGapData *vgd =
-                    new VerticalGapData(&ctx.conf().style(), !ngaps++, system, staff, sys_staff, next_spacer, prev_y_bottom);
+                vgdl.emplace_back(&ctx.conf().style(), !ngaps++, system, staff, sys_staff, next_spacer, prev_y_bottom);
+                auto *vgd = &vgdl.back();
                 next_spacer = system->down_spacer(staff->idx());
 
                 if (new_system) {
@@ -821,7 +815,6 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
                 prev_y_bottom = system->y() + sys_staff->bbox().bottom();
                 y_bottom = system->y() + sys_staff->y() + sys_staff->skyline().south().max();
                 spacer_offset = sys_staff->skyline().south().max() - sys_staff->bbox().height();
-                vgdl.push_back(vgd);
             }
             transfer_normal_bracket = end_normal_bracket >= 0;
             transfer_curly_bracket = end_curly_bracket >= 0;
@@ -859,8 +852,9 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
         }
 
         double added_space{0.0};
-        VerticalGapDataList modified;
-        for (VerticalGapData *vgd : vgdl) {
+        loia::Vec<VerticalGapData *> modified;
+        for (auto &gap : vgdl) {
+            auto *vgd = &gap;
             if (!engrave::base::real_is_null(vgd->spacing() - smallest)) {
                 continue;
             }
@@ -899,7 +893,8 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
         ngaps = 0;
         double added_space{0.0};
         double step{space_remaining / vgdl.sum_stretch_factor()};
-        for (VerticalGapData *vgd : vgdl) {
+        for (auto &gap : vgdl) {
+            auto *vgd = &gap;
             double res{vgd->add_fill_spacing(step, max_page_fill)};
             if (!engrave::base::real_is_null(res)) {
                 added_space += res * vgd->factor();
@@ -913,7 +908,8 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     double system_shift{0.0};
     double staff_shift{0.0};
     System *prv_system{nullptr};
-    for (VerticalGapData *vgd : vgdl) {
+    for (auto &gap : vgdl) {
+        auto *vgd = &gap;
         if (vgd->sys_staff) {
             systems.insert(vgd->system);
         }

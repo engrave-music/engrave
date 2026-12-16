@@ -300,7 +300,8 @@ void MnxExporter::create_ties(loia::Optional<loia::Vec<model::Tie>> &mnx_ties, N
         return;
     }
 
-    for (const TieJumpPoint *jump_point : *jump_points) {
+    for (auto &point : *jump_points) {
+        const TieJumpPoint *jump_point = point.get();
         if (!jump_point || !jump_point->active() || jump_point->following_note()) {
             continue;
         }

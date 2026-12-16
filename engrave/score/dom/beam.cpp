@@ -548,7 +548,7 @@ void Beam::trigger_layout_impl() {
 
 PairF Beam::beam_pos() const {
     const AuthoredOverrideEntry *last = nullptr;
-    for (const auto &entry : authored_overrides.entries) {
+    for (const auto &entry : authored_overrides.entries()) {
         if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction_idx() && entry.pid == Pid::BEAM_POS)
             if (!last || last->child.ordinal < entry.child.ordinal) last = &entry;
     }
@@ -562,7 +562,7 @@ PairF Beam::beam_pos() const {
 void Beam::set_beam_pos(const PairF &bp) {
     loia::u32 ordinal = 0;
     bool found = false;
-    for (const auto &entry : authored_overrides.entries) {
+    for (const auto &entry : authored_overrides.entries()) {
         if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction_idx() &&
             entry.pid == Pid::BEAM_POS) {
             ordinal = found ? loia::max(ordinal, entry.child.ordinal) : entry.child.ordinal;
@@ -777,5 +777,3 @@ Shape BeamSegment::shape() const {
     }
     return shape;
 }
-
-Beam::LayoutData::~LayoutData() { engrave::base::delete_all(fragments); }

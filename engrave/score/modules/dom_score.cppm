@@ -970,9 +970,8 @@ private:
     MStyle style_;
     ChordList chord_list_;
     loia::u64 chord_list_revision_ = next_content_revision();
-    // Images the last ScoreCheckpoint captured. Later checkpoints share them
-    // while style_ and chord_list_ still carry the captured revisions.
-    loia::Optional<loia::Arc<const MStyle>> checkpoint_style_;
+    // MStyle shares its own storage. Keep only the last revision for checkpoint statistics.
+    loia::u64 checkpoint_style_revision_ = 0;
     loia::Optional<loia::Arc<const ChordList>> checkpoint_chord_list_;
     loia::u64 checkpoint_chord_list_revision_ = 0;
 
@@ -1062,6 +1061,8 @@ private:
     signed char channel_ = 0;
     PartChannelSettingsLink link_;
 };
+
+static_assert(sizeof(Score) < 2000 && sizeof(MStyle) <= 24);
 
 struct MasterScore : Score {
 

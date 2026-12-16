@@ -182,24 +182,14 @@ double VerticalGapData::add_fill_spacing(double step, double max_fill) {
 void VerticalGapData::set_normalised_spacing(double new_normalised_spacing) { normalised_spacing_ = new_normalised_spacing; }
 
 //---------------------------------------------------------
-//   deleteAll
-//---------------------------------------------------------
-
-void VerticalGapDataList::delete_all() {
-    for (auto vsd : *this) {
-        delete vsd;
-    }
-}
-
-//---------------------------------------------------------
 //   sumStretchFactor
 //---------------------------------------------------------
 
 double VerticalGapDataList::sum_stretch_factor() const {
     double sum{0.0};
-    for (VerticalGapData *vsd : *this) {
-        if (!vsd->is_fixed_height()) {
-            sum += vsd->factor();
+    for (const auto &vsd : *this) {
+        if (!vsd.is_fixed_height()) {
+            sum += vsd.factor();
         }
     }
     return sum;
@@ -210,16 +200,16 @@ double VerticalGapDataList::sum_stretch_factor() const {
 //---------------------------------------------------------
 
 double VerticalGapDataList::smallest(double limit) const {
-    VerticalGapData *vdp{nullptr};
-    for (VerticalGapData *vgd : *this) {
-        if (vgd->is_fixed_height()) {
+    const VerticalGapData *vdp{nullptr};
+    for (const auto &vgd : *this) {
+        if (vgd.is_fixed_height()) {
             continue;
         }
-        if ((loia::ceil(limit) == loia::ceil(vgd->spacing()))) {
+        if ((loia::ceil(limit) == loia::ceil(vgd.spacing()))) {
             continue;
         }
-        if (!vdp || (vgd->spacing() < vdp->spacing())) {
-            vdp = vgd;
+        if (!vdp || (vgd.spacing() < vdp->spacing())) {
+            vdp = &vgd;
         }
     }
     return vdp ? vdp->spacing() : 0.0;

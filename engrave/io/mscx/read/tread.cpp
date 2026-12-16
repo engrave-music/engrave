@@ -1974,11 +1974,11 @@ void TRead::read_authored_tapping_half_slur(Tapping &owner, XmlReader &xml, Read
 
     finish_authored_child_read(state);
     const auto role = is_above ? AuthoredChildRole::TAPPING_SLUR_ABOVE : AuthoredChildRole::TAPPING_SLUR_BELOW;
-    for (auto entry : owner.authored_overrides.entries) {
+    for (auto entry : owner.authored_overrides.entries()) {
         entry.child.role = role;
         saved.set(loia::move(entry));
     }
-    for (auto carrier : owner.authored_overrides.carriers) {
+    for (auto carrier : owner.authored_overrides.carriers()) {
         carrier.child.role = role;
         saved.set_carrier(carrier);
     }
@@ -2857,7 +2857,7 @@ void TRead::read_authored_guitar_bend_hold(GuitarBend &owner, XmlReader &xml, Re
             loia::ignore = xml.read_int();
         } else if (tag == "Segment") {
             loia::u32 next = 0;
-            for (const auto &entry : owner.authored_overrides.carriers) {
+            for (const auto &entry : owner.authored_overrides.carriers()) {
                 if (entry.child.role == AuthoredChildRole::HOLD_LINE && entry.child.subordinal == 1) {
                     next = loia::max(next, entry.child.ordinal + 1);
                 }
@@ -3456,9 +3456,9 @@ void TRead::read(Parenthesis *p, XmlReader &xml, ReadContext &ctx) {
         const AuthoredChildKey key{p->direction() == DirectionH::LEFT ? AuthoredChildRole::PAREN_LEFT : AuthoredChildRole::PAREN_RIGHT,
                                    context.ordinal, 0, context.subordinal};
         loia::Vec<AuthoredOverrideEntry> entries;
-        for (const auto &entry : table->entries)
+        for (const auto &entry : table->entries())
             if (entry.child == pending) entries.push_back(entry);
-        table->entries.erase_if([&](const auto &entry) { return entry.child == pending; });
+        table->edit_entries().erase_if([&](const auto &entry) { return entry.child == pending; });
         for (auto &entry : entries) {
             entry.child = key;
             table->set(loia::move(entry));
@@ -3677,7 +3677,7 @@ bool TRead::read_properties(SLine *l, XmlReader &e, ReadContext &ctx) {
         l->set_ticks(Fraction::from_ticks(e.read_int()));
     } else if (tag == "Segment") {
         loia::u32 next = 0;
-        for (const auto &entry : l->authored_overrides.carriers) {
+        for (const auto &entry : l->authored_overrides.carriers()) {
             if (entry.child.role == AuthoredChildRole::SPANNER_SEGMENT) next = loia::max(next, entry.child.ordinal + 1);
         }
         const auto ordinal = static_cast<loia::u32>(e.int_attribute("no", static_cast<int>(next)));

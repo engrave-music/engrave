@@ -41,7 +41,7 @@ TEST("Read/RepeatChangeAndTieInOneBatchMatchSeparateBatches") {
         REQUIRE(note->tie_for() != nullptr);
         REQUIRE(note->tie_for()->tie_jump_points() != nullptr);
         loia::Vec<loia::Tuple<int, bool, bool>> actual;
-        for (const auto *point : *note->tie_for()->tie_jump_points()) {
+        for (const auto &point : *note->tie_for()->tie_jump_points()) {
             actual.emplace_back(point->note()->tick().ticks(), point->active(), point->following_note());
         }
         REQUIRE(actual.size() == 2u);

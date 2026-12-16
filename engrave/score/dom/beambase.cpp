@@ -119,7 +119,7 @@ bool BeamBase::accept_cross_staff_move(int move) const {
 bool BeamBase::has_manual_beam_position() const {
     int idx = direction_idx();
     if (const auto *table = authored_override_table(this)) {
-        const auto &entries = table->entries;
+        const auto &entries = table->entries();
         return loia::any_of(entries.begin(), entries.end(), [idx](const auto &entry) {
             return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx && entry.pid == Pid::BEAM_POS;
         });
@@ -134,7 +134,7 @@ void BeamBase::set_manual_beam_position(bool val) {
         if (val) {
             if (!has_manual_beam_position()) beam->set_beam_pos(PairF(0.0, 0.0));
         } else {
-            beam->authored_overrides.entries.erase_if(
+            beam->authored_overrides.edit_entries().erase_if(
                 [idx](const auto &entry) { return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx; });
         }
         return;

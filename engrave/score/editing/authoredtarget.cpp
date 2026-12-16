@@ -272,11 +272,11 @@ loia::Vec<AuthoredTarget> enumerate_authored(Score &score) {
         if (!item || !seen.insert(item).second || !source_object(*item)) return;
         if (const auto *table = authored_override_table(item)) {
             AuthoredChildKey previous;
-            for (const auto &entry : table->entries) {
+            for (const auto &entry : table->entries()) {
                 if (entry.child != previous) result.push_back(ChildOverride{item->source_handle(), entry.child});
                 previous = entry.child;
             }
-            for (const auto &carrier : table->carriers)
+            for (const auto &carrier : table->carriers())
                 if (!table->has_entries(carrier.child)) result.push_back(ChildOverride{item->source_handle(), carrier.child});
         }
         if (item->is_chord_rest()) self(self, to_chord_rest(item)->authored_beam());
@@ -305,7 +305,7 @@ loia::Vec<AuthoredTarget> enumerate_authored(Score &score) {
                 if (!end || record.empty()) continue;
                 auto last = end->source_handle();
                 using Slot = MMRestDecorationSlot;
-                if (!record.authored.entries.empty() || !record.authored.carriers.empty() || !record.children.empty())
+                if (!record.authored.entries().empty() || !record.authored.carriers().empty() || !record.children.empty())
                     result.push_back(MMRestDecorationTarget{first, last, i, Slot::Rest});
                 if (record.up) result.push_back(MMRestDecorationTarget{first, last, i, Slot::SpacerUp});
                 if (record.down)

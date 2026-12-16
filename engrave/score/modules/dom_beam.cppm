@@ -167,15 +167,12 @@ public:
 
     inline loia::Vec<TremAnchor> &trem_anchors() { return mutldata()->trem_anchors; }
 
-    inline const loia::Vec<BeamFragment *> &beam_fragments() const { return ldata()->fragments; }
+    inline const loia::Vec<BeamFragment> &beam_fragments() const { return ldata()->fragments; }
 
-    inline loia::Vec<BeamFragment *> &beam_fragments() { return mutldata()->fragments; }
-
-    inline void add_beam_fragment(BeamFragment *f) { mutldata()->fragments.push_back(f); }
+    inline loia::Vec<BeamFragment> &beam_fragments() { return mutldata()->fragments; }
 
     struct LayoutData : BeamBase::LayoutData {
-        ~LayoutData();
-        loia::Vec<BeamFragment *> fragments;
+        loia::Vec<BeamFragment> fragments;
         loia::Optional<loia::Vec<ChordRest *>> members;
         loia::Optional<staff_idx_t> visual_staff_idx;
         bool cross = false;

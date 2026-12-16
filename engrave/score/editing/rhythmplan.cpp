@@ -553,7 +553,7 @@ engrave::Result<RhythmApplied> apply_rhythm(const RhythmPlan &plan, MutationSess
     }
     for (auto *beam : unclaimed) {
         if (!beam->empty()) continue;
-        for (const auto &entry : beam->authored_overrides.entries)
+        for (const auto &entry : beam->authored_overrides.entries())
             session.dropped_overrides.push_back({beam->eid(), entry.child, entry.pid});
     }
     return applied;

@@ -1335,8 +1335,8 @@ public:
         loia::Optional<double> jianpu_band_top;
         loia::Vec<ParenthesisGroup> parentheses;
         loia::Optional<StemData> stem;
-        loia::Optional<HookData> hook;
-        loia::Optional<StemSlashData> stem_slash;
+        ColdField<HookData> hook;
+        ColdField<StemSlashData> stem_slash;
         loia::Vec<LedgerLineData> ledger_lines;
     };
     DECLARE_LAYOUTDATA_METHODS(Chord)
@@ -1363,7 +1363,6 @@ private:
     };
 
     StemOverride stem_override_;
-    bool show_stem_slash_ = false;
 
     ArpeggioId arpeggio_{};      // arpeggio which starts on the chord
     ArpeggioId span_arpeggio_{}; // arpeggio which spans over this chord
@@ -1378,13 +1377,13 @@ private:
 
     DirectionV stem_direction_ = DirectionV::AUTO;
     NoteType note_type_ = NoteType::NORMAL; // mark grace notes: acciaccatura and appoggiatura
+    bool show_stem_slash_ = false;
+    AutoOnOff combine_voice_ = AutoOnOff::AUTO;
     bool no_stem_ = false;
     PlayEventType play_event_type_ = PlayEventType::AUTO; // play events were modified by user
 
     loia::FlatSet<SpannerId> starting_spanners_; // spanners starting on this item
     loia::FlatSet<SpannerId> ending_spanners_;   // spanners ending on this item
-
-    AutoOnOff combine_voice_ = AutoOnOff::AUTO;
 
     loia::Vec<ArticulationId> articulations_;
 };
@@ -1792,9 +1791,9 @@ public:
 
     const loia::Vec<JianpuOctaveDotData> &jianpu_octave_dots() const;
 
-    inline loia::String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : loia::String(); }
+    inline loia::String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu.read().jianpu_digit : loia::String(); }
 
-    inline loia::String jianpu_accidental() const { return has_layout_data() ? ldata()->jianpu_accidental : loia::String(); }
+    inline loia::String jianpu_accidental() const { return has_layout_data() ? ldata()->jianpu.read().jianpu_accidental : loia::String(); }
 
     void update_accidental(AccidentalState *);
     void update_line();
@@ -1924,25 +1923,30 @@ public:
     bool is_exact_unison(Note *other);
 
     struct LayoutData : public EngravingItem::LayoutData {
-        bool dots_hidden = false;
         loia::String fret_string;
         loia::Vec<LineAttachPoint> line_attach_points;
-        DirectionV dot_position = DirectionV::AUTO;
         loia::Vec<NoteDotData> dots;
         // Jianpu display derived from pitch and key during layout; the note itself stays unchanged.
-        loia::String jianpu_digit;
-        loia::String jianpu_accidental;
-        // Measured with the fonts that draw them, in note coordinates. Drawing, beams,
-        // dots and chord stacking anchor on the digit box; the ink box, which is the bbox,
-        // adds the drawn digit and accidental, which a large font or an accidental can
-        // take outside the digit box.
         static constexpr double jianpu_accidental_mag = 0.7;
-        RectF jianpu_digit_box;
-        PointF jianpu_digit_baseline;
-        PointF jianpu_accidental_baseline;
-        RectF jianpu_accidental_box;
-        RectF jianpu_ink_box;
-        loia::Vec<JianpuOctaveDotData> jianpu_octave_dots;
+
+        struct JianpuData {
+            loia::String jianpu_digit;
+            loia::String jianpu_accidental;
+            // Measured with the fonts that draw them, in note coordinates. Drawing, beams,
+            // dots and chord stacking anchor on the digit box; the ink box, which is the bbox,
+            // adds the drawn digit and accidental, which a large font or an accidental can
+            // take outside the digit box.
+            RectF jianpu_digit_box;
+            PointF jianpu_digit_baseline;
+            PointF jianpu_accidental_baseline;
+            RectF jianpu_accidental_box;
+            RectF jianpu_ink_box;
+            loia::Vec<JianpuOctaveDotData> jianpu_octave_dots;
+        };
+
+        ColdField<JianpuData> jianpu;
+        bool dots_hidden = false;
+        DirectionV dot_position = DirectionV::AUTO;
         loia::Optional<bool> visible;
         loia::Optional<bool> ghost;
         ld_field<bool> use_tablature = {"[Note] useTablature", false};
@@ -1988,6 +1992,9 @@ private:
 
     bool override_bend_visibility_rules_ = false;
 
+    bool harmonic_ = false;
+    bool implicit_event_ = true;
+    bool has_parens_ = false;
     bool hide_generated_parens_ = false;
 
     SlideType slide_to_type_ = SlideType::UNDEFINED;
@@ -2000,6 +2007,7 @@ private:
     NoteHeadGroup head_group_ = NoteHeadGroup::HEAD_INVALID;
     NoteHeadType head_type_ = NoteHeadType::HEAD_AUTO;
 
+    DisplayFretOption display_fret_ = DisplayFretOption::NO_HARMONIC;
     VeloType velo_type_ = VeloType::USER_VAL;
 
     int off_time_type_ = 0; // compatibility only 1 - user(absolute), 2 - offset (%)
@@ -2010,7 +2018,6 @@ private:
     int fret_ = -1;                             // for tablature view
     float harmonic_fret_ = -1.0;
     int harmonic_pitch_offset_ = 0;
-    DisplayFretOption display_fret_ = DisplayFretOption::NO_HARMONIC;
     int string_ = -1;
     int tpc_[2] = {Tpc::TPC_INVALID, Tpc::TPC_INVALID}; // tonal pitch class  (concert/transposing)
     int pitch_ = 0;                                     // Note pitch as midi value (0 - 127).
@@ -2025,10 +2032,6 @@ private:
     TieId tie_for_{};
     TieId tie_back_{};
 
-    bool harmonic_ = false;
-    bool implicit_event_ = true;
-    bool has_parens_ = false;
-
     loia::Vec<ItemId> el_; // fingering, other text, symbols or images
     NoteEventList play_events_;
     loia::Vec<SpannerId> spanner_for_;
@@ -2036,6 +2039,12 @@ private:
 
     TieJumpPointList jump_points_{this};
 };
+
+static_assert(sizeof(Note) <= 368 && sizeof(Chord) <= 432 && sizeof(Rest) <= 248);
+#ifndef MUE_ENABLE_ENGRAVING_LD_ACCESS
+static_assert(sizeof(Note::LayoutData) <= 272 && sizeof(Chord::LayoutData) <= 488);
+static_assert(sizeof(Rest::LayoutData) <= 320 && sizeof(ChordRest::LayoutData) <= 208);
+#endif
 
 inline Note *to_note(EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_note());

@@ -128,7 +128,7 @@ void mutate_property(EngravingObject *object, Pid id, const PropertyValue &value
         const auto direction =
             object->is_beam() ? static_cast<Beam &>(*object).direction_idx() : static_cast<TremoloTwoChord &>(*object).direction_idx();
         loia::u32 ordinal = 0;
-        for (const auto &entry : authored_override_table(&owner)->entries)
+        for (const auto &entry : authored_override_table(&owner)->entries())
             if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == id)
                 ordinal = loia::max(ordinal, entry.child.ordinal);
         owner.master_score()->mutation_session()->mutate_authored(owner, {AuthoredChildRole::BEAM_FRAGMENT, ordinal, loia::u8(direction)},
@@ -390,10 +390,41 @@ void DetachedStore::retire_layout(EngravingItem *item) {
 
 void DetachedStore::retire_mstaff(MStaff &&mstaff) { mstaves_.push_back(loia::move(mstaff)); }
 
+namespace {
+// Detached roots may span a master and several excerpt stores. Keep their
+// retirement scopes alive across recursive deletion, but never across score disposal.
+struct DetachedBorrowers {
+    using Store = rendering::score::LayoutDataStore;
+    loia::HashMap<Store *, loia::Box<Store::RetirementBatch>> batches;
+
+    void add(EngravingObject &object) {
+        if (!object.is_spanner() && !object.is_measure()) return;
+        auto *score = object.score();
+        if (!score || !Score::is_alive(score)) return;
+        auto *store = score->layout_data_store();
+        if (!store) return;
+        auto it = batches.find(store);
+        if (it == batches.end()) it = batches.emplace(store, loia::make_box<Store::RetirementBatch>(*store)).first;
+        auto &batch = it->second;
+        if (object.is_spanner())
+            batch->add_live(*to_spanner(&object));
+        else
+            batch->add_live(*to_measure(&object));
+    }
+
+    void flush() {
+        for (auto &[_, batch] : batches) batch->flush_before_destroy();
+    }
+};
+} // namespace
+
 void DetachedStore::flush_layout() {
     while (!layout_items_.empty()) {
         auto batch = loia::move(layout_items_);
         layout_items_.clear();
+        DetachedBorrowers borrowers;
+        for (EngravingItem *item : batch) borrowers.add(*item);
+        borrowers.flush();
         for (EngravingItem *item : batch) {
             delete item;
         }
@@ -412,18 +443,23 @@ void DetachedStore::flush_all(MasterScore &master) {
         sources_.clear();
         source_ids_.clear();
         excerpts_.clear();
-        loia::Vec<SourceHandle> to_delete;
-        to_delete.reserve(roots.size());
-        for (auto &root : roots) {
-            if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
-                if (auto *object = registry.item_from_handle(*handle); object && !source_attached(*object)) {
-                    to_delete.push_back(*handle);
+        {
+            DetachedBorrowers borrowers;
+            loia::Vec<SourceHandle> to_delete;
+            to_delete.reserve(roots.size());
+            for (auto &root : roots) {
+                if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
+                    if (auto *object = registry.item_from_handle(*handle); object && !source_attached(*object)) {
+                        borrowers.add(*object);
+                        to_delete.push_back(*handle);
+                    }
                 }
             }
-        }
-        for (const SourceHandle &handle : to_delete) {
-            if (auto *object = registry.item_from_handle(handle)) {
-                delete object;
+            borrowers.flush();
+            for (const SourceHandle &handle : to_delete) {
+                if (auto *object = registry.item_from_handle(handle)) {
+                    delete object;
+                }
             }
         }
         for (auto &root : roots)

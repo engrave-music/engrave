@@ -50,7 +50,7 @@ void read_child_property(EngravingItem &carrier, Pid pid, const PropertyValue &v
     if (!table.carrier(key)) table.set_carrier({key, carrier.type(), carrier.master_score()->eid_register()->new_eid(false)});
     loia::Vec<AuthoredOverrideEntry> points;
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT)
-        for (const auto &entry : table.entries)
+        for (const auto &entry : table.entries())
             if (entry.child == key && property_type(entry.pid) == PType::POINT) points.push_back(entry);
     load_child_override(*owner, key, pid, value, flags);
     for (const auto &entry : points) table.set(entry);
@@ -63,7 +63,7 @@ void finish_child_read(EngravingItem &item, Context &ctx, bool final = true) {
     if (!owner || key.role == AuthoredChildRole::NONE) return;
     auto &table = *authored_override_table(owner);
     // Legacy wire coordinates use the final carrier policy even when its unit tag followed an offset.
-    for (auto &entry : table.entries) {
+    for (auto &entry : table.edit_entries()) {
         if (entry.child != key || property_type(entry.pid) != PType::POINT) continue;
         const bool fixed = entry.pid == Pid::OFFSET2 || entry.pid == Pid::SLUR_UOFF1 || entry.pid == Pid::SLUR_UOFF2 ||
                            entry.pid == Pid::SLUR_UOFF3 || entry.pid == Pid::SLUR_UOFF4 || entry.pid == Pid::BEND_VERTEX_OFF;
@@ -106,7 +106,7 @@ inline void record_authored_child_property(AuthoredChildReadState &state, Pid pi
         table->set_carrier({state.key, state.type, state.owner->master_score()->eid_register()->new_eid(false)});
     loia::Vec<AuthoredOverrideEntry> points;
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT)
-        for (const auto &entry : table->entries)
+        for (const auto &entry : table->entries())
             if (entry.child == state.key && property_type(entry.pid) == PType::POINT) points.push_back(entry);
     load_child_override(*state.owner, state.key, pid, value, flags);
     for (const auto &entry : points) table->set(entry);
@@ -117,7 +117,7 @@ inline void finish_authored_child_read(AuthoredChildReadState &state) {
     auto *table = authored_override_table(state.owner);
     if (!table) return;
     // Legacy wire coordinates use the final carrier policy even when its unit tag followed an offset.
-    for (auto &entry : table->entries) {
+    for (auto &entry : table->edit_entries()) {
         if (entry.child != state.key || property_type(entry.pid) != PType::POINT) continue;
         const bool fixed = entry.pid == Pid::OFFSET2 || entry.pid == Pid::SLUR_UOFF1 || entry.pid == Pid::SLUR_UOFF2 ||
                            entry.pid == Pid::SLUR_UOFF3 || entry.pid == Pid::SLUR_UOFF4 || entry.pid == Pid::BEND_VERTEX_OFF;

@@ -359,7 +359,8 @@ void Score::remove_stale_tie_jump_point(Tie *tie, bool undo) {
     if (!tie->tie_jump_points()) {
         return;
     }
-    for (TieJumpPoint *jump_point : *tie->tie_jump_points()) {
+    for (auto &point : *tie->tie_jump_points()) {
+        TieJumpPoint *jump_point = point.get();
         if (jump_point->following_note()) {
             continue;
         }
@@ -375,7 +376,7 @@ void Score::remove_stale_tie_jump_point(Tie *tie, bool undo) {
     }
 
     for (Tie *old_tie : old_ties) {
-        auto find_end_tie = [&old_tie](const TieJumpPoint *jump_point) { return jump_point->end_tie() == old_tie; };
+        auto find_end_tie = [&old_tie](const auto &jump_point) { return jump_point->end_tie() == old_tie; };
         if (!old_tie) {
             continue;
         }

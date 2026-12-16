@@ -34,13 +34,40 @@ import engrave.io.mscx;
 using namespace engrave::base::io;
 using namespace engrave::score;
 
+const loia::Arc<MStyle::Storage> &MStyle::defaults() {
+    static const auto shared = loia::make_arc<Storage>();
+    return shared;
+}
+
+MStyle::MStyle() : storage_(loia::nullopt), revision_(next_content_revision()) {}
+
+MStyle::MStyle(MStyle &&other) noexcept : storage_(loia::move(other.storage_)), revision_(other.revision_) {
+    other.storage_.reset();
+    other.revision_ = next_content_revision();
+}
+
+MStyle &MStyle::operator=(MStyle &&other) noexcept {
+    if (this != &other) {
+        storage_ = loia::move(other.storage_);
+        revision_ = other.revision_;
+        other.storage_.reset();
+        other.revision_ = next_content_revision();
+    }
+    return *this;
+}
+
+MStyle::Storage &MStyle::ensure_unique() {
+    if (!storage_ || !storage_->unique()) storage_ = loia::make_arc<Storage>(storage());
+    return **storage_;
+}
+
 const PropertyValue &MStyle::value(Sid idx) const {
     if (idx == Sid::NOSTYLE) {
         static PropertyValue dummy;
         return dummy;
     }
 
-    const PropertyValue &val = values_[loia::usize(idx)];
+    const PropertyValue &val = storage().values[loia::usize(idx)];
     if (val.is_valid()) {
         return val;
     }
@@ -53,7 +80,7 @@ double MStyle::value_absolute(Sid idx) const {
         return 0.0;
     }
 
-    return precomputed_values_[loia::usize(idx)];
+    return storage().precomputed[loia::usize(idx)];
 }
 
 loia::u64 engrave::score::next_content_revision() noexcept {
@@ -68,13 +95,14 @@ void MStyle::set(const Sid t, const PropertyValue &val) {
 
     revision_ = next_content_revision();
     const loia::usize idx = loia::usize(t);
-    values_[idx] = val;
+    auto &data = ensure_unique();
+    data.values[idx] = val;
     if (t == Sid::SPATIUM) {
         precompute_values();
     } else {
         if (StyleDef::style_values[idx].value_type() == PType::SPATIUM) {
             double spatium_value = value(Sid::SPATIUM).to_real();
-            precomputed_values_[idx] = value(t).value<Spatium>().val() * spatium_value;
+            data.precomputed[idx] = value(t).value<Spatium>().val() * spatium_value;
         }
     }
 }
@@ -84,11 +112,12 @@ void MStyle::clear(const Sid idx) { set(idx, PropertyValue{}); }
 double MStyle::default_spatium() const { return StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double(); }
 
 void MStyle::precompute_values() {
+    auto &data = ensure_unique();
     revision_ = next_content_revision();
     double spatium_value = value(Sid::SPATIUM).to_real();
     for (const StyleDef::StyleValue &t : StyleDef::style_values) {
         if (t.value_type() == PType::SPATIUM) {
-            precomputed_values_[t.idx()] = value(t.sid).value<Spatium>().val() * spatium_value;
+            data.precomputed[t.idx()] = value(t.sid).value<Spatium>().val() * spatium_value;
         }
     }
 }

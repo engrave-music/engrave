@@ -920,7 +920,7 @@ loia::usize Spanner::nsegments() const {
 
 void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (score()->is_master()) return;
-    const auto erased = authored_overrides.entries.erase_if([group](const auto &entry) noexcept {
+    const auto erased = authored_overrides.edit_entries().erase_if([group](const auto &entry) noexcept {
         const auto key = entry.child;
         return (key.role == AuthoredChildRole::SPANNER_SEGMENT || key.role == AuthoredChildRole::SEGMENT_TEXT ||
                 (nested_spanner_role(key.role) && key.subordinal == 1)) &&

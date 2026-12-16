@@ -569,10 +569,10 @@ TEST("Jianpu/MultiMeasureLayoutCoversResidualDotsUnderlinesAccidentalsAndVisibil
     // 3. F# accidental sits left of digit baseline without overlapping previous C digit; dotted rest keeps dot.
     const Note *c_note = to_chord(chord_rest_at(master, {2, 1}))->up_note();
     const Note *fs_note = to_chord(chord_rest_at(master, {9, 4}))->up_note();
-    CHECK(fs_note->ldata()->jianpu_accidental == "♯");
-    CHECK(fs_note->ldata()->jianpu_accidental_box.right() <= fs_note->ldata()->jianpu_digit_baseline.x());
-    CHECK(c_note->page_pos().x() + c_note->ldata()->jianpu_digit_box.right() <=
-          fs_note->page_pos().x() + fs_note->ldata()->jianpu_accidental_box.left());
+    CHECK(fs_note->ldata()->jianpu.read().jianpu_accidental == "♯");
+    CHECK(fs_note->ldata()->jianpu.read().jianpu_accidental_box.right() <= fs_note->ldata()->jianpu.read().jianpu_digit_baseline.x());
+    CHECK(c_note->page_pos().x() + c_note->ldata()->jianpu.read().jianpu_digit_box.right() <=
+          fs_note->page_pos().x() + fs_note->ldata()->jianpu.read().jianpu_accidental_box.left());
     const auto *dotted_rest = to_rest(chord_rest_at(master, {5, 2}));
     REQUIRE(dotted_rest->dot_list().size() == 1u);
     CHECK(dotted_rest->dot_list().front().effective_pos().x() > dotted_rest->ldata()->jianpu_digit_box.right());

@@ -273,10 +273,11 @@ Chord::Chord(const Chord &c, Chord *link_source) : ChordRest(c, link_source != n
 
     clone_authored_overrides(authored_overrides, c.authored_overrides, *master_score()->eid_register());
     // The legacy pair retained its source track when an excerpt remapped the chord.
-    for (auto &carrier : authored_overrides.carriers)
-        if (carrier.child.subordinal == 1 && carrier.track == engrave::base::nidx &&
-            (carrier.child.role == AuthoredChildRole::PAREN_LEFT || carrier.child.role == AuthoredChildRole::PAREN_RIGHT))
-            carrier.track = c.track();
+    if (!authored_overrides.carriers().empty())
+        for (auto &carrier : authored_overrides.edit_carriers())
+            if (carrier.child.subordinal == 1 && carrier.track == engrave::base::nidx &&
+                (carrier.child.role == AuthoredChildRole::PAREN_LEFT || carrier.child.role == AuthoredChildRole::PAREN_RIGHT))
+                carrier.track = c.track();
     if (link) {
         mutate_link_objects(this, link_source);
     }
@@ -1211,11 +1212,11 @@ void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_i
             return entry.child.subordinal == 1 &&
                    (entry.child.role == AuthoredChildRole::PAREN_LEFT || entry.child.role == AuthoredChildRole::PAREN_RIGHT);
         };
-        authored_overrides.entries.erase_if([&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
-        authored_overrides.carriers.erase_if([&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
-        for (auto &entry : authored_overrides.entries)
+        authored_overrides.edit_entries().erase_if([&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
+        authored_overrides.edit_carriers().erase_if([&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
+        for (auto &entry : authored_overrides.edit_entries())
             if (grouped(entry) && entry.child.ordinal > index) --entry.child.ordinal;
-        for (auto &entry : authored_overrides.carriers)
+        for (auto &entry : authored_overrides.edit_carriers())
             if (grouped(entry) && entry.child.ordinal > index) --entry.child.ordinal;
         note_parens_.erase(note_parens_.begin() + index);
     }

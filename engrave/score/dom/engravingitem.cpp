@@ -337,8 +337,9 @@ EngravingItem::~EngravingItem() {
     }
     Score::on_element_destruction(this);
     if (auto *store = bound_layout_store()) {
-        store->erase(*this);
-    } else if (score() && Score::is_alive(score())) {
+        // Spanner's destructor already retired borrowers while its segments were live.
+        store->erase_payload(*this, is_spanner());
+    } else if (!is_spanner() && score() && Score::is_alive(score())) {
         if (auto *store = score()->layout_data_store()) store->retire_destroyed_item(*this);
     }
 }
@@ -2073,7 +2074,7 @@ void EngravingItem::transfer_layout_data(Score *destination) {
     if (!score_ || score_ == destination || !Score::is_alive(score_)) return;
     if (auto *store = bound_layout_store()) {
         if (is_spanner()) store->retire_spanner_refs(*to_spanner(this));
-        store->erase(*this);
+        store->erase_payload(*this, is_spanner());
     } else if (auto *store = score_->layout_data_store()) {
         store->retire_destroyed_item(*this);
     }

@@ -86,8 +86,7 @@ void Tie::update_possible_jump_points() {
 
     if (next_note) {
         const bool has_tie = next_note->tie_back();
-        TieJumpPoint *jump_point = new TieJumpPoint(next_note, has_tie, jump_point_idx, true);
-        tie_jump_points()->add(jump_point);
+        tie_jump_points()->add(next_note, has_tie, jump_point_idx, true);
         jump_point_idx++;
     }
 
@@ -101,8 +100,7 @@ void Tie::update_possible_jump_points() {
 
         if (next_note) {
             bool has_incoming_tie = next_note->tie_back();
-            TieJumpPoint *jump_point = new TieJumpPoint(next_note, has_incoming_tie, jump_point_idx, false);
-            tie_jump_points()->add(jump_point);
+            tie_jump_points()->add(next_note, has_incoming_tie, jump_point_idx, false);
             jump_point_idx++;
         }
     }
@@ -120,7 +118,8 @@ void Tie::add_ties_to_jump_points() {
         return;
     }
 
-    for (TieJumpPoint *jump_point : *jump_points) {
+    for (auto &point : *jump_points) {
+        TieJumpPoint *jump_point = point.get();
         if (jump_point->following_note()) {
             jump_point->change_active(true);
             continue;
@@ -142,7 +141,8 @@ void Tie::remove_ties_from_jump_points() {
     if (!jump_points) {
         return;
     }
-    for (TieJumpPoint *jump_point : *jump_points) {
+    for (auto &point : *jump_points) {
+        TieJumpPoint *jump_point = point.get();
         if (jump_point->following_note() || !jump_point->active()) {
             jump_point->change_active(false);
             continue;
@@ -167,7 +167,8 @@ bool Tie::all_jump_points_inactive_impl() const {
         return true;
     }
 
-    for (const TieJumpPoint *jump_point : *tie_jump_points()) {
+    for (auto &point : *tie_jump_points()) {
+        const TieJumpPoint *jump_point = point.get();
         if (jump_point->active()) {
             return false;
         }

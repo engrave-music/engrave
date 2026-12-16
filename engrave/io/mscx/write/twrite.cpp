@@ -370,7 +370,7 @@ bool common_authored_property(Pid pid) {
 
 void write_authored_unit(const AuthoredOverrideTable &table, AuthoredChildKey child, XmlWriter &xml) {
     if (child.role == AuthoredChildRole::SEGMENT_TEXT && !table.find(child, Pid::SIZE_SPATIUM_DEPENDENT)) return;
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child == child && property_type(entry.pid) == PType::POINT && entry.unit == AuthoredOverrideUnit::MILLIMETRE) {
             xml.tag_property(Pid::SIZE_SPATIUM_DEPENDENT, PropertyValue(false), PropertyValue());
             return;
@@ -458,7 +458,7 @@ void write_authored_child(const EngravingItem *owner, AuthoredChildKey child, co
         if (!length.is_zero()) xml.tag("userLen", length.val());
         write_authored_property(owner, child, xml, ctx, Pid::LINE_WIDTH);
     }
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != child || common_authored_property(entry.pid) ||
             ((child.role == AuthoredChildRole::PAREN_LEFT || child.role == AuthoredChildRole::PAREN_RIGHT) &&
              entry.pid == Pid::HORIZONTAL_DIRECTION) ||
@@ -533,7 +533,7 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
     bool wrote_unit = false;
     for (unsigned ord : source_ordinals) {
         const AuthoredChildKey key{role, ord, 0, 1};
-        for (const auto &entry : table.entries) {
+        for (const auto &entry : table.entries()) {
             if (entry.child == key && property_type(entry.pid) == PType::POINT && entry.unit == AuthoredOverrideUnit::MILLIMETRE) {
                 xml.tag_property(Pid::SIZE_SPATIUM_DEPENDENT, PropertyValue(false), PropertyValue());
                 wrote_unit = true;
@@ -550,7 +550,7 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
     loia::Vec<Pid> emitted;
     for (unsigned ord : source_ordinals) {
         const AuthoredChildKey key{role, ord, 0, 1};
-        for (const auto &entry : table.entries) {
+        for (const auto &entry : table.entries()) {
             if (entry.child != key || entry.flags == PropertyFlags::STYLED || !entry.value.is_valid() ||
                 common_authored_property(entry.pid) || entry.pid == Pid::HORIZONTAL_DIRECTION ||
                 loia::find(emitted.begin(), emitted.end(), entry.pid) != emitted.end())
@@ -582,7 +582,7 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
         write_authored_property(owner, key, xml, ctx, property.pid);
         written.push_back(property.pid);
     }
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != key || common_authored_property(entry.pid) || entry.pid == Pid::TEXT_STYLE || entry.pid == Pid::TEXT ||
             loia::find(written.begin(), written.end(), entry.pid) != written.end())
             continue;
@@ -601,7 +601,7 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
                              AuthoredChildRole role = AuthoredChildRole::SPANNER_SEGMENT) {
     const auto &table = *authored_override_table(owner);
     loia::u32 highest = 0;
-    for (const auto &carrier : table.carriers)
+    for (const auto &carrier : table.carriers())
         if (carrier.child.role == role && (!nested_spanner_role(role) || carrier.child.subordinal == 1))
             highest = loia::max(highest, carrier.child.ordinal);
     auto segment_subtype = [&](loia::u32 ordinal) {
@@ -611,7 +611,7 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
         return ordinal == highest ? SpannerSegmentType::END : SpannerSegmentType::MIDDLE;
     };
     loia::u32 next = 0;
-    for (const auto &carrier : table.carriers) {
+    for (const auto &carrier : table.carriers()) {
         const auto key = carrier.child;
         if (key.role != role || (nested_spanner_role(role) && key.subordinal != 1)) continue;
         if (ctx.converts(Feature470Id::LEGACY_SPANNER_SEGMENTS) && !slur) {
@@ -646,12 +646,12 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
                 write_authored_property(owner, key, xml, ctx, pid);
         }
         write_authored_property(owner, key, xml, ctx, Pid::MIN_DISTANCE);
-        for (const auto &text : table.carriers)
+        for (const auto &text : table.carriers())
             if (role == AuthoredChildRole::SPANNER_SEGMENT && text.child.role == AuthoredChildRole::SEGMENT_TEXT &&
                 text.child.ordinal == key.ordinal)
                 write_authored_segment_text(owner, text, xml, ctx);
         write_authored_common(owner, key, xml, ctx);
-        for (const auto &entry : table.entries) {
+        for (const auto &entry : table.entries()) {
             if (entry.child != key || common_authored_property(entry.pid) || entry.pid == Pid::SUBTYPE || entry.pid == Pid::OFFSET2 ||
                 entry.pid == Pid::MIN_DISTANCE || entry.pid == Pid::BEND_VERTEX_OFF || legacy_grip_property(entry.pid))
                 continue;
@@ -669,7 +669,7 @@ void write_authored_spanner(const EngravingItem *owner, AuthoredChildRole role, 
     xml.start_element(tag);
     if (slur) xml.tag("isHalfSlurAbove", role == AuthoredChildRole::TAPPING_SLUR_ABOVE);
     write_authored_common(owner, key, xml, ctx);
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child == key && !common_authored_property(entry.pid)) write_authored_property(owner, key, xml, ctx, entry.pid);
     }
     write_authored_segments(owner, slur, xml, ctx, role);
@@ -1089,7 +1089,7 @@ void TWrite::write(const Beam *item, XmlWriter &xml, WriteContext &ctx) {
     int idx = item->direction_idx();
     for (int direction : loia::Array{idx, 1 - idx}) {
         loia::u32 next = 0;
-        for (const auto &entry : item->authored_overrides.entries) {
+        for (const auto &entry : item->authored_overrides.entries()) {
             if (entry.child.role != AuthoredChildRole::BEAM_FRAGMENT || entry.child.direction != direction || entry.pid != Pid::BEAM_POS)
                 continue;
             if (ctx.converts(Feature470Id::LEGACY_BEAM_FRAGMENT) && direction == idx)
@@ -2449,7 +2449,7 @@ void TWrite::write(const MMRest *item, XmlWriter &xml, WriteContext &ctx) {
     write_properties(to_chord_rest(item), xml, ctx);
     write_property(item, xml, Pid::MMREST_NUMBER_OFFSET);
     write_property(item, xml, Pid::MMREST_NUMBER_VISIBLE);
-    for (const auto &carrier : item->authored_overrides.carriers)
+    for (const auto &carrier : item->authored_overrides.carriers())
         if (carrier.child.role == AuthoredChildRole::DOT) write_authored_child(item, carrier.child, "NoteDot", xml, ctx);
     write_items(item->el(), xml, ctx);
     xml.end_element();
@@ -2462,11 +2462,11 @@ void TWrite::write_decoration(const Measure &first, const MMRestDecoration &reco
     xml.start_element("Rest");
     const auto &table = record.authored;
     auto write_entries = [&](AuthoredChildKey key) {
-        for (const auto &entry : table.entries)
+        for (const auto &entry : table.entries())
             if (entry.child == key) write_authored_property(&first, key, xml, ctx, entry.pid, &table);
     };
     write_entries({});
-    for (const auto &carrier : table.carriers) {
+    for (const auto &carrier : table.carriers()) {
         xml.start_element("NoteDot");
         if (carrier.legacy_eid.is_valid()) tag_eid(xml, "eid", carrier.legacy_eid);
         if (carrier.track != engrave::base::nidx && carrier.track != ctx.cur_track())
@@ -2496,7 +2496,7 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
         write(item->accidental(), xml, ctx);
     }
     write_items(item->el(), xml, ctx);
-    const auto &dot_carriers = item->authored_overrides.carriers;
+    const auto &dot_carriers = item->authored_overrides.carriers();
     for (const auto &carrier : dot_carriers) {
         if (carrier.child.role == AuthoredChildRole::DOT) write_authored_child(item, carrier.child, "NoteDot", xml, ctx);
     }
@@ -2792,7 +2792,7 @@ void TWrite::write(const Rest *item, XmlWriter &xml, WriteContext &ctx) {
     write_property(item, xml, Pid::ALIGN_WITH_OTHER_RESTS);
     write_properties(to_chord_rest(item), xml, ctx);
     write_items(item->el(), xml, ctx);
-    const auto &dot_carriers = item->authored_overrides.carriers;
+    const auto &dot_carriers = item->authored_overrides.carriers();
     for (const auto &carrier : dot_carriers) {
         if (carrier.child.role == AuthoredChildRole::DOT) write_authored_child(item, carrier.child, "NoteDot", xml, ctx);
     }
@@ -3421,7 +3421,7 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
             }
             xml.tag_property(Pid::TEXT, text, PropertyValue());
         }
-        for (const auto &entry : overrides.entries) {
+        for (const auto &entry : overrides.entries()) {
             if (entry.child == number_key && entry.pid != Pid::TEXT && entry.pid != Pid::TEXT_STYLE && !common_authored_property(entry.pid))
                 write_authored_property(item, number_key, xml, ctx, entry.pid);
         }

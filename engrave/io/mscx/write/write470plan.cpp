@@ -543,7 +543,7 @@ struct ScorePlanner {
                         carrier->track != chord.track() && first->track != chord.track() && carrier->track != first->track)
                         conflict();
                 }
-                for (const auto &entry : table.entries) {
+                for (const auto &entry : table.entries()) {
                     if (stopped() || !poll()) return;
                     if (entry.child != incoming || entry.flags == PropertyFlags::STYLED || !entry.value.is_valid()) continue;
                     const auto *original = table.find(existing, entry.pid);
@@ -770,7 +770,7 @@ struct ScorePlanner {
 
     void fragments(const AuthoredOverrideTable &table, int direction, const EngravingItem &owner) {
         unsigned next = 0;
-        for (const auto &entry : table.entries) {
+        for (const auto &entry : table.entries()) {
             if (stopped() || !poll()) return;
             if (entry.child.role != AuthoredChildRole::BEAM_FRAGMENT || entry.pid != Pid::BEAM_POS) continue;
             if (entry.child.direction != direction) {
@@ -790,7 +790,7 @@ struct ScorePlanner {
         const auto seg_count = spanner_segment_bound(sp);
         const auto detail = [&] { return loia::format("{}/Segment overrides", sp.type_name()); };
         loia::usize next = 0;
-        for (const auto &carrier : table->carriers) {
+        for (const auto &carrier : table->carriers()) {
             if (stopped() || !poll()) return;
             auto key = carrier.child;
             if (key.role != role || (role == AuthoredChildRole::HOLD_LINE && key.subordinal != 1)) continue;
@@ -821,7 +821,7 @@ struct ScorePlanner {
             return;
         }
         if (auto *table = authored_override_table(item)) {
-            for (const auto &entry : table->entries) {
+            for (const auto &entry : table->entries()) {
                 if (stopped() || !poll()) return;
                 if (entry.flags == PropertyFlags::STYLED || !entry.value.is_valid()) continue;
                 const bool bad_jianpu = entry.pid == Pid::TEXT_STYLE && entry.value.value<TextStyleType>() == TextStyleType::JIANPU_NUMBER;

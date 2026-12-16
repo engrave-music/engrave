@@ -1233,6 +1233,102 @@ InstrumentTrackId make_instrument_track_id(const EngravingItem *item) {
     return track_id;
 }
 
+BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, bool rendered) {
+    BoundarySegmentMoves moves;
+    const auto &score = *measure.score();
+    const auto &style = score.style();
+    const bool before = (measure.repeat_end() && style.style_b(Sid::CHANGES_BEFORE_BARLINE_REPEATS)) ||
+                        (measure.repeat_jump() && style.style_b(Sid::CHANGES_BEFORE_BARLINE_OTHER_JUMPS));
+    const auto measures = before ? find_following_repeat_measures(&measure, rendered) : loia::Vec<Measure *>{};
+    auto change_applies_to_repeat_and_continuation = [&](const Segment &seg) -> bool {
+        for (const Measure *repeat_measure : measures) {
+            if (repeat_measure == &next) {
+                continue;
+            }
+            const Fraction start_tick = repeat_measure->tick();
+            // Key and time signatures are decided by the first staff; a clef change on any staff counts.
+            for (staff_idx_t staff_idx = 0; staff_idx < score.nstaves(); ++staff_idx) {
+                const Staff *staff = score.staff(staff_idx);
+
+                if (seg.is_key_sig_type()) {
+                    const auto key = [&](Fraction t) { return rendered ? staff->rendered_key(t) : staff->key(t); };
+                    const Key continuation_key = key(seg.tick());
+                    const Key repeat_key = key(start_tick);
+                    const Key key_before_continuation = key(seg.tick() - Fraction::eps());
+                    return key_before_continuation != continuation_key && continuation_key == repeat_key;
+                }
+
+                if (seg.is_time_sig_type()) {
+                    const auto time_sig = [&](Fraction t) { return rendered ? staff->rendered_time_sig(t) : staff->time_sig(t); };
+                    const TimeSig *continuation_time_sig = time_sig(seg.tick());
+                    const TimeSig *repeat_time_sig = time_sig(start_tick);
+                    const TimeSig *time_sig_before_continuation = time_sig(seg.tick() - Fraction::eps());
+                    return continuation_time_sig && repeat_time_sig && time_sig_before_continuation &&
+                           time_sig_before_continuation->sig() != continuation_time_sig->sig() &&
+                           continuation_time_sig->sig() == repeat_time_sig->sig();
+                }
+
+                if (seg.is_clef_type()) {
+                    const auto clef = [&](Fraction t) { return rendered ? staff->rendered_clef(t) : staff->clef(t); };
+                    const ClefType continuation_clef = clef(seg.tick());
+                    const ClefType repeat_clef = clef(start_tick);
+                    const ClefType clef_before_continuation = clef(seg.tick() - Fraction::eps());
+                    if (clef_before_continuation != continuation_clef && continuation_clef == repeat_clef) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    };
+
+    const auto clef_position = [](const auto &elements) {
+        for (const auto *item : elements) {
+            if (item && item->is_clef()) {
+                const auto pos = to_clef(item)->clef_to_barline_position();
+                if (pos != ClefToBarlinePosition::AUTO) return pos;
+            }
+        }
+        return ClefToBarlinePosition::AUTO;
+    };
+    // Both directions use the same decision, so another pass never moves an AUTO clef back.
+    const auto inspect = [&](Segment &seg, bool current) {
+        if (seg.tick() != (current ? measure.end_tick() : next.tick())) return;
+        const bool clef = seg.is_clef_type();
+        bool belongs_here;
+        if (clef) {
+            const auto pos = rendered ? clef_position(seg.effective_elements()) : clef_position(seg.elist());
+            belongs_here =
+                pos == ClefToBarlinePosition::BEFORE ||
+                (pos == ClefToBarlinePosition::AUTO && (!measure.repeat_end() || style.style_b(Sid::PLACE_CLEFS_BEFORE_REPEATS) ||
+                                                        (before && change_applies_to_repeat_and_continuation(seg))));
+        } else {
+            if ((!seg.is_key_sig_type() && !seg.is_time_sig_type()) || (rendered && (seg.header() || seg.trailer()))) return;
+            belongs_here = before && change_applies_to_repeat_and_continuation(seg);
+        }
+        if (current == belongs_here) return;
+        if (!clef) {
+            auto &target = current ? next : measure;
+            const auto tick = current ? Fraction(0, 1) : measure.ticks();
+            if (rendered ? target.find_rendered_segment_r(seg.segment_type(), tick) : target.find_segment_r(seg.segment_type(), tick)) {
+                moves.remove.push_back(&seg);
+                return;
+            }
+        }
+        (current ? moves.to_next : moves.to_current).push_back(&seg);
+    };
+    const auto visit = [&](Measure &m, bool current) {
+        if (rendered) {
+            for (auto *seg = m.rendered_first(); seg; seg = seg->rendered_next()) inspect(*seg, current);
+        } else {
+            for (auto &seg : m.segments()) inspect(seg, current);
+        }
+    };
+    visit(measure, true);
+    visit(next, false);
+    return moves;
+}
+
 loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests) {
     const MasterScore *master = measure->master_score();
     const Score *score = measure->score();

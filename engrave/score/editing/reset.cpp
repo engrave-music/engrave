@@ -82,7 +82,7 @@ static void reset_child_positions(Score &score) {
     for (auto *owner : owners) {
         auto &table = *authored_override_table(owner);
         loia::Vec<loia::Pair<AuthoredChildKey, Pid>> positions;
-        for (const auto &entry : table.entries) {
+        for (const auto &entry : table.entries()) {
             if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT) continue;
             const auto pid = entry.pid;
             if (pid == Pid::AUTOPLACE || pid == Pid::OFFSET || pid == Pid::OFFSET2 || pid == Pid::LEADING_SPACE || pid == Pid::SLUR_UOFF1 ||

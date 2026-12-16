@@ -148,7 +148,8 @@ System::~System() {
             mb->set_system(nullptr);
         }
     }
-    engrave::base::delete_all(staves_);
+    staves_.clear();
+    staff_owners_.clear();
 }
 
 Fraction System::BracketData::tick() const { return measure ? measure->tick() : Fraction(0, 1); }
@@ -313,19 +314,20 @@ Box *System::vbox() const {
 }
 
 SysStaff *System::insert_staff(int idx) {
-    SysStaff *staff = new SysStaff;
+    auto owner = loia::make_box<SysStaff>();
+    SysStaff *staff = owner.get();
     if (idx) {
         // HACK: guess position
         staff->bbox().set_top(staves_[idx - 1]->y() + 6 * spatium());
     }
+    staff_owners_.insert(staff_owners_.begin() + idx, loia::move(owner));
     staves_.insert(staves_.begin() + idx, staff);
     return staff;
 }
 
 void System::remove_staff(int idx) {
-    SysStaff *staff = staves_[idx];
     staves_.erase(staves_.begin() + idx);
-    delete staff;
+    staff_owners_.erase(staff_owners_.begin() + idx);
 }
 
 void System::adjust_staves_number(loia::usize nstaves) {

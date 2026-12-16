@@ -388,7 +388,7 @@ bool Tuplet::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::POSITION: number_style_.position = v.value<AlignH>(); break;
         case Pid::SIZE_SPATIUM_DEPENDENT:
             number_style_.spatium_dependent = v.to_bool();
-            for (auto &entry : authored_overrides.entries) {
+            for (auto &entry : authored_overrides.edit_entries()) {
                 if (entry.child.role != AuthoredChildRole::TUPLET_NUMBER || property_type(entry.pid) != PType::POINT) continue;
                 const double previous = entry.unit == AuthoredOverrideUnit::MILLIMETRE ? dpmm : style().spatium();
                 const double next = v.to_bool() ? style().spatium() : dpmm;

@@ -1116,6 +1116,7 @@ protected:
 
     friend struct EngravingItem;
     friend struct rendering::score::LayoutDataStore;
+    friend struct rendering::score::LayoutDirectory;
     friend void set_snap_before_raw(SnapNode node, SnapNode value);
     friend void set_snap_after_raw(SnapNode node, SnapNode value);
     friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;

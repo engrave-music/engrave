@@ -183,11 +183,11 @@ Result<LayoutFingerprint> capture_layout_fingerprint(const Score &score) {
     const auto collect_overrides = [&](const EngravingItem *owner) -> bool {
         if (!owner || !owner->eid().is_valid() || !seen_override_owners.insert(owner).second) return true;
         const AuthoredOverrideTable *table = engrave::score::authored_override_table(owner);
-        if (!table || table->entries.empty()) return true;
+        if (!table || table->entries().empty()) return true;
         const ElementId owner_id = from_engine(owner->eid());
         const engrave::Position pos = measures.position_of(*owner);
         loia::Optional<AuthoredChildKey> previous;
-        for (const auto &entry : table->entries) {
+        for (const auto &entry : table->entries()) {
             if (previous && *previous == entry.child) continue;
             previous = entry.child;
             if (!charge(sizeof(LayoutFingerprint::OverrideEntry))) return false;
@@ -314,7 +314,7 @@ Result<LayoutFingerprint> capture_layout_fingerprint(const Score &score) {
                 const auto &decorations = staves[s].decorations;
                 for (loia::usize d = 0; d < decorations.size(); ++d) {
                     const auto &record = decorations[d];
-                    if (record.authored.entries.empty()) continue;
+                    if (record.authored.entries().empty()) continue;
                     const Measure *target_last = score.resolve(record.last);
                     const bool active = m->mm_rest() != nullptr && m->mm_rest()->mm_rest_last() == target_last;
                     const AuthoredChildKey key{AuthoredChildRole::NONE, static_cast<loia::u32>(s), 0, static_cast<loia::u32>(d)};

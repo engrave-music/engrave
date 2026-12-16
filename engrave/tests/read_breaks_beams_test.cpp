@@ -216,8 +216,8 @@ TEST("Read/AuthoredAndAutomaticBeamGrouping") {
                                                           engrave::SetProperty{beam_id, "StemDirection", engrave::Enum{"down"}})}));
         REQUIRE(document.page_count());
         REQUIRE(!authored->beam_fragments().empty());
-        CHECK_NEAR(authored->beam_fragments().front()->py1[0] / authored->spatium(), 6.0, 1e-9);
-        CHECK_NEAR(authored->beam_fragments().front()->py2[0] / authored->spatium(), 6.0, 1e-9);
+        CHECK_NEAR(authored->beam_fragments().front().py1[0] / authored->spatium(), 6.0, 1e-9);
+        CHECK_NEAR(authored->beam_fragments().front().py2[0] / authored->spatium(), 6.0, 1e-9);
         CHECK(first->stem_direction() == DirectionV::DOWN);
         CHECK(second->stem_direction() == DirectionV::DOWN);
 

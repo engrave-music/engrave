@@ -768,7 +768,9 @@ struct TypedDomPool {
     void restore_snapshot(PoolSnapshot &&snap) {
         LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
 
-        const bool popped_extra_chunks = chunks_.size() > snap.chunks.size();
+        // Advance the pool incarnation before any storage can be reused.
+        if (max_gen_ < DomId::max_generation) ++max_gen_;
+        min_gen_ = max_gen_;
 
         // Tear down any chunks added beyond the snapshot's chunk count.
         for (loia::usize c = snap.chunks.size(); c < chunks_.size(); ++c) {
@@ -793,7 +795,7 @@ struct TypedDomPool {
             next_fresh_ = static_cast<loia::u32>(chunks_.size() * ChunkSize);
         }
         sync_lookup_view();
-        if (popped_extra_chunks && max_gen_ > min_gen_) {
+        if (max_gen_ > min_gen_) {
             min_gen_ = max_gen_;
         }
         const loia::u32 init_chunk_gen = (min_gen_ > snap.min_gen) ? min_gen_ : snap.min_gen;
@@ -896,6 +898,7 @@ struct TypedDomPool {
         LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
         LOIA_DEBUG_ASSERT(gen >= 1u && gen <= DomId::max_generation);
         chunks_[slot_index / ChunkSize]->gen[slot_index % ChunkSize] = gen;
+        if (gen == DomId::max_generation) burned_.ensure().insert(slot_index);
         if (gen > max_gen_) {
             max_gen_ = gen;
         }
@@ -957,7 +960,19 @@ private:
 #endif
     }
 
+    // The issuance floor survives rollback. A restored live item keeps its original
+    // handle, but a subsequent reuse must skip every provisional generation.
     loia::u32 acquire_slot() {
+        for (;;) {
+            const auto slot = take_slot();
+            auto &gen = chunks_[slot / ChunkSize]->gen[slot % ChunkSize];
+            if (gen < min_gen_) gen = min_gen_;
+            if (gen == DomId::max_generation && !burned_.ensure().insert(slot).second) continue;
+            return slot;
+        }
+    }
+
+    loia::u32 take_slot() {
         if (free_head_ != invalid_slot) {
             const loia::u32 slot = free_head_;
             free_head_ = chunks_[slot / ChunkSize]->next_free[slot % ChunkSize];
@@ -1026,6 +1041,8 @@ private:
     loia::u32 free_head_ = invalid_slot;
     loia::u32 min_gen_ = 1u;
     loia::u32 max_gen_ = 1u;
+    // Only populated once a lane exhausts all 24 generation bits. Never restored.
+    ColdField<loia::HashSet<loia::u32>> burned_;
     ElementType type_tag_ = ElementType::INVALID;
     bool layout_pool_ = false;
 };
@@ -1205,6 +1222,27 @@ private:
 } // namespace engrave::score
 
 export namespace engrave::score::rendering::score {
+// The owning store supplies a separate address space even while its score is rebound.
+struct LayoutDirectory {
+    struct Entry {
+        ItemLayoutData *data = nullptr;
+        loia::u32 slot = 0;
+        loia::u32 generation = 0;
+    };
+
+    LayoutDirectory();
+    ~LayoutDirectory();
+    LayoutDirectory(const LayoutDirectory &) = delete;
+    LayoutDirectory &operator=(const LayoutDirectory &) = delete;
+    const Entry *find(DomId id, const EngravingItem &item) const noexcept;
+    bool publish(DomId id, const EngravingItem &item, ItemLayoutData &data, loia::u32 slot);
+    bool retire(DomId id, const EngravingItem &item) noexcept;
+    loia::usize page_count() const noexcept;
+private:
+    struct Directory;
+    loia::Optional<loia::Box<Directory>> directory_;
+};
+
 struct LayoutDataStore {
     explicit LayoutDataStore(Score &score);
     ~LayoutDataStore();
@@ -1285,6 +1323,29 @@ struct LayoutDataStore {
     void discard_score_output();
     void retire_shared_auxiliary_output();
     loia::Vec<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
+
+    // Targets must stay alive and stationary until flush_before_destroy returns.
+    // Destroy them within the batch scope. Only generation-checked IDs survive
+    // the sweep, so recursive teardown cannot skip a newly reused address.
+    struct RetirementBatch {
+        inline explicit RetirementBatch(LayoutDataStore &store) : store_(store) {}
+
+        RetirementBatch(const RetirementBatch &) = delete;
+        RetirementBatch &operator=(const RetirementBatch &) = delete;
+        ~RetirementBatch();
+
+        void add_live(const Spanner &spanner);
+        void add_live(const Measure &measure);
+        void flush_before_destroy();
+    private:
+        friend struct LayoutDataStore;
+        LayoutDataStore &store_;
+        RetirementBatch *previous_ = nullptr;
+        loia::HashSet<DomId> completed_;
+        loia::HashSet<const Spanner *> spanners_;
+        loia::HashSet<const Measure *> measures_;
+    };
+
     void retire_measure_borrowers(const Measure &measure);
     void retire_lyrics_line(LyricsLine *&line);
     void retire_spanner_refs(const Spanner &spanner);
@@ -1295,6 +1356,9 @@ struct LayoutDataStore {
     void prune_spanner_segments();
 
     loia::usize size() const;
+
+    inline loia::usize page_count() const noexcept { return directory_.page_count(); }
+
     const ItemLayoutData *find(const EngravingItem &item) const;
     ItemLayoutData *mut_data(const EngravingItem &item);
 
@@ -1320,19 +1384,16 @@ private:
     void drain_records();
     bool has_borrower_containers() const;
 
-    struct Entry {
-        ItemLayoutData *data = nullptr;
-        loia::u32 slot = 0;
-        loia::u32 generation = 0;
-    };
-
-    // Authored and generated objects have independent slot and generation spaces.
-    using Table = loia::Array<loia::Vec<Entry>, 256>;
-    loia::Array<Table, 2> tables_;
-    loia::HashMap<const EngravingItem *, Entry> unpooled_;
-    auto *lookup(this auto &self, const EngravingItem &item) noexcept;
+    RetirementBatch *retiring_ = nullptr;
+    bool already_retired(DomId id) const noexcept;
+    LayoutDirectory directory_;
+    loia::HashMap<const EngravingItem *, LayoutDirectory::Entry> unpooled_;
+    const LayoutDirectory::Entry *lookup(const EngravingItem &item) const noexcept;
     bool layout_in_progress_ = false;
-    void clear_spanner_segment_skylines(const Spanner &spanner);
+    enum struct Sweep { Borrowers, Auxiliary, Payload };
+    void sweep_borrowers(const loia::HashSet<const Spanner *> &spanners, loia::HashSet<const Measure *> &measures, Sweep mode);
+    void erase_payload(const EngravingItem &item, bool spanner_retired);
+    friend struct ::engrave::score::EngravingItem;
     void retire_all_shape_borrowers();
 
     struct Records;

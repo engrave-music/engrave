@@ -1138,8 +1138,6 @@ private:
 
     loia::String text_; // cached
 
-    TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id
-
     double symbol_size_ = 18.0;
     double symbol_scale_ = 1.0;
 
@@ -1148,6 +1146,7 @@ private:
     VoiceAssignment voice_assignment_ = VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
     DirectionV direction_ = DirectionV::AUTO;
     AutoOnOff center_between_staves_ = AutoOnOff::AUTO;
+    TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id
     bool anchor_to_end_of_previous_ = false;
 
     double text_angle_ = 0.0;

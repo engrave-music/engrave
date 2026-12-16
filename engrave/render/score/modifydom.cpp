@@ -93,176 +93,10 @@ void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
 void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
     measure = measure->covering_mm_rest_or_this();
 
-    // Move segments between measure which need to move
-
-    // Move key and time signature segments to the correct measure.
-    // Depending on configuration, this could mean moving segments at the end of this measure to the start of the following measure
-    // or moving segments from the start of the following measure to the end of this measure
-
-    // Loop through clef, key, time sigs in this bar.  If any are found and shouldn't be in this bar, move to the next
-
-    auto change_applies_to_repeat_and_continuation = [&](const Segment &seg) -> bool {
-        // Check if the change applies to the beginning of the repeat section as well as the continuation
-        const loia::Vec<Measure *> measures = find_following_repeat_measures(measure);
-        for (const Measure *repeat_measure : measures) {
-            if (repeat_measure == measure->next_measure_mm()) {
-                continue;
-            }
-            const Fraction start_tick = repeat_measure->tick();
-            // Key and time signatures are decided by the first staff; a clef change on any staff counts.
-            for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-                const Staff *staff = ctx.dom().staff(staff_idx);
-
-                if (seg.is_key_sig_type()) {
-                    const Key continuation_key = staff->rendered_key(seg.tick());
-                    const Key repeat_key = staff->rendered_key(start_tick);
-                    const Key key_before_continuation = staff->rendered_key(seg.tick() - Fraction::eps());
-                    return key_before_continuation != continuation_key && continuation_key == repeat_key;
-                }
-
-                if (seg.is_time_sig_type()) {
-                    const TimeSig *continuation_time_sig = staff->rendered_time_sig(seg.tick());
-                    const TimeSig *repeat_time_sig = staff->rendered_time_sig(start_tick);
-                    const TimeSig *time_sig_before_continuation = staff->rendered_time_sig(seg.tick() - Fraction::eps());
-                    return continuation_time_sig && repeat_time_sig && time_sig_before_continuation &&
-                           time_sig_before_continuation->sig() != continuation_time_sig->sig() &&
-                           continuation_time_sig->sig() == repeat_time_sig->sig();
-                }
-
-                if (seg.is_clef_type()) {
-                    const ClefType continuation_clef = staff->rendered_clef(seg.tick());
-                    const ClefType repeat_clef = staff->rendered_clef(start_tick);
-                    const ClefType clef_before_continuation = staff->rendered_clef(seg.tick() - Fraction::eps());
-                    if (clef_before_continuation != continuation_clef && continuation_clef == repeat_clef) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    };
-
-    auto clef_seg_barline_position = [&](const Segment &seg) -> ClefToBarlinePosition {
-        for (EngravingItem *el : seg.effective_elements()) {
-            if (!el || !el->is_clef()) {
-                continue;
-            }
-            const Clef *clef = to_clef(el);
-            if (clef->clef_to_barline_position() != ClefToBarlinePosition::AUTO) {
-                return clef->clef_to_barline_position();
-            }
-        }
-        return ClefToBarlinePosition::AUTO;
-    };
-
-    MeasureBase *next_mb = measure ? measure->next_mm() : nullptr;
-
-    if (!next_mb || !next_mb->is_measure()) {
-        return;
-    }
-
-    Measure *next_measure = to_measure(next_mb);
-
-    const bool sigs_should_be_in_this_measure = ((measure->repeat_end() && ctx.conf().style_b(Sid::CHANGES_BEFORE_BARLINE_REPEATS)) ||
-                                                 (measure->repeat_jump() && ctx.conf().style_b(Sid::CHANGES_BEFORE_BARLINE_OTHER_JUMPS)));
-    // An AUTO clef at an end repeat goes before the barline when clefs are placed before
-    // repeats, or when changes go before the barline and the clef also applies to the
-    // repeat. Both directions use this one rule, so another pass never moves it back.
-    auto clef_before_repeat_barline = [&](const Segment &seg) -> bool {
-        return ctx.conf().style_b(Sid::PLACE_CLEFS_BEFORE_REPEATS) ||
-               (sigs_should_be_in_this_measure && change_applies_to_repeat_and_continuation(seg));
-    };
-    loia::Vec<Segment *> segs_to_remove;
-
-    loia::Vec<Segment *> segs_to_move_to_next_measure;
-    for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
-        Segment &seg = *rendered;
-        if (seg.tick() != measure->end_tick() || seg.is_chord_rest_type()) {
-            continue;
-        }
-
-        // Move clefs at the end of this measure into the next measure
-        if (seg.is_clef_type()) {
-            ClefToBarlinePosition pos = clef_seg_barline_position(seg);
-            // Clef position explicitly set by user
-            if (pos == ClefToBarlinePosition::BEFORE) {
-                continue;
-            } else if (pos == ClefToBarlinePosition::AFTER) {
-                segs_to_move_to_next_measure.push_back(&seg);
-                continue;
-            }
-
-            // AUTO on normal barline
-            if (!measure->repeat_end()) {
-                continue;
-            }
-
-            // Otherwise, pos is AUTO
-            if (!clef_before_repeat_barline(seg)) {
-                segs_to_move_to_next_measure.push_back(&seg);
-                continue;
-            }
-        }
-
-        // Move key sigs and time sigs at the end of this measure into the next measure
-        if ((seg.is_key_sig_type() || seg.is_time_sig_type()) && !seg.header() && !seg.trailer() &&
-            (!sigs_should_be_in_this_measure || !change_applies_to_repeat_and_continuation(seg))) {
-            if (next_measure && next_measure->find_rendered_segment_r(seg.segment_type(), Fraction(0, 1))) {
-                segs_to_remove.push_back(&seg);
-                continue;
-            }
-            segs_to_move_to_next_measure.push_back(&seg);
-        }
-    }
-
-    // No next measure, so these segments are useless
-    if (!next_measure) {
-        for (Segment *seg : segs_to_move_to_next_measure) {
-            ctx.mut_ldata(seg)->suppressed = true;
-            seg->set_enabled(false);
-        }
-        return;
-    }
-
-    loia::Vec<Segment *> segs_to_move_to_this_measure;
-    for (Segment *rendered = next_measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
-        Segment &seg = *rendered;
-        if (seg.tick() != next_measure->tick() || seg.is_chord_rest_type()) {
-            continue;
-        }
-
-        // Move clefs at the beginning of the next measure into this measure
-        if (seg.is_clef_type()) {
-            ClefToBarlinePosition pos = clef_seg_barline_position(seg);
-            // Clef position explicitly set by user
-            if (pos == ClefToBarlinePosition::BEFORE) {
-                segs_to_move_to_this_measure.push_back(&seg);
-                continue;
-            } else if (pos == ClefToBarlinePosition::AFTER) {
-                continue;
-            }
-
-            if (!measure->repeat_end()) {
-                segs_to_move_to_this_measure.push_back(&seg);
-                continue;
-            }
-
-            // Otherwise, pos is AUTO
-            if (clef_before_repeat_barline(seg)) {
-                segs_to_move_to_this_measure.push_back(&seg);
-            }
-        }
-
-        // Move key sigs and time sigs at the start of the next measure to the end of this measure
-        if ((seg.is_time_sig_type() || seg.is_key_sig_type()) && !seg.header() && !seg.trailer() && sigs_should_be_in_this_measure &&
-            change_applies_to_repeat_and_continuation(seg)) {
-            if (measure->find_rendered_segment_r(seg.segment_type(), measure->ticks())) {
-                segs_to_remove.push_back(&seg);
-                continue;
-            }
-            segs_to_move_to_this_measure.push_back(&seg);
-        }
-    }
+    auto *next_mb = measure ? measure->next_mm() : nullptr;
+    if (!next_mb || !next_mb->is_measure()) return;
+    auto *next_measure = to_measure(next_mb);
+    const auto moves = boundary_segment_moves(*measure, *next_measure, true);
 
     const auto suppress = [&ctx](Segment *segment) {
         ctx.mut_ldata(segment)->suppressed = true;
@@ -286,9 +120,9 @@ void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
         }
         suppress(segment);
     };
-    for (auto *segment : segs_to_remove) suppress(segment);
-    for (auto *segment : segs_to_move_to_next_measure) relocate(segment, next_measure, Fraction(0, 1));
-    for (auto *segment : segs_to_move_to_this_measure) relocate(segment, measure, measure->ticks());
+    for (auto *segment : moves.remove) suppress(segment);
+    for (auto *segment : moves.to_next) relocate(segment, next_measure, Fraction(0, 1));
+    for (auto *segment : moves.to_current) relocate(segment, measure, measure->ticks());
     measure->rebuild_rendered_segments();
     next_measure->rebuild_rendered_segments();
 }

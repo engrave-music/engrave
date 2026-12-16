@@ -73,25 +73,21 @@ void TieJumpPoint::change_active(bool v) {
 //   TieJumpPointList
 //---------------------------------------------------------
 
-TieJumpPointList::~TieJumpPointList() {
-    engrave::base::delete_all(jump_points_);
-    jump_points_.clear();
-}
-
-void TieJumpPointList::add(TieJumpPoint *item) {
+TieJumpPoint *TieJumpPointList::add(Note *target, bool active, int index, bool following) {
+    auto item = loia::make_box<TieJumpPoint>(target, active, index, following);
     item->set_jump_point_list(this);
-    jump_points_.push_back(item);
+    jump_points_.push_back(loia::move(item));
+    return jump_points_.back().get();
 }
 
 void TieJumpPointList::clear() {
-    for (const TieJumpPoint *jump_point : jump_points_) {
+    for (const auto &jump_point : jump_points_) {
         Tie *end_tie = jump_point->end_tie();
         if (!end_tie) {
             continue;
         }
         end_tie->set_jump_point(nullptr);
     }
-    engrave::base::delete_all(jump_points_);
     jump_points_.clear();
 }
 
@@ -100,12 +96,12 @@ Tie *TieJumpPointList::start_tie() const { return note_ ? note_->tie_for() : nul
 Score *TieJumpPointList::owner_score() const { return note_ ? note_->score() : nullptr; }
 
 TieJumpPoint *TieJumpPointList::find_jump_point(const loia::String &id) {
-    for (TieJumpPoint *jump_point : jump_points_) {
+    for (auto &jump_point : jump_points_) {
         if (jump_point->id() != id) {
             continue;
         }
 
-        return jump_point;
+        return jump_point.get();
     }
     return nullptr;
 }

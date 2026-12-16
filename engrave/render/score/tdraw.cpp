@@ -2125,14 +2125,14 @@ void TDraw::draw(const Note *item, Painter *painter) {
         // Same fonts and positions as TLayout::layout_note measured.
         Font f(staff_type->jianpu_font());
         f.set_point_size_f(f.point_size_f() * item->mag_s());
-        if (!ldata->jianpu_accidental.empty()) {
+        if (!ldata->jianpu.read().jianpu_accidental.empty()) {
             Font acc_font(f);
             acc_font.set_point_size_f(f.point_size_f() * Note::LayoutData::jianpu_accidental_mag);
             painter->set_font(acc_font);
-            painter->draw_text(ldata->jianpu_accidental_baseline, ldata->jianpu_accidental);
+            painter->draw_text(ldata->jianpu.read().jianpu_accidental_baseline, ldata->jianpu.read().jianpu_accidental);
         }
         painter->set_font(f);
-        painter->draw_text(ldata->jianpu_digit_baseline, ldata->jianpu_digit);
+        painter->draw_text(ldata->jianpu.read().jianpu_digit_baseline, ldata->jianpu.read().jianpu_digit);
     }
     // NOT tablature
     else {

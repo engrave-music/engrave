@@ -237,11 +237,11 @@ public:
     bool has_preceding_jump_item() const;
 
     struct LayoutData : public DurationElement::LayoutData {
-        loia::Optional<TabDurationData> tab_dur;
-        loia::Vec<JianpuDurationLineData> jianpu_duration_lines;
-        bool melisma_end = false;
+        ColdField<TabDurationData> tab_dur;
+        ColdField<loia::Vec<JianpuDurationLineData>> jianpu_duration_lines;
         loia::Optional<Beam *> rendered_beam;
         loia::Optional<BeamletRef> beamlet;
+        bool melisma_end = false;
         ld_field<bool> up = {"[ChordRest] up", true}; // actual stem direction
     };
     DECLARE_LAYOUTDATA_METHODS(ChordRest)
@@ -474,8 +474,6 @@ public:
         double spacing = 0.0;
         loia::Vec<Shape> shapes;
         loia::Vec<GraceNotesGroup *> pre_appended_items_;
-        loia::u32 pre_appended_count_ = 0;
-        bool has_pre_appended_shapes_ = false;
 
         inline void clear_shapes() {
             for (auto &shape : shapes) shape.clear();
@@ -501,14 +499,16 @@ public:
         loia::Vec<EngravingItem *> display_annotations;
         loia::Vec<bool> suppressed_source_tracks;
         loia::Vec<EngravingItem *> suppressed_annotations;
-        bool suppressed = false;
         loia::Vec<EngravingItem *> generated;
         loia::Optional<Fraction> rendered_ticks;
         bool visible = true;
         bool enabled = true;
         bool header = false;
+        bool has_pre_appended_shapes_ = false;
+        bool suppressed = false;
         bool trailer = false;
         static constexpr loia::u32 invalid_rendered_index = ~loia::u32{0};
+        loia::u32 pre_appended_count_ = 0;
         loia::u32 rendered_index = invalid_rendered_index;
     };
     DECLARE_LAYOUTDATA_METHODS(Segment)
@@ -1046,7 +1046,7 @@ struct MMRestDecoration {
     loia::Optional<Spatium> down;
     bool fixed = false;
 
-    inline bool empty() const { return authored.entries.empty() && authored.carriers.empty() && children.empty() && !up && !down; }
+    inline bool empty() const { return authored.entries().empty() && authored.carriers().empty() && children.empty() && !up && !down; }
 
     void capture(Measure &first, MMRest &rest);
     void apply(MMRest &rest) const;
@@ -1767,10 +1767,9 @@ private:
 
     // values calculated by layout:
 
+    bool align_with_other_rests_ = true;
     bool gap_ = false; // invisible and not selectable for user
     DeadSlappedId dead_slapped_{};
-
-    bool align_with_other_rests_ = true;
 };
 
 inline Rest *to_rest(EngravingObject *e) {

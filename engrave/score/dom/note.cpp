@@ -2322,7 +2322,8 @@ loia::Vec<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ti
 
     while (note->tie_for()) {
         if (follow_partial_ties) {
-            for (TieJumpPoint *jump_point : *note->tie_jump_points()) {
+            for (auto &point : *note->tie_jump_points()) {
+                TieJumpPoint *jump_point = point.get();
                 if (!jump_point->active() || jump_point->following_note()) {
                     continue;
                 }
@@ -2655,7 +2656,7 @@ const loia::Vec<NoteDotData> &Note::dots() const {
 
 const loia::Vec<Note::JianpuOctaveDotData> &Note::jianpu_octave_dots() const {
     static const loia::Vec<JianpuOctaveDotData> empty;
-    return has_layout_data() ? ldata()->jianpu_octave_dots : empty;
+    return has_layout_data() ? ldata()->jianpu.read().jianpu_octave_dots : empty;
 }
 } // namespace engrave::score
 

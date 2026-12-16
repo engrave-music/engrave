@@ -33,14 +33,14 @@ loia::Vec<DroppedOverride> carry_overrides(const EngravingItem &from, EngravingI
                                          key.role == AuthoredChildRole::STEM_SLASH);
         };
         AuthoredOverrideTable carried;
-        for (const auto &entry : table.entries) {
+        for (const auto &entry : table.entries()) {
             if (keep(entry.child))
-                carried.entries.push_back(entry);
+                carried.edit_entries().push_back(entry);
             else
                 dropped.push_back({source.eid(), entry.child, entry.pid});
         }
-        for (const auto &carrier : table.carriers)
-            if (keep(carrier.child)) carried.carriers.push_back(carrier);
+        for (const auto &carrier : table.carriers())
+            if (keep(carrier.child)) carried.edit_carriers().push_back(carrier);
         if (dest) *authored_override_table(dest) = loia::move(carried);
     };
     transfer(from, same_kind ? &to : nullptr);

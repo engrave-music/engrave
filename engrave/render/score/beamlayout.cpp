@@ -90,7 +90,7 @@ void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
             }
             ++n;
             if (item->beam_fragments().size() < n) {
-                item->beam_fragments().push_back(new BeamFragment);
+                item->beam_fragments().emplace_back();
             }
             layout2(item, ctx, crl, st, static_cast<int>(n) - 1);
             crl.clear();
@@ -109,7 +109,7 @@ void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
             st = SpannerSegmentType::END;
         }
         if (item->beam_fragments().size() < (n + 1)) {
-            item->beam_fragments().push_back(new BeamFragment);
+            item->beam_fragments().emplace_back();
         }
         layout2(item, ctx, crl, st, static_cast<int>(n));
 
@@ -360,11 +360,11 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         {AuthoredChildRole::BEAM_FRAGMENT, static_cast<loia::u32>(frag), static_cast<loia::u8>(fragment_index)}, Pid::BEAM_POS);
     if (manual) {
         const auto endpoints = manual->value.value<PairF>();
-        item->beam_fragments()[frag]->py1[fragment_index] = endpoints.first * item->visual_spatium();
-        item->beam_fragments()[frag]->py2[fragment_index] = endpoints.second * item->visual_spatium();
+        item->beam_fragments()[frag].py1[fragment_index] = endpoints.first * item->visual_spatium();
+        item->beam_fragments()[frag].py2[fragment_index] = endpoints.second * item->visual_spatium();
         BeamTremoloLayout::setup_l_data(item, ldata, ctx);
-        double start_y = item->beam_fragments()[frag]->py1[fragment_index];
-        double end_y = item->beam_fragments()[frag]->py2[fragment_index];
+        double start_y = item->beam_fragments()[frag].py1[fragment_index];
+        double end_y = item->beam_fragments()[frag].py2[fragment_index];
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
             const double quarter_space = item->visual_spatium() / 4;
             start_y = loia::round(start_y / quarter_space) * quarter_space;
@@ -413,8 +413,8 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         item->end_anchor() = PointF(x2, y);
     }
 
-    item->beam_fragments()[frag]->py1[fragment_index] = item->start_anchor().y() - item->page_pos().y();
-    item->beam_fragments()[frag]->py2[fragment_index] = item->end_anchor().y() - item->page_pos().y();
+    item->beam_fragments()[frag].py1[fragment_index] = item->start_anchor().y() - item->page_pos().y();
+    item->beam_fragments()[frag].py2[fragment_index] = item->end_anchor().y() - item->page_pos().y();
 
     create_beam_segments(item, ctx, chord_rests);
     set_trem_anchors(item, ctx);

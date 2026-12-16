@@ -146,7 +146,7 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
 
     // A source insertion can supersede output still borrowed by a reused
     // system. Retire those views before deleting nodes, and rebuild that system.
-    const auto retire_collisions = [&](const Measure *measure) {
+    const auto retire_collisions = [&](const Measure *measure, LayoutDataStore::RetirementBatch &batch) {
         bool collision = measure->ldata()->segment_output_invalid ||
                          (measure->ldata()->output_ticks >= Fraction(0, 1) && measure->ldata()->output_ticks != measure->ticks());
         for (auto *output : measure->ldata()->segments) {
@@ -167,7 +167,7 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
             collision |= !generated.empty() && generated.size() != score->ntracks();
         }
         if (!collision) return;
-        ctx.mut_layout_data().retire_measure_borrowers(*measure);
+        batch.add_live(*measure);
         if (auto *system = measure->system()) {
             if (auto *first = system->first_measure()) stick = loia::min(stick, first->tick());
             if (auto *last = system->last_measure()) etick = loia::max(etick, last->end_tick());
@@ -183,12 +183,14 @@ void ScoreLayout::layout_range(const Score &source, LayoutDataStore &store, cons
                data->output_ticks != measure.ticks();
     };
     const auto retire_segment_output = [&](bool scan_all) {
+        LayoutDataStore::RetirementBatch batch(ctx.mut_layout_data());
         auto &output = ctx.mut_layout_data().score_output();
         scan_all |= output.reconciled_ntracks != score->ntracks();
         for (auto *m = score->first_measure(); m; m = m->next_measure()) {
-            if (may_collide(*m, scan_all)) retire_collisions(m);
-            if (auto *mmr = m->mm_rest(); mmr && may_collide(*mmr, scan_all)) retire_collisions(mmr);
+            if (may_collide(*m, scan_all)) retire_collisions(m, batch);
+            if (auto *mmr = m->mm_rest(); mmr && may_collide(*mmr, scan_all)) retire_collisions(mmr, batch);
         }
+        batch.flush_before_destroy();
         ctx.mut_layout_data().retire_shared_auxiliary_output();
         output.suppressed_shared_spanners.clear();
         for (auto *m = score->first_measure(); m; m = m->next_measure()) {

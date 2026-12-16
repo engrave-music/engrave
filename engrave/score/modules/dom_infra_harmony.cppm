@@ -804,8 +804,6 @@ private:
 struct TieJumpPointList {
     inline TieJumpPointList(Note *note) : note_(note) {}
 
-    ~TieJumpPointList();
-
     inline Note *note() const noexcept { return note_; }
 
     inline void set_note(Note *note) noexcept { note_ = note; }
@@ -813,21 +811,21 @@ struct TieJumpPointList {
     inline void copy_from_for_checkpoint(const TieJumpPointList &other, Note *owner) {
         note_ = owner;
         jump_points_.reserve(other.jump_points_.size());
-        for (const TieJumpPoint *jp : other.jump_points_) {
-            auto *copy = new TieJumpPoint(*jp);
+        for (const auto &jp : other.jump_points_) {
+            auto copy = loia::make_box<TieJumpPoint>(*jp);
             copy->set_jump_point_list(this);
-            jump_points_.push_back(copy);
+            jump_points_.push_back(loia::move(copy));
         }
     }
 
     inline void rebind_owner(Note *owner) noexcept {
         note_ = owner;
-        for (TieJumpPoint *jp : jump_points_) {
+        for (auto &jp : jump_points_) {
             jp->set_jump_point_list(this);
         }
     }
 
-    void add(TieJumpPoint *item);
+    TieJumpPoint *add(Note *target, bool active, int index, bool following);
     void clear();
 
     inline loia::usize size() const { return jump_points_.size(); }
@@ -843,16 +841,16 @@ struct TieJumpPointList {
     void add_tie_to_score(TieJumpPoint *jump_point);
     void remove_tie_from_score(TieJumpPoint *jump_point);
 
-    inline loia::Vec<TieJumpPoint *>::iterator begin() { return jump_points_.begin(); }
+    inline loia::Vec<loia::Box<TieJumpPoint>>::iterator begin() { return jump_points_.begin(); }
 
-    inline loia::Vec<TieJumpPoint *>::const_iterator begin() const { return jump_points_.begin(); }
+    inline loia::Vec<loia::Box<TieJumpPoint>>::const_iterator begin() const { return jump_points_.begin(); }
 
-    inline loia::Vec<TieJumpPoint *>::iterator end() { return jump_points_.end(); }
+    inline loia::Vec<loia::Box<TieJumpPoint>>::iterator end() { return jump_points_.end(); }
 
-    inline loia::Vec<TieJumpPoint *>::const_iterator end() const { return jump_points_.end(); }
+    inline loia::Vec<loia::Box<TieJumpPoint>>::const_iterator end() const { return jump_points_.end(); }
 
 private:
-    loia::Vec<TieJumpPoint *> jump_points_;
+    loia::Vec<loia::Box<TieJumpPoint>> jump_points_;
     Note *note_ = nullptr;
 };
 } // namespace engrave::score
@@ -918,6 +916,14 @@ extern bool is_first_system_key_sig(const KeySig *ks);
 extern loia::String bend_amount_to_string(int fulls, int quarts, bool use_fractions = true);
 
 extern InstrumentTrackId make_instrument_track_id(const EngravingItem *item);
+
+struct BoundarySegmentMoves {
+    loia::Vec<Segment *> remove;
+    loia::Vec<Segment *> to_next;
+    loia::Vec<Segment *> to_current;
+};
+
+BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, bool rendered);
 
 extern loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests = true);
 extern loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure);

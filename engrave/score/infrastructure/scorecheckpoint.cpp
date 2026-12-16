@@ -102,8 +102,7 @@ struct CheckpointAccess::Impl {
         loia::Vec<loia::Vec<BracketItemId>> brackets;
         loia::BTreeMap<loia::usize, loia::Array<SystemDividerId, 2>> system_dividers;
 
-        // Immutable images shared with the score's checkpoint cache (see capture_score).
-        loia::Optional<loia::Arc<const MStyle>> style;
+        MStyle style;
         loia::Optional<loia::Arc<const ChordList>> chord_list;
         loia::u64 chord_list_revision = 0;
 
@@ -198,11 +197,11 @@ struct CheckpointAccess::Impl {
         out.brackets = score.brackets_;
         out.system_dividers = score.system_dividers_;
 
-        if (!score.checkpoint_style_ || (*score.checkpoint_style_)->revision() != score.style_.revision()) {
-            score.checkpoint_style_ = loia::Arc<const MStyle>(loia::make_arc<MStyle>(score.style_));
+        if (score.checkpoint_style_revision_ != score.style_.revision()) {
+            score.checkpoint_style_revision_ = score.style_.revision();
             ++stats.styles_copied;
         }
-        out.style = *score.checkpoint_style_;
+        out.style = score.style_;
         if (!score.checkpoint_chord_list_ || score.checkpoint_chord_list_revision_ != score.chord_list_revision_) {
             score.checkpoint_chord_list_ = loia::Arc<const ChordList>(loia::make_arc<ChordList>(score.chord_list_));
             score.checkpoint_chord_list_revision_ = score.chord_list_revision_;
@@ -266,7 +265,7 @@ struct CheckpointAccess::Impl {
         score.system_dividers_ = loia::move(snap.system_dividers);
 
         // An image shares its revision with an unchanged live value; copy only what changed.
-        if (score.style_.revision() != (*snap.style)->revision()) score.style_ = **snap.style;
+        score.style_ = snap.style;
         if (score.chord_list_revision_ != snap.chord_list_revision) {
             score.chord_list_ = (*snap.chord_list)->owned_copy();
             score.chord_list_revision_ = snap.chord_list_revision;

@@ -427,8 +427,7 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
         cmd.commit();
     }
 
-    auto *jp = new TieJumpPoint(tied_end, true, 0, true);
-    tied_start->tie_jump_points()->add(jp);
+    auto *jp = tied_start->tie_jump_points()->add(tied_end, true, 0, true);
     existing_tie->set_jump_point(jp);
     REQUIRE(tied_start->tie_jump_points()->find_jump_point("jumpPoint0") == jp);
     REQUIRE(existing_tie->jump_point() == jp);

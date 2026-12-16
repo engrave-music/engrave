@@ -191,7 +191,7 @@ TEST("LayoutDataStore/DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput") {
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     REQUIRE(set_child_override(*chord, {AuthoredChildRole::STEM}, Pid::OFFSET, PropertyValue(engrave::base::PointF(0.25, -0.5)),
                                PropertyFlags::NOSTYLE));
-    REQUIRE(!chord->authored_overrides.entries.empty());
+    REQUIRE(!chord->authored_overrides.entries().empty());
     REQUIRE(document.page_count());
     Harmony *harmony = nullptr;
     for (auto *object : engrave::document_objects(master)) {
@@ -294,6 +294,105 @@ TEST("LayoutDataStore/RangePassCompletesOnlyDirtyCompositeShapesWithFullLayoutPa
     CHECK(full_render->pages == range_render->pages);
 }
 
+TEST("LayoutDataStore/SparseRanksRejectStaleIdentityAndReclaimAcrossBothPools") {
+    using namespace engrave::score;
+    auto opened = g_engine->open(write470_fixture());
+    REQUIRE(opened);
+    auto &master = master_of(**opened);
+    DeletePtr<Articulation> owner(Factory::create_articulation(master.dummy()));
+    DeletePtr<Articulation> other(Factory::create_articulation(master.dummy()));
+    auto *data = master.layout_data_store()->mut_data(*owner);
+    rendering::score::LayoutDirectory dir;
+    CHECK(!dir.find({}, *owner));
+    CHECK(!dir.publish(DomId::make(1, 1, ElementType::MAXTYPE), *owner, *data, 0));
+    CHECK(!dir.publish(DomId::make(1, 1, ElementType::INVALID), *owner, *data, 0));
+    CHECK(!dir.page_count());
+    loia::Vec<DomId> ids;
+    // Unsorted keys on both sides of each rank boundary and the last legal slot.
+    for (bool layout : {false, true}) {
+        for (loia::u32 index : {DomId::slot_mask - 1u, 4095u * 64u, 64u * 64u, 0u, 64u, 63u * 64u, 64u << 18, 63u << 18, 1u << 18}) {
+            const auto id = DomId::make(index + 1, 17, owner->type(), layout);
+            const auto stale = DomId::make(index + 1, 16, owner->type(), layout);
+            REQUIRE(dir.publish(id, *owner, *data, index));
+            ids.push_back(id);
+            CHECK(!dir.publish(stale, *owner, *data, 0));
+            CHECK(!dir.find(id, *other));
+            CHECK(!dir.find(stale, *owner));
+            CHECK(!dir.retire(id, *other));
+            CHECK(!dir.retire(stale, *owner));
+            REQUIRE(dir.find(id, *owner));
+            CHECK(dir.find(id, *owner)->slot == index);
+        }
+    }
+    CHECK(dir.page_count() == ids.size());
+    while (!ids.empty()) {
+        auto it = ids.begin() + ids.size() / 3;
+        REQUIRE(dir.retire(*it, *owner));
+        CHECK(!dir.retire(*it, *owner));
+        ids.erase(it);
+        CHECK(dir.page_count() == ids.size());
+        for (const auto id : ids) {
+            REQUIRE(dir.find(id, *owner));
+            CHECK(dir.find(id, *owner)->slot == id.index());
+        }
+    }
+}
+
+TEST("LayoutDataStore/ThirtyTwoResidentExcerptRangesChargeOnlyOccupiedChunks") {
+    using namespace engrave::score;
+    auto opened = g_engine->open(write470_fixture());
+    REQUIRE(opened);
+    auto &master = master_of(**opened);
+    DeletePtr<Articulation> owner(Factory::create_articulation(master.dummy()));
+    auto *data = master.layout_data_store()->mut_data(*owner);
+    // Model disjoint allocations in the shared authored pool without requiring
+    // 320,000 heavyweight payloads. Each directory remains resident throughout.
+    loia::Array<rendering::score::LayoutDirectory, 32> stores;
+    constexpr loia::u32 count = 10000;
+    loia::usize pages = 0;
+    for (loia::u32 e = 0; e < stores.size(); ++e) {
+        auto &dir = stores[e];
+        const auto start = 500000003u + e * count;
+        for (loia::u32 i = 0; i < count; ++i) {
+            REQUIRE(dir.publish(DomId::make(start + i + 1, 1, owner->type()), *owner, *data, i));
+        }
+        CHECK(dir.page_count() == (start + count - 1) / 64 - start / 64 + 1);
+        pages += dir.page_count();
+    }
+    CHECK(pages <= stores.size() * ((count + 63) / 64 + 1));
+    for (loia::u32 e = 0; e < stores.size(); ++e) {
+        const auto start = 500000003u + e * count;
+        for (loia::u32 i = 0; i < count; ++i) {
+            REQUIRE(stores[e].retire(DomId::make(start + i + 1, 1, owner->type()), *owner));
+        }
+        CHECK(stores[e].page_count() == 0u);
+    }
+}
+
+TEST("LayoutDataStore/SharedStylesDetachValuesAndPrecomputedDistances") {
+    using namespace engrave::score;
+    MStyle source;
+    source.set_spatium(2.0);
+    source.set(Sid::STAFF_DISTANCE, Spatium(4.0));
+    MStyle copy = source;
+    CHECK(&copy.value(Sid::STAFF_DISTANCE) == &source.value(Sid::STAFF_DISTANCE));
+    CHECK(copy.revision() == source.revision());
+    copy.set_spatium(3.0);
+    CHECK(&copy.value(Sid::STAFF_DISTANCE) != &source.value(Sid::STAFF_DISTANCE));
+    CHECK(copy.revision() != source.revision());
+    CHECK(copy.value_absolute(Sid::STAFF_DISTANCE) == 12.0);
+    CHECK(source.value_absolute(Sid::STAFF_DISTANCE) == 8.0);
+    copy.clear(Sid::STAFF_DISTANCE);
+    CHECK(!copy.has_explicit_value(Sid::STAFF_DISTANCE));
+    CHECK(source.has_explicit_value(Sid::STAFF_DISTANCE));
+    AuthoredOverrideTable table;
+    table.set({{}, Pid::VISIBLE, false});
+    AuthoredOverrideTable clone = table;
+    clone.erase({}, Pid::VISIBLE);
+    CHECK(table.find({}, Pid::VISIBLE));
+    CHECK(!clone.find({}, Pid::VISIBLE));
+}
+
 TEST("LayoutDataStore/ConstLookupRetiresReusedDomSlotsAndRestoresNestedScopes") {
     using namespace engrave::score;
     auto first = g_engine->open(write470_fixture());
@@ -362,6 +461,19 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
         }
     };
 
+    auto *persistent = master.layout_data_store();
+    auto *resident = master.first_measure();
+    auto *saved = persistent->mut_data(*resident);
+    const auto pages = persistent->page_count();
+    {
+        Scratch binding(master);
+        CHECK(binding.store.page_count() == 0u);
+        CHECK(binding.store.mut_data(*resident) != saved);
+        CHECK(persistent->find(*resident) == saved);
+        CHECK(binding.store.page_count() == 1u);
+    }
+    CHECK(persistent->find(*resident) == saved);
+    CHECK(persistent->page_count() == pages);
     // Scratch store teardown detaches borrowers before item destruction.
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     DeletePtr<Note> note(Factory::create_note(chord));
@@ -396,6 +508,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
     scratch.erase(*outer);
     CHECK(!outer->has_layout_data());
     CHECK(scratch.size() == 1u);
+    CHECK(scratch.page_count() == 1u);
     CHECK(scratch.find(*sibling) == sibling_data);
     CHECK(sibling->ldata()->pos() == engrave::base::PointF(3.0, 4.0));
 
@@ -405,6 +518,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
     CHECK(outer->mm_rest() == nullptr);
     scratch.clear();
     CHECK(scratch.size() == 0u);
+    CHECK(scratch.page_count() == 0u);
     CHECK(!sibling->has_layout_data());
 }
 
@@ -516,6 +630,40 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
     engrave::DocAccess::impl(**spanner_doc).discard_layout_output(spanner_master);
     REQUIRE(spanner_master.layout_data_store()->size() == 0u);
 
+    // One closed wave must prune both warm and cold chords and clear fallback
+    // skyline references even on a system with no layout payload.
+    auto &sp_store = *spanner_master.layout_data_store();
+    chords[0]->mutldata();
+    chords[1]->mutldata();
+    auto *system = sp_store.create_system();
+    sp_store.score_output().systems.push_back(system);
+    auto *staff = system->insert_staff(0);
+    staff->skyline().north().elements().push_back(ShapeElement(RectF(0, 0, 1, 1), slur_cold));
+    sp_store.note_shape_written();
+    {
+        rendering::score::LayoutDataStore::RetirementBatch batch(sp_store);
+        batch.add_live(*slur_warm);
+        batch.add_live(*slur_cold);
+        batch.add_live(*slur_cold);
+        batch.add_live(*spanner_master.first_measure());
+        batch.add_live(*spanner_master.first_measure());
+        REQUIRE(!chords[0]->starting_spanners().empty());
+        REQUIRE(!chords[2]->starting_spanners().empty());
+        batch.flush_before_destroy();
+        CHECK(staff->skyline().north().elements().empty());
+        CHECK(chords[0]->starting_spanners().empty());
+        CHECK(chords[1]->ending_spanners().empty());
+        CHECK(chords[2]->starting_spanners().empty());
+        CHECK(chords[3]->ending_spanners().empty());
+        batch.flush_before_destroy();
+    }
+    sp_store.score_output().systems.pop_back();
+    delete system;
+    // Repeat with the eager destructor paths as a parity check.
+    chords[0]->add_starting_spanner(slur_warm);
+    chords[1]->add_ending_spanner(slur_warm);
+    chords[2]->add_starting_spanner(slur_cold);
+    chords[3]->add_ending_spanner(slur_cold);
     slur_cold->set_property(Pid::SPANNER_TICKS, Fraction(1, 8));
     spanner_master.remove_spanner(slur_cold);
     delete slur_cold;
@@ -1078,4 +1226,38 @@ TEST("LayoutOwnership/BirthInvariantsAndLayoutDataOwnedTexts") {
     master.layout_data_store()->clear();
     CHECK(slap->text() == nullptr);
     CHECK(tapping->text() == nullptr);
+}
+
+TEST("LayoutDataStore/SystemTeardownAndMovedFromMStyleStaySafe") {
+    using namespace engrave::score;
+
+    // Moved-from MStyle remains readable, copyable, and writable against defaults.
+    {
+        MStyle src;
+        src.set(Sid::STAFF_DISTANCE, Spatium(9.5));
+        MStyle dst(loia::move(src));
+        CHECK_NEAR(dst.style_s(Sid::STAFF_DISTANCE).val(), 9.5, 1e-9);
+        CHECK(!src.has_explicit_value(Sid::STAFF_DISTANCE));
+        CHECK(src.revision() != dst.revision());
+        MStyle copy_of_moved(src);
+        CHECK(!copy_of_moved.has_explicit_value(Sid::STAFF_DISTANCE));
+        src.set(Sid::STAFF_DISTANCE, Spatium(7.25));
+        CHECK_NEAR(src.style_s(Sid::STAFF_DISTANCE).val(), 7.25, 1e-9);
+        CHECK_NEAR(dst.style_s(Sid::STAFF_DISTANCE).val(), 9.5, 1e-9);
+    }
+
+    // Deleting a System outside full store teardown must clear staves_ before destroying staff_owners_.
+    {
+        auto opened = g_engine->open(write470_fixture());
+        REQUIRE(opened);
+        auto &master = master_of(**opened);
+        OwnedPtr<System> sys(Factory::create_system(&master));
+        SysStaff *ss = sys->insert_staff(0);
+        REQUIRE(ss != nullptr);
+        InstrumentName *name = Factory::create_instrument_name(sys.get());
+        ss->add_instrument_name(name);
+        (void) sys->mutldata();
+        (void) name->mutldata();
+        sys.reset();
+    }
 }

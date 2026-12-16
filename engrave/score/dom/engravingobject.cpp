@@ -578,7 +578,7 @@ static bool missing_beam_position_override(const EngravingObject &object, Pid pi
     const auto &item = static_cast<const EngravingItem &>(object);
     const auto direction =
         object.is_beam() ? static_cast<const Beam &>(item).direction_idx() : static_cast<const TremoloTwoChord &>(item).direction_idx();
-    const auto &entries = authored_override_table(&item)->entries;
+    const auto &entries = authored_override_table(&item)->entries();
     return loia::none_of(entries.begin(), entries.end(), [direction](const auto &entry) noexcept {
         return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == Pid::BEAM_POS;
     });

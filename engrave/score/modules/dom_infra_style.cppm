@@ -242,7 +242,11 @@ private:
 export namespace engrave::score {
 
 struct MStyle {
-    inline MStyle() : revision_(next_content_revision()) {}
+    MStyle();
+    MStyle(const MStyle &) = default;
+    MStyle &operator=(const MStyle &) = default;
+    MStyle(MStyle &&other) noexcept;
+    MStyle &operator=(MStyle &&other) noexcept;
 
     // Changes on every write; copies keep it, so equal revisions mean equal values.
     inline loia::u64 revision() const noexcept { return revision_; }
@@ -290,7 +294,7 @@ struct MStyle {
 
     bool is_default(Sid idx) const;
 
-    inline bool has_explicit_value(Sid idx) const { return idx != Sid::NOSTYLE && values_[loia::usize(idx)].is_valid(); }
+    inline bool has_explicit_value(Sid idx) const { return idx != Sid::NOSTYLE && storage().values[loia::usize(idx)].is_valid(); }
 
     void set_default_style_version(const int defaults_version);
     int default_style_version() const;
@@ -314,10 +318,21 @@ private:
 
     void apply_compat_style_vals(int msc_version);
 
-    loia::Array<PropertyValue, loia::usize(Sid::STYLES)> values_;
-    loia::Array<double, loia::usize(Sid::STYLES)> precomputed_values_;
+    struct Storage {
+        loia::Array<PropertyValue, loia::usize(Sid::STYLES)> values{};
+        loia::Array<double, loia::usize(Sid::STYLES)> precomputed{};
+    };
+
+    static const loia::Arc<Storage> &defaults();
+
+    inline const Storage &storage() const noexcept { return storage_ ? **storage_ : *defaults(); }
+
+    Storage &ensure_unique();
+    loia::Optional<loia::Arc<Storage>> storage_;
     loia::u64 revision_;
 };
+
+static_assert(sizeof(MStyle) <= 24);
 
 loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features);
 } // namespace engrave::score

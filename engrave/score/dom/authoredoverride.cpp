@@ -136,12 +136,20 @@ bool nested_spanner_role(AuthoredChildRole role) {
            role == AuthoredChildRole::TAPPING_SLUR_BELOW;
 }
 
+AuthoredOverrideTable::~AuthoredOverrideTable() noexcept = default;
+AuthoredOverrideTable::AuthoredOverrideTable(const AuthoredOverrideTable &) = default;
+AuthoredOverrideTable::AuthoredOverrideTable(AuthoredOverrideTable &&) noexcept = default;
+AuthoredOverrideTable &AuthoredOverrideTable::operator=(const AuthoredOverrideTable &) = default;
+AuthoredOverrideTable &AuthoredOverrideTable::operator=(AuthoredOverrideTable &&) noexcept = default;
+
 const AuthoredOverrideEntry *AuthoredOverrideTable::find(AuthoredChildKey child, Pid pid) const {
+    auto &entries = storage_.read().entries;
     const auto it = entry_position(entries, child, pid);
     return it != entries.end() && it->child == child && it->pid == pid ? &*it : nullptr;
 }
 
 void AuthoredOverrideTable::set(AuthoredOverrideEntry entry) {
+    auto &entries = storage_.ensure().entries;
     auto it = entry_position(entries, entry.child, entry.pid);
     if (it != entries.end() && it->child == entry.child && it->pid == entry.pid)
         *it = loia::move(entry);
@@ -150,16 +158,20 @@ void AuthoredOverrideTable::set(AuthoredOverrideEntry entry) {
 }
 
 void AuthoredOverrideTable::erase(AuthoredChildKey child, Pid pid) {
+    if (!storage_) return;
+    auto &entries = storage_.ensure().entries;
     auto it = entry_position(entries, child, pid);
     if (it != entries.end() && it->child == child && it->pid == pid) entries.erase(it);
 }
 
 const AuthoredOverrideCarrier *AuthoredOverrideTable::carrier(AuthoredChildKey child) const {
+    auto &carriers = storage_.read().carriers;
     const auto it = carrier_position(carriers, child);
     return it != carriers.end() && it->child == child ? &*it : nullptr;
 }
 
 void AuthoredOverrideTable::set_carrier(AuthoredOverrideCarrier carrier) {
+    auto &carriers = storage_.ensure().carriers;
     auto it = carrier_position(carriers, carrier.child);
     if (it != carriers.end() && it->child == carrier.child)
         *it = loia::move(carrier);
@@ -168,11 +180,14 @@ void AuthoredOverrideTable::set_carrier(AuthoredOverrideCarrier carrier) {
 }
 
 void AuthoredOverrideTable::erase_carrier(AuthoredChildKey child) {
+    if (!storage_) return;
+    auto &carriers = storage_.ensure().carriers;
     auto it = carrier_position(carriers, child);
     if (it != carriers.end() && it->child == child) carriers.erase(it);
 }
 
 bool AuthoredOverrideTable::has_entries(AuthoredChildKey child) const {
+    auto &entries = storage_.read().entries;
     auto it = entry_position(entries, child, Pid::SUBTYPE);
     return it != entries.end() && it->child == child;
 }
@@ -356,7 +371,7 @@ bool load_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, co
     }
     table->set(loia::move(entry));
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT) {
-        for (auto &point : table->entries) {
+        for (auto &point : table->edit_entries()) {
             if (point.child != key || property_type(point.pid) != PType::POINT || fixed_spatium_property(point.pid)) continue;
             const auto physical = effective_value(owner, point).value<PointF>();
             point.unit = value.to_bool() ? AuthoredOverrideUnit::SPATIUM : AuthoredOverrideUnit::MILLIMETRE;
@@ -395,7 +410,7 @@ void apply_dot_overrides(const EngravingItem &owner, loia::u32 ordinal, NoteDotD
     const auto *table = authored_override_table(&owner);
     if (!table) return;
     const AuthoredChildKey key{AuthoredChildRole::DOT, ordinal};
-    for (const auto &entry : table->entries) {
+    for (const auto &entry : table->entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -436,7 +451,7 @@ void apply_stem_overrides(const Chord &chord, ChordStemData &stem) {
 
     const AuthoredOverrideTable &table = chord.authored_overrides;
     const AuthoredChildKey key{AuthoredChildRole::STEM};
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -481,7 +496,7 @@ void apply_hook_overrides(const Chord &chord, ChordHookData &hook) {
 
     const AuthoredOverrideTable &table = chord.authored_overrides;
     const AuthoredChildKey key{AuthoredChildRole::HOOK};
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -529,7 +544,7 @@ void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash) {
 
     const AuthoredOverrideTable &table = chord.authored_overrides;
     const AuthoredChildKey key{AuthoredChildRole::STEM_SLASH};
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -572,7 +587,7 @@ void apply_chord_parenthesis_overrides(const Chord &chord, loia::u32 group_idx, 
 
     const AuthoredOverrideTable &table = chord.authored_overrides;
     const AuthoredChildKey key{is_left ? AuthoredChildRole::PAREN_LEFT : AuthoredChildRole::PAREN_RIGHT, group_idx, 0, 1};
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -664,7 +679,7 @@ void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key
     }
 
     if (!table) return;
-    for (const auto &entry : table->entries) {
+    for (const auto &entry : table->entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -726,7 +741,7 @@ void apply_slur_tie_segment_entries(const EngravingItem &owner, const AuthoredOv
     }
 
     if (!table) return;
-    for (const auto &entry : table->entries) {
+    for (const auto &entry : table->entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -789,7 +804,7 @@ void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole
 
     const AuthoredOverrideTable &table = tapping.authored_overrides;
     const AuthoredChildKey parent_key{role, 0, 0, 0};
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != parent_key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -848,7 +863,7 @@ void apply_line_segment_entries(const SLine &owner, const AuthoredOverrideTable 
     seg.on_staff = on_staff;
 
     if (!table) return;
-    for (const auto &entry : table->entries) {
+    for (const auto &entry : table->entries()) {
         if (entry.child != key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -936,7 +951,7 @@ void apply_guitar_bend_hold_overrides(GuitarBend &bend) {
 
     const AuthoredOverrideTable &table = bend.authored_overrides;
     const AuthoredChildKey parent_key{AuthoredChildRole::HOLD_LINE, 0, 0, 0};
-    for (const auto &entry : table.entries) {
+    for (const auto &entry : table.entries()) {
         if (entry.child != parent_key) continue;
         PropertyValue value;
         if (entry.flags == PropertyFlags::STYLED) {
@@ -989,7 +1004,8 @@ void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, loia::u32 
 
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry) {
     destination = source;
-    for (auto &carrier : destination.carriers) {
+    if (destination.carriers().empty()) return;
+    for (auto &carrier : destination.edit_carriers()) {
         const bool group = carrier.child.subordinal == 1 &&
                            (carrier.child.role == AuthoredChildRole::PAREN_LEFT || carrier.child.role == AuthoredChildRole::PAREN_RIGHT);
         carrier.legacy_eid = registry.new_eid(group);

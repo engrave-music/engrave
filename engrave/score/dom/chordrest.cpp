@@ -53,7 +53,7 @@ Segment *ChordRest::segment() const noexcept {
 
 const loia::Vec<ChordRest::JianpuDurationLineData> &ChordRest::jianpu_duration_lines() const {
     static const loia::Vec<JianpuDurationLineData> empty;
-    return has_layout_data() ? ldata()->jianpu_duration_lines : empty;
+    return has_layout_data() ? ldata()->jianpu_duration_lines.read() : empty;
 }
 
 ChordRest::ChordRest(const ElementType &type, DummyParentOr<Segment> parent) : DurationElement(type, parent) {

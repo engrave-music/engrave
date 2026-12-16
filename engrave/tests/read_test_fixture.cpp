@@ -436,7 +436,7 @@ void expect_discard_rebuild_parity(engrave::Document &document, engrave::score::
     }
     if (require_chord_overrides) {
         REQUIRE(loia::any_of(overrides.begin(), overrides.end(),
-                             [](const auto &entry) { return entry.first->is_chord() && !entry.second.entries.empty(); }));
+                             [](const auto &entry) { return entry.first->is_chord() && !entry.second.entries().empty(); }));
     }
     const auto check_source = [&] {
         CHECK(document.revision() == revision);
@@ -444,20 +444,20 @@ void expect_discard_rebuild_parity(engrave::Document &document, engrave::score::
         for (const auto &[owner, before] : overrides) {
             const auto *after = authored_override_table(owner);
             REQUIRE(after != nullptr);
-            REQUIRE(before.entries.size() == after->entries.size());
-            REQUIRE(before.carriers.size() == after->carriers.size());
-            for (loia::usize i = 0; i < before.entries.size(); ++i) {
-                CHECK(before.entries[i].child == after->entries[i].child);
-                CHECK(before.entries[i].pid == after->entries[i].pid);
-                CHECK(before.entries[i].value == after->entries[i].value);
-                CHECK(before.entries[i].flags == after->entries[i].flags);
-                CHECK(before.entries[i].unit == after->entries[i].unit);
+            REQUIRE(before.entries().size() == after->entries().size());
+            REQUIRE(before.carriers().size() == after->carriers().size());
+            for (loia::usize i = 0; i < before.entries().size(); ++i) {
+                CHECK(before.entries()[i].child == after->entries()[i].child);
+                CHECK(before.entries()[i].pid == after->entries()[i].pid);
+                CHECK(before.entries()[i].value == after->entries()[i].value);
+                CHECK(before.entries()[i].flags == after->entries()[i].flags);
+                CHECK(before.entries()[i].unit == after->entries()[i].unit);
             }
-            for (loia::usize i = 0; i < before.carriers.size(); ++i) {
-                CHECK(before.carriers[i].child == after->carriers[i].child);
-                CHECK(before.carriers[i].type == after->carriers[i].type);
-                CHECK(before.carriers[i].legacy_eid == after->carriers[i].legacy_eid);
-                CHECK(before.carriers[i].track == after->carriers[i].track);
+            for (loia::usize i = 0; i < before.carriers().size(); ++i) {
+                CHECK(before.carriers()[i].child == after->carriers()[i].child);
+                CHECK(before.carriers()[i].type == after->carriers()[i].type);
+                CHECK(before.carriers()[i].legacy_eid == after->carriers()[i].legacy_eid);
+                CHECK(before.carriers()[i].track == after->carriers()[i].track);
             }
         }
     };
