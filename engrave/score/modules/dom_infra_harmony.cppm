@@ -944,14 +944,14 @@ extern loia::String bend_amount_to_string(int fulls, int quarts, bool use_fracti
 extern InstrumentTrackId make_instrument_track_id(const EngravingItem *item);
 
 struct BoundarySegmentMoves {
-    loia::Vec<Segment *> remove;
-    loia::Vec<Segment *> to_next;
-    loia::Vec<Segment *> to_current;
+    loia::Vec<const Segment *> remove;
+    loia::Vec<const Segment *> to_next;
+    loia::Vec<const Segment *> to_current;
 };
 
-BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, bool rendered);
+BoundarySegmentMoves boundary_segment_moves(const Measure &measure, const Measure &next, bool rendered);
 
-extern loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests = true);
+extern loia::Vec<const Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests = true);
 extern loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure);
 extern bool repeat_has_partial_lyric_line(const Measure *end_repeat_measure);
 extern bool segments_are_adjacent(const Segment *first_seg, const Segment *second_seg);

@@ -2131,21 +2131,30 @@ void GraceNotesGroup::set_pos(double x, double y) {
     }
 }
 
-void GraceNotesGroup::add_to_shape() {
+void GraceNotesGroup::add_to_shape(rendering::score::LayoutDataStore &store) {
     if (!empty()) {
-        appended_segment_value->mark_pre_appended_shapes();
+        appended_segment_value->mark_pre_appended_shapes(store);
     }
-    for (Chord *grace : *this) {
+    for (const Chord *grace : *this) {
         const PointF y_offset = grace->staff_offset();
         staff_idx_t staff_idx = grace->staff_idx();
         staff_idx_t v_staff_idx = grace->v_staff_idx();
-        Shape &s = appended_segment_value->staff_shape(staff_idx);
+        Shape &s = appended_segment_value->staff_shape(staff_idx, store);
         s.add(grace->shape(LdAccess::PASS).translate(grace->pos() + y_offset));
         if (v_staff_idx != staff_idx) {
             // Cross-staff grace notes add their shape to both the origin and the destination staff
-            Shape &s2 = appended_segment_value->staff_shape(v_staff_idx);
+            Shape &s2 = appended_segment_value->staff_shape(v_staff_idx, store);
             s2.add(grace->shape().translate(grace->pos() + y_offset));
         }
+    }
+}
+
+void GraceNotesGroup::add_to_shape() {
+    if (empty()) {
+        return;
+    }
+    if (auto *store = front()->score()->layout_data_store()) {
+        add_to_shape(*store);
     }
 }
 } // namespace engrave::score

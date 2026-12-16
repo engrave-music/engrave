@@ -44,17 +44,16 @@ void compute_accidental_mag(const Accidental *acc, LayoutContext &ctx) {
     ctx.mut_ldata(acc)->set_mag(m);
 }
 
-const loia::Vec<const Accidental *> &lookup_accidental_list(const loia::HashMap<const Accidental *, loia::Vec<const Accidental *>> &map,
-                                                            const Accidental *acc) {
-    static const loia::Vec<const Accidental *> empty;
+loia::Span<const Accidental *const> lookup_accidental_list(const loia::HashMap<const Accidental *, loia::Vec<const Accidental *>> &map,
+                                                           const Accidental *acc) {
     auto it = map.find(acc);
-    return it != map.end() ? it->second : empty;
+    return it != map.end() ? loia::Span<const Accidental *const>(it->second) : loia::Span<const Accidental *const>{};
 }
 } // namespace
 
 AccidentalsLayout::AccidentalsLayoutContext::AccidentalsLayoutContext(LayoutDataStore &output, loia::Vec<const Accidental *> acc,
-                                                                      loia::Vec<const Chord *> ch)
-    : store(output), all_accidentals(loia::move(acc)), chords(loia::move(ch)) {
+                                                                      loia::Span<const Chord *const> ch)
+    : store(output), all_accidentals(loia::move(acc)), chords(ch) {
     sort_top_down(all_accidentals);
     stacked_accidentals.reserve(all_accidentals.size());
     stacked_accidentals_shape.elements().reserve(4 * all_accidentals.size());
@@ -85,7 +84,7 @@ void AccidentalsLayout::AccidentalsLayoutContext::init_constants() {
     align_offset_octaves_ = style.style_b(Sid::ALIGN_OFFSET_OCTAVE_ACCIDENTALS);
 }
 
-void AccidentalsLayout::layout_accidentals(const loia::Vec<const Chord *> &chords, LayoutContext &ctx) {
+void AccidentalsLayout::layout_accidentals(loia::Span<const Chord *const> chords, LayoutContext &ctx) {
     loia::Vec<const Accidental *> all_accidentals;
     loia::Vec<const Accidental *> redundant_accidentals;
     loia::Vec<const Accidental *> invisible_accidentals;
@@ -119,7 +118,7 @@ void AccidentalsLayout::layout_accidentals(const loia::Vec<const Chord *> &chord
     do_accidental_placement(accidentals_layout_context);
 }
 
-void AccidentalsLayout::collect_accidentals(const loia::Vec<const Chord *> &chords, loia::Vec<const Accidental *> &all_accidentals,
+void AccidentalsLayout::collect_accidentals(loia::Span<const Chord *const> chords, loia::Vec<const Accidental *> &all_accidentals,
                                             loia::Vec<const Accidental *> &redundant_accidentals,
                                             loia::Vec<const Accidental *> &invisible_accidentals) {
     for (const Chord *chord : chords) {
@@ -139,7 +138,7 @@ void AccidentalsLayout::collect_accidentals(const loia::Vec<const Chord *> &chor
     }
 }
 
-bool AccidentalsLayout::accidental_is_redundant(const Accidental *acc, const loia::Vec<const Accidental *> &all_accidentals) {
+bool AccidentalsLayout::accidental_is_redundant(const Accidental *acc, loia::Span<const Accidental *const> all_accidentals) {
     for (const Accidental *other_acc : all_accidentals) {
         if (other_acc->accidental_type() == acc->accidental_type() && other_acc->line() == acc->line()) {
             return true;
@@ -232,7 +231,7 @@ void AccidentalsLayout::merge_adjacent_sub_groups_if_too_small(AccidentalsLayout
 }
 
 void AccidentalsLayout::merge_sub_groups_with_octaves_across(AccidentalsLayoutContext &ctx) {
-    auto is_octave_across_groups = [&ctx](const loia::Vec<const Accidental *> &group1, const loia::Vec<const Accidental *> &group2) {
+    auto is_octave_across_groups = [&ctx](loia::Span<const Accidental *const> group1, loia::Span<const Accidental *const> group2) {
         for (const Accidental *acc1 : group1) {
             for (const Accidental *octave_acc : lookup_accidental_list(ctx.octaves, acc1)) {
                 if (engrave::base::contains(group2, octave_acc)) {
@@ -340,12 +339,13 @@ void AccidentalsLayout::compute_ordering(loia::Vec<const Accidental *> &accident
     apply_ordering_offsets(ctx.store, accidentals);
 }
 
-AccidentalGroups AccidentalsLayout::split_into_priority_groups(loia::Vec<const Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+AccidentalGroups AccidentalsLayout::split_into_priority_groups(loia::Span<const Accidental *const> accidentals,
+                                                               AccidentalsLayoutContext &ctx) {
     AccidentalGroups groups;
 
     if (ctx.order_follow_note_displacement()) {
         AccidentalGroups note_split_groups = split_according_to_note_displacement(accidentals, ctx);
-        for (auto note_split_group : note_split_groups) {
+        for (const auto &note_split_group : note_split_groups) {
             AccidentalGroups accid_split_groups = split_according_to_accid_displacement(note_split_group, ctx);
             groups.append_range(accid_split_groups.as_span());
         }
@@ -366,7 +366,7 @@ AccidentalGroups AccidentalsLayout::split_into_priority_groups(loia::Vec<const A
     return groups;
 }
 
-AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(loia::Vec<const Accidental *> &accidentals,
+AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(loia::Span<const Accidental *const> accidentals,
                                                                           const AccidentalsLayoutContext &ctx) {
     AccidentalGroups sub_groups = group_accidentals_by_x_pos(accidentals, ctx);
 
@@ -383,7 +383,7 @@ AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(loia::
     return sub_groups;
 }
 
-AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(loia::Vec<const Accidental *> &accidentals,
+AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(loia::Span<const Accidental *const> accidentals,
                                                                const AccidentalsLayoutContext &ctx) {
     loia::BTreeMap<double, loia::Vec<const Accidental *>> groups_of_equal_x;
 
@@ -448,7 +448,7 @@ void AccidentalsLayout::move_octaves_to_second_group(const AccidentalsLayoutCont
     }
 }
 
-AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(loia::Vec<const Accidental *> &accidentals,
+AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(loia::Span<const Accidental *const> accidentals,
                                                                          const AccidentalsLayoutContext &ctx) {
     AccidentalGroups sub_groups = group_accidentals_by_note_x_pos(accidentals);
 
@@ -465,7 +465,7 @@ AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(loia::V
     return sub_groups;
 }
 
-AccidentalGroups AccidentalsLayout::group_accidentals_by_note_x_pos(const loia::Vec<const Accidental *> &accidentals) {
+AccidentalGroups AccidentalsLayout::group_accidentals_by_note_x_pos(loia::Span<const Accidental *const> accidentals) {
     AccidentalGroups sub_groups;
 
     loia::BTreeMap<double, loia::Vec<const Accidental *>> groups_of_equal_note_x;
@@ -537,7 +537,7 @@ void AccidentalsLayout::compute_ordering_with_least_columns(loia::Vec<const Acci
     loia::Vec<const Accidental *> compact_ordered = accidentals;
     compute_compact_ordering(compact_ordered, ctx);
 
-    auto total_columns = [&](loia::Vec<const Accidental *> &acc_group) {
+    auto total_columns = [&](loia::Span<const Accidental *const> acc_group) {
         loia::HashMap<const Accidental *, int> accidental_column;
         accidental_column[acc_group.front()] = 0;
         int max_column = 0;
@@ -656,7 +656,7 @@ void AccidentalsLayout::compute_compact_ordering(loia::Vec<const Accidental *> &
 
 void AccidentalsLayout::find_and_insert_second(const Accidental *acc, loia::Vec<const Accidental *> &accidentals_placed,
                                                AccidentalsVectorView &accidentals_to_place, AccidentalsLayoutContext &ctx) {
-    const loia::Vec<const Accidental *> &seconds = lookup_accidental_list(ctx.seconds, acc);
+    loia::Span<const Accidental *const> seconds = lookup_accidental_list(ctx.seconds, acc);
     for (const Accidental *second_acc : seconds) {
         const bool removed = accidentals_to_place.remove(second_acc);
         if (removed) {
@@ -675,7 +675,7 @@ bool AccidentalsLayout::find_and_insert_octave(const Accidental *acc, loia::Vec<
                                                bool accept_above, bool accept_below) {
     bool found_octave = false;
     int this_line = acc->line();
-    const loia::Vec<const Accidental *> &octaves = lookup_accidental_list(ctx.octaves, acc);
+    loia::Span<const Accidental *const> octaves = lookup_accidental_list(ctx.octaves, acc);
     for (const Accidental *octave_acc : octaves) {
         const bool removed = accidentals_to_place.remove_if([&](const Accidental *a) {
             if (a == octave_acc) {

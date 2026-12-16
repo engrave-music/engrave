@@ -100,7 +100,12 @@ void TLayout::layout_item(const EngravingItem *item, LayoutContext &ctx) {
         case ElementType::FRET_DIAGRAM:
             layout_fret_diagram(item_cast<const FretDiagram *>(item), static_cast<FretDiagram::LayoutData *>(ldata), ctx);
             break;
+        case ElementType::GLISSANDO: layout_glissando(item_cast<const Glissando *>(item), ctx); break;
+        case ElementType::GRADUAL_TEMPO_CHANGE: layout_gradual_tempo_change(item_cast<const GradualTempoChange *>(item), ctx); break;
+        case ElementType::GUITAR_BEND: layout_guitar_bend(item_cast<const GuitarBend *>(item), ctx); break;
+        case ElementType::HAIRPIN: layout_hairpin(item_cast<const Hairpin *>(item), ctx); break;
         case ElementType::HAMMER_ON_PULL_OFF: layout_hammer_on_pull_off(item_cast<const HammerOnPullOff *>(item), ctx); break;
+        case ElementType::HARMONIC_MARK: layout_value_line(item_cast<const HarmonicMark *>(item), ctx); break;
         case ElementType::HARP_DIAGRAM:
             layout_harp_pedal_diagram(item_cast<const HarpPedalDiagram *>(item), static_cast<HarpPedalDiagram::LayoutData *>(ldata));
             break;
@@ -118,6 +123,8 @@ void TLayout::layout_item(const EngravingItem *item, LayoutContext &ctx) {
             break;
         case ElementType::LAISSEZ_VIB: layout_laissez_vib(item_cast<const LaissezVib *>(item)); break;
         case ElementType::LAYOUT_BREAK: break;
+        case ElementType::LET_RING: layout_let_ring(item_cast<const LetRing *>(item), ctx); break;
+        case ElementType::LYRICS: layout_lyrics(item_cast<const Lyrics *>(item), ctx); break;
         case ElementType::MARKER: layout_marker(item_cast<const Marker *>(item), static_cast<Marker::LayoutData *>(ldata), ctx); break;
         case ElementType::MEASURE_NUMBER:
             layout_measure_number(item_cast<const MeasureNumber *>(item), static_cast<MeasureNumber::LayoutData *>(ldata), ctx);
@@ -133,18 +140,24 @@ void TLayout::layout_item(const EngravingItem *item, LayoutContext &ctx) {
         case ElementType::NOTEHEAD:
             layout_symbol(item_cast<const NoteHead *>(item), static_cast<NoteHead::LayoutData *>(ldata), ctx);
             break;
+        case ElementType::NOTELINE: layout_note_line(item_cast<const NoteLine *>(item), ctx); break;
         case ElementType::ORNAMENT:
             layout_ornament(item_cast<const Ornament *>(item), static_cast<Ornament::LayoutData *>(ldata), ctx.conf());
             break;
+        case ElementType::OTTAVA: layout_ottava(item_cast<const Ottava *>(item), ctx); break;
+        case ElementType::PALM_MUTE: layout_palm_mute(item_cast<const PalmMute *>(item), ctx); break;
         case ElementType::PARENTHESIS:
             layout_parenthesis(item_cast<const Parenthesis *>(item), static_cast<Parenthesis::LayoutData *>(ldata), ctx);
             break;
+        case ElementType::PEDAL: layout_pedal(item_cast<const Pedal *>(item), ctx); break;
+        case ElementType::PICK_SCRAPE: layout_value_line(item_cast<const PickScrape *>(item), ctx); break;
         case ElementType::PLAY_COUNT_TEXT:
             layout_play_count_text(item_cast<const PlayCountText *>(item), static_cast<PlayCountText::LayoutData *>(ldata));
             break;
         case ElementType::PLAYTECH_ANNOTATION:
             layout_play_tech_annotation(item_cast<const PlayTechAnnotation *>(item), static_cast<PlayTechAnnotation::LayoutData *>(ldata));
             break;
+        case ElementType::RASGUEADO: layout_value_line(item_cast<const Rasgueado *>(item), ctx); break;
         case ElementType::REHEARSAL_MARK:
             layout_rehearsal_mark(item_cast<const RehearsalMark *>(item), static_cast<RehearsalMark::LayoutData *>(ldata));
             break;
@@ -180,6 +193,7 @@ void TLayout::layout_item(const EngravingItem *item, LayoutContext &ctx) {
             layout_tempo_text(item_cast<const TempoText *>(item), static_cast<TempoText::LayoutData *>(ldata));
             break;
         case ElementType::TEXT: layout_text(item_cast<const Text *>(item), static_cast<Text::LayoutData *>(ldata)); break;
+        case ElementType::TEXTLINE: layout_text_line(item_cast<const TextLine *>(item), ctx); break;
         case ElementType::TIE: layout_tie(item_cast<const Tie *>(item), ctx); break;
         case ElementType::TIMESIG: layout_time_sig(item_cast<const TimeSig *>(item), static_cast<TimeSig::LayoutData *>(ldata), ctx); break;
         case ElementType::TIME_TICK_ANCHOR: layout_time_tick_anchor(static_cast<const TimeTickAnchor *>(item), ctx); break;
@@ -188,35 +202,15 @@ void TLayout::layout_item(const EngravingItem *item, LayoutContext &ctx) {
         case ElementType::TREMOLOBAR:
             layout_tremolo_bar(item_cast<const TremoloBar *>(item), static_cast<TremoloBar::LayoutData *>(ldata));
             break;
+        case ElementType::TRILL: layout_trill(item_cast<const Trill *>(item), ctx); break;
         case ElementType::TRIPLET_FEEL:
             layout_triplet_feel(item_cast<const TripletFeel *>(item), static_cast<TripletFeel::LayoutData *>(ldata));
             break;
         case ElementType::TUPLET: layout_tuplet(item_cast<const Tuplet *>(item), ctx); break;
-        default: LOGE() << "not found in const layout types item: " << item->type_name(); DO_ASSERT(false);
-    }
-}
-
-void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
-    switch (item->type()) {
-        case ElementType::GLISSANDO: layout_glissando(item_cast<Glissando *>(item), ctx); break;
-        case ElementType::GRADUAL_TEMPO_CHANGE: layout_gradual_tempo_change(item_cast<GradualTempoChange *>(item), ctx); break;
-        case ElementType::GUITAR_BEND: layout_guitar_bend(item_cast<GuitarBend *>(item), ctx); break;
-        case ElementType::HAIRPIN: layout_hairpin(item_cast<Hairpin *>(item), ctx); break;
-        case ElementType::HARMONIC_MARK: layout_value_line(item_cast<HarmonicMark *>(item), ctx); break;
-        case ElementType::LET_RING: layout_let_ring(item_cast<LetRing *>(item), ctx); break;
-        case ElementType::LYRICS: layout_lyrics(item_cast<Lyrics *>(item), ctx); break;
-        case ElementType::NOTELINE: layout_note_line(item_cast<NoteLine *>(item), ctx); break;
-        case ElementType::OTTAVA: layout_ottava(item_cast<Ottava *>(item), ctx); break;
-        case ElementType::PALM_MUTE: layout_palm_mute(item_cast<PalmMute *>(item), ctx); break;
-        case ElementType::PEDAL: layout_pedal(item_cast<Pedal *>(item), ctx); break;
-        case ElementType::PICK_SCRAPE: layout_value_line(item_cast<PickScrape *>(item), ctx); break;
-        case ElementType::RASGUEADO: layout_value_line(item_cast<Rasgueado *>(item), ctx); break;
-        case ElementType::TEXTLINE: layout_text_line(item_cast<TextLine *>(item), ctx); break;
-        case ElementType::TRILL: layout_trill(item_cast<Trill *>(item), ctx); break;
-        case ElementType::VIBRATO: layout_vibrato(item_cast<Vibrato *>(item), ctx); break;
-        case ElementType::VOLTA: layout_volta(item_cast<Volta *>(item), ctx); break;
-        case ElementType::WHAMMY_BAR: layout_value_line(item_cast<WhammyBar *>(item), ctx); break;
-        default: layout_item(static_cast<const EngravingItem *>(item), ctx); break;
+        case ElementType::VIBRATO: layout_vibrato(item_cast<const Vibrato *>(item), ctx); break;
+        case ElementType::VOLTA: layout_volta(item_cast<const Volta *>(item), ctx); break;
+        case ElementType::WHAMMY_BAR: layout_value_line(item_cast<const WhammyBar *>(item), ctx); break;
+        default: LOGE() << "not found in layout types item: " << item->type_name(); DO_ASSERT(false);
     }
 }
 
@@ -2154,7 +2148,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
     }
 }
 
-void TLayout::layout_glissando(Glissando *item, LayoutContext &ctx) {
+void TLayout::layout_glissando(const Glissando *item, LayoutContext &ctx) {
 
     TLayout::layout_value_line(item, ctx);
 
@@ -2380,14 +2374,14 @@ void TLayout::layout_gradual_tempo_change_segment(const GradualTempoChange *gtc,
     do_layout_gradual_tempo_change_segment(gtc, seg_idx, seg, ctx);
 }
 
-void TLayout::layout_gradual_tempo_change(GradualTempoChange *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_gradual_tempo_change(const GradualTempoChange *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
-void TLayout::layout_guitar_bend(GuitarBend *item, LayoutContext &ctx, System *system) {
+void TLayout::layout_guitar_bend(const GuitarBend *item, LayoutContext &ctx, System *system) {
     item->compute_bend_text(ctx.mut_layout_data());
 
     GuitarBendLayout::update_segments_and_layout(item, ctx, system);
 
-    item->update_hold_line();
+    item->update_hold_line(ctx.mut_layout_data());
     if (item->has_hold_line()) {
         GuitarBendLayout::update_hold_segments_and_layout(item, ctx, system);
     }
@@ -2623,7 +2617,7 @@ void TLayout::manage_hairpin_snapping(const Hairpin *hp, loia::u32 seg_idx, Text
     }
 }
 
-void TLayout::layout_hairpin(Hairpin *item, LayoutContext &ctx) {
+void TLayout::layout_hairpin(const Hairpin *item, LayoutContext &ctx) {
     ctx.mut_ldata(item)->set_pos(0.0, 0.0);
     layout_text_line_base(item, ctx);
 }
@@ -3105,7 +3099,7 @@ void TLayout::layout_ledger_line(const Chord *chord, Chord::LedgerLineData &ll, 
     }
 }
 
-void TLayout::layout_let_ring(LetRing *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_let_ring(const LetRing *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_let_ring_segment(const LetRing *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const StaffType *st_type = item->staff_type();
@@ -3122,7 +3116,7 @@ void TLayout::layout_let_ring_segment(const LetRing *item, TextLineBaseSegmentDa
                                          seg.pos);
 }
 
-void TLayout::layout_lyrics(Lyrics *item, LayoutContext &ctx) { LyricsLayout::layout(item, ctx); }
+void TLayout::layout_lyrics(const Lyrics *item, LayoutContext &ctx) { LyricsLayout::layout(item, ctx); }
 
 void TLayout::layout_value_line_segment(const SLine *line, loia::u32 seg_idx, LineSegmentDataBase &seg, LayoutContext &ctx) {
     switch (line->type()) {
@@ -3198,7 +3192,7 @@ void TLayout::layout_measure_base(const MeasureBase *item, LayoutContext &ctx) {
 
 void TLayout::layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, LayoutContext &ctx) {
 
-    for (EngravingItem *e : item->el()) {
+    for (const EngravingItem *e : item->el()) {
         if (e->is_layout_break() || e->is_marker() || e->is_jump()) {
             continue;
         }
@@ -3625,13 +3619,13 @@ void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata,
 
     for (loia::usize i = 0; i < item->accidentals_above_and_below().size(); ++i) {
         bool above = (i == 0);
-        Accidental *accidental = item->accidentals_above_and_below()[i];
+        const Accidental *accidental = item->accidentals_above_and_below()[i];
         if (!accidental) {
             continue;
         }
         Accidental::LayoutData *acc_l_data = conf.mut_ldata(accidental);
 
-        accidental->compute_mag();
+        accidental->compute_mag(conf.mut_layout_data());
 
         acc_l_data->set_mag(acc_l_data->mag() * ornament_accidental_mag);
         acc_l_data->syms.clear(); // Invalidate
@@ -3675,9 +3669,11 @@ void TLayout::layout_ornament_cue_note(const Ornament *item, LayoutContext &ctx)
     }
 
     ChordLayout::layout_note_lines(ctx.mut_layout_data(), cue_note_chord);
-    ChordLayout::layout_chords3(loia::Vec<const Chord *>::of(cue_note_chord), loia::Vec<const Note *>::of(cue_note), item->staff(), ctx);
-    ChordLayout::layout_ledger_lines(loia::Vec<const Chord *>::of(cue_note_chord), ctx);
-    AccidentalsLayout::layout_accidentals(loia::Vec<const Chord *>::of(cue_note_chord), ctx);
+    const Chord *const cue_chords[] = {cue_note_chord};
+    const Note *const cue_notes[] = {cue_note};
+    ChordLayout::layout_chords3(cue_chords, cue_notes, item->staff(), ctx);
+    ChordLayout::layout_ledger_lines(cue_chords, ctx);
+    AccidentalsLayout::layout_accidentals(cue_chords, ctx);
     layout_chord(cue_note_chord, ctx);
 
     Shape note_shape = cue_note_chord->shape();
@@ -3695,7 +3691,7 @@ void TLayout::layout_ornament_cue_note(const Ornament *item, LayoutContext &ctx)
     ctx.mut_ldata(cue_note_chord)->set_pos_x(min_dist);
 }
 
-void TLayout::layout_ottava(Ottava *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_ottava(const Ottava *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_ottava_segment(const Ottava *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -3704,7 +3700,7 @@ void TLayout::layout_ottava_segment(const Ottava *item, TextLineBaseSegmentData 
                                          seg.pos);
 }
 
-void TLayout::layout_palm_mute(PalmMute *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_palm_mute(const PalmMute *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_palm_mute_segment(const PalmMute *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const StaffType *st_type = item->staff_type();
@@ -3725,7 +3721,7 @@ void TLayout::layout_parenthesis(const Parenthesis *item, Parenthesis::LayoutDat
     ParenthesisLayout::layout_parenthesis(item, ldata, ctx);
 }
 
-void TLayout::layout_pedal(Pedal *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_pedal(const Pedal *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_pedal_segment(const Pedal *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -3903,12 +3899,8 @@ void TLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const Layou
     RestLayout::layout_rest(item, ldata, ctx);
 }
 
-void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
-    // Authored anchors have already been resolved by normalization.
-    if (item->is_layout_owned()) {
-        item->compute_start_element();
-        item->compute_end_element();
-    }
+void TLayout::layout_value_line(const SLine *item, LayoutContext &ctx) {
+    auto &store = ctx.mut_layout_data();
 
     System *s1 = nullptr;
     System *s2 = nullptr;
@@ -3933,7 +3925,7 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
 
     const loia::u32 seg_count = static_cast<loia::u32>(item->value_line_segment_count());
     if (segments_needed != seg_count) {
-        item->fixup_value_line_segments(segments_needed);
+        item->fixup_value_line_segments(segments_needed, store);
     }
 
     loia::u32 seg_idx = 0;
@@ -3942,8 +3934,8 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
         if (system->vbox()) {
             continue;
         }
-        item->move_value_line_segment_to_system(seg_idx, system);
-        LineSegmentDataBase *line_segm = item->value_line_segment_at(seg_idx);
+        item->move_value_line_segment_to_system(seg_idx, system, store);
+        LineSegmentDataBase *line_segm = item->value_line_segment_at(seg_idx, store);
         if (segments_needed > seg_count && seg_idx >= seg_count &&
             !item->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, Pid::OFFSET)) {
             if (seg_count > 0) {
@@ -3983,7 +3975,8 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
     }
 }
 
-void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
+void TLayout::layout_note_anchored_value_line(const SLine *item, LayoutContext &ctx) {
+    auto &store = ctx.mut_layout_data();
     EngravingItem::LayoutData *ldata = ctx.mut_ldata(item);
     double spatium_value = item->spatium();
     const Note *start_anchor = to_note(item->start_element());
@@ -3991,8 +3984,8 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     const Chord *start_chord = start_anchor->chord();
     const Chord *end_chord = end_anchor->chord();
     const loia::usize seg_count = item->value_line_segment_count();
-    LineSegmentDataBase *start_seg = item->front_value_line_segment();
-    LineSegmentDataBase *end_seg = item->back_value_line_segment();
+    LineSegmentDataBase *start_seg = item->front_value_line_segment(store);
+    LineSegmentDataBase *end_seg = item->back_value_line_segment(store);
 
     PointF start_offset = (start_chord->staff()->is_tab_staff(start_chord->tick())) ? PointF(start_anchor->ldata()->bbox().right(), 0.0) :
                                                                                       PointF(start_anchor->head_width() * 0.5, 0.0);
@@ -4040,11 +4033,11 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     double x_curr = 0.0;
     double y_curr;
     for (loia::usize i = 0; i + 1 < seg_count; ++i) {
-        LineSegmentDataBase *segm = item->value_line_segment_at(i);
+        LineSegmentDataBase *segm = item->value_line_segment_at(i, store);
         x_curr += segm->p2.x();
         y_curr = start_y + ratio * x_curr;
         segm->p2.ry() = y_curr - segm->pos.y();
-        LineSegmentDataBase *next_seg = item->value_line_segment_at(i + 1);
+        LineSegmentDataBase *next_seg = item->value_line_segment_at(i + 1, store);
         y_curr += y_staff_difference(next_seg->system, segm->system, track2staff(item->track2()));
         next_seg->p2.ry() += next_seg->pos.y() - y_curr;
         next_seg->pos.set_y(y_curr);
@@ -4084,7 +4077,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     end_seg->p2 = end_seg->p2 + end_offset;
 
     for (loia::u32 i = 0; i < static_cast<loia::u32>(seg_count); ++i) {
-        layout_value_line_segment(item, i, *item->value_line_segment_at(i), ctx);
+        layout_value_line_segment(item, i, *item->value_line_segment_at(i, store), ctx);
     }
 
     PointF end_anchor_page_pos = end_anchor->page_pos();
@@ -4101,7 +4094,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     ldata->set_bbox(r.adjusted(-lw, -lw, lw, lw));
 }
 
-void TLayout::layout_note_line(NoteLine *item, LayoutContext &ctx) {
+void TLayout::layout_note_line(const NoteLine *item, LayoutContext &ctx) {
 
     TLayout::layout_value_line(item, ctx);
 
@@ -4166,7 +4159,7 @@ void TLayout::layout_spacer(const Spacer *item, LayoutContext &ctx) {
     ldata->set_bbox(bb);
 }
 
-void TLayout::layout_spanner(Spanner *item, LayoutContext &ctx) { layout_item(item, ctx); }
+void TLayout::layout_spanner(const Spanner *item, LayoutContext &ctx) { layout_item(item, ctx); }
 
 void TLayout::layout_staff_lines(const Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx) {
     layout_for_width(m, staff_idx, data, m->width(), ctx);
@@ -4704,7 +4697,7 @@ Shape TLayout::recalculate_text_line_base_segment_shape(const TextLineBase *tl, 
 
 void TLayout::layout_text(const Text *item, Text::LayoutData *ldata) { TextLayout::layout_base_text_base(item, ldata); }
 
-void TLayout::layout_text_line(TextLine *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_text_line(const TextLine *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_text_line_segment(const TextLine *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -4807,7 +4800,7 @@ static void init_text_line_value_text(const TextLineBase *tl, const TextLineBase
     vt.visible = seg.visible;
 }
 
-void TLayout::layout_text_line_base(TextLineBase *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_text_line_base(const TextLineBase *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_text_line_base_segment(const TextLineBase *tl, TextLineBaseSegmentData &seg, LayoutContext &) {
     seg.npoints = 0;
@@ -5418,7 +5411,7 @@ void TLayout::fill_trill_segment_shape(const Trill *trill, SymbolLineSegmentData
 
 void TLayout::layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutData *ldata) { layout_system_text(item, ldata); }
 
-void TLayout::layout_trill(Trill *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_trill(const Trill *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_tuplet(const Tuplet *item, LayoutContext &ctx) { TupletLayout::layout(item, ctx); }
 
@@ -5504,7 +5497,7 @@ void TLayout::layout_vibrato_segment(const Vibrato *vibrato, SymbolLineSegmentDa
                                          seg.pos);
 }
 
-void TLayout::layout_vibrato(Vibrato *item, LayoutContext &ctx) {
+void TLayout::layout_vibrato(const Vibrato *item, LayoutContext &ctx) {
     layout_value_line(item, ctx);
 
     if (item->vibrato_segments().empty()) {
@@ -5513,7 +5506,7 @@ void TLayout::layout_vibrato(Vibrato *item, LayoutContext &ctx) {
     }
 }
 
-void TLayout::layout_volta(Volta *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
+void TLayout::layout_volta(const Volta *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_volta_segment(const Volta *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -5571,19 +5564,16 @@ double TLayout::volta_mid_end_segment_start_x(const Volta *volta, System *system
     return key_sig->x() + key_sym.x_pos.val() + x_cutout + ref_seg->x() + first_measure->x();
 }
 
-loia::u32 TLayout::layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx) {
+loia::u32 TLayout::layout_system_value_s_line(const SLine *line, System *system, LayoutContext &ctx) {
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    const loia::u32 seg_idx = line->get_next_value_line_segment(system);
-    LineSegmentDataBase *line_segm = line->value_line_segment_at(seg_idx);
+    auto &store = ctx.mut_layout_data();
+    const loia::u32 seg_idx = line->get_next_value_line_segment(system, store);
+    LineSegmentDataBase *line_segm = line->value_line_segment_at(seg_idx, store);
 
     SpannerSegmentType sst;
     if (line->tick() >= stick) {
-        if (line->is_layout_owned()) {
-            line->compute_start_element();
-            if (!line->is_layout_copy()) line->compute_end_element();
-        }
         if (line->tick2() < etick) {
             sst = SpannerSegmentType::SINGLE;
         } else if (line->tick2() == etick) {
@@ -5600,9 +5590,6 @@ loia::u32 TLayout::layout_system_value_s_line(SLine *line, System *system, Layou
         sst = SpannerSegmentType::MIDDLE;
     } else {
         sst = SpannerSegmentType::END;
-    }
-    if (line->is_layout_copy() && line->tick2() >= stick && line->tick2() <= etick) {
-        line->compute_end_element();
     }
     if (line->has_voice_assignment_properties()) {
         ctx.mut_ldata(to_hairpin(line))->voice_placement =
@@ -5651,7 +5638,7 @@ loia::u32 TLayout::layout_system_value_s_line(SLine *line, System *system, Layou
     return seg_idx;
 }
 
-loia::u32 TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx) {
+loia::u32 TLayout::layout_system_lyrics_line(const LyricsLine *line, System *system, LayoutContext &ctx) {
     if (!line->is_partial_lyrics_line() && !line->lyrics()) {
         return loia::max_value<loia::u32>();
     }
@@ -5659,20 +5646,14 @@ loia::u32 TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, L
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    const loia::u32 seg_idx = line->get_next_value_line_segment(system);
-    LyricsLineSegmentData *line_segm = line->lyrics_segment_at(seg_idx);
+    auto &store = ctx.mut_layout_data();
+    const loia::u32 seg_idx = line->get_next_value_line_segment(system, store);
+    auto *line_segm = static_cast<LyricsLineSegmentData *>(line->value_line_segment_at(seg_idx, store));
 
     SpannerSegmentType sst;
     if (line->tick() >= stick) {
-        if (line->is_layout_owned() && !line->is_partial_lyrics_line()) {
-            TLayout::layout_lyrics_line(line);
-        }
         if (line->ticks().is_zero() && line->is_end_melisma()) {
             return loia::max_value<loia::u32>();
-        }
-        if (line->is_layout_owned()) {
-            line->compute_start_element();
-            line->compute_end_element();
         }
         sst = line->tick2() <= etick ? SpannerSegmentType::SINGLE : SpannerSegmentType::BEGIN;
     } else if (line->tick() < stick && line->tick2() > etick) {

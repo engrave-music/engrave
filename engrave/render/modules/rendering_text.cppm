@@ -91,14 +91,14 @@ private:
 public:
     LyricsLayout() = default;
 
-    static void layout(Lyrics *item, LayoutContext &ctx);
+    static void layout(const Lyrics *item, LayoutContext &ctx);
     static void layout(LyricsLine *item);
     static void layout(const LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
 
     static void compute_vertical_positions(System *system, LayoutContext &ctx);
 
 private:
-    static void create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx);
+    static void create_or_remove_lyrics_line(const Lyrics *item, LayoutContext &ctx);
 
     static void layout_melisma_line(const LyricsLine *line, LyricsLineSegmentData &seg);
     static void layout_dashes(const LyricsLine *line, LyricsLineSegmentData &seg);

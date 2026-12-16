@@ -607,8 +607,8 @@ Note *SLine::guess_final_note(Note *start_note) {
         }
         chord = to_chord(chord->parent());
     } else {
-        loia::Vec<Chord *> graces = chord->grace_notes_after();
-        if (graces.size() > 0) {
+        const auto graces = chord->grace_notes_after();
+        if (!graces.empty()) {
             return graces.front()->up_note();
         }
     }

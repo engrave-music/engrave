@@ -269,8 +269,8 @@ Note *Glissando::guess_initial_note(Chord *chord) {
             }
         case NoteType::NORMAL: {
             // if chord has grace notes before, the last one is the previous note
-            loia::Vec<Chord *> graces = chord->grace_notes_before();
-            if (graces.size() > 0) {
+            const auto graces = chord->grace_notes_before();
+            if (!graces.empty()) {
                 return graces.back()->up_note();
             }
         } break; // else process to standard case
@@ -308,8 +308,8 @@ Note *Glissando::guess_initial_note(Chord *chord) {
             // if we found a target previous chord
             if (target) {
                 // if chord has grace notes after, the last one is the previous note
-                loia::Vec<Chord *> graces = target->grace_notes_after();
-                if (graces.size() > 0) {
+                const auto graces = target->grace_notes_after();
+                if (!graces.empty()) {
                     return graces.back()->up_note();
                 }
                 return target->up_note(); // if no grace after, return top note

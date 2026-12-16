@@ -53,6 +53,154 @@ struct TremAnchor {
     double y2 = 0.;
 };
 
+// Zero-allocation lazy view over a Beam's rendered ChordRest members.
+// Wraps LayoutData::members as a contiguous span when populated; otherwise
+// lazily resolves non-null ChordRestIds from the beam's source elements.
+struct BeamElementsView {
+    struct Iterator {
+        using value_type = const ChordRest *;
+        using difference_type = loia::isize;
+        using reference = const ChordRest *;
+        using pointer = const ChordRest *const *;
+
+        const Score *score = nullptr;
+        const ChordRest *const *members = nullptr;
+        const ChordRestId *ids = nullptr;
+        loia::usize count = 0;
+        loia::usize index = 0;
+
+        inline const ChordRest *operator*() const noexcept {
+            if (!score) {
+                return members[index];
+            }
+            return resolve_dom_handle(score, ids[index]);
+        }
+
+        inline Iterator &operator++() noexcept {
+            ++index;
+            if (score) {
+                skip_nulls();
+            }
+            return *this;
+        }
+
+        inline Iterator operator++(int) noexcept {
+            auto prev = *this;
+            ++*this;
+            return prev;
+        }
+
+        inline bool operator==(const Iterator &other) const noexcept { return index == other.index; }
+
+        inline void skip_nulls() noexcept {
+            while (index < count && !resolve_dom_handle(score, ids[index])) {
+                ++index;
+            }
+        }
+    };
+
+    const Score *score_ = nullptr;
+    const ChordRest *const *members_ = nullptr;
+    const ChordRestId *ids_ = nullptr;
+    loia::usize count_ = 0;
+
+    constexpr BeamElementsView() noexcept = default;
+
+    inline explicit BeamElementsView(loia::Span<const ChordRest *const> members) noexcept
+        : score_(nullptr), members_(members.data()), ids_(nullptr), count_(members.size()) {}
+
+    inline BeamElementsView(const Score *score, loia::Span<const ChordRestId> ids) noexcept
+        : score_(score), members_(nullptr), ids_(score ? ids.data() : nullptr), count_(score ? ids.size() : 0) {}
+
+    inline Iterator begin() const noexcept {
+        Iterator it{score_, members_, ids_, count_, 0};
+        if (score_) {
+            it.skip_nulls();
+        }
+        return it;
+    }
+
+    inline Iterator end() const noexcept { return {score_, members_, ids_, count_, count_}; }
+
+    inline Iterator cbegin() const noexcept { return begin(); }
+
+    inline Iterator cend() const noexcept { return end(); }
+
+    inline bool empty() const noexcept {
+        if (!score_) {
+            return count_ == 0;
+        }
+        return begin() == end();
+    }
+
+    inline loia::usize size() const noexcept {
+        if (!score_) {
+            return count_;
+        }
+        loia::usize n = 0;
+        for (loia::usize i = 0; i < count_; ++i) {
+            if (resolve_dom_handle(score_, ids_[i])) {
+                ++n;
+            }
+        }
+        return n;
+    }
+
+    inline const ChordRest *front() const noexcept {
+        if (!score_) {
+            LOIA_DEBUG_ASSERT(count_ > 0);
+            return members_[0];
+        }
+        Iterator it = begin();
+        LOIA_DEBUG_ASSERT(it != end());
+        return *it;
+    }
+
+    inline const ChordRest *back() const noexcept {
+        if (!score_) {
+            LOIA_DEBUG_ASSERT(count_ > 0);
+            return members_[count_ - 1];
+        }
+        for (loia::usize i = count_; i > 0; --i) {
+            if (const ChordRest *cr = resolve_dom_handle(score_, ids_[i - 1])) {
+                return cr;
+            }
+        }
+        LOIA_DEBUG_ASSERT(false);
+        return nullptr;
+    }
+
+    inline const ChordRest *at(loia::usize index) const {
+        if (!score_) {
+            if (index < count_) {
+                return members_[index];
+            }
+            loia::panic("beam rendered element index");
+        }
+        for (loia::usize i = 0; i < count_; ++i) {
+            if (const ChordRest *cr = resolve_dom_handle(score_, ids_[i])) {
+                if (index-- == 0) {
+                    return cr;
+                }
+            }
+        }
+        loia::panic("beam rendered element index");
+    }
+
+    inline const ChordRest *operator[](loia::usize index) const { return at(index); }
+
+    inline loia::Vec<const ChordRest *> to_vec() const {
+        loia::Vec<const ChordRest *> res;
+        res.reserve(count_);
+        for (const ChordRest *cr : *this) {
+            res.push_back(cr);
+        }
+        return res;
+    }
+};
+
+static_assert(sizeof(void *) != 8 || sizeof(BeamElementsView) == 32);
+
 //---------------------------------------------------------
 //   @@ Beam
 //---------------------------------------------------------
@@ -102,8 +250,7 @@ public:
 
     bool empty() const;
 
-    loia::Vec<const ChordRest *> rendered_elements() const;
-    loia::Vec<const ChordRest *> &rendered_elements();
+    BeamElementsView rendered_elements() const;
     void add_rendered(const ChordRest *cr);
     void add_rendered(const ChordRest *cr, rendering::score::LayoutDataStore &store) const;
     void remove_rendered(const ChordRest *cr);

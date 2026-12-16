@@ -123,6 +123,8 @@ struct Factory {
     static Lyrics *copy_lyrics(Score *sc, const Lyrics &src);
 
     static LyricsLine *create_lyrics_line(DummyParentOr<EngravingItem> parent);
+    static LyricsLine *create_lyrics_line(EngravingItem *parent);
+    static LyricsLine *create_lyrics_line(const EngravingItem *parent);
     static LyricsLine *copy_lyrics_line(Score *sc, const LyricsLine &src);
 
     static Measure *create_measure(Score *parent);

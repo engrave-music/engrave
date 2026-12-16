@@ -461,7 +461,7 @@ Note *search_tie_note(const Note *note, const Segment *next_segment, const bool 
     } else {
         // normal chord
         // try to tie to grace note after if present
-        loia::Vec<Chord *> gna = chord->grace_notes_after();
+        const auto gna = chord->grace_notes_after();
         if (!gna.empty()) {
             Chord *gc = gna.front();
             note2 = gc->find_note(note->pitch());
@@ -487,7 +487,7 @@ Note *search_tie_note(const Note *note, const Segment *next_segment, const bool 
             continue;
         }
         // if there are grace notes before, try to tie to first one
-        loia::Vec<Chord *> gnb = c->grace_notes_before();
+        const auto gnb = c->grace_notes_before();
         if (!gnb.empty()) {
             Chord *gc = gnb.front();
             Note *gn2 = gc->find_note(note->pitch());
@@ -1233,13 +1233,13 @@ InstrumentTrackId make_instrument_track_id(const EngravingItem *item) {
     return track_id;
 }
 
-BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, bool rendered) {
+BoundarySegmentMoves boundary_segment_moves(const Measure &measure, const Measure &next, bool rendered) {
     BoundarySegmentMoves moves;
     const auto &score = *measure.score();
     const auto &style = score.style();
     const bool before = (measure.repeat_end() && style.style_b(Sid::CHANGES_BEFORE_BARLINE_REPEATS)) ||
                         (measure.repeat_jump() && style.style_b(Sid::CHANGES_BEFORE_BARLINE_OTHER_JUMPS));
-    const auto measures = before ? find_following_repeat_measures(&measure, rendered) : loia::Vec<Measure *>{};
+    const auto measures = before ? find_following_repeat_measures(&measure, rendered) : loia::Vec<const Measure *>{};
     auto change_applies_to_repeat_and_continuation = [&](const Segment &seg) -> bool {
         for (const Measure *repeat_measure : measures) {
             if (repeat_measure == &next) {
@@ -1292,7 +1292,7 @@ BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, boo
         return ClefToBarlinePosition::AUTO;
     };
     // Both directions use the same decision, so another pass never moves an AUTO clef back.
-    const auto inspect = [&](Segment &seg, bool current) {
+    const auto inspect = [&](const Segment &seg, bool current) {
         if (seg.tick() != (current ? measure.end_tick() : next.tick())) return;
         const bool clef = seg.is_clef_type();
         bool belongs_here;
@@ -1308,7 +1308,7 @@ BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, boo
         }
         if (current == belongs_here) return;
         if (!clef) {
-            auto &target = current ? next : measure;
+            const auto &target = current ? next : measure;
             const auto tick = current ? Fraction(0, 1) : measure.ticks();
             if (rendered ? target.rendered().find_segment_r(seg.segment_type(), tick) : target.find_segment_r(seg.segment_type(), tick)) {
                 moves.remove.push_back(&seg);
@@ -1317,11 +1317,11 @@ BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, boo
         }
         (current ? moves.to_next : moves.to_current).push_back(&seg);
     };
-    const auto visit = [&](Measure &m, bool current) {
+    const auto visit = [&](const Measure &m, bool current) {
         if (rendered) {
-            for (auto *seg : m.rendered()) inspect(*seg, current);
+            for (const auto *seg : m.rendered()) inspect(*seg, current);
         } else {
-            for (auto &seg : m.segments()) inspect(seg, current);
+            for (const auto &seg : m.segments()) inspect(seg, current);
         }
     };
     visit(measure, true);
@@ -1329,7 +1329,7 @@ BoundarySegmentMoves boundary_segment_moves(Measure &measure, Measure &next, boo
     return moves;
 }
 
-loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests) {
+loia::Vec<const Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests) {
     const MasterScore *master = measure->master_score();
     const Score *score = measure->score();
 
@@ -1337,7 +1337,7 @@ loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool
 
     const RepeatList &repeat_list = master->repeat_list(true);
 
-    loia::Vec<Measure *> measures;
+    loia::Vec<const Measure *> measures;
 
     for (auto it = repeat_list.begin(); it != repeat_list.end(); it++) {
         const RepeatSegment *rs = *it;
@@ -1349,9 +1349,9 @@ loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool
         // Get next segment
         const RepeatSegment *next_seg = *next_seg_it;
         const Measure *first_master_measure = next_seg->first_measure();
-        Measure *first_measure = first_master_measure ? (use_mm_rests ? score->tick2measure_mm(first_master_measure->tick()) :
-                                                                        score->tick2measure(first_master_measure->tick())) :
-                                                        nullptr;
+        const Measure *first_measure = first_master_measure ? (use_mm_rests ? score->tick2measure_mm(first_master_measure->tick()) :
+                                                                              score->tick2measure(first_master_measure->tick())) :
+                                                              nullptr;
         if (!first_measure) {
             continue;
         }
@@ -1398,7 +1398,7 @@ loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure) {
 }
 
 bool repeat_has_partial_lyric_line(const Measure *end_repeat_measure) {
-    const loia::Vec<Measure *> measures = find_following_repeat_measures(end_repeat_measure);
+    const loia::Vec<const Measure *> measures = find_following_repeat_measures(end_repeat_measure);
     const Score *score = end_repeat_measure->score();
 
     for (const Measure *measure : measures) {

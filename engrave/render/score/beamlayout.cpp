@@ -340,7 +340,7 @@ void BeamLayout::layout1(const Beam *item, LayoutContext &ctx) {
     }
 }
 
-void BeamLayout::layout2(const Beam *item, const LayoutContext &ctx, const loia::Vec<const ChordRest *> &chord_rests, SpannerSegmentType,
+void BeamLayout::layout2(const Beam *item, const LayoutContext &ctx, loia::Span<const ChordRest *const> chord_rests, SpannerSegmentType,
                          int frag) {
 
     auto *ldata = ctx.mut_ldata(item);
@@ -920,7 +920,9 @@ void BeamLayout::check_cross_pos_and_stem_consistency(const Beam *beam, LayoutCo
     int correct_cross_staff_idx = 0;
     bool inconsistency_found = false;
 
-    for (const ChordRest *cr : beam->rendered_elements()) {
+    // Chord relayout can detach the entire beam if a member suppresses its stem.
+    for (loia::usize i = 0; i < beam->rendered_elements().size(); ++i) {
+        const ChordRest *cr = beam->rendered_elements()[i];
         if (!cr->is_chord()) {
             continue;
         }
@@ -953,7 +955,7 @@ void BeamLayout::check_cross_pos_and_stem_consistency(const Beam *beam, LayoutCo
     }
 }
 
-void BeamLayout::create_beam_segments(const Beam *item, const LayoutContext &ctx, const loia::Vec<const ChordRest *> &chord_rests) {
+void BeamLayout::create_beam_segments(const Beam *item, const LayoutContext &ctx, loia::Span<const ChordRest *const> chord_rests) {
     item->clear_beam_segments(ctx.mut_layout_data());
 
     bool level_has_beam = false;

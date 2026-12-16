@@ -863,6 +863,10 @@ struct GraceNotesView {
 
     inline Iterator end() const { return {score, source, source->size(), after, filter_unplayable}; }
 
+    inline Iterator cbegin() const { return begin(); }
+
+    inline Iterator cend() const { return end(); }
+
     inline bool empty() const { return begin() == end(); }
 
     inline loia::usize size() const {
@@ -880,20 +884,22 @@ struct GraceNotesView {
 
     inline Chord *operator[](loia::usize index) const { return at(index); }
 
-    inline operator loia::Vec<Chord *>() const {
+    inline loia::Vec<Chord *> to_vec() const {
         loia::Vec<Chord *> res;
         for (Chord *c : *this) {
             res.push_back(c);
         }
         return res;
     }
+
+    inline operator loia::Vec<Chord *>() const { return to_vec(); }
 };
 
 struct GraceNotesGroup : loia::Vec<Chord *> {
 public:
-    inline explicit GraceNotesGroup(Chord *c = nullptr) noexcept : parent_value(c) {}
+    inline explicit GraceNotesGroup(const Chord *c = nullptr) noexcept : parent_value(c) {}
 
-    inline Chord *parent() const noexcept { return parent_value; }
+    inline const Chord *parent() const noexcept { return parent_value; }
 
     inline PointF pos() const noexcept { return pos_value; }
 
@@ -903,15 +909,16 @@ public:
 
     inline void set_shape(const Shape &s) { shape_value = s; }
 
-    inline Segment *appended_segment() const noexcept { return appended_segment_value; }
+    inline const Segment *appended_segment() const noexcept { return appended_segment_value; }
 
-    inline void set_appended_segment(Segment *s) noexcept { appended_segment_value = s; }
+    inline void set_appended_segment(const Segment *s) noexcept { appended_segment_value = s; }
 
     void add_to_shape();
+    void add_to_shape(rendering::score::LayoutDataStore &store);
 
 private:
-    Chord *parent_value = nullptr;
-    Segment *appended_segment_value = nullptr; // the GraceNotesGroup is appended to this segment
+    const Chord *parent_value = nullptr;
+    const Segment *appended_segment_value = nullptr; // the GraceNotesGroup is appended to this segment
     PointF pos_value;
     Shape shape_value;
 };

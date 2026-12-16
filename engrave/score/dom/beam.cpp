@@ -149,32 +149,11 @@ bool Beam::contains(const ChordRest *cr) const {
     return loia::find(elements_.begin(), elements_.end(), id) != elements_.end();
 }
 
-loia::Vec<const ChordRest *> Beam::rendered_elements() const {
+BeamElementsView Beam::rendered_elements() const {
     if (has_layout_data() && ldata()->members) {
-        return *ldata()->members;
+        return BeamElementsView{ldata()->members->as_span()};
     }
-    const auto resolved = elements();
-    loia::Vec<const ChordRest *> result;
-    result.reserve(resolved.size());
-    for (const ChordRest *cr : resolved) {
-        result.push_back(cr);
-    }
-    return result;
-}
-
-loia::Vec<const ChordRest *> &Beam::rendered_elements() {
-    auto *data = mutldata();
-    if (!data->members) {
-        loia::Vec<const ChordRest *> resolved;
-        resolved.reserve(elements_.size());
-        for (ChordRestId id : elements_) {
-            if (const ChordRest *cr = resolve(id)) {
-                resolved.push_back(cr);
-            }
-        }
-        data->members = loia::move(resolved);
-    }
-    return *data->members;
+    return BeamElementsView{score(), elements_.as_span()};
 }
 
 void Beam::add_rendered(const ChordRest *cr, rendering::score::LayoutDataStore &store) const {

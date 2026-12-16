@@ -238,7 +238,7 @@ void TremoloLayout::layout_two_notes_tremolo(const TremoloTwoChord *item, const 
         return;
     }
     ldata->set_pos_y(0.);
-    loia::Vec<const ChordRest *> chord_rests = loia::Vec<const ChordRest *>::of(item->chord1(), item->chord2());
+    const loia::Array<const ChordRest *, 2> chord_rests{item->chord1(), item->chord2()};
     loia::Vec<BeamBase::NotePosition> notes;
     double mag = 0.0;
 

@@ -207,6 +207,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(LyricsLine)
 
     LyricsLine(DummyParentOr<EngravingItem> parent);
+    LyricsLine(const EngravingItem *parent);
     LyricsLine(const LyricsLine &);
 
     void remove_unmanaged_impl();

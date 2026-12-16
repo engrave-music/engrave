@@ -978,8 +978,8 @@ void LayoutDataStore::prune_spanner_segments() {
     });
 }
 
-loia::Vec<Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last_tick) const {
-    loia::Vec<Spanner *> result;
+loia::Vec<const Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last_tick) const {
+    loia::Vec<const Spanner *> result;
     for (auto interval : score_->spanner_map().find_overlapping(first_tick, last_tick)) {
         if (loia::find(output_.suppressed_shared_spanners.begin(), output_.suppressed_shared_spanners.end(), interval.value) ==
             output_.suppressed_shared_spanners.end())

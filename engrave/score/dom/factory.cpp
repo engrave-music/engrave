@@ -319,6 +319,17 @@ CREATE_ITEM_IMPL(Lyrics, DummyParentOr<ChordRest>, create_lyrics)
 COPY_ITEM_IMPL(Lyrics, copy_lyrics)
 
 CREATE_ITEM_IMPL(LyricsLine, DummyParentOr<EngravingItem>, create_lyrics_line)
+
+LyricsLine *Factory::create_lyrics_line(EngravingItem *parent) { return create_lyrics_line(DummyParentOr<EngravingItem>(parent)); }
+
+LyricsLine *Factory::create_lyrics_line(const EngravingItem *parent) {
+    DummyParent *dummy = parent && parent->score() ? parent->score()->dummy() : nullptr;
+    Score *sc = dummy ? dummy->score() : nullptr;
+    const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::LYRICSLINE, parent, sc);
+    LOIA_DEBUG_ASSERT(is_layout);
+    return alloc_dom<LyricsLine>(sc, is_layout, parent);
+}
+
 COPY_ITEM_IMPL(LyricsLine, copy_lyrics_line)
 
 CREATE_ITEM_IMPL(Measure, Score *, create_measure)

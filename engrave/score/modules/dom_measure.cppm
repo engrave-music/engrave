@@ -1192,6 +1192,7 @@ struct MStaff {
 
     loia::Vec<MMRestDecoration> decorations;
     MMRestDecoration *decoration(MeasureId last);
+    const MMRestDecoration *decoration(MeasureId last) const;
 
     inline Score *score() noexcept { return score_; }
 

@@ -39,6 +39,14 @@ LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(Element
     init_element_style_as<LyricsLine>(&::engrave::score::lyrics_line_element_style);
 }
 
+LyricsLine::LyricsLine(const EngravingItem *parent)
+    : LyricsLine(ElementType::LYRICSLINE, parent && parent->score() ? parent->score()->dummy() : nullptr) {
+    if (parent) {
+        set_layout_owner(*parent);
+    }
+    init_element_style_as<LyricsLine>(&::engrave::score::lyrics_line_element_style);
+}
+
 LyricsLine::LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags f) : SLine(type, parent, f) {
     set_diagonal(false);
 }

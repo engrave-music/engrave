@@ -12,15 +12,15 @@ namespace engrave::score::rendering::score {
 using AccidentalGroups = loia::Vec<loia::Vec<const Accidental *>>;
 
 struct AccidentalsLayout {
-    static void layout_accidentals(const loia::Vec<const Chord *> &chords, LayoutContext &ctx);
+    static void layout_accidentals(loia::Span<const Chord *const> chords, LayoutContext &ctx);
 
 private:
     struct AccidentalsLayoutContext {
         LayoutDataStore &store;
-        AccidentalsLayoutContext(LayoutDataStore &output, loia::Vec<const Accidental *> acc, loia::Vec<const Chord *> ch);
+        AccidentalsLayoutContext(LayoutDataStore &output, loia::Vec<const Accidental *> acc, loia::Span<const Chord *const> ch);
 
         loia::Vec<const Accidental *> all_accidentals;
-        loia::Vec<const Chord *> chords;
+        loia::Span<const Chord *const> chords;
         AccidentalGroups accidental_sub_chords;
         loia::Vec<const Accidental *> stacked_accidentals;
         loia::HashMap<const Accidental *, loia::Vec<const Accidental *>> octaves;
@@ -155,10 +155,10 @@ private:
         iterator end_;
     };
 
-    static void collect_accidentals(const loia::Vec<const Chord *> &chords, loia::Vec<const Accidental *> &all_accidentals,
+    static void collect_accidentals(loia::Span<const Chord *const> chords, loia::Vec<const Accidental *> &all_accidentals,
                                     loia::Vec<const Accidental *> &redundant_accidentals,
                                     loia::Vec<const Accidental *> &invisible_accidentals);
-    static bool accidental_is_redundant(const Accidental *acc, const loia::Vec<const Accidental *> &all_accidentals);
+    static bool accidental_is_redundant(const Accidental *acc, loia::Span<const Accidental *const> all_accidentals);
 
     static void do_accidental_placement(AccidentalsLayoutContext &ctx);
 
@@ -174,16 +174,17 @@ private:
     static void stack_accidental(const Accidental *acc, AccidentalsLayoutContext &ctx);
 
     static void compute_ordering(loia::Vec<const Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
-    static AccidentalGroups split_into_priority_groups(loia::Vec<const Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static AccidentalGroups split_into_priority_groups(loia::Span<const Accidental *const> accidentals, AccidentalsLayoutContext &ctx);
 
-    static AccidentalGroups split_according_to_accid_displacement(loia::Vec<const Accidental *> &accidentals,
+    static AccidentalGroups split_according_to_accid_displacement(loia::Span<const Accidental *const> accidentals,
                                                                   const AccidentalsLayoutContext &ctx);
-    static AccidentalGroups group_accidentals_by_x_pos(loia::Vec<const Accidental *> &accidentals, const AccidentalsLayoutContext &ctx);
+    static AccidentalGroups group_accidentals_by_x_pos(loia::Span<const Accidental *const> accidentals,
+                                                       const AccidentalsLayoutContext &ctx);
     static void move_octaves_to_second_group(const AccidentalsLayoutContext &ctx, AccidentalGroups &sub_groups);
 
-    static AccidentalGroups split_according_to_note_displacement(loia::Vec<const Accidental *> &accidentals,
+    static AccidentalGroups split_according_to_note_displacement(loia::Span<const Accidental *const> accidentals,
                                                                  const AccidentalsLayoutContext &ctx);
-    static AccidentalGroups group_accidentals_by_note_x_pos(const loia::Vec<const Accidental *> &accidentals);
+    static AccidentalGroups group_accidentals_by_note_x_pos(loia::Span<const Accidental *const> accidentals);
     static void move_seconds_in_same_group(const AccidentalsLayoutContext &ctx, AccidentalGroups &sub_groups);
 
     static void determine_stacking_order(loia::Vec<const Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
@@ -282,10 +283,10 @@ struct BeamLayout {
 private:
     static void beam_grace_notes(LayoutContext &ctx, const Chord *main_note, bool after);
 
-    static void layout2(const Beam *item, const LayoutContext &ctx, const loia::Vec<const ChordRest *> &chord_rests, SpannerSegmentType,
+    static void layout2(const Beam *item, const LayoutContext &ctx, loia::Span<const ChordRest *const> chord_rests, SpannerSegmentType,
                         int frag);
 
-    static void create_beam_segments(const Beam *item, const LayoutContext &ctx, const loia::Vec<const ChordRest *> &chord_rests);
+    static void create_beam_segments(const Beam *item, const LayoutContext &ctx, loia::Span<const ChordRest *const> chord_rests);
     static bool calc_is_beamlet_before(const Beam *item, const Chord *chord, int i, int level, bool is_after32_break,
                                        bool is_after64_break);
     static void create_beam_segment(const Beam *item, const LayoutContext &ctx, const ChordRest *start_chord, const ChordRest *end_chord,
@@ -350,7 +351,7 @@ private:
 struct GuitarDiveLayout {
     friend struct GuitarBendLayout;
 
-    static void update_dive_sequences(const loia::Vec<const engrave::score::GuitarBend *> &bends, const LayoutContext &ctx);
+    static void update_dive_sequences(loia::Span<const engrave::score::GuitarBend *const> bends, const LayoutContext &ctx);
     static void layout_dive_tab_staff(const GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
 
 private:
@@ -416,9 +417,9 @@ struct RestLayout {
     static void fill_shape(const Rest *item, Rest::LayoutData *ldata, const LayoutConfiguration &conf);
 
     static void resolve_vertical_rest_conflicts(LayoutContext &ctx, const Segment *segment, staff_idx_t staff_idx);
-    static void resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<const Rest *> &rests, loia::Vec<const Chord *> &chords,
+    static void resolve_rest_vs_chord(LayoutDataStore &store, loia::Span<const Rest *const> rests, loia::Span<const Chord *const> chords,
                                       const Staff *staff, const Segment *segment);
-    static void resolve_rest_vs_rest(loia::Vec<const Rest *> &rests, const Staff *staff, const Segment *segment, LayoutContext &ctx,
+    static void resolve_rest_vs_rest(loia::Span<const Rest *const> rests, const Staff *staff, const Segment *segment, LayoutContext &ctx,
                                      bool consider_beams = false);
 
     static void align_rests(const System *system, LayoutContext &ctx);

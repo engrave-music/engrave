@@ -1833,7 +1833,7 @@ void Segment::create_shape(staff_idx_t staff_idx, rendering::score::LayoutDataSt
     if (has_pre_appended_items()) {
         for (track_idx_t track = strack; track < etrack; ++track) {
             if (GraceNotesGroup *group = pre_appended_item(track)) {
-                group->add_to_shape();
+                group->add_to_shape(store);
             }
         }
     }

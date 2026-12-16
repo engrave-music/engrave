@@ -556,7 +556,7 @@ static StaffHideMode compute_hide_mode(const System *system, const Staff *staff,
 }
 
 static bool compute_show_sys_staff(const System *system, const Staff *staff, const staff_idx_t staff_idx, const Fraction &stick,
-                                   const loia::Vec<Spanner *> &spanners, const StaffHideMode hide_mode) {
+                                   loia::Span<const Spanner *const> spanners, const StaffHideMode hide_mode) {
     if (hide_mode == StaffHideMode::ALWAYS_SHOW) {
         return true;
     }
@@ -843,7 +843,7 @@ void SystemLayout::clear_big_time_sig_not_shown(System *system, LayoutContext &c
     }
 }
 
-void SystemLayout::layout_sticking(const loia::Vec<const Sticking *> &stickings, System *system, LayoutContext &ctx) {
+void SystemLayout::layout_sticking(loia::Span<const Sticking *const> stickings, System *system, LayoutContext &ctx) {
     if (stickings.empty()) {
         return;
     }
@@ -867,7 +867,7 @@ void SystemLayout::layout_lyrics(const ElementsToLayout &elements, LayoutContext
     Fraction stick = system->measures().front()->tick();
     Fraction etick = system->measures().back()->end_tick();
 
-    for (Spanner *sp : elements.partial_lyrics_lines) {
+    for (const Spanner *sp : elements.partial_lyrics_lines) {
         TLayout::layout_system_lyrics_line(to_lyrics_line(sp), system, ctx);
     }
 
@@ -884,6 +884,16 @@ void SystemLayout::layout_lyrics(const ElementsToLayout &elements, LayoutContext
         bool dash_on_first = dash_on_first_note_syllable && !sp->is_end_melisma();
         if (sp->tick() >= etick || sp->tick2() < stick || (sp->tick2() == stick && !dash_on_first)) {
             continue;
+        }
+        if (sp->tick() >= stick && sp->is_layout_owned()) {
+            if (!sp->is_partial_lyrics_line()) {
+                TLayout::layout_lyrics_line(sp);
+            }
+            if (sp->ticks().is_zero() && sp->is_end_melisma()) {
+                continue;
+            }
+            sp->compute_start_element();
+            sp->compute_end_element();
         }
         TLayout::layout_system_lyrics_line(sp, system, ctx);
     }
@@ -995,7 +1005,7 @@ static void autoplace_harmony(LayoutDataStore &store, const EngravingItem *harmo
     Autoplace::autoplace_segment_element(harmony, store.mut_data(*harmony));
 }
 
-void SystemLayout::layout_harmonies(const loia::Vec<const Harmony *> &harmonies, System *system, LayoutContext &ctx) {
+void SystemLayout::layout_harmonies(loia::Span<const Harmony *const> harmonies, System *system, LayoutContext &ctx) {
     if (!ctx.conf().style_b(Sid::VERTICALLY_ALIGN_CHORD_SYMBOLS)) {
         for (const Harmony *harmony : harmonies) {
             autoplace_harmony(ctx.mut_layout_data(), harmony);
@@ -1156,7 +1166,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
 
     // Beam layout changes grace stem lengths after horizontal spacing. Refresh
     // the chord/group shapes before skyline collection, including on first layout.
-    for (Chord *chord : elements_to_layout.chords) {
+    for (const Chord *chord : elements_to_layout.chords) {
         for (const Chord *grace : chord->grace_notes()) ChordLayout::fill_shape(grace, ctx.mut_ldata(grace), ctx.conf());
         if (!chord->grace_notes().empty()) {
             GraceNotesGroup &grace_before = ctx.update_grace_group(chord, false);
@@ -1428,23 +1438,23 @@ void SystemLayout::collect_elements_to_layout(const Measure *measure, ElementsTo
             }
 
             if (s->is_chord_rest_type()) {
-                if (ChordRest *cr = to_chord_rest(s->effective_element(track))) {
+                if (const ChordRest *cr = to_chord_rest(s->effective_element(track))) {
                     elements.chord_rests.push_back(cr);
                     if (cr->is_chord()) {
-                        Chord *chord = to_chord(cr);
+                        const Chord *chord = to_chord(cr);
                         elements.chords.push_back(chord);
 
                         auto collect_bends = [&elements, system](const Chord *chord) {
                             for (const Note *note : chord->notes()) {
-                                for (Spanner *sp : note->spanner_back()) {
+                                for (const Spanner *sp : note->spanner_back()) {
                                     if (sp->is_guitar_bend()) {
                                         elements.guitar_bends.push_back(to_guitar_bend(sp));
                                     }
                                 }
 
-                                for (Spanner *sp : note->spanner_for()) {
+                                for (const Spanner *sp : note->spanner_for()) {
                                     if (sp->is_guitar_bend()) {
-                                        GuitarBend *bend = to_guitar_bend(sp);
+                                        const GuitarBend *bend = to_guitar_bend(sp);
                                         const Note *end_note = bend->end_note();
                                         if (bend->bend_type() == GuitarBendType::SLIGHT_BEND ||
                                             (end_note && end_note->tick() >= system->end_tick())) {
@@ -1517,11 +1527,38 @@ void SystemLayout::collect_spanners_to_layout(ElementsToLayout &elements, const 
     Fraction stick = system->measures().front()->tick();
     Fraction etick = system->measures().back()->end_tick();
 
+    // Resolve anchors for layout-owned stave-sharing spanners before const SLine layout.
+    for (Spanner *sp : ctx.mut_layout_data().score_output().shared_spanners) {
+        if (!sp || !sp->is_s_line() || sp->anchor() == Spanner::Anchor::NOTE) continue;
+        if (!sp->system_flag() && !system->staff(sp->staff_idx())->show()) continue;
+        if (sp->tick() >= etick || sp->tick2() < stick) continue;
+        if (sp->is_lyrics_line()) {
+            if (sp->tick() >= stick) {
+                auto *ll = to_lyrics_line(sp);
+                if (!ll->is_partial_lyrics_line()) {
+                    TLayout::layout_lyrics_line(ll);
+                }
+                if (!ll->ticks().is_zero() || !ll->is_end_melisma()) {
+                    ll->compute_start_element();
+                    ll->compute_end_element();
+                }
+            }
+            continue;
+        }
+        if (sp->tick() >= stick) {
+            sp->compute_start_element();
+            if (!sp->is_layout_copy()) sp->compute_end_element();
+        }
+        if (sp->is_layout_copy() && sp->tick2() >= stick && sp->tick2() <= etick) {
+            sp->compute_end_element();
+        }
+    }
+
     auto all_spanners = ctx.mut_layout_data().rendered_spanners(stick.ticks(), etick.ticks());
     loia::sort(all_spanners.begin(), all_spanners.end(),
                [](const auto *first, const auto *second) noexcept { return first->tick() < second->tick(); });
 
-    for (Spanner *spanner : all_spanners) {
+    for (const Spanner *spanner : all_spanners) {
         if (!spanner->system_flag() && !system->staff(spanner->staff_idx())->show()) {
             continue;
         }
@@ -1676,7 +1713,7 @@ void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, L
     }
 }
 
-void SystemLayout::do_layout_ties(System *system, const loia::Vec<const Segment *> &sl, const Fraction &stick,
+void SystemLayout::do_layout_ties(System *system, loia::Span<const Segment *const> sl, const Fraction &stick,
                                   [[maybe_unused]] const Fraction &etick, LayoutContext &ctx) {
 
     for (const Segment *s : sl) {
@@ -1693,7 +1730,7 @@ void SystemLayout::do_layout_ties(System *system, const loia::Vec<const Segment 
     }
 }
 
-void SystemLayout::layout_tuplets(const loia::Vec<const ChordRest *> &chord_rests, LayoutContext &ctx) {
+void SystemLayout::layout_tuplets(loia::Span<const ChordRest *const> chord_rests, LayoutContext &ctx) {
     loia::HashSet<const Tuplet *> laidout_tuplets;
     for (loia::usize i = chord_rests.size(); i-- > 0;) {
         const ChordRest *cr = chord_rests[i];
@@ -1725,38 +1762,33 @@ void SystemLayout::layout_ties_and_bends(const ElementsToLayout &elements_to_lay
         }
     }
 
-    loia::Vec<const GuitarBend *> const_bends;
-    const_bends.reserve(elements_to_layout.guitar_bends.size());
-    for (const GuitarBend *bend : elements_to_layout.guitar_bends) {
-        const_bends.push_back(bend);
-    }
-    GuitarDiveLayout::update_dive_sequences(const_bends, ctx);
+    GuitarDiveLayout::update_dive_sequences(elements_to_layout.guitar_bends, ctx);
 
-    for (GuitarBend *bend : elements_to_layout.guitar_bends) {
+    for (const GuitarBend *bend : elements_to_layout.guitar_bends) {
         /* Bends which cross a system break are collected by both systems they touch, so we
          * lay out only the segment which belongs to this one: */
         TLayout::layout_guitar_bend(bend, ctx, system);
     }
 }
 
-void SystemLayout::layout_note_anchored_spanners(System *system, const Chord *chord) {
+void SystemLayout::layout_note_anchored_spanners(System *system, const Chord *chord, LayoutDataStore &store) {
     // Add all spanners attached to notes, otherwise these will be removed if outside of the layout range
     for (const Note *note : chord->notes()) {
-        for (Spanner *spanner : note->spanner_for()) {
+        for (const Spanner *spanner : note->spanner_for()) {
             if (spanner->is_slur_tie()) {
-                SlurTie *st = to_slur_tie(spanner);
+                const SlurTie *st = to_slur_tie(spanner);
                 for (loia::u32 i = 0; i < static_cast<loia::u32>(st->slur_segments().size()); ++i) {
-                    st->move_segment_to_system(i, system);
+                    st->move_segment_to_system(i, system, store);
                 }
             } else {
-                SLine *line = static_cast<SLine *>(spanner);
+                const SLine *line = static_cast<const SLine *>(spanner);
                 for (loia::u32 i = 0; i < static_cast<loia::u32>(line->value_line_segment_count()); ++i) {
-                    line->move_value_line_segment_to_system(i, system);
+                    line->move_value_line_segment_to_system(i, system, store);
                 }
                 if (spanner->is_guitar_bend()) {
-                    GuitarBend *bend = to_guitar_bend(spanner);
+                    const GuitarBend *bend = to_guitar_bend(spanner);
                     for (loia::u32 i = 0; i < static_cast<loia::u32>(bend->hold_segments().size()); ++i) {
-                        bend->move_hold_segment_to_system(i, system);
+                        bend->move_hold_segment_to_system(i, system, store);
                     }
                 }
             }
@@ -1778,16 +1810,16 @@ void SystemLayout::do_layout_note_spanners_linear(System *system, LayoutContext 
                 const Chord *c = to_chord(e);
                 for (const Chord *ch : c->grace_notes()) {
                     layout_ties(ch, system, start, ctx);
-                    layout_note_anchored_spanners(system, ch);
+                    layout_note_anchored_spanners(system, ch, ctx.mut_layout_data());
                 }
                 layout_ties(c, system, start, ctx);
-                layout_note_anchored_spanners(system, c);
+                layout_note_anchored_spanners(system, c, ctx.mut_layout_data());
             }
         }
     }
 }
 
-void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia::Vec<const Spanner *> &slurs) {
+void SystemLayout::process_slurs(System *system, LayoutContext &ctx, loia::Span<const Spanner *const> slurs) {
     struct SlurSegEntry {
         const Slur *slur = nullptr;
         loia::u32 seg_idx = 0;
@@ -1822,12 +1854,15 @@ void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia:
     }
 }
 
-void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align) {
-    struct LineSegEntry {
-        SLine *value_line = nullptr;
-        loia::u32 value_seg_idx = 0;
+void SystemLayout::process_lines(System *system, LayoutContext &ctx, loia::Span<const Spanner *const> lines, bool align) {
+    auto &store = ctx.mut_layout_data();
 
-        LineSegmentDataBase *val_seg() const { return value_line ? value_line->value_line_segment_at(value_seg_idx) : nullptr; }
+    struct LineSegEntry {
+        const SLine *value_line = nullptr;
+        loia::u32 value_seg_idx = 0;
+        LayoutDataStore *store = nullptr;
+
+        LineSegmentDataBase *val_seg() const { return value_line ? value_line->value_line_segment_at(value_seg_idx, *store) : nullptr; }
 
         bool is_visible() const { return val_seg()->visible; }
 
@@ -1851,12 +1886,12 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
     };
 
     loia::Vec<LineSegEntry> segments;
-    for (Spanner *sp : lines) {
-        SLine *line = static_cast<SLine *>(sp);
+    for (const Spanner *sp : lines) {
+        const SLine *line = static_cast<const SLine *>(sp);
         const loia::u32 seg_idx = TLayout::layout_system_value_s_line(line, system, ctx);
         if (const LineSegmentDataBase *seg = line->value_line_segment_at(seg_idx);
             seg && seg->autoplace && line->style().style_b(Sid::AUTOPLACE_ENABLED)) {
-            segments.push_back({line, seg_idx});
+            segments.push_back({line, seg_idx, &store});
         }
     }
 
@@ -2972,7 +3007,7 @@ void SystemLayout::center_items_in_gap(LayoutDataStore &store, const Gap &gap, c
 }
 
 loia::Vec<loia::Vec<const SystemLayout::CenterableItem *>>
-SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableItem *> &items, double min_horizontal_clearance) {
+SystemLayout::group_items_to_center_together(loia::Span<const CenterableItem *const> items, double min_horizontal_clearance) {
     /* We center lyrics as a single block so that the verses will not lose their alignment (separating the ones
      * below the upper staff from the ones above the lower staff if they don't overlap). Other centerable items
      * join the group if they overlap horizontally, or if they are snapped to each other, so that they will
@@ -3030,7 +3065,7 @@ double SystemLayout::convergence_move_for(const CenterableItem *centerable_item,
     return centerable_item->on_upper_gap_staff ? 0.0 : -converge_distance;
 }
 
-double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem *> &group, double y_staff_diff,
+double SystemLayout::gap_converge_distance(loia::Span<const CenterableItem *const> group, double y_staff_diff,
                                            double min_horizontal_clearance) {
     /* A group that has items below the upper staff and above the lower one, spreads over the whole gap and
      * has no space left to center the items, so we bring the items together into the middle of the gap. This
@@ -3084,7 +3119,7 @@ double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem 
     return slack == loia::max_value<double>() ? 0.0 : loia::max(slack, 0.0);
 }
 
-void SystemLayout::center_item_group(LayoutDataStore &store, const loia::Vec<const CenterableItem *> &group, const System *system,
+void SystemLayout::center_item_group(LayoutDataStore &store, loia::Span<const CenterableItem *const> group, const System *system,
                                      const SkylineLine &upper_skyline, const SkylineLine &lower_skyline, double y_staff_diff,
                                      double min_horizontal_clearance) {
     // The least space each half has on either side

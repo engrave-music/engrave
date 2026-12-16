@@ -109,7 +109,7 @@ void Tie::update_possible_jump_points() {
         jump_point_idx++;
     }
 
-    for (Measure *jump_measure : find_following_repeat_measures(measure, false)) {
+    for (const Measure *jump_measure : find_following_repeat_measures(measure, false)) {
         const Segment *first_cr_seg = jump_measure ? jump_measure->first(SegmentType::CHORD_REST) : nullptr;
         if (!first_cr_seg) {
             continue;

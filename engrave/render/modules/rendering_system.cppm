@@ -251,7 +251,7 @@ struct SystemHeaderLayout {
     static void set_instrument_names(System *system, LayoutContext &ctx);
     static loia::String formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names);
 
-    static loia::String format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
+    static loia::String format_shared_voice_label(loia::Span<const Instrument *const> instruments, bool trailing_dot_single,
                                                   bool trailing_dot_multiple, int hyphen_limit);
 
 private:
@@ -259,7 +259,7 @@ private:
                                                staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, const Measure *measure);
     static void compute_group_brackets_widths(System *system, LayoutContext &ctx);
     static void compute_stacked_brackets_width(const System *system, const System::BracketData *first,
-                                               const loia::Vec<const System::BracketData *> &all_group_brackets_ordered_by_column,
+                                               loia::Span<const System::BracketData *const> all_group_brackets_ordered_by_column,
                                                double &width, loia::Vec<const System::BracketData *> &stack);
 
     static void set_shared_part_names(const SharedPart *shared_part, staff_idx_t start_staff_idx, System *system, LayoutContext &ctx,
@@ -277,7 +277,7 @@ private:
     static InstrumentNameType resolve_instrument_name_type(InstrumentLabelVisibility visibility);
 
     static loia::String formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map, const SharedPart *shared_part);
-    static loia::String format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single);
+    static loia::String format_vertical_shared_label(loia::Span<const Instrument *const> instruments, bool trailing_dot_single);
 
     static loia::String &resolve_tokens(loia::String &str, const loia::String &name, const loia::String &transposition,
                                         const loia::String &number);
@@ -334,7 +334,7 @@ private:
         loia::Vec<const Segment *> segments;
 
         loia::Vec<const ChordRest *> chord_rests;
-        loia::Vec<Chord *> chords;
+        loia::Vec<const Chord *> chords;
         loia::Vec<const BarLine *> barlines;
         loia::Vec<const TimeSig *> time_sig_above_staves;
 
@@ -361,16 +361,16 @@ private:
         loia::Vec<const PlayCountText *> play_count_text;
 
         loia::Vec<const Spanner *> slurs;
-        loia::Vec<Spanner *> trills;
-        loia::Vec<Spanner *> hairpins;
-        loia::Vec<Spanner *> ottavas;
-        loia::Vec<Spanner *> pedal;
-        loia::Vec<Spanner *> voltas;
-        loia::Vec<Spanner *> tempo_change_lines;
-        loia::Vec<Spanner *> partial_lyrics_lines;
-        loia::Vec<Spanner *> all_other_spanners;
+        loia::Vec<const Spanner *> trills;
+        loia::Vec<const Spanner *> hairpins;
+        loia::Vec<const Spanner *> ottavas;
+        loia::Vec<const Spanner *> pedal;
+        loia::Vec<const Spanner *> voltas;
+        loia::Vec<const Spanner *> tempo_change_lines;
+        loia::Vec<const Spanner *> partial_lyrics_lines;
+        loia::Vec<const Spanner *> all_other_spanners;
 
-        loia::Vec<GuitarBend *> guitar_bends;
+        loia::Vec<const GuitarBend *> guitar_bends;
 
         inline ElementsToLayout(System *s) : system(s) {}
     };
@@ -380,17 +380,17 @@ private:
 
     static System *get_next_system(LayoutContext &lc);
     static void create_skylines(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
-    static void process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align = false);
-    static void process_slurs(System *system, LayoutContext &ctx, const loia::Vec<const Spanner *> &slurs);
+    static void process_lines(System *system, LayoutContext &ctx, loia::Span<const Spanner *const> lines, bool align = false);
+    static void process_slurs(System *system, LayoutContext &ctx, loia::Span<const Spanner *const> slurs);
     static void layout_ties(const Chord *ch, System *system, const Fraction &stick, LayoutContext &ctx);
-    static void do_layout_ties(System *system, const loia::Vec<const Segment *> &sl, const Fraction &stick, const Fraction &etick,
+    static void do_layout_ties(System *system, loia::Span<const Segment *const> sl, const Fraction &stick, const Fraction &etick,
                                LayoutContext &ctx);
     static void do_layout_note_spanners_linear(System *system, LayoutContext &ctx);
-    static void layout_note_anchored_spanners(System *system, const Chord *chord);
+    static void layout_note_anchored_spanners(System *system, const Chord *chord, LayoutDataStore &store);
     static void update_cross_beams(System *system, LayoutContext &ctx);
     static bool measure_has_cross_stuff_or_modified_beams(const Measure *measure);
     static void restore_old_system_layout(System *system, LayoutContext &ctx);
-    static void layout_tuplets(const loia::Vec<const ChordRest *> &chord_rests, LayoutContext &ctx);
+    static void layout_tuplets(loia::Span<const ChordRest *const> chord_rests, LayoutContext &ctx);
 
     static void layout_ties_and_bends(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
 
@@ -423,13 +423,13 @@ private:
                                                     const SkylineLine &skyline_line, loia::u32 seg_idx = CenterableItem::no_segment);
     static bool shapes_stack_vertically(const Shape &shape1, const Shape &shape2, double min_horizontal_clearance);
     static void collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<const MMRest *> &mm_rests_to_center);
-    static loia::Vec<loia::Vec<const CenterableItem *>> group_items_to_center_together(const loia::Vec<const CenterableItem *> &items,
+    static loia::Vec<loia::Vec<const CenterableItem *>> group_items_to_center_together(loia::Span<const CenterableItem *const> items,
                                                                                        double min_horizontal_clearance);
     static void center_items_in_gap(LayoutDataStore &store, const Gap &gap, const System *system, double min_horizontal_clearance);
-    static double gap_converge_distance(const loia::Vec<const CenterableItem *> &group, double y_staff_diff,
+    static double gap_converge_distance(loia::Span<const CenterableItem *const> group, double y_staff_diff,
                                         double min_horizontal_clearance);
     static double convergence_move_for(const CenterableItem *centerable_item, double converge_distance);
-    static void center_item_group(LayoutDataStore &store, const loia::Vec<const CenterableItem *> &group, const System *system,
+    static void center_item_group(LayoutDataStore &store, loia::Span<const CenterableItem *const> group, const System *system,
                                   const SkylineLine &upper_skyline, const SkylineLine &lower_skyline, double y_staff_diff,
                                   double min_horizontal_clearance);
     static void center_mm_rest_between_staves(LayoutDataStore &store, const MMRest *mm_rest, const System *system);
@@ -439,7 +439,7 @@ private:
     static void update_time_sig_above_staves_x_pos(System *system, LayoutContext &ctx);
     static void clear_big_time_sig_not_shown(System *system, LayoutContext &ctx);
 
-    static void layout_sticking(const loia::Vec<const Sticking *> &stickings, System *system, LayoutContext &ctx);
+    static void layout_sticking(loia::Span<const Sticking *const> stickings, System *system, LayoutContext &ctx);
 
     static void layout_lyrics(const ElementsToLayout &elements, LayoutContext &ctx);
 
@@ -449,7 +449,7 @@ private:
 
     static void layout_parenthesis_and_big_time_sigs(LayoutDataStore &store, const ElementsToLayout &elements_to_layout);
 
-    static void layout_harmonies(const loia::Vec<const Harmony *> &harmonies, System *system, LayoutContext &ctx);
+    static void layout_harmonies(loia::Span<const Harmony *const> harmonies, System *system, LayoutContext &ctx);
     static void layout_fret_diagrams(const ElementsToLayout &elements, System *system, LayoutContext &ctx);
 
     static void align_rests(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);

@@ -55,6 +55,12 @@ MMRestDecoration *MStaff::decoration(MeasureId last) {
     return nullptr;
 }
 
+const MMRestDecoration *MStaff::decoration(MeasureId last) const {
+    for (const auto &record : decorations)
+        if (record.last == last) return &record;
+    return nullptr;
+}
+
 MStaff::~MStaff() noexcept {
     delete_decoration_children(score_, decorations);
     MeasureNumber *mn = resolve_dom_handle(score_, loia::exchange(measure_number_, {}));

@@ -98,7 +98,7 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutCo
         ldata->set_bbox(0.0, 0.0, 50, 50);
     }
 
-    for (EngravingItem *e : item->el()) {
+    for (const EngravingItem *e : item->el()) {
         TLayout::layout_item(e, ctx);
     }
     bool box_auto_size = item->get_property(Pid::BOX_AUTOSIZE).to_bool();
@@ -115,7 +115,7 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, LayoutCo
     }
 
     if (height_changed) {
-        for (EngravingItem *e : item->el()) {
+        for (const EngravingItem *e : item->el()) {
             TLayout::layout_item(e, ctx);
         }
     }

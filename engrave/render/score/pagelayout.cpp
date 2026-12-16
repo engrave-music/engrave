@@ -324,7 +324,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                                     BeamLayout::check_cross_pos_and_stem_consistency(cc->beam(), ctx);
                                 }
                                 ChordLayout::layout_spanners(cc, ctx);
-                                for (EngravingItem *element : cc->el()) {
+                                for (const EngravingItem *element : cc->el()) {
                                     if (element->is_slur()) {
                                         TLayout::layout_item(element, ctx);
                                     }
@@ -517,6 +517,8 @@ void PageLayout::repair_shared_spanners(LayoutContext &ctx) {
         }
 
         SLine *line = static_cast<SLine *>(span);
+        if (!line->start_element()) line->compute_start_element();
+        if (!line->end_element()) line->compute_end_element();
         loia::Optional<PlacementV> placement;
         if (line->is_hairpin()) {
             auto *hairpin = to_hairpin(line);

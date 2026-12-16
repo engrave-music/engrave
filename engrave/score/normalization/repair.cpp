@@ -80,19 +80,21 @@ void normalize_segments(Measure *measure, Score &score) {
     auto *next_measure = to_measure(next_mb);
     const auto moves = boundary_segment_moves(*measure, *next_measure, false);
 
-    for (Segment *seg : moves.remove) {
+    for (const Segment *seg : moves.remove) {
         // Don't add duplicate segs to a measure
-        score.remove_element_tracked(seg);
+        score.remove_element_tracked(score.resolve(SegmentId{seg->dom_id()}));
     }
 
-    for (Segment *seg : moves.to_next) {
-        mutate_segment_end_of_measure_change(*seg, false);
-        mutate_reparent_segment(seg, next_measure, Fraction(0, 1));
+    for (const Segment *seg : moves.to_next) {
+        Segment *mut_seg = score.resolve(SegmentId{seg->dom_id()});
+        mutate_segment_end_of_measure_change(*mut_seg, false);
+        mutate_reparent_segment(mut_seg, next_measure, Fraction(0, 1));
     }
 
-    for (Segment *seg : moves.to_current) {
-        mutate_segment_end_of_measure_change(*seg, true);
-        mutate_reparent_segment(seg, measure, measure->ticks());
+    for (const Segment *seg : moves.to_current) {
+        Segment *mut_seg = score.resolve(SegmentId{seg->dom_id()});
+        mutate_segment_end_of_measure_change(*mut_seg, true);
+        mutate_reparent_segment(mut_seg, measure, measure->ticks());
     }
 
     // Check end of measure changes for top and underlying measures

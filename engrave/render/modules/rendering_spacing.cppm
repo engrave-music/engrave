@@ -10,10 +10,10 @@ import :api;
 
 namespace engrave::score::rendering::score {
 struct AlignmentLayout {
-    static void align_items_with_their_snapping_chain(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system);
-    static void align_items_for_system(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements, const System *system);
-    static void align_items_group(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements, const System *system);
-    static void align_items_group(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system);
+    static void align_items_with_their_snapping_chain(LayoutDataStore &store, loia::Span<const SnapNode> elements, const System *system);
+    static void align_items_for_system(LayoutDataStore &store, loia::Span<const EngravingItem *const> elements, const System *system);
+    static void align_items_group(LayoutDataStore &store, loia::Span<const EngravingItem *const> elements, const System *system);
+    static void align_items_group(LayoutDataStore &store, loia::Span<const SnapNode> elements, const System *system);
     static void align_hopo_letters(LayoutDataStore &store, const HammerOnPullOff *hopo, const System *system);
 
 private:

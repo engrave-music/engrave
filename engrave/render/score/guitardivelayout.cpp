@@ -38,7 +38,7 @@ using namespace engrave::score;
 using namespace engrave::base::draw;
 using namespace engrave::score::rendering::score;
 
-void GuitarDiveLayout::update_dive_sequences(const loia::Vec<const GuitarBend *> &bends, const LayoutContext &ctx) {
+void GuitarDiveLayout::update_dive_sequences(loia::Span<const GuitarBend *const> bends, const LayoutContext &ctx) {
     loia::Vec<const GuitarBend *> dives;
     for (const GuitarBend *bend : bends) {
         if ((bend->bend_type() == GuitarBendType::DIVE || bend->bend_type() == GuitarBendType::PRE_DIVE) &&

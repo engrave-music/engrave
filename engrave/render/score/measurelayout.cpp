@@ -226,7 +226,7 @@ void MeasureLayout::layout_measure(const MeasureBase *current_mb, LayoutContext 
                 for (voice_idx_t voice = 0; voice < ::engrave::score::voices; ++voice) {
                     const ChordRest *cr = to_chord_rest(segment.effective_element(staff_idx * ::engrave::score::voices + voice));
                     if (cr) {
-                        for (Lyrics *l : cr->lyrics()) {
+                        for (const Lyrics *l : cr->lyrics()) {
                             if (l) {
                                 TLayout::layout_lyrics(l, ctx);
                             }
@@ -312,7 +312,7 @@ void MeasureLayout::update_grace_notes(const Measure *measure, LayoutContext &ct
         if (!s.is_chord_rest_type()) {
             continue;
         }
-        for (auto el : s.effective_elements()) {
+        for (const EngravingItem *el : s.effective_elements()) {
             if (el && el->is_chord() && !to_chord(el)->grace_notes().empty()) {
                 ChordLayout::append_grace_notes(to_chord(el), ctx);
             }
@@ -325,7 +325,7 @@ void MeasureLayout::update_grace_notes(const Measure *measure, LayoutContext &ct
         for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
             if (GraceNotesGroup *gng = s.pre_appended_item(track)) {
                 TLayout::layout_grace_notes_group(gng, ctx);
-                gng->add_to_shape();
+                gng->add_to_shape(ctx.mut_layout_data());
             }
         }
     }
@@ -1416,8 +1416,8 @@ void MeasureLayout::add_repeat_courtesy_parentheses(const Measure *m, const bool
     auto create_parentheses_for_segments = [&](const Segment *left_seg, const Segment *right_seg, track_idx_t track) -> void {
         double top = loia::max_value<double>();
         double bottom = loia::lowest_value<double>();
-        EngravingItem *left_item = left_seg ? left_seg->effective_element(track) : nullptr;
-        EngravingItem *right_item = right_seg ? right_seg->effective_element(track) : nullptr;
+        const EngravingItem *left_item = left_seg ? left_seg->effective_element(track) : nullptr;
+        const EngravingItem *right_item = right_seg ? right_seg->effective_element(track) : nullptr;
         const Parenthesis *left_paren = nullptr;
         if (left_item) {
             left_paren = left_item->authored_left_paren();
@@ -1636,7 +1636,7 @@ void MeasureLayout::set_repeat_courtesies_and_parens(const Measure *m, LayoutCon
 }
 
 void MeasureLayout::add_repeat_courtesies(const Measure *m, LayoutContext &ctx) {
-    const loia::Vec<Measure *> measures = find_following_repeat_measures(m);
+    const loia::Vec<const Measure *> measures = find_following_repeat_measures(m);
     if (measures.empty()) {
         remove_repeat_courtesies(ctx.mut_layout_data(), m);
         return;
@@ -1978,8 +1978,6 @@ void MeasureLayout::remove_system_header(const Measure *m, LayoutDataStore &stor
 }
 
 void MeasureLayout::remove_system_header(const Measure *m, LayoutContext &ctx) { remove_system_header(m, ctx.mut_layout_data()); }
-
-void MeasureLayout::remove_system_header(Measure *m) { remove_system_header(m, *m->score()->layout_data_store()); }
 
 void MeasureLayout::add_system_trailer(const Measure *m, const Measure *nm, LayoutContext &ctx) {
     const loia::usize nstaves = ctx.dom().nstaves();

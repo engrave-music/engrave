@@ -37,7 +37,7 @@ import :text;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
+void LyricsLayout::layout(const Lyrics *item, LayoutContext &ctx) {
     if (!item->ownership_parent()) { // palette & clone trick
         ctx.mut_ldata(item)->set_pos(PointF());
         TextLayout::layout_base_text_base1(item, ctx);
@@ -392,7 +392,7 @@ static Fraction lyrics_line_duration(const Lyrics &item) {
     return (end ? end->tick() : item.score()->end_tick()) - start->tick();
 }
 
-void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx) {
+void LyricsLayout::create_or_remove_lyrics_line(const Lyrics *item, LayoutContext &ctx) {
     auto &store = ctx.mut_layout_data();
     auto *&line = ctx.mut_ldata(item)->separator;
     if (item->ticks().is_zero() && item->syllabic() != LyricsSyllabic::BEGIN && item->syllabic() != LyricsSyllabic::MIDDLE) {

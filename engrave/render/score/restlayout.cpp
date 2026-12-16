@@ -339,7 +339,7 @@ void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, const Segme
     resolve_rest_vs_rest(rests, staff, segment, ctx);
 }
 
-void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<const Rest *> &rests, loia::Vec<const Chord *> &chords,
+void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Span<const Rest *const> rests, loia::Span<const Chord *const> chords,
                                        const Staff *staff, const Segment *segment) {
     Fraction tick = segment->tick();
     int lines = staff->lines(tick);
@@ -427,7 +427,7 @@ void RestLayout::resolve_rest_vs_chord(LayoutDataStore &store, loia::Vec<const R
     }
 }
 
-void RestLayout::resolve_rest_vs_rest(loia::Vec<const Rest *> &rests, const Staff *staff, const Segment *segment, LayoutContext &ctx,
+void RestLayout::resolve_rest_vs_rest(loia::Span<const Rest *const> rests, const Staff *staff, const Segment *segment, LayoutContext &ctx,
                                       bool consider_beams) {
     if (rests.empty()) {
         return;

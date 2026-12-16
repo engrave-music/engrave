@@ -694,7 +694,7 @@ bool ChordRest::has_following_jump_item() const {
         return false;
     }
 
-    loia::Vec<Measure *> following_repeat_measures = find_following_repeat_measures(measure, false);
+    loia::Vec<const Measure *> following_repeat_measures = find_following_repeat_measures(measure, false);
 
     return !following_repeat_measures.empty();
 }

@@ -34,7 +34,7 @@ import :system;
  */
 
 namespace engrave::score::rendering::score {
-void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_group(LayoutDataStore &store, loia::Span<const EngravingItem *const> elements, const System *system) {
     if (elements.empty()) {
         return;
     }
@@ -50,7 +50,7 @@ void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<
     }
 }
 
-void AlignmentLayout::align_items_group(LayoutDataStore &store, const loia::Vec<SnapNode> &elements, const System *system) {
+void AlignmentLayout::align_items_group(LayoutDataStore &store, loia::Span<const SnapNode> elements, const System *system) {
     if (elements.empty()) {
         return;
     }
@@ -135,7 +135,7 @@ void AlignmentLayout::align_hopo_letters(LayoutDataStore &store, const HammerOnP
     }
 }
 
-void AlignmentLayout::align_items_with_their_snapping_chain(LayoutDataStore &store, const loia::Vec<SnapNode> &elements,
+void AlignmentLayout::align_items_with_their_snapping_chain(LayoutDataStore &store, loia::Span<const SnapNode> elements,
                                                             const System *system) {
     loia::HashSet<SnapNode> aligned_items;
 
@@ -166,7 +166,7 @@ void AlignmentLayout::align_items_with_their_snapping_chain(LayoutDataStore &sto
     }
 }
 
-void AlignmentLayout::align_items_for_system(LayoutDataStore &store, const loia::Vec<const EngravingItem *> &elements,
+void AlignmentLayout::align_items_for_system(LayoutDataStore &store, loia::Span<const EngravingItem *const> elements,
                                              const System *system) {
     struct StaffItemGroups {
         loia::Vec<const EngravingItem *> items_above;

@@ -409,7 +409,7 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
 }
 
 void SystemHeaderLayout::compute_stacked_brackets_width(const System *system, const System::BracketData *first,
-                                                        const loia::Vec<const System::BracketData *> &all_group_brackets_ordered_by_column,
+                                                        loia::Span<const System::BracketData *const> all_group_brackets_ordered_by_column,
                                                         double &width, loia::Vec<const System::BracketData *> &stack) {
     stack.push_back(first);
 
@@ -1187,7 +1187,7 @@ loia::String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_
     return result;
 }
 
-loia::String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single) {
+loia::String SystemHeaderLayout::format_vertical_shared_label(loia::Span<const Instrument *const> instruments, bool trailing_dot_single) {
     loia::String result;
 
     for (const Instrument *instr : instruments) {
@@ -1205,7 +1205,7 @@ loia::String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<co
     return result;
 }
 
-loia::String SystemHeaderLayout::format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
+loia::String SystemHeaderLayout::format_shared_voice_label(loia::Span<const Instrument *const> instruments, bool trailing_dot_single,
                                                            bool trailing_dot_multiple, int hyphen_limit) {
     loia::String result;
 
@@ -1464,13 +1464,13 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
         InstrumentNameType type = resolve_instrument_name_type(visibility);
         bool hide = visibility == InstrumentLabelVisibility::HIDE;
 
-        loia::Vec<Part *> parts_in_this_group;
+        loia::Vec<const Part *> parts_in_this_group;
 
         staff_idx_t end_of_group = start_of_group;
         while (end_of_group < system->staves().size()) {
-            Part *next_part = ctx.dom().staff(end_of_group)->part();
-            Instrument *next_instrument = next_part->instrument(tick);
-            InstrumentLabel &next_label = next_instrument->instrument_label();
+            const Part *next_part = ctx.dom().staff(end_of_group)->part();
+            const Instrument *next_instrument = next_part->instrument(tick);
+            const InstrumentLabel &next_label = next_instrument->instrument_label();
             if (next_part != cur_part &&
                 (next_instrument->id() != cur_instrument->id() || !next_label.allow_group_name() || next_part->is_shared_part())) {
                 break;
@@ -1489,9 +1489,6 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
 
             if (next_part->layout_show() && next_part->layout_visible_staves_count() > 0) {
                 parts_in_this_group.push_back(next_part);
-                next_label.set_use_custom_group_name(cur_label.use_custom_group_name());
-                next_label.set_custom_name_long_group(cur_label.custom_name_long_group());
-                next_label.set_custom_name_short_group(cur_label.custom_name_short_group());
             }
 
             end_of_group += next_part->nstaves();
@@ -1504,7 +1501,7 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
             if (group_name) {
                 ctx.mut_ldata(group_name)->set_end_idx_of_group(end_of_group);
 
-                for (Part *p : parts_in_this_group) {
+                for (const Part *p : parts_in_this_group) {
                     ldata->add_part_with_group_names(p, group_name);
                 }
             }

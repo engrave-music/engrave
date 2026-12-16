@@ -27,7 +27,7 @@ LayoutContext::~LayoutContext() {
     }
 }
 
-GraceNotesGroup &LayoutContext::update_grace_group(Chord *chord, bool after) {
+GraceNotesGroup &LayoutContext::update_grace_group(const Chord *chord, bool after) {
     if (!grace_groups_) {
         grace_groups_ = loia::make_box<GraceGroups>();
     }
@@ -37,7 +37,7 @@ GraceNotesGroup &LayoutContext::update_grace_group(Chord *chord, bool after) {
     }
     const auto notes = after ? chord->grace_notes_after() : chord->grace_notes_before();
     (*group)->clear();
-    for (Chord *grace : notes) {
+    for (auto *grace : notes) {
         (*group)->push_back(grace);
     }
     return **group;
@@ -76,13 +76,13 @@ void LayoutContext::clear_grace_attachments(const EngravingObject *object) const
         for (auto *mb : sc->measure_bases_view()) {
             if (mb->parent() != sc) clear_grace_attachments(mb);
         }
-        for (EngravingObject *child : sc->owned_children()) {
+        for (const EngravingObject *child : sc->owned_children()) {
             clear_grace_attachments(child);
         }
         return;
     }
     if (object->is_type(ElementType::DUMMY)) {
-        for (EngravingObject *child : static_cast<const DummyParent *>(object)->owned()) {
+        for (const EngravingObject *child : static_cast<const DummyParent *>(object)->owned()) {
             clear_grace_attachments(child);
         }
         return;

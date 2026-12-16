@@ -114,7 +114,7 @@ struct PaintSortEntry {
 
 struct Paint {
     static void paint_score(engrave::base::draw::Painter *painter, const Score *score, const ScoreRenderer::ScorePaintOptions &opt);
-    static void paint_items(engrave::base::draw::Painter &painter, const loia::Vec<const EngravingItem *> &items);
+    static void paint_items(engrave::base::draw::Painter &painter, loia::Span<const EngravingItem *const> items);
     static void paint_items(engrave::base::draw::Painter &painter, loia::Vec<PaintSortEntry> &entries);
     static loia::Vec<PaintSortEntry> collect_paint_entries(const Page *page, const RectF &rect);
 

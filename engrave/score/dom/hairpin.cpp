@@ -72,19 +72,19 @@ SnapNode Hairpin::find_element_to_snap_before(PlacementV seg_placement, bool ign
 
     Fraction start_tick = tick();
 
-    loia::Vec<Spanner *> candidates;
+    loia::Vec<const Spanner *> candidates;
     if (auto *store = score()->layout_data_store())
         candidates = store->rendered_spanners(start_tick.ticks(), start_tick.ticks());
     else
         for (auto interval : score()->spanner_map().find_overlapping(start_tick.ticks(), start_tick.ticks()))
             candidates.push_back(interval.value);
-    for (auto *spanner : candidates) {
+    for (const auto *spanner : candidates) {
         bool is_valid_hairpin =
             spanner->is_hairpin() && !spanner->segments_empty() && spanner != this && (spanner->add_to_skyline() || !ignore_invisible);
         if (!is_valid_hairpin) {
             continue;
         }
-        Hairpin *preceding_hairpin = to_hairpin(spanner);
+        const Hairpin *preceding_hairpin = to_hairpin(spanner);
         bool ends_match = preceding_hairpin->track() == track() && preceding_hairpin->tick2() == start_tick &&
                           preceding_hairpin->place_above() == place_above() && preceding_hairpin->voice_assignment() == voice_assignment();
         if (ends_match && preceding_hairpin->snap_to_item_after()) {

@@ -198,7 +198,7 @@ void append_ledger_lines(const Chord *chord, const RectF &rect, loia::Vec<PaintS
     }
 }
 
-void append_note_dots(const EngravingItem *owner, const loia::Vec<NoteDotData> &dots, const RectF &rect,
+void append_note_dots(const EngravingItem *owner, loia::Span<const NoteDotData> dots, const RectF &rect,
                       loia::Vec<PaintSortEntry> &entries) {
     if (dots.empty()) {
         return;
@@ -771,7 +771,7 @@ void Paint::paint_items(Painter &painter, loia::Vec<PaintSortEntry> &entries) {
     }
 }
 
-void Paint::paint_items(Painter &painter, const loia::Vec<const EngravingItem *> &items) {
+void Paint::paint_items(Painter &painter, loia::Span<const EngravingItem *const> items) {
     loia::Vec<PaintSortEntry> entries;
     entries.reserve(items.size());
 

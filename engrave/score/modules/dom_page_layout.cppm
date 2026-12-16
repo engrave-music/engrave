@@ -544,9 +544,13 @@ public:
 
         inline void clear_group_brackets_width() { group_brackets_width_.clear(); }
 
-        inline const loia::FlatMap<Part *, InstrumentName *> &parts_with_group_name() const { return parts_with_group_name_; }
+        inline const loia::FlatMap<const Part *, InstrumentName *> &parts_with_group_name() const { return parts_with_group_name_; }
 
-        inline void add_part_with_group_names(Part *p, InstrumentName *n) { parts_with_group_name_.emplace(p, n); }
+        inline InstrumentName *group_name_for_part(const Part *p) const {
+            return parts_with_group_name_.count(p) ? parts_with_group_name_.at(p) : nullptr;
+        }
+
+        inline void add_part_with_group_names(const Part *p, InstrumentName *n) { parts_with_group_name_.emplace(p, n); }
 
         inline void clear_parts_with_group_names() { parts_with_group_name_.clear(); }
 
@@ -560,7 +564,7 @@ public:
 
         loia::FlatMap<staff_idx_t, double> group_brackets_width_;
 
-        loia::FlatMap<Part *, InstrumentName *> parts_with_group_name_;
+        loia::FlatMap<const Part *, InstrumentName *> parts_with_group_name_;
     };
     DECLARE_LAYOUTDATA_METHODS(System)
 
