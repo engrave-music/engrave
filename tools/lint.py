@@ -615,7 +615,7 @@ def main() -> int:
         print(f"lint: {error}", file=sys.stderr)
         returncode = 1
 
-    # Repository rules are whole-tree invariants (public module imports, the virtual ratchet),
+    # Repository rules are whole-tree invariants (public module imports, forbidden keywords),
     # so they run regardless of which paths were linted.
     rules = [
         sys.executable,

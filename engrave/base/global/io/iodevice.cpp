@@ -36,17 +36,17 @@ bool IODevice::open(IODevice::OpenMode mode) {
         return true;
     }
 
-    bool ok = do_open(mode);
+    bool ok = ops_->open(*this, mode);
     if (ok) {
         mode_ = mode;
-        pos_ = mode == APPEND ? data_size() : 0;
+        pos_ = mode == APPEND ? ops_->size(*this) : 0;
     }
 
     return ok;
 }
 
 void IODevice::close() {
-    do_close();
+    ops_->close(*this);
     mode_ = UNKNOWN;
 }
 
@@ -72,7 +72,7 @@ bool IODevice::is_writeable() const { return is_open_mode_writeable(); }
 loia::usize IODevice::size() const {
     IF_ASSERT_FAILED(is_open()) { return 0; }
 
-    return data_size();
+    return ops_->size(*this);
 }
 
 loia::usize IODevice::pos() const { return pos_; }
@@ -89,7 +89,7 @@ bool IODevice::seek(loia::usize pos) {
         return false;
     }
 
-    bool ok = resize_data(pos);
+    bool ok = ops_->resize(*this, pos);
     if (ok) {
         pos_ = pos;
     }
@@ -148,18 +148,18 @@ loia::Vec<loia::u8> IODevice::read(loia::usize len) {
 }
 
 const loia::u8 *IODevice::cdata_offsetted() const {
-    const loia::u8 *d = raw_data();
+    const loia::u8 *d = ops_->data(*this);
     IF_ASSERT_FAILED(d) { return nullptr; }
     return d + pos_;
 }
 
-loia::Vec<loia::u8> IODevice::read_all() { return do_read_all(); }
+loia::Vec<loia::u8> IODevice::read_all() { return ops_->read_all(*this); }
 
 loia::Vec<loia::u8> IODevice::do_read_all() { return read(size()); }
 
 const loia::u8 *IODevice::read_data() {
     IF_ASSERT_FAILED(is_open()) { return nullptr; }
-    return raw_data();
+    return ops_->data(*this);
 }
 
 loia::usize IODevice::write(const loia::u8 *data, loia::usize len) {
@@ -167,14 +167,14 @@ loia::usize IODevice::write(const loia::u8 *data, loia::usize len) {
 
     loia::usize left = size() - pos_;
     if (left < len) {
-        bool ok = resize_data(pos_ + len);
+        bool ok = ops_->resize(*this, pos_ + len);
         if (!ok) {
             LOGE() << "failed resize data";
             return 0;
         }
     }
 
-    len = write_data(data, len);
+    len = ops_->write(*this, data, len);
     pos_ += len;
 
     return len;

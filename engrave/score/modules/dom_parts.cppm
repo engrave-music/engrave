@@ -146,19 +146,37 @@ struct InstrChannel {
 
     inline bool operator==(const InstrChannel &c) const noexcept { return (name_ == c.name_) && (channel_ == c.channel_); }
 
-    void add_listener(ChannelListener *l);
-    void remove_listener(ChannelListener *l);
-
     inline void set_notify_about_changed_enabled(bool arg) { notify_about_changed_enabled_ = arg; }
 
 private:
-    inline void fire_property_changed(InstrChannel::Prop prop) {
-        if (notify_about_changed_enabled_) {
-            notifier_.notify(prop);
-        }
-    }
+    friend struct PartChannelSettingsLink;
 
-    Notifier<InstrChannel::Prop> notifier_;
+    struct Subscription {
+        inline explicit Subscription(PartChannelSettingsLink *receiver = nullptr) : receiver(receiver) {}
+
+        Subscription(const Subscription &) = delete;
+        Subscription &operator=(const Subscription &) = delete;
+        ~Subscription();
+        void bind(InstrChannel *next) noexcept;
+
+        InstrChannel *channel = nullptr;
+        PartChannelSettingsLink *receiver;
+    };
+
+    // Subscriptions belong to the channel's address, independent of its copied settings.
+    struct Subscriptions {
+        Subscriptions() = default;
+
+        inline Subscriptions(const Subscriptions &) noexcept {}
+
+        inline Subscriptions &operator=(const Subscriptions &) noexcept { return *this; }
+
+        ~Subscriptions();
+
+        loia::Vec<Subscription *> entries;
+    } subscriptions_;
+
+    void fire_property_changed(Prop prop);
     bool notify_about_changed_enabled_ = true;
 
     // this are the indexes of controllers which are always present in
@@ -188,29 +206,10 @@ private:
 };
 
 //---------------------------------------------------------
-//   ChannelListener
-//---------------------------------------------------------
-
-struct ChannelListener : Listener<InstrChannel::Prop> {
-public:
-    virtual void property_changed(InstrChannel::Prop property) = 0;
-
-    inline void set_notifier(InstrChannel *ch) {
-        Listener::set_notifier(nullptr);
-        if (ch) {
-            ch->add_listener(this);
-        }
-    }
-
-private:
-    inline void receive(InstrChannel::Prop prop) override { property_changed(prop); }
-};
-
-//---------------------------------------------------------
 //   PartChannelSettingsLink
 //---------------------------------------------------------
 
-struct PartChannelSettingsLink final : private ChannelListener {
+struct PartChannelSettingsLink final {
     PartChannelSettingsLink() = default;
     PartChannelSettingsLink(InstrChannel *main, InstrChannel *bound, bool excerpt);
     PartChannelSettingsLink(const PartChannelSettingsLink &) = delete;
@@ -218,23 +217,19 @@ struct PartChannelSettingsLink final : private ChannelListener {
     PartChannelSettingsLink &operator=(const PartChannelSettingsLink &) = delete;
     PartChannelSettingsLink &operator=(PartChannelSettingsLink &&) noexcept;
 
-    inline InstrChannel *bound_channel() const { return bound_lifetime_.notifier() ? bound_ : nullptr; }
+    inline InstrChannel *bound_channel() const { return bound_.channel; }
 
     friend void swap(PartChannelSettingsLink &, PartChannelSettingsLink &) noexcept;
 
 private:
 
     static void apply_property(InstrChannel::Prop p, const InstrChannel *from, InstrChannel *to);
-    void property_changed(InstrChannel::Prop p) override;
+    friend struct InstrChannel;
+    void property_changed(InstrChannel::Prop p);
 
-    InstrChannel *main_ = nullptr;
-
-    // Either endpoint can be destroyed before a MIDI mapping is rebuilt.
-    struct BoundChannelListener : ChannelListener {
-        inline void property_changed(InstrChannel::Prop) override {}
-    } bound_lifetime_;
-
-    InstrChannel *bound_ = nullptr;
+    // Only the main endpoint forwards changes. Both track channel destruction.
+    InstrChannel::Subscription main_{this};
+    InstrChannel::Subscription bound_;
     bool excerpt_ = false;
 };
 

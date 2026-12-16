@@ -90,7 +90,7 @@ bool GuitarPro7::read(IODevice *io) {
 
     properties_ = read_properties(&parts_data);
 
-    read_gpif(&file_data);
+    read_gpif(&file_data, GP67DomBuilder::Version::GP7);
     return gpif_read_;
 }
 
@@ -120,9 +120,5 @@ GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
     }
 
     return properties;
-}
-
-loia::Optional<loia::Box<GP67DomBuilder>> GuitarPro7::create_gp_dom_builder() const {
-    return loia::make_box<GP67DomBuilder>(GP67DomBuilder::Version::GP7);
 }
 } // namespace engrave::io::guitarpro

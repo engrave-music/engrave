@@ -27,8 +27,6 @@ class EngineTree:
         self.root = Path(self._tmp.name)
         write(self.root, "engrave/api/modules/engrave.cppm", CLEAN_PUBLIC_ROOT)
         write(self.root, "engrave/api/modules/fs.cppm", CLEAN_PUBLIC_FS)
-        for rel in rules.VIRTUAL_ALLOWLIST:
-            write(self.root, rel, "struct Legacy { virtual ~Legacy(); };\n")
         write(self.root, "tests/integration/test_ok.py", "from engrave_testing import paths\n")
         write(self.root, "README.md", "[style](docs/style.md)\n")
         write(self.root, "docs/style.md", "# Style\n")
@@ -63,13 +61,6 @@ class ErrorMessageTest(unittest.TestCase):
 class LiveRepositoryTest(unittest.TestCase):
     def test_engine_checkout_is_clean(self) -> None:
         self.assertEqual(rules.audit_repo(ENGINE_ROOT), [])
-
-    def test_virtual_allowlist_names_existing_owned_files(self) -> None:
-        self.assertLessEqual(len(rules.VIRTUAL_ALLOWLIST), 4)
-        for rel in sorted(rules.VIRTUAL_ALLOWLIST):
-            with self.subTest(rel=rel):
-                self.assertTrue((ENGINE_ROOT / rel).is_file())
-                self.assertTrue(rules.is_owned_source(rel))
 
 
 class StripTest(unittest.TestCase):
@@ -287,26 +278,15 @@ class CppRulesTest(unittest.TestCase):
             self.assertTrue(any("bazel/pch/" in e for e in errors), errors)
             self.assertTrue(any("engrave/include/engrave.h" in e for e in errors), errors)
 
-    def test_virtual_ratchet(self) -> None:
+    def test_virtual_rejected_in_engine_interfaces(self) -> None:
         with EngineTree() as tree:
-            allowed = sorted(rules.VIRTUAL_ALLOWLIST)[0]
-            write(tree.root, allowed, "struct Legacy { virtual ~Legacy(); virtual void f(); };\n")
-            self.assertEqual(tree.audit(), [])
-
-            write(tree.root, allowed, "struct Legacy { ~Legacy(); };\n")
+            rel = "engrave/base/global/modules/io.cppm"
+            write(tree.root, rel, "// virtual\nstruct Device { virtual ~Device(); virtual void open() = 0; };\n")
             errors = tree.audit()
-            self.assertEqual(len(errors), 1)
-            self.assertIn("VIRTUAL_ALLOWLIST", errors[0])
-            self.assertTrue(errors[0].startswith(allowed))
-
-            (tree.root / allowed).unlink()
-            self.assertEqual(len(tree.audit()), 1)
-
-    def test_virtual_in_comment_does_not_keep_allowlist_entry_alive(self) -> None:
-        with EngineTree() as tree:
-            allowed = sorted(rules.VIRTUAL_ALLOWLIST)[0]
-            write(tree.root, allowed, "// virtual was removed here\nstruct Legacy {};\n")
-            self.assertEqual(len(tree.audit()), 1)
+            self.assertEqual(len(errors), 2, errors)
+            for error in errors:
+                self.assertTrue(error.startswith(f"{rel}:2:"), error)
+                self.assertIn("forbidden 'virtual' keyword", error)
 
 
 class AntiRegressionRulesTest(unittest.TestCase):

@@ -7,9 +7,25 @@ import loia.test;
 import engrave.base;
 import engrave.fs;
 
+static_assert(!__is_polymorphic(engrave::base::io::IODevice));
 static_assert(!__is_polymorphic(engrave::base::TextStream));
 static_assert(!__is_polymorphic(engrave::base::XmlStreamReader));
 static_assert(!__is_polymorphic(engrave::base::XmlStreamWriter));
+
+TEST("Buffer/MovesPreserveOwnedAndBorrowedStorage") {
+    using namespace engrave::base::io;
+    auto owned = Buffer::opened(IODevice::READ_WRITE, loia::Vec<loia::u8>::of(1, 2, 3));
+    REQUIRE(owned.seek(1));
+    Buffer moved(loia::move(owned));
+    IODevice &device = moved;
+    CHECK(device.read_all() == loia::Vec<loia::u8>::of(2, 3));
+    auto external = loia::Vec<loia::u8>::of(4, 5);
+    moved = Buffer::opened(IODevice::APPEND, &external);
+    const loia::u8 byte = 6;
+    REQUIRE(device.write(&byte, 1) == 1u);
+    CHECK(external == loia::Vec<loia::u8>::of(4, 5, 6));
+    CHECK(device.read_data() == external.data());
+}
 
 TEST("ByteView/BorrowsBytesAndPreservesSeekBounds") {
     const loia::Array<loia::u8, 5> data{0, 0xff, 3, 4, 5};
@@ -111,10 +127,22 @@ TEST("StreamingFile/FinalizationFailurePropagates") {
 #endif
 
 TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
-    struct BorrowOnlyBuffer : engrave::base::io::Buffer {
-        using Buffer::Buffer;
+    struct BorrowOnlyBuffer final : engrave::base::io::IODevice {
+        explicit BorrowOnlyBuffer(loia::Span<const loia::u8> bytes) : IODevice(this), bytes(bytes) {}
 
-        loia::Vec<loia::u8> do_read_all() override {
+        loia::Span<const loia::u8> bytes;
+
+        bool do_open(OpenMode mode) { return mode == READ_ONLY; }
+
+        loia::usize data_size() const { return bytes.size(); }
+
+        const loia::u8 *raw_data() const { return bytes.data(); }
+
+        bool resize_data(loia::usize) { return false; }
+
+        loia::usize write_data(const loia::u8 *, loia::usize) { return 0; }
+
+        loia::Vec<loia::u8> do_read_all() {
             CHECK(false, "unexpected owning read");
             return {};
         }
@@ -124,7 +152,7 @@ TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
     loia::Vec<loia::u8> bytes(reinterpret_cast<const loia::u8 *>(text.data()),
                               reinterpret_cast<const loia::u8 *>(text.data()) + text.size());
     const auto expected = bytes;
-    BorrowOnlyBuffer device(&bytes);
+    BorrowOnlyBuffer device(bytes);
     REQUIRE(device.open());
     REQUIRE(device.seek(4));
     engrave::base::XmlStreamReader xml(&device);

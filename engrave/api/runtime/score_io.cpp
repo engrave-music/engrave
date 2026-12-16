@@ -22,33 +22,23 @@ namespace engrave::runtime {
 
 namespace {
 
-struct CaptureOutputBuffer final : engrave::base::io::Buffer {
-    explicit CaptureOutputBuffer(loia::Vec<loia::u8> *data, bool limit_output = true) : Buffer(data), limit_output_(limit_output) {}
-
-protected:
-    bool resize_data(loia::usize size) override {
-        if (limit_output_ && engrave::base::io::active_write_budget && !engrave::base::io::active_write_budget->output_size(size))
-            return false;
-        return Buffer::resize_data(size);
-    }
-
-private:
-    bool limit_output_;
-};
+using engrave::base::io::Buffer;
 
 struct ChunkedWrite470Device final : engrave::base::io::IODevice {
-    explicit ChunkedWrite470Device(engrave::base::io::IODevice &inner) : inner_(inner) {}
+    explicit ChunkedWrite470Device(engrave::base::io::IODevice &inner) : IODevice(this), inner_(inner) {}
 
-protected:
-    bool do_open(OpenMode) override { return true; }
+private:
+    friend struct engrave::base::io::IODevice;
 
-    loia::usize data_size() const override { return inner_.size(); }
+    bool do_open(OpenMode) { return true; }
 
-    const loia::u8 *raw_data() const override { return nullptr; }
+    loia::usize data_size() const { return inner_.size(); }
 
-    bool resize_data(loia::usize) override { return true; }
+    const loia::u8 *raw_data() const { return nullptr; }
 
-    loia::usize write_data(const loia::u8 *data, loia::usize len) override {
+    bool resize_data(loia::usize) { return true; }
+
+    loia::usize write_data(const loia::u8 *data, loia::usize len) {
         loia::usize written = 0;
         while (written < len) {
             engrave::base::io::count_write_stage_unit();
@@ -60,7 +50,6 @@ protected:
         return written;
     }
 
-private:
     engrave::base::io::IODevice &inner_;
 };
 
@@ -289,7 +278,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(EngineContext &context,
 
     loia::DiagScope<loia::String> diag;
     loia::Vec<loia::u8> data;
-    CaptureOutputBuffer buffer(&data);
+    Buffer buffer(&data, Buffer::Limit::OUTPUT);
     buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
     bool success = false;
     if (format == Format::MUSIC_XML)
@@ -379,7 +368,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score_470(engrave::score::Sco
     loia::DiagScope<loia::String> diag;
 
     loia::Vec<loia::u8> xml_data;
-    CaptureOutputBuffer xml_buffer(&xml_data, !archive);
+    Buffer xml_buffer(&xml_data, archive ? Buffer::Limit::WORKING : Buffer::Limit::OUTPUT);
     xml_buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
     ChunkedWrite470Device xml_device(xml_buffer);
     xml_device.open(engrave::base::io::IODevice::WRITE_ONLY);
@@ -394,7 +383,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score_470(engrave::score::Sco
         if (budget && !budget->output_size(xml_data.size())) return budget_error(*budget);
         data = loia::move(xml_data);
     } else {
-        CaptureOutputBuffer output(&data, true);
+        Buffer output(&data, Buffer::Limit::OUTPUT);
         output.open(engrave::base::io::IODevice::WRITE_ONLY);
         engrave::score::MscWriter::Params params;
         params.device = &output;
@@ -411,7 +400,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score_470(engrave::score::Sco
         }
         if (const auto *cl = selected.chord_list(); cl && cl->has_470_content()) {
             loia::Vec<loia::u8> chord_data;
-            CaptureOutputBuffer chord_buffer(&chord_data, false);
+            Buffer chord_buffer(&chord_data);
             chord_buffer.open(engrave::base::io::IODevice::WRITE_ONLY);
             ChunkedWrite470Device chord_device(chord_buffer);
             chord_device.open(engrave::base::io::IODevice::WRITE_ONLY);

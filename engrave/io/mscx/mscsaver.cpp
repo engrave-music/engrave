@@ -38,14 +38,11 @@ using namespace engrave::score;
 using namespace engrave::score::rw;
 
 namespace {
-struct EntryBuffer final : Buffer {
-    EntryBuffer(OpenMode mode, loia::Vec<loia::u8> &data) : Buffer(&data) { open(mode); }
-protected:
-    bool resize_data(loia::usize size) override {
-        if (active_write_budget && !active_write_budget->entry_size(size)) return false;
-        return Buffer::resize_data(size);
-    }
-};
+Buffer entry_buffer(IODevice::OpenMode mode, loia::Vec<loia::u8> &data) {
+    Buffer buffer(&data, Buffer::Limit::ARCHIVE_ENTRY);
+    buffer.open(mode);
+    return buffer;
+}
 } // namespace
 
 bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write::WriteContext *ctx) {
@@ -65,7 +62,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
         //! NOTE The style is writing to a separate file only for the master score.
         //! At the moment, the style for the parts is still writing to the score file.
         loia::Vec<loia::u8> style_data;
-        EntryBuffer style_buf(IODevice::WRITE_ONLY, style_data);
+        auto style_buf = entry_buffer(IODevice::WRITE_ONLY, style_data);
         if (!score->style().write(&style_buf, transaction_snapshot) || budget_failed()) {
             return fail();
         }
@@ -84,7 +81,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
     // Write MasterScore
     {
         loia::Vec<loia::u8> score_data;
-        EntryBuffer score_buf(IODevice::READ_WRITE, score_data);
+        auto score_buf = entry_buffer(IODevice::READ_WRITE, score_data);
 
         if (!write::Writer().write_score(score, &score_buf, &master_write_out_data) || budget_failed()) {
             return fail();
@@ -117,13 +114,13 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 data.file_name = engrave::base::text_ops::arg("%1_%2", engrave::base::text_ops::number(excerpt_index),
                                                               escape_file_name(excerpt->name()));
 
-                EntryBuffer style_buf(IODevice::WRITE_ONLY, data.style_data);
+                auto style_buf = entry_buffer(IODevice::WRITE_ONLY, data.style_data);
                 if (!part_score->style().write(&style_buf, transaction_snapshot) || budget_failed()) {
                     return data;
                 }
 
                 WriteInOutData write_out_data = master_write_out_data;
-                EntryBuffer score_buf(IODevice::READ_WRITE, data.score_data);
+                auto score_buf = entry_buffer(IODevice::READ_WRITE, data.score_data);
                 if (!write::Writer().write_score(part_score, &score_buf, &write_out_data) || budget_failed()) {
                     return data;
                 }
@@ -156,7 +153,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
         ChordList *chord_list = score->chord_list();
         if (chord_list->custom_chord_list() && !chord_list->empty()) {
             loia::Vec<loia::u8> chl_data;
-            EntryBuffer chl_buf(IODevice::WRITE_ONLY, chl_data);
+            auto chl_buf = entry_buffer(IODevice::WRITE_ONLY, chl_data);
             if (!chord_list->write(&chl_buf, transaction_snapshot) || budget_failed()) {
                 return fail();
             }

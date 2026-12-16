@@ -201,10 +201,6 @@ const loia::HashMap<loia::String, loia::String> GuitarPro6::instrument_mapping =
     return Map::from_span(entries);
 }();
 
-loia::Optional<loia::Box<GP67DomBuilder>> GuitarPro6::create_gp_dom_builder() const {
-    return loia::make_box<GP67DomBuilder>(GP67DomBuilder::Version::GP6);
-}
-
 //---------------------------------------------------------
 //   tryReadBit
 //---------------------------------------------------------
@@ -342,20 +338,15 @@ loia::Expected<loia::Vec<loia::u8>, loia::String> GuitarPro6::read_string(loia::
     return filename;
 }
 
-void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
+void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data, GP67DomBuilder::Version format) {
     if (!data || data->empty()) {
         set_read_error("Guitar Pro file has no score.gpif data");
         return;
     }
 
-    auto builder = create_gp_dom_builder();
-    if (!builder) {
-        set_read_error("Unsupported Guitar Pro score.gpif");
-        return;
-    }
-
+    auto builder = loia::make_box<GP67DomBuilder>(format);
     loia::DiagScope<loia::String> gpif_diag;
-    if ((*builder)->build_from_gpif(*data) != GP67DomBuilder::BuildStatus::OK) {
+    if (builder->build_from_gpif(*data) != GP67DomBuilder::BuildStatus::OK) {
         set_read_error("Malformed Guitar Pro score.gpif");
         return;
     }
@@ -365,7 +356,7 @@ void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
         return;
     }
 
-    GPConverter score_builder(score, (*builder)->get_gp_dom_model());
+    GPConverter score_builder(score, builder->get_gp_dom_model());
     score_builder.convert_gp();
     if (const auto *err = gpif_diag.get_if()) {
         set_read_error(*err);
@@ -382,7 +373,7 @@ void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
 loia::Expected<void, loia::String> GuitarPro6::parse_file(loia::StrView filename, loia::Vec<loia::u8> *data) {
     // test to check if we are dealing with the score
     if (filename == "score.gpif") {
-        read_gpif(data);
+        read_gpif(data, GP67DomBuilder::Version::GP6);
         if (read_error_) {
             return loia::Unexpected(*read_error_);
         }

@@ -2918,8 +2918,50 @@ Err import_gtp(MasterScore *score, engrave::base::io::IODevice *io, bool experim
         return ptb.read();
     }
 
-    auto finish = [&](GuitarPro &gp, bool is_version_above6) -> Err {
-        if (!gp.read(io) || gp.has_read_error()) {
+    enum struct GpFormat { GP1 = 1, GP2, GP3, GP4, GP5, GP6, GP7 };
+    GpFormat format;
+    int version = 0;
+    if (loia::StrView(header) == "PK\x3\x4") {
+        format = GpFormat::GP7;
+    } else if (loia::StrView(header) == "BCFZ") {
+        format = GpFormat::GP6;
+    } else if (loia::StrView(&header[1]) == "FIC") {
+        loia::u8 l = 0;
+        if (io->read((loia::u8 *) &l, 1) != 1) {
+            return Err::FILE_BAD_FORMAT;
+        }
+        char ss[31] = {};
+        if (io->read((loia::u8 *) (ss), 30) != 30) {
+            return Err::FILE_BAD_FORMAT;
+        }
+        if (l >= sizeof(ss)) {
+            LOGD("invalid gtp version string length %u", static_cast<unsigned>(l));
+            return Err::FILE_BAD_FORMAT;
+        }
+        ss[l] = 0;
+        loia::String s = engrave::base::text_ops::from_utf8(ss);
+        if (s.starts_with("FICHIER GUITAR PRO ")) {
+            s = loia::String(engrave::base::text_ops::mid(s, 20));
+        } else if (s.starts_with("FICHIER GUITARE PRO ")) {
+            s = loia::String(engrave::base::text_ops::mid(s, 21));
+        } else {
+            LOGD("unknown gtp format <%s>", ss);
+            return Err::FILE_BAD_FORMAT;
+        }
+        int a = engrave::base::text_ops::to_int(engrave::base::text_ops::left(s, 1));
+        int b = engrave::base::text_ops::to_int(engrave::base::text_ops::mid(s, 2));
+        version = a * 100 + b;
+        if (a < 1 || a > 5) {
+            LOGD("unknown gtp format %d", version);
+            return Err::FILE_BAD_FORMAT;
+        }
+        format = static_cast<GpFormat>(a);
+    } else {
+        return Err::FILE_BAD_FORMAT;
+    }
+
+    auto finish = [&](GuitarPro &gp, bool parsed) -> Err {
+        if (!parsed || gp.has_read_error()) {
             if (const auto &err = gp.read_error()) {
                 LOGD("guitar pro import failed: %s", err->c_str());
             } else {
@@ -2929,7 +2971,7 @@ Err import_gtp(MasterScore *score, engrave::base::io::IODevice *io, bool experim
         }
         gp.set_tempo(0, 0);
 
-        if (!is_version_above6) {
+        if (format != GpFormat::GP6 && format != GpFormat::GP7) {
             add_meta_info(score, &gp, experimental);
         }
 
@@ -2963,66 +3005,20 @@ Err import_gtp(MasterScore *score, engrave::base::io::IODevice *io, bool experim
         return Err::NO_ERROR;
     };
 
-    // check to see if we are dealing with a GP file via the extension
-    if (loia::StrView(header) == "PK\x3\x4") {
-        GuitarPro7 gp(score);
-        return finish(gp, true);
-    }
-    // check to see if we are dealing with a GPX file via the extension
-    if (loia::StrView(header) == "BCFZ") {
-        GuitarPro6 gp(score);
-        drumset::init_guitar_pro_drumset();
-        return finish(gp, true);
-    }
-    // otherwise it's an older version - check the header
-    if (loia::StrView(&header[1]) == "FIC") {
-        loia::u8 l = 0;
-        if (io->read((loia::u8 *) &l, 1) != 1) {
-            return Err::FILE_BAD_FORMAT;
+    // Select once so each parser resolves its beat and mix readers statically.
+    auto parse = [&](auto &&gp) { return finish(gp, gp.read(io)); };
+    switch (format) {
+        case GpFormat::GP1: return parse(GuitarPro1(score, version));
+        case GpFormat::GP2: return parse(GuitarPro2(score, version));
+        case GpFormat::GP3: return parse(GuitarPro3(score, version));
+        case GpFormat::GP4: return parse(GuitarPro4(score, version));
+        case GpFormat::GP5: return parse(GuitarPro5(score, version));
+        case GpFormat::GP6: {
+            GuitarPro6 gp(score);
+            drumset::init_guitar_pro_drumset();
+            return parse(gp);
         }
-        char ss[31] = {};
-        if (io->read((loia::u8 *) (ss), 30) != 30) {
-            return Err::FILE_BAD_FORMAT;
-        }
-        if (l >= sizeof(ss)) {
-            LOGD("invalid gtp version string length %u", static_cast<unsigned>(l));
-            return Err::FILE_BAD_FORMAT;
-        }
-        ss[l] = 0;
-        loia::String s = engrave::base::text_ops::from_utf8(ss);
-        if (s.starts_with("FICHIER GUITAR PRO ")) {
-            s = loia::String(engrave::base::text_ops::mid(s, 20));
-        } else if (s.starts_with("FICHIER GUITARE PRO ")) {
-            s = loia::String(engrave::base::text_ops::mid(s, 21));
-        } else {
-            LOGD("unknown gtp format <%s>", ss);
-            return Err::FILE_BAD_FORMAT;
-        }
-        int a = engrave::base::text_ops::to_int(engrave::base::text_ops::left(s, 1));
-        int b = engrave::base::text_ops::to_int(engrave::base::text_ops::mid(s, 2));
-        int version = a * 100 + b;
-        if (a == 1) {
-            GuitarPro1 gp(score, version);
-            return finish(gp, false);
-        }
-        if (a == 2) {
-            GuitarPro2 gp(score, version);
-            return finish(gp, false);
-        }
-        if (a == 3) {
-            GuitarPro3 gp(score, version);
-            return finish(gp, false);
-        }
-        if (a == 4) {
-            GuitarPro4 gp(score, version);
-            return finish(gp, false);
-        }
-        if (a == 5) {
-            GuitarPro5 gp(score, version);
-            return finish(gp, false);
-        }
-        LOGD("unknown gtp format %d", version);
-        return Err::FILE_BAD_FORMAT;
+        case GpFormat::GP7: return parse(GuitarPro7(score));
     }
     return Err::FILE_BAD_FORMAT;
 }

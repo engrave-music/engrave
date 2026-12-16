@@ -104,6 +104,9 @@ struct GuitarPro {
 
 protected:
 
+    GuitarPro(engrave::score::MasterScore *, int v);
+    ~GuitarPro() = default;
+
     using staff_idx_t = engrave::score::staff_idx_t;
     using track_idx_t = engrave::score::track_idx_t;
     using Fraction = engrave::score::Fraction;
@@ -250,8 +253,7 @@ protected:
     void read_bend(Note *);
     loia::Vec<engrave::score::PitchValue> read_bend_data_from_file();
     void create_bend(Note *note, loia::Vec<engrave::score::PitchValue> &bend_data);
-    virtual bool read_mix_change(Measure *measure);
-    virtual int read_beat_effects(int track, engrave::score::Segment *) = 0;
+    bool read_mix_change(Measure *measure);
     void read_lyrics();
     void read_channels();
     void set_tuplet(engrave::score::Tuplet *tuplet, int tuple);
@@ -285,8 +287,6 @@ protected:
     void add_pop(Note *);
     bool create_tuning_string(int strings, int tuning[]); // returns useFlats
 
-    virtual inline loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const { return loia::nullopt; }
-
     [[nodiscard]] bool init_dynamics(loia::usize staves_num);
     void add_tunings();
 
@@ -305,12 +305,6 @@ public:
 
     enum struct GuitarProError : char { GP_NO_ERROR, GP_UNKNOWN_FORMAT, GP_EOF, GP_BAD_NUMBER_OF_STRINGS };
 
-    GuitarPro(engrave::score::MasterScore *, int v);
-
-    virtual inline ~GuitarPro() {}
-
-    virtual bool read(engrave::base::io::IODevice *) = 0;
-
     inline bool has_read_error() const { return read_error_.has_value(); }
 
     inline const loia::Optional<loia::String> &read_error() const { return read_error_; }
@@ -325,12 +319,12 @@ public:
 struct GuitarPro1 : GuitarPro {
 protected:
     ReadNoteResult read_note(int string, engrave::score::Note *note);
-    int read_beat_effects(int track, engrave::score::Segment *) override;
+    int read_beat_effects(int track, engrave::score::Segment *);
 
 public:
     inline GuitarPro1(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
 };
 
 //---------------------------------------------------------
@@ -340,7 +334,7 @@ public:
 struct GuitarPro2 : GuitarPro1 {
     inline GuitarPro2(engrave::score::MasterScore *s, int v) : GuitarPro1(s, v) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
 };
 
 //---------------------------------------------------------
@@ -349,12 +343,12 @@ struct GuitarPro2 : GuitarPro1 {
 
 export struct GuitarPro3 : GuitarPro1 {
 private:
-    int read_beat_effects(int track, engrave::score::Segment *segment) override;
+    int read_beat_effects(int track, engrave::score::Segment *segment);
 
 public:
     inline GuitarPro3(engrave::score::MasterScore *s, int v) : GuitarPro1(s, v) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
 };
 
 //---------------------------------------------------------
@@ -367,14 +361,14 @@ private:
     loia::Vec<int> tuple_kind;
     void read_info();
     ReadNoteResult read_note(int string, int staff_idx, Note *note);
-    int read_beat_effects(int track, engrave::score::Segment *segment) override;
-    bool read_mix_change(engrave::score::Measure *measure) override;
+    int read_beat_effects(int track, engrave::score::Segment *segment);
+    bool read_mix_change(engrave::score::Measure *measure);
     int convert_g_p4_slide_num(int slide);
 
 public:
     inline GuitarPro4(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
 };
 
 //---------------------------------------------------------
@@ -394,9 +388,9 @@ private:
 
     void read_info();
     void read_page_setup();
-    int read_beat_effects(int track, engrave::score::Segment *segment) override;
+    int read_beat_effects(int track, engrave::score::Segment *segment);
     ReadNoteResult read_note(int string, Note *note);
-    bool read_mix_change(Measure *measure) override;
+    bool read_mix_change(Measure *measure);
     void read_measure(Measure *measure, int staff_idx, engrave::score::Tuplet *[], bool mix_change);
     bool read_tracks();
     void read_measures(int starting_tempo);
@@ -408,7 +402,7 @@ private:
 public:
     inline GuitarPro5(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
 };
 
 //---------------------------------------------------------
@@ -439,33 +433,25 @@ private:
     void read_drum_note(Note *note, int element, int variation);
     void make_tie(Note *note);
 
-    inline int read_beat_effects(int /*track*/, engrave::score::Segment *) override { return 0; }
-
     loia::HashMap<loia::Pair<int, int>, Note *> slide_map;
 
 protected:
     bool gpif_read_ = false;
     const static loia::HashMap<loia::String, loia::String> instrument_mapping;
-    void read_gpif(loia::Vec<loia::u8> *data);
-
-    virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
+    void read_gpif(loia::Vec<loia::u8> *data, GP67DomBuilder::Version format);
 
 public:
     inline GuitarPro6(engrave::score::MasterScore *s) : GuitarPro(s, 6) {}
 
     inline GuitarPro6(engrave::score::MasterScore *s, int v) : GuitarPro(s, v) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
 };
 
 struct GuitarPro7 : GuitarPro6 {
-private:
-    virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
-
-public:
     inline GuitarPro7(engrave::score::MasterScore *s) : GuitarPro6(s, 7) {}
 
-    bool read(engrave::base::io::IODevice *) override;
+    bool read(engrave::base::io::IODevice *);
     GPProperties read_properties(loia::Vec<loia::u8> *data);
 };
 } // namespace engrave::io::guitarpro

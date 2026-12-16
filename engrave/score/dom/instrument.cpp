@@ -469,42 +469,34 @@ loia::Vec<MidiCoreEvent> InstrChannel::init_list() const {
     return events;
 }
 
-//---------------------------------------------------------
-//   addListener
-//---------------------------------------------------------
-
-void InstrChannel::add_listener(ChannelListener *l) { notifier_.add_listener(l); }
-
-//---------------------------------------------------------
-//   removeListener
-//---------------------------------------------------------
-
-void InstrChannel::remove_listener(ChannelListener *l) { notifier_.remove_listener(l); }
-
-//---------------------------------------------------------
-//   PartChannelSettingsLink
-//---------------------------------------------------------
-
-PartChannelSettingsLink::PartChannelSettingsLink(InstrChannel *main, InstrChannel *bound, bool excerpt)
-    : main_(main), bound_(bound), excerpt_(excerpt) {
-    // Maybe it would be good to assign common properties if the link
-    // is constructed in non-excerpt mode. But it is not currently
-    // necessary as playback channels are currently recreated on each
-    // MIDI remapping.
-
-    main->add_listener(this);
-    bound->add_listener(&bound_lifetime_);
+InstrChannel::Subscriptions::~Subscriptions() {
+    for (auto *entry : entries) entry->channel = nullptr;
 }
 
-//---------------------------------------------------------
-//   PartChannelSettingsLink
-//---------------------------------------------------------
+InstrChannel::Subscription::~Subscription() { bind(nullptr); }
 
-PartChannelSettingsLink::PartChannelSettingsLink(PartChannelSettingsLink &&other) noexcept
-    : ChannelListener(), // swap() will set the notifier instead
-      main_(nullptr), bound_(nullptr), excerpt_(false) {
-    swap(*this, other);
+void InstrChannel::Subscription::bind(InstrChannel *next) noexcept {
+    if (channel == next) return;
+    if (channel) {
+        channel->subscriptions_.entries.erase_if([this](Subscription *entry) noexcept { return entry == this; });
+    }
+    channel = next;
+    if (channel) channel->subscriptions_.entries.push_back(this);
 }
+
+void InstrChannel::fire_property_changed(Prop prop) {
+    if (!notify_about_changed_enabled_) return;
+    for (auto *entry : subscriptions_.entries) {
+        if (entry->receiver) entry->receiver->property_changed(prop);
+    }
+}
+
+PartChannelSettingsLink::PartChannelSettingsLink(InstrChannel *main, InstrChannel *bound, bool excerpt) : excerpt_(excerpt) {
+    main_.bind(main);
+    bound_.bind(bound);
+}
+
+PartChannelSettingsLink::PartChannelSettingsLink(PartChannelSettingsLink &&other) noexcept { swap(*this, other); }
 
 //---------------------------------------------------------
 //   PartChannelSettingsLink::operator=
@@ -522,10 +514,13 @@ PartChannelSettingsLink &PartChannelSettingsLink::operator=(PartChannelSettingsL
 //---------------------------------------------------------
 
 void swap(PartChannelSettingsLink &l1, PartChannelSettingsLink &l2) noexcept {
-    engrave::score::swap(static_cast<ChannelListener &>(l1), static_cast<ChannelListener &>(l2));
-    engrave::score::swap(l1.bound_lifetime_, l2.bound_lifetime_);
-    loia::swap(l1.main_, l2.main_);
-    loia::swap(l1.bound_, l2.bound_);
+    // Keep each receiver attached to its enclosing link as the endpoints change.
+    auto *main = l1.main_.channel;
+    auto *bound = l1.bound_.channel;
+    l1.main_.bind(l2.main_.channel);
+    l2.main_.bind(main);
+    l1.bound_.bind(l2.bound_.channel);
+    l2.bound_.bind(bound);
     loia::swap(l1.excerpt_, l2.excerpt_);
 }
 
@@ -555,7 +550,7 @@ void PartChannelSettingsLink::apply_property(InstrChannel::Prop p, const InstrCh
 
 void PartChannelSettingsLink::property_changed(InstrChannel::Prop p) {
     if (auto *channel = bound_channel()) {
-        apply_property(p, main_, channel);
+        apply_property(p, main_.channel, channel);
     }
 }
 

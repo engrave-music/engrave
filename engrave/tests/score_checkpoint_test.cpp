@@ -15,6 +15,45 @@ using namespace read_test;
 
 namespace {
 
+TEST("InstrumentChannel/LinksRebindOnMoveSwapAndEndpointDestruction") {
+    InstrChannel a, b, x, y;
+    PartChannelSettingsLink first(&a, &x, false);
+    PartChannelSettingsLink second(&b, &y, true);
+    PartChannelSettingsLink moved(loia::move(first));
+    CHECK(!first.bound_channel());
+    CHECK(moved.bound_channel() == &x);
+    moved = loia::move(second);
+    CHECK(moved.bound_channel() == &y);
+    CHECK(second.bound_channel() == &x);
+    a.set_volume(42);
+    b.set_volume(71);
+    CHECK(x.volume() == 42);
+    CHECK(y.volume() == 71);
+    swap(moved, second);
+    CHECK(moved.bound_channel() == &x);
+    CHECK(second.bound_channel() == &y);
+    InstrChannel copy(a);
+    copy.set_volume(21);
+    CHECK(x.volume() == 42);
+    a = copy;
+    a.set_volume(23);
+    CHECK(x.volume() == 23);
+    {
+        InstrChannel temporary;
+        moved = PartChannelSettingsLink(&a, &temporary, false);
+        second = PartChannelSettingsLink(&temporary, &y, true);
+        a.set_volume(51);
+        CHECK(temporary.volume() == 51);
+        CHECK(y.volume() == 51);
+    }
+    CHECK(!moved.bound_channel());
+    CHECK(second.bound_channel() == &y);
+    swap(moved, second);
+    a.set_volume(33);
+    CHECK(y.volume() == 51);
+    CHECK(x.volume() == 23);
+}
+
 TEST("InstrumentTemplate/CopyAndAssignmentOwnDrumsetAndArticulations") {
     InstrumentTemplate source;
     source.drumset = loia::make_box<Drumset>();

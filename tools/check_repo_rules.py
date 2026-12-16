@@ -90,17 +90,6 @@ BANNED_STD_IDENTIFIERS = (
     "wstring",
 )
 
-# Legacy files that still declare virtual functions. The list only shrinks: a new file with
-# `virtual` fails, and so does an entry whose file no longer needs it.
-VIRTUAL_ALLOWLIST = frozenset(
-    {
-        "engrave/base/global/modules/io.cppm",
-        "engrave/score/modules/dom_infra_id.cppm",
-        "engrave/score/modules/dom_parts.cppm",
-        "engrave/io/guitarpro/modules/guitarpro_importgtp.cppm",
-    }
-)
-
 # Single-source 4.70 disposition table: B470_ diagnostic code literals live in write470table.cpp
 # (plus the public API constant declarations in export_warning.cppm, verified against the table in tests).
 B470_LITERAL_ALLOWLIST = frozenset(
@@ -487,9 +476,8 @@ def audit_error_literals(rel: str, text: str, stripped: str, operations: set[str
 
 
 def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
-    """Check owned engine C++ for language, module, and container rules plus the virtual ratchet."""
+    """Check owned engine C++ for language, module, and container rules."""
     errors: list[str] = []
-    virtual_files: set[str] = set()
     ops = repo_root / "engrave/api/modules/ops.cppm"
     operations = {"WritePhrase", "SetAudioMix"}
     if ops.exists():
@@ -583,16 +571,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
                     )
                 )
 
-        virtual_matches = list(_matches(_VIRTUAL_RE, stripped, "virtual"))
-        if virtual_matches:
-            virtual_files.add(rel)
-            if rel not in VIRTUAL_ALLOWLIST:
-                for match in virtual_matches:
-                    errors.append(
-                        _at(
-                            rel, stripped, match, "forbidden 'virtual' keyword (use typed pools, handles, or loia::Dyn)"
-                        )
-                    )
+        for match in _matches(_VIRTUAL_RE, stripped, "virtual"):
+            errors.append(
+                _at(rel, stripped, match, "forbidden 'virtual' keyword (use typed pools, handles, or loia::Dyn)")
+            )
 
         if "dynamic_cast" in stripped or "typeid" in stripped:
             for match in _RTTI_RE.finditer(stripped):
@@ -661,10 +643,6 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
                         )
                     )
 
-    for rel in sorted(VIRTUAL_ALLOWLIST - virtual_files):
-        errors.append(
-            f"{rel}: no longer uses 'virtual' (or is gone); drop it from VIRTUAL_ALLOWLIST in tools/check_repo_rules.py"
-        )
     return errors
 
 

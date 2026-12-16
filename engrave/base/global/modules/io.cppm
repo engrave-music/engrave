@@ -33,9 +33,6 @@ struct IODevice {
 
     enum OpenMode { UNKNOWN, READ_ONLY, WRITE_ONLY, READ_WRITE, APPEND };
 
-    IODevice() = default;
-    virtual ~IODevice() = default;
-
     bool open(OpenMode m = READ_ONLY);
     void close();
 
@@ -64,15 +61,20 @@ struct IODevice {
 
 protected:
 
-    virtual bool do_open(OpenMode m) = 0;
+    // The concrete owner supplies its type once. Dispatch always uses the current
+    // device address, including after a Buffer has been moved.
+    template <typename Device>
+    inline explicit IODevice(Device *) : ops_(&operations<Device>) {}
 
-    virtual inline void do_close() {}
+    IODevice(const IODevice &) = default;
+    IODevice(IODevice &&) = default;
+    IODevice &operator=(const IODevice &) = default;
+    IODevice &operator=(IODevice &&) = default;
+    ~IODevice() = default;
 
-    virtual loia::Vec<loia::u8> do_read_all();
-    virtual loia::usize data_size() const = 0;
-    virtual const loia::u8 *raw_data() const = 0;
-    virtual bool resize_data(loia::usize size) = 0;
-    virtual loia::usize write_data(const loia::u8 *data, loia::usize len) = 0;
+    inline void do_close() {}
+
+    loia::Vec<loia::u8> do_read_all();
 
     bool is_open_mode_readable() const;
     bool is_open_mode_writeable() const;
@@ -81,6 +83,28 @@ protected:
 
 private:
 
+    struct Ops {
+        bool (*open)(IODevice &, OpenMode);
+        void (*close)(IODevice &);
+        loia::Vec<loia::u8> (*read_all)(IODevice &);
+        loia::usize (*size)(const IODevice &);
+        const loia::u8 *(*data)(const IODevice &);
+        bool (*resize)(IODevice &, loia::usize);
+        loia::usize (*write)(IODevice &, const loia::u8 *, loia::usize);
+    };
+
+    template <typename Device>
+    static constexpr Ops operations{
+        [](IODevice &d, OpenMode mode) { return static_cast<Device &>(d).do_open(mode); },
+        [](IODevice &d) { static_cast<Device &>(d).do_close(); },
+        [](IODevice &d) { return static_cast<Device &>(d).do_read_all(); },
+        [](const IODevice &d) { return static_cast<const Device &>(d).data_size(); },
+        [](const IODevice &d) { return static_cast<const Device &>(d).raw_data(); },
+        [](IODevice &d, loia::usize size) { return static_cast<Device &>(d).resize_data(size); },
+        [](IODevice &d, const loia::u8 *data, loia::usize len) { return static_cast<Device &>(d).write_data(data, len); },
+    };
+
+    const Ops *ops_;
     const loia::u8 *cdata_offsetted() const;
 
     OpenMode mode_ = OpenMode::UNKNOWN;
@@ -115,29 +139,32 @@ private:
  */
 
 export namespace engrave::base::io {
-struct Buffer : IODevice {
+struct Buffer final : IODevice {
+    enum struct Limit : loia::u8 { WORKING, OUTPUT, ARCHIVE_ENTRY };
+
     static Buffer opened(OpenMode, loia::Vec<loia::u8> * = nullptr);
     static Buffer opened(OpenMode, loia::Vec<loia::u8> &&);
 
     Buffer();
     Buffer(loia::usize size);
     Buffer(const loia::u8 *data, loia::usize size);
-    Buffer(loia::Vec<loia::u8> *ba);
+    Buffer(loia::Vec<loia::u8> *ba, Limit limit = Limit::WORKING);
     Buffer(loia::Vec<loia::u8> &&ba);
 
     const loia::Vec<loia::u8> &data() const;
 
-protected:
-
-    bool do_open(OpenMode m) override;
-    loia::Vec<loia::u8> do_read_all() override;
-    loia::usize data_size() const override;
-    const loia::u8 *raw_data() const override;
-    bool resize_data(loia::usize size) override;
-    loia::usize write_data(const loia::u8 *data, loia::usize len) override;
-
 private:
+    friend struct IODevice;
+    bool do_open(OpenMode m);
+    loia::Vec<loia::u8> do_read_all();
+    loia::usize data_size() const;
+    const loia::u8 *raw_data() const;
+    bool resize_data(loia::usize size);
+    loia::usize write_data(const loia::u8 *data, loia::usize len);
 
+    inline loia::Vec<loia::u8> &storage() { return ref_ ? *ref_ : ba_; }
+
+    Limit limit_ = Limit::WORKING;
     loia::Vec<loia::u8> *ref_ = nullptr;
     loia::Vec<loia::u8> ba_;
 };
@@ -150,20 +177,21 @@ export namespace engrave::base::io {
 // A synchronous reader over caller-owned bytes. The span must outlive the
 // device and every consumer. Writes are rejected; no mutable alias is exposed.
 struct ByteView final : IODevice {
-    inline explicit ByteView(loia::Span<const loia::u8> bytes) : bytes_(bytes) {}
-
-protected:
-    inline bool do_open(OpenMode mode) override { return mode == READ_ONLY; }
-
-    inline loia::usize data_size() const override { return bytes_.size(); }
-
-    inline const loia::u8 *raw_data() const override { return bytes_.data(); }
-
-    inline bool resize_data(loia::usize) override { return false; }
-
-    inline loia::usize write_data(const loia::u8 *, loia::usize) override { return 0; }
+    inline explicit ByteView(loia::Span<const loia::u8> bytes) : IODevice(this), bytes_(bytes) {}
 
 private:
+    friend struct IODevice;
+
+    inline bool do_open(OpenMode mode) { return mode == READ_ONLY; }
+
+    inline loia::usize data_size() const { return bytes_.size(); }
+
+    inline const loia::u8 *raw_data() const { return bytes_.data(); }
+
+    inline bool resize_data(loia::usize) { return false; }
+
+    inline loia::usize write_data(const loia::u8 *, loia::usize) { return 0; }
+
     loia::Span<const loia::u8> bytes_;
 };
 } // namespace engrave::base::io
@@ -175,14 +203,16 @@ export namespace engrave::base::io {
 struct StreamingFileDevice final : IODevice {
     inline explicit StreamingFileDevice(loia::StrView path, loia::Optional<loia::u64> max_bytes = {},
                                         loia::Optional<loia::u64> max_write_bytes = {}, loia::UniqueFn<bool() const> cancelled = {})
-        : path_(path), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(loia::move(cancelled)) {}
+        : IODevice(this), path_(path), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(loia::move(cancelled)) {}
 
-    inline ~StreamingFileDevice() override { close(); }
+    inline ~StreamingFileDevice() { close(); }
 
     inline bool limit_exceeded() const { return limit_exceeded_; }
 
-protected:
-    inline bool do_open(OpenMode mode) override {
+private:
+    friend struct IODevice;
+
+    inline bool do_open(OpenMode mode) {
         if (mode != WRITE_ONLY) {
             set_error(static_cast<int>(loia::IoErrorCode::Io), "audio output is write-only");
             return false;
@@ -202,7 +232,7 @@ protected:
         return true;
     }
 
-    inline void do_close() override {
+    inline void do_close() {
         if (file_.is_open()) {
             if (auto closed = file_.close(); !closed) {
                 set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot finalize audio output");
@@ -210,11 +240,11 @@ protected:
         }
     }
 
-    inline loia::usize data_size() const override { return size_; }
+    inline loia::usize data_size() const { return size_; }
 
-    inline const loia::u8 *raw_data() const override { return nullptr; }
+    inline const loia::u8 *raw_data() const { return nullptr; }
 
-    inline bool resize_data(loia::usize size) override {
+    inline bool resize_data(loia::usize size) {
         if (limit_exceeded_ || (max_bytes_ && size > *max_bytes_)) {
             limit_exceeded_ = true;
             return false;
@@ -224,7 +254,7 @@ protected:
         return true;
     }
 
-    inline loia::usize write_data(const loia::u8 *data, loia::usize len) override {
+    inline loia::usize write_data(const loia::u8 *data, loia::usize len) {
         if (cancelled_ && cancelled_()) return 0;
         // IODevice can overwrite already allocated space without resizeData.
         // Check both limits before touching the file, including final header
@@ -265,7 +295,6 @@ protected:
         return len;
     }
 
-private:
     loia::String path_;
     engrave::fs::File file_;
     loia::usize size_ = 0;

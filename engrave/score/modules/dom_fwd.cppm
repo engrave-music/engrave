@@ -104,7 +104,6 @@ struct Breath;
 struct BreathType;
 struct Capo;
 struct ChannelActions;
-struct ChannelListener;
 struct CharFormat;
 struct CheckpointAccess;
 struct CheckpointCopyTag;

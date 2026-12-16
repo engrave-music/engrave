@@ -45,32 +45,19 @@ Buffer Buffer::opened(const OpenMode mode, loia::Vec<loia::u8> &&ba) {
     return buf;
 }
 
-Buffer::Buffer() { ref_ = &ba_; }
+Buffer::Buffer() : IODevice(this) {}
 
-Buffer::Buffer(loia::usize size) {
-    ba_.resize(size);
-    ref_ = &ba_;
+Buffer::Buffer(loia::usize size) : Buffer() { ba_.resize(size); }
+
+Buffer::Buffer(const loia::u8 *data, loia::usize size) : Buffer() {
+    if (size > 0) ba_ = loia::Vec<loia::u8>::from_span({data, size});
 }
 
-Buffer::Buffer(const loia::u8 *data, loia::usize size) {
-    if (size > 0) {
-        ba_ = loia::Vec<loia::u8>::from_span({data, size});
-    }
-    ref_ = &ba_;
-}
+Buffer::Buffer(loia::Vec<loia::u8> *ba, Limit limit) : IODevice(this), limit_(limit), ref_(ba) {}
 
-Buffer::Buffer(loia::Vec<loia::u8> *ba) : ref_(ba) {
-    if (!ref_) {
-        ref_ = &ba_;
-    }
-}
+Buffer::Buffer(loia::Vec<loia::u8> &&ba) : IODevice(this), ba_(loia::move(ba)) {}
 
-Buffer::Buffer(loia::Vec<loia::u8> &&ba) {
-    ba_ = loia::move(ba);
-    ref_ = &ba_;
-}
-
-const loia::Vec<loia::u8> &Buffer::data() const { return *ref_; }
+const loia::Vec<loia::u8> &Buffer::data() const { return ref_ ? *ref_ : ba_; }
 
 loia::Vec<loia::u8> Buffer::do_read_all() {
     IF_ASSERT_FAILED(is_open_mode_readable()) { return {}; }
@@ -85,13 +72,18 @@ loia::Vec<loia::u8> Buffer::do_read_all() {
 
 bool Buffer::do_open(OpenMode) { return true; }
 
-loia::usize Buffer::data_size() const { return ref_->size(); }
+loia::usize Buffer::data_size() const { return data().size(); }
 
-const loia::u8 *Buffer::raw_data() const { return ref_->data(); }
+const loia::u8 *Buffer::raw_data() const { return data().data(); }
 
 bool Buffer::resize_data(loia::usize size) {
-    if (active_write_budget && size > ref_->size() && !active_write_budget->charge(size - ref_->size())) return false;
-    ref_->resize(size);
+    auto &bytes = storage();
+    if (auto *budget = active_write_budget) {
+        if (limit_ == Limit::OUTPUT && !budget->output_size(size)) return false;
+        if (limit_ == Limit::ARCHIVE_ENTRY && !budget->entry_size(size)) return false;
+        if (size > bytes.size() && !budget->charge(size - bytes.size())) return false;
+    }
+    bytes.resize(size);
     return true;
 }
 
@@ -99,7 +91,7 @@ loia::usize Buffer::write_data(const loia::u8 *data, loia::usize len) {
     auto *budget = active_write_budget;
     if (budget && !budget->poll()) return 0;
     if (len == 0) return 0;
-    auto *dest = ref_->data() + pos();
+    auto *dest = storage().data() + pos();
     if (budget && budget->archive_entry && budget->cancelled) {
         for (loia::usize offset = 0; offset < len;) {
             const auto count = loia::min<loia::usize>(4096, len - offset);
