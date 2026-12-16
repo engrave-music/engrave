@@ -634,9 +634,6 @@ enum struct MsError : unsigned char {
 };
 
 struct MScore {
-    // Legacy MuseScore unit-test mode: skips pitch/tpc repair on read, the MusicXML
-    // title-frame fit, and environment-dependent writer output. Only test code sets it.
-    static bool test_mode;
     // Sequential element ids instead of random ones (EngineOptions::deterministic_ids).
     // Changes nothing but the ids.
     static bool deterministic_ids;
@@ -657,7 +654,7 @@ inline loia::Unexpected<engrave::Error> edit_rejected(MsError err) {
 
 export namespace engrave::score {
 
-// Move-only pointer owning an object allocated with `new` (e.g. Factory / clone).
+// Move-only owner for DOM objects created by Factory or clone.
 // Uses `delete` rather than `loia::free_bytes` so allocator pairing stays exact,
 // and automatically routes through EngravingObject's destroying delete.
 template <typename T>
@@ -730,10 +727,6 @@ private:
     T *ptr_ = nullptr;
 };
 
-template <typename T, typename... Args>
-[[nodiscard]] OwnedPtr<T> make_owned(Args &&...args) {
-    return OwnedPtr<T>(new T(static_cast<Args &&>(args)...));
-}
 } // namespace engrave::score
 
 export namespace engrave::score {
@@ -1157,12 +1150,8 @@ struct EngravingConfiguration {
 
     bool allow_reading_images_from_outside_mscz() const;
 
-    bool guitar_pro_import_experimental() const;
-    bool negative_frets_allowed() const;
     void set_guitar_pro_multivoice_enabled(bool multi_voice);
     bool guitar_pro_multivoice_enabled() const;
-    bool specific_slurs_layout_workaround() const;
-    bool prefer_same_string_for_transpose() const;
     bool keep_dead_notes_unchanged_on_transpose() const;
 
 private:

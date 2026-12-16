@@ -703,8 +703,6 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::Impl::create_gp_beat(loia::Xm
             beat->set_ottava_type(ottava_type(xml_text(inner_node)));
         } else if (node_name == "Whammy" || node_name == "WhammyExtend") {
             beat->set_whammy(read_whammy(inner_node));
-        } else if (node_name == "DeadSlapped") {
-            beat->set_dead_slapped(true);
         } else if (node_name == "TransposedPitchStemOrientation") {
             beat->set_stem_orientation_up(xml_text(inner_node) == "Upward");
         } else if (node_name == "TransposedPitchStemOrientationUserDefined") {

@@ -375,7 +375,7 @@ TEST("Read/TimeSigRewritePreservesGraceTiesAndSplitTupletLines") {
 
         if (with_grace_line) {
             Command cmd(master);
-            Note *grace_note = master.set_grace_note(continuation, 62, NoteType::ACCIACCATURA, Constants::division / 2);
+            Note *grace_note = EditChord::set_grace_note(continuation, 62, NoteType::ACCIACCATURA, Constants::division / 2);
             cmd.commit();
             auto *gliss = Factory::create_glissando(grace_note);
             gliss->set_note_span(grace_note, g4->up_note());

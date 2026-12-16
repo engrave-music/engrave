@@ -150,7 +150,7 @@ ChordRest::~ChordRest() {
             if (!authored->generated() && !authored->is_layout_owned() && score()->master_score() &&
                 Score::is_alive(score()->master_score()) && score()->master_score()->mutation_session()) {
                 auto *master = score()->master_score();
-                master->mutation_session()->retire_source(*authored, master->eid_register()->enroll(*authored));
+                master->mutation_session()->retire_source(*authored);
             }
         }
     }

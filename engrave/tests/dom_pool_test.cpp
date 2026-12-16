@@ -90,6 +90,10 @@ constexpr loia::StrView kTwoQuarterChordsMeasure =
 
 } // namespace
 
+TEST("DomPool/FactoryRequiresScoreStorage") {
+    CHECK_DEATH(loia::ignore = Factory::create_beam(nullptr), "DOM allocation requires a score");
+}
+
 TEST("DomPool/DomIdAndDomHandlePackingUpcastDowncastAndHash") {
     DomId null_id{};
     CHECK(null_id.is_null());

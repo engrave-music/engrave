@@ -2902,12 +2902,6 @@ bool SlurTieLayout::should_hide_slur_segment(const Slur *slur) {
         return false;
     }
 
-    if (slur->configuration()->specific_slurs_layout_workaround()) {
-        if (slur->connected_element() == Slur::ConnectedElement::GLISSANDO) {
-            return false;
-        }
-    }
-
     const StaffType *st_type = slur->staff_type();
     if (st_type && st_type->is_hidden_element_on_tab(Sid::SLUR_SHOW_TAB_COMMON, Sid::SLUR_SHOW_TAB_SIMPLE)) {
         return true;

@@ -239,6 +239,8 @@ export extern "C++" {
     struct WriteContext {
         inline WriteContext(const Score *s, bool clipboard_mode = false) : score_(s), clipboardmode_value(clipboard_mode) {}
 
+        bool omit_environment = false;
+        bool embed_style_diff = false;
         int msc_version = Constants::msc_version;
         const Write470Plan *plan_470 = nullptr;
 
@@ -310,9 +312,9 @@ export extern "C++" {
                    track_diff_value == c.track_diff_value && clipboardmode_value == c.clipboardmode_value &&
                    standalone_value == c.standalone_value && inline_style_value == c.inline_style_value &&
                    inline_excerpts_value == c.inline_excerpts_value && transaction_snapshot_value == c.transaction_snapshot_value &&
-                   msc_version == c.msc_version && plan_470 == c.plan_470 && spanner_links == c.spanner_links &&
-                   standalone_links == c.standalone_links && written_segments == c.written_segments &&
-                   metadata_override == c.metadata_override && range_value == c.range_value;
+                   omit_environment == c.omit_environment && embed_style_diff == c.embed_style_diff && msc_version == c.msc_version &&
+                   plan_470 == c.plan_470 && spanner_links == c.spanner_links && standalone_links == c.standalone_links &&
+                   written_segments == c.written_segments && metadata_override == c.metadata_override && range_value == c.range_value;
         }
 
     private:
@@ -436,7 +438,7 @@ struct TWrite {
 
     static void write(const Image *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, const Part *part, const EngravingObject *owner = nullptr);
-    static void write(const InstrChannel *item, XmlWriter &xml, const Part *part);
+    static void write(const InstrChannel *item, XmlWriter &xml, const Part *part, bool omit_environment = false);
     static void write(const InstrumentChange *item, XmlWriter &xml, WriteContext &ctx);
 
     static void write(const Jump *item, XmlWriter &xml, WriteContext &ctx);

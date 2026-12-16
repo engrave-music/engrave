@@ -27,7 +27,7 @@ struct CloneDispatch::Impl {
             const auto &src = static_cast<const T &>(i);
             const bool is_layout =
                 src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
-            return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return mem ? ::new (mem) T(src) : new T(src); });
+            return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return ::new (mem) T(src); });
         };
     }
 

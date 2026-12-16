@@ -53,13 +53,8 @@ export extern "C++" {
         PropertyValue value;
     };
 
-    struct DetachedRoot {
-        SourceHandle owner;
-        loia::Variant<SourceHandle, Excerpt *> object;
-    };
-
     struct DetachedStore {
-        void retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object);
+        void retire_source(EngravingObject &owner);
         void retire_layout(EngravingItem *item);
         void retire_mstaff(MStaff &&mstaff);
 
@@ -67,20 +62,18 @@ export extern "C++" {
         void flush_all(MasterScore &master);
         void discard_sources_for_rollback();
 
-        inline bool has_sources() const noexcept { return !sources_.empty(); }
+        inline bool has_sources() const noexcept { return !sources_.empty() || !excerpts_.empty(); }
 
         inline bool has_layout() const noexcept { return !layout_items_.empty(); }
 
-        inline const loia::Vec<DetachedRoot> &sources() const noexcept { return sources_; }
-
-        inline loia::Vec<DetachedRoot> &sources() noexcept { return sources_; }
+        inline loia::Vec<loia::Box<Excerpt>> &excerpts() noexcept { return excerpts_; }
 
         inline loia::Vec<MStaff> &mstaves() noexcept { return mstaves_; }
 
     private:
-        loia::Vec<DetachedRoot> sources_;
+        loia::Vec<SourceHandle> sources_;
         loia::HashSet<DomId> source_ids_;
-        loia::HashSet<Excerpt *> excerpts_;
+        loia::Vec<loia::Box<Excerpt>> excerpts_;
         loia::Vec<MStaff> mstaves_;
         loia::Vec<EngravingItem *> layout_items_;
     };
@@ -120,7 +113,7 @@ export extern "C++" {
     void mutate_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name);
     void mutate_shared_origin(SharedPart *shared, Part *origin, bool connecting);
     void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state);
-    void mutate_excerpt_membership(Excerpt *excerpt, bool adding);
+    void mutate_remove_excerpt(Excerpt *excerpt);
     void mutate_insert_time(Score &score, Fraction tick, Fraction length, bool unmanaged = false);
     void mutate_insert_measures(Score *score, MeasureBase *before, loia::Span<MeasureBase *const> chain,
                                 bool move_staff_type_changes = true);
@@ -164,7 +157,7 @@ export extern "C++" {
         void prepare_rhythm_neutral_commit();
         void publish_prepared();
         loia::Expected<void, loia::String> commit_prepared();
-        void retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object);
+        void retire_source(EngravingObject &owner);
         void retire_layout(EngravingItem *item);
         void flush_layout();
         void cleanup_detached();
@@ -182,6 +175,8 @@ export extern "C++" {
 
         MasterScore *master_score_;
         DetachedStore detached_;
+        friend struct MasterScore;
+        void normalize_pending();
         void normalize_commit();
         void prepare_changes();
         void ensure_baseline();

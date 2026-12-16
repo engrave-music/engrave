@@ -99,6 +99,28 @@ TEST("TextOps/StyledRunsKeepAuthoredSpellingsAndBaseStyle") {
     CHECK(fragments.back().format.valign() == VerticalAlignment::ALIGN_SUPER_SCRIPT);
 }
 
+TEST("TextOps/ResetFontPropertiesIndependentlyPreservesRuns") {
+    using namespace engrave::score;
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto *segment = master_of(**doc).first_measure()->first(SegmentType::CHORD_REST);
+    REQUIRE(segment);
+    DeletePtr<StaffText> text(Factory::create_staff_text(segment));
+    text->set_track(0);
+    text->set_xml_text(R"(<font face="A &amp; B"/><font size="27"/><b>x &amp; y</b><sup>2</sup>)");
+    text->check_custom_formatting();
+    text->reset_property_linked(Pid::FONT_SIZE);
+    CHECK(!text->xml_text().contains("font size"));
+    CHECK(text->xml_text().contains("A &amp; B"));
+    CHECK(text->xml_text().contains("<b>"));
+    text->reset_property_linked(Pid::FONT_FACE);
+    CHECK(!text->xml_text().contains("font face"));
+    CHECK(text->xml_text().contains("<b>"));
+    text->reset_property_linked(Pid::FONT_STYLE);
+    CHECK(text->xml_text() == "x &amp; y<sup>2</sup>");
+    CHECK(text->plain_text() == "x & y2");
+}
+
 TEST("TextOps/PlainTextRoundTripAllTypes") {
     using namespace engrave::score;
     auto doc = blank_pair();

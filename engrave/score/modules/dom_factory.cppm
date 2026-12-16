@@ -1053,6 +1053,7 @@ template <typename T, typename ConstructFn>
 T *DomPoolStore::alloc_with(ConstructFn &&construct_fn) {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
     auto [id, ptr] = pools_->typed<T>().emplace_with([&](void *mem, DomId pending_id) {
+        if (!mem) loia::panic("DOM pool returned null storage");
         EngravingObject::ScopedPendingPoolIdentity pending(mem, pending_id, pool_kind_);
         return construct_fn(mem);
     });
@@ -1089,25 +1090,17 @@ void DomPoolStore::for_each_live(Fn &&fn) const {
     pools_->typed<T>().for_each_live(loia::forward<Fn>(fn));
 }
 
-// make(void *mem) must placement-new T at mem when mem != nullptr, or heap-new T when mem == nullptr.
 template <typename T, typename MakeFn>
 T *alloc_dom_with(Score *sc, bool layout_owned, MakeFn &&make) {
-    if (layout_owned && sc && sc->layout_data_store()) {
-        return sc->layout_data_store()->dom_pool().template alloc_with<T>(loia::forward<MakeFn>(make));
-    }
-    if (!layout_owned && sc) {
-        if (DomPoolStore *pool = sc->dom_pool()) {
-            return pool->template alloc_with<T>(loia::forward<MakeFn>(make));
-        }
-    }
-    return make(nullptr);
+    if (!sc) loia::panic("DOM allocation requires a score");
+    auto *pool = layout_owned ? sc->layout_dom_pool() : sc->dom_pool();
+    if (!pool) loia::panic(layout_owned ? "missing layout DOM pool" : "missing authored DOM pool");
+    return pool->alloc_with<T>(loia::forward<MakeFn>(make));
 }
 
 template <typename T, typename... Args>
 T *alloc_dom(Score *sc, bool layout_owned, Args &&...args) {
-    return alloc_dom_with<T>(sc, layout_owned, [&](void *mem) {
-        return mem ? ::new (mem) T(loia::forward<Args>(args)...) : new T(loia::forward<Args>(args)...);
-    });
+    return alloc_dom_with<T>(sc, layout_owned, [&](void *mem) { return ::new (mem) T(loia::forward<Args>(args)...); });
 }
 
 } // namespace engrave::score

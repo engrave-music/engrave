@@ -114,8 +114,8 @@ Score::Score(const EngravingServices &services, bool is_master, MasterScore *mas
     file_division_ = Constants::division;
     style_ = DefaultStyle::default_style();
 
-    DummyParent *d = dom_pool_ ? dom_pool_->alloc<DummyParent>(this) : new DummyParent(this);
-    dummy_ = EngravingObject::dom_handle(d);
+    if (!dom_pool_) loia::panic("score requires an authored DOM pool");
+    dummy_ = EngravingObject::dom_handle(dom_pool_->alloc<DummyParent>(this));
 
     update_padding_tables();
     renderer()->create_layout_data_store(*this);
@@ -348,7 +348,7 @@ void Score::on_element_destruction(EngravingItem *e) {
         on_bracket_item_destruction(score, to_bracket_item(e));
     }
 
-    if (!e->is_layout_owned()) score->cmd_state().unset_element(e);
+    if (!e->is_layout_owned()) score->cmd_state().changes.changed_objects.erase(e);
 }
 
 void Score::add_measure(MeasureBase *m, MeasureBase *pos) { measures_.insert_before(pos, m); }

@@ -32,6 +32,7 @@ export extern "C++" {
     namespace engrave::score {
     struct PaddingTables;
     struct MutationSession;
+    struct CmdState;
     struct ScoreAutomationController;
     struct XmlReader;
     struct XmlWriter;
@@ -144,7 +145,6 @@ struct ClefTypeList {
     bool operator==(const ClefTypeList &t) const noexcept;
 };
 struct CloneDispatch;
-struct CmdState;
 struct ConnectorInfo;
 struct CubicBezier;
 struct CustDef;

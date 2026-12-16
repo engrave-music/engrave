@@ -399,7 +399,7 @@ void FBox::init() {
         if (!engrave::base::contains(diagrams_names_in_score, old_name)) {
             note_change(old_diagrams[i]);
             auto *master = master_score();
-            master->mutation_session()->retire_source(*old_diagrams[i], master->eid_register()->enroll(*old_diagrams[i]));
+            master->mutation_session()->retire_source(*old_diagrams[i]);
             remove(old_diagrams[i]);
         }
     }

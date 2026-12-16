@@ -16,6 +16,49 @@ void engrave::score::PropertySetting::apply_initial(EngravingItem &item) const {
 
 extern "C++" {
 namespace engrave::score {
+void CmdState::reset() {
+    changes.clear();
+    mutation_count = 0;
+    excerpts_changed = false;
+    instruments_changed = false;
+    layout_flags = LayoutFlag::NO_FLAGS;
+    update_mode_ = UpdateMode::DO_NOTHING;
+    start_tick_ = Fraction(-1, 1);
+    end_tick_ = Fraction(-1, 1);
+
+    start_staff_ = engrave::base::nidx;
+    end_staff_ = engrave::base::nidx;
+}
+
+void CmdState::set_tick(const Fraction &t) {
+
+    if (start_tick_ == Fraction(-1, 1) || t < start_tick_) {
+        start_tick_ = t;
+    }
+    if (end_tick_ == Fraction(-1, 1) || t > end_tick_) {
+        end_tick_ = t;
+    }
+    set_update_mode(UpdateMode::LAYOUT);
+}
+
+void CmdState::set_staff(staff_idx_t st) {
+    if (st == engrave::base::nidx) {
+        return;
+    }
+
+    if (start_staff_ == engrave::base::nidx || st < start_staff_) {
+        start_staff_ = st;
+    }
+    if (end_staff_ == engrave::base::nidx || st > end_staff_) {
+        end_staff_ = st;
+    }
+}
+
+void CmdState::set_update_mode(UpdateMode m) {
+    if (int(m) > int(update_mode_)) {
+        update_mode_ = m;
+    }
+}
 
 loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
     loia::Vec<EngravingObject *> objects;
@@ -183,7 +226,7 @@ void mutate_remove_measures(MeasureBase *first, MeasureBase *last, bool move_sta
     note_change(last);
     for (auto *item = first; item; item = item->next()) {
         auto *master = item->master_score();
-        master->mutation_session()->retire_source(*item, master->eid_register()->enroll(*item));
+        master->mutation_session()->retire_source(*item);
         if (item == last) break;
     }
 
@@ -222,7 +265,7 @@ void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding) {
     note_change(staff);
     if (!adding) {
         auto *master = staff->master_score();
-        master->mutation_session()->retire_source(*staff, master->eid_register()->enroll(*staff));
+        master->mutation_session()->retire_source(*staff);
     }
 
     apply_staff_membership(*staff, index, adding);
@@ -232,7 +275,7 @@ void mutate_part_membership(Part *part, loia::usize index, bool adding) {
     note_change(part);
     if (!adding) {
         auto *master = part->master_score();
-        master->mutation_session()->retire_source(*part, master->eid_register()->enroll(*part));
+        master->mutation_session()->retire_source(*part);
     }
 
     apply_part_membership(*part, index, adding);
@@ -274,15 +317,10 @@ void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const Au
     }
 }
 
-void mutate_excerpt_membership(Excerpt *excerpt, bool adding) {
+void mutate_remove_excerpt(Excerpt *excerpt) {
     auto &master = *excerpt->master_score();
     note_change(&master);
-    if (adding)
-        master.add_excerpt(excerpt);
-    else {
-        master.mutation_session()->retire_source(master, excerpt);
-        master.remove_excerpt(excerpt);
-    }
+    master.mutation_session()->detached().excerpts().push_back(master.remove_excerpt(excerpt));
 }
 
 void mutate_add_element(EngravingItem *item) {
@@ -295,13 +333,13 @@ void mutate_add_element(EngravingItem *item) {
 void mutate_remove_element(EngravingItem *item) {
     note_change(item);
     auto *master = item->master_score();
-    master->mutation_session()->retire_source(*item, master->eid_register()->enroll(*item));
+    master->mutation_session()->retire_source(*item);
     prepare_element_removal(*item);
 
     auto *beam = item->is_chord_rest() ? to_chord_rest(item)->authored_beam() : nullptr;
     apply_element_remove(*item);
     // A rhythm successor can reclaim this anchor before detached objects are flushed.
-    if (beam && beam->empty()) master->mutation_session()->retire_source(*beam, master->eid_register()->enroll(*beam));
+    if (beam && beam->empty()) master->mutation_session()->retire_source(*beam);
 }
 
 void mutate_replace_element(EngravingItem *before, EngravingItem *after) {
@@ -309,7 +347,7 @@ void mutate_replace_element(EngravingItem *before, EngravingItem *after) {
     note_change(after);
     auto *master = before->master_score();
     master->mutation_session()->carry(*before, *after);
-    master->mutation_session()->retire_source(*before, master->eid_register()->enroll(*before));
+    master->mutation_session()->retire_source(*before);
 
     apply_element_replace(*before, *after);
 }
@@ -463,16 +501,9 @@ bool note_change(EngravingObject *object, Pid property, bool adding) {
     return true;
 }
 
-void DetachedStore::retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object) {
-    auto *master = owner.master_score();
-    auto handle = master->eid_register()->enroll(owner);
-    // A DOM root owns itself. Excerpts share the master owner and need their own identity.
-    if (auto *source = loia::get_if<SourceHandle>(&object)) {
-        LOIA_DEBUG_ASSERT(*source == handle);
-        if (!source_ids_.insert(source->id).second) return;
-    } else if (!excerpts_.insert(loia::get<Excerpt *>(object)).second)
-        return;
-    sources_.push_back({handle, object});
+void DetachedStore::retire_source(EngravingObject &owner) {
+    const auto handle = owner.master_score()->eid_register()->enroll(owner);
+    if (source_ids_.insert(handle.id).second) sources_.push_back(handle);
 }
 
 void DetachedStore::retire_layout(EngravingItem *item) {
@@ -531,21 +562,20 @@ void DetachedStore::flush_all(MasterScore &master) {
     auto &registry = *master.eid_register();
     // Non-DOM records borrow children of their source owner until disposal.
     mstaves.clear();
-    while (!sources_.empty()) {
+    while (has_sources()) {
         auto roots = loia::move(sources_);
         sources_.clear();
         source_ids_.clear();
+        auto excerpts = loia::move(excerpts_);
         excerpts_.clear();
         {
             DetachedBorrowers borrowers;
             loia::Vec<SourceHandle> to_delete;
             to_delete.reserve(roots.size());
-            for (auto &root : roots) {
-                if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
-                    if (auto *object = registry.item_from_handle(*handle); object && !source_attached(*object)) {
-                        borrowers.add(*object);
-                        to_delete.push_back(*handle);
-                    }
+            for (const auto &handle : roots) {
+                if (auto *object = registry.item_from_handle(handle); object && !source_attached(*object)) {
+                    borrowers.add(*object);
+                    to_delete.push_back(handle);
                 }
             }
             borrowers.flush();
@@ -555,9 +585,8 @@ void DetachedStore::flush_all(MasterScore &master) {
                 }
             }
         }
-        for (auto &root : roots)
-            if (auto *excerpt = loia::get_if<Excerpt *>(&root.object))
-                if (!engrave::base::contains(master.excerpts(), *excerpt)) delete *excerpt;
+        // Excerpt scores own layout stores borrowed by the retired DOM roots.
+        excerpts.clear();
     }
     flush_layout();
 }
@@ -574,9 +603,7 @@ void DetachedStore::discard_sources_for_rollback() {
 
 MutationSession::~MutationSession() { cleanup_detached(); }
 
-void MutationSession::retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object) {
-    detached_.retire_source(owner, loia::move(object));
-}
+void MutationSession::retire_source(EngravingObject &owner) { detached_.retire_source(owner); }
 
 void MutationSession::retire_layout(EngravingItem *item) { detached_.retire_layout(item); }
 
@@ -666,8 +693,16 @@ void MutationSession::prepare_rhythm_neutral_commit() {
     prepare_changes();
 }
 
+void MutationSession::normalize_pending() {
+    flush_layout();
+    normalize_document(*master_score_);
+    const auto &state = master_score_->cmd_state();
+    if (state.layout_range()) master_score_->invalidate_layouts(state.start_tick(), state.end_tick());
+    if (master_score_->need_update_ticks_and_time_sig_map()) master_score_->update_ticks_and_time_sig_map(false);
+}
+
 void MutationSession::normalize_commit() {
-    master_score_->update(false, NormalizeMode::TRANSACTION);
+    normalize_pending();
     if (master_score_->normalize_tracking.force_full || (impact.effects & edit_effect::repeats)) master_score_->invalidate_repeat_list();
     // Both lists cheaply check their stale bit. Pending tie cleanup is independent.
     master_score_->update_repeat_list(true);

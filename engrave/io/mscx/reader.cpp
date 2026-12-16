@@ -46,6 +46,7 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
         }
 
         ctx.set_properties_to_skip(data->properties_to_skip);
+        ctx.repair_pitch = data->repair_pitch;
         ctx.transaction_snapshot = !ctx.is_legacy_format() && data->transaction_snapshot;
     }
 
@@ -203,7 +204,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             s->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
             s->style().set_default_style_version(defaults_version);
 
-            auto ex = make_owned<Excerpt>(m);
+            auto ex = loia::make_box<Excerpt>(m);
             ex->set_excerpt_score(loia::move(part_owner));
             ctx.set_last_measure(nullptr);
 
@@ -216,7 +217,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
 
             Excerpt::link_measures(s, m);
             ex->set_tracks_mapping(ctx.tracks());
-            m->add_excerpt(ex.release());
+            m->add_excerpt(loia::move(ex));
         } else if (tag == "name") {
             loia::String n = e.read_text();
             if (!score->is_master()) { //ignore the name if it's not a child score

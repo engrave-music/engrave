@@ -516,91 +516,83 @@ Fraction GPConverter::convert_beat(const GPBeat *beat, ChordRestContainer &grace
     if (cr) {
         cur_segment->set_ticks(cr->ticks());
     }
-    if (engraving_configuration()->guitar_pro_import_experimental() && beat->dead_slapped() && cr->is_rest()) {
-        Rest *rest = to_rest(cr);
-        cur_segment->add(rest);
-        DeadSlapped *dc = Factory::create_dead_slapped(rest);
-        dc->set_track(rest->track());
-        rest->add(dc);
-    } else {
-        if (beat->grace_notes() != GPBeat::GraceNotes::NONE) {
-            if (cr->is_rest()) {
-                delete cr;
-                return ctx.cur_tick;
-            }
-
-            cur_segment->add(cr);
-
-            grace_chords.push_back({cr, beat});
-
+    if (beat->grace_notes() != GPBeat::GraceNotes::NONE) {
+        if (cr->is_rest()) {
+            delete cr;
             return ctx.cur_tick;
         }
 
         cur_segment->add(cr);
 
-        if (cr->is_chord()) {
-            chord_exists_for_voice_[ctx.cur_track % ::engrave::io::guitarpro::GPConverter::voices] = true;
-            chord_exists_in_bar_ = true;
+        grace_chords.push_back({cr, beat});
 
-            if (beat->stem_orientation_user_defined()) {
-                to_chord(cr)->set_stem_direction(beat->stem_orientation_up() ? DirectionV::UP : DirectionV::DOWN);
-            }
-
-            set_beam_mode(beat, cr, last_measure, ctx.cur_tick);
-        }
-
-        if (cr->is_chord() && !grace_chords.empty()) {
-            int gr_index = 0;
-
-            for (auto [p_gr_chord, p_beat] : grace_chords) {
-                configure_grace_chord(p_beat, p_gr_chord, beat->ottava_type());
-                if (p_gr_chord->is_chord()) {
-                    to_chord(p_gr_chord)->set_grace_index(gr_index++);
-                }
-
-                Fraction fr(1, (grace_chords.size() == 1 ? 1 : 2) * 8);
-                p_gr_chord->set_duration_type(TDuration(fr));
-
-                cr->add(p_gr_chord);
-                add_legato(p_beat, p_gr_chord);
-            }
-            grace_chords.clear();
-        }
-
-        convert_notes(beat->notes(), cr);
-
-        add_tuplet(beat, cr);
-        add_timer(beat, cr);
-        add_free_text(beat, cr);
-        add_fadding(beat, cr);
-        add_hair_pin(beat, cr);
-        add_tremolo(beat, cr);
-        add_pick_stroke(beat, cr);
-        add_dynamic(beat, cr);
-        add_wah(beat, cr);
-        add_golpe(beat, cr);
-        add_fret_diagram(beat, cr, ctx);
-        add_barre(beat, cr);
-        add_tapping(beat, cr);
-        add_slapped(beat, cr);
-        add_popped(beat, cr);
-        add_brush(beat, cr);
-        add_arpeggio(beat, cr);
-        add_lyrics(beat, cr, ctx);
-        add_legato(beat, cr);
-
-        // line segment elements
-        add_ottava(beat, cr);
-        add_let_ring(beat, cr);
-        add_palm_mute(beat, cr);
-        add_trill(beat, cr);
-        add_rasgueado(beat, cr);
-        add_dive(beat, cr);
-        add_pick_scrape(beat, cr);
-        add_harmonic_mark(beat, cr);
-        add_vibrato_left_hand(beat, cr);
-        add_vibrato_w_trem_bar(beat, cr);
+        return ctx.cur_tick;
     }
+
+    cur_segment->add(cr);
+
+    if (cr->is_chord()) {
+        chord_exists_for_voice_[ctx.cur_track % ::engrave::io::guitarpro::GPConverter::voices] = true;
+        chord_exists_in_bar_ = true;
+
+        if (beat->stem_orientation_user_defined()) {
+            to_chord(cr)->set_stem_direction(beat->stem_orientation_up() ? DirectionV::UP : DirectionV::DOWN);
+        }
+
+        set_beam_mode(beat, cr, last_measure, ctx.cur_tick);
+    }
+
+    if (cr->is_chord() && !grace_chords.empty()) {
+        int gr_index = 0;
+
+        for (auto [p_gr_chord, p_beat] : grace_chords) {
+            configure_grace_chord(p_beat, p_gr_chord, beat->ottava_type());
+            if (p_gr_chord->is_chord()) {
+                to_chord(p_gr_chord)->set_grace_index(gr_index++);
+            }
+
+            Fraction fr(1, (grace_chords.size() == 1 ? 1 : 2) * 8);
+            p_gr_chord->set_duration_type(TDuration(fr));
+
+            cr->add(p_gr_chord);
+            add_legato(p_beat, p_gr_chord);
+        }
+        grace_chords.clear();
+    }
+
+    convert_notes(beat->notes(), cr);
+
+    add_tuplet(beat, cr);
+    add_timer(beat, cr);
+    add_free_text(beat, cr);
+    add_fadding(beat, cr);
+    add_hair_pin(beat, cr);
+    add_tremolo(beat, cr);
+    add_pick_stroke(beat, cr);
+    add_dynamic(beat, cr);
+    add_wah(beat, cr);
+    add_golpe(beat, cr);
+    add_fret_diagram(beat, cr, ctx);
+    add_barre(beat, cr);
+    add_tapping(beat, cr);
+    add_slapped(beat, cr);
+    add_popped(beat, cr);
+    add_brush(beat, cr);
+    add_arpeggio(beat, cr);
+    add_lyrics(beat, cr, ctx);
+    add_legato(beat, cr);
+
+    // line segment elements
+    add_ottava(beat, cr);
+    add_let_ring(beat, cr);
+    add_palm_mute(beat, cr);
+    add_trill(beat, cr);
+    add_rasgueado(beat, cr);
+    add_dive(beat, cr);
+    add_pick_scrape(beat, cr);
+    add_harmonic_mark(beat, cr);
+    add_vibrato_left_hand(beat, cr);
+    add_vibrato_w_trem_bar(beat, cr);
 
     ctx.cur_tick += cr->actual_ticks();
 
@@ -643,7 +635,7 @@ void GPConverter::convert_note(const GPNote *gpnote, ChordRest *cr) {
     note->set_dead_note(gpnote->muted());
     add_accent(gpnote, note);
     add_slide(gpnote, note);
-    add_pick_scrape(gpnote, note);
+    add_pick_scrape(gpnote);
     collect_hammer_on(gpnote, note);
     add_right_hand_tapping(gpnote);
     add_left_hand_tapping(gpnote);
@@ -952,7 +944,7 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     bool create_title_field =
         loia::any_of(field_names.begin(), field_names.end(), [](const loia::String &field_name) { return !field_name.empty(); });
 
-    if (!create_title_field && !engraving_configuration()->guitar_pro_import_experimental()) {
+    if (!create_title_field) {
         return;
     }
 
@@ -969,13 +961,12 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
         }
     }
 
-    if (!gpscore->title().empty() || engraving_configuration()->guitar_pro_import_experimental()) {
+    if (!gpscore->title().empty()) {
         Text *s = Factory::create_text(m, TextStyleType::TITLE);
         s->set_plain_text(gpscore->title());
         m->add(s);
     }
-    if (!gpscore->sub_title().empty() || !gpscore->artist().empty() || !gpscore->album().empty() ||
-        engraving_configuration()->guitar_pro_import_experimental()) {
+    if (!gpscore->sub_title().empty() || !gpscore->artist().empty() || !gpscore->album().empty()) {
         Text *s = Factory::create_text(m, TextStyleType::SUBTITLE);
         loia::String str;
         if (!gpscore->sub_title().empty()) {
@@ -1002,11 +993,9 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
         m->add(s);
     }
 
-    if (!gpscore->poet().empty() || engraving_configuration()->guitar_pro_import_experimental()) {
+    if (!gpscore->poet().empty()) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
-        if (!gpscore->poet().empty()) {
-            s->set_plain_text(engrave::base::text_ops::arg("Words by %1", gpscore->poet()));
-        }
+        s->set_plain_text(engrave::base::text_ops::arg("Words by %1", gpscore->poet()));
 
         m->add(s);
     }
@@ -1881,16 +1870,8 @@ void GPConverter::collect_continuous_slide(const GPNote *gpnote, Note *note) {
     }
 }
 
-void GPConverter::add_pick_scrape(const GPNote *gpnote, Note *note) {
+void GPConverter::add_pick_scrape(const GPNote *gpnote) {
     if (gpnote->pick_scrape() != GPNote::PickScrape::NONE && current_gp_beat_) {
-        if (engraving_configuration()->guitar_pro_import_experimental()) {
-            ChordLine *cl = engrave::score::Factory::create_chord_line(note->chord());
-            cl->set_chord_line_type(gpnote->pick_scrape() == GPNote::PickScrape::DOWN ? ChordLineType::FALL : ChordLineType::DOIT);
-            cl->set_wavy(true);
-            note->chord()->add(cl);
-            cl->set_note(note);
-        }
-
         current_gp_beat_->set_pick_scrape(true);
     }
 }
@@ -2025,7 +2006,7 @@ void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
     }
 
     bool has_drum_staff = note->part()->has_drum_staff();
-    if (!engraving_configuration()->guitar_pro_import_experimental() && has_drum_staff) {
+    if (has_drum_staff) {
         auto it = drum_extension.find(pitch);
         if (it != drum_extension.end()) {
             pitch = it->second;

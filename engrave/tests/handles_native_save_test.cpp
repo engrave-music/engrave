@@ -109,16 +109,9 @@ TEST("NativeSave/HarmonyCreationValidationAndOrderIndependence") {
     }
 }
 
-TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
+TEST("NativeSave/KeepsAuthoredOverridesAndOmitsGeometry") {
     using namespace engrave::score;
 
-    struct RestoreMode {
-        bool previous = MScore::test_mode;
-
-        ~RestoreMode() { MScore::test_mode = previous; }
-    } restore;
-
-    MScore::test_mode = true;
     auto document = open_text(R"(<museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
 <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
@@ -143,9 +136,24 @@ TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
 </SpannerMap></Score></museScore>)");
     REQUIRE(document);
     auto &master = master_of(**document);
+    const auto fixture_xml = [&] {
+        using namespace engrave::base::io;
+        auto buffer = Buffer::opened(IODevice::WRITE_ONLY);
+        rw::WriteInOutData inout(&master);
+        inout.ctx.omit_environment = true;
+        inout.ctx.embed_style_diff = true;
+        inout.ctx.set_inline_excerpts(true);
+        CHECK(write::Writer().write_score(&master, &buffer, &inout));
+        return text_of(buffer.data());
+    };
+    const auto reference = fixture_xml();
+    CHECK(!reference.contains("<programVersion>"));
+    CHECK(!reference.contains("<synti>"));
+    CHECK(reference.contains("<y1>-3.25</y1>"));
     const auto cold = native_captures(**document);
     expect_no_layout(master);
     const auto &xml = cold.begin()->second;
+    CHECK(xml.contains("<programVersion>"));
     for (const auto authored : {"<minDistance>3.25</minDistance>", "<y1>-3.25</y1>", "<y2>-2.5</y2>", "<y1>1.25</y1>", "<y2>2.75</y2>",
                                 "<o2 x=\"1.5\" y=\"-0.75\"", "<offset x=\"2\" y=\"1\"", "<off2 x=\"-1\" y=\"0.5\""})
         CHECK(xml.contains(authored), "{}", authored);
@@ -159,6 +167,7 @@ TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
     CHECK_NEAR(distance->value.value<Spatium>().val(), 3.25, 1e-9);
     REQUIRE((*document)->render({.format = engrave::RenderFormat::SVG}));
     const auto warm = native_captures(**document);
+    CHECK(fixture_xml() == reference);
     CHECK(cold == warm);
     for (const auto &[key, saved] : warm) {
         CHECK(!saved.contains("<l1>"), "{}", key);

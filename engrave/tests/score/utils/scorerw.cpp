@@ -57,7 +57,9 @@ Err load_mscz_or_mscx(MasterScore *score, loia::StrView path) {
     if (const auto opened = reader.open(); !opened) {
         return opened.error().code;
     }
-    const auto loaded = MscLoader().load_mscz(score, reader, nullptr, false);
+    rw::ReadInOutData inout;
+    inout.repair_pitch = false;
+    const auto loaded = MscLoader().load_mscz(score, reader, &inout, false);
     return loaded ? Err::NO_ERROR : loaded.error().code;
 }
 } // namespace
@@ -148,7 +150,12 @@ bool ScoreRW::save_source_score(Score *score, const loia::String &name) {
     loia::ignore = loia::fs::remove(path);
 
     auto output = Buffer::opened(IODevice::WRITE_ONLY);
-    if (!write::Writer().write_score(score, &output)) {
+    // Reference files are self-contained and independent of the machine and app version.
+    rw::WriteInOutData inout(score);
+    inout.ctx.omit_environment = true;
+    inout.ctx.embed_style_diff = true;
+    inout.ctx.set_inline_excerpts(true);
+    if (!write::Writer().write_score(score, &output, &inout)) {
         return false;
     }
     output.close();

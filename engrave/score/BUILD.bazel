@@ -638,7 +638,6 @@ cc_module_library(
         "dom/tremolotwochord.cpp",
         "dom/trill.cpp",
         "dom/tuplet.cpp",
-        "editing/cmd.cpp",
         "editing/editaddremove.cpp",
         "editing/editelement.cpp",
         "editing/editmeasureops.cpp",

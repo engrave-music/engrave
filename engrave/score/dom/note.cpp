@@ -1490,7 +1490,7 @@ void Note::set_visible_impl(bool v) {
 
 bool Note::is_exact_unison(Note *other) { return other->pitch() == pitch_ && other->tpc() == tpc(); }
 
-void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode, bool legacy_heads) {
+void Note::setup_after_read(const Fraction &ctx_tick, bool repair_pitch, bool legacy_heads) {
     // ensure sane values:
     pitch_ = loia::clamp(pitch_, 0, 127);
 
@@ -1528,7 +1528,7 @@ void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode, bool lega
     // including perhaps some we don't know about yet,
     // we will attempt to fix some problems here regardless of version
 
-    if (staff() && !staff()->is_drum_staff(ctx_tick) && !paste_mode && !MScore::test_mode) {
+    if (staff() && !staff()->is_drum_staff(ctx_tick) && repair_pitch) {
         int tpc1_pitch = (tpc2pitch(tpc_[0]) + 12) % 12;
         int tpc2_pitch = (tpc2pitch(tpc_[1]) + 12) % 12;
         int sounding_pitch = pitch_ % 12;
@@ -2566,10 +2566,6 @@ void Note::add_line_attach_point(PointF point, EngravingItem *line, bool start) 
     // We transform into note coordinates by subtracting the note position in staff coordinates
     point -= pos_in_staff_coordinates();
     mutldata()->line_attach_points.push_back(LineAttachPoint(line, point.x(), point.y(), start));
-}
-
-bool Note::negative_fret_used() const {
-    return configuration()->negative_frets_allowed() && fret_ < 0 && string_ != ::engrave::score::invalid_string_index;
 }
 
 int Note::string_or_line() const {

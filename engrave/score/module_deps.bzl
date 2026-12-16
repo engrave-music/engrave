@@ -1327,15 +1327,6 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
-        "editing/cmd.cpp": [
-            "engrave.base",
-            "engrave.draw",
-            "engrave.io.mscx",
-            "engrave.score.dom",
-            "engrave.score.editing",
-            "engrave.score.types",
-            "loia",
-        ],
         "editing/editaddremove.cpp": [
             "engrave.base",
             "engrave.draw",

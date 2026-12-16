@@ -194,7 +194,7 @@ struct NormalizeTracking {
     NormalizeStats stats;
 };
 
-enum struct NormalizeMode { TRANSACTION, LOAD, REPLAY };
+enum struct NormalizeMode { TRANSACTION, LOAD };
 
 struct NormalizeOptions {
     NormalizeMode mode = NormalizeMode::TRANSACTION;
@@ -459,12 +459,8 @@ public:
 
     void update_instrument_change_transpositions(KeySigEvent &key, Staff *staff, const Fraction &tick);
 
-    Note *set_grace_note(Chord *, int pitch, NoteType type, int len, loia::usize index = 0);
-    Note *set_grace_note(Chord *, int pitch, NoteType type, const TDuration &duration, loia::usize index = 0);
-
     GuitarBend *add_guitar_bend(GuitarBendType type, Note *note, Note *end_note = nullptr);
 
-    void change_c_rlen(ChordRest *cr, const TDuration &);
     void change_c_rlen(ChordRest *cr, const Fraction &, bool fill_with_rest = true);
 
     Rest *add_rest(const Fraction &tick, track_idx_t track, TDuration, Tuplet *);
@@ -495,8 +491,6 @@ public:
     void delete_measures(MeasureBase *first_measure, MeasureBase *last_measure, bool preserve_ties = false);
     void restore_initial_key_sig_and_time_sig();
     void reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_last);
-
-    void update();
 
     void set_update_all();
     void set_layout_all(staff_idx_t staff = engrave::base::nidx, const EngravingItem *e = nullptr);
@@ -1188,8 +1182,6 @@ public:
     const TempoTimeline *tempo_timeline_override() const;
     void restore_runtime_tempo_state(RuntimeTempoState state);
 
-    inline loia::Vec<Excerpt *> &excerpts() { return excerpts_; }
-
     inline const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
 
     NormalizeTracking normalize_tracking;
@@ -1205,8 +1197,6 @@ public:
     inline bool excerpts_changed() const { return cmd_state_.excerpts_changed; }
 
     inline bool instruments_changed() const { return cmd_state_.instruments_changed; }
-
-    inline void update() { update(true); }
 
     inline loia::Vec<MidiMapping> &midi_mapping() { return midi_mapping_; }
 
@@ -1236,10 +1226,10 @@ public:
     Fraction loop_boundary_tick(LoopBoundaryType type) const;
     void set_loop_boundary_tick(LoopBoundaryType type, Fraction tick);
 
-    void add_excerpt(Excerpt *, loia::usize index = engrave::base::nidx);
-    void remove_excerpt(Excerpt *);
+    void add_excerpt(loia::Box<Excerpt>, loia::usize index = engrave::base::nidx);
+    loia::Box<Excerpt> remove_excerpt(Excerpt *);
 
-    void init_and_add_excerpt(Excerpt *, bool);
+    void init_and_add_excerpt(loia::Box<Excerpt>);
     void init_excerpt(Excerpt *);
 
     void init_automation(); // TODO: Placeholder?
@@ -1263,7 +1253,6 @@ public:
     EngravingResult<void> sanity_check();
 
 private:
-    void update(bool reset_cmd_state, NormalizeMode mode = NormalizeMode::TRANSACTION);
 
     void update_automation(const ScoreChanges &changes);
 
@@ -1298,6 +1287,7 @@ private:
     loia::Box<ScoreAutomationController> automation_controller_;
     bool expand_repeats_ = true;
 
+    // Owns released Box<Excerpt> pointers in score order for score_list() and checkpoint identity.
     loia::Vec<Excerpt *> excerpts_;
     loia::Vec<PartChannelSettingsLink> playback_settings_links_;
     Score *playback_score_ = nullptr;
@@ -1305,7 +1295,6 @@ private:
     bool read_only_ = false;
 
     CmdState cmd_state_; // modified during cmd processing
-    bool updates_locked_ = false;
 
     loia::Array<Fraction, 2> loop_boundaries_; ///< 0 - LoopIn, 1 - LoopOut
 

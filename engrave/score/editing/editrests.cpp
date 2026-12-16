@@ -286,4 +286,281 @@ void Score::change_chord_rest_len(ChordRest *cr, const TDuration &d) {
     mutate_chordrest_duration(*cr, d.fraction());
 }
 
+//    fills gaps in voice with rests,
+//    from previous cr (or beginning of measure) to next cr (or end of measure)
+
+void Score::expand_voice(Segment *s, track_idx_t track) {
+    if (!s || track == engrave::base::nidx) {
+        LOGD("expand voice: no segment or invalid track");
+        return;
+    }
+    if (s->element(track)) {
+        return;
+    }
+
+    // find previous segment with cr in this track
+    Measure *m = s->measure();
+    const auto on_track = [track](const Segment &seg) { return seg.element(track) != nullptr; };
+    auto *ps = m->segments_view(SegmentType::CHORD_REST).until(s->seg_index()).where(on_track).last();
+    if (ps) {
+        ChordRest *cr = to_chord_rest(ps->element(track));
+        Fraction tick = cr->end_tick();
+        if (tick > s->tick()) {
+            // previous cr extends past current segment
+            LOGD("expandVoice: cannot insert element here");
+            return;
+        }
+        if (cr->is_chord()) {
+            // previous cr ends on or before current segment
+            // for chords, move ps to just after cr ends
+            // so we can fill any gap that might exist
+            // but don't move ps if previous cr is a rest
+            // this will be combined with any new rests needed to fill up to s->tick() below
+            ps = ps->measure()->ensure_segment(SegmentType::CHORD_REST, tick);
+        }
+    }
+    //
+    // fill up to s->tick() with rests
+    //
+    Fraction stick = ps ? ps->tick() : m->tick();
+
+    const Staff *curr_staff = staff(track2staff(track));
+    IF_ASSERT_FAILED(curr_staff) { return; }
+    const Fraction stretch = curr_staff->time_stretch(stick);
+
+    Fraction ticks = s->tick() - stick;
+    if (ticks.is_not_zero()) {
+        set_rest(stick, track, ticks * stretch, false, 0);
+    }
+
+    //
+    // fill from s->tick() until next chord/rest in measure
+    //
+    const auto *ns = m->segments_view(SegmentType::CHORD_REST).from(s->seg_index() + 1).where(on_track).first();
+    ticks = ns ? (ns->tick() - s->tick()) : (m->ticks() - s->rtick());
+    if (ticks == m->ticks()) {
+        add_rest(s, track, TDuration(DurationType::V_MEASURE), 0);
+    } else {
+        set_rest(s->tick(), track, ticks * stretch, false, 0);
+    }
+}
+
+//    cr  - start of gap
+//    gap - gap len in local (stretched) time
+
+loia::Vec<Fraction> Score::split_gap_to_measure_boundaries(ChordRest *cr, Fraction gap) {
+    loia::Vec<Fraction> flist;
+
+    Tuplet *tuplet = cr->tuplet();
+    if (tuplet) {
+        Fraction rest = tuplet->elements_duration();
+        for (DurationElement *de : tuplet->elements()) {
+            if (de == cr) {
+                break;
+            }
+            rest -= de->ticks();
+        }
+        if (rest < gap) {
+            LOGD("does not fit in tuplet");
+        } else {
+            flist.push_back(gap);
+        }
+        return flist;
+    }
+
+    Segment *s = cr->segment();
+    while (gap > Fraction(0, 1)) {
+        Measure *m = s->measure();
+        Fraction time_stretch = cr->staff()->time_stretch(s->tick());
+        Fraction rest = (m->ticks() - s->rtick()) * time_stretch;
+        if (rest >= gap) {
+            flist.push_back(gap);
+            return flist;
+        }
+        flist.push_back(rest);
+        gap -= rest;
+        if (m->next_measure() != 0) {
+            m = m->next_measure();
+        }
+        s = m->first(SegmentType::CHORD_REST);
+    }
+    return flist;
+}
+
+//    - dstF is in local (stretched) time
+
+void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_rest) {
+    if (cr->is_measure_repeat()) {
+        // it is not clear what should this
+        // operation mean for measure repeats.
+        return;
+    }
+    Fraction src_f(cr->ticks());
+    if (src_f == dst_f) {
+        if (cr->is_full_measure_rest()) {
+            change_chord_rest_len(cr, dst_f);
+        }
+        return;
+    }
+
+    track_idx_t track = cr->track();
+    Tuplet *tuplet = cr->tuplet();
+
+    if (src_f > dst_f) {
+        //
+        // make shorter and fill with rest
+        //
+        if (cr->is_chord()) {
+            //
+            // remove ties and tremolo between 2 notes
+            //
+            Chord *c = to_chord(cr);
+            if (c->tremolo_two_chord()) {
+                remove_element_linked(c->tremolo_two_chord());
+            }
+            for (Note *n : c->notes()) {
+                if (Tie *tie = n->tie_for()) {
+                    if (tie->tie_jump_points()) {
+                        tie->remove_ties_from_jump_points();
+                    }
+                    remove_element_linked(tie);
+                }
+                for (Spanner *sp : n->spanner_for()) {
+                    if (sp->is_glissando() || sp->is_guitar_bend()) {
+                        remove_element_linked(sp);
+                    }
+                }
+            }
+        }
+        Fraction time_stretch = cr->staff()->time_stretch(cr->tick());
+        loia::Vec<TDuration> d_list = to_duration_list(dst_f, true);
+        if (d_list.empty()) {
+            LOGD("Could not make durations for: %d/%d", dst_f.numerator(), dst_f.denominator());
+            return;
+        }
+        change_chord_rest_len(cr, d_list[0]);
+        Fraction tick2 = cr->end_tick();
+        if (cr->is_chord()) {
+            Chord *oc = to_chord(cr);
+            for (unsigned i = 1; i < d_list.size(); ++i) {
+                oc = add_chord(tick2, d_list[i], oc, true, tuplet);
+                if (!oc) break;
+                tick2 += oc->actual_ticks();
+            }
+            if (d_list.size() > 1) connect_ties();
+        } else {
+            for (unsigned i = 1; i < d_list.size(); ++i) {
+                TDuration d = d_list[i];
+                set_rest(tick2, track, d.fraction(), (d.dots() > 0), tuplet);
+                tick2 += actual_ticks(d.ticks(), tuplet, time_stretch);
+            }
+        }
+        if (fill_with_rest) {
+            set_rest(tick2, track, src_f - dst_f, false, tuplet);
+        }
+
+        return;
+    }
+
+    //
+    // make longer
+    //
+    // split required len into Measures
+    loia::Vec<Fraction> flist = split_gap_to_measure_boundaries(cr, dst_f);
+    if (flist.empty()) {
+        return;
+    }
+
+    Fraction tick = cr->tick();
+    Fraction f = dst_f;
+    ChordRest *cr1 = cr;
+    Chord *oc = 0;
+    Segment *s = cr->segment();
+
+    bool first = true;
+    for (const Fraction &f2 : flist) {
+        const auto d_list = to_duration_list(f2, true);
+        if (d_list.empty()) return;
+        if (!cr1) {
+            expand_voice(s, track);
+            cr1 = to_chord_rest(s->element(track));
+        }
+
+        f -= f2;
+        const auto stop = cr1->tick() + elapsed_duration({f2}, tuplet, *cr1->staff(), cr1->tick()).value;
+        clear_track_span(*cr1->segment(), cr1->track(), stop, tuplet, first ? cr1 : nullptr);
+
+        if (cr->is_rest()) {
+            Fraction time_stretch = cr1->staff()->time_stretch(cr1->tick());
+            if (first) {
+                change_chord_rest_len(cr, d_list[0]);
+                Fraction tick2 = cr->tick();
+                for (unsigned i = 1; i < d_list.size(); ++i) {
+                    tick2 += actual_ticks(d_list[i - 1].ticks(), tuplet, time_stretch);
+                    TDuration d = d_list[i];
+                    set_rest(tick2, track, d.fraction(), (d.dots() > 0), tuplet);
+                }
+            } else {
+                set_rest(tick, track, f2, false, tuplet);
+            }
+            if (first) {
+                first = false;
+            }
+            tick += actual_ticks(f2, tuplet, time_stretch);
+        } else {
+            Measure *measure = tick2measure(tick);
+            Fraction etick = measure->tick();
+
+            if (((tick - etick).ticks() % d_list[0].ticks().ticks()) == 0) {
+                for (TDuration du : d_list) {
+                    Chord *cc = nullptr;
+                    if (oc) {
+                        cc = oc;
+                        oc = add_chord(tick, du, cc, true, tuplet);
+                    } else {
+                        cc = to_chord(cr);
+                        change_chord_rest_len(cr, du);
+                        oc = cc;
+                    }
+                    if (oc && first) {
+                        first = false;
+                    }
+                    if (oc) {
+                        tick += oc->actual_ticks();
+                    }
+                }
+            } else {
+                for (loia::usize i = d_list.size(); i > 0; --i) { // loop probably needs to be in this reverse order
+                    Chord *cc;
+                    if (oc) {
+                        cc = oc;
+                        oc = add_chord(tick, d_list[i - 1], cc, true, tuplet);
+                    } else {
+                        cc = to_chord(cr);
+                        change_chord_rest_len(cr, d_list[i - 1]);
+                        oc = cc;
+                    }
+                    if (first) {
+                        first = false;
+                    }
+                    tick += oc->actual_ticks();
+                }
+            }
+        }
+        const Measure *m = cr1->measure();
+        if (m->next_measure() == 0) {
+            if (f.is_not_zero()) {
+                append_measures(1);
+            }
+        }
+        const Measure *m1 = m->next_measure();
+        if (m1 == 0) {
+            break;
+        }
+        s = m1->first(SegmentType::CHORD_REST);
+        cr1 = to_chord_rest(s->element(track));
+    }
+    connect_ties();
+}
+
 } // namespace engrave::score

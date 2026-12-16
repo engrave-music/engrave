@@ -152,7 +152,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
             part_score->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
             part_score->style().set_default_style_version(defaults_version);
 
-            auto ex = make_owned<Excerpt>(master_score);
+            auto ex = loia::make_box<Excerpt>(master_score);
             ex->set_excerpt_score(loia::move(part_owner));
             ex->set_file_name(excerpt_file_name);
 
@@ -164,6 +164,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
 
             ReadInOutData part_read_in_data;
             part_read_in_data.links = in_out->links;
+            part_read_in_data.repair_pitch = in_out->repair_pitch;
             part_read_in_data.transaction_snapshot = in_out->transaction_snapshot;
 
             ret = validate_reader_version(master_score->msc_version(), ignore_version_error);
@@ -191,7 +192,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
                 }
             }
 
-            master_score->add_excerpt(ex.release());
+            master_score->add_excerpt(loia::move(ex));
         }
     }
 

@@ -1758,13 +1758,8 @@ void record_rhythm_write(EngravingObject &object);
 void record_repeat_write(EngravingObject &object);
 bool note_change(EngravingObject *object, Pid property = Pid::END, bool adding = false);
 loia::Vec<EngravingObject *> compound_objects(EngravingObject *object);
-}
 
-//
-//    the following variables are reset on startCmd()
-//    modified during cmd processing and used in endCmd() to
-//    determine what to layout and what to repaint:
-
+// Accumulate changes and layout bounds until publication.
 struct CmdState {
     ScoreChanges changes;
     loia::usize mutation_count = 0;
@@ -1776,14 +1771,11 @@ struct CmdState {
     void reset();
 
     void set_update_mode(UpdateMode m);
-    void assign_update_mode(UpdateMode m);
 
     inline bool layout_range() const { return update_mode_ == UpdateMode::LAYOUT; }
 
     void set_tick(const Fraction &t);
     void set_staff(staff_idx_t staff);
-    void set_element(const EngravingItem *e);
-    void unset_element(const EngravingItem *e);
 
     inline Fraction start_tick() const { return start_tick_; }
 
@@ -1793,19 +1785,13 @@ struct CmdState {
 
     inline staff_idx_t end_staff() const { return end_staff_; }
 
-
-
 private:
-    void set_measure_base(const MeasureBase *mb);
 
     UpdateMode update_mode_ = UpdateMode::DO_NOTHING;
     Fraction start_tick_{-1, 1}; // start tick for mode LayoutTick
     Fraction end_tick_{-1, 1};   // end tick for mode LayoutTick
     staff_idx_t start_staff_ = engrave::base::nidx;
     staff_idx_t end_staff_ = engrave::base::nidx;
-    const EngravingItem *el_ = nullptr;
-    const MeasureBase *mb_ = nullptr;
-    bool one_element_ = true;
-    bool one_measure_base_ = true;
 };
+} // extern "C++"
 } // namespace engrave::score

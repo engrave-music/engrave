@@ -30,7 +30,6 @@ import :infra_id;
  */
 
 namespace engrave::score {
-bool MScore::test_mode = false;
 bool MScore::deterministic_ids = false;
 
 loia::StrView MScore::error_to_string(MsError err) {

@@ -3213,7 +3213,7 @@ void TRead::read(Note *n, XmlReader &e, ReadContext &ctx) {
         }
     }
 
-    n->setup_after_read(ctx.tick(), ctx.paste_mode(), ctx.msc_version() < 500);
+    n->setup_after_read(ctx.tick(), ctx.repair_pitch && !ctx.paste_mode(), ctx.msc_version() < 500);
 }
 
 bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {

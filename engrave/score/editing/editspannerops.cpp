@@ -508,4 +508,149 @@ void Score::remove_stale_tie_jump_points(bool undo) {
     }
 }
 
+GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_note) {
+    if (note->is_pre_bend_or_dive_start()) {
+        if (type == GuitarBendType::BEND && note->staff_type()->is_tab_staff()) {
+            GuitarBend *pre_bend = note->bend_for();
+            Note *main_note = pre_bend ? pre_bend->end_note() : nullptr;
+            if (main_note) {
+                return add_guitar_bend(type, main_note, nullptr);
+            }
+        }
+        return nullptr;
+    }
+
+    if (note->is_grace_bend_start() && type != GuitarBendType::PRE_BEND) {
+        return nullptr;
+    }
+
+    if (GuitarBend *bend_back = note->bend_back();
+        bend_back && !bend_back->is_dive() && (type == GuitarBendType::PRE_BEND || type == GuitarBendType::GRACE_NOTE_BEND)) {
+        return nullptr;
+    }
+
+    if (GuitarBend *bend_for = note->bend_for();
+        bend_for && !bend_for->is_dive() && (type == GuitarBendType::BEND || type == GuitarBendType::SLIGHT_BEND)) {
+        return nullptr;
+    }
+
+    if (type == GuitarBendType::DIP) {
+        for (Note *n : note->chord()->notes()) {
+            if (GuitarBend *bend_for = n->bend_for(); bend_for && bend_for->bend_type() == GuitarBendType::DIP) {
+                return nullptr; // Only one dip per chord
+            }
+        }
+    }
+
+    Chord *chord = note->chord();
+    bool is_dive = static_cast<int>(type) >= static_cast<int>(GuitarBendType::DIVE) &&
+                   static_cast<int>(type) <= static_cast<int>(GuitarBendType::SCOOP);
+
+    if (type == GuitarBendType::BEND || type == GuitarBendType::DIVE) {
+        for (Spanner *sp : note->spanner_for()) {
+            if ((sp->is_guitar_bend() && to_guitar_bend(sp)->is_dive() == is_dive) || sp->is_glissando()) {
+                return nullptr;
+            }
+        }
+
+        if (!end_note) {
+            end_note = SLine::guess_final_note(note);
+        }
+
+        bool suitable_end_note = end_note;
+        if (end_note) {
+            for (Spanner *sp : end_note->spanner_back()) {
+                if (sp->is_tie() || sp->is_glissando() || (sp->is_guitar_bend() && to_guitar_bend(sp)->is_dive() == is_dive)) {
+                    suitable_end_note = false;
+                    break;
+                }
+            }
+        }
+
+        if (!suitable_end_note) {
+            end_note = GuitarBend::create_end_note(note, type);
+        }
+
+        if (!end_note) {
+            return nullptr;
+        }
+    }
+
+    GuitarBend *bend = Factory::create_guitar_bend(score()->dummy());
+    bend->set_tick(chord->tick());
+    bend->set_track(chord->track());
+
+    if (type == GuitarBendType::BEND || type == GuitarBendType::DIVE) {
+        bend->set_bend_type(chord->is_grace() && type == GuitarBendType::BEND ? GuitarBendType::GRACE_NOTE_BEND : type);
+        bend->set_start_element(note);
+        bend->set_tick2(end_note->tick());
+        bend->set_track2(end_note->track());
+        bend->set_end_element(end_note);
+        bend->set_ownership_parent(note);
+        if (type == GuitarBendType::BEND) {
+            GuitarBend::fix_notes_fretting_for_standard_bend(note, end_note);
+        }
+    } else {
+        bend->set_bend_type(type);
+        bend->set_tick2(chord->tick());
+        bend->set_track2(chord->track());
+
+        if (type == GuitarBendType::PRE_BEND || type == GuitarBendType::GRACE_NOTE_BEND || type == GuitarBendType::PRE_DIVE) {
+            const auto graces_before = chord->grace_notes_before();
+
+            // Add to existing grace chord only if it already has a bend/dive ghost.
+            const bool has_ghost_grace =
+                !graces_before.empty() &&
+                loia::any_of(graces_before.back()->notes().begin(), graces_before.back()->notes().end(),
+                             [](const Note *n) { return n->is_pre_bend_or_dive_start() || n->is_grace_bend_start(); });
+            Note *grace_note = has_ghost_grace ?
+                                   NoteInput::add_note_to_chord(this, graces_before.back(), note->note_val()) :
+                                   EditChord::set_grace_note(chord, note->pitch(), NoteType::APPOGGIATURA, Constants::division / 2);
+            grace_note->transpose_diatonic(type == GuitarBendType::PRE_DIVE ? 1 : -1, true, false);
+            GuitarBend::fix_notes_fretting_for_grace_bend(grace_note, note);
+
+            Chord *grace_chord = grace_note->chord();
+            for (EngravingObject *item : grace_chord->link_list()) {
+                Chord *linked_grace = to_chord(item);
+                linked_grace->set_no_stem(true);
+                linked_grace->set_beam_mode(BeamMode::NONE);
+            }
+
+            // Add bend
+            bend->set_ownership_parent(grace_note);
+            bend->set_start_element(grace_note);
+            bend->set_end_element(note);
+        } else if (type == GuitarBendType::SLIGHT_BEND || type == GuitarBendType::DIP || type == GuitarBendType::SCOOP) {
+            bend->set_ownership_parent(note);
+            bend->set_start_element(note);
+            // Slight bends don't end on another note
+            bend->set_end_element(note);
+        }
+    }
+
+    Chord *start_chord = bend->start_note()->chord();
+    if (start_chord->is_grace()) {
+        for (EngravingObject *item : start_chord->link_list()) {
+            Chord *linked_grace = to_chord(item);
+            if (linked_grace->staff_type()->is_tab_staff()) {
+                linked_grace->set_no_stem(true);
+                linked_grace->set_beam_mode(BeamMode::NONE);
+            }
+        }
+    }
+
+    score()->add_element_linked(bend);
+
+    if (GuitarBend *overlapping = bend->overlapping_bend_or_dive()) {
+        int half_bend_amount = loia::floor(overlapping->bend_amount_in_quarter_tones() / 2);
+        if (bend->is_dive()) {
+            mutate_bend_amount(*bend, half_bend_amount);
+        } else {
+            mutate_bend_amount(*overlapping, half_bend_amount);
+        }
+    }
+
+    return bend;
+}
+
 } // namespace engrave::score

@@ -312,6 +312,8 @@ _PROPERTY_BOUNDARIES = {
     "engrave/score/editing/reset.cpp",
 }
 _PROPERTY_WRITE_RE = re.compile(r"\b((?:change|set|reset|mutate)_property)\s*\(")
+# Pool constructors receive their placement address as mem.
+_RAW_NEW_RE = re.compile(r"\bnew\b(?!\s*\(\s*mem\s*\)\s*\w)")
 _CONST_CAST_RE = re.compile(r"\bconst_cast\b")
 # Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
 _MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
@@ -515,6 +517,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         if rel.startswith(_DOMAIN_WRITE_DIRS) and rel not in _PROPERTY_BOUNDARIES:
             for match in _matches(_PROPERTY_WRITE_RE, stripped, "_property"):
                 errors.append(_at(rel, stripped, match, f"forbidden {match[1]}() in domain code, use a typed mutator"))
+
+        if rel.startswith(("engrave/score/", "engrave/render/")):
+            for match in _matches(_RAW_NEW_RE, stripped, "new"):
+                errors.append(_at(rel, stripped, match, "forbidden raw new, use a DOM pool or loia::Box"))
 
         if rel.startswith("engrave/render/"):
             for match in _matches(_MUT_DOM_SCORE_RE, stripped, "mut_dom"):

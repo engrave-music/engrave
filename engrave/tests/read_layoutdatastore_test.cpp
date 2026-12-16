@@ -775,10 +775,10 @@ TEST("DestroyDispatch/NonPolymorphicDomAndDestroyingDelete") {
     // Deleting a MasterScore via Score * must dispatch to ~MasterScore() (destroying
     // owned excerpts) and deallocate with sizeof(MasterScore).
     auto *owned_master = new MasterScore(master.services());
-    auto *owned_excerpt = new Excerpt(owned_master);
+    auto owned_excerpt = loia::make_box<Excerpt>(owned_master);
     owned_excerpt->set_excerpt_score(owned_master->create_score());
     Score *excerpt_score = owned_excerpt->excerpt_score();
-    owned_master->add_excerpt(owned_excerpt);
+    owned_master->add_excerpt(loia::move(owned_excerpt));
     Score *as_score = owned_master;
     REQUIRE(as_score->is_master());
     REQUIRE(Score::is_alive(as_score));

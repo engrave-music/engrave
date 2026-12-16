@@ -102,7 +102,7 @@ Chord *find_chord(Score *score, const int tick, const track_idx_t track) {
 
 void add_grace(Score *score, Chord *chord, const int pitch, const NoteType type, const int ticks) {
     score->mutation_session()->begin();
-    score->set_grace_note(chord, pitch, type, ticks);
+    EditChord::set_grace_note(chord, pitch, type, ticks);
     score->mutation_session()->end();
 }
 

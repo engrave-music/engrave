@@ -569,7 +569,6 @@ TEST("EngineLifecycle/FontFailureReleasesInitializedRuntime") {
     REQUIRE(!failed);
     CHECK(failed.error().code == ErrorCode::INVALID_INPUT);
     CHECK(!engrave::score::MScore::deterministic_ids);
-    CHECK(!engrave::score::MScore::test_mode);
 
     const auto retried = engrave::Engine::create({.resources = g_resources});
     REQUIRE(retried, "{}", retried.error().message.c_str());
@@ -577,13 +576,11 @@ TEST("EngineLifecycle/FontFailureReleasesInitializedRuntime") {
 }
 
 TEST("EngineLifecycle/DeterministicIdsChangeOnlyIds") {
-    // The legacy test mode skips pitch repair on read and drops environment data on
-    // export; deterministic ids must not switch it on.
+    // Sequential IDs leave pitch repair and exported metadata enabled.
     const EngineLifecycle lifecycle;
     auto engine = engrave::Engine::create({.resources = g_resources, .deterministic_ids = true});
     REQUIRE(engine, "{}", engine.error().message.c_str());
     CHECK(engrave::score::MScore::deterministic_ids);
-    CHECK(!engrave::score::MScore::test_mode);
 
     auto created = (*engine)->create_document({.template_id = "Treble_Clef"});
     REQUIRE(created, "{}", created.error().message.c_str());
@@ -784,10 +781,8 @@ TEST("EngineLifecycle/LastDocumentReleasesRuntimeForAnotherEngine") {
     CHECK(active.error().code == ErrorCode::UNSUPPORTED);
 
     sm_drumset->set_percussion_panel_columns(42);
-    MScore::test_mode = true;
     MScore::deterministic_ids = true;
     other.reset();
-    CHECK(!MScore::test_mode);
     CHECK(!MScore::deterministic_ids);
 
     auto second = engrave::Engine::create({.resources = g_resources});

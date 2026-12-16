@@ -1313,8 +1313,6 @@ private:
     StyledText formatted_text(const LayoutData &, CharFormat base, bool strip_style = false, bool strip_size = false,
                               bool strip_face = false) const;
 
-    loia::String strip_text(bool, bool, bool) const;
-
     void init_base_format();
     void set_format(FormatId id, const FormatValue &val);
     CharFormat fragments_format() const;

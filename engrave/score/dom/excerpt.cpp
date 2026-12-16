@@ -425,15 +425,13 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
     score->set_layout_all();
     normalize_score(*score);
     master_score->init_automation();
+    excerpt->set_inited(true);
 }
 
-void MasterScore::init_and_add_excerpt(Excerpt *excerpt, bool fake_undo) {
-    init_excerpt(excerpt);
-
-    if (fake_undo)
-        add_excerpt(excerpt);
-    else
-        mutate_excerpt_membership(excerpt, true);
+void MasterScore::init_and_add_excerpt(loia::Box<Excerpt> excerpt) {
+    init_excerpt(excerpt.get());
+    note_change(this);
+    add_excerpt(loia::move(excerpt));
 }
 
 void MasterScore::init_excerpt(Excerpt *excerpt) {
@@ -451,7 +449,6 @@ void MasterScore::init_excerpt(Excerpt *excerpt) {
     init_parts(excerpt);
 
     Excerpt::create_excerpt(excerpt);
-    excerpt->set_inited(true);
 
     if (!score->style().is_default(Sid::TIME_SIG_PLACEMENT)) {
         score->reset_style_value(Sid::TIME_SIG_PLACEMENT);
@@ -1614,18 +1611,18 @@ void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_
     }
 }
 
-loia::Vec<OwnedPtr<Excerpt>> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score) {
+loia::Vec<loia::Box<Excerpt>> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score) {
     loia::Vec<loia::String> all_excerpt_lower_names;
     all_excerpt_lower_names.reserve(score->excerpts().size() + parts.size());
     for (const Excerpt *e : score->excerpts()) {
         all_excerpt_lower_names.push_back(engrave::base::text_ops::to_lower(e->name()));
     }
 
-    loia::Vec<OwnedPtr<Excerpt>> result;
+    loia::Vec<loia::Box<Excerpt>> result;
     result.reserve(parts.size());
 
     for (Part *part : parts) {
-        auto excerpt = make_owned<Excerpt>(score);
+        auto excerpt = loia::make_box<Excerpt>(score);
         excerpt->append_part(part);
 
         const TrackRange range = part->track_range();

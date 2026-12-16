@@ -244,7 +244,7 @@ void StringData::fret_chords(Chord *chord) const {
             const CapoParams &capo = note->staff()->capo(note->tick());
             // get a new fretting
             if (convert_pitch(note->pitch(), pitch_offset_at(chord->staff(), chord->tick()), &n_new_string, &n_new_fret, capo) &&
-                note->display_fret() == Note::DisplayFretOption::NO_HARMONIC && !note->negative_fret_used()) {
+                note->display_fret() == Note::DisplayFretOption::NO_HARMONIC) {
                 // Check if this string should be ignored in capo params and updated fret
                 n_new_fret = fret(note->pitch(), n_new_string, pitch_offset_at(chord->staff(), chord->tick(), n_new_string));
                 // note can be fretted: use string
@@ -280,12 +280,6 @@ void StringData::fret_chords(Chord *chord) const {
             }
         }
 
-        // Still two notes on one string: try a free string with fret <0 or >maxFrets.
-        if (note->configuration()->negative_frets_allowed() && note->display_fret() == Note::DisplayFretOption::NO_HARMONIC &&
-            b_used[n_new_string] > 1) {
-            try_resolve_string_conflict_with_out_of_range_fret(note, strings, b_used, n_new_string, n_new_fret);
-        }
-
         // TODO : try to optimize used fret range, avoiding excessively open positions
 
         // if fretting did change, store as a fret change
@@ -303,7 +297,7 @@ void StringData::fret_chords(Chord *chord) const {
         if (skip_dead_notes && note->dead_note()) {
             continue;
         }
-        if (!note->negative_fret_used() && (note->string() == -1 || b_used[note->string()] > 1)) {
+        if (note->string() == -1 || b_used[note->string()] > 1) {
             note->set_fret_conflict(true);
         }
     }
@@ -484,219 +478,6 @@ int StringData::fret(int pitch, int string, int pitch_offset) const {
 }
 
 //---------------------------------------------------------
-//   tryResolveStringConflictWithOutOfRangeFret
-//    After in-range conflict resolution fails: assign an unused string using raw
-//    fret (may be <0 or >maxFrets). Chooses smallest distance to [0, maxFrets];
-//    ties break toward lower string index.
-//---------------------------------------------------------
-
-bool StringData::try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, loia::Vec<int> &b_used,
-                                                                    int &n_new_string, int &n_new_fret) const {
-    int best_string = -1;
-    int best_distance = loia::max_value<loia::i32>();
-    int best_raw_fret = 0;
-
-    for (int s = 0; s < num_strings; s++) {
-        if (b_used[static_cast<loia::usize>(s)] >= 1) {
-            continue;
-        }
-        const int open_pitch = string_table_[string_table_.size() - s - 1].pitch;
-        const int raw_fret = note->pitch() + pitch_offset_at(note->staff(), note->tick(), s) - open_pitch; // not clamped to 0..frets_
-        int distance;
-        if (raw_fret < 0) {
-            distance = -raw_fret;
-        } else if (raw_fret > frets_) {
-            distance = raw_fret - frets_;
-        } else {
-            continue; // only out-of-range frets here; in-range tried above in fretChords
-        }
-
-        if (distance < best_distance || (distance == best_distance && (best_string < 0 || s < best_string))) {
-            best_distance = distance;
-            best_raw_fret = raw_fret;
-            best_string = s;
-        }
-    }
-
-    if (best_string < 0) {
-        return false;
-    }
-
-    b_used[static_cast<loia::usize>(n_new_string)]--;
-    b_used[static_cast<loia::usize>(best_string)]++;
-    n_new_fret = best_raw_fret;
-    n_new_string = best_string;
-    return true;
-}
-
-static bool skip_tab_note(const Note *n, bool skip_dead_notes) {
-    return n->display_fret() != Note::DisplayFretOption::NO_HARMONIC || (skip_dead_notes && n->dead_note());
-}
-
-//---------------------------------------------------------
-//   hasPendingPitchChange
-//    True if any note's pitch doesn't match its current string/fret.
-//---------------------------------------------------------
-
-bool StringData::has_pending_pitch_change(const Chord *chord) const {
-    const bool skip_dead = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
-    for (Note *note : chord->notes()) {
-        if (skip_tab_note(note, skip_dead)) {
-            continue;
-        }
-        if (note->string() < 0) {
-            continue;
-        }
-        if (get_pitch(note->string(), note->fret(), chord->staff(), chord->tick()) != note->pitch()) {
-            return true;
-        }
-    }
-    return false;
-}
-
-//---------------------------------------------------------
-//   updateFretsOnSameStrings
-//    Keep each note on its string, adjust fret to match the new pitch.
-//    Set INVALID if the note can't stay on its string.
-//---------------------------------------------------------
-
-void StringData::update_frets_on_same_strings(const Chord *chord) const {
-    const bool skip_dead = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
-
-    for (Note *note : chord->notes()) {
-        if (skip_tab_note(note, skip_dead)) {
-            continue;
-        }
-        if (note->string() < 0) {
-            note->set_string(::engrave::score::invalid_string_index);
-            note->set_fret(::engrave::score::invalid_fret_index);
-            continue;
-        }
-        int pitch = get_pitch(note->string(), note->fret(), chord->staff(), chord->tick());
-        int new_fret = note->fret() + note->pitch() - pitch;
-        if (new_fret < 0 && !note->configuration()->negative_frets_allowed()) {
-            note->set_string(::engrave::score::invalid_string_index);
-            note->set_fret(::engrave::score::invalid_fret_index);
-            continue;
-        }
-        if (new_fret < 0) {
-            // Don't create a negative fret on a string that already holds another note — this would cause a false conflict
-            bool same_string_conflict = false;
-            for (Note *other : chord->notes()) {
-                if (other != note && !skip_tab_note(other, skip_dead) && other->string() == note->string()) {
-                    same_string_conflict = true;
-                    break;
-                }
-            }
-            if (same_string_conflict) {
-                note->set_string(::engrave::score::invalid_string_index);
-                note->set_fret(::engrave::score::invalid_fret_index);
-                continue;
-            }
-        }
-        note->set_fret(new_fret);
-    }
-}
-
-//---------------------------------------------------------
-//   preferBassStringForNegativeFret
-//    If a non-bass note landed on a deep negative fret and the bass
-//    string is free, move it there when the bass fret is shallower.
-//---------------------------------------------------------
-
-void StringData::prefer_bass_string_for_negative_fret(const Chord *chord) const {
-    const bool skip_dead = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
-    const int bass_str = static_cast<int>(strings()) - 1;
-    if (bass_str <= 0) {
-        return;
-    }
-    const int open_low = string_table_[0].pitch;
-
-    auto bass_taken = [&](const Note *except) {
-        for (Note *o : chord->notes()) {
-            if (o != except && !skip_tab_note(o, skip_dead) && o->string() == bass_str) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    for (Note *note : chord->notes()) {
-        if (skip_tab_note(note, skip_dead) || note->string() < 0 || note->string() == bass_str || note->fret() >= 0) {
-            continue;
-        }
-        if (bass_taken(note)) {
-            continue;
-        }
-        const int raw_low = note->pitch() + pitch_offset_at(chord->staff(), chord->tick(), bass_str) - open_low;
-        if (raw_low < 0 && raw_low > note->fret()) {
-            note->set_string(bass_str);
-            note->set_fret(raw_low);
-        }
-    }
-}
-
-//---------------------------------------------------------
-//   reassignNegativeFretNotes
-//    Move negative-fret notes to a non-negative string if available.
-//    Reset displaced chord-mates for fretChords to reassign.
-//---------------------------------------------------------
-
-void StringData::reassign_negative_fret_notes(const Chord *chord) const {
-    const bool skip_dead = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
-    const int pitch_offset_with_capo = pitch_offset_at(chord->staff(), chord->tick());
-    const CapoParams &capo = chord->staff()->capo(chord->tick());
-
-    for (Note *note : chord->notes()) {
-        if (skip_tab_note(note, skip_dead) || note->string() < 0 || note->fret() >= 0) {
-            continue;
-        }
-        int target_str = -1;
-        int target_fret = -1;
-        if (!convert_pitch(note->pitch(), pitch_offset_with_capo, &target_str, &target_fret, capo)) {
-            continue;
-        }
-        Note *positive_on_target = nullptr;
-        for (Note *o : chord->notes()) {
-            if (o != note && !skip_tab_note(o, skip_dead) && o->string() == target_str && o->fret() >= 0) {
-                positive_on_target = o;
-                break;
-            }
-        }
-        if (positive_on_target) {
-            note->set_string(target_str);
-            note->set_fret(target_fret);
-            positive_on_target->set_string(::engrave::score::invalid_string_index);
-            positive_on_target->set_fret(::engrave::score::invalid_fret_index);
-        } else {
-            note->set_string(::engrave::score::invalid_string_index);
-            note->set_fret(::engrave::score::invalid_fret_index);
-        }
-    }
-}
-
-//---------------------------------------------------------
-//   sortChordNotesUseSameString
-//    Tries to keep each note on its currently assigned string when the
-//    chord's pitches are transposed, updating only the fret.
-//---------------------------------------------------------
-
-void StringData::sort_chord_notes_use_same_string(const Chord *chord) const {
-    if (!has_pending_pitch_change(chord)) {
-        return;
-    }
-
-    update_frets_on_same_strings(chord);
-
-    if (!chord->configuration()->negative_frets_allowed()) {
-        return;
-    }
-
-    prefer_bass_string_for_negative_fret(chord);
-    reassign_negative_fret_notes(chord);
-}
-
-//---------------------------------------------------------
 //   sortChordNotes
 //    Adds to sortedNotes the notes of Chord in string/pitch order
 //    Note: notes are sorted first by string (top string being 0),
@@ -708,14 +489,9 @@ void StringData::sort_chord_notes_use_same_string(const Chord *chord) const {
 //---------------------------------------------------------
 
 void StringData::sort_chord_notes(loia::FlatMap<int, Note *> &sorted_notes, const Chord *chord, int *count) const {
-    bool use_same_string = chord->configuration()->prefer_same_string_for_transpose();
     const bool skip_dead_notes = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
     int transp = chord->staff() ? chord->origin_part()->instrument(chord->tick())->transpose().chromatic : 0;
     int pitch_offset = -transp + chord->staff()->pitch_offset(chord->segment()->tick());
-
-    if (use_same_string) {
-        sort_chord_notes_use_same_string(chord);
-    }
 
     for (Note *note : chord->notes()) {
         if (note->display_fret() != Note::DisplayFretOption::NO_HARMONIC) {
@@ -728,20 +504,14 @@ void StringData::sort_chord_notes(loia::FlatMap<int, Note *> &sorted_notes, cons
         int pitch = get_pitch(string, note_fret, pitch_offset_at(chord->staff(), chord->tick(), string));
         // if note not fretted yet or current fretting no longer valid,
         // use most convenient string as key
-        if (!(skip_dead_notes && note->dead_note()) && !note->negative_fret_used() &&
+        if (!(skip_dead_notes && note->dead_note()) &&
             (string <= ::engrave::score::invalid_string_index || note_fret <= ::engrave::score::invalid_fret_index ||
              (pitch_is_valid(pitch) && pitch != note->pitch()))) {
             note->set_string(::engrave::score::invalid_string_index);
             note->set_fret(::engrave::score::invalid_fret_index);
         }
 
-        int key = string * 100000;
-        if (string == ::engrave::score::invalid_string_index && note->configuration()->negative_frets_allowed()) {
-            // No string assigned yet: lower note first, then higher (transpose in one go or in steps must match).
-            key += (note->pitch() + pitch_offset) * 100 + *count;
-        } else {
-            key += -(note->pitch() + pitch_offset) * 100 + *count; // disambiguate notes of equal pitch
-        }
+        const int key = string * 100000 - (note->pitch() + pitch_offset) * 100 + *count;
         sorted_notes.insert({key, note});
         (*count)++;
     }

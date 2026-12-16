@@ -616,7 +616,7 @@ bool GuitarPro5::read_tracks() {
             staff->set_default_clef_type(ClefTypeList(clef_id, clef_id));
         }
 
-        if (capo > 0 && !engraving_configuration()->guitar_pro_import_experimental()) {
+        if (capo > 0) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             const loia::usize track = i * ::engrave::score::voices;
 
@@ -1111,7 +1111,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note_effects(Note *note) {
 
         int grace_pitch = note->staff()->part()->instrument()->string_data()->get_pitch(note->string(), fret, nullptr);
 
-        auto gnote = score->set_grace_note(note->chord(), grace_pitch, note_type, grace_len);
+        auto gnote = EditChord::set_grace_note(note->chord(), grace_pitch, note_type, grace_len);
 
         // gp5 not supports more than one grace note,
         // so it's always should be shown as eight note

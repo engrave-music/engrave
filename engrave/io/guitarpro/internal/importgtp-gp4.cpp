@@ -790,7 +790,7 @@ bool GuitarPro4::read(IODevice *io) {
             staff->set_default_clef_type(ClefTypeList(clef_id, clef_id));
         }
 
-        if (capo > 0 && !engraving_configuration()->guitar_pro_import_experimental()) {
+        if (capo > 0) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             const loia::usize track = i * ::engrave::score::voices;
 

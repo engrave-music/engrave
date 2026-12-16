@@ -569,10 +569,11 @@ TEST("ScoreCheckpointTest/ExcerptAddRemoveAndAddThenRemoveRollback") {
     {
         ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
         master.mutation_session()->begin();
-        auto *added = new Excerpt(&master);
+        auto owner = loia::make_box<Excerpt>(&master);
+        auto *added = owner.get();
         added->set_name("TempRollbackPart");
         added->append_part(master.parts().front());
-        master.init_and_add_excerpt(added, false);
+        master.init_and_add_excerpt(loia::move(owner));
         REQUIRE(master.excerpts().size() == baseline_excerpt_count + 1);
         added->excerpt_score()->ensure_layout();
 
@@ -596,7 +597,7 @@ TEST("ScoreCheckpointTest/ExcerptAddRemoveAndAddThenRemoveRollback") {
         ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
         master.mutation_session()->begin();
         orig_ex0->set_name("MutatedBeforeRemove");
-        mutate_excerpt_membership(orig_ex0, false);
+        mutate_remove_excerpt(orig_ex0);
         CHECK(master.excerpts().size() == baseline_excerpt_count - 1);
 
         loia::move(cp).rollback(master);
@@ -619,11 +620,12 @@ TEST("ScoreCheckpointTest/ExcerptAddRemoveAndAddThenRemoveRollback") {
     {
         ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
         master.mutation_session()->begin();
-        auto *ephemeral = new Excerpt(&master);
+        auto owner = loia::make_box<Excerpt>(&master);
+        auto *ephemeral = owner.get();
         ephemeral->set_name("EphemeralPart");
         ephemeral->append_part(master.parts().front());
-        master.init_and_add_excerpt(ephemeral, false);
-        mutate_excerpt_membership(ephemeral, false);
+        master.init_and_add_excerpt(loia::move(owner));
+        mutate_remove_excerpt(ephemeral);
 
         loia::move(cp).rollback(master);
         master.mutation_session()->end(true);
@@ -1645,7 +1647,7 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
         REQUIRE(orphan != nullptr);
         REQUIRE(orphan->pool_kind() == DomPoolKind::AuthoredPool);
         const DomId orphan_id = orphan->dom_id();
-        master.mutation_session()->retire_source(*orphan, master.eid_register()->enroll(*orphan));
+        master.mutation_session()->retire_source(*orphan);
         REQUIRE(master.dom_pool()->total_live() == baseline_live + 1);
         REQUIRE(master.mutation_session()->detached().has_sources());
 
@@ -1679,7 +1681,7 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
         {
             ScopedDeferCleanupDetached defer_cleanup(master.mutation_session());
             master.mutation_session()->begin();
-            mutate_excerpt_membership(orig_ex0, false);
+            mutate_remove_excerpt(orig_ex0);
             REQUIRE(master.excerpts().size() == baseline_excerpts - 1);
             REQUIRE(master.mutation_session()->detached().has_sources());
 

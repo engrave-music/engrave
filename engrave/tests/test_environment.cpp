@@ -194,8 +194,7 @@ loia::Expected<void, loia::String> setup_test_environment([[maybe_unused]] const
     }
     s_context = loia::move(*created);
 
-    // 2. Set MScore test flags
-    engrave::score::MScore::test_mode = true;
+    // 2. Use sequential element IDs for the score fixtures.
     engrave::score::MScore::deterministic_ids = true;
 
     // 3. Configure ScoreRW root path for resolving relative test score paths (e.g. playback/...)

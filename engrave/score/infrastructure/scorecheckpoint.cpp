@@ -155,7 +155,6 @@ struct CheckpointAccess::Impl {
         loia::Vec<ExcerptSnapshot> excerpts;
         Score *playback_score = nullptr;
         bool read_only = false;
-        bool updates_locked = false;
         loia::Array<Fraction, 2> loop_boundaries;
         loia::Vec<MidiMappingSnapshot> midi_mapping;
         bool is_simple_midi_mapping = false;
@@ -524,7 +523,6 @@ struct CheckpointAccess::Impl {
 
         data.playback_score = master.playback_score_;
         data.read_only = master.read_only_;
-        data.updates_locked = master.updates_locked_;
         data.loop_boundaries = master.loop_boundaries_;
         data.is_simple_midi_mapping = master.is_simple_midi_mapping_;
         data.file_path = master.file_path_;
@@ -594,11 +592,7 @@ struct CheckpointAccess::Impl {
             if (ex) push_unique_score(ex->excerpt_score());
         }
         if (MutationSession *ms = master.mutation_session()) {
-            for (const DetachedRoot &root : ms->detached().sources()) {
-                if (auto *ex_ptr = loia::get_if<Excerpt *>(&root.object); ex_ptr && *ex_ptr) {
-                    push_unique_score((*ex_ptr)->excerpt_score());
-                }
-            }
+            for (auto &ex : ms->detached().excerpts()) push_unique_score(ex->excerpt_score());
         }
         for (const ExcerptSnapshot &ex_snap : data.excerpts) {
             push_unique_score(ex_snap.excerpt_score);
@@ -624,22 +618,18 @@ struct CheckpointAccess::Impl {
             }
             return false;
         };
-        loia::Vec<Excerpt *> newly_created_excerpts;
-        auto push_new_excerpt = [&](Excerpt *ex) {
-            if (!ex || is_snapshotted_excerpt(ex)) return;
-            for (Excerpt *existing : newly_created_excerpts) {
-                if (existing == ex) return;
-            }
-            newly_created_excerpts.push_back(ex);
-        };
+        // Exactly one owner per shell, either the master or the detached store.
+        // Snapshotted shells rejoin the master in original order in step 6.
+        loia::Vec<loia::Box<Excerpt>> newly_created_excerpts;
         for (Excerpt *ex : master.excerpts_) {
-            push_new_excerpt(ex);
+            if (!is_snapshotted_excerpt(ex)) newly_created_excerpts.push_back(loia::Box<Excerpt>::from_raw(ex));
         }
         if (MutationSession *ms = master.mutation_session()) {
-            for (const DetachedRoot &root : ms->detached().sources()) {
-                if (auto *ex_ptr = loia::get_if<Excerpt *>(&root.object); ex_ptr && *ex_ptr) {
-                    push_new_excerpt(*ex_ptr);
-                }
+            for (auto &ex : ms->detached().excerpts()) {
+                if (is_snapshotted_excerpt(ex.get()))
+                    loia::ignore = loia::move(ex).into_raw();
+                else
+                    newly_created_excerpts.push_back(loia::move(ex));
             }
             ms->detached().discard_sources_for_rollback();
             ms->flush_layout();
@@ -651,12 +641,12 @@ struct CheckpointAccess::Impl {
 
         // Step 5: Delete newly-created Excerpt shells after clearing their Score handle containers.
         master.excerpts_.clear();
-        for (Excerpt *ex : newly_created_excerpts) {
+        for (auto &ex : newly_created_excerpts) {
             if (Score *s = ex->excerpt_score()) {
                 clear_score_dom_handles_for_shell_teardown(*s);
             }
-            delete ex;
         }
+        newly_created_excerpts.clear();
 
         // Step 6: Restore ScoreSlotTable, LinkGroupPool, EIDRegister, MasterScore, all snapshotted Scores & Excerpts.
         *master.score_slots_ = loia::move(data.score_slots);
@@ -737,7 +727,6 @@ struct CheckpointAccess::Impl {
         }
 
         master.read_only_ = data.read_only;
-        master.updates_locked_ = data.updates_locked;
         master.loop_boundaries_ = data.loop_boundaries;
         master.is_simple_midi_mapping_ = data.is_simple_midi_mapping;
         master.file_path_ = loia::move(data.file_path);

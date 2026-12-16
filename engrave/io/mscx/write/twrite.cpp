@@ -2081,7 +2081,7 @@ void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, co
         write(&a, xml);
     }
     for (const InstrChannel *a : item->channel()) {
-        write(a, xml, part);
+        write(a, xml, part, ctx.omit_environment);
     }
     xml.end_element();
 }
@@ -2111,7 +2111,7 @@ static void midi_event_write(const MidiCoreEvent &e, XmlWriter &xml) {
     }
 }
 
-void TWrite::write(const InstrChannel *item, XmlWriter &xml, const Part *part) {
+void TWrite::write(const InstrChannel *item, XmlWriter &xml, const Part *part, bool omit_environment) {
     if (item->name().empty() || item->name() == InstrChannel::default_name) {
         xml.start_element("Channel");
     } else {
@@ -2149,10 +2149,7 @@ void TWrite::write(const InstrChannel *item, XmlWriter &xml, const Part *part) {
 
         midi_event_write(e, xml);
     }
-    if (!MScore::test_mode) {
-        // xml.tag("synti", ::synti->name(synti));
-        xml.tag("synti", item->synti());
-    }
+    if (!omit_environment) xml.tag("synti", item->synti());
 
     if (part && part->master_score()->export_midi_mapping() && part->score() == part->master_score()) {
         xml.tag("midiPort", part->master_score()->midi_mapping(item->channel())->port());

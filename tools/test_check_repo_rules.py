@@ -200,6 +200,17 @@ class CppRulesTest(unittest.TestCase):
                 self.assertTrue(any(e.startswith(path) and "class Widget" in e for e in errors))
                 self.assertTrue(any(e.startswith(path) and "mutable" in e for e in errors))
 
+    def test_dom_and_render_forbid_heap_new_but_allow_pool_placement(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "engrave/score/dom/item.cpp", "return mem ? ::new (mem) T(x) : new T(x);\n")
+            write(tree.root, "engrave/render/layout.cpp", "auto p = ::new /* split */\n T[3];\n")
+            write(tree.root, "engrave/score/modules/factory.cppm", '::new (mem) T(src); // new T\n"new T";\n')
+            write(tree.root, "engrave/tests/fixture.cpp", "auto p = new T;\n")
+            errors = tree.audit()
+            self.assertEqual(len(errors), 2, errors)
+            for path in ("score/dom/item.cpp", "render/layout.cpp"):
+                self.assertTrue(any(f"engrave/{path}:1: forbidden raw new" in error for error in errors), errors)
+
     def test_engine_forbids_const_cast_except_c_boundaries(self) -> None:
         with EngineTree() as tree:
             code = "auto p = const_cast /* split */\n    <Widget *>(source);\n"

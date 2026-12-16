@@ -39,7 +39,7 @@ engrave::Result<bool> generate_score_excerpts(MasterScore *score) {
     auto pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
     for (auto &excerpt : pending) {
         score->init_excerpt(excerpt.get());
-        score->add_excerpt(excerpt.release());
+        score->add_excerpt(loia::move(excerpt));
     }
     return !pending.empty();
 }

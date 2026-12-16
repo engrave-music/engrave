@@ -1526,30 +1526,17 @@ bool TextBase::has_custom_formatting() const {
     return false;
 }
 
-//    remove some custom text formatting and return
-//    result as xml string
-
-loia::String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_face) const {
-    LayoutData source;
-    create_blocks(&source, true);
-    CharFormat base;
-    base.set_font_family(family());
-    base.set_font_size(size());
-    base.set_style(font_style());
-    return serialize_rich_text_xml(formatted_text(source, loia::move(base), remove_style, remove_size, remove_face));
-}
-
 void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
-    if (ps == PropertyFlags::STYLED && v == property_default(id)) {
-        // this is a reset
-        // remove some custom formatting
-        if (id == Pid::FONT_STYLE) {
-            change_property(Pid::TEXT, strip_text(true, false, false), property_flags(id));
-        } else if (id == Pid::FONT_SIZE) {
-            change_property(Pid::TEXT, strip_text(false, true, false), property_flags(id));
-        } else if (id == Pid::FONT_FACE) {
-            change_property(Pid::TEXT, strip_text(false, false, true), property_flags(id));
-        }
+    if ((id == Pid::FONT_STYLE || id == Pid::FONT_SIZE || id == Pid::FONT_FACE) && ps == PropertyFlags::STYLED &&
+        v == property_default(id)) {
+        LayoutData source;
+        create_blocks(&source, true);
+        CharFormat base;
+        base.set_font_family(family());
+        base.set_font_size(size());
+        base.set_style(font_style());
+        mutate_styled_text(*this,
+                           formatted_text(source, loia::move(base), id == Pid::FONT_STYLE, id == Pid::FONT_SIZE, id == Pid::FONT_FACE));
     }
 
     static constexpr Pid character_specific_property_vals[] = {Pid::FONT_STYLE, Pid::FONT_FACE, Pid::FONT_SIZE, Pid::TEXT_SCRIPT_ALIGN};

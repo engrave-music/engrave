@@ -274,7 +274,7 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         const auto &first = values.front();
         // The native after-grace view plays the stored chords in reverse order.
         const auto index = after ? 0 : principal->grace_notes().size();
-        Note *note = score->set_grace_note(principal, first.pitch, type, written, index);
+        Note *note = engrave::score::EditChord::set_grace_note(principal, first.pitch, type, written, index);
         auto *chord = note->chord();
         const auto [tpc1, tpc2] =
             spell(*note, first.pitch, first.tpc1 == engrave::score::TPC_INVALID ? loia::nullopt : loia::Optional<int>{first.tpc1});

@@ -90,6 +90,9 @@ private:
 };
 
 struct EditChord {
+    static Note *set_grace_note(Chord *, int pitch, NoteType type, int len, loia::usize index = 0);
+    static Note *set_grace_note(Chord *, int pitch, NoteType type, const TDuration &duration, loia::usize index = 0);
+
     static void add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
     static void remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
 

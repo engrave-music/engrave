@@ -267,8 +267,7 @@ TEST("Handles/H5bRemovingAPartLeavesNoId") {
     engrave::score::Excerpt *excerpt = master.excerpts().front();
     const ElementId excerpt_id = engine_id(*excerpt->excerpt_score());
     expect_inv(**document);
-    master.remove_excerpt(excerpt);
-    delete excerpt;
+    loia::ignore = master.remove_excerpt(excerpt);
     engrave::assign_missing_ids(master);
     expect_inv(**document);
     CHECK(!live(master, excerpt_id), "the removed excerpt still resolves");

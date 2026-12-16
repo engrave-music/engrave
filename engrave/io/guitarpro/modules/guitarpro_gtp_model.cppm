@@ -518,10 +518,6 @@ struct GPBeat {
 
     inline bool pick_scrape() const { return pick_scrape_; }
 
-    inline void set_dead_slapped(bool dead_slapped) { dead_slapped_ = dead_slapped; }
-
-    inline bool dead_slapped() const { return dead_slapped_; }
-
     inline void set_stem_orientation_up(bool up) { stem_orientation_.up = up; }
 
     inline void set_stem_orientation_user_defined(bool user_defined) { stem_orientation_.user_defined = user_defined; }
@@ -612,7 +608,6 @@ private:
     double arpeggio_stretch_value = 0.0;
     Whammy whammy_;
     bool pick_scrape_ = false;
-    bool dead_slapped_ = false;
     StemOrientation stem_orientation_;
     BeamMode beam_mode_ = BeamMode::AUTO;
 };

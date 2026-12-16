@@ -76,19 +76,8 @@ bool EngravingConfiguration::auto_update_fretboard_diagrams() const { return tru
 
 bool EngravingConfiguration::allow_reading_images_from_outside_mscz() const { return read_external_images; }
 
-bool EngravingConfiguration::guitar_pro_import_experimental() const {
-    // The experimental Guitar Pro import is a desktop preference the engine does not offer.
-    return false;
-}
-
-bool EngravingConfiguration::negative_frets_allowed() const { return guitar_pro_import_experimental(); }
-
 void EngravingConfiguration::set_guitar_pro_multivoice_enabled(bool multi_voice) { multi_voice_ = multi_voice; }
 
 bool EngravingConfiguration::guitar_pro_multivoice_enabled() const { return multi_voice_; }
-
-bool EngravingConfiguration::specific_slurs_layout_workaround() const { return guitar_pro_import_experimental(); }
-
-bool EngravingConfiguration::prefer_same_string_for_transpose() const { return false; }
 
 bool EngravingConfiguration::keep_dead_notes_unchanged_on_transpose() const { return false; }

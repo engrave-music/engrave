@@ -74,7 +74,7 @@ MasterScore::MasterScore(const EngravingServices &services, const MStyle &s) : M
 
 MasterScore::~MasterScore() {
     (*mutation_session_)->cleanup_detached();
-    engrave::base::delete_all(excerpts_);
+    for (auto *excerpt : excerpts_) loia::ignore = loia::Box<Excerpt>::from_raw(excerpt);
     excerpts_.clear();
 }
 
@@ -97,7 +97,8 @@ void MasterScore::finish_load() {
 
     set_layout_all();
     update_repeat_list(false);
-    update();
+    mutation_session()->normalize_pending();
+    cmd_state_.reset();
     init_automation();
 
     corrupted_upon_loading_ = !sanity_check();
@@ -118,7 +119,8 @@ void MasterScore::finish_load() {
 
     set_layout_all();
     normalize_document(*this, {.mode = NormalizeMode::LOAD});
-    update();
+    mutation_session()->normalize_pending();
+    cmd_state_.reset();
     init_automation();
 }
 
@@ -237,7 +239,8 @@ void MasterScore::set_tempo_timeline_override(loia::Optional<TempoTimeline> time
 //   addExcerpt
 //---------------------------------------------------------
 
-void MasterScore::add_excerpt(Excerpt *ex, loia::usize index) {
+void MasterScore::add_excerpt(loia::Box<Excerpt> owner, loia::usize index) {
+    auto *ex = owner.get();
     if (!ex->inited()) {
         init_parts(ex);
     }
@@ -245,7 +248,7 @@ void MasterScore::add_excerpt(Excerpt *ex, loia::usize index) {
     const auto at = index == engrave::base::nidx ? excerpts().size() : index;
     for (loia::usize i = at; i < excerpts().size(); ++i)
         if (auto *score = excerpts()[i]->excerpt_score()) touch_source_subtree(*score);
-    excerpts().insert(excerpts().begin() + at, ex);
+    excerpts_.insert(excerpts_.begin() + at, loia::move(owner).into_raw());
     source_child_added(*this, ex->excerpt_score());
     set_excerpts_changed(true);
 }
@@ -254,15 +257,16 @@ void MasterScore::add_excerpt(Excerpt *ex, loia::usize index) {
 //   removeExcerpt
 //---------------------------------------------------------
 
-void MasterScore::remove_excerpt(Excerpt *ex) {
-    auto &list = excerpts();
+loia::Box<Excerpt> MasterScore::remove_excerpt(Excerpt *ex) {
+    auto &list = excerpts_;
     const auto found = loia::find(list.begin(), list.end(), ex);
-    if (found == list.end()) return;
+    if (found == list.end()) loia::panic("cannot detach an excerpt outside this score");
     for (auto it = found; it != list.end(); ++it)
         if (auto *score = (*it)->excerpt_score()) touch_source_subtree(*score);
     source_child_removed(*this, ex->excerpt_score());
     list.erase(found);
     set_excerpts_changed(true);
+    return loia::Box<Excerpt>::from_raw(ex);
 }
 
 //---------------------------------------------------------
@@ -327,8 +331,6 @@ void MasterScore::set_layout_all(staff_idx_t staff, const EngravingItem *e) {
         const staff_idx_t end_staff = staff == engrave::base::nidx ? (nstaves() - 1) : staff;
         cmd_state_.set_staff(start_staff);
         cmd_state_.set_staff(end_staff);
-
-        cmd_state_.set_element(e);
     }
 }
 
@@ -347,7 +349,6 @@ void MasterScore::set_layout(const Fraction &t, staff_idx_t staff, const Engravi
     if (e && e->score() == this) {
         // TODO: map staff number properly
         cmd_state_.set_staff(staff);
-        cmd_state_.set_element(e);
     }
 }
 
@@ -368,8 +369,6 @@ void MasterScore::set_layout(const Fraction &tick1, const Fraction &tick2, staff
         // TODO: map staff number properly
         cmd_state_.set_staff(staff1);
         cmd_state_.set_staff(staff2);
-
-        cmd_state_.set_element(e);
     }
 }
 

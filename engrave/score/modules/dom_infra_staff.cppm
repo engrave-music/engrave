@@ -295,13 +295,6 @@ private:
 
     int fret(int pitch, int string, int pitch_offset) const;
     void sort_chord_notes(loia::FlatMap<int, Note *> &sorted_notes, const Chord *chord, int *count) const;
-    void sort_chord_notes_use_same_string(const Chord *chord) const;
-    bool has_pending_pitch_change(const Chord *chord) const;
-    void update_frets_on_same_strings(const Chord *chord) const;
-    void prefer_bass_string_for_negative_fret(const Chord *chord) const;
-    void reassign_negative_fret_notes(const Chord *chord) const;
-    bool try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, loia::Vec<int> &b_used, int &n_new_string,
-                                                            int &n_new_fret) const;
 
     loia::Vec<InstrString> string_table_; // no strings by default
     int frets_ = 0;
@@ -432,7 +425,7 @@ struct Excerpt {
 
     void set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visible);
 
-    static loia::Vec<OwnedPtr<Excerpt>> create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score);
+    static loia::Vec<loia::Box<Excerpt>> create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score);
 
     static void create_excerpt(Excerpt *);
     static void clone_staves(Score *source_score, Score *dst_score, const loia::Vec<staff_idx_t> &source_staves_indexes,

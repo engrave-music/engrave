@@ -1608,7 +1608,7 @@ bool GuitarPro2::read(IODevice *io) {
         clef->set_track(i * ::engrave::score::voices);
         segment->add(clef);
 
-        if (capo > 0 && !engraving_configuration()->guitar_pro_import_experimental()) {
+        if (capo > 0) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             const loia::usize track = i * ::engrave::score::voices;
 

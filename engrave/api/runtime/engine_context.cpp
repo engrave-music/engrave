@@ -128,7 +128,6 @@ void EngineContext::Impl::teardown() noexcept {
     configuration.reset();
     if (engraving_fonts) (*engraving_fonts)->deinit();
     engraving_fonts.reset();
-    MScore::test_mode = false;
     MScore::deterministic_ids = false;
 
     if (assets) {

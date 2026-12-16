@@ -88,7 +88,7 @@ private:
     void add_right_hand_tapping(const GPNote *gpnote);
     void add_slide(const GPNote *gpnote, Note *note);
     void add_single_slide(const GPNote *gpnote, Note *note);
-    void add_pick_scrape(const GPNote *gpnote, Note *note);
+    void add_pick_scrape(const GPNote *gpnote);
     void add_let_ring(const GPNote *gpnote, Note *note);
     void add_palm_mute(const GPNote *gpnote, Note *note);
     void collect_continuous_slide(const GPNote *gpnote, Note *note);

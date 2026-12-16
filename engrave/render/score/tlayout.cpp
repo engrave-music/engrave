@@ -3425,10 +3425,6 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
         } else {
             ldata->fret_string = tab->fret_string(loia::fabs(item->fret()), item->string(), item->dead_note());
 
-            if (item->negative_fret_used() && !item->dead_note()) {
-                ldata->fret_string = "-" + item->fret_string();
-            }
-
             if (item->display_fret() == Note::DisplayFretOption::ARTIFICIAL_HARMONIC) {
                 ldata->fret_string =
                     engrave::base::text_ops::arg("%1 <%2>", item->fret_string(), engrave::base::text_ops::number(item->harmonic_fret()));

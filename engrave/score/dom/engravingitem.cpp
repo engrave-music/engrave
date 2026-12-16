@@ -555,7 +555,7 @@ EngravingItem *EngravingItem::linked_clone_impl() {
 void EngravingItem::delete_later() {
     auto *ms = master_score();
     if (pool_kind() == DomPoolKind::AuthoredPool) {
-        ms->mutation_session()->retire_source(*this, ms->eid_register()->enroll(*this));
+        ms->mutation_session()->retire_source(*this);
     } else {
         ms->mutation_session()->retire_layout(this);
     }

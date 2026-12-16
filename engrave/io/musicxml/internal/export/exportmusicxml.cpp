@@ -6692,7 +6692,7 @@ static void score_instrument(XmlWriter &xml, const loia::usize part_nr, const in
                              const Instrument *instr = nullptr) {
     xml.start_element_raw(engrave::base::text_ops::arg("score-instrument %1", instr_id(part_nr, instr_nr)));
     xml.tag("instrument-name", instr_name);
-    if (instr && !instr->music_xml_id().empty() && !MScore::test_mode) {
+    if (instr && !instr->music_xml_id().empty()) {
         xml.tag("instrument-sound", instr->music_xml_id());
     }
     xml.end_element();

@@ -39,18 +39,14 @@ T *Factory::alloc_for_parent(Parent &&parent, Args &&...args) {
     EngravingObject *parent_obj = parent;
     Score *sc = parent_obj ? parent_obj->score() : nullptr;
     const bool is_layout = EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, parent_obj, sc);
-    return alloc_dom_with<T>(sc, is_layout, [&](void *mem) {
-        return mem ? ::new (mem) T(loia::forward<Parent>(parent), loia::forward<Args>(args)...) :
-                     new T(loia::forward<Parent>(parent), loia::forward<Args>(args)...);
-    });
+    return alloc_dom_with<T>(sc, is_layout,
+                             [&](void *mem) { return ::new (mem) T(loia::forward<Parent>(parent), loia::forward<Args>(args)...); });
 }
 
 template <typename T, typename... Args>
 T *Factory::alloc_copy(Score *sc, const T &src, Args &&...args) {
     const bool is_layout = src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
-    return alloc_dom_with<T>(sc, is_layout, [&](void *mem) {
-        return mem ? ::new (mem) T(src, loia::forward<Args>(args)...) : new T(src, loia::forward<Args>(args)...);
-    });
+    return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return ::new (mem) T(src, loia::forward<Args>(args)...); });
 }
 
 EngravingItem *Factory::create_item(ElementType type, DummyParentOr<EngravingItem> parent) {
@@ -138,7 +134,8 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::CHORD: return alloc_for_parent<Chord>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
         case ElementType::REST: return alloc_for_parent<Rest>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
         case ElementType::MMREST: return alloc_for_parent<MMRest>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::DEAD_SLAPPED: return alloc_for_parent<DeadSlapped>(to_rest(parent_item));
+        case ElementType::DEAD_SLAPPED:
+            return (parent_item && parent_item->is_rest()) ? alloc_for_parent<DeadSlapped>(to_rest(parent_item)) : nullptr;
         case ElementType::SPACER: return alloc_for_parent<Spacer>(parent_of_type_or_dummy<Measure>(parent_item, dummy));
         case ElementType::STAFF_STATE: return alloc_for_parent<StaffState>(parent);
         case ElementType::TEMPO_TEXT: return alloc_for_parent<TempoText>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
@@ -414,9 +411,7 @@ InstrumentChange *Factory::create_instrument_change(DummyParentOr<Segment> paren
     EngravingObject *parent_obj = parent;
     Score *sc = parent_obj ? parent_obj->score() : nullptr;
     const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::INSTRUMENT_CHANGE, parent_obj, sc);
-    return alloc_dom_with<InstrumentChange>(sc, is_layout, [&](void *mem) {
-        return mem ? ::new (mem) InstrumentChange(instrument, parent) : new InstrumentChange(instrument, parent);
-    });
+    return alloc_dom_with<InstrumentChange>(sc, is_layout, [&](void *mem) { return ::new (mem) InstrumentChange(instrument, parent); });
 }
 
 CREATE_ITEM_IMPL(Sticking, DummyParentOr<Segment>, create_sticking)

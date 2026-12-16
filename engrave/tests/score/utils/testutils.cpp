@@ -42,14 +42,14 @@ Score *TestUtils::create_part(MasterScore *master_score, loia::usize part_number
         return nullptr;
     }
 
-    Excerpt *ex = new Excerpt(master_score);
+    auto owner = loia::make_box<Excerpt>(master_score);
+    auto *ex = owner.get();
     ex->set_excerpt_score(loia::move(part_owner));
     ex->set_parts(parts);
     ex->set_name(parts.front()->part_name());
     Excerpt::create_excerpt(ex);
 
-    master_score->excerpts().push_back(ex);
-    master_score->set_excerpts_changed(true);
+    master_score->add_excerpt(loia::move(owner));
 
     return nscore;
 }
@@ -62,13 +62,13 @@ Score *TestUtils::create_empty_part(MasterScore *master_score) {
         return nullptr;
     }
 
-    Excerpt *ex = new Excerpt(master_score);
+    auto owner = loia::make_box<Excerpt>(master_score);
+    auto *ex = owner.get();
     ex->set_excerpt_score(loia::move(part_owner));
 
     Excerpt::create_excerpt(ex);
 
-    master_score->excerpts().push_back(ex);
-    master_score->set_excerpts_changed(true);
+    master_score->add_excerpt(loia::move(owner));
 
     return nscore;
 }

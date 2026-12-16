@@ -1088,7 +1088,7 @@ static VBox *add_credit_words(Score *score, const CreditWordsList &cr_words, con
         }
     }
 
-    if (vbox && !MScore::test_mode) {
+    if (vbox) {
         // Correct size
         resize_title_box(vbox);
     }

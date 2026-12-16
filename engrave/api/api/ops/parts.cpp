@@ -108,13 +108,13 @@ Result<Step> prepare(EditContext &context, const RemovePart &op) {
         const ID id = part->id();
         const Excerpts excerpts(master, id);
         engrave::score::EditPart::remove_parts(&master, loia::Vec<Part *>::of(part));
-        for (Excerpt *excerpt : excerpts.initial) engrave::score::mutate_excerpt_membership(excerpt, false);
+        for (Excerpt *excerpt : excerpts.initial) engrave::score::mutate_remove_excerpt(excerpt);
         for (Excerpt *excerpt : excerpts.guests) {
             Score *excerpt_score = excerpt->excerpt_score();
             Part *copy = copy_of(*excerpt_score, id);
             if (!copy) continue;
             engrave::score::EditPart::remove_parts(excerpt_score, loia::Vec<Part *>::of(copy));
-            if (excerpt->parts().empty()) engrave::score::mutate_excerpt_membership(excerpt, false);
+            if (excerpt->parts().empty()) engrave::score::mutate_remove_excerpt(excerpt);
         }
         return {};
     };
@@ -188,8 +188,8 @@ Result<Step> prepare(EditContext &context, const GenerateExcerpts &op) {
         }
         for (Part *part : parts) {
             auto pending = Excerpt::create_excerpts_from_parts(loia::Vec<Part *>::of(part), &master);
-            Excerpt *excerpt = pending.front().release();
-            master.init_and_add_excerpt(excerpt, false);
+            Excerpt *excerpt = pending.front().get();
+            master.init_and_add_excerpt(loia::move(pending.front()));
             context.created(excerpt->excerpt_score());
         }
         return {};

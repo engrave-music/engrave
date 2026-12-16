@@ -36,6 +36,7 @@ struct ReadContext {
 
     inline bool paste_mode() const { return paste_mode_value; }
 
+    bool repair_pitch = true;
     bool transaction_snapshot = false;
     loia::HashMap<const EngravingItem *, AuthoredChildKey> child_keys;
 
@@ -424,6 +425,7 @@ export extern "C++" {
         ReadLinks links;
         loia::Optional<double> overridden_spatium = loia::nullopt;
         PropertyIdSet properties_to_skip;
+        bool repair_pitch = true;
         bool transaction_snapshot = false;
 
         // out

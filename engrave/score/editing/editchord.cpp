@@ -30,6 +30,46 @@ import engrave.score.dom;
 
 using namespace engrave::score;
 
+Note *EditChord::set_grace_note(Chord *ch, int pitch, NoteType type, int len, loia::usize index) {
+    TDuration duration;
+    duration.set_val(len);
+    return set_grace_note(ch, pitch, type, duration, index);
+}
+
+// The index is in storage order. The after-grace view traverses that order in reverse.
+Note *EditChord::set_grace_note(Chord *ch, int pitch, NoteType type, const TDuration &duration, loia::usize index) {
+    Chord *chord = Factory::create_chord(ch->score()->dummy());
+    Note *note = Factory::create_note(chord);
+
+    // allow grace notes to be added to other grace notes
+    // by really adding to parent chord
+    if (ch->note_type() != NoteType::NORMAL) {
+        ch = to_chord(ch->ownership_parent());
+    }
+
+    chord->set_track(ch->track());
+    chord->set_ownership_parent(ch);
+    chord->add(note);
+
+    // find corresponding note within chord and use its tpc information
+    // if no note with same pitch found, derive tpc from pitch / key
+    if (Note *n = ch->find_note(pitch)) {
+        note->set_nval(n->note_val(), ch->tick());
+    } else {
+        note->set_pitch(pitch);
+        note->set_tpc_from_pitch();
+    }
+
+    chord->set_duration_type(duration);
+    chord->set_ticks(duration.fraction());
+    chord->set_note_type(type);
+    chord->set_grace_index(index);
+    chord->set_show_stem_slash_in_advance();
+
+    ch->score()->add_element_linked(chord);
+    return note;
+}
+
 void EditChord::add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
     if (notes.empty()) {
         return;

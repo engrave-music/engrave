@@ -474,10 +474,10 @@ TEST("Read/ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors") {
     // that it is no longer reachable from the document, then restore ownership.
     MasterScore &master = master_of(**document);
     auto *removed = master.excerpts().front();
-    master.remove_excerpt(removed);
+    auto owner = master.remove_excerpt(removed);
     expect_code((*document)->outline(excerpt), ErrorCode::STALE_HANDLE, "stale outline");
     expect_code((*document)->positions(engrave::PositionKind::MEASURE, excerpt), ErrorCode::STALE_HANDLE, "stale score");
-    master.add_excerpt(removed);
+    master.add_excerpt(loia::move(owner));
 }
 
 TEST("Read/ExcerptExportsReopenAsIndependentScores") {
@@ -555,10 +555,10 @@ TEST("Read/ExcerptExportsReopenAsIndependentScores") {
     expect_code((*document)->export_score({.format = engrave::Format::MUSIC_XML, .score = {master_notes->elements.front().id}}),
                 ErrorCode::INVALID_ARGUMENT, "note is not an excerpt");
     auto *removed = master_of(**document).excerpts().front();
-    master_of(**document).remove_excerpt(removed);
+    auto owner = master_of(**document).remove_excerpt(removed);
     expect_code((*document)->export_score({.format = engrave::Format::MSCZ, .score = selection}), ErrorCode::STALE_HANDLE,
                 "stale excerpt export");
-    master_of(**document).add_excerpt(removed);
+    master_of(**document).add_excerpt(loia::move(owner));
 }
 
 TEST("Read/MscxMasterExportRetainsStyle") {
