@@ -1090,66 +1090,6 @@ DynamicType TConv::dynamic_type(SymId v) {
     return it->type;
 }
 
-DynamicType TConv::dynamic_type(loia::StrView tag) {
-    static const auto dynamic_str_map = [] {
-        using Map = loia::HashMap<loia::StrView, DynamicType>;
-        const Map::value_type entries[] = {
-            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</"
-             "sym><sym>dynamicPiano</sym>",
-             DynamicType::PPPPPP},
-            {
-                "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>",
-                DynamicType::PPPPP,
-            },
-            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PPPP},
-            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PPP},
-            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PP},
-            {"<sym>dynamicPiano</sym>", DynamicType::P},
-
-            {"<sym>dynamicMezzo</sym><sym>dynamicPiano</sym>", DynamicType::MP},
-            {"<sym>dynamicMezzo</sym><sym>dynamicForte</sym>", DynamicType::MF},
-
-            {"<sym>dynamicForte</sym>", DynamicType::F},
-            {"<sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FF},
-            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FFF},
-            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FFFF},
-            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>",
-             DynamicType::FFFFF},
-            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</"
-             "sym><sym>dynamicForte</sym>",
-             DynamicType::FFFFFF},
-
-            {"<sym>dynamicForte</sym><sym>dynamicPiano</sym>", DynamicType::FP},
-            {"<sym>dynamicPiano</sym><sym>dynamicForte</sym>", DynamicType::PF},
-
-            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym>", DynamicType::SF},
-            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::SFZ},
-            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::SFF},
-            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::SFFZ},
-            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym>", DynamicType::SFP},
-            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::SFPP},
-
-            {"<sym>dynamicRinforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::RFZ},
-            {"<sym>dynamicRinforzando</sym><sym>dynamicForte</sym>", DynamicType::RF},
-            {"<sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::FZ},
-
-            {"<sym>dynamicMezzo</sym>", DynamicType::M},
-            {"<sym>dynamicRinforzando</sym>", DynamicType::R},
-            {"<sym>dynamicSforzando</sym>", DynamicType::S},
-            {"<sym>dynamicZ</sym>", DynamicType::Z},
-            {"<sym>dynamicNiente</sym>", DynamicType::N},
-        };
-        return Map::from_span(entries);
-    }();
-
-    auto search = dynamic_str_map.find(tag);
-    if (search != dynamic_str_map.end()) {
-        return search->second;
-    }
-
-    return DynamicType::OTHER;
-}
-
 bool TConv::dynamic_valid(loia::StrView tag) {
     auto it = loia::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [tag](const DynamicItem &i) { return i.xml == tag; });
 

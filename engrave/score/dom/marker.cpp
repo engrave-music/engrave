@@ -46,13 +46,10 @@ static const ElementStyle marker_style = ElementStyle::of(StyledProperty{Sid::RE
                                                           StyledProperty{Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 const loia::Vec<MarkerTypeTableItem> marker_type_table = loia::Vec<MarkerTypeTableItem>::of(
-    MarkerTypeTableItem{MarkerType::SEGNO, "<sym>segno</sym>", "segno", false},
-    MarkerTypeTableItem{MarkerType::VARSEGNO, "<sym>segnoSerpent1</sym>", "varsegno", false},
-    MarkerTypeTableItem{MarkerType::CODA, "<sym>coda</sym>", "codab", false},
-    MarkerTypeTableItem{MarkerType::VARCODA, "<sym>codaSquare</sym>", "varcoda", false},
-    MarkerTypeTableItem{MarkerType::CODETTA, "<sym>coda</sym><sym>coda</sym>", "codetta", false},
-    MarkerTypeTableItem{MarkerType::FINE, "Fine", "fine", true}, MarkerTypeTableItem{MarkerType::TOCODA, "To Coda", "coda", true},
-    MarkerTypeTableItem{MarkerType::TOCODASYM, "To <sym>coda</sym>", "coda", true},
+    MarkerTypeTableItem{MarkerType::SEGNO, "", "segno", false}, MarkerTypeTableItem{MarkerType::VARSEGNO, "", "varsegno", false},
+    MarkerTypeTableItem{MarkerType::CODA, "", "codab", false}, MarkerTypeTableItem{MarkerType::VARCODA, "", "varcoda", false},
+    MarkerTypeTableItem{MarkerType::CODETTA, "", "codetta", false}, MarkerTypeTableItem{MarkerType::FINE, "Fine", "fine", true},
+    MarkerTypeTableItem{MarkerType::TOCODA, "To Coda", "coda", true}, MarkerTypeTableItem{MarkerType::TOCODASYM, "To ", "coda", true},
     MarkerTypeTableItem{MarkerType::DA_CODA, "Da Coda", "coda", true},
     MarkerTypeTableItem{MarkerType::DA_DBLCODA, "Da Doppia Coda", "coda", true});
 
@@ -72,7 +69,17 @@ void Marker::set_marker_type(MarkerType t) {
     for (const MarkerTypeTableItem &p : ::engrave::score::marker_type_table) {
         if (p.type == t) {
             if (empty()) {
-                set_xml_text(loia::String(p.text));
+                StyledText content(p.text);
+                switch (t) {
+                    case MarkerType::SEGNO: content.append_symbol(SymId::SEGNO); break;
+                    case MarkerType::VARSEGNO: content.append_symbol(SymId::SEGNO_SERPENT1); break;
+                    case MarkerType::VARCODA: content.append_symbol(SymId::CODA_SQUARE); break;
+                    case MarkerType::CODETTA: content.append_symbol(SymId::CODA); [[fallthrough]];
+                    case MarkerType::CODA:
+                    case MarkerType::TOCODASYM: content.append_symbol(SymId::CODA); break;
+                    default: break;
+                }
+                set_styled_text(loia::move(content));
             }
             if (change_label) {
                 set_label(loia::String(p.label));
@@ -130,19 +137,12 @@ PropertyValue Marker::property_default_impl(Pid property_id) const {
     return TextBase::property_default_impl(property_id);
 }
 
-loia::String Marker::symbol_string() const {
-    // Returns the coda/segno symbol if present
-    static constexpr loia::Array<loia::StrView, 7> repeat_symbol_names{
-        "<sym>coda</sym>",          "<sym>codaSquare</sym>",    "<sym>codaJapanes</sym>",   "<sym>segno</sym>",
-        "<sym>segnoSerpent1</sym>", "<sym>segnoSerpent2</sym>", "<sym>segnoJapanese</sym>",
-    };
-
-    for (const loia::StrView sym : repeat_symbol_names) {
-        if (xml_text().contains(sym)) {
-            return loia::String(sym);
-        }
+SymId Marker::repeat_symbol() const {
+    constexpr SymId symbols[]{SymId::CODA, SymId::CODA_SQUARE, SymId::SEGNO, SymId::SEGNO_SERPENT1, SymId::SEGNO_SERPENT2};
+    for (SymId id : symbols) {
+        for (const auto &run : styled_text().runs())
+            if (run.symbol == id) return id;
     }
-
-    return loia::String();
+    return SymId::NO_SYM;
 }
 } // namespace engrave::score

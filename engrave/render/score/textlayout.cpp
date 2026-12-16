@@ -57,15 +57,15 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
         const auto display = to_string_tunings(item)->generate_text();
         item->create_blocks(ldata, false, &display);
     } else if (item->is_harp_pedal_diagram()) {
-        const auto display = to_harp_pedal_diagram(item)->create_diagram_text();
+        const auto display = to_harp_pedal_diagram(item)->diagram_content();
         item->create_blocks(ldata, false, &display);
     } else if (item->is_measure_number() && item->ownership_parent() && item->ownership_parent()->is_measure()) {
-        const auto display = engrave::base::text_ops::number(to_measure(item->ownership_parent())->measure_number() + 1);
+        const StyledText display(engrave::base::text_ops::number(to_measure(item->ownership_parent())->measure_number() + 1));
         item->create_blocks(ldata, false, &display);
     } else if (item->is_capo() && (to_capo(item)->should_automatically_generate_text() || item->empty()) && item->origin_part() &&
                item->staff()) {
         const auto *strings = item->origin_part()->string_data(item->tick(), item->staff()->idx());
-        const loia::String display = strings ? to_capo(item)->generate_text(strings->strings()) : item->xml_text();
+        const auto display = strings ? StyledText(to_capo(item)->generate_text(strings->strings())) : item->styled_text();
         item->create_blocks(ldata, false, &display);
     } else if (ldata->layout_invalid || item->is_capo()) {
         item->create_blocks(ldata);
@@ -258,7 +258,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
 
     const ValueTextFontParams params = text.font_params(ctx_owner);
     const Font base_font = text.base_font(ctx_owner);
-    parse_xml_text_to_blocks(ctx_owner->score(), text.xml_text, text.base_format(), text.blocks);
+    text.content.create_blocks(ctx_owner->score(), text.base_format(), text.blocks);
 
     double y = 0.0;
     double max_block_width = loia::lowest_value<double>();
@@ -349,7 +349,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
 void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::LayoutData *ldata) {
     Shape &shape = ldata->high_res_shape.mut_value();
     shape.clear();
-    shape.elements().reserve(item->xml_text().size());
+    shape.elements().reserve(item->styled_text().size_hint());
 
     for (const TextBlock &block : ldata->blocks) {
         double y = block.y();
@@ -378,7 +378,7 @@ Shape TextLayout::compute_value_text_high_res_shape(const EngravingItem *ctx_own
         return shape;
     }
     const ValueTextFontParams params = text.font_params(ctx_owner);
-    shape.elements().reserve(text.xml_text.size());
+    shape.elements().reserve(text.content.size_hint());
 
     for (const TextBlock &block : text.blocks) {
         double y = block.y();

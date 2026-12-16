@@ -168,38 +168,19 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
         engrave::base::text_ops::append_char(escaped, c);
     }
 
-    // first formatting pass - apply TextStyleType formatting and any manual XML formatting
-    text->set_xml_text(escaped);
-    text->create_blocks();
-
-    // second formatting pass - replace macros and apply their unique formatting (if any)
-    int empty_blocks = 0;
-    loia::Vec<TextBlock> new_blocks;
-    for (const TextBlock &old_block : text->ldata()->blocks) {
-        Text *dummy_text = nullptr;
-        {
-            ScopedLayoutAllocation layout_alloc(page->score());
-            dummy_text = ctx.mut_layout_data().create_header_text(text->text_style_type());
-        }
-        ctx.mut_ldata(dummy_text)->blocks = loia::Vec<TextBlock>::of(replace_text_macros(ctx, page, old_block));
-        dummy_text->gen_text();
-        dummy_text->create_blocks();
-        if (dummy_text->xml_text().empty()) {
-            empty_blocks++; // count empty blocks to remove them later if there is only 1 empty block
-        }
-        new_blocks.append_range(dummy_text->ldata()->blocks.as_span());
-        delete dummy_text;
+    // Expand page macros before publishing the generated header. Keep the
+    // source symbol IDs through expansion, including in copyright metadata.
+    const auto authored = parse_rich_text_xml(escaped.view());
+    auto *data = ctx.mut_ldata(text);
+    text->create_blocks(data, true, &authored);
+    for (auto &block : data->blocks) {
+        const bool eol = block.eol();
+        block = replace_text_macros(ctx, page, block);
+        block.set_eol(eol);
     }
-
-    if (new_blocks.empty() || (new_blocks.size() == 1 && empty_blocks == 1)) {
-        // If there is no block, or the only block is empty, tell the caller that the text should be removed.
-        // This way, empty lines are preserved if and only if there also is some text anywhere in the header/footer.
-        return false;
-    }
-
-    ctx.mut_ldata(text)->blocks = new_blocks;
+    text->set_display_blocks(*data);
+    if (text->empty()) return false;
     TLayout::layout_text(text, ctx.mut_ldata(text));
-
     return true;
 }
 

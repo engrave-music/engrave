@@ -98,13 +98,13 @@ double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::Layout
         return 0.0;
     }
 
-    loia::String reference_string = engrave::base::text_ops::from_utf8(Dynamic::dyn_info(item->dynamic_type()).text);
-    if (item->xml_text() == reference_string) {
+    auto reference_string = Dynamic::dynamic_text(item->dynamic_type());
+    if (item->styled_text() == reference_string) {
         return 0.0;
     }
 
     Dynamic reference_dynamic(*item);
-    reference_dynamic.set_xml_text(reference_string);
+    reference_dynamic.set_styled_text(loia::move(reference_string));
     do_layout_dynamic(&reference_dynamic, conf.mut_ldata(&reference_dynamic), conf);
 
     TextFragment reference_fragment;

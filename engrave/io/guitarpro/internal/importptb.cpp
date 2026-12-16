@@ -697,7 +697,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
 
                 if (false && n.slide) {
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
-                    st->set_xml_text(engrave::base::text_ops::arg("SLIDE %1", n.slide));
+                    st->set_plain_text(engrave::base::text_ops::arg("SLIDE %1", n.slide));
                     st->set_track(staff * ::engrave::score::voices);
                     chord->notes().front()->add(st);
                 }
@@ -740,7 +740,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
                     score->add_element(slur);
 
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
-                    st->set_xml_text("H");
+                    st->set_plain_text("H");
                     st->set_track(staff * ::engrave::score::voices);
                     cr1->notes().front()->add(st);
                 }

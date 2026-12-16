@@ -165,16 +165,14 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
                                      engrave::base::text_ops::arg("%1", item->ratio().numerator()) :
                                      engrave::base::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
     if (style.style_b(Sid::TUPLET_USE_SYMBOLS)) {
-        loia::String smufl_num;
-        for (const auto step : loia::utf8::codepoints(number_string.view())) {
-            smufl_num.append("<sym>tuplet");
-            engrave::base::text_ops::append_char(smufl_num, step.cp);
-            smufl_num.append("</sym>");
+        for (char ch : number_string.view()) {
+            if (ch == ':')
+                num.content.append_symbol(SymId::TUPLET_COLON);
+            else if (ch >= '0' && ch <= '9')
+                num.content.append_symbol(static_cast<SymId>(int(SymId::TUPLET0) + ch - '0'));
         }
-        engrave::base::text_ops::replace_in_place(smufl_num, ":", "Colon");
-        num.xml_text = loia::move(smufl_num);
     } else {
-        num.xml_text = loia::move(number_string);
+        num.content = StyledText(number_string.view());
     }
 
     apply_value_text_overrides(*item, {AuthoredChildRole::TUPLET_NUMBER}, num);

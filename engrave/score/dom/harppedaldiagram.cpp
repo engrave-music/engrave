@@ -152,18 +152,18 @@ void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal
     set_playable_tpcs();
 }
 
-loia::String HarpPedalDiagram::create_diagram_text() const {
-    loia::String diagram;
+StyledText HarpPedalDiagram::diagram_content() const {
+    StyledText diagram;
     if (is_diagram_) {
         for (loia::usize idx = 0; idx < pedal_state_.size(); idx++) {
             if (idx == ::separator_idx) {
                 // insert separator
-                diagram.append("<sym>harpPedalDivider</sym>");
+                diagram.append_symbol(SymId::HARP_PEDAL_DIVIDER);
             }
             switch (pedal_state_[idx]) {
-                case PedalPosition::FLAT: diagram.append("<sym>harpPedalRaised</sym>"); break;
-                case PedalPosition::NATURAL: diagram.append("<sym>harpPedalCentered</sym>"); break;
-                case PedalPosition::SHARP: diagram.append("<sym>harpPedalLowered</sym>"); break;
+                case PedalPosition::FLAT: diagram.append_symbol(SymId::HARP_PEDAL_RAISED); break;
+                case PedalPosition::NATURAL: diagram.append_symbol(SymId::HARP_PEDAL_CENTERED); break;
+                case PedalPosition::SHARP: diagram.append_symbol(SymId::HARP_PEDAL_LOWERED); break;
                 case PedalPosition::UNSET: break;
             }
         }
@@ -204,30 +204,34 @@ loia::String HarpPedalDiagram::create_diagram_text() const {
             prev_state = init_state;
         }
 
-        loia::String top_line, bottom_line;
+        StyledText top_line, bottom_line;
 
         for (loia::usize idx = 0; idx < pedal_state_.size(); idx++) {
             if (pedal_state_[idx] != prev_state[idx]) {
-                loia::String str_name = harp_string_type_to_string(HarpStringType(idx));
+                auto &line = idx < ::separator_idx ? bottom_line : top_line;
+                line.append_text(harp_string_type_to_string(HarpStringType(idx)));
                 switch (pedal_state_[idx]) {
-                    case PedalPosition::FLAT: str_name.append("<sym>csymAccidentalFlat</sym> "); break;
-                    case PedalPosition::NATURAL: str_name.append("<sym>csymAccidentalNatural</sym> "); break;
-                    case PedalPosition::SHARP: str_name.append("<sym>csymAccidentalSharp</sym> "); break;
+                    case PedalPosition::FLAT:
+                        line.append_symbol(SymId::CSYM_ACCIDENTAL_FLAT);
+                        line.append_text(" ");
+                        break;
+                    case PedalPosition::NATURAL:
+                        line.append_symbol(SymId::CSYM_ACCIDENTAL_NATURAL);
+                        line.append_text(" ");
+                        break;
+                    case PedalPosition::SHARP:
+                        line.append_symbol(SymId::CSYM_ACCIDENTAL_SHARP);
+                        line.append_text(" ");
+                        break;
                     case PedalPosition::UNSET: break;
-                }
-                if (idx < ::separator_idx) {
-                    bottom_line.append(str_name);
-                } else {
-                    top_line.append(str_name);
                 }
             }
         }
-
-        if (top_line.size() == 0) {
-            diagram.append(bottom_line);
-        } else {
-            diagram.append(top_line + "\n" + bottom_line);
+        if (!top_line.empty()) {
+            diagram.append(top_line);
+            diagram.append_text("\n");
         }
+        diagram.append(bottom_line);
     }
 
     return diagram;

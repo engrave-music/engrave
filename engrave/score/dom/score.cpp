@@ -1618,7 +1618,7 @@ void Score::add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::
         ChordRest *cr = to_chord_rest(seg->element(track));
         if (cr) {
             Lyrics *l = Factory::create_lyrics(cr);
-            l->set_xml_text(txt);
+            l->set_plain_text(txt);
             l->set_track(track);
             cr->add(l);
             lyrics_added = true;
@@ -2589,7 +2589,7 @@ void Score::update_swing() {
                 continue;
             }
             const StaffTextBase *st = to_staff_text_base(e);
-            if (st->xml_text().empty()) {
+            if (st->empty()) {
                 continue;
             }
             Staff *staff = this->staff(st->staff_idx());

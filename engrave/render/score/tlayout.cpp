@@ -651,7 +651,7 @@ void TLayout::layout_articulation(const Articulation *item, Articulation::Layout
         }
 
         Text *text = item->text();
-        text->set_xml_text(TConv::text(item->text_type()));
+        text->set_plain_text(TConv::text(item->text_type()));
         text->set_track(item->track());
         TextLayout::layout_base_text_base(text, store.mut_data(*text));
     }
@@ -4836,7 +4836,7 @@ void TLayout::layout_text_line_base_segment(const TextLineBase *tl, TextLineBase
     ValueTextData &begin_text = seg.begin_text.emplace();
     init_text_line_value_text(tl, seg, begin_text);
     if (is_single_or_begin) {
-        begin_text.xml_text = tl->begin_text();
+        begin_text.content = tl->begin_content();
         begin_text.family = tl->begin_font_family();
         begin_text.font_size = tl->begin_font_size();
         begin_text.symbol_scale = tl->begin_text_musical_symbols_scale();
@@ -4847,7 +4847,7 @@ void TLayout::layout_text_line_base_segment(const TextLineBase *tl, TextLineBase
         begin_text.position = tl->is_hairpin() && !to_hairpin(tl)->is_line_type() ? AlignH::LEFT : tl->begin_text_position();
         begin_text.font_style = tl->begin_font_style();
     } else {
-        begin_text.xml_text = tl->continue_text();
+        begin_text.content = tl->continue_content();
         begin_text.family = tl->continue_font_family();
         begin_text.font_size = tl->continue_font_size();
         begin_text.symbol_scale = tl->continue_text_musical_symbols_scale();
@@ -4862,7 +4862,7 @@ void TLayout::layout_text_line_base_segment(const TextLineBase *tl, TextLineBase
     if (is_single_or_end) {
         ValueTextData &end_text = seg.end_text.emplace();
         init_text_line_value_text(tl, seg, end_text);
-        end_text.xml_text = tl->end_text();
+        end_text.content = tl->end_content();
         end_text.family = tl->end_font_family();
         end_text.font_size = tl->end_font_size();
         end_text.symbol_scale = tl->end_text_musical_symbols_scale();

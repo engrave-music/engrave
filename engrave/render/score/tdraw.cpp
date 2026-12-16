@@ -1694,8 +1694,11 @@ void TDraw::draw_value_text(const EngravingItem *ctx_owner, const ValueTextData 
     for (const TextBlock &t : text.blocks) {
         painter->translate(0.0, t.y());
         for (const TextFragment &f : t.fragments()) {
+            const auto color = f.format.text_color();
+            if (color.is_valid()) painter->set_pen(color);
             painter->set_font(f.font(params));
             painter->draw_text(f.pos, f.text);
+            if (color.is_valid()) painter->set_pen(text.color);
         }
         painter->translate(0.0, -t.y());
     }
@@ -1712,8 +1715,11 @@ void TDraw::draw(const TextBlock &text_block, const TextBase *item, Painter *pai
 }
 
 void TDraw::draw(const TextFragment &text_fragment, const TextBase *item, engrave::base::draw::Painter *painter) {
+    const auto color = text_fragment.format.text_color();
+    if (color.is_valid()) painter->set_pen(color);
     painter->set_font(text_fragment.font(item));
     painter->draw_text(text_fragment.pos, text_fragment.text);
+    if (color.is_valid()) painter->set_pen(item->cur_color());
 }
 
 void TDraw::draw_text_line_base_segment(const TextLineBase *tl, const TextLineBaseSegmentData &seg, Painter *painter) {

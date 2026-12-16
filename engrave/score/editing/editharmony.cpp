@@ -64,8 +64,7 @@ engrave::Result<HarmonyAdded> EditHarmony::create(Measure &measure, Fraction rti
     for (const PropertySetting &setting : spec.props)
         if (!setting.is_harmony_type()) setting.apply_initial(*harmony);
 
-    if (harmony->chords().empty() || engrave::base::text_ops::trim_unicode(harmony->xml_text()).empty() ||
-        (harmony->xml_text().contains('<') && engrave::base::text_ops::trim_unicode(harmony->plain_text()).empty()))
+    if (harmony->chords().empty() || engrave::base::text_ops::trim_unicode(harmony->plain_text()).empty())
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "a harmony requires nonempty initial text"});
 
     loia::Vec<engrave::Diagnostic> warnings;

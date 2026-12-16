@@ -99,7 +99,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             text_box = Factory::create_rehearsal_mark(annotation_segment(chord_rest));
             text_box->set_track(chord_rest->track());
             RehearsalMark *r = to_rehearsal_mark(text_box);
-            text_box->set_xml_text(EditRehearsalMark::create_rehearsal_mark_text(this, r));
+            text_box->set_plain_text(EditRehearsalMark::create_rehearsal_mark_text(this, r));
             add_element_linked(text_box);
             break;
         }
@@ -268,52 +268,29 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
 
             SigEvent event = sigmap()->timesig(chord_rest->tick());
             Fraction f = event.nominal();
-            loia::String text("<sym>metNoteQuarterUp</sym> = 80");
-            switch (f.denominator()) {
-                case 1: text = "<sym>metNoteWhole</sym> = 80"; break;
-                case 2: text = "<sym>metNoteHalfUp</sym> = 80"; break;
-                case 4: text = "<sym>metNoteQuarterUp</sym> = 80"; break;
-                case 8:
-                    if (f.numerator() % 3 == 0) {
-                        text = "<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
-                    } else {
-                        text = "<sym>metNote8thUp</sym> = 80";
-                    }
-                    break;
-                case 16:
-                    if (f.numerator() % 3 == 0) {
-                        text = "<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
-                    } else {
-                        text = "<sym>metNote16thUp</sym> = 80";
-                    }
-                    break;
-                case 32:
-                    if (f.numerator() % 3 == 0) {
-                        text = "<sym>metNote16thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
-                    } else {
-                        text = "<sym>metNote32ndUp</sym> = 80";
-                    }
-                    break;
-                case 64:
-                    if (f.numerator() % 3 == 0) {
-                        text = "<sym>metNote32ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
-                    } else {
-                        text = "<sym>metNote64thUp</sym> = 80";
-                    }
-                    break;
-                case 128:
-                    if (f.numerator() % 3 == 0) {
-                        text = "<sym>metNote64ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
-                    } else {
-                        text = "<sym>metNote128thUp</sym> = 80";
-                    }
-                    break;
+            const bool dotted = f.denominator() >= 8 && f.denominator() <= 128 && f.numerator() % 3 == 0;
+            SymId beat = SymId::MET_NOTE_QUARTER_UP;
+            switch (dotted ? f.denominator() / 2 : f.denominator()) {
+                case 1: beat = SymId::MET_NOTE_WHOLE; break;
+                case 2: beat = SymId::MET_NOTE_HALF_UP; break;
+                case 8: beat = SymId::MET_NOTE8TH_UP; break;
+                case 16: beat = SymId::MET_NOTE16TH_UP; break;
+                case 32: beat = SymId::MET_NOTE32ND_UP; break;
+                case 64: beat = SymId::MET_NOTE64TH_UP; break;
+                case 128: beat = SymId::MET_NOTE128TH_UP; break;
                 default: break;
             }
+            StyledText text;
+            text.append_symbol(beat);
+            if (dotted) {
+                text.append_symbol(SymId::SPACE);
+                text.append_symbol(SymId::MET_AUGMENTATION_DOT);
+            }
+            text.append_text(" = 80");
 
             TempoText *tempo_text = Factory::create_tempo_text(chord_rest->segment());
             tempo_text->set_track(0);
-            tempo_text->set_xml_text(text);
+            tempo_text->set_styled_text(loia::move(text));
             tempo_text->set_follow_text(true);
             tempo_text->update_tempo();
 
@@ -695,7 +672,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
 
         case ElementType::TEXT:
             if ((el->ownership_parent() && el->ownership_parent()->is_t_box()) || el->is_t_box()) {
-                mutate_text_xml(*to_text(el), {});
+                mutate_styled_text(*to_text(el), {});
             } else {
                 remove_element_linked(el);
             }

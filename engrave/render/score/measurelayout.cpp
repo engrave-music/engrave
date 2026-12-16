@@ -428,17 +428,17 @@ void MeasureLayout::layout_play_count_text(const Measure *m, LayoutContext &ctx)
             continue;
         }
 
-        loia::String text;
+        StyledText text;
         const int repeat_count = m->repeat_count();
         loia::String default_text = engrave::base::text_ops::arg(
             TConv::translated_user_name(ctx.conf().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()), repeat_count);
 
         switch (play_count->play_count_text_setting()) {
-            case AutoCustomHide::AUTO: text = default_text; break;
+            case AutoCustomHide::AUTO: text = StyledText(default_text.view()); break;
             case AutoCustomHide::CUSTOM:
                 text = play_count->play_count_custom_text();
                 if (text.empty()) {
-                    text = default_text;
+                    text = StyledText(default_text.view());
                 }
                 break;
             case AutoCustomHide::HIDE: ctx.mut_ldata(play_count)->set_is_skip_draw(true); break;

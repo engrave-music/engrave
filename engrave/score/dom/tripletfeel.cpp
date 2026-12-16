@@ -44,77 +44,59 @@ static const ElementStyle triplet_feel_style =
     ElementStyle::of(StyledProperty{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
                      StyledProperty{Sid::TEMPO_FONT_STYLE, Pid::FONT_STYLE});
 
-static const loia::HashMap<TripletFeelType, loia::String> tuplet_symbols = [] {
-    const loia::Pair<TripletFeelType, loia::String> vals[] = {
-        {TripletFeelType::TRIPLET_8TH, loia::String("%1textBlackNoteShortStem%2"
-                                                    "%1textCont8thBeamShortStem%2"
-                                                    "%1textBlackNoteFrac8thShortStem%2"
-                                                    " = "
-                                                    "%1textBlackNoteShortStem%2"
-                                                    "%1textTupletBracketStartShortStem%2"
-                                                    "%1textTuplet3ShortStem%2"
-                                                    "%1note8thUp%2"
-                                                    "%1textTupletBracketEndShortStem%2")},
-
-        {TripletFeelType::TRIPLET_16TH, loia::String("%1textBlackNoteShortStem%2"
-                                                     "%1textCont16thBeamShortStem%2"
-                                                     "%1textBlackNoteFrac16thShortStem%2"
-                                                     " = "
-                                                     "%1textBlackNoteShortStem%2"
-                                                     "%1textTupletBracketStartShortStem%2"
-                                                     "%1textCont8thBeamShortStem%2"
-                                                     "%1textTuplet3ShortStem%2"
-                                                     "%1textBlackNoteFrac16thShortStem%2"
-                                                     "%1textTupletBracketEndShortStem%2")},
-
-        {TripletFeelType::DOTTED_8TH, loia::String("%1textBlackNoteShortStem%2"
-                                                   "%1textCont8thBeamShortStem%2"
-                                                   "%1textBlackNoteFrac8thShortStem%2"
-                                                   " = "
-                                                   "%1textBlackNoteShortStem%2"
-                                                   "%1textCont8thBeamShortStem%2"
-                                                   "%1textAugmentationDot%2"
-                                                   "%1textCont8thBeamShortStem%2"
-                                                   "%1textBlackNoteFrac16thShortStem%2")},
-
-        {TripletFeelType::DOTTED_16TH, loia::String("%1textBlackNoteShortStem%2"
-                                                    "%1textCont16thBeamShortStem%2"
-                                                    "%1textBlackNoteFrac16thShortStem%2"
-                                                    " = "
-                                                    "%1textBlackNoteLongStem%2"
-                                                    "%1textCont16thBeamLongStem%2"
-                                                    "%1textAugmentationDot%2"
-                                                    "%1textCont16thBeamLongStem%2"
-                                                    "%1textBlackNoteFrac32ndLongStem%2")},
-
-        {TripletFeelType::SCOTTISH_8TH, loia::String("%1textBlackNoteShortStem%2"
-                                                     "%1textCont8thBeamShortStem%2"
-                                                     "%1textBlackNoteFrac8thShortStem%2"
-                                                     " = "
-                                                     "%1textBlackNoteShortStem%2"
-                                                     "%1textCont16thBeamShortStem%2"
-                                                     "%1textBlackNoteFrac8thShortStem%2"
-                                                     "%1textAugmentationDot%2")},
-
-        {TripletFeelType::SCOTTISH_16TH, loia::String("%1textBlackNoteShortStem%2"
-                                                      "%1textCont16thBeamShortStem%2"
-                                                      "%1textBlackNoteFrac16thShortStem%2"
-                                                      " = "
-                                                      "%1textBlackNoteLongStem%2"
-                                                      "%1textCont32ndBeamLongStem%2"
-                                                      "%1textBlackNoteFrac16thLongStem%2"
-                                                      "%1textAugmentationDot%2")},
-
-        {TripletFeelType::NONE, loia::String("%1textBlackNoteShortStem%2"
-                                             "%1textCont8thBeamShortStem%2"
-                                             "%1textBlackNoteFrac8thShortStem%2"
-                                             " = "
-                                             "%1textBlackNoteShortStem%2"
-                                             "%1textCont8thBeamShortStem%2"
-                                             "%1textBlackNoteFrac8thShortStem%2")},
+static StyledText triplet_content(TripletFeelType type) {
+    struct Pattern {
+        TripletFeelType type;
+        loia::Array<SymId, 3> straight;
+        loia::Array<SymId, 6> played;
     };
-    return loia::HashMap<TripletFeelType, loia::String>::from_span(vals);
-}();
+
+    constexpr Pattern patterns[]{
+        {TripletFeelType::TRIPLET_8TH,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC8TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_TUPLET_BRACKET_START_SHORT_STEM, SymId::TEXT_TUPLET3_SHORT_STEM, SymId::NOTE8TH_UP,
+          SymId::TEXT_TUPLET_BRACKET_END_SHORT_STEM}},
+        {TripletFeelType::TRIPLET_16TH,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT16TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC16TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_TUPLET_BRACKET_START_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM,
+          SymId::TEXT_TUPLET3_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC16TH_SHORT_STEM, SymId::TEXT_TUPLET_BRACKET_END_SHORT_STEM}},
+        {TripletFeelType::DOTTED_8TH,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC8TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_AUGMENTATION_DOT,
+          SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC16TH_SHORT_STEM}},
+        {TripletFeelType::DOTTED_16TH,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT16TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC16TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_LONG_STEM, SymId::TEXT_CONT16TH_BEAM_LONG_STEM, SymId::TEXT_AUGMENTATION_DOT,
+          SymId::TEXT_CONT16TH_BEAM_LONG_STEM, SymId::TEXT_BLACK_NOTE_FRAC32ND_LONG_STEM}},
+        {TripletFeelType::SCOTTISH_8TH,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC8TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT16TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC8TH_SHORT_STEM,
+          SymId::TEXT_AUGMENTATION_DOT}},
+        {TripletFeelType::SCOTTISH_16TH,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT16TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC16TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_LONG_STEM, SymId::TEXT_CONT32ND_BEAM_LONG_STEM, SymId::TEXT_BLACK_NOTE_FRAC16TH_LONG_STEM,
+          SymId::TEXT_AUGMENTATION_DOT}},
+        {TripletFeelType::NONE,
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC8TH_SHORT_STEM},
+         {SymId::TEXT_BLACK_NOTE_SHORT_STEM, SymId::TEXT_CONT8TH_BEAM_SHORT_STEM, SymId::TEXT_BLACK_NOTE_FRAC8TH_SHORT_STEM}},
+    };
+    StyledText result;
+    auto append_notes = [&](const auto &notes) {
+        for (auto note : notes) {
+            if (note == SymId::NO_SYM) break;
+            result.append_symbol(SymId::STAFF_POS_LOWER3);
+            result.append_symbol(note);
+        }
+    };
+    for (const auto &pattern : patterns) {
+        if (pattern.type != type) continue;
+        append_notes(pattern.straight);
+        result.append_text(" = ");
+        append_notes(pattern.played);
+        break;
+    }
+    return result;
+}
 
 TripletFeel::TripletFeel(DummyParentOr<Segment> parent, TripletFeelType triplet_fill_type)
     : SystemText(parent, TextStyleType::SYSTEM, ElementType::TRIPLET_FEEL) {
@@ -162,9 +144,7 @@ void TripletFeel::set_triplet_property() {
         case TripletFeelType::NONE: set_swing_parameters(0, ::engrave::score::TripletFeel::zero_ratio); break;
     }
 
-    if (auto it = ::engrave::score::tuplet_symbols.find(triplet_feel_type_); it != ::engrave::score::tuplet_symbols.end()) {
-        set_xml_text(engrave::base::text_ops::arg(it->second, "<sym>staffPosLower3</sym><sym>", "</sym>"));
-    }
+    set_styled_text(triplet_content(triplet_feel_type_));
 }
 
 //---------------------------------------------------------

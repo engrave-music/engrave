@@ -360,7 +360,7 @@ struct TConv {
 
     static SymId sym_id(DynamicType v);
     static DynamicType dynamic_type(SymId v);
-    static DynamicType dynamic_type(loia::StrView string);
+
     static bool dynamic_valid(loia::StrView tag);
     static loia::StrView to_xml(DynamicType v);
     static DynamicType from_xml(loia::StrView tag, DynamicType def);

@@ -16,7 +16,7 @@ engrave::Result<Lyrics *> EditLyrics::insert(ChordRest &cr, const LyricSpec &spe
 }
 
 engrave::Result<int> EditLyrics::select_verse(ChordRest &cr, const LyricSpec &spec) {
-    if (spec.xml_text.empty()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "a lyric needs text"});
+    if (spec.content.empty()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "a lyric needs text"});
     if (spec.verse && (*spec.verse < 0 || *spec.verse >= max_verses))
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "lyric verse must be in 1..64 (0..63 internally)"});
     if (spec.melisma.numerator64() < 0 || spec.melisma.denominator64() <= 0)
@@ -51,7 +51,7 @@ Lyrics *EditLyrics::insert_at(ChordRest &cr, const LyricSpec &spec, int number) 
     lyric->trigger_layout();
     // A fresh lyric already has zero ticks. Setting the property schedules melisma cleanup.
     if (spec.melisma.is_not_zero()) lyric->apply_melisma_ticks(spec.melisma);
-    lyric->set_xml_text(engrave::base::text_ops::from_utf8(spec.xml_text));
+    lyric->set_styled_text(spec.content);
     for (const auto &setting : spec.props) {
         if (!setting.is_verse()) setting.apply_initial(*lyric);
     }

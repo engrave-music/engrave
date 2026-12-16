@@ -557,7 +557,7 @@ void GuitarBendLayout::layout_bend_tab_staff(GuitarBend *bend, GuitarBendSegment
     seg.arrow = arrow;
 
     ValueTextData &guitar_bend_text = *seg.bend_text;
-    guitar_bend_text.xml_text = bend->ldata()->bend_digit();
+    guitar_bend_text.content = StyledText(bend->ldata()->bend_digit());
     TextLayout::layout_value_text(bend, guitar_bend_text);
     double vertical_text_pad = 0.2 * spatium;
     PointF centering(-0.5 * guitar_bend_text.bbox.width(),

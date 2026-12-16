@@ -50,13 +50,13 @@ loia::String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, R
         }
     }
     loia::String s = "A";
-    loia::String s1 = before ? before->xml_text() : "";
-    loia::String s2 = after ? after->xml_text() : "";
+    loia::String s1 = before ? before->plain_text() : "";
+    loia::String s2 = after ? after->plain_text() : "";
     if (s1.empty()) {
         return s;
     }
     s = next_rehearsal_mark_text(before, current); // try to sequence
-    if (s == current->xml_text()) {
+    if (s == current->plain_text()) {
         // no sequence detected (or current happens to be correct)
         return s;
     } else if (s == s2) {
@@ -87,8 +87,8 @@ loia::String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, R
 //      If number of previous rehearsal mark matches measure number, assume use of measure numbers throughout
 
 loia::String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous, const RehearsalMark *current) {
-    loia::String previous_text = previous->xml_text();
-    loia::String fallback = current ? current->xml_text() : previous_text + "'";
+    loia::String previous_text = previous->plain_text();
+    loia::String fallback = current ? current->plain_text() : previous_text + "'";
 
     const loia::usize cp_count = engrave::base::text_ops::codepoint_count(previous_text);
     const auto step0 = engrave::base::text_ops::decode_at(previous_text, 0);

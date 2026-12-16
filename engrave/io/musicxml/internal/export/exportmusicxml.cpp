@@ -3649,7 +3649,7 @@ static void write_fingering(XmlWriter &xml, Notations &notations, const Note *co
         if (e->is_fingering()) {
             const TextBase *f = to_text_base(e);
             notations.tag(xml, e, "technical");
-            loia::String t = MScoreTextToMusicXml::to_plain_text(f->xml_text());
+            loia::String t = f->plain_text();
             loia::String attr;
             if (!f->is_styled(Pid::PLACEMENT)) {
                 attr += placement2xml(e);
@@ -4888,87 +4888,63 @@ int ExportMusicXml::find_hairpin(const Hairpin *hp) const {
 }
 
 //---------------------------------------------------------
-//   findInString
-//---------------------------------------------------------
-
-// find the longest first match of dynList's dynamic text in s
-// used by the MusicXML export to correctly export dynamics embedded
-// in spanner begin- or endtexts
-// return match's position and length and the dynamic type
-
-static loia::Optional<loia::usize> find_dynamic_in_string(const loia::String &s, loia::usize &length, loia::String &type) {
-    length = 0;
-    type.clear();
-    loia::Optional<loia::usize> match_index;
-    const int n = static_cast<int>(DynamicType::LAST) - 1;
-
-    // for all dynamics, find their text in s
-    for (int i = 0; i < n; ++i) {
-        DynamicType t = static_cast<DynamicType>(i);
-        const loia::String dynamic_text = Dynamic::dynamic_text(t);
-        const loia::usize dynamic_length = dynamic_text.size();
-        // note: skip entries with empty text
-        if (dynamic_length > 0) {
-            if (const auto index = s.find(dynamic_text)) {
-                // found a match, accept it if
-                // - it is the first one
-                // - or it starts a the same index but is longer ("pp" versus "p")
-                if (!match_index || (*index == *match_index && dynamic_length > length)) {
-                    match_index = *index;
-                    length = dynamic_length;
-                    type = loia::String(TConv::to_xml(t));
-                }
-            }
-        }
-    }
-
-    return match_index;
-}
-
-//---------------------------------------------------------
 //   writeHairpinText
 //---------------------------------------------------------
 
 static void write_hairpin_text(XmlWriter &xml, const TextLineBase *const tlb, bool is_start = true) {
-    loia::String text = is_start ? tlb->begin_text() : tlb->end_text();
-    while (!text.empty()) {
-        loia::usize dynamic_length = 0;
-        loia::String dynamics_type;
-        loia::Optional<loia::usize> dynamic_position = find_dynamic_in_string(text, dynamic_length, dynamics_type);
-        if (!dynamic_position || *dynamic_position > 0) {
-            // text remaining and either no dynamic of not at front of text
-            xml.start_element("direction-type");
-            loia::String tag = "words";
-            tag += engrave::base::text_ops::arg(
-                " font-family=\"%1\"", tlb->get_property(is_start ? Pid::BEGIN_FONT_FACE : Pid::END_FONT_FACE).value<loia::String>());
-            tag += engrave::base::text_ops::arg(" font-size=\"%1\"",
-                                                tlb->get_property(is_start ? Pid::BEGIN_FONT_SIZE : Pid::END_FONT_SIZE).to_real());
-            tag += font_style_to_xml(
-                static_cast<FontStyle>(tlb->get_property(is_start ? Pid::BEGIN_FONT_STYLE : Pid::END_FONT_STYLE).to_int()));
-            tag += color2xml(tlb);
-            tag += ExportMusicXml::positioning_attributes(tlb, is_start);
-            xml.tag_raw(tag, !dynamic_position ? text.view() : engrave::base::text_ops::left(text, *dynamic_position));
-            xml.end_element();
-            if (!dynamic_position) {
-                text.clear();
-            } else if (*dynamic_position > 0) {
-                engrave::base::text_ops::remove_range(text, 0, *dynamic_position);
-                dynamic_position = 0;
+    const auto &content = is_start ? tlb->begin_content() : tlb->end_content();
+    loia::String words(content.plain_view());
+    auto flush_words = [&] {
+        if (words.empty()) return;
+        xml.start_element("direction-type");
+        loia::String tag = "words";
+        tag += engrave::base::text_ops::arg(" font-family=\"%1\"",
+                                            tlb->get_property(is_start ? Pid::BEGIN_FONT_FACE : Pid::END_FONT_FACE).value<loia::String>());
+        tag += engrave::base::text_ops::arg(" font-size=\"%1\"",
+                                            tlb->get_property(is_start ? Pid::BEGIN_FONT_SIZE : Pid::END_FONT_SIZE).to_real());
+        tag +=
+            font_style_to_xml(static_cast<FontStyle>(tlb->get_property(is_start ? Pid::BEGIN_FONT_STYLE : Pid::END_FONT_STYLE).to_int()));
+        tag += color2xml(tlb);
+        tag += ExportMusicXml::positioning_attributes(tlb, is_start);
+        xml.tag_raw(tag, words);
+        xml.end_element();
+        words.clear();
+    };
+    const auto runs = content.runs();
+    for (loia::usize i = 0; i < runs.size();) {
+        const auto &run = runs[i];
+        if (run.kind == TextRunKind::TEXT)
+            words += run.text;
+        else if (run.kind == TextRunKind::BREAK)
+            words += '\n';
+        else if (run.symbol != SymId::NO_SYM) {
+            // Match the longest standard dynamic at this run, without
+            // serializing the source or searching for markup in literal prose.
+            loia::String letters;
+            loia::usize matched = 0;
+            for (loia::usize j = i; j < runs.size() && j - i < 6; ++j) {
+                const auto letter = Dynamic::symbol_letter(runs[j].symbol);
+                if (!letter) break;
+                letters.push_back(letter);
+                if (TConv::dynamic_valid(letters.view())) matched = letters.size();
             }
+            if (matched) {
+                flush_words();
+                xml.start_element("direction-type");
+                xml.start_element_raw("dynamics" + color2xml(tlb) + ExportMusicXml::positioning_attributes(tlb, is_start));
+                xml.tag_raw(loia::String(letters.view().substr(0, matched)));
+                xml.end_element();
+                xml.end_element();
+                i += matched;
+                continue;
+            }
+            StyledText symbol;
+            symbol.append_symbol(run.symbol);
+            words += symbol.plain_text(tlb->score());
         }
-        if (dynamic_position && *dynamic_position == 0) {
-            // dynamic at front of text
-            xml.start_element("direction-type");
-            loia::String tag = "dynamics";
-            tag += color2xml(tlb);
-            tag += ExportMusicXml::positioning_attributes(tlb, is_start);
-            xml.start_element_raw(tag);
-            xml.tag_raw(dynamics_type);
-            xml.end_element();
-            xml.end_element();
-            engrave::base::text_ops::remove_range(text, 0, dynamic_length);
-        }
+        ++i;
     }
+    flush_words();
 }
 
 //---------------------------------------------------------
@@ -5424,20 +5400,6 @@ inline loia::BTreeSet<loia::String> &operator<<(loia::BTreeSet<loia::String> &s,
     return s;
 }
 
-static loia::String single_dynamic_smufl(loia::StrView text) {
-    if (!text.starts_with("<sym>") || !text.ends_with("</sym>")) {
-        return {};
-    }
-    const loia::StrView name = engrave::base::text_ops::mid(text, 5, text.size() - 11);
-    const SymId id = SymNames::sym_id_by_name(name);
-    // Font extensions and engine-local symbols are not SMuFL standard names.
-    if (id == SymId::NO_SYM || id >= SymId::NOTEHEAD_DOUBLE_WHOLE_ALT) {
-        return {};
-    }
-    const loia::StrView canonical = SymNames::name_for_sym_id(id);
-    return canonical == name ? loia::String(canonical) : loia::String();
-}
-
 static void write_dynamic_other_text(XmlWriter &xml, const loia::String &value) {
     if (value.empty()) {
         return;
@@ -5457,173 +5419,86 @@ static void write_dynamic_other_text(XmlWriter &xml, const loia::String &value) 
     xml.write_xml("other-dynamics", raw);
 }
 
-// Preserve named SMuFL symbols in grouped dynamics, including plain text around
-// them. Formatted or non-standard symbols still use the existing fallback.
-static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
-    const loia::String text = source->xml_text();
-    static const auto letter_symbols = [] {
-        using Map = loia::HashMap<loia::String, loia::String>;
-        const Map::value_type entries[] = {{"dynamicPiano", "p"},       {"dynamicMezzo", "m"},     {"dynamicForte", "f"},
-                                           {"dynamicRinforzando", "r"}, {"dynamicSforzando", "s"}, {"dynamicZ", "z"},
-                                           {"dynamicNiente", "n"}};
-        return Map::from_span(entries);
-    }();
-    loia::Vec<loia::Pair<loia::String, bool>> parts;
-    bool has_named_symbol = false;
-    loia::usize cursor = 0;
-    while (cursor < text.size()) {
-        if (engrave::base::text_ops::mid(text, cursor, 5) == "<sym>") {
-            const auto end = text.find("</sym>", cursor + 5);
-            if (!end) {
-                return false;
-            }
-            const loia::String name = single_dynamic_smufl(engrave::base::text_ops::mid(text, cursor, *end + 6 - cursor));
-            if (name.empty()) {
-                return false;
-            }
-            has_named_symbol = has_named_symbol || !engrave::base::contains(letter_symbols, name);
-            parts.emplace_back(name, true);
-            cursor = *end + 6;
-        } else {
-            const auto next = text.find("<sym>", cursor);
-            const loia::StrView literal =
-                engrave::base::text_ops::mid(text, cursor, !next ? engrave::base::text_ops::npos : *next - cursor);
-            if (literal.contains('<') || literal.contains('>')) {
-                return false;
-            }
-            // Sentinels keep whitespace-only fragments from being discarded by
-            // the generic XML reader while entities are decoded.
-            loia::String encoded_literal(literal);
-            engrave::base::text_ops::replace_in_place(encoded_literal, "\r", "&#13;");
-            const loia::String wrapped = loia::String("<text>X") + encoded_literal + "X</text>";
-            XmlStreamReader reader(wrapped.view());
-            loia::String decoded;
-            while (!reader.at_end()) {
-                reader.read_next();
-                if (reader.is_characters()) {
-                    decoded += reader.text();
-                }
-            }
-            if (reader.is_error() || decoded.size() < 2) {
-                return false;
-            }
-            parts.emplace_back(loia::String(engrave::base::text_ops::mid(decoded, 1, decoded.size() - 2)), false);
-            cursor = !next ? text.size() : *next;
-        }
+// Consecutive letter glyphs form one MusicXML dynamic. Named SMuFL
+// glyphs, literal text and breaks keep their own boundaries.
+static void write_dynamic_runs(XmlWriter &xml, const Dynamic &dynamic, const loia::HashSet<loia::String> &valid) {
+    const auto &text = dynamic.styled_text();
+    if (text.is_plain()) {
+        write_dynamic_other_text(xml, loia::String(text.plain_view()));
+        return;
     }
-    // Distinct source representations can have the same rendered text but
-    // different dynamic types. Combine a prose run only when the existing
-    // classifier verifies both the type and the exact resulting text.
-    loia::usize merge_begin = engrave::base::nidx;
-    loia::usize merge_end = engrave::base::nidx;
-    loia::String merged_text;
-    Dynamic probe(source->score()->dummy());
-    probe.set_dynamic_type(text);
-    bool safe_to_probe = true;
-    bool has_whitespace_part = false;
-    for (const auto &[part, is_symbol] : parts) {
-        if (is_symbol) {
-            continue;
+    loia::String prose;
+    loia::String letters;
+    auto flush_letters = [&] {
+        if (letters.empty()) return;
+        if (valid.contains(letters))
+            xml.tag_raw(letters);
+        else
+            write_dynamic_other_text(xml, letters);
+        letters.clear();
+    };
+    bool emitted_prior_symbol = false;
+    auto flush_prose = [&] {
+        write_dynamic_other_text(xml, prose);
+        prose.clear();
+    };
+    auto flush_letters_and_track = [&] {
+        if (!letters.empty()) emitted_prior_symbol = true;
+        flush_letters();
+    };
+    auto merge_reproduces = [&] {
+        if (emitted_prior_symbol || prose.empty() || letters.empty() || dynamic.dynamic_type() == DynamicType::OTHER) return false;
+        if (letters != TConv::to_xml(dynamic.dynamic_type())) return false;
+        if (engrave::base::text_ops::is_word_char(static_cast<unsigned char>(prose.back()))) return false;
+        StyledText probe;
+        const loia::String combined = loia::String(prose) + letters;
+        probe.append_text(combined.view());
+        if (Dynamic::classify(probe) != dynamic.dynamic_type()) return false;
+        const auto pruns = probe.runs();
+        if (pruns.size() < letters.size()) return false;
+        for (loia::usize k = 0; k < letters.size(); ++k) {
+            const auto &pr = pruns[pruns.size() - letters.size() + k];
+            if (pr.kind != TextRunKind::SYMBOL || pr.symbol != Dynamic::letter_symbol(letters[k])) return false;
         }
-        has_whitespace_part = has_whitespace_part || (!part.empty() && engrave::base::text_ops::trim_unicode(part).empty());
-        if (part.contains('<') || part.contains('>')) {
-            safe_to_probe = false;
-            continue;
-        }
-        bool only_letters = !part.empty();
-        for (const auto step : loia::utf8::codepoints(part.view())) {
-            const char32_t c = step.cp;
-            if (!(c == U'p' || c == U'm' || c == U'f' || c == U'r' || c == U's' || c == U'z' || c == U'n')) {
-                only_letters = false;
-                break;
+        return true;
+    };
+    for (const auto &run : text.runs()) {
+        if (run.kind == TextRunKind::TEXT || run.kind == TextRunKind::BREAK) {
+            if (!letters.empty()) {
+                flush_prose();
+                flush_letters_and_track();
             }
-        }
-        if (only_letters) {
-            safe_to_probe = false;
-        }
-    }
-    if (safe_to_probe && source->dynamic_type() != DynamicType::OTHER && probe.dynamic_type() != source->dynamic_type()) {
-        loia::usize begin = 0;
-        while (begin < parts.size()) {
-            if (parts[begin].second && !engrave::base::contains(letter_symbols, parts[begin].first)) {
-                ++begin;
-                continue;
-            }
-            loia::usize end = begin;
-            bool has_text = false;
-            bool previous_symbol = false;
-            loia::usize symbol_runs = 0;
-            loia::String glyphs;
-            loia::String combined;
-            loia::usize candidate_end = engrave::base::nidx;
-            while (end < parts.size()) {
-                const auto &[part, is_symbol] = parts[end];
-                if (is_symbol && !engrave::base::contains(letter_symbols, part)) {
-                    break;
-                }
-                has_text = has_text || (!is_symbol && !part.empty());
-                if (is_symbol) {
-                    symbol_runs += !previous_symbol;
-                    glyphs += "<sym>" + part + "</sym>";
-                    combined += letter_symbols.at(part);
-                } else {
-                    combined += part;
-                }
-                previous_symbol = is_symbol;
-                ++end;
-                if (has_text && is_symbol && symbol_runs == 1 && glyphs == Dynamic::dynamic_text(source->dynamic_type())) {
-                    candidate_end = end;
-                    break;
-                }
-            }
-            if (candidate_end != engrave::base::nidx) {
-                loia::String candidate;
-                for (loia::usize j = 0; j < parts.size();) {
-                    if (j == begin) {
-                        candidate += TextBase::plain_to_xml_text(combined);
-                        j = candidate_end;
-                    } else {
-                        candidate += parts[j].second ? "<sym>" + parts[j].first + "</sym>" : TextBase::plain_to_xml_text(parts[j].first);
-                        ++j;
-                    }
-                }
-                probe.set_dynamic_type(candidate);
-                if (probe.dynamic_type() == source->dynamic_type() && probe.xml_text() == text) {
-                    merge_begin = begin;
-                    merge_end = candidate_end;
-                    merged_text = combined;
-                }
-                break;
-            }
-            begin = end;
-        }
-    }
-    if (!has_named_symbol && merge_begin == engrave::base::nidx && !has_whitespace_part) {
-        return false;
-    }
-    loia::usize i = 0;
-    while (i < parts.size()) {
-        if (i == merge_begin) {
-            write_dynamic_other_text(xml, merged_text);
-            i = merge_end;
-            continue;
-        }
-        const auto &[value, symbol] = parts[i];
-        if (!symbol) {
-            write_dynamic_other_text(xml, value);
-        } else if (!engrave::base::contains(letter_symbols, value)) {
-            xml.tag_raw("other-dynamics smufl=\"" + value + "\"");
-        } else {
-            const loia::String &letter = letter_symbols.at(value);
-            if (letter == "p" || letter == "f" || letter == "n") {
-                xml.tag_raw(letter);
+            if (run.kind == TextRunKind::BREAK)
+                prose += '\n';
+            else
+                prose += run.text;
+        } else if (run.kind == TextRunKind::SYMBOL && run.symbol != SymId::NO_SYM) {
+            if (const char letter = Dynamic::symbol_letter(run.symbol)) {
+                letters.push_back(letter);
             } else {
-                xml.tag("other-dynamics", letter);
+                // Prose followed by inferred letters and a named glyph needs a
+                // word boundary on re-import, but only when re-classification
+                // reproduces both the original type and full glyph sequence.
+                if (merge_reproduces()) {
+                    prose += letters;
+                    letters.clear();
+                    emitted_prior_symbol = true;
+                }
+                flush_prose();
+                flush_letters_and_track();
+                emitted_prior_symbol = true;
+                if (run.symbol < SymId::NOTEHEAD_DOUBLE_WHOLE_ALT && run.text.empty()) {
+                    xml.tag_raw(loia::String("other-dynamics smufl=\"") + SymNames::name_for_sym_id(run.symbol) + "\"");
+                } else {
+                    StyledText fallback;
+                    fallback.append_symbol(run.symbol);
+                    write_dynamic_other_text(xml, fallback.plain_text(dynamic.score()));
+                }
             }
         }
-        ++i;
     }
-    return true;
+    flush_prose();
+    flush_letters_and_track();
 }
 
 void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
@@ -5651,63 +5526,8 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
         xml_.tag_raw(dyn_type_name);
     } else if (!has_custom_text && (dyn_type_name == "m" || dyn_type_name == "r" || dyn_type_name == "s" || dyn_type_name == "z")) {
         xml_.tag("other-dynamics", dyn_type_name);
-    } else if (const loia::String smufl = single_dynamic_smufl(dyn->xml_text()); !smufl.empty()) {
-        xml_.tag_raw("other-dynamics smufl=\"" + smufl + "\"");
-    } else if (write_grouped_dynamic_smufl(xml_, dyn)) {
-        // Already written as a single MusicXML dynamics container.
-    } else if (!dyn_type_name.empty()) {
-        static const auto map = [] {
-            using Map = loia::HashMap<char32_t, char>;
-            const Map::value_type entries[] = {{0xE520, 'p'}, {0xE521, 'm'}, {0xE522, 'f'}, {0xE523, 'r'},
-                                               {0xE524, 's'}, {0xE525, 'z'}, {0xE526, 'n'}};
-            return Map::from_span(entries);
-        }();
-
-        loia::String dyn_text = dyn_type_name;
-        if (dyn->dynamic_type() == DynamicType::OTHER || has_custom_text) {
-            dyn_text = dyn->plain_text();
-        }
-
-        // collect consecutive runs of either dynamics glyphs
-        // or other characters and write the runs.
-        loia::String text;
-        bool in_dynamics_sym = false;
-        for (const auto step : loia::utf8::codepoints(dyn_text.view())) {
-            const auto it = map.find(step.cp);
-            if (it != map.end()) {
-                // found a SMuFL single letter dynamics glyph
-                if (!in_dynamics_sym) {
-                    if (!text.empty()) {
-                        xml_.tag("other-dynamics", text);
-                        text.clear();
-                    }
-                    in_dynamics_sym = true;
-                }
-                text.push_back(it->second);
-            } else {
-                // found a non-dynamics character
-                if (in_dynamics_sym) {
-                    if (!text.empty()) {
-                        if (engrave::base::contains(valid_music_xml_dynamics, text)) {
-                            xml_.tag_raw(text);
-                        } else {
-                            // TODO: this is wrong, should be <words>
-                            xml_.tag("other-dynamics", text);
-                        }
-                        text.clear();
-                    }
-                    in_dynamics_sym = false;
-                }
-                engrave::base::text_ops::append_char(text, step.cp);
-            }
-        }
-        if (!text.empty()) {
-            if (in_dynamics_sym && engrave::base::contains(valid_music_xml_dynamics, text)) {
-                xml_.tag_raw(text);
-            } else {
-                xml_.tag("other-dynamics", text);
-            }
-        }
+    } else {
+        write_dynamic_runs(xml_, *dyn, valid_music_xml_dynamics);
     }
 
     xml_.end_element();
@@ -5737,7 +5557,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
 
 void ExportMusicXml::lyrics(DomHandleRange<Lyrics> ll, const track_idx_t trk) {
     for (const Lyrics *l : ll) {
-        if (l && !l->xml_text().empty()) {
+        if (l && !l->empty()) {
             if ((l)->track() == trk) {
                 loia::String lyric_xml = engrave::base::text_ops::arg("lyric number=\"%1\"", (l)->verse() + 1);
                 lyric_xml += color2xml(l);
@@ -5790,35 +5610,35 @@ static void direction_jump(XmlWriter &xml, const Jump *const jp) {
     bool is_da_capo = false;
     bool is_dal_segno = false;
     if (jtp == JumpType::DC) {
-        if (jp->xml_text().empty()) {
+        if (jp->empty()) {
             words = "D.C.";
         } else {
             words = jp->xml_text();
         }
         is_da_capo = true;
     } else if (jtp == JumpType::DC_AL_FINE) {
-        if (jp->xml_text().empty()) {
+        if (jp->empty()) {
             words = "D.C. al Fine";
         } else {
             words = jp->xml_text();
         }
         is_da_capo = true;
     } else if (jtp == JumpType::DC_AL_CODA) {
-        if (jp->xml_text().empty()) {
+        if (jp->empty()) {
             words = "D.C. al Coda";
         } else {
             words = jp->xml_text();
         }
         is_da_capo = true;
     } else if (jtp == JumpType::DS_AL_CODA) {
-        if (jp->xml_text().empty()) {
+        if (jp->empty()) {
             words = "D.S. al Coda";
         } else {
             words = jp->xml_text();
         }
         is_dal_segno = true;
     } else if (jtp == JumpType::DS_AL_FINE) {
-        if (jp->xml_text().empty()) {
+        if (jp->empty()) {
             words = "D.S. al Fine";
         } else {
             words = jp->xml_text();
@@ -5839,7 +5659,7 @@ static void direction_jump(XmlWriter &xml, const Jump *const jp) {
     if (is_da_capo) {
         sound = "dacapo=\"yes\"";
     } else if (is_dal_segno) {
-        if (jp->xml_text().empty()) {
+        if (jp->empty()) {
             sound = "dalsegno=\"1\"";
         } else {
             sound = "dalsegno=\"" + jp->jump_to() + "\"";
@@ -5955,7 +5775,7 @@ static void direction_marker(XmlWriter &xml, const Marker *const m, const loia::
         case MarkerType::TOCODASYM:
         case MarkerType::DA_CODA:
         case MarkerType::DA_DBLCODA: {
-            if (m->xml_text().empty()) {
+            if (m->empty()) {
                 words = "To Coda";
             } else {
                 words = m->xml_text();

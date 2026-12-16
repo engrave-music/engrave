@@ -998,10 +998,10 @@ PropertyValue Harmony::get_property_impl(Pid pid) const {
 //---------------------------------------------------------
 
 void Harmony::set_plain_text_impl(PlainText text) {
-    const loia::String cur_text = xml_text();
+    const loia::String cur_text = plain_text();
     TextBase::set_plain_text_impl(text);
     set_harmony(loia::String(text.value));
-    if (xml_text() != cur_text) {
+    if (plain_text() != cur_text) {
         FretDiagram *fret_diagram =
             ownership_parent() && ownership_parent()->is_fret_diagram() ? to_fret_diagram(ownership_parent()) : nullptr;
         if (fret_diagram && !fret_diagram->is_custom(cur_text) && configuration()->auto_update_fretboard_diagrams()) {
@@ -1025,10 +1025,10 @@ bool Harmony::set_property_impl(Pid pid, const PropertyValue &v) {
         }
         case Pid::HARMONY_DO_NOT_STACK_MODIFIERS: do_not_stack_modifiers_ = v.to_bool(); break;
         case Pid::TEXT: {
-            loia::String cur_text = xml_text();
+            loia::String cur_text = plain_text();
             TextBase::set_property_impl(pid, v);
             set_harmony(plain_text());
-            loia::String new_text = xml_text();
+            loia::String new_text = plain_text();
             if (new_text != cur_text) {
                 FretDiagram *fret_diagram =
                     ownership_parent() && ownership_parent()->is_fret_diagram() ? to_fret_diagram(ownership_parent()) : nullptr;

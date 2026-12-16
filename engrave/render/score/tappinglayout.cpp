@@ -100,7 +100,7 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
         }
         item->set_text(text);
         text->set_track(item->track());
-        text->set_xml_text("T");
+        text->set_plain_text("T");
         text->set_frame_type(FrameType::CIRCLE);
         text->set_align(Align(AlignH::LEFT, AlignV::BASELINE));
         TextLayout::layout_base_text_base(text, ctx);
@@ -190,7 +190,7 @@ void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData
         }
         item->set_text(text);
         text->set_track(item->track());
-        text->set_xml_text("T");
+        text->set_plain_text("T");
         text->set_align(Align(AlignH::LEFT, AlignV::BASELINE));
         TextLayout::layout_base_text_base(text, ctx);
     }

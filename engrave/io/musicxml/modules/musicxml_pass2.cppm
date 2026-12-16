@@ -18,13 +18,8 @@ namespace engrave::io::musicxml {
 //   support enums / structs / classes
 //---------------------------------------------------------
 
-// One nonempty container, or one existing word-inferred marking. Text contains
-// escaped literals and symbol-table-generated markup only; no private metadata.
 struct MusicXmlDynamic {
-    loia::String text;
-    // Escaped literal text with markup-looking content must not be parsed as
-    // dynamic symbols. Ranges exist only while importing, not in the score.
-    loia::Vec<loia::Pair<loia::usize, loia::usize>> protected_literal_ranges;
+    engrave::score::StyledText text;
     engrave::score::Color color;
     loia::String placement;
     loia::String enclosure;

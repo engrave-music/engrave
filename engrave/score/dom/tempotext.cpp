@@ -82,8 +82,8 @@ static loia::StrView tempo_number(loia::StrView text) {
 }
 
 double TempoText::tempo_bpm() const {
-    const loia::String xml = xml_text();
-    const auto text = xml.view();
+    const auto plain = plain_text();
+    const auto text = plain.view();
     for (auto eq = text.find('='); eq; eq = text.find('=', *eq + 1)) {
         const auto number = tempo_number(engrave::base::text_ops::trim_ascii_start(text.substr(*eq + 1)));
         if (!number.empty()) {
@@ -179,56 +179,44 @@ TDuration TempoText::display_beat() const {
     int dummy = 0;
     TDuration result;
 
-    find_tempo_duration(rich_to_plain(xml_text().view(), score()).view(), dummy, result);
+    find_tempo_duration(plain_text().view(), dummy, result);
 
     return result;
 }
 
-struct TempoMarkup {
-    loia::StrView text;
-    TDuration duration;
+static StyledText tempo_beat_content(const TDuration &duration) {
+    struct Beat {
+        DurationType type;
+        SymId note;
+        int max_dots;
+    };
 
-    TempoMarkup(loia::StrView text, DurationType type, int dots = 0) : text(text), duration(type) { duration.set_dots(dots); }
-};
-
-static const TempoMarkup tempo_markups[] = {
-    {"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_QUARTER, 2},
-    {"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_QUARTER, 1},
-    {"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
-    {"<sym>metNoteHalfUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_HALF, 2},
-    {"<sym>metNoteHalfUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_HALF, 1},
-    {"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
-    {"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_EIGHTH, 2},
-    {"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_EIGHTH, 1},
-    {"<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
-    {"<sym>metNoteWhole</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_WHOLE, 1},
-    {"<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
-    {"<sym>metNote16thUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_16TH, 1},
-    {"<sym>metNote16thUp</sym>", DurationType::V_16TH},
-    {"<sym>metNote32ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_32ND, 1},
-    {"<sym>metNote32ndUp</sym>", DurationType::V_32ND},
-    {"<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
-    {"<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
-    {"<sym>metNote64thUp</sym>", DurationType::V_64TH},
-    {"<sym>metNote128thUp</sym>", DurationType::V_128TH},
-    {"<sym>metNote256thUp</sym>", DurationType::V_256TH},
-    {"<sym>metNote512thUp</sym>", DurationType::V_512TH},
-    {"<sym>metNote1024thUp</sym>", DurationType::V_1024TH},
-};
-
-//---------------------------------------------------------
-//   duration2tempoTextString
-//    find the tempoText string representation for duration
-//---------------------------------------------------------
-
-loia::String TempoText::duration2tempo_text_string(const TDuration dur) {
-    for (const auto &markup : tempo_markups) {
-        if (markup.duration == dur) {
-            return loia::String(markup.text);
-        }
+    constexpr Beat beats[] = {
+        {DurationType::V_QUARTER, SymId::MET_NOTE_QUARTER_UP, 2},
+        {DurationType::V_HALF, SymId::MET_NOTE_HALF_UP, 2},
+        {DurationType::V_EIGHTH, SymId::MET_NOTE8TH_UP, 2},
+        {DurationType::V_WHOLE, SymId::MET_NOTE_WHOLE, 1},
+        {DurationType::V_16TH, SymId::MET_NOTE16TH_UP, 1},
+        {DurationType::V_32ND, SymId::MET_NOTE32ND_UP, 1},
+        {DurationType::V_BREVE, SymId::MET_NOTE_DOUBLE_WHOLE_SQUARE, 0},
+        {DurationType::V_64TH, SymId::MET_NOTE64TH_UP, 0},
+        {DurationType::V_128TH, SymId::MET_NOTE128TH_UP, 0},
+        {DurationType::V_256TH, SymId::MET_NOTE256TH_UP, 0},
+        {DurationType::V_512TH, SymId::MET_NOTE512TH_UP, 0},
+        {DurationType::V_1024TH, SymId::MET_NOTE1024TH_UP, 0},
+    };
+    StyledText content;
+    for (const auto &beat : beats) {
+        if (beat.type != duration.type() || duration.dots() > beat.max_dots) continue;
+        content.append_symbol(beat.note);
+        if (duration.dots()) content.append_symbol(SymId::SPACE);
+        for (int i = 0; i < duration.dots(); ++i) content.append_symbol(SymId::MET_AUGMENTATION_DOT);
+        break;
     }
-    return {};
+    return content;
 }
+
+loia::String TempoText::duration2tempo_text_string(const TDuration dur) { return serialize_rich_text_xml(tempo_beat_content(dur)); }
 
 //---------------------------------------------------------
 // tempo
@@ -255,50 +243,42 @@ void TempoText::change_property_impl(Pid id, const PropertyValue &v, PropertyFla
 struct MetronomeNote {
     loia::StrView unicode;
     loia::StrView glyph;
-    loia::StrView markup;
+    SymId symbol;
 };
 
 static constexpr loia::Array<MetronomeNote, 5> metronome_notes = {{
-    {"♩", "\uECA5", "<sym>metNoteQuarterUp</sym>"},
-    {"♪", "\uECA7", "<sym>metNote8thUp</sym>"},
-    {"𝅗𝅥", "\uECA3", "<sym>metNoteHalfUp</sym>"},
-    {"𝅝", "\uECA2", "<sym>metNoteWhole</sym>"},
-    {"𝅘𝅥𝅯", "\uECA9", "<sym>metNote16thUp</sym>"},
+    {"♩", "\uECA5", SymId::MET_NOTE_QUARTER_UP},
+    {"♪", "\uECA7", SymId::MET_NOTE8TH_UP},
+    {"𝅗𝅥", "\uECA3", SymId::MET_NOTE_HALF_UP},
+    {"𝅝", "\uECA2", SymId::MET_NOTE_WHOLE},
+    {"𝅘𝅥𝅯", "\uECA9", SymId::MET_NOTE16TH_UP},
 }};
 
-static loia::String tempo_xml(loia::StrView text) {
-    loia::String xml;
-    xml.reserve(text.size());
-    while (!text.empty()) {
-        const auto *note =
-            loia::find_if(metronome_notes.begin(), metronome_notes.end(), [&](const auto &n) { return text.starts_with(n.unicode); });
+static StyledText tempo_content(loia::StrView text) {
+    StyledText content;
+    loia::usize pos = 0;
+    while (pos < text.size()) {
+        const auto *note = loia::find_if(metronome_notes.begin(), metronome_notes.end(),
+                                         [&](const auto &n) { return text.substr(pos).starts_with(n.unicode); });
         if (note == metronome_notes.end()) {
-            const char ch = text.front();
-            text.remove_prefix(1);
-            switch (ch) {
-                case '<': xml += "&lt;"; break;
-                case '>': xml += "&gt;"; break;
-                case '&': xml += "&amp;"; break;
-                case '"': xml += "&quot;"; break;
-                default:
-                    if (static_cast<unsigned char>(ch) < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') break;
-                    xml.push_back(ch);
-                    break;
-            }
+            ++pos;
             continue;
         }
-        xml += note->markup;
-        text.remove_prefix(note->unicode.size());
+        content.append_text(text.substr(0, pos));
+        content.append_symbol(note->symbol);
+        text.remove_prefix(pos + note->unicode.size());
+        pos = 0;
         // Only consume dots attached to a note, preserving decimal BPM and prose.
         static constexpr loia::Array<loia::StrView, 3> dots{".", "·", "𝅭"};
         while (!text.empty()) {
             const auto dot = loia::find_if(dots.begin(), dots.end(), [&](auto symbol) { return text.starts_with(symbol); });
             if (dot == dots.end()) break;
             text.remove_prefix(dot->size());
-            xml += "<sym>metAugmentationDot</sym>";
+            content.append_symbol(SymId::MET_AUGMENTATION_DOT);
         }
     }
-    return xml;
+    content.append_text(text);
+    return content;
 }
 
 bool TempoText::valid_bpm(double bpm, TDuration beat) {
@@ -320,7 +300,7 @@ static loia::String format_tempo_bpm(double bpm) {
 
 void TempoText::set_plain_text_impl(PlainText text) {
     beat_duration_.reset();
-    set_xml_text(tempo_xml(text.value));
+    set_styled_text(tempo_content(text.value));
     if (follow_text_) update_tempo();
 }
 
@@ -343,25 +323,21 @@ engrave::Result<void> TempoText::set_tempo_mark(const TempoMark &mark) {
     if (mark.display && !engrave::base::is_valid_xml_fragment(mark.display->view()))
         return invalid("tempo display text must be a valid XML fragment");
 
-    loia::String xml;
-    if (mark.display) {
-        xml = *mark.display;
-    } else {
-        xml = duration2tempo_text_string(beat_dur);
-        if (xml.empty()) return invalid("unsupported tempo beat unit for generated display text");
+    auto display = mark.display ? parse_rich_text_xml(mark.display->view()) : tempo_beat_content(beat_dur);
+    if (!mark.display) {
+        if (display.empty()) return invalid("unsupported tempo beat unit for generated display text");
         if (mark.rate_bpm) {
-            xml += " = ";
-            xml += format_tempo_bpm(*mark.rate_bpm);
+            display.append_text(" = ");
+            display.append_text(format_tempo_bpm(*mark.rate_bpm));
         } else if (mark.relative) {
-            const loia::String rel_xml = duration2tempo_text_string(rel_dur);
-            if (rel_xml.empty()) return invalid("unsupported relative tempo beat unit for generated display text");
-            xml += " = ";
-            xml += rel_xml;
+            const auto relative = tempo_beat_content(rel_dur);
+            if (relative.empty()) return invalid("unsupported relative tempo beat unit for generated display text");
+            display.append_text(" = ");
+            display.append(relative);
         }
     }
-
     follow_text_ = mark.follow_text;
-    set_xml_text(xml);
+    set_styled_text(loia::move(display));
     beat_duration_ = beat_dur;
 
     if (mark.rate_bpm) {
@@ -378,14 +354,14 @@ engrave::Result<void> TempoText::set_tempo_mark(const TempoMark &mark) {
 }
 
 loia::String TempoText::readable_text() const {
-    auto text = rich_to_plain(xml_text().view(), score());
+    auto text = plain_text();
     for (const auto &note : metronome_notes) engrave::base::text_ops::replace_in_place(text, note.glyph, note.unicode);
     engrave::base::text_ops::replace_in_place(text, TempoPattern::dot_glyph, ".");
     return text;
 }
 
 bool TempoText::update_tempo() {
-    auto s = rich_to_plain(xml_text().view(), score());
+    auto s = plain_text();
     // Imported scores can still contain literal Unicode marks.
     for (const auto &note : metronome_notes) engrave::base::text_ops::replace_in_place(s, note.unicode, note.glyph);
     engrave::base::text_ops::replace_in_place(s, ",", ".");

@@ -39,52 +39,25 @@ namespace engrave::score {
 // variant with ligatures, works for both emmentaler and bravura:
 const loia::Vec<Dyn> Dynamic::dyn_list = loia::Vec<Dyn>::of(
     // dynamic:
-    Dyn{DynamicType::OTHER, -1, 0, true, ""},
-    Dyn{DynamicType::PPPPPP, 1, 0, false,
-        "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</"
-        "sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::PPPPP, 5, 0, false,
-        "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::PPPP, 10, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::PPP, 16, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::PP, 33, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::P, 49, 0, false, "<sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::OTHER, -1, 0, true}, Dyn{DynamicType::PPPPPP, 1, 0, false}, Dyn{DynamicType::PPPPP, 5, 0, false},
+    Dyn{DynamicType::PPPP, 10, 0, false}, Dyn{DynamicType::PPP, 16, 0, false}, Dyn{DynamicType::PP, 33, 0, false},
+    Dyn{DynamicType::P, 49, 0, false},
 
-    Dyn{DynamicType::MP, 64, 0, false, "<sym>dynamicMezzo</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::MF, 80, 0, false, "<sym>dynamicMezzo</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::MP, 64, 0, false}, Dyn{DynamicType::MF, 80, 0, false},
 
-    Dyn{DynamicType::F, 96, 0, false, "<sym>dynamicForte</sym>"},
-    Dyn{DynamicType::FF, 112, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::FFF, 126, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::FFFF, 127, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::FFFFF, 127, 0, false,
-        "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::FFFFFF, 127, 0, false,
-        "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</"
-        "sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::F, 96, 0, false}, Dyn{DynamicType::FF, 112, 0, false}, Dyn{DynamicType::FFF, 126, 0, false},
+    Dyn{DynamicType::FFFF, 127, 0, false}, Dyn{DynamicType::FFFFF, 127, 0, false}, Dyn{DynamicType::FFFFFF, 127, 0, false},
 
-    Dyn{DynamicType::FP, 96, -47, true, "<sym>dynamicForte</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::PF, 49, 47, true, "<sym>dynamicPiano</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FP, 96, -47, true}, Dyn{DynamicType::PF, 49, 47, true},
 
-    Dyn{DynamicType::SF, 112, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::SFZ, 112, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    Dyn{DynamicType::SFF, 126, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::SFFZ, 126, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    Dyn{DynamicType::SFFF, 127, -18, true,
-        "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::SFFFZ, 127, -18, true,
-        "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    Dyn{DynamicType::SFP, 112, -47, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym>"},
-    Dyn{DynamicType::SFPP, 112, -79, true,
-        "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::SF, 112, -18, true}, Dyn{DynamicType::SFZ, 112, -18, true}, Dyn{DynamicType::SFF, 126, -18, true},
+    Dyn{DynamicType::SFFZ, 126, -18, true}, Dyn{DynamicType::SFFF, 127, -18, true}, Dyn{DynamicType::SFFFZ, 127, -18, true},
+    Dyn{DynamicType::SFP, 112, -47, true}, Dyn{DynamicType::SFPP, 112, -79, true},
 
-    Dyn{DynamicType::RFZ, 112, -18, true, "<sym>dynamicRinforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    Dyn{DynamicType::RF, 112, -18, true, "<sym>dynamicRinforzando</sym><sym>dynamicForte</sym>"},
-    Dyn{DynamicType::FZ, 112, -18, true, "<sym>dynamicForte</sym><sym>dynamicZ</sym>"},
+    Dyn{DynamicType::RFZ, 112, -18, true}, Dyn{DynamicType::RF, 112, -18, true}, Dyn{DynamicType::FZ, 112, -18, true},
 
-    Dyn{DynamicType::M, 96, -16, true, "<sym>dynamicMezzo</sym>"}, Dyn{DynamicType::R, 112, -18, true, "<sym>dynamicRinforzando</sym>"},
-    Dyn{DynamicType::S, 112, -18, true, "<sym>dynamicSforzando</sym>"}, Dyn{DynamicType::Z, 80, 0, true, "<sym>dynamicZ</sym>"},
-    Dyn{DynamicType::N, 49, -48, true, "<sym>dynamicNiente</sym>"});
+    Dyn{DynamicType::M, 96, -16, true}, Dyn{DynamicType::R, 112, -18, true}, Dyn{DynamicType::S, 112, -18, true},
+    Dyn{DynamicType::Z, 80, 0, true}, Dyn{DynamicType::N, 49, -48, true});
 
 static const ElementStyle dynamics_style = ElementStyle::of(StyledProperty{Sid::DYNAMICS_MIN_DISTANCE, Pid::MIN_DISTANCE},
                                                             StyledProperty{Sid::AVOID_BAR_LINES, Pid::AVOID_BARLINES},
@@ -166,76 +139,141 @@ bool Dynamic::is_velocity_change_available() const {
     }
 }
 
-void Dynamic::set_dynamic_type(const loia::String &tag) {
-    const auto dynamic_info = parse_dynamic_text(tag);
+static constexpr loia::Pair<char, SymId> dynamic_letters[] = {
+    {'p', SymId::DYNAMIC_PIANO},     {'m', SymId::DYNAMIC_MEZZO}, {'f', SymId::DYNAMIC_FORTE}, {'r', SymId::DYNAMIC_RINFORZANDO},
+    {'s', SymId::DYNAMIC_SFORZANDO}, {'z', SymId::DYNAMIC_Z},     {'n', SymId::DYNAMIC_NIENTE}};
 
-    if (dynamic_info.first == DynamicType::OTHER) {
-        LOGD("setDynamicType: other <%s>", tag.c_str());
+SymId Dynamic::letter_symbol(char letter) {
+    for (const auto &[ch, id] : dynamic_letters)
+        if (letter == ch) return id;
+    return SymId::NO_SYM;
+}
+
+char Dynamic::symbol_letter(SymId symbol) {
+    for (const auto &[ch, id] : dynamic_letters)
+        if (symbol == id) return ch;
+    return 0;
+}
+
+StyledText Dynamic::dynamic_text(DynamicType type) {
+    StyledText result;
+    if (type != DynamicType::OTHER) {
+        for (char ch : TConv::to_xml(type)) result.append_symbol(letter_symbol(ch));
     }
+    return result;
+}
 
-    set_dynamic_type(dynamic_info.first);
-    set_xml_text(dynamic_info.second);
+void Dynamic::set_dynamic_type(const loia::String &tag) { set_dynamic_text(parse_rich_text_xml(tag.view())); }
+
+void Dynamic::set_dynamic_text(StyledText text) {
+    set_dynamic_type(classify(text));
+    set_styled_text(loia::move(text));
 }
 
 void Dynamic::set_plain_text_impl(PlainText text) { TextBase::set_plain_text_impl(text); }
 
-loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::String &tag) const {
-    const loia::StrView text = tag.view();
-    constexpr loia::StrView symbols = "fmnprsz";
-    constexpr loia::StrView open = "<sym>";
-    constexpr loia::StrView close = "</sym>";
-
-    loia::usize line_end = 0;
-    loia::Optional<loia::usize> last_close;
-    for (loia::usize start = 0; start < text.size();) {
-        if (start >= line_end) {
-            line_end = text.find_first_of("\r\n", start).value_or(text.size());
-            const loia::StrView line = text.substr(start, line_end - start);
-            const auto last = line.rfind(close);
-            last_close = last ? loia::Optional<loia::usize>(start + *last) : loia::nullopt;
-            if (start == line_end) {
-                ++start;
-                continue;
-            }
-        }
-        loia::usize end = start;
-        while (last_close && end + open.size() <= *last_close && text.substr(end).starts_with(open)) {
-            const auto close_pos = text.find(close, end + open.size());
-            if (!close_pos) break;
-            end = *close_pos + close.size();
-        }
-        if (end == start && symbols.contains(text[start]) &&
-            (start == 0 || !engrave::base::text_ops::is_word_char(static_cast<unsigned char>(text[start - 1])))) {
-            end = text.find_first_not_of(symbols, start).value_or(text.size());
-            if (end < text.size() && (text[end] == '>' || engrave::base::text_ops::is_word_char(static_cast<unsigned char>(text[end])))) {
-                start = end;
-                continue;
-            }
-        }
-        if (end == start) {
-            ++start;
-            continue;
-        }
-
-        const loia::StrView candidate = text.substr(start, end - start);
-        for (loia::usize i = 0; i < dyn_list.size(); ++i) {
-            if (TConv::to_xml(DynamicType(i)) == candidate || dyn_list[i].text == candidate) {
-                const loia::StrView replacement(dyn_list[i].text);
-                loia::String replaced;
-                replaced.reserve(text.size() - (end - start) + replacement.size());
-                replaced.append(text.substr(0, start));
-                replaced.append(replacement);
-                replaced.append(text.substr(end));
-                return {DynamicType(i), loia::move(replaced)};
-            }
-        }
-        start = end;
+// Literal angle-bracket spans in MusicXML prose, including paired elements
+// spanning across newline breaks, must never be interpreted as dynamic letters.
+static bool has_closing_tag_after(loia::Span<const TextRun> runs, loia::usize run_idx, loia::usize pos, loia::StrView tag_name) {
+    const loia::String needle = loia::String("</") + tag_name + ">";
+    const auto matches_from = [&](loia::StrView text, loia::usize start) { return text.find(needle.view(), start).has_value(); };
+    if (run_idx < runs.size() && runs[run_idx].kind == TextRunKind::TEXT && matches_from(runs[run_idx].text.view(), pos)) return true;
+    for (loia::usize j = run_idx + 1; j < runs.size(); ++j) {
+        if (runs[j].kind == TextRunKind::TEXT && matches_from(runs[j].text.view(), 0)) return true;
     }
-    return {DynamicType::OTHER, tag};
+    return false;
 }
 
-loia::String Dynamic::dynamic_text(DynamicType t) {
-    return engrave::base::text_ops::from_utf8(::engrave::score::Dynamic::dyn_list[int(t)].text);
+static bool has_closing_tag_after_plain(loia::StrView text, loia::usize pos, loia::StrView tag_name) {
+    const loia::String needle = loia::String("</") + tag_name + ">";
+    return text.find(needle.view(), pos).has_value();
+}
+
+static bool is_tag_name_start(char c) noexcept {
+    const unsigned char uc = static_cast<unsigned char>(c);
+    return (uc >= 'A' && uc <= 'Z') || (uc >= 'a' && uc <= 'z') || uc == '_';
+}
+
+static DynamicType classify_prose_run(StyledText &content, loia::usize index, loia::StrView text, loia::Vec<loia::String> &open,
+                                      loia::Span<const TextRun> all_runs, bool plain_mode) {
+    constexpr loia::StrView letters = "fmnprsz";
+    const auto word = [](char c) { return engrave::base::text_ops::is_word_char(static_cast<unsigned char>(c)); };
+    for (loia::usize i = 0; i < text.size();) {
+        if (text[i] == '<') {
+            if (auto end = text.find('>', i + 1)) {
+                auto tag = text.substr(i + 1, *end - i - 1);
+                const bool closing = tag.starts_with('/');
+                if (closing) tag.remove_prefix(1);
+                const auto name = tag.substr(0, tag.find_first_of(" /\t\r\n").value_or(tag.size()));
+                if (!name.empty() && is_tag_name_start(name.front())) {
+                    if (closing) {
+                        if (!open.empty() && open.back().view() == name) open.pop_back();
+                    } else if (!tag.ends_with('/')) {
+                        const bool has_close = plain_mode ? has_closing_tag_after_plain(text, *end + 1, name) :
+                                                            has_closing_tag_after(all_runs, index, *end + 1, name);
+                        if (has_close) open.emplace_back(name);
+                    }
+                    i = *end + 1;
+                    continue;
+                }
+            }
+        }
+        if (!open.empty() || !letters.contains(text[i]) || (i && word(text[i - 1]))) {
+            ++i;
+            continue;
+        }
+        const auto start = i;
+        i = text.find_first_not_of(letters, start).value_or(text.size());
+        const bool followed_by_angle = !plain_mode && index + 1 < all_runs.size() && all_runs[index + 1].kind == TextRunKind::TEXT &&
+                                       all_runs[index + 1].text.starts_with('>');
+        if (i < text.size() ? (word(text[i]) || text[i] == '>') : followed_by_angle) continue;
+        const auto candidate = text.substr(start, i - start);
+        const auto type = TConv::from_xml(candidate, DynamicType::OTHER);
+        if (type == DynamicType::OTHER) continue;
+        loia::Vec<SymId> symbols;
+        for (char ch : candidate) symbols.push_back(Dynamic::letter_symbol(ch));
+        content.replace_with_symbols(index, start, i - start, symbols.as_span());
+        return type;
+    }
+    return DynamicType::OTHER;
+}
+
+// The first complete dynamic word or contiguous symbol group determines playback.
+DynamicType Dynamic::classify(StyledText &text) {
+    loia::Vec<loia::String> open;
+    if (text.is_plain()) return classify_prose_run(text, 0, text.plain_view(), open, {}, true);
+    const auto runs = text.runs();
+    for (loia::usize i = 0; i < runs.size();) {
+        if (runs[i].kind == TextRunKind::SYMBOL) {
+            open.clear();
+            loia::String letters;
+            bool valid = true;
+            while (i < runs.size() && runs[i].kind == TextRunKind::SYMBOL) {
+                const char letter = symbol_letter(runs[i++].symbol);
+                if (letter)
+                    letters.push_back(letter);
+                else if (valid && runs[i - 1].symbol == SymId::DYNAMIC_COMBINED_SEPARATOR_HYPHEN) {
+                    // A range starts at the first dynamic's velocity, including when
+                    // the separator is an explicit SMuFL glyph on re-import.
+                    const auto type = TConv::from_xml(letters.view(), DynamicType::OTHER);
+                    if (type != DynamicType::OTHER) return type;
+                    valid = false;
+                } else
+                    valid = false;
+            }
+            if (valid) {
+                const auto type = TConv::from_xml(letters.view(), DynamicType::OTHER);
+                if (type != DynamicType::OTHER) return type;
+            }
+        } else {
+            if (runs[i].kind == TextRunKind::TEXT) {
+                const auto type = classify_prose_run(text, i, runs[i].text.view(), open, runs, false);
+                if (type != DynamicType::OTHER) return type;
+            }
+            ++i;
+        }
+    }
+    return DynamicType::OTHER;
 }
 
 Expression *Dynamic::snapped_expression() {

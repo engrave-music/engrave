@@ -202,7 +202,7 @@ void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String
 
         loia::String text = MidiCharset::convert_to_charset(it->second);
         if (original_time != ReducedFraction(0, 1) || !is_title_prefix(text)) { // not title
-            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), engrave::base::text_ops::xml_escape(remove_slashes(text)));
+            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), remove_slashes(text));
         }
     }
 }

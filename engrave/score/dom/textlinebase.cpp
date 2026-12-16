@@ -148,9 +148,9 @@ static constexpr loia::Array<Pid, 45> text_line_base_property_id = {{Pid::LINE_V
 const loia::Array<Pid, 45> &TextLineBase::text_line_base_property_ids() { return ::engrave::score::text_line_base_property_id; }
 
 void TextLineBase::reset_impl() {
-    loia::String begin_text = begin_text_value;
-    loia::String cont_text = continue_text_value;
-    loia::String end_text = end_text_value;
+    loia::String begin_text = this->begin_text();
+    loia::String cont_text = this->continue_text();
+    loia::String end_text = this->end_text();
     bool begin_styled = is_styled(Pid::BEGIN_TEXT);
     bool cont_styled = is_styled(Pid::CONTINUE_TEXT);
     bool end_styled = is_styled(Pid::END_TEXT);

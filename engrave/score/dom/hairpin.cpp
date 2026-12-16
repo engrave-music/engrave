@@ -263,12 +263,22 @@ Hairpin::Hairpin(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType
     velo_change_method_ = ChangeMethod::NORMAL;
 }
 
+static DynamicType hairpin_dynamic(const StyledText &text) {
+    loia::String letters;
+    for (const auto &run : text.runs()) {
+        const auto letter = Dynamic::symbol_letter(run.symbol);
+        if (!letter) return DynamicType::OTHER;
+        letters.push_back(letter);
+    }
+    return TConv::from_xml(letters.view(), DynamicType::OTHER);
+}
+
 DynamicType Hairpin::dynamic_type_from() const {
     if (hairpin_type_ == HairpinType::CRESC_HAIRPIN && hairpin_circled_tip()) {
         return DynamicType::N;
     }
 
-    return TConv::dynamic_type(begin_text().view());
+    return hairpin_dynamic(begin_content());
 }
 
 DynamicType Hairpin::dynamic_type_to() const {
@@ -276,7 +286,7 @@ DynamicType Hairpin::dynamic_type_to() const {
         return DynamicType::N;
     }
 
-    return TConv::dynamic_type(end_text().view());
+    return hairpin_dynamic(end_content());
 }
 
 const Dynamic *Hairpin::dynamic_snapped_before() const {

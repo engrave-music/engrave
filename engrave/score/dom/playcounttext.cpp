@@ -40,7 +40,7 @@ PlayCountText::PlayCountText(DummyParentOr<Segment> parent, TextStyleType tid)
 PropertyValue PlayCountText::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY_COUNT_TEXT_SETTING: return play_count_text_setting_;
-        case Pid::PLAY_COUNT_TEXT: return play_count_custom_text_;
+        case Pid::PLAY_COUNT_TEXT: return serialize_rich_text_xml(play_count_custom_text_);
         default: return TextBase::get_property_impl(id);
     }
 }
@@ -60,7 +60,7 @@ bool PlayCountText::set_property_impl(Pid id, const PropertyValue &v) {
                 change_property(Pid::PLAY_COUNT_TEXT, text);
             }
             break;
-        case Pid::PLAY_COUNT_TEXT: play_count_custom_text_ = v.value<loia::String>(); break;
+        case Pid::PLAY_COUNT_TEXT: set_play_count_custom_text(v.value<loia::String>()); break;
         default: return TextBase::set_property_impl(id, v);
     }
     trigger_layout();

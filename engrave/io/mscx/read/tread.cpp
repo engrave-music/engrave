@@ -751,8 +751,11 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     }
     if (beat) t->set_authored_beat(*beat);
     // check sanity
-    if (t->xml_text().empty()) {
-        t->set_xml_text(engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(loia::lrint(t->tempo().to_bpm().val))));
+    if (t->empty()) {
+        StyledText display;
+        display.append_symbol(SymId::MET_NOTE_QUARTER_UP);
+        display.append_text(engrave::base::text_ops::arg(" = %1", int(loia::lrint(t->tempo().to_bpm().val))));
+        t->set_styled_text(loia::move(display));
         t->set_visible(false);
     }
 
@@ -4679,7 +4682,7 @@ bool TRead::read_properties(TextBase *t, XmlReader &e, ReadContext &ctx) {
         t->set_xml_text(str);
         read_child_property(*t, Pid::TEXT, str, t->property_flags(Pid::TEXT), ctx);
         // Checkpoints already carry authored property flags; inline text must not override them.
-        if (!ctx.transaction_snapshot) t->check_custom_formatting(str);
+        if (!ctx.transaction_snapshot) t->check_custom_formatting();
     } else if (tag == "bold") {
         bool val = e.read_int();
         if (val) {

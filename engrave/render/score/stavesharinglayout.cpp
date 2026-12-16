@@ -803,7 +803,7 @@ bool StaveSharingLayout::check_segment_annotations_for_same_voice(Segment *segme
             EngravingItem *matching_annotation = nullptr;
             for (auto i = range.first; i != range.second; ++i) {
                 EngravingItem *next_item = i->second;
-                if (next_item->type() == type && to_text_base(item)->xml_text() == to_text_base(next_item)->xml_text()) {
+                if (next_item->type() == type && to_text_base(item)->styled_text() == to_text_base(next_item)->styled_text()) {
                     matching_annotation = next_item;
                     break;
                 }
@@ -1551,7 +1551,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
                 }
 
                 if (!item->is_instrument_change() && item->is_text_base() &&
-                    to_text_base(item)->xml_text() != to_text_base(origin_item)->xml_text()) {
+                    to_text_base(item)->styled_text() != to_text_base(origin_item)->styled_text()) {
                     continue;
                 }
 
@@ -1573,9 +1573,9 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
             if (shared_item->is_instrument_change()) {
                 InstrumentChange *origin_change = to_instrument_change(origin_item);
                 InstrumentChange *shared_change = to_instrument_change(shared_item);
-                loia::String text = format_instrument_change_lable(origin_change, shared_change, ctx);
+                auto text = format_instrument_change_lable(origin_change, shared_change, ctx);
 
-                shared_change->set_xml_text(text);
+                shared_change->set_styled_text(loia::move(text));
             }
         }
         manage_voice_property_and_track_for_shared_items(shared_annotations, start_origin_track, end_origin_track, track_map);
@@ -1669,13 +1669,13 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
             continue;
         }
 
-        loia::String text = format_unison_label(unison_note, track_map, needs_restate_on_new_system, ctx);
+        StyledText text(format_unison_label(unison_note, track_map, needs_restate_on_new_system, ctx));
         Segment *segment = unison_note->chord()->segment();
 
         StaveSharingLabel *label = nullptr;
         for (EngravingItem *item : segment->rendered_annotations()) {
             if (item->is_layout_copy() && item->is_stave_sharing_label() && item->track() == unison_note->track() &&
-                to_stave_sharing_label(item)->xml_text() == text) {
+                to_stave_sharing_label(item)->styled_text() == text) {
                 label = to_stave_sharing_label(item);
                 break;
             }
@@ -1688,7 +1688,7 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
             }
             label->set_ownership_parent(segment);
             label->set_track(unison_note->track());
-            label->set_xml_text(text);
+            label->set_styled_text(loia::move(text));
 
             add_shared_output(label);
         }
@@ -1813,14 +1813,14 @@ loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const Sh
     return result;
 }
 
-loia::String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange *origin_change,
-                                                                const InstrumentChange *shared_change, const StaveSharingContext &ctx) {
+StyledText StaveSharingLayout::format_instrument_change_lable(const InstrumentChange *origin_change, const InstrumentChange *shared_change,
+                                                              const StaveSharingContext &ctx) {
     // Prefix the number to the string shown
     // TODO make these editable by the user
     const MStyle &style = ctx.style;
 
     if (shared_change->origin_items().empty() || !style.style_b(Sid::STAVE_SHARING_INSTR_CHANGE_PLAYER_NUM)) {
-        return origin_change->xml_text();
+        return origin_change->styled_text();
     }
 
     bool trailing_dot_single;
@@ -1847,7 +1847,10 @@ loia::String StaveSharingLayout::format_instrument_change_lable(const Instrument
     }
     prefix = SystemHeaderLayout::format_shared_voice_label(origin_instruments, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
 
-    return prefix + " " + origin_change->xml_text();
+    StyledText result(prefix.view());
+    result.append_text(" ");
+    result.append(origin_change->styled_text());
+    return result;
 }
 
 void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(loia::Span<EngravingItem *const> shared_items,

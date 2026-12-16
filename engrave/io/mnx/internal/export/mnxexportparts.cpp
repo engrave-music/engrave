@@ -624,35 +624,18 @@ void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, mod
 /// leaving all three empty, when the text interleaves glyphs and words in a way MNX cannot
 /// describe -- the caller must not export a partial reading of it.
 static bool split_dynamic_text(const Dynamic *dynamic, loia::String &prefix, loia::Vec<SymId> &sym_ids, loia::String &suffix) {
-    const auto engraving_fonts = dynamic->score()->services().engraving_fonts;
-
-    bool got_glyph{};
-    bool got_suffix{};
-    for (const TextFragment &fragment : dynamic->fragment_list()) {
-        const CharFormat &format = fragment.format;
-        if (format.font_family() == "ScoreText") {
-            if (got_suffix) {
-                // Can't encode a dynamic with multiple glyph sequences separated by text.
-                // Clear everything so a partial reading cannot be mistaken for a whole one.
-                prefix.clear();
-                suffix.clear();
-                sym_ids.clear();
-                return false;
-            }
-            for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
-                const SymId sym_id = engraving_fonts->fallback_font()->from_code(step.cp);
-                if (sym_id != SymId::NO_SYM) {
-                    got_glyph = true;
-                    sym_ids.push_back(sym_id);
-                }
-            }
+    const auto &content = dynamic->styled_text();
+    if (content.is_plain()) prefix = loia::String(content.plain_view());
+    for (const auto &run : content.runs()) {
+        if (run.symbol != SymId::NO_SYM) {
+            if (!suffix.empty()) return false;
+            sym_ids.push_back(run.symbol);
         } else {
-            if (got_glyph) {
-                suffix += fragment.text;
-                got_suffix = true;
-            } else {
-                prefix += fragment.text;
-            }
+            auto &words = sym_ids.empty() ? prefix : suffix;
+            if (run.kind == TextRunKind::TEXT)
+                words += run.text;
+            else if (run.kind == TextRunKind::BREAK)
+                words += '\n';
         }
     }
     prefix = loia::String(engrave::base::text_ops::trim_unicode(prefix));

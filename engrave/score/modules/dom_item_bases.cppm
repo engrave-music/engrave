@@ -745,6 +745,16 @@ struct CharFormat {
 
     inline FontStyle style() const { return style_; }
 
+    inline Color text_color() const { return has_color_ ? Color(red_, green_, blue_, alpha_) : Color(); }
+
+    inline void set_text_color(const Color &value) {
+        has_color_ = value.is_valid();
+        red_ = value.red();
+        green_ = value.green();
+        blue_ = value.blue();
+        alpha_ = value.alpha();
+    }
+
     inline void set_style(FontStyle s) { style_ = s; }
 
     inline bool bold() const { return style_ & FontStyle::BOLD; }
@@ -782,6 +792,8 @@ private:
 
     FontStyle style_ = FontStyle::NORMAL;
     VerticalAlignment valign_ = VerticalAlignment::ALIGN_NORMAL;
+    bool has_color_ = false;
+    loia::u8 red_ = 0, green_ = 0, blue_ = 0, alpha_ = 0;
     double font_size_ = 12.0;
     loia::String font_family_;
 };
@@ -877,6 +889,85 @@ struct RichText {
 
 loia::String rich_to_plain(loia::StrView rich, const Score *score = nullptr);
 
+// A style transition is relative to the item's base format. Keeping it separate
+// from glyph runs preserves empty spans and explicit resets of inherited styles.
+struct TextRunStyle {
+    FontStyle enabled = FontStyle::NORMAL;
+    FontStyle specified = FontStyle::NORMAL;
+    VerticalAlignment script = VerticalAlignment::ALIGN_UNDEFINED;
+    loia::Optional<Color> color;
+    loia::Optional<double> size;
+    loia::Optional<loia::String> face;
+    bool operator==(const TextRunStyle &) const = default;
+    CharFormat resolve(const CharFormat &base) const;
+};
+
+enum struct TextRunKind : loia::u8 { TEXT, SYMBOL, BREAK, FORMAT, OPAQUE };
+
+struct TextRun {
+    loia::String text;
+    SymId symbol = SymId::NO_SYM;
+    TextRunKind kind = TextRunKind::TEXT;
+    loia::u32 style = 0; // zero inherits the base format
+    bool operator==(const TextRun &) const = default;
+};
+
+struct StyledText {
+    StyledText() = default;
+    explicit StyledText(loia::StrView plain);
+    StyledText(const StyledText &);
+    StyledText(StyledText &&) noexcept = default;
+    StyledText &operator=(const StyledText &);
+    StyledText &operator=(StyledText &&) noexcept = default;
+
+    inline bool is_plain() const { return !rich_; }
+
+    inline bool empty() const { return !rich_ && plain_.empty(); }
+
+    inline loia::StrView plain_view() const { return plain_.view(); }
+
+    inline loia::Span<const TextRun> runs() const {
+        if (!rich_) return {};
+        return (*rich_)->runs.as_span();
+    }
+
+    const TextRunStyle &style(const TextRun &) const;
+    void append_text(loia::StrView);
+    void append_symbol(SymId);
+    void replace_with_symbols(loia::usize run, loia::usize start, loia::usize count, loia::Span<const SymId> symbols);
+    void append(const StyledText &);
+    bool operator==(const StyledText &) const;
+    loia::String plain_text(const Score *, bool source_only = false) const;
+    loia::usize size_hint() const;
+    void create_blocks(const Score *, const CharFormat &, loia::Vec<TextBlock> &, bool source_only = false) const;
+
+private:
+    // Only exceptional spellings (e.g. numeric references) need lexical data.
+    struct Spelling {
+        loia::usize run;
+        loia::String source;
+        bool operator==(const Spelling &) const = default;
+    };
+
+    struct RichData {
+        loia::Vec<TextRun> runs;
+        loia::Vec<TextRunStyle> styles;
+        loia::Vec<Spelling> spellings;
+        bool operator==(const RichData &) const = default;
+    };
+
+    loia::String plain_;
+    loia::Optional<loia::Box<RichData>> rich_;
+    RichData &promote();
+    void push(TextRun);
+    friend struct TextBase;
+    friend StyledText parse_rich_text_xml(loia::StrView);
+    friend loia::String serialize_rich_text_xml(const StyledText &);
+};
+
+StyledText parse_rich_text_xml(loia::StrView);
+loia::String serialize_rich_text_xml(const StyledText &);
+
 struct TextBase : EngravingItem {
 private:
 
@@ -906,13 +997,16 @@ public:
     engrave::Result<void> set_rich_text(RichText text);
 
     void set_xml_text(const loia::String &);
-    void set_xml_text_impl(const loia::String &);
 
     inline void set_xml_text(const char *str) { set_xml_text(engrave::base::text_ops::from_utf8(str)); }
 
-    void check_custom_formatting(const loia::String &);
+    void check_custom_formatting();
 
-    inline const loia::String &xml_text() const noexcept { return text_; }
+    inline const StyledText &styled_text() const { return text_; }
+
+    void set_styled_text(StyledText);
+
+    inline loia::String xml_text() const { return serialize_rich_text_xml(text_); }
 
     loia::String plain_text() const;
 
@@ -920,9 +1014,9 @@ public:
     double line_height() const;
     double base_line_impl() const;
 
-    inline bool empty() const { return xml_text().empty(); }
+    inline bool empty() const { return text_.empty(); }
 
-    inline void clear() { set_xml_text(loia::String()); }
+    inline void clear() { set_styled_text({}); }
 
     FontStyle font_style() const;
     loia::String family() const;
@@ -1048,7 +1142,7 @@ public:
 
     void create_blocks();
     // Source-only runs retain symbol IDs without loading or measuring glyphs.
-    void create_blocks(LayoutData *ldata, bool source_only = false, const loia::String *display_text = nullptr) const;
+    void create_blocks(LayoutData *ldata, bool source_only = false, const StyledText *display_text = nullptr) const;
     void layout_frame();
     void layout_frame(LayoutData *ldata) const;
 
@@ -1070,7 +1164,7 @@ public:
 
     inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
-    void gen_text();
+    void set_display_blocks(const LayoutData &);
 
     inline double symbol_size() const { return symbol_size_; }
 
@@ -1099,8 +1193,6 @@ protected:
     TextBase(const TextBase &);
     TextBase(ElementType type, const TextBase &);
 
-    bool prepare_format(const loia::String &token, CharFormat &format) const;
-
     template <typename Self>
     PropertyValue property_default_as(Pid id) const {
         const auto *self = static_cast<const Self *>(this);
@@ -1122,13 +1214,20 @@ protected:
 
 private:
     void init_text_element_style_with(const ElementStyle *ss, bool (*setter)(TextBase &, Pid, const PropertyValue &));
-    loia::String gen_text(const LayoutData *ldata, bool source_only = false) const;
+    StyledText formatted_text(const LayoutData &, CharFormat base, bool strip_style = false, bool strip_size = false,
+                              bool strip_face = false) const;
 
     loia::String strip_text(bool, bool, bool) const;
 
     void init_base_format();
     void set_format(FormatId id, const FormatValue &val);
     CharFormat fragments_format() const;
+
+    VoiceAssignment voice_assignment_ = VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
+    DirectionV direction_ = DirectionV::AUTO;
+    AutoOnOff center_between_staves_ = AutoOnOff::AUTO;
+    TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id
+    bool anchor_to_end_of_previous_ = false;
 
     Align align_;
 
@@ -1142,24 +1241,17 @@ private:
     Spatium padding_width_;
     Spatium frame_round_;
 
-    // there are two representations of text; only one
-    // might be valid and the other can be constructed from it
-
-    loia::String text_; // cached
+    StyledText text_;
 
     double symbol_size_ = 18.0;
     double symbol_scale_ = 1.0;
 
     CharFormat base_format_;
 
-    VoiceAssignment voice_assignment_ = VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
-    DirectionV direction_ = DirectionV::AUTO;
-    AutoOnOff center_between_staves_ = AutoOnOff::AUTO;
-    TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id
-    bool anchor_to_end_of_previous_ = false;
-
     double text_angle_ = 0.0;
 };
+
+static_assert(sizeof(TextBase) <= 272);
 
 inline TextBase *to_text_base(EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_text_base());
@@ -1570,7 +1662,7 @@ struct ValueTextFontParams {
 };
 
 struct ValueTextData {
-    loia::String xml_text;
+    StyledText content;
     loia::Vec<TextBlock> blocks;
     Shape shape;
     RectF bbox;
@@ -1613,7 +1705,7 @@ struct ValueTextData {
 
     inline bool rectangle() const noexcept { return frame_type == FrameType::RECTANGLE; }
 
-    inline bool empty() const noexcept { return xml_text.empty(); }
+    inline bool empty() const noexcept { return content.empty(); }
 
     inline bool place_above() const noexcept { return placement == PlacementV::ABOVE; }
 
@@ -1626,9 +1718,6 @@ struct ValueTextData {
     engrave::base::draw::Font base_font(const EngravingItem *ctx_owner) const;
     double resolved_spatium(const EngravingItem *ctx_owner) const;
 };
-
-void parse_xml_text_to_blocks(const Score *score, const loia::String &source, const CharFormat &base_format, loia::Vec<TextBlock> &blocks,
-                              bool source_only = false);
 
 void layout_text_frame(const engrave::base::draw::Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width,
                        double spatium_value, loia::usize rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out);

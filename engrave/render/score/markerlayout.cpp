@@ -49,8 +49,8 @@ void MarkerLayout::do_layout_marker(const Marker *item, TextBase::LayoutData *ld
     Measure *measure = item->measure();
     IF_ASSERT_FAILED(measure) { LOGD() << "Marker has no measure"; }
 
-    AlignH h_pos =
-        item->center_on_symbol() && !item->symbol_string().empty() ? AlignH::HCENTER : item->get_property(Pid::POSITION).value<AlignH>();
+    AlignH h_pos = item->center_on_symbol() && item->repeat_symbol() != SymId::NO_SYM ? AlignH::HCENTER :
+                                                                                        item->get_property(Pid::POSITION).value<AlignH>();
     const auto previous = ldata->position;
     ldata->position = h_pos;
 
@@ -122,19 +122,20 @@ void MarkerLayout::do_layout_marker(const Marker *item, TextBase::LayoutData *ld
 }
 
 double MarkerLayout::compute_custom_text_offset(const Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
-    loia::String reference_string = item->symbol_string();
+    StyledText reference_string;
+    reference_string.append_symbol(item->repeat_symbol());
 
     bool center_on_symbol = item->center_on_symbol() && !reference_string.empty();
     if (!center_on_symbol) {
         return 0.0;
     }
 
-    if (item->xml_text() == reference_string) {
+    if (item->styled_text() == reference_string) {
         return 0.0;
     }
 
     Marker reference_marker(*item);
-    reference_marker.set_xml_text(reference_string);
+    reference_marker.set_styled_text(loia::move(reference_string));
     do_layout_marker(&reference_marker, ctx.mut_ldata(&reference_marker), ctx);
 
     TextFragment reference_fragment;

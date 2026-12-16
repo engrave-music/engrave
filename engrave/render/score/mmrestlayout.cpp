@@ -357,7 +357,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
             m->add(rr);
         }
         // setXmlText is reimplemented to take care of brackets
-        rr->set_xml_text(s);
+        rr->set_plain_text(s);
         TLayout::layout_mm_rest_range(rr, ctx.mut_ldata(rr), ctx);
     }
 }

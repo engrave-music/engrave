@@ -297,6 +297,53 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
     }
 }
 
+TEST("Read/TypedDynamicMusicXmlRoundTrip") {
+    using namespace engrave::score;
+
+    struct Case {
+        const char *children;
+        DynamicType type;
+        SymId first;
+    };
+
+    const Case cases[]{
+        {"<mf/>", DynamicType::MF, SymId::DYNAMIC_MEZZO},
+        {"<f/><p/>", DynamicType::FP, SymId::DYNAMIC_FORTE},
+        {"<ff/><pp/>", DynamicType::OTHER, SymId::DYNAMIC_FORTE},
+        {"<other-dynamics smufl=\"dynamicSforzato\"/>", DynamicType::OTHER, SymId::DYNAMIC_SFORZATO},
+        {"<mp/><other-dynamics smufl=\"dynamicCombinedSeparatorHyphen\"/><f/>", DynamicType::MP, SymId::DYNAMIC_MEZZO},
+        {"<other-dynamics>sempre f</other-dynamics><other-dynamics smufl=\"dynamicSforzato\"/>", DynamicType::F, SymId::DYNAMIC_FORTE},
+        {"<other-dynamics>sempre f &amp; dolce</other-dynamics>", DynamicType::F, SymId::DYNAMIC_FORTE},
+        {"<other-dynamics>dolce &amp; calmo</other-dynamics>", DynamicType::OTHER, SymId::NO_SYM},
+    };
+    for (const auto &c : cases) {
+        INFO("{}", c.children);
+        const auto dir = loia::format("<direction><direction-type><dynamics>{}</dynamics></direction-type></direction>", c.children);
+        auto opened = g_engine->open(as_bytes(dynamics_musicxml(dir, "")), {.format = engrave::Format::MUSIC_XML});
+        REQUIRE(opened);
+        auto items = imported_dynamics(**opened);
+        REQUIRE(items.size() == 1u);
+        const auto &content = items.front()->styled_text();
+        CHECK(items.front()->dynamic_type() == c.type);
+        SymId first = SymId::NO_SYM;
+        for (const auto &run : content.runs()) {
+            if (run.symbol != SymId::NO_SYM) {
+                first = run.symbol;
+                break;
+            }
+        }
+        CHECK(first == c.first);
+        auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
+        REQUIRE(saved);
+        auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
+        REQUIRE(reopened);
+        auto again = imported_dynamics(**reopened);
+        REQUIRE(again.size() == 1u);
+        CHECK(again.front()->dynamic_type() == c.type);
+        CHECK(again.front()->styled_text() == content);
+    }
+}
+
 TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
     using namespace engrave::score;
     auto opened = g_engine->open(write470_fixture());
@@ -589,5 +636,53 @@ TEST("Read/MusicXmlRedundantHiddenVoltaPublishesSpannerMap") {
             }
         }
         CHECK(volta_count == 1u);
+    }
+}
+
+TEST("Read/Wave4ADynamicClassificationAndFragmentNewlines") {
+    using namespace engrave::score;
+
+    // 1. Paired angle-bracket tags spanning newlines remain protected literal text.
+    {
+        const auto dir =
+            R"(<direction><direction-type><dynamics><other-dynamics>&lt;sym&gt;&#10;f&#10;&lt;/sym&gt;</other-dynamics></dynamics></direction-type></direction>)";
+        auto opened = g_engine->open(as_bytes(dynamics_musicxml(dir, "")), {.format = engrave::Format::MUSIC_XML});
+        REQUIRE(opened);
+        const auto dyns = imported_dynamics(**opened);
+        REQUIRE(dyns.size() == 1u);
+        CHECK(dyns.front()->dynamic_type() == DynamicType::OTHER);
+        CHECK(dyns.front()->plain_text() == "<sym>\nf\n</sym>");
+    }
+
+    // 3. Compound dynamic with repeated <f/> before a named SMuFL glyph preserves the second <f/> glyph on round-trip.
+    {
+        const auto dir =
+            R"(<direction><direction-type><dynamics><f/><other-dynamics> molto </other-dynamics><f/><other-dynamics smufl="dynamicSforzato"/></dynamics></direction-type></direction>)";
+        auto opened = g_engine->open(as_bytes(dynamics_musicxml(dir, "")), {.format = engrave::Format::MUSIC_XML});
+        REQUIRE(opened);
+        const auto orig = imported_dynamics(**opened);
+        REQUIRE(orig.size() == 1u);
+        const auto exported = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
+        REQUIRE(exported);
+        auto reopened = g_engine->open(*exported, {.format = engrave::Format::MUSIC_XML});
+        REQUIRE(reopened);
+        const auto round = imported_dynamics(**reopened);
+        REQUIRE(round.size() == 1u);
+        CHECK(round.front()->dynamic_type() == orig.front()->dynamic_type());
+        CHECK(round.front()->xml_text() == orig.front()->xml_text());
+    }
+
+    // 4. Multi-fragment colored line appends a single newline at end of block, not after each fragment.
+    {
+        auto opened = g_engine->open(write470_fixture());
+        REQUIRE(opened);
+        auto &master = master_of(**opened);
+        DeletePtr<StaffText> text(Factory::create_staff_text(master.dummy()));
+        text->set_xml_text(R"(A<font color="#FF0000"/>B
+C)");
+        const auto frags = text->fragment_list();
+        loia::String joined;
+        for (const auto &f : frags) joined += f.text;
+        CHECK(joined == "AB\nC");
     }
 }

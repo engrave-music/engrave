@@ -632,7 +632,7 @@ void FretDiagram::set_harmony(loia::String harmony_text) {
     }
 
     h->set_harmony(harmony_text);
-    h->set_xml_text(h->harmony_name());
+    h->set_styled_text(StyledText(h->harmony_name()));
     trigger_layout();
 }
 

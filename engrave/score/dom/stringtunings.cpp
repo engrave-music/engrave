@@ -165,16 +165,14 @@ void StringTunings::trigger_layout_impl() {
     score()->set_layout(start_tick, end_tick, staff_idx(), staff_idx(), this);
 }
 
-loia::String StringTunings::generate_text() const {
+StyledText StringTunings::generate_text() const {
     const StringData *string_data = this->string_data();
     if (!string_data || string_data->is_null()) {
-        return "";
+        return {};
     }
 
-    auto guitar_string_symbol = [](int i) { return loia::String("<sym>guitarString") + engrave::base::text_ops::number(i) + "</sym>"; };
-
     const loia::Vec<InstrString> &string_list = string_data->string_list();
-    loia::Vec<loia::String> visible_string_list;
+    loia::Vec<StyledText> visible_string_list;
     int num_of_strings = static_cast<int>(string_list.size());
     for (int i = 0; i < num_of_strings; ++i) {
         string_idx_t index = num_of_strings - i - 1;
@@ -195,14 +193,15 @@ loia::String StringTunings::generate_text() const {
                 }
             }
 
-            visible_string_list.emplace_back(guitar_string_symbol(i + 1) + " \u2013 " +
-                                             engrave::base::text_ops::to_upper(engrave::base::text_ops::from_ucs4(step0.cp)) +
-                                             engrave::base::text_ops::from_ucs4(accidental) + "  ");
+            auto &entry = visible_string_list.emplace_back();
+            entry.append_symbol(SymNames::sym_id_by_name(loia::String("guitarString") + engrave::base::text_ops::number(i + 1)));
+            entry.append_text(" \u2013 " + engrave::base::text_ops::to_upper(engrave::base::text_ops::from_ucs4(step0.cp)) +
+                              engrave::base::text_ops::from_ucs4(accidental) + "  ");
         }
     }
 
     if (visible_string_list.empty()) {
-        return "";
+        return {};
     }
 
     loia::usize column_count = 0;
@@ -216,16 +215,16 @@ loia::String StringTunings::generate_text() const {
         column_count = 2;
     }
 
-    loia::String result;
+    StyledText result;
     for (loia::usize i = 0; i < row_count; ++i) {
         for (loia::usize j = 0; j < column_count; ++j) {
             loia::usize index = i + j * row_count;
             if (index < visible_string_list.size()) {
-                result += visible_string_list[index];
+                result.append(visible_string_list[index]);
             }
-            result += "\t";
+            result.append_text("\t");
         }
-        result += "\n";
+        result.append_text("\n");
     }
 
     return result;

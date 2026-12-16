@@ -92,7 +92,7 @@ void HammerOnPullOff::update_hopo_text(SlurTieSegmentData &seg) {
         ht.text.text_style_type = TextStyleType::HAMMER_ON_PULL_OFF;
         ht.text.placement = PlacementV::ABOVE;
         ht.text.track = seg.track;
-        ht.text.xml_text = upper ? (cur_region.is_hammer_on ? "H" : "P") : (cur_region.is_hammer_on ? "h" : "p");
+        ht.text.content = StyledText(upper ? (cur_region.is_hammer_on ? "H" : "P") : (cur_region.is_hammer_on ? "h" : "p"));
     }
 }
 

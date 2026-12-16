@@ -1541,9 +1541,8 @@ void TWrite::write_properties(const TextBase *item, XmlWriter &xml, WriteContext
         }
         write_property(item, xml, spp.pid);
     }
-    if (write_text) {
-        const auto &text = item->xml_text();
-        if (!item->is_dynamic() || Dynamic::dynamic_text(to_dynamic(item)->dynamic_type()) != text) xml.write_xml("text", text, true);
+    if (write_text && (!item->is_dynamic() || to_dynamic(item)->has_custom_text())) {
+        xml.write_xml("text", item->xml_text(), true);
     }
 
     write_property(item, xml, Pid::TEXT_LINKED_TO_MASTER);

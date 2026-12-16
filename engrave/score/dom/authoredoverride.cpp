@@ -724,7 +724,7 @@ void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key
             case Pid::OFFSET: text.offset = value.value<PointF>(); break;
             case Pid::AUTOPLACE: text.autoplace = value.to_bool(); break;
             case Pid::PLACEMENT: text.placement = value.value<PlacementV>(); break;
-            case Pid::TEXT: text.xml_text = value.value<loia::String>(); break;
+            case Pid::TEXT: text.content = parse_rich_text_xml(value.value<loia::String>()); break;
             case Pid::TEXT_SCRIPT_ALIGN: text.valign = VerticalAlignment(value.to_int()); break;
             default: apply_styled_prop(entry.pid, value); break;
         }

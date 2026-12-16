@@ -192,7 +192,7 @@ Result<void> encode_mark_view(const engrave::score::semantic::MarkView &view, Ma
         if (!engrave::score::semantic::mark_applies_to_selection(view, read.staves.as_span(), read.voices.as_span())) return {};
         if ((view.scope == MarkScope::SYSTEM || view.scope == MarkScope::INSTRUMENT) && view.link_group != 0 && item.is_text_base()) {
             // Count source text once per examined copy, even when only one copy can emit text.
-            if (!charge(read.work, engrave::score::to_text_base(&item)->xml_text().size())) return music_limit();
+            if (!charge(read.work, engrave::score::to_text_base(&item)->styled_text().size_hint())) return music_limit();
         }
         if (!engrave::score::semantic::mark_link_accept(view, read.seen_links)) return {};
         auto mark = at(view.scope, view.staff == engrave::base::nidx ? -1 : static_cast<int>(view.staff),

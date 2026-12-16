@@ -81,7 +81,14 @@ private:
     M_PROPERTY(Spatium, gap_between_text_and_line, set_gap_between_text_and_line)
 
     M_PROPERTY2(TextPlace, begin_text_place, set_begin_text_place, TextPlace::AUTO)
-    M_PROPERTY(loia::String, begin_text, set_begin_text)
+    StyledText begin_text_value;
+public:
+    inline const StyledText &begin_content() const { return begin_text_value; }
+
+    inline loia::String begin_text() const { return serialize_rich_text_xml(begin_text_value); }
+
+    inline void set_begin_text(const loia::String &val) { begin_text_value = parse_rich_text_xml(val.view()); }
+private:
     M_PROPERTY(Align, begin_text_align, set_begin_text_align)
     M_PROPERTY(AlignH, begin_text_position, set_begin_text_position)
     M_PROPERTY(loia::String, begin_font_family, set_begin_font_family)
@@ -94,7 +101,14 @@ private:
     M_PROPERTY2(TextPlace, continue_text_place, set_continue_text_place, TextPlace::AUTO)
     M_PROPERTY2(double, continue_text_musical_symbols_scale, set_continue_text_musical_symbols_scale, 1.0)
     M_PROPERTY2(double, continue_text_music_symbols_size, set_continue_text_music_symbols_size, 12.0)
-    M_PROPERTY(loia::String, continue_text, set_continue_text)
+    StyledText continue_text_value;
+public:
+    inline const StyledText &continue_content() const { return continue_text_value; }
+
+    inline loia::String continue_text() const { return serialize_rich_text_xml(continue_text_value); }
+
+    inline void set_continue_text(const loia::String &val) { continue_text_value = parse_rich_text_xml(val.view()); }
+private:
     M_PROPERTY(Align, continue_text_align, set_continue_text_align)
     M_PROPERTY(AlignH, continue_text_position, set_continue_text_position)
     M_PROPERTY(loia::String, continue_font_family, set_continue_font_family)
@@ -105,7 +119,14 @@ private:
     M_PROPERTY2(TextPlace, end_text_place, set_end_text_place, TextPlace::AUTO)
     M_PROPERTY2(double, end_text_musical_symbols_scale, set_end_text_musical_symbols_scale, 1.0)
     M_PROPERTY2(double, end_text_music_symbols_size, set_end_text_music_symbols_size, 12.0)
-    M_PROPERTY(loia::String, end_text, set_end_text)
+    StyledText end_text_value;
+public:
+    inline const StyledText &end_content() const { return end_text_value; }
+
+    inline loia::String end_text() const { return serialize_rich_text_xml(end_text_value); }
+
+    inline void set_end_text(const loia::String &val) { end_text_value = parse_rich_text_xml(val.view()); }
+private:
     M_PROPERTY(Align, end_text_align, set_end_text_align)
     M_PROPERTY(AlignH, end_text_position, set_end_text_position)
     M_PROPERTY(loia::String, end_font_family, set_end_font_family)

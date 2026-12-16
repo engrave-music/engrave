@@ -20,7 +20,7 @@ loia::Optional<AuthoredTarget> rendered_target(Score &, SourceHandle owner, Auth
 
 void mutate_segment_end_of_measure_change(Segment &segment, bool value);
 void mutate_lyric_ticks(Lyrics &lyric, Fraction length);
-void mutate_text_xml(TextBase &item, const loia::String &xml);
+void mutate_styled_text(TextBase &item, const StyledText &content);
 void mutate_exclude_vertical_align(EngravingItem &item, bool exclude);
 void mutate_exclude_vertical_align(EngravingItem &item, bool exclude, PropertyFlags flags);
 void init_tuplet_display(Tuplet &tuplet, TupletNumberType number, TupletBracketType bracket);
@@ -257,7 +257,7 @@ engrave::Result<RhythmPlan> plan_rhythm(const RhythmRequest &request);
 engrave::Result<RhythmApplied> apply_rhythm(const RhythmPlan &plan, MutationSession &session);
 
 struct LyricSpec {
-    loia::String xml_text;
+    StyledText content;
     loia::Optional<int> verse;
     LyricsSyllabic syllabic = LyricsSyllabic::SINGLE;
     Fraction melisma{0, 1};

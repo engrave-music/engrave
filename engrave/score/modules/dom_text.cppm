@@ -224,8 +224,6 @@ public:
 
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid id, const PropertyValue &val);
-
-    void set_xml_text_impl(const loia::String &);
 };
 
 inline MMRestRange *to_mm_rest_range(EngravingObject *e) {
@@ -291,9 +289,9 @@ public:
 
     BarLine *barline() const;
 
-    inline loia::String play_count_custom_text() const { return play_count_custom_text_; }
+    inline const StyledText &play_count_custom_text() const { return play_count_custom_text_; }
 
-    inline void set_play_count_custom_text(const loia::String &v) { play_count_custom_text_ = v; }
+    inline void set_play_count_custom_text(const loia::String &v) { play_count_custom_text_ = parse_rich_text_xml(v.view()); }
 
     inline void set_play_count_text_setting(const AutoCustomHide &v) { play_count_text_setting_ = v; }
 
@@ -308,7 +306,7 @@ private:
     PlayCountText(DummyParentOr<Segment> parent, TextStyleType tid = TextStyleType::REPEAT_PLAY_COUNT);
 
     AutoCustomHide play_count_text_setting_ = AutoCustomHide::AUTO;
-    loia::String play_count_custom_text_ = "";
+    StyledText play_count_custom_text_;
 };
 
 inline PlayCountText *to_play_count_text(EngravingObject *e) {
@@ -709,7 +707,7 @@ public:
         MarkerType::FINE, MarkerType::TOCODA, MarkerType::TOCODASYM, MarkerType::DA_CODA, MarkerType::DA_DBLCODA,
     };
 
-    loia::String symbol_string() const;
+    SymId repeat_symbol() const;
 
 private:
     MarkerType marker_type_ = MarkerType::FINE;

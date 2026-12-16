@@ -7,6 +7,28 @@ import engrave.test_core;
 
 using namespace read_test;
 
+TEST("Read/TypedRunsSurviveLayoutAndLiteralMarkup") {
+    using namespace engrave::score;
+    auto opened = g_engine->open(as_bytes(formatted_text_fixture()), {.format = engrave::Format::MSCX});
+    REQUIRE(opened);
+    auto *text = staff_text_of(master_of(**opened));
+    REQUIRE(text);
+    StyledText content("<b>literal</b> &amp;");
+    content.append_symbol(SymId::ACCIDENTAL_SHARP);
+    content.append_text("\nnext");
+    text->set_styled_text(content);
+    const auto expected = "<b>literal</b> &amp;\uE262\nnext";
+    CHECK(text->plain_text() == expected);
+    REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(text->ldata()->blocks.size() == 2u);
+    const auto &fragments = text->ldata()->blocks.front().fragments();
+    REQUIRE(fragments.size() == 2u);
+    CHECK(fragments.front().text == "<b>literal</b> &amp;");
+    CHECK(fragments.back().text == "\uE262");
+    CHECK(text->plain_text() == expected);
+    CHECK(text->styled_text() == content);
+}
+
 TEST("Read/LongSourceTextPreservesFormattedBlocks") {
     using namespace engrave::score;
     auto opened = g_engine->open(as_bytes(formatted_text_fixture()), {.format = engrave::Format::MSCX});

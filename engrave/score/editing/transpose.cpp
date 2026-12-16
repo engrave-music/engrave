@@ -189,7 +189,7 @@ void Transpose::do_transpose_harmony(Harmony *harmony, Interval interval, bool u
         info->set_bass_tpc(Transpose::transpose_tpc(info->bass_tpc(), interval, use_double_sharps_flats));
     }
 
-    harmony->set_xml_text(harmony->harmony_name());
+    harmony->set_styled_text(StyledText(harmony->harmony_name()));
     harmony->trigger_layout();
 }
 

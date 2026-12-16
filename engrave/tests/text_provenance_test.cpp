@@ -43,6 +43,62 @@ TEST("TextOps/EscapeAndUnescapeExactlyOneLayer") {
     CHECK(text->plain_text() == "xélan & 音y");
 }
 
+TEST("TextOps/StyledRunsKeepAuthoredSpellingsAndBaseStyle") {
+    using namespace engrave::score;
+    const StyledText plain("one & <two> \"three\" 'four'");
+    CHECK(plain.is_plain());
+    CHECK(plain.runs().empty());
+    CHECK(serialize_rich_text_xml(plain) == "one &amp; &lt;two&gt; &quot;three&quot; 'four'");
+    CHECK(parse_rich_text_xml(serialize_rich_text_xml(plain)) == plain);
+    constexpr loia::StrView source = " <b><i><u><s><sub>a</sub><sup>b</sup></s></u></i></b>"
+                                     "<font face=\"A &amp; B\"/><font size=\"13.50\"/><font color=\"#FF0000\"/>音"
+                                     "\n\n<b></b><unknown x=\"a\"/><sym>dynamicPiano</sym><sym>notKnown</sym>\n";
+    const auto rich = parse_rich_text_xml(source);
+    REQUIRE(!rich.is_plain());
+    CHECK(serialize_rich_text_xml(rich) == source);
+    auto copy = rich;
+    copy.append_text("tail");
+    CHECK(copy != rich);
+    CHECK(serialize_rich_text_xml(rich) == source);
+    loia::Vec<TextBlock> blocks;
+    rich.create_blocks(nullptr, CharFormat{}, blocks, true);
+    REQUIRE(blocks.size() == 4u);
+    const auto &first = blocks[0].fragments();
+    REQUIRE(first.size() == 4u);
+    CHECK(first[1].format.bold());
+    CHECK(first[1].format.italic());
+    CHECK(first[1].format.underline());
+    CHECK(first[1].format.strike());
+    CHECK(first[1].format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT);
+    CHECK(first[2].format.valign() == VerticalAlignment::ALIGN_SUPER_SCRIPT);
+    CHECK(first[3].format.font_family() == "A & B");
+    CHECK(first[3].format.font_size() == 13.5);
+    CHECK(first[3].format.text_color() == engrave::base::Color::red_color);
+    REQUIRE(blocks[2].fragments().size() == 1u);
+    CHECK(blocks[2].fragments().front().format.font_family() == "ScoreText");
+    constexpr loia::StrView references = "&amp;&lt;&gt;&quot;&apos;&#65;&#x00041;&#x1D11E; \"' >\r\n\t";
+    const auto decoded = parse_rich_text_xml(references);
+    CHECK(decoded.plain_text(nullptr) == "&<>\"'AA\U0001D11E \"' >\r\n ");
+    CHECK(serialize_rich_text_xml(decoded) == references);
+    auto entity_runs = parse_rich_text_xml("&#112;&#10;&#x21;");
+    entity_runs.create_blocks(nullptr, CharFormat{}, blocks, true);
+    REQUIRE(blocks.size() == 2u);
+    CHECK(blocks.front().eol());
+    CHECK(serialize_rich_text_xml(entity_runs) == "&#112;&#10;&#x21;");
+    CHECK(Dynamic::classify(entity_runs) == DynamicType::P);
+    CHECK(serialize_rich_text_xml(entity_runs) == "<sym>dynamicPiano</sym>&#10;&#x21;");
+    CHECK(parse_rich_text_xml("").empty());
+    auto nested = parse_rich_text_xml("<b>a<b>b</b>c</b>d<sup>x<sub>y</sub>z</sup>");
+    nested.create_blocks(nullptr, CharFormat{}, blocks, true);
+    REQUIRE(blocks.size() == 1u);
+    const auto &fragments = blocks.front().fragments();
+    REQUIRE(fragments.size() == 5u);
+    CHECK(fragments.front().text == "abc");
+    CHECK(fragments.front().format.bold());
+    CHECK(!fragments[1].format.bold());
+    CHECK(fragments.back().format.valign() == VerticalAlignment::ALIGN_SUPER_SCRIPT);
+}
+
 TEST("TextOps/PlainTextRoundTripAllTypes") {
     using namespace engrave::score;
     auto doc = blank_pair();

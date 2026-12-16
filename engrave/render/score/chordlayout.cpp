@@ -3767,7 +3767,7 @@ Shape ChordLayout::chord_rest_shape(const ChordRest *item) {
     Shape shape;
     {
         for (Lyrics *l : item->lyrics()) {
-            if (!l || !l->add_to_skyline() || l->xml_text().empty()) {
+            if (!l || !l->add_to_skyline() || l->empty()) {
                 continue;
             }
             RectF bbox = l->ldata()->bbox().translated(l->pos());

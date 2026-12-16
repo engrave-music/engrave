@@ -167,7 +167,7 @@ void GuitarDiveLayout::layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegment
 
     ValueTextData &bend_text = *seg.bend_text;
     if (seg.is_single_end_type()) {
-        bend_text.xml_text = bend->ldata()->bend_digit();
+        bend_text.content = StyledText(bend->ldata()->bend_digit());
         TextLayout::layout_value_text(bend, bend_text);
         double vertical_text_pad = 0.35 * bend->spatium();
         PointF bend_text_pos = seg.pos2();
@@ -451,7 +451,7 @@ void GuitarDiveLayout::layout_dip(GuitarBend *bend, GuitarBendSegmentData &seg, 
     seg.bbox = bbox;
 
     ValueTextData &bend_text = *seg.bend_text;
-    bend_text.xml_text = bend->ldata()->bend_digit();
+    bend_text.content = StyledText(bend->ldata()->bend_digit());
     TextLayout::layout_value_text(bend, bend_text);
     double vertical_text_pad = 0.35 * spatium;
     bend_text.pos = PointF(vertex.x() - 0.5 * bend_text.bbox.width(), bbox.top() - vertical_text_pad - bend_text.bbox.height());

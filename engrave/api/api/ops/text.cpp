@@ -161,17 +161,17 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
         if (setting.is_verse()) verse = setting.value.to_int();
         if (setting.is_text() && setting.value.value<loia::String>().empty()) return invalid("a lyric needs text");
     }
-    loia::String xml_text = rich ? loia::move(text) : TextBase::plain_to_xml_text(text.view());
-    return [anchor = loia::move(anchor), xml_text = loia::move(xml_text), verse, syllabic, melisma = *melisma,
+    auto content = rich ? engrave::score::parse_rich_text_xml(text.view()) : engrave::score::StyledText(text.view());
+    return [anchor = loia::move(anchor), content = loia::move(content), verse, syllabic, melisma = *melisma,
             score_props = loia::move(*checked)](EditContext &context) -> Result<void> {
         auto found = context.chord_rest_at(anchor);
         if (!found) return loia::Unexpected(found.error());
-        engrave::score::LyricSpec spec{xml_text, verse, syllabic, melisma, score_props};
+        engrave::score::LyricSpec spec{content, verse, syllabic, melisma, score_props};
         if (auto *journal = context.journal()) journal->created_types[context.op()] = ElementType::LYRICS;
         auto number = engrave::score::EditLyrics::select_verse(**found, spec);
         if (!number) return loia::Unexpected(loia::move(number.error()));
-        return context.publish([cr = *found, xml_text, syllabic, melisma, score_props, verse_number = *number](EditContext &ctx) {
-            ctx.created(engrave::score::EditLyrics::insert_at(*cr, {xml_text, verse_number, syllabic, melisma, score_props}, verse_number));
+        return context.publish([cr = *found, content, syllabic, melisma, score_props, verse_number = *number](EditContext &ctx) {
+            ctx.created(engrave::score::EditLyrics::insert_at(*cr, {content, verse_number, syllabic, melisma, score_props}, verse_number));
         });
     };
 }
@@ -185,7 +185,7 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
     if (op.verse && (*op.verse < 0 || *op.verse >= EditLyrics::max_verses)) return invalid("lyric verse must be in 0..63");
 
     struct Syllable {
-        loia::String xml;
+        engrave::score::StyledText content;
         LyricsSyllabic type;
         loia::usize extensions = 0;
     };
@@ -214,7 +214,7 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
             const bool more = pos < text.size() && text[pos] == '-';
             const auto type =
                 first ? (more ? LyricsSyllabic::BEGIN : LyricsSyllabic::SINGLE) : (more ? LyricsSyllabic::MIDDLE : LyricsSyllabic::END);
-            lane.push_back({TextBase::plain_to_xml_text(text.substr(begin, pos - begin)), type});
+            lane.push_back({engrave::score::StyledText(text.substr(begin, pos - begin)), type});
             if (!more) break;
             ++pos;
             first = false;
@@ -268,7 +268,7 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
         loia::Vec<engrave::score::LyricSpec> specs;
         specs.reserve(lane.size());
         for (loia::usize i = 0; i < lane.size(); ++i) {
-            auto &spec = specs.emplace_back(engrave::score::LyricSpec{lane[i].xml, number, lane[i].type, lengths[i], {}});
+            auto &spec = specs.emplace_back(engrave::score::LyricSpec{lane[i].content, number, lane[i].type, lengths[i], {}});
             if (auto checked = EditLyrics::select_verse(*anchors[i], spec); !checked) return loia::Unexpected(loia::move(checked.error()));
         }
         return context.publish([anchors = loia::move(anchors), specs = loia::move(specs), number](EditContext &ctx) {
@@ -317,7 +317,7 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
                     score.add_element_linked(item);
                     context.created(item);
                 } else {
-                    mutate_text_xml(*item, TextBase::plain_to_xml_text(value->view()));
+                    mutate_styled_text(*item, engrave::score::StyledText(value->view()));
                 }
                 const loia::String key(tag);
                 const auto &tags = static_cast<const Score &>(score).meta_tags();
@@ -370,8 +370,8 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
             added = score->add_text(style, anchor);
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             // Fill the new item and its linked copies.
-            const loia::String xml = rich ? text : TextBase::plain_to_xml_text(text.view());
-            mutate_text_xml(*added, xml);
+            const auto content = rich ? engrave::score::parse_rich_text_xml(text.view()) : engrave::score::StyledText(text.view());
+            mutate_styled_text(*added, content);
         }
         context.created(added);
         return {};
@@ -558,7 +558,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
             for (const Setting &setting : props) set_setting(*item, setting);
             if (type == ElementType::DYNAMIC) {
                 auto *dynamic = engrave::score::to_dynamic(item.get());
-                if (dynamic->xml_text().empty()) dynamic->set_xml_text(engrave::score::Dynamic::dynamic_text(dynamic->dynamic_type()));
+                if (dynamic->empty()) dynamic->set_styled_text(engrave::score::Dynamic::dynamic_text(dynamic->dynamic_type()));
             }
             Score *score = item->score();
             EngravingItem *raw = item.release();

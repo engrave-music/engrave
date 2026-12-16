@@ -68,9 +68,8 @@ double Expression::compute_dynamic_expression_distance(const Dynamic *snapped_dy
     IF_ASSERT_FAILED(snapped_dyn) { return 0.0; }
     // We are essentially faking the kerning behaviour of dynamic VS expression text
     // There's no other way to do this because the dynamic is a different font.
-    const loia::String &dynamic_text_string = snapped_dyn->xml_text();
-    constexpr loia::StrView f = "<sym>dynamicForte</sym>";
-    double distance = (dynamic_text_string.ends_with(f) ? 0.2 : 0.5) * spatium();
+    const auto runs = snapped_dyn->styled_text().runs();
+    double distance = (!runs.empty() && runs.back().symbol == SymId::DYNAMIC_FORTE ? 0.2 : 0.5) * spatium();
     distance *= 0.5 * (snapped_dyn->symbol_scale() + (size() / 10));
     return distance;
 }

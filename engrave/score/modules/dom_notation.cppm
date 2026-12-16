@@ -522,8 +522,7 @@ struct Dyn {
     DynamicType type = DynamicType::OTHER;
     int velocity = -1; // associated midi velocity (0-127, -1 = none)
     int change_in_velocity = 0;
-    bool accent = 0;            // if true add velocity to current chord velocity
-    const char *text = nullptr; // utf8 text of dynamic
+    bool accent = 0; // if true add velocity to current chord velocity
 };
 
 //-----------------------------------------------------------------------------
@@ -589,9 +588,13 @@ public:
     PropertyValue property_default_impl(Pid id) const;
     Sid get_property_style_impl(Pid) const;
 
-    static loia::String dynamic_text(DynamicType t);
+    static StyledText dynamic_text(DynamicType t);
+    static SymId letter_symbol(char);
+    static char symbol_letter(SymId);
+    static DynamicType classify(StyledText &);
+    void set_dynamic_text(StyledText);
 
-    inline bool has_custom_text() const { return dynamic_text(dynamic_type_) != xml_text(); }
+    inline bool has_custom_text() const { return dynamic_text(dynamic_type_) != styled_text(); }
 
     Expression *snapped_expression();
     SnapNode find_snap_before_hairpin_across_system_break() const;
@@ -636,7 +639,6 @@ private:
     M_PROPERTY(bool, avoid_bar_lines, set_avoid_bar_lines)
     M_PROPERTY(bool, center_on_notehead, set_center_on_notehead)
 
-    loia::Pair<DynamicType, loia::String> parse_dynamic_text(const loia::String &) const;
     DynamicType dynamic_type_ = DynamicType::OTHER;
     bool play_dynamic_ = true;
 
@@ -1042,7 +1044,10 @@ public:
 
     void set_playable_tpcs();
 
-    loia::String create_diagram_text() const;
+    StyledText diagram_content() const;
+
+    inline loia::String create_diagram_text() const { return serialize_rich_text_xml(diagram_content()); }
+
     void update_diagram_text();
 
     bool is_tpc_playable(int tpc);
@@ -1207,7 +1212,7 @@ public:
     const loia::Vec<string_idx_t> &visible_strings() const;
     void set_visible_strings(const loia::Vec<string_idx_t> &visible_strings);
 
-    loia::String generate_text() const;
+    StyledText generate_text() const;
     bool no_string_visible() const;
 
     void trigger_layout_impl();

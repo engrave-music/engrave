@@ -139,11 +139,11 @@ void mutate_lyric_ticks(Lyrics &lyric, Fraction length) {
         [&](Lyrics &l) { l.apply_melisma_ticks(length); });
 }
 
-void mutate_text_xml(TextBase &item, const loia::String &xml) {
+void mutate_styled_text(TextBase &item, const StyledText &content) {
     edit_linked(
-        item, Pid::TEXT, [&](const TextBase &text) { return text.xml_text() == xml; },
+        item, Pid::TEXT, [&](const TextBase &text) { return text.styled_text() == content; },
         [&](TextBase &text) {
-            text.set_xml_text(xml);
+            text.set_styled_text(content);
             text.trigger_layout();
         });
 }

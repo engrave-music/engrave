@@ -70,7 +70,7 @@ Jump::Jump(DummyParentOr<Measure> parent)
 void Jump::set_jump_type(JumpType t) {
     for (const JumpTypeTableItem &p : ::engrave::score::jump_type_table) {
         if (p.type == t) {
-            set_xml_text(loia::String(p.text));
+            set_plain_text(PlainText{p.text});
             set_jump_to(loia::String(p.jump_to));
             set_play_until(loia::String(p.play_until));
             set_continue_at(loia::String(p.continue_at));
