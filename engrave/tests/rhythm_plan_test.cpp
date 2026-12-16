@@ -663,3 +663,162 @@ TEST("RhythmPlan/AttachmentPoliciesOnAuthoredRest") {
         CHECK(verify_structure(master).empty());
     }
 }
+
+namespace {
+
+void check_rhythm_cache(MasterScore &master) {
+    loia::HashMap<loia::String, loia::u64> expected;
+    for (const auto &v : verify_structure(master)) ++expected[v.key];
+    const auto &cache = master.rhythm_baseline;
+    CHECK(cache.document_epoch == master.document_epoch);
+    REQUIRE(cache.multiplicity.size() == expected.size());
+    for (const auto &[key, count] : expected) {
+        const auto found = cache.multiplicity.find(key);
+        REQUIRE(found != cache.multiplicity.end());
+        CHECK(found->second == count);
+    }
+}
+
+// Use the original full before/after acceptance predicate, including diagnostic order.
+void check_rhythm_edit(MasterScore &master, loia::FnRef<void()> change, bool accepted, bool marked = true) {
+    auto *session = master.mutation_session();
+    const auto before = verify_structure(master);
+    session->begin();
+    check_rhythm_cache(master);
+    change();
+    if (marked) ++master.cmd_state().mutation_count;
+    const auto result = session->prepare_commit();
+    loia::String failure;
+    for (const auto &v : verify_structure(master)) {
+        if (loia::any_of(before.begin(), before.end(), [&](const auto &old) noexcept { return old.key == v.key; })) continue;
+        failure = loia::format("measure rhythm integrity violation: {}", v.message);
+        break;
+    }
+    CHECK(bool(result) == accepted);
+    CHECK(bool(result) == (!marked || failure.empty()));
+    if (!result) {
+        CHECK(result.error() == failure);
+        session->end(true);
+        CHECK(master.rhythm_baseline.document_epoch != master.document_epoch);
+        return;
+    }
+    REQUIRE(session->commit_prepared());
+    check_rhythm_cache(master);
+}
+
+} // namespace
+
+TEST("IncrementalVerify/DuplicateKeysMoveRepairReplaceAndFailedPrefix") {
+    auto doc = blank_bars(6);
+    auto &master = master_of(*doc);
+    auto *first = master.first_measure();
+    auto *second = first->next_measure();
+    auto *a = first->first(SegmentType::CHORD_REST)->element(0);
+    auto *b = second->first(SegmentType::CHORD_REST)->element(0);
+    second->set_tick(first->tick());
+    to_chord_rest(a)->set_ticks({1, 2});
+    to_chord_rest(b)->set_ticks({1, 2});
+    check_rhythm_edit(master, [&] { to_chord_rest(a)->set_ticks({1, 1}); }, true);
+    const auto rows = master.normalize_tracking.stats.rhythm_rows;
+    check_rhythm_edit(
+        master,
+        [&] {
+            to_chord_rest(a)->set_ticks({1, 2});
+            to_chord_rest(b)->set_ticks({1, 1});
+        },
+        true);
+    CHECK(master.normalize_tracking.stats.rhythm_rows == rows + 2);
+    // Repair A and introduce B with the same number of defects.
+    check_rhythm_edit(
+        master,
+        [&] {
+            to_chord_rest(a)->set_ticks({1, 1});
+            to_chord_rest(b)->set_ticks({1, 4});
+        },
+        false);
+    check_rhythm_edit(master, [&] { to_chord_rest(b)->set_ticks({1, 1}); }, true);
+    // A direct write between sessions invalidates even a clean, empty baseline.
+    to_chord_rest(a)->set_ticks({1, 2});
+    CHECK(master.rhythm_baseline.document_epoch != master.document_epoch);
+    check_rhythm_edit(master, [&] { to_chord_rest(a)->set_ticks({1, 1}); }, true);
+}
+
+TEST("IncrementalVerify/MissingVoiceZeroStretchAndLateWrite") {
+    auto doc = blank_bars(4);
+    auto &master = master_of(*doc);
+    auto *seg = master.first_measure()->first(SegmentType::CHORD_REST);
+    auto *rest = to_chord_rest(seg->element(0));
+    check_rhythm_edit(master, [&] { seg->set_element(0, nullptr); }, false);
+    check_rhythm_edit(master, [&] { seg->set_element(0, rest); }, true);
+    auto *sig = master.staff(0)->time_sig({0, 1});
+    REQUIRE(sig);
+    check_rhythm_edit(master, [&] { sig->set_stretch({2, 1}); }, false);
+    check_rhythm_edit(master, [&] { sig->set_stretch({1, 1}); }, true);
+    check_rhythm_edit(master, [&] { rest->set_ticks({1, 2}); }, true, false);
+    auto *session = master.mutation_session();
+    session->begin();
+    ++master.cmd_state().mutation_count;
+    rest->set_ticks({1, 1});
+    REQUIRE(session->prepare_commit());
+    rest->set_ticks({1, 4});
+    CHECK(!session->commit_prepared());
+    session->end(true);
+    check_rhythm_edit(master, [&] { rest->set_ticks({1, 1}); }, true);
+}
+
+TEST("IncrementalVerify/MalformedNestedTupletExternalReadersAndRollback") {
+    auto doc = blank_bars(5);
+    auto &master = master_of(*doc);
+    auto *bar = master.first_measure();
+    auto *a = to_chord_rest(bar->first(SegmentType::CHORD_REST)->element(0));
+    auto *b = to_chord_rest(bar->next_measure()->first(SegmentType::CHORD_REST)->element(0));
+    auto *outer = Factory::create_tuplet(bar);
+    auto *inner = Factory::create_tuplet(bar);
+    for (auto *t : {outer, inner}) {
+        t->set_track(0);
+        t->set_tick({0, 1});
+        t->set_ticks({1, 1});
+        t->set_ratio({3, 2});
+    }
+    outer->add(inner);
+    inner->add(a);
+    inner->add(b);
+    normalize_document(master);
+    auto checkpoint = ScoreCheckpoint::capture(master);
+    auto *session = master.mutation_session();
+    session->begin();
+    check_rhythm_cache(master);
+    const auto rows = master.normalize_tracking.stats.rhythm_rows;
+    b->set_ticks({1, 2});
+    REQUIRE(session->prepare_commit());
+    CHECK(master.normalize_tracking.stats.rhythm_rows == rows + 2);
+    session->end_for_rollback();
+    loia::move(checkpoint).rollback(master);
+    CHECK(master.rhythm_baseline.document_epoch != master.document_epoch);
+    session->begin();
+    check_rhythm_cache(master);
+    session->end(false);
+}
+
+TEST("IncrementalVerify/MeasureSpliceRechecksOldAndNewPredecessors") {
+    auto doc = blank_bars(7);
+    auto &master = master_of(*doc);
+    auto *moved = master.first_measure()->next_measure();
+    auto *original_next = moved->next_measure();
+    auto *new_next = original_next->next_measure()->next_measure();
+    auto *bars = master.measures();
+    auto move_before = [&](Measure *dest) {
+        bars->remove(moved);
+        bars->insert_before(dest, moved);
+    };
+    // Keep the noncontiguous move via the zero-mutation guard, then repair
+    // the three affected rows without carrying any orphaned contiguity keys.
+    check_rhythm_edit(master, [&] { move_before(new_next); }, true, false);
+    CHECK(master.rhythm_baseline.nonempty.size() == 3);
+    const auto rows = master.normalize_tracking.stats.rhythm_rows;
+    check_rhythm_edit(master, [&] { move_before(original_next); }, true);
+    CHECK(master.normalize_tracking.stats.rhythm_rows == rows + 3);
+    CHECK(master.rhythm_baseline.nonempty.empty());
+    check_rhythm_edit(master, [&] { bars->remove(moved); }, false);
+    check_rhythm_edit(master, [&] { bars->insert_before(original_next, moved); }, true);
+}

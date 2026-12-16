@@ -193,6 +193,18 @@ struct Session {
         const auto before = stats();
         const auto result = doc->edit(batch, engrave::EditOptions{.mode = mode});
         const auto after = stats();
+        const auto &master = master_of(*doc);
+        const auto &cache = master.rhythm_baseline;
+        if (cache.document_epoch == master.document_epoch) {
+            loia::HashMap<loia::String, loia::u64> expected;
+            for (const auto &v : verify_structure(master)) ++expected[v.key];
+            REQUIRE(expected.size() == cache.multiplicity.size());
+            for (const auto &[key, count] : expected) {
+                const auto it = cache.multiplicity.find(key);
+                REQUIRE(it != cache.multiplicity.end());
+                CHECK(it->second == count);
+            }
+        }
         total.full_runs += after.full_runs - before.full_runs;
         total.narrow_runs += after.narrow_runs - before.narrow_runs;
         total.measure_visits += after.measure_visits - before.measure_visits;
@@ -587,4 +599,57 @@ TEST("NormalizeScope/GoldenFixturesMatchReference") {
                      },
                      c.fixture);
     }
+}
+
+TEST("IncrementalVerify/LinkedPitchAppearanceAndLocalLinesMatchReferenceWithoutScanningRows") {
+    SequentialIds ids;
+    const auto &bytes = large_fixture();
+    differential(
+        [&](bool force) { return open_bytes(bytes.as_span(), force); },
+        [](Session &s) {
+            auto &doc = *s.doc;
+            auto &master = master_of(doc);
+            s.edit(make_batch(engrave::SetPitch{note_id(doc, 4, 0, 0), 66, loia::nullopt}));
+            const auto before = s.stats();
+            s.narrow(make_batch(engrave::SetProperty{note_id(doc, 4, 0, 1), "color", engrave::Color{5, 90, 150}}), "color");
+            s.narrow(make_batch(engrave::AddSpanner{"Slur", chord_id(doc, 4, 0, 0), chord_id(doc, 4, 0, 3), {}}), "local slur");
+            s.narrow(make_batch(engrave::AddSpanner{"HairPin", chord_id(doc, 4, 0, 0), chord_id(doc, 4, 0, 3), {}}), "local hairpin");
+            s.narrow(make_batch(engrave::SetPitch{note_id(doc, 4, 0, 1), 69, loia::nullopt}), "pitch under local lines");
+            s.narrow(make_batch(engrave::SetProperty{note_id(doc, 4, 0, 1), "color", engrave::Color{50, 5, 120}}),
+                     "appearance under lines");
+            s.narrow(make_batch(engrave::Add{chord_id(doc, 4, 0, 1), "Articulation", props("symbol", engrave::Enum{"articStaccatoAbove"})}),
+                     "articulation under lines");
+            if (!master.normalize_tracking.force_full) {
+                CHECK(s.stats().local_spanners >= before.local_spanners + 2);
+                CHECK(s.stats().rhythm_rows == before.rhythm_rows);
+                CHECK(s.stats().baseline_rebuilds == before.baseline_rebuilds);
+            }
+            master.invalidate_repeat_list();
+            s.edit(make_batch(engrave::SetPitch{note_id(doc, 5, 0, 0), 65, loia::nullopt}));
+            CHECK(!master.repeat_list_stale());
+        },
+        "certified linked edits");
+}
+
+TEST("IncrementalVerify/SignatureAtJumpAndStaleRepeatListsMatchReference") {
+    SequentialIds ids;
+    differential(
+        [](bool force) {
+            auto path = engrave::fs::join(engrave::test::source_root(),
+                                          "engrave/tests/score/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx");
+            auto doc = take(engine().open(path), "jump fixture");
+            master_of(*doc).normalize_tracking.force_full = force;
+            return doc;
+        },
+        [](Session &s) {
+            auto &doc = *s.doc;
+            auto &master = master_of(doc);
+            s.full(make_batch(engrave::SetKeySig{measure_id(doc, 0), 2, loia::nullopt}), "jump destination");
+            s.full(make_batch(engrave::SetKeySig{measure_id(doc, 5), -2, loia::nullopt}), "jump origin");
+            master.invalidate_repeat_list();
+            s.edit(make_batch(engrave::SetPitch{note_id(doc, 5, 0, 1), 66, loia::nullopt}));
+            CHECK(!master.repeat_list_stale());
+            CHECK(!master.repeat_ties_pending());
+        },
+        "jump signatures");
 }

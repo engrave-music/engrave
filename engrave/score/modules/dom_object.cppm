@@ -1753,7 +1753,9 @@ struct ScoreChanges {
 };
 
 extern "C++" {
-bool note_change(EngravingObject *object);
+void record_rhythm_write(EngravingObject &object);
+void record_repeat_write(EngravingObject &object);
+bool note_change(EngravingObject *object, Pid property = Pid::END, bool adding = false);
 loia::Vec<EngravingObject *> compound_objects(EngravingObject *object);
 }
 

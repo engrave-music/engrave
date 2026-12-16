@@ -1262,15 +1262,24 @@ public:
 
     inline bool repeat_end() const { return flag(ElementFlag::REPEAT_END); }
 
-    inline void set_repeat_end(bool v) { set_flag(ElementFlag::REPEAT_END, v); }
+    inline void set_repeat_end(bool v) {
+        if (repeat_end() != v) record_repeat_write(*this);
+        set_flag(ElementFlag::REPEAT_END, v);
+    }
 
     inline bool repeat_start() const { return flag(ElementFlag::REPEAT_START); }
 
-    inline void set_repeat_start(bool v) { set_flag(ElementFlag::REPEAT_START, v); }
+    inline void set_repeat_start(bool v) {
+        if (repeat_start() != v) record_repeat_write(*this);
+        set_flag(ElementFlag::REPEAT_START, v);
+    }
 
     inline bool repeat_jump() const { return flag(ElementFlag::REPEAT_JUMP); }
 
-    inline void set_repeat_jump(bool v) { set_flag(ElementFlag::REPEAT_JUMP, v); }
+    inline void set_repeat_jump(bool v) {
+        if (repeat_jump() != v) record_repeat_write(*this);
+        set_flag(ElementFlag::REPEAT_JUMP, v);
+    }
 
     inline bool has_courtesy_key_sig() const { return ldata()->has_courtesy_key_sig; }
 
@@ -1361,7 +1370,10 @@ public:
 
     inline int repeat_count() const { return repeat_count_; }
 
-    inline void set_repeat_count(int val) { repeat_count_ = val; }
+    inline void set_repeat_count(int val) {
+        if (repeat_count_ != val) record_repeat_write(*this);
+        repeat_count_ = val;
+    }
 
     Segment *find_segment_r(SegmentType st, const Fraction &) const;
     Segment *ensure_segment_r(SegmentType st, const Fraction &f);

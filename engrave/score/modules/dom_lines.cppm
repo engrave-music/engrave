@@ -350,9 +350,7 @@ public:
 
     void set_channel();
 
-    inline loia::Vec<int> endings() const { return endings_; }
-
-    inline loia::Vec<int> &endings() { return endings_; }
+    inline const loia::Vec<int> &endings() const { return endings_; }
 
     void set_endings(const loia::Vec<int> &l);
     void set_text(const loia::String &s);

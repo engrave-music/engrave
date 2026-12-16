@@ -192,16 +192,19 @@ const BeamSegment *ChordRest::beamlet() const {
 }
 
 void ChordRest::set_duration_type(DurationType t) {
+    if (is_rest()) record_rhythm_write(*this);
     duration_type_.set_type(t);
     cross_measure_ = CrossMeasure::UNKNOWN;
 }
 
 void ChordRest::set_duration_type(const Fraction &ticks) {
+    if (is_rest()) record_rhythm_write(*this);
     duration_type_.set_val(ticks.ticks());
     cross_measure_ = CrossMeasure::UNKNOWN;
 }
 
 void ChordRest::set_duration_type(TDuration v) {
+    if (is_rest()) record_rhythm_write(*this);
     duration_type_ = v;
     cross_measure_ = CrossMeasure::UNKNOWN;
 }

@@ -723,6 +723,7 @@ struct CheckpointAccess::Impl {
         master.source_revision_ = data.source_revision;
         master.saved_revision_ = data.saved_revision;
         ++master.projection_epoch_;
+        ++master.document_epoch;
         *master.sigmap_ = loia::move(data.sigmap);
         master.repeat_ties_dirty_ = data.repeat_ties_dirty;
         master.expand_repeats_ = data.expand_repeats;

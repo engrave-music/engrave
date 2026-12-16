@@ -88,7 +88,7 @@ void TimeSig::set_from(const TimeSig *ts) {
     numerator_string_ = ts->numerator_string_;
     denominator_string_ = ts->denominator_string_;
     sig_ = ts->sig_;
-    stretch_ = ts->stretch_;
+    set_stretch(ts->stretch_);
 }
 
 loia::String TimeSig::ssig() const { return engrave::base::text_ops::arg("%1/%2", sig_.numerator(), sig_.denominator()); }

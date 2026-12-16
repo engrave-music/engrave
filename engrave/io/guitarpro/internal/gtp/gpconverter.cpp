@@ -771,18 +771,19 @@ void GPConverter::do_add_volta(const GPMasterBar *m_b, Measure *measure) {
         last_volta = volta;
     }
 
-    volta->endings().clear();
+    loia::Vec<int> endings;
     volta->set_tick2(measure->end_tick());
 
     loia::String str;
     for (const auto &end : m_b->alternate_ending()) {
-        volta->endings().push_back(end);
+        endings.push_back(end);
         if (str.empty()) {
             str += engrave::base::text_ops::number(end);
         } else {
             str += engrave::base::text_ops::arg("-%1", end);
         }
     }
+    volta->set_endings(endings);
     volta->set_text(str);
 
     score_value->add_element(volta);

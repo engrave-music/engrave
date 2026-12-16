@@ -104,7 +104,7 @@ loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, lo
 }
 
 void DocumentState::bind_layout_boundary(engrave::score::MasterScore &master, LayoutOutputs &outputs) {
-    for (auto *score : master.score_list())
+    for (auto *score : master.score_list_view())
         if (score->layout_data_store()) adopt_layout_output(*score, outputs);
     master.layout_boundaries = loia::make_box<engrave::score::LayoutBoundaries>();
     (*master.layout_boundaries)->layout = [this](const engrave::score::Score &score, auto &store) { ensure_layout(score, store); };
@@ -121,8 +121,6 @@ inline void hash_u64(loia::u64 &h, loia::u64 v) noexcept {
     h *= k_fnv_prime;
 }
 
-inline void hash_double(loia::u64 &h, double v) noexcept { hash_u64(h, loia::bit_cast<loia::u64>(v)); }
-
 LayoutRangeSignature compute_layout_range_signature(const engrave::score::Score &score, const EngineState &engine) {
     using namespace engrave::score;
     LayoutReadBarrier barrier;
@@ -133,17 +131,8 @@ LayoutRangeSignature compute_layout_range_signature(const engrave::score::Score 
     sig.excerpt_count = score.master_score() ? score.master_score()->excerpts().size() : 0;
     sig.font_generation = engine.font_generation;
 
-    loia::u64 sh = k_fnv_offset;
     const auto &st = score.style();
-    hash_double(sh, st.spatium());
-    hash_double(sh, st.style_d(Sid::PAGE_WIDTH));
-    hash_double(sh, st.style_d(Sid::PAGE_HEIGHT));
-    hash_double(sh, st.style_d(Sid::MEASURE_SPACING));
-    hash_u64(sh, st.style_b(Sid::CREATE_MULTI_MEASURE_RESTS) ? 1u : 0u);
-    hash_u64(sh, st.style_b(Sid::HIDE_EMPTY_STAVES) ? 1u : 0u);
-    hash_u64(sh, st.style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM) ? 1u : 0u);
-    hash_u64(sh, st.style_b(Sid::AUTOPLACE_ENABLED) ? 1u : 0u);
-    sig.style_hash = sh;
+    sig.style_hash = st.revision();
 
     loia::u64 th = k_fnv_offset;
     for (const MeasureBase *mb = score.first(); mb; mb = mb->next()) {
@@ -282,7 +271,7 @@ bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncreme
 } // namespace
 
 void DocumentState::record_edit_footprint(engrave::score::Fraction start, engrave::score::Fraction end, bool structural) {
-    for (const auto *score : master->score_list()) {
+    for (const auto *score : master->score_list_view()) {
         auto &inc = incremental_states[score];
         if (!inc.footprint.active) {
             inc.footprint = {start, end, structural, true};
@@ -298,7 +287,7 @@ void DocumentState::record_edit_footprint(engrave::score::Fraction start, engrav
 
 void DocumentState::refresh_incremental_baselines() {
     if (!enable_incremental_layout) return;
-    for (const auto *score : master->score_list()) {
+    for (const auto *score : master->score_list_view()) {
         auto &inc = incremental_states[score];
         if (has_current_layout(*score) && score->layout_data_store()->layout_state.whole_count > 0 && !score->pages().empty()) {
             inc.baseline_sig = compute_layout_range_signature(*score, *engine);

@@ -517,12 +517,19 @@ const Groups &Staff::group(const Fraction &tick) const {
 }
 
 void Staff::add_time_sig(TimeSig *timesig) {
-    if (!timesig->is_layout_copy() && timesig->segment()->segment_type() == SegmentType::TIME_SIG)
-        timesigs_[timesig->tick().ticks()] = EngravingObject::dom_handle(timesig);
+    if (timesig->is_layout_copy() || timesig->segment()->segment_type() != SegmentType::TIME_SIG) return;
+    const int key = timesig->tick().ticks();
+    const Fraction prev_stretch = time_stretch(Fraction::from_ticks(key));
+    const bool new_key = timesigs_.find(key) == timesigs_.end();
+    if (!prev_stretch.identical(timesig->stretch()) || (new_key && !prev_stretch.identical(Fraction(1, 1)))) {
+        record_rhythm_write(*timesig);
+    }
+    timesigs_[key] = EngravingObject::dom_handle(timesig);
 }
 
 void Staff::remove_time_sig(TimeSig *timesig) {
     if (!timesig || timesig->is_layout_copy()) return;
+    record_rhythm_write(*timesig);
     const TimeSigId target = EngravingObject::dom_handle(timesig);
     if (Segment *seg = timesig->segment()) {
         if (seg->segment_type() != SegmentType::TIME_SIG) return;
@@ -538,7 +545,17 @@ void Staff::remove_time_sig(TimeSig *timesig) {
     }
 }
 
-void Staff::clear_time_sig() { timesigs_.clear(); }
+void Staff::clear_time_sig() {
+    // Full anchor normalization rebuilds this map. Replacing a sequence
+    // of identity stretches cannot affect any duration reader.
+    for (const auto &[tick, id] : timesigs_) {
+        if (const auto *sig = resolve(id); !sig || !sig->stretch().identical(Fraction(1, 1))) {
+            record_rhythm_write(*this);
+            break;
+        }
+    }
+    timesigs_.clear();
+}
 
 //   Staff::transpose
 //

@@ -549,7 +549,10 @@ public:
 
     inline const Fraction &ratio() const { return ratio_; }
 
-    inline void set_ratio(const Fraction &r) { ratio_ = r; }
+    inline void set_ratio(const Fraction &r) {
+        record_rhythm_write(*this);
+        ratio_ = r;
+    }
 
     inline void set_user_point1(PointF p) { user_p1_ = p; }
 
@@ -559,7 +562,10 @@ public:
 
     inline const loia::Vec<DurationElementId> &element_ids() const noexcept { return current_elements_; }
 
-    inline void clear() { current_elements_.clear(); }
+    inline void clear() {
+        record_rhythm_write(*this);
+        current_elements_.clear();
+    }
 
     bool contains(const DurationElement *el) const;
 
@@ -588,7 +594,10 @@ public:
 
     Fraction rtick_impl() const;
 
-    inline void set_tick(const Fraction &v) { tick_ = v; }
+    inline void set_tick(const Fraction &v) {
+        record_rhythm_write(*this);
+        tick_ = v;
+    }
 
     Fraction elements_duration();
     void sort_elements();

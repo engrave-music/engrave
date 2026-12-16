@@ -50,6 +50,7 @@ const ID &Excerpt::initial_part_id() const { return initial_part_id_; }
 void Excerpt::set_initial_part_id(const ID &id) { initial_part_id_ = id; }
 
 void Excerpt::set_excerpt_score(Score *s) {
+    if (master_score()) record_rhythm_write(*master_score());
     excerpt_score_ = s;
 
     if (s) {

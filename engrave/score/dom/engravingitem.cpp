@@ -634,6 +634,7 @@ void EngravingItem::set_track_impl(track_idx_t val) {
 
     if (track() != val && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
         master_score()->eid_register()->touch(*this);
+    if (track() != val && is_duration_element()) record_rhythm_write(*this);
     const bool regroup = track() != val && is_spanner() && dom_id() && score_;
     track_ = static_cast<loia::u32>(val);
     if (regroup) score_->spanner_map().change_group_or_links(SpannerId{dom_id()});

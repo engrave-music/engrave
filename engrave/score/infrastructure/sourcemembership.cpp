@@ -134,9 +134,16 @@ static void set_subtree_live(EIDRegister &registry, EngravingObject &item, bool 
         live);
 }
 
+static void record_membership(EngravingObject &item) {
+    if (item.is_jump() || item.is_marker() || item.is_volta() || item.is_layout_break()) record_repeat_write(item);
+    if (item.is_measure() || item.is_score() || item.is_staff()) record_rhythm_write(item);
+    if (item.is_segment() && to_segment(&item)->is_chord_rest_type()) record_rhythm_write(item);
+}
+
 void source_child_added(EngravingObject &owner, EngravingObject *item) {
     if (!item || item == &owner) return;
     if (item->score() && owner.score() && item->score()->master_score() != owner.score()->master_score()) return;
+    record_membership(*item);
     auto *registry = active_register(owner);
     if (!registry || !source_object(owner)) return;
     if (source_object(*item)) set_subtree_live(*registry, *item, registry->live_item(registry->handle_of(&owner)) != nullptr);
@@ -144,6 +151,7 @@ void source_child_added(EngravingObject &owner, EngravingObject *item) {
 
 void source_child_removed(EngravingObject &owner, EngravingObject *item) {
     if (!item) return;
+    record_membership(*item);
     if (auto *registry = active_register(owner); registry && source_object(owner) && source_object(*item))
         set_subtree_live(*registry, *item, false);
 }

@@ -339,6 +339,7 @@ Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, Segm
 }
 
 void Segment::store_element(track_idx_t track, EngravingItem *el) {
+    if (is_chord_rest_type()) record_rhythm_write(*this);
     IF_ASSERT_FAILED(track < ntracks_) { return; }
     const loia::usize word = track >> 6;
     const loia::u64 bit = loia::u64{1} << (track & 63);
@@ -433,6 +434,7 @@ void Segment::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingIte
 
 void Segment::set_rtick(const Fraction &v) {
     LOIA_DEBUG_ASSERT(v >= Fraction(0, 1));
+    if (!tick_.identical(v) && is_chord_rest_type()) record_rhythm_write(*this);
     if (tick_ != v) touch_source_subtree(*this);
     tick_ = v;
     if (seg_index_ != invalid_seg_index) {
@@ -444,7 +446,10 @@ void Segment::set_rtick(const Fraction &v) {
 
 void Segment::set_segment_type(SegmentType t) {
     LOIA_DEBUG_ASSERT(segment_type_ != SegmentType::CLEF || t != SegmentType::CHORD_REST);
-    if (segment_type_ != t) touch_source_subtree(*this);
+    if (segment_type_ != t) {
+        record_rhythm_write(*this);
+        touch_source_subtree(*this);
+    }
     segment_type_ = t;
     if (seg_index_ != invalid_seg_index) {
         if (Measure *m = measure()) {
@@ -785,6 +790,7 @@ System *Segment::system() const {
 }
 
 void Segment::insert_staff(staff_idx_t staff) {
+    if (is_chord_rest_type()) record_rhythm_write(*this);
     static_assert(::engrave::score::voices == 4);
     const track_idx_t track = staff * ::engrave::score::voices;
     const loia::usize old_ntracks = ntracks_;
@@ -824,6 +830,7 @@ void Segment::insert_staff(staff_idx_t staff) {
 }
 
 void Segment::remove_staff(staff_idx_t staff) {
+    if (is_chord_rest_type()) record_rhythm_write(*this);
     static_assert(::engrave::score::voices == 4);
     const track_idx_t track = staff * ::engrave::score::voices;
     LOIA_DEBUG_ASSERT(track + ::engrave::score::voices <= ntracks_);

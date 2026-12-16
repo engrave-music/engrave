@@ -73,6 +73,7 @@ void SegmentList::reindex_from(loia::usize start_idx) noexcept {
 }
 
 void SegmentList::clear() {
+    if (owner_) record_rhythm_write(*owner_);
     invalidate_owner();
 
     if (owner_) source_collection_cleared(*owner_, SourceCollection::SEGMENTS);
@@ -86,6 +87,7 @@ void SegmentList::clear() {
 }
 
 loia::Vec<Segment *> SegmentList::take_all() {
+    if (owner_) record_rhythm_write(*owner_);
     loia::Vec<Segment *> taken;
     taken.reserve(items_.size());
     for (SegmentId id : items_) {

@@ -135,6 +135,7 @@ void DurationElement::read_add_tuplet(Tuplet *t) {
 Tuplet *DurationElement::tuplet() const { return resolve(tuplet_); }
 
 void DurationElement::set_tuplet(Tuplet *t) {
+    record_rhythm_write(*this);
     if (Tuplet *old = resolve(tuplet_)) {
         old->remove_duration_element(this);
     }

@@ -349,7 +349,10 @@ public:
 
     inline Fraction stretch() const { return stretch_; }
 
-    inline void set_stretch(const Fraction &s) { stretch_ = s; }
+    inline void set_stretch(const Fraction &s) {
+        record_rhythm_write(*this);
+        stretch_ = s;
+    }
 
     inline int numerator_stretch() const { return stretch_.numerator(); }
 

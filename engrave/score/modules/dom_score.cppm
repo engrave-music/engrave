@@ -49,6 +49,53 @@ import :parts;
 import :page_layout;
 
 export namespace engrave::score {
+struct RhythmRowId {
+    DomId score, bar;
+    constexpr bool operator==(const RhythmRowId &) const noexcept = default;
+};
+
+struct RhythmRowHash {
+    inline loia::u64 operator()(const RhythmRowId &row) const noexcept {
+        return loia::hash_combine(loia::Hash<DomId>{}(row.score), loia::Hash<DomId>{}(row.bar));
+    }
+};
+
+struct RhythmDefect {
+    loia::String key;
+    loia::u64 count;
+};
+
+struct RhythmBaseline {
+    loia::HashMap<RhythmRowId, loia::Vec<RhythmDefect>, RhythmRowHash> nonempty;
+    loia::HashMap<loia::String, loia::u64> multiplicity;
+    loia::HashMap<DomId, loia::usize> ordinals;
+    // Tuplet membership need not respect bar boundaries, even on input.
+    loia::HashMap<RhythmRowId, loia::Vec<DomId>, RhythmRowHash> inputs;
+    loia::HashMap<DomId, loia::HashSet<RhythmRowId, RhythmRowHash>> readers;
+    loia::u64 document_epoch = 0;
+};
+
+enum struct EditScope : loia::u8 { PitchOnly, TrackLocal, MeasureLocal, MeterOrTime, PartTopology, FullScore };
+
+namespace edit_effect {
+inline constexpr loia::u32 rhythm = 1u << 0, anchors = 1u << 1, note_derivation = 1u << 2, signatures = 1u << 3, stretch = 1u << 4,
+                           numbering = 1u << 5, ticks = 1u << 6, repeats = 1u << 7, tie_jumps = 1u << 8, midi = 1u << 9,
+                           automation = 1u << 10, layout = 1u << 11, topology = 1u << 12;
+inline constexpr loia::u32 timeline = signatures | stretch | numbering | ticks | repeats | tie_jumps | automation;
+inline constexpr loia::u32 all = rhythm | anchors | note_derivation | timeline | midi | layout | topology;
+} // namespace edit_effect
+
+struct EditImpact {
+    EditScope scope = EditScope::PitchOnly;
+    loia::u32 effects = 0;
+    loia::HashSet<RhythmRowId, RhythmRowHash> rows;
+
+    inline void merge(EditScope next, loia::u32 bits) noexcept {
+        if (scope < next) scope = next;
+        effects |= bits;
+    }
+};
+
 // Source ticks [start, end) of whole source measures.
 struct NormalizeSpan {
     Fraction start;
@@ -96,6 +143,8 @@ struct NormalizeState {
     loia::Vec<NormalizeSpan> repair_spans;
     NormalizeDeps repair_deps = 0;
     Pass pass = Pass::IDLE;
+    loia::Vec<SpannerId> added_spanners;
+    loia::HashSet<SpannerId> added_spanner_ids;
     bool running = false;
     bool includes_hidden_staves = false;
     bool rebuild_midi_mapping = false;
@@ -118,6 +167,9 @@ struct NormalizeState {
 
 // Counters of the normalizations of one document, for tests and benchmarks.
 struct NormalizeStats {
+    loia::u64 rhythm_rows = 0;
+    loia::u64 baseline_rebuilds = 0;
+    loia::u64 local_spanners = 0;
     loia::u64 full_runs = 0;      // runs that visited every measure of every queued score
     loia::u64 narrow_runs = 0;    // runs that visited dirty source measures only
     loia::u64 measure_visits = 0; // measures visited, summed over passes and scores
@@ -156,7 +208,7 @@ void invalidate_normalization(Score &score, NormalizeDeps reason = normalize_dep
 // every source score in full; inside one it is checked when the edit closes.
 void invalidate_normalization_at(MasterScore &master, const Fraction &tick);
 // Called for every source mutation of an active mutation session.
-void record_normalize_change(EngravingObject &object);
+void record_normalize_change(EngravingObject &object, bool adding = false);
 // Brackets one batch operation whose mutations are classified per object.
 void begin_classified_edit(MasterScore &master);
 void end_classified_edit(MasterScore &master);
@@ -1105,6 +1157,7 @@ public:
     }
 
     inline void restore_source_revisions(loia::u64 current, loia::u64 saved) noexcept {
+        ++document_epoch;
         source_revision_ = current;
         saved_revision_ = saved;
         ++projection_epoch_;
@@ -1131,6 +1184,8 @@ public:
     // Something invalidated a list since its last update().
     bool repeat_list_stale() const;
 
+    inline bool repeat_ties_pending() const noexcept { return repeat_ties_dirty_; }
+
     const TempoTimeline &tempo_timeline() const;
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;
     bool set_tempo_multiplier(BeatsPerSecond val);
@@ -1144,6 +1199,8 @@ public:
     inline const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
 
     NormalizeTracking normalize_tracking;
+    RhythmBaseline rhythm_baseline;
+    loia::u64 document_epoch = 1;
 
     void set_layout_all(staff_idx_t staff = engrave::base::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);
@@ -1272,6 +1329,7 @@ namespace engrave::score::detail {
 // derive.cpp, and repair.cpp (module-private to engrave.score.dom).
 void prepare_timeline(Score &score);
 void derive_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &options);
+void derive_spanner_anchor(Spanner &spanner);
 void derive_anchors(Score &score, bool include_hidden_staves);
 void derive_measure_content(Score &score, Measure *measure, const NormalizeOptions &options);
 

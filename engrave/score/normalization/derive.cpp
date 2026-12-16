@@ -140,6 +140,27 @@ void engrave::score::detail::derive_measure_anchors(Score &, Measure *measure, c
     }
 }
 
+void engrave::score::detail::derive_spanner_anchor(Spanner &line) {
+    auto *spanner = &line;
+    if (spanner->is_slur()) {
+        Slur *slur = to_slur(spanner);
+        if (slur->track2() == engrave::base::nidx) slur->set_track2(slur->track());
+        if (!slur->start_cr() || !slur->start_cr()->measure()) return;
+        if (slur->ticks().is_zero() && !slur->start_cr()->is_grace() && !(slur->end_cr() && slur->end_cr()->is_grace()) &&
+            !slur->is_incoming() && !slur->is_outgoing())
+            return;
+        if (!slur->end_cr()) {
+            slur->set_end_element(slur->start_cr());
+            slur->set_tick2(slur->tick());
+        }
+    } else if (spanner->is_glissando() || spanner->is_guitar_bend() || spanner->is_note_line()) {
+        derive_note_spanner(*spanner);
+    } else {
+        spanner->compute_start_element();
+        spanner->compute_end_element();
+    }
+}
+
 void engrave::score::detail::derive_anchors(Score &score, bool include_hidden_staves) {
     if (!include_hidden_staves && score.all_staves_invisible()) return;
     // Temporal setters can reindex the registry, so retain a stable work list.
@@ -147,23 +168,7 @@ void engrave::score::detail::derive_anchors(Score &score, bool include_hidden_st
     for (const auto &[tick, spanner] : score.spanner_map().map()) spanners.push_back(spanner);
     for (Spanner *spanner : spanners) {
         if (!include_hidden_staves && spanner->staff() && !spanner->staff()->show()) continue;
-        if (spanner->is_slur()) {
-            Slur *slur = to_slur(spanner);
-            if (slur->track2() == engrave::base::nidx) slur->set_track2(slur->track());
-            if (!slur->start_cr() || !slur->start_cr()->measure()) continue;
-            if (slur->ticks().is_zero() && !slur->start_cr()->is_grace() && !(slur->end_cr() && slur->end_cr()->is_grace()) &&
-                !slur->is_incoming() && !slur->is_outgoing())
-                continue;
-            if (!slur->end_cr()) {
-                slur->set_end_element(slur->start_cr());
-                slur->set_tick2(slur->tick());
-            }
-        } else if (spanner->is_glissando() || spanner->is_guitar_bend() || spanner->is_note_line()) {
-            derive_note_spanner(*spanner);
-        } else {
-            spanner->compute_start_element();
-            spanner->compute_end_element();
-        }
+        derive_spanner_anchor(*spanner);
     }
     loia::Vec<Spanner *> moved;
     for (const auto &[tick, spanner] : score.spanner_map().map()) {

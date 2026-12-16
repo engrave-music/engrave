@@ -583,7 +583,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
     if (gp_volta->volta_info.size() != 0) {
         // we have volta information - set up a volta
         engrave::score::Volta *volta = Factory::create_volta(score->dummy());
-        volta->endings().clear();
+        loia::Vec<int> endings;
         loia::String volta_text_string = "";
         // initialise count to 1 as the first bit processed with represent first time volta
         int count = 0;
@@ -601,7 +601,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                             volta_text_string += ',' + engrave::base::text_ops::number(count);
                         }
                         // add the decimal number to the endings field of voltas as well as the text
-                        volta->endings().push_back(count);
+                        endings.push_back(count);
                     }
                     ++iter;
                     break;
@@ -619,7 +619,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                             } else {
                                 volta_text_string += ',' + engrave::base::text_ops::number(volta_sequence);
                             }
-                            volta->endings().push_back(volta_sequence);
+                            endings.push_back(volta_sequence);
                             volta_sequence++;
                         }
                     }
@@ -627,6 +627,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                     break;
             }
         }
+        volta->set_endings(endings);
         volta->set_text(XmlWriter::xml_string(volta_text_string));
         volta->set_tick(m->tick());
         volta->set_tick2(m->end_tick());

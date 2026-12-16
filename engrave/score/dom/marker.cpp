@@ -67,6 +67,7 @@ Marker::Marker(DummyParentOr<EngravingItem> parent, TextStyleType tid)
 
 void Marker::set_marker_type(MarkerType t) {
     bool change_label = get_property(Pid::LABEL) == property_default(Pid::LABEL);
+    record_repeat_write(*this);
     marker_type_ = t;
     for (const MarkerTypeTableItem &p : ::engrave::score::marker_type_table) {
         if (p.type == t) {

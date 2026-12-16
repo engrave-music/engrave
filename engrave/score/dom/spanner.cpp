@@ -838,6 +838,7 @@ void Spanner::set_end_element_impl(EngravingItem *e) {
 
 void Spanner::replace_endpoints(const Fraction &start, const Fraction &duration) {
     if (tick_ == start && ticks_ == duration) return;
+    if (is_volta()) record_repeat_write(*this);
     if (tick_ != start) touch_source_subtree(*this);
     tick_ = start;
     ticks_ = duration;
@@ -855,6 +856,12 @@ void Spanner::set_tick2(const Fraction &f) {
 }
 
 void Spanner::set_ticks(const Fraction &f) { replace_endpoints(tick_, f.negative() ? -f : f); }
+
+void Spanner::set_play_spanner(bool p) {
+    if (play_spanner_ == p) return;
+    play_spanner_ = p;
+    if (is_volta()) record_repeat_write(*this);
+}
 
 bool Spanner::is_voice_specific() const {
     static constexpr ElementType voice_specific_spanner_vals[] = {

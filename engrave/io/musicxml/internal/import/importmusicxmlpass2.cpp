@@ -6188,8 +6188,7 @@ void MusicXmlParserPass2::do_ending(const loia::String &part_id, Measure *measur
                     volta->set_track(pass1_.track_for_part(part_id));
                     volta->set_text(text.empty() ? number : text);
                     // LVIFIX TODO also support endings "1 - 3"
-                    volta->endings().clear();
-                    engrave::base::join(volta->endings(), i_ending_numbers);
+                    volta->set_endings(i_ending_numbers);
                     volta->set_tick(measure->tick());
                     score_->add_element(volta);
                     last_volta_ = volta;

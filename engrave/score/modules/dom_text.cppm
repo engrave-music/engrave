@@ -604,15 +604,27 @@ public:
 
     inline loia::String continue_at() const { return continue_at_; }
 
-    inline void set_jump_to(const loia::String &s) { jump_to_ = s; }
+    inline void set_jump_to(const loia::String &s) {
+        record_repeat_write(*this);
+        jump_to_ = s;
+    }
 
-    inline void set_play_until(const loia::String &s) { play_until_ = s; }
+    inline void set_play_until(const loia::String &s) {
+        record_repeat_write(*this);
+        play_until_ = s;
+    }
 
-    inline void set_continue_at(const loia::String &s) { continue_at_ = s; }
+    inline void set_continue_at(const loia::String &s) {
+        record_repeat_write(*this);
+        continue_at_ = s;
+    }
 
     inline bool play_repeats() const { return play_repeats_; }
 
-    inline void set_play_repeats(bool val) { play_repeats_ = val; }
+    inline void set_play_repeats(bool val) {
+        record_repeat_write(*this);
+        play_repeats_ = val;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -680,7 +692,10 @@ public:
 
     inline loia::String label() const { return label_; }
 
-    inline void set_label(const loia::String &s) { label_ = s; }
+    inline void set_label(const loia::String &s) {
+        record_repeat_write(*this);
+        label_ = s;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

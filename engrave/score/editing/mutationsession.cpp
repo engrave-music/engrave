@@ -45,7 +45,7 @@ bool MutationSession::mutate_authored(EngravingItem &owner, AuthoredChildKey key
     if (!valid_child_key(owner, key) || owner.is_layout_owned() || owner.master_score() != master_score_) return false;
     const auto apply = [&](EngravingItem &item) {
         const bool applied = reset ? reset_child_override(item, key, pid) : set_child_override(item, key, pid, value, flags);
-        if (applied && note_change(&item)) master_score_->cmd_state().changes.changed_property_id_set.insert(pid);
+        if (applied && note_change(&item, pid)) master_score_->cmd_state().changes.changed_property_id_set.insert(pid);
         return applied;
     };
     if (!apply(owner)) return false;
@@ -136,7 +136,7 @@ void mutate_property(EngravingObject *object, Pid id, const PropertyValue &value
         object->set_property_flags(id, flags);
         return;
     }
-    if (note_change(object)) object->master_score()->cmd_state().changes.changed_property_id_set.insert(id);
+    if (note_change(object, id)) object->master_score()->cmd_state().changes.changed_property_id_set.insert(id);
 
     auto *cr = id == Pid::DURATION_TYPE_WITH_DOTS && object->is_chord_rest() ? to_chord_rest(object) : nullptr;
     const int old_dots = cr ? cr->actual_dots() : 0;
@@ -282,7 +282,7 @@ void mutate_excerpt_membership(Excerpt *excerpt, bool adding) {
 
 void mutate_add_element(EngravingItem *item) {
     validate_element_add(*item);
-    note_change(item);
+    note_change(item, Pid::END, true);
 
     apply_element_add(*item);
 }
@@ -355,17 +355,105 @@ void mutate_text_format(TextBase &text, Pid id, const PropertyValue &value, Prop
     apply_text_format(text, id, value, flags);
 }
 
-bool note_change(EngravingObject *object) {
+void record_repeat_write(EngravingObject &object) {
+    if (object.is_layout_owned() || !object.score() || !Score::is_alive(object.score())) return;
+    auto *master = object.master_score();
+    if (!master || !Score::is_alive(master) || !master->mutation_session()) return;
+    master->invalidate_repeat_list();
+    if (auto *session = master->mutation_session(); session->is_active()) {
+        ++master->document_epoch;
+        session->impact.merge(EditScope::MeterOrTime, edit_effect::repeats | edit_effect::tie_jumps | edit_effect::signatures);
+    }
+}
+
+// A direct setter outside a session retires the certificate. During a
+// session capture the input before the owner or its old neighbors disappear.
+void record_rhythm_write(EngravingObject &object) {
+    if (object.is_layout_owned() || object.dom_id().is_layout_pool() || !object.score() || !Score::is_alive(object.score())) return;
+    auto *master = object.master_score();
+    if (!master || !Score::is_alive(master) || !master->mutation_session()) return;
+    auto *session = master->mutation_session();
+    if (object.is_measure()) {
+        auto *bar = to_measure(&object);
+        // Destruction of a detached bar can clear its segment list after
+        // publication. It no longer contributes to the source or repeat list.
+        if (bar->score()->measures()->at(bar->list_index()) != bar && !session->is_active()) return;
+        master->invalidate_repeat_list();
+    }
+    ++master->document_epoch;
+    if (session->is_active()) session->record_row(object);
+}
+
+void MutationSession::record_row(EngravingObject &object) {
+    using namespace edit_effect;
+    if (impact.scope >= EditScope::PartTopology) return;
+    if (object.is_score() || object.is_staff()) {
+        impact.merge(EditScope::PartTopology, all);
+        return;
+    }
+    if (object.is_time_sig()) {
+        impact.merge(EditScope::MeterOrTime, rhythm | timeline);
+        return;
+    }
+    impact.merge(EditScope::MeasureLocal, rhythm | anchors | note_derivation | layout);
+    const auto &readers = master_score_->rhythm_baseline.readers;
+    if (auto it = readers.find(object.dom_id()); it != readers.end())
+        for (auto row : it->second) impact.rows.insert(row);
+    auto *at = &object;
+    while (at && !at->is_measure() && !at->is_score()) at = at->parent();
+    // New unattached objects are accounted for by the collection insertion.
+    if (!at || !at->is_measure() || !at->dom_id()) return;
+    auto *bar = to_measure(at);
+    const auto score_id = bar->score()->dom_id();
+    impact.rows.insert(RhythmRowId{score_id, bar->dom_id()});
+    if (object.is_measure()) {
+        impact.merge(EditScope::MeterOrTime, ticks | numbering | repeats | tie_jumps);
+        if (bar->score()->measures()->at(bar->list_index()) == bar)
+            if (const auto *prev = bar->prev_measure()) impact.rows.insert(RhythmRowId{score_id, prev->dom_id()});
+    }
+}
+
+void MutationSession::record_write(EngravingObject &object, Pid property) {
+    using namespace edit_effect;
+    ++master_score_->document_epoch;
+    if (property != Pid::END && property_group(property) == PropertyGroup::APPEARANCE) {
+        impact.merge(EditScope::TrackLocal, layout | note_derivation);
+        return;
+    }
+    if (object.is_note() || object.is_accidental()) {
+        impact.merge(EditScope::PitchOnly, anchors | note_derivation | layout);
+    } else if (object.is_measure_repeat() || object.is_time_sig()) {
+        impact.merge(EditScope::MeterOrTime, rhythm | timeline | layout);
+    } else if (object.is_duration_element() || object.is_segment() || object.is_measure()) {
+        record_row(object);
+    } else if (object.is_staff() || object.is_part()) {
+        impact.merge(EditScope::PartTopology, all);
+    } else if (object.is_volta() || object.is_jump() || object.is_marker() || object.is_bar_line()) {
+        impact.merge(EditScope::MeterOrTime, repeats | tie_jumps | signatures | layout | automation);
+    } else if (object.is_clef() || object.is_key_sig()) {
+        impact.merge(EditScope::MeterOrTime, signatures | note_derivation | layout);
+    } else if (object.is_spanner() || object.is_articulation_or_fermata() || object.is_fingering() || object.is_text_base() ||
+               object.is_symbol() || object.is_fret_diagram() || object.type() == ElementType::NOTEDOT ||
+               object.type() == ElementType::HOOK || object.type() == ElementType::STEM) {
+        const auto deps = object.is_spanner() ? anchors : note_derivation;
+        impact.merge(EditScope::TrackLocal, deps | layout | automation);
+    } else {
+        impact.merge(EditScope::FullScore, all);
+    }
+}
+
+bool note_change(EngravingObject *object, Pid property, bool adding) {
     if (!object) return false;
     auto *master = object->master_score();
     if (!master || !master->mutation_session()->is_active() || master->is_layout_locked()) return false;
     auto &state = master->cmd_state();
+    master->mutation_session()->record_write(*object, property);
     master->eid_register()->touch(*object);
     ++state.mutation_count;
     for (auto *changed : compound_objects(object)) {
         state.changes.changed_types.insert(changed->type());
         state.changes.changed_objects.insert(changed);
-        record_normalize_change(*changed);
+        record_normalize_change(*changed, adding && changed == object);
     }
     return true;
 }
@@ -510,8 +598,8 @@ void MutationSession::begin() {
     cleanup_detached();
     master_score_->cmd_state().reset();
     dropped_overrides.clear();
-    preexisting_violations_.clear();
-    for (auto &violation : verify_structure(*master_score_)) preexisting_violations_.insert(loia::move(violation.key));
+    discard_rhythm();
+    ensure_baseline();
     active_ = true;
 }
 
@@ -522,15 +610,10 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     if (master_score_->source_revision() == loia::max_value<loia::u64>())
         return loia::Unexpected(loia::String("source revision exhausted"));
     master_score_->update(false, NormalizeMode::TRANSACTION);
-    master_score_->invalidate_repeat_list();
+    if (master_score_->normalize_tracking.force_full || (impact.effects & edit_effect::repeats)) master_score_->invalidate_repeat_list();
+    // Both lists cheaply check their stale bit. Pending tie cleanup is independent.
     master_score_->update_repeat_list(true);
-    if (state.mutation_count != 0) {
-        for (const auto &violation : verify_structure(*master_score_)) {
-            if (!preexisting_violations_.contains(violation.key)) {
-                return loia::Unexpected(loia::format("measure rhythm integrity violation: {}", violation.message));
-            }
-        }
-    }
+    if (auto verified = stage_rhythm(); !verified) return verified;
     auto &changes = state.changes;
     changes.tick_from = state.start_tick().ticks();
     changes.tick_to = state.end_tick().ticks();
@@ -547,13 +630,19 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
 }
 
 loia::Expected<void, loia::String> MutationSession::commit_prepared() {
+    if (!active_ || !prepared_epoch_) return loia::Unexpected(loia::String("no prepared mutation batch"));
+    if (prepared_epoch_ != master_score_->document_epoch) {
+        if (auto result = prepare_commit(); !result) return result;
+        if (prepared_epoch_ != master_score_->document_epoch)
+            return loia::Unexpected(loia::String("score changed during commit preparation"));
+    }
     const auto &state = master_score_->cmd_state();
     const bool changed = state.mutation_count != 0;
     if (changed) {
         master_score_->advance_source_revision();
     }
     active_ = false;
-    preexisting_violations_.clear();
+    publish_rhythm();
     cleanup_detached();
     master_score_->cmd_state().reset();
     return {};
@@ -571,7 +660,8 @@ void MutationSession::end(bool failed) {
     }
     if (master_score_->cmd_state().mutation_count != 0) master_score_->advance_source_revision();
     active_ = false;
-    preexisting_violations_.clear();
+    ++master_score_->document_epoch;
+    discard_rhythm();
     cleanup_detached();
     master_score_->cmd_state().reset();
 }
@@ -579,7 +669,8 @@ void MutationSession::end(bool failed) {
 void MutationSession::end_for_rollback() {
     if (!active_) return;
     active_ = false;
-    preexisting_violations_.clear();
+    ++master_score_->document_epoch;
+    discard_rhythm();
     master_score_->cmd_state().reset();
 }
 } // namespace engrave::score

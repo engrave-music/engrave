@@ -405,6 +405,7 @@ Fraction MeasureBase::tick_impl() const {
 }
 
 void MeasureBase::set_tick(const Fraction &f) {
+    if (!tick_.identical(f)) record_rhythm_write(*this);
     if (tick_ != f) touch_source_subtree(*this);
     tick_ = f;
     if (list_index_ != invalid_list_index && score()) {
@@ -785,6 +786,10 @@ void MeasureBaseList::reindex_from(loia::usize start_idx) {
 }
 
 void MeasureBaseList::clear() {
+    if (owner_) {
+        record_repeat_write(*owner_);
+        record_rhythm_write(*owner_);
+    }
     if (owner_) source_collection_cleared(*owner_, SourceCollection::MEASURES);
     for (MeasureBaseId id : items_) {
         if (MeasureBase *m = resolve_dom_handle(owner_, id)) {
@@ -796,6 +801,10 @@ void MeasureBaseList::clear() {
 }
 
 loia::Vec<MeasureBase *> MeasureBaseList::take_all() {
+    if (owner_) {
+        record_repeat_write(*owner_);
+        record_rhythm_write(*owner_);
+    }
     loia::Vec<MeasureBase *> taken;
     taken.reserve(items_.size());
     for (MeasureBaseId id : items_) {

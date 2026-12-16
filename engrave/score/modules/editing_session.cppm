@@ -135,7 +135,16 @@ export extern "C++" {
 
     loia::Vec<DroppedOverride> carry_overrides(const EngravingItem &from, EngravingItem &to);
 
+    struct RhythmPatch {
+        RhythmRowId row;
+        loia::Vec<RhythmDefect> defects;
+        loia::Vec<DomId> inputs;
+    };
+
     struct MutationSession {
+        EditImpact impact;
+        void record_write(EngravingObject &object, Pid property = Pid::END);
+        void record_row(EngravingObject &object);
         loia::Vec<DroppedOverride> dropped_overrides;
         bool mutate_authored(Score &, const AuthoredTarget &, Pid, const PropertyValue &, PropertyFlags, bool reset);
         bool mutate_authored(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value,
@@ -169,7 +178,13 @@ export extern "C++" {
 
         MasterScore *master_score_;
         DetachedStore detached_;
-        loia::HashSet<loia::String> preexisting_violations_;
+        void ensure_baseline();
+        loia::Expected<void, loia::String> stage_rhythm();
+        void publish_rhythm();
+        void discard_rhythm();
+        loia::Vec<RhythmPatch> patches_;
+        loia::Optional<RhythmBaseline> replacement_;
+        loia::u64 prepared_epoch_ = 0;
         bool active_ = false;
         loia::u32 defer_cleanup_depth_ = 0;
     };

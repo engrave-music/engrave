@@ -255,7 +255,10 @@ public:
     Fraction global_ticks() const;
     float time_stretch_factor() const;
 
-    inline void set_ticks(const Fraction &f) { duration_ = f; }
+    inline void set_ticks(const Fraction &f) {
+        record_rhythm_write(*this);
+        duration_ = f;
+    }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -389,7 +392,10 @@ public:
 
     inline Fraction ticks() const { return len_; }
 
-    inline void set_ticks(const Fraction &f) { len_ = f; }
+    inline void set_ticks(const Fraction &f) {
+        record_rhythm_write(*this);
+        len_ = f;
+    }
 
     inline Fraction end_tick() const { return tick_ + len_; }
 
@@ -598,7 +604,7 @@ public:
 
     inline bool play_spanner() const { return play_spanner_; }
 
-    inline void set_play_spanner(bool p) { play_spanner_ = p; }
+    void set_play_spanner(bool p);
 
     inline Anchor anchor() const { return static_cast<Anchor>(element_type_traits(type()).spanner_anchor); }
 

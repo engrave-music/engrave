@@ -237,7 +237,14 @@ static loia::Optional<NormalizeSpan> measure_local_span(const EngravingObject &o
         case ElementType::NOTEDOT:
         case ElementType::STEM:
         case ElementType::HOOK:
-        case ElementType::FINGERING: break;
+        case ElementType::FINGERING:
+        case ElementType::DYNAMIC:
+        case ElementType::EXPRESSION:
+        case ElementType::STAFF_TEXT:
+        case ElementType::SYSTEM_TEXT:
+        case ElementType::REHEARSAL_MARK:
+        case ElementType::SYMBOL:
+        case ElementType::FERMATA: break;
         case ElementType::SEGMENT:
             if (to_segment(&object)->is_chord_rest_type()) break;
             reason = normalize_dep::signatures;
@@ -259,7 +266,16 @@ static loia::Optional<NormalizeSpan> measure_local_span(const EngravingObject &o
     return NormalizeSpan{measure->tick(), measure->end_tick()};
 }
 
-void engrave::score::record_normalize_change(EngravingObject &object) {
+static bool local_line(const EngravingObject &object) {
+    if (object.type() == ElementType::SLUR) {
+        const auto *slur = to_slur(&object);
+        return !slur->is_incoming() && !slur->is_outgoing();
+    }
+    return (object.is_hairpin() || object.is_text_line() || object.is_pedal() || object.is_vibrato()) &&
+           to_spanner(&object)->anchor() == Spanner::Anchor::SEGMENT;
+}
+
+void engrave::score::record_normalize_change(EngravingObject &object, bool adding) {
     Score *score = object.score();
     if (!score) return;
     MasterScore &master = *score->master_score();
@@ -272,6 +288,27 @@ void engrave::score::record_normalize_change(EngravingObject &object) {
     if (!tracking.classified_edit && tracking.running_depth == 0) {
         record_document_full(master, normalize_dep::general);
         return;
+    }
+    // A newly attached ordinary line has no old search range. If both
+    // endpoints are local, only its own anchors need derivation. Further
+    // property writes on the same new line join this work item.
+    auto &state = score->normalize_state;
+    if (tracking.classified_edit && !state.running && local_line(object)) {
+        const auto &line = *to_spanner(&object);
+        const auto id = SpannerId{line.dom_id()};
+        // linked_clone records the link before changing ownership to the
+        // excerpt. The subsequent attachment supplies the actual score.
+        if (!adding && !score->spanner_map().contains(id)) return;
+        if (adding || state.added_spanner_ids.contains(id)) {
+            const auto *bar = score->tick2measure(line.tick());
+            if (bar && bar->tick() <= line.tick() && line.tick() < line.tick2() && line.tick2() <= bar->end_tick()) {
+                tracking.edit_spans.push_back({bar->tick(), bar->end_tick()});
+                if (state.added_spanner_ids.insert(id).second) state.added_spanners.push_back(id);
+                if (!state.dirty()) state.scope = NormalizeState::Scope::MEASURES;
+                ++state.generation;
+                return;
+            }
+        }
     }
     NormalizeDeps reason = 0;
     if (const auto span = measure_local_span(object, reason)) {
@@ -338,11 +375,19 @@ static bool for_span_measures(Score &score, const NormalizeSpan &span, F &&visit
 }
 
 // A dirty span qualifies when it still starts a measure and nothing in it
-// reaches another measure: no spanner of the score's map overlaps it (slurs,
-// hairpins, trills, ottavas, voltas, pedals) and no rhythm event in it has a
+// reaches another measure. Check registered lines and reject events with a
 // tie, note-anchored line, tuplet, lyric or cross-staff move.
 static bool span_is_local(Score &score, const NormalizeSpan &span) {
-    if (!score.spanner_map().find_overlapping(span.start.ticks(), span.end.ticks()).empty()) return false;
+    for (const auto &hit : score.spanner_map().find_overlapping(span.start.ticks(), span.end.ticks())) {
+        // Pitch, marks and appearance cannot change the selected chord or
+        // segment. The index includes lines merely touching a boundary.
+        const auto *line = hit.value;
+        const auto *session = score.master_score()->mutation_session();
+        if (!session->is_active() || session->impact.scope > EditScope::TrackLocal || (session->impact.effects & edit_effect::rhythm) ||
+            !local_line(*line) ||
+            (line->tick() < span.end && line->tick2() > span.start && (line->tick() < span.start || line->tick2() > span.end)))
+            return false;
+    }
     return for_span_measures(score, span, [](Measure *measure) {
         if (measure->is_mm_rest()) return false;
         for (const Segment &segment : measure->segments()) {
@@ -438,15 +483,18 @@ static bool run_dirty_content(Score &score, const NormalizeOptions &options, Nor
     return true;
 }
 
-static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scores, NormalizeOptions options, bool run_derive,
-                             bool run_repair) {
+template <typename Scores>
+static void normalize_scores(MasterScore &master, const Scores &scores, NormalizeOptions options, bool run_derive, bool run_repair) {
     auto &tracking = master.normalize_tracking;
     auto &stats = tracking.stats;
     loia::Vec<Score *> work;
     for (auto *score : scores) {
-        if (needs_normalization(*score, options, run_repair)) work.push_back(score);
+        if (needs_normalization(*score, options, run_repair))
+            work.push_back(score);
+        else
+            ++stats.scores_skipped;
     }
-    stats.scores_skipped += scores.size() - work.size();
+
     if (work.empty()) return;
 
     // When repairs run, pull any repair debt deferred by earlier mid-batch
@@ -462,6 +510,9 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
     // whole-score normalization, global phases included.
     bool narrow = !tracking.force_full && options.mode == NormalizeMode::TRANSACTION;
     for (auto *score : work) narrow = narrow && narrow_eligible(*score, options);
+    // A stale playback cache can predate the edit (e.g. after loading).
+    // Refresh it independently of the dirty measure spans.
+    if (narrow && master.repeat_list_stale()) master.update_repeat_list(false);
 
     for (auto *score : work) {
         auto &state = score->normalize_state;
@@ -505,7 +556,19 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
                     return true;
                 });
             }
+            if (run_derive) {
+                for (auto id : score->normalize_state.added_spanners) {
+                    if (!score->spanner_map().contains(id)) continue;
+                    if (auto *line = resolve_dom_handle(score, id)) {
+                        detail::derive_spanner_anchor(*line);
+                        ++stats.local_spanners;
+                    }
+                }
+            }
         }
+        // A load may already have rebuilt both lists but deferred tie cleanup.
+        // Consume it in the same phase as the full path, before lyric repair.
+        if (run_repair && master.repeat_ties_pending()) detail::repair_tie_jumps(master, options);
         bool escalated = false;
         for (auto *score : work) {
             auto &state = score->normalize_state;
@@ -582,6 +645,10 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
         }
         // Writes that reached a score after its content pass (linked copies
         // written by a later score) are the next run's work.
+        if (run_derive) {
+            state.added_spanners.clear();
+            state.added_spanner_ids.clear();
+        }
         state.scope = state.pending_scope;
         state.spans = loia::move(state.pending_spans);
         state.deps = state.pending_deps;
@@ -598,17 +665,17 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
 }
 
 void engrave::score::derive_state(MasterScore &master, NormalizeOptions options) {
-    auto scores = master.score_list();
+    auto scores = master.score_list_view();
     normalize_scores(master, scores, options, /*run_derive=*/true, /*run_repair=*/false);
 }
 
 void engrave::score::repair_document(MasterScore &master, NormalizeOptions options) {
-    auto scores = master.score_list();
+    auto scores = master.score_list_view();
     normalize_scores(master, scores, options, /*run_derive=*/false, /*run_repair=*/true);
 }
 
 void engrave::score::normalize_document(MasterScore &master, NormalizeOptions options) {
-    auto scores = master.score_list();
+    auto scores = master.score_list_view();
     normalize_scores(master, scores, options, /*run_derive=*/true, /*run_repair=*/true);
 }
 

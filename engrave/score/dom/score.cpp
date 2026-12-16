@@ -1012,6 +1012,7 @@ static void rebase_stave_sharing_tracks(Score &score, loia::usize old_staff_coun
 }
 
 void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
+    record_rhythm_write(*this);
     if (!staff || !staff->part()) {
         return;
     }
@@ -1075,6 +1076,7 @@ void Score::append_staff(Staff *staff) {
     LOIA_DEBUG_ASSERT(!staff->dom_id().is_null());
     assign_id_if_need(*staff);
     staff->part()->append_staff(staff);
+    record_rhythm_write(*this);
     staves_.push_back(EngravingObject::dom_handle(staff));
     spanner_.change_staff_parts(nstaves() - 1, nstaves() - 1);
     brackets_.emplace_back();
@@ -1125,6 +1127,7 @@ ID Score::new_part_id() const {
 }
 
 void Score::remove_staff(Staff *staff) {
+    record_rhythm_write(*this);
     staff_idx_t idx = staff->idx();
     rebase_stave_sharing_tracks(*this, staves_.size(),
                                 [idx](staff_idx_t old) { return old == idx ? engrave::base::nidx : old - (old > idx); });
@@ -1372,6 +1375,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
 }
 
 void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
+    record_rhythm_write(*this);
     touch_source_subtree(*this);
     sort_system_objects(dst);
     layout_data_store_->clear();

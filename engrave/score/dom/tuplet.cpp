@@ -208,6 +208,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
 void Tuplet::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) { func(this); }
 
 void Tuplet::add_impl(EngravingItem *e) {
+    record_rhythm_write(*this);
     switch (e->type()) {
         case ElementType::CHORD:
         case ElementType::REST:
@@ -243,6 +244,7 @@ void Tuplet::add_impl(EngravingItem *e) {
 }
 
 void Tuplet::remove_impl(EngravingItem *e) {
+    record_rhythm_write(*this);
     switch (e->type()) {
             //            case ElementType::TEXT:
             //                  if (e == _number)
@@ -400,8 +402,14 @@ bool Tuplet::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::NUMBER_TYPE: set_number_type(TupletNumberType(v.to_int())); break;
         case Pid::BRACKET_TYPE: set_bracket_type(TupletBracketType(v.to_int())); break;
         case Pid::LINE_WIDTH: set_bracket_width(v.value<Spatium>()); break;
-        case Pid::NORMAL_NOTES: ratio_.set_denominator(v.to_int()); break;
-        case Pid::ACTUAL_NOTES: ratio_.set_numerator(v.to_int()); break;
+        case Pid::NORMAL_NOTES:
+            record_rhythm_write(*this);
+            ratio_.set_denominator(v.to_int());
+            break;
+        case Pid::ACTUAL_NOTES:
+            record_rhythm_write(*this);
+            ratio_.set_numerator(v.to_int());
+            break;
         case Pid::P1: user_p1_ = v.value<PointF>(); break;
         case Pid::P2: user_p2_ = v.value<PointF>(); break;
         case Pid::TICK: set_tick(v.value<Fraction>()); break;

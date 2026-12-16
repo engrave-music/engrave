@@ -335,8 +335,11 @@ void EngravingObject::do_set_parent(EngravingObject *p) {
     IF_ASSERT_FAILED(p != this) { return; }
     LOIA_DEBUG_ASSERT(!p || !p->dom_id().is_null());
 
+    const bool rhythm = is_duration_element() || is_segment();
+    if (rhythm) record_rhythm_write(*this);
     detach_from_parent_list();
     parent_ = next_parent;
+    if (rhythm) record_rhythm_write(*this);
     LOIA_DEBUG_ASSERT(layout_owned_ || !is_inherently_layout_owned(type_, p));
     LOIA_DEBUG_ASSERT(layout_owned_ || !(p && p->is_layout_owned()));
 
@@ -715,7 +718,7 @@ void EngravingObject::change_property_impl(Pid id, const PropertyValue &v, Prope
 }
 
 void EngravingObject::notify_property_change(Pid id) {
-    if (note_change(this)) master_score()->cmd_state().changes.changed_property_id_set.insert(id);
+    if (note_change(this, id)) master_score()->cmd_state().changes.changed_property_id_set.insert(id);
 }
 
 //---------------------------------------------------------

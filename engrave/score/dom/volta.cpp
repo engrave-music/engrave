@@ -89,6 +89,7 @@ Volta::Volta(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::VO
 /// \brief sorts the provided list in ascending order
 ///
 void Volta::set_endings(const loia::Vec<int> &l) {
+    record_repeat_write(*this);
     endings_ = l;
     loia::sort(endings_.begin(), endings_.end());
 }

@@ -2099,7 +2099,7 @@ PropertyValue Measure::get_property_impl(Pid property_id) const {
 bool Measure::set_property_impl(Pid property_id, const PropertyValue &value) {
     switch (property_id) {
         case Pid::TIMESIG_NOMINAL: timesig_ = value.value<Fraction>(); break;
-        case Pid::TIMESIG_ACTUAL: len_ = value.value<Fraction>(); break;
+        case Pid::TIMESIG_ACTUAL: set_ticks(value.value<Fraction>()); break;
         case Pid::EXCLUDE_FROM_NUMBERING:
             set_exclude_from_numbering(value.to_bool());
             trigger_layout_all();
