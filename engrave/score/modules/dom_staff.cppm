@@ -884,6 +884,11 @@ public:
     void move_staff_type(const Fraction &from, const Fraction &to);
     StaffType *staff_type(const Fraction &);
     StaffType *set_staff_type(const Fraction &, const StaffType &);
+
+    inline loia::u64 staff_type_entry(const Fraction &tick) const { return staff_type_list_->entry_at(tick.ticks()); }
+
+    inline StaffType *resolve_staff_type(loia::u64 serial) { return staff_type_list_->resolve_entry(serial); }
+
     void remove_staff_type(const Fraction &);
     void staff_type_list_changed(const Fraction &);
 
@@ -1054,24 +1059,19 @@ private:
 
 public:
     inline void clear_dom_links_for_rollback() noexcept {
-        attached_ = nullptr;
+        attached_.reset();
         EngravingItem::clear_dom_links_for_rollback();
     }
 
     inline bool owns_staff_type() const noexcept { return detached_.has_value(); }
 
-    inline const StaffType *staff_type() const { return detached_ ? &*detached_ : attached_; }
-
-    inline StaffType *staff_type() { return detached_ ? &*detached_ : attached_; }
-
-    inline void attach_staff_type(StaffType &st) {
-        detached_.reset();
-        attached_ = &st;
-    }
+    const StaffType *staff_type() const;
+    StaffType *staff_type();
+    void attach_staff_type(Staff &staff, const Fraction &tick);
 
     inline void set_detached_staff_type(const StaffType &st) {
         detached_ = st;
-        attached_ = nullptr;
+        attached_.reset();
     }
 
     inline double lw() const { return lw_; }
@@ -1094,7 +1094,7 @@ private:
     void spatium_changed_impl(double old_value, double new_value);
 
     loia::Optional<StaffType> detached_;
-    StaffType *attached_ = nullptr;
+    loia::Optional<StaffTypeRef> attached_;
     double lw_ = 0.0;
 };
 

@@ -1147,8 +1147,9 @@ bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Pa
         item->add_midi_articulation(a);
     } else if (tag == "Channel" || tag == "channel") {
         auto channel = loia::make_box<InstrChannel>();
-        read(channel.get(), e, part);
+        auto *value = channel.get();
         item->append_channel(loia::move(channel));
+        read(value, e, part, item->channel_ref(item->channel().size() - 1));
     } else if (tag == "clef") { // sets both transposing and concert clef
         int idx = e.int_attribute("staff", 1) - 1;
         ClefType ct = TConv::from_xml(e.read_ascii_text(), ClefType::G);
@@ -1168,7 +1169,7 @@ bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Pa
     return true;
 }
 
-void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
+void TRead::read(InstrChannel *item, XmlReader &e, Part *part, ChannelRef ref) {
     item->set_notify_about_changed_enabled(false);
 
     // synti = 0;
@@ -1237,7 +1238,7 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
     item->set_notify_about_changed_enabled(true);
 
     if ((midi_port != -1 || midi_channel != -1) && part && part->score()->is_master()) {
-        part->master_score()->add_midi_mapping(item, part, midi_port, midi_channel);
+        part->master_score()->add_midi_mapping(ref, part, midi_port, midi_channel);
     }
 }
 
@@ -1289,19 +1290,16 @@ void TRead::read(NamedEventList *item, XmlReader &e) {
 }
 
 void TRead::read(InstrumentChange *c, XmlReader &e, ReadContext &ctx) {
-    Instrument inst;
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "Instrument") {
-            read(&inst, e, ctx, c->part());
+            read(c->instrument(), e, ctx, c->part());
         } else if (tag == "init") {
             c->set_init(e.read_bool());
         } else if (!read_properties(to_text_base(c), e, ctx)) {
             e.unknown();
         }
     }
-
-    c->set_instrument(inst);
 }
 
 void TRead::read(KeyList *item, XmlReader &e, ReadContext &ctx) {
@@ -3568,9 +3566,8 @@ bool TRead::read_properties(Part *p, XmlReader &e, ReadContext &ctx) {
         p->score()->append_staff(staff);
         TRead::read(staff, e, ctx);
     } else if (tag == "Instrument") {
-        auto instr = loia::make_box<Instrument>();
-        read(instr.get(), e, ctx, p);
-        p->set_instrument(loia::move(instr));
+        p->set_instrument(loia::make_box<Instrument>());
+        read(p->primary_instrument(), e, ctx, p);
     } else if (tag == "name") {
         p->instrument()->set_long_name(e.read_text());
     } else if (tag == "color") {

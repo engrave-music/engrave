@@ -42,6 +42,13 @@ export namespace engrave::score {
 struct ImageStoreItem {
     ImageStoreItem(loia::StrView p);
     void dereference(Image *);
+
+    inline void retain_checkpoint() noexcept { ++retained_; }
+
+    inline void release_checkpoint() noexcept { --retained_; }
+
+    inline bool retained() const noexcept { return retained_ != 0; }
+
     void reference(Image *);
 
     inline loia::Vec<loia::u8> &buffer() { return buffer_; }
@@ -67,6 +74,7 @@ struct ImageStoreItem {
 
 private:
 
+    loia::usize retained_ = 0;
     loia::Vec<Image *> references_;
     loia::String type_; // image type (file extension)
     loia::Vec<loia::u8> buffer_;

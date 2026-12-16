@@ -53,9 +53,10 @@ Part::Part(CheckpointCopyTag, const Part &other)
       primary_instrument_(other.primary_instrument_ ?
                               loia::Optional<loia::Box<Instrument>>(loia::make_box<Instrument>(**other.primary_instrument_)) :
                               loia::nullopt),
-      staves_(other.staves_), id_(other.id_), show_(other.show_), soloist_(other.soloist_), hide_when_empty_(other.hide_when_empty_),
-      hide_staves_when_individually_empty_(other.hide_staves_when_individually_empty_), prefer_sharp_flat_(other.prefer_sharp_flat_),
-      harp_diagrams_(other.harp_diagrams_), string_tunings_(other.string_tunings_), shared_part_(other.shared_part_) {}
+      instruments_(other.instruments_), staves_(other.staves_), id_(other.id_), show_(other.show_), soloist_(other.soloist_),
+      hide_when_empty_(other.hide_when_empty_), hide_staves_when_individually_empty_(other.hide_staves_when_individually_empty_),
+      prefer_sharp_flat_(other.prefer_sharp_flat_), harp_diagrams_(other.harp_diagrams_), string_tunings_(other.string_tunings_),
+      shared_part_(other.shared_part_) {}
 
 Part::~Part() {
     const ObjectId self_id = dom_handle();
@@ -118,7 +119,7 @@ const Staff *Part::staff(staff_idx_t idx) const {
 //---------------------------------------------------------
 
 loia::String Part::family_id() const {
-    if (instruments_.empty()) {
+    if (instruments_.at_tick.empty()) {
         return loia::String();
     }
 
@@ -325,7 +326,7 @@ int Part::midi_port() const { return master_score()->midi_port(instrument()->cha
 void Part::set_midi_channel(int ch, int port, const Fraction &tick) {
     InstrChannel *channel = instrument(tick)->channel(0);
     if (channel->channel() == -1) {
-        master_score()->add_midi_mapping(channel, this, port, ch);
+        master_score()->add_midi_mapping(instrument(tick)->channel_ref(0), this, port, ch);
     } else {
         master_score()->update_midi_mapping(channel, this, port, ch);
     }
@@ -336,45 +337,100 @@ void Part::set_midi_channel(int ch, int port, const Fraction &tick) {
 //---------------------------------------------------------
 
 void Part::set_instrument(loia::Box<Instrument> instrument) {
-    instruments_.set_instrument(instrument.get(), main_instrument_tick.ticks());
+    instruments_.at_tick[main_instrument_tick.ticks()] = {InstrumentOwnerKind::PRIMARY, dom_id()};
+    instrument->assign_owner(*this, InstrumentOwnerKind::PRIMARY);
+    if (auto *previous = primary_instrument()) {
+        // A different instrument must not inherit the old playback endpoints,
+        // even when both templates call their first channel "normal".
+        if (previous->id() != instrument->id())
+            previous->clear_channels();
+        else
+            instrument->channel_positions_ = previous->prepare_channels(instrument->channel_);
+        previous->detach_from_master();
+    }
     primary_instrument_ = loia::move(instrument);
+    primary_instrument()->resume_channels();
 }
 
 void Part::set_instrument(const Instrument &instrument) { set_instrument(loia::make_box<Instrument>(instrument)); }
 
-void Part::set_instrument_at(Instrument &instrument, const Fraction &tick) { instruments_.set_instrument(&instrument, tick.ticks()); }
+void Part::set_instrument_at(const InstrumentChange &change, const Fraction &tick) {
+    instruments_.at_tick[tick.ticks()] = {InstrumentOwnerKind::INSTRUMENT_CHANGE, change.dom_id()};
+}
+
+void Part::set_instrument_at(const StaffState &state, const Fraction &tick) {
+    instruments_.at_tick[tick.ticks()] = {InstrumentOwnerKind::STAFF_STATE, state.dom_id()};
+}
 
 //---------------------------------------------------------
 //   removeInstrument
 //---------------------------------------------------------
 
 void Part::remove_instrument(Instrument *instr, const Fraction &tick) {
-    auto i = instruments_.find(tick.ticks());
-    if (i == instruments_.end()) {
+    auto i = instruments_.at_tick.find(tick.ticks());
+    if (i == instruments_.at_tick.end()) {
         LOGD("Part::removeInstrument: not found at tick %d", tick.ticks());
         return;
     }
-    if (i->second != instr) {
-        LOGD("Part::removeInstrument: item at tick %d (%p) != instr (%p)", tick.ticks(), i->second, instr);
+    if (resolve_instrument(i->second) != instr) {
+        LOGD("Part::removeInstrument: item at tick %d (%p) != instr (%p)", tick.ticks(), resolve_instrument(i->second), instr);
         return;
     }
-    instruments_.erase(i);
+    instruments_.at_tick.erase(i);
 }
 
 //---------------------------------------------------------
 //   instrument
 //---------------------------------------------------------
 
-Instrument *Part::instrument(Fraction tick) { return instruments_.instrument(tick.ticks()); }
+Instrument *InstrumentOwnerRef::resolve(const DomPoolStore &pool) const noexcept {
+    switch (kind) {
+        case InstrumentOwnerKind::PRIMARY: {
+            auto *obj = pool.get_object(owner_id);
+            if (!obj || (!obj->is_part() && !obj->is_shared_part())) return nullptr;
+            return static_cast<Part *>(obj)->primary_instrument();
+        }
+        case InstrumentOwnerKind::INSTRUMENT_CHANGE: {
+            auto *change = pool.get_concrete<InstrumentChange>(owner_id);
+            return change ? change->instrument() : nullptr;
+        }
+        case InstrumentOwnerKind::STAFF_STATE: {
+            auto *state = pool.get_concrete<StaffState>(owner_id);
+            return state ? state->instrument() : nullptr;
+        }
+    }
+    return nullptr;
+}
 
-//---------------------------------------------------------
-//   instrument
-//---------------------------------------------------------
+Instrument *Part::resolve_instrument(InstrumentOwnerRef ref) {
+    if (ref.kind == InstrumentOwnerKind::PRIMARY && ref.owner_id == dom_id()) return primary_instrument();
+    return score() ? ref.resolve(*score()->dom_pool()) : nullptr;
+}
 
-const Instrument *Part::instrument(Fraction tick) const { return instruments_.instrument(tick.ticks()); }
+const Instrument *Part::resolve_instrument(InstrumentOwnerRef ref) const {
+    if (ref.kind == InstrumentOwnerKind::PRIMARY && ref.owner_id == dom_id()) {
+        return primary_instrument_ ? primary_instrument_->get() : nullptr;
+    }
+    return score() ? ref.resolve(*score()->dom_pool()) : nullptr;
+}
+
+loia::Pair<int, const Instrument *> InstrumentView::Iterator::operator*() const {
+    return {it->first, part->resolve_instrument(it->second)};
+}
+
+Instrument *Part::instrument(Fraction tick) {
+    const auto *row = instruments_.at(tick.ticks());
+    return row ? resolve_instrument(*row) : nullptr;
+}
+
+const Instrument *Part::instrument(Fraction tick) const {
+    if (const auto *row = instruments_.at(tick.ticks())) return resolve_instrument(*row);
+    static const Instrument fallback;
+    return &fallback;
+}
 
 const Instrument *Part::instrument_by_id(const loia::String &id) const {
-    for (const auto &pair : instruments_) {
+    for (const auto &pair : instruments()) {
         if (pair.second && pair.second->id() == id) {
             return pair.second;
         }
@@ -387,7 +443,11 @@ const Instrument *Part::instrument_by_id(const loia::String &id) const {
 //   instruments
 //---------------------------------------------------------
 
-const InstrumentList &Part::instruments() const { return instruments_; }
+void Part::update_instrument_ids() {
+    for (const auto &[tick, ref] : instruments_.at_tick) {
+        if (auto *value = resolve_instrument(ref)) value->update_instrument_id();
+    }
+}
 
 loia::BTreeMap<int, StringTunings *> Part::string_tunings() const {
     loia::BTreeMap<int, StringTunings *> result;
@@ -499,8 +559,8 @@ void Part::set_short_name(const loia::String &s, const Fraction &tick) { instrum
 //---------------------------------------------------------
 
 void Part::set_long_name_all(const loia::String &s) {
-    for (auto instrument : instruments_) {
-        instrument.second->set_long_name(s);
+    for (const auto &[tick, ref] : instruments_.at_tick) {
+        if (auto *value = resolve_instrument(ref)) value->set_long_name(s);
     }
 }
 
@@ -509,8 +569,8 @@ void Part::set_long_name_all(const loia::String &s) {
 //---------------------------------------------------------
 
 void Part::set_short_name_all(const loia::String &s) {
-    for (auto instrument : instruments_) {
-        instrument.second->set_short_name(s);
+    for (const auto &[tick, ref] : instruments_.at_tick) {
+        if (auto *value = resolve_instrument(ref)) value->set_short_name(s);
     }
 }
 
@@ -592,7 +652,7 @@ InstrumentTrackIdList Part::instrument_track_id_list() const {
     InstrumentTrackIdList result;
     loia::HashSet<loia::String> seen;
 
-    for (const auto &pair : instruments_) {
+    for (const auto &pair : instruments()) {
         if (!pair.second) {
             continue;
         }
@@ -608,7 +668,7 @@ InstrumentTrackIdList Part::instrument_track_id_list() const {
 InstrumentTrackIdSet Part::instrument_track_id_set() const {
     InstrumentTrackIdSet result;
 
-    for (const auto &pair : instruments_) {
+    for (const auto &pair : instruments()) {
         if (!pair.second) {
             continue;
         }
@@ -632,22 +692,22 @@ void Part::insert_time(const Fraction &tick, const Fraction &len) {
     if (len < Fraction(0, 1)) {
         // Drop timeline references in the removed range. Undo can reinsert their annotations.
 
-        auto si = instruments_.lower_bound(tick.ticks());
-        auto ei = instruments_.lower_bound((tick - len).ticks());
-        instruments_.erase(si, ei);
+        auto si = instruments_.at_tick.lower_bound(tick.ticks());
+        auto ei = instruments_.at_tick.lower_bound((tick - len).ticks());
+        instruments_.at_tick.erase(si, ei);
 
         // remove harp pedal diagrams between tickpo >= tick
         harp_diagrams_.erase(harp_diagrams_.lower_bound(tick.ticks()), harp_diagrams_.lower_bound((tick - len).ticks()));
     }
 
-    InstrumentList il;
+    InstrumentTimeline::Rows il;
 
-    const auto first = instruments_.lower_bound(tick.ticks());
-    for (auto it = first; it != instruments_.end(); ++it) {
+    const auto first = instruments_.at_tick.lower_bound(tick.ticks());
+    for (auto it = first; it != instruments_.at_tick.end(); ++it) {
         il[it->first + len.ticks()] = it->second;
     }
-    instruments_.erase(first, instruments_.end());
-    instruments_.insert(il.begin(), il.end());
+    instruments_.at_tick.erase(first, instruments_.at_tick.end());
+    instruments_.at_tick.insert(il.begin(), il.end());
 
     loia::BTreeMap<int, HarpPedalDiagramId> hd2;
     for (auto h = harp_diagrams_.lower_bound(tick.ticks()); h != harp_diagrams_.end();) {

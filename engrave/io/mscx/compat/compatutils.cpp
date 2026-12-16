@@ -244,14 +244,10 @@ static void reregister_instrument_changes(Score *score) {
         }
         for (Segment &seg : to_measure(mb)->segments()) {
             for (EngravingItem *annotation : seg.annotations()) {
-                Instrument *instr = nullptr;
                 if (annotation->is_instrument_change()) {
-                    instr = to_instrument_change(annotation)->instrument();
+                    annotation->part()->set_instrument_at(*to_instrument_change(annotation), seg.tick());
                 } else if (annotation->is_staff_state() && to_staff_state(annotation)->staff_state_type() == StaffStateType::INSTRUMENT) {
-                    instr = to_staff_state(annotation)->instrument();
-                }
-                if (instr) {
-                    annotation->part()->set_instrument_at(*instr, seg.tick());
+                    annotation->part()->set_instrument_at(*to_staff_state(annotation), seg.tick());
                 }
             }
         }

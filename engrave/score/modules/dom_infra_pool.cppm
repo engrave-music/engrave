@@ -309,6 +309,8 @@ struct DomPoolStore {
     loia::u64 total_live() const noexcept;
     void release_all_empty_chunks() noexcept;
 
+    // Test observer for unrelated owner discovery, distinct from ordered snapshot copies.
+    loia::usize *live_scan_counter = nullptr;
     DomPoolSnapshot capture_snapshot() const;
     void restore_snapshot(DomPoolSnapshot &&snap);
 
@@ -765,7 +767,7 @@ struct TypedDomPool {
         return snap;
     }
 
-    void restore_snapshot(PoolSnapshot &&snap) {
+    void restore_snapshot(PoolSnapshot &&snap, bool defer_finalization = false) {
         LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
 
         // Advance the pool incarnation before any storage can be reused.
@@ -891,6 +893,23 @@ struct TypedDomPool {
             max_gen_ = min_gen_;
         }
 
+        if (!defer_finalization) finalize_snapshot(snap);
+    }
+
+    void finalize_snapshot(PoolSnapshot &snap) {
+        // Visit only restored slots, after all owners have their final addresses.
+        if constexpr (
+            requires(T &v) { v.rebind_after_restore(); } || requires(T &v) { v.rebind_jump_points_after_restore(); } ||
+            requires(T &v) { v.rebind_realized_harmony_after_restore(); } || requires(T &v) { v.rebind_store_item_after_restore(); }) {
+            for (loia::usize i = 0; i < snap.constructed; ++i) {
+                const auto idx = snap.entries[i].slot_idx;
+                auto *obj = payload(*chunks_[idx / ChunkSize], idx % ChunkSize);
+                if constexpr (requires { obj->rebind_after_restore(); }) obj->rebind_after_restore();
+                if constexpr (requires { obj->rebind_jump_points_after_restore(); }) obj->rebind_jump_points_after_restore();
+                if constexpr (requires { obj->rebind_realized_harmony_after_restore(); }) obj->rebind_realized_harmony_after_restore();
+                if constexpr (requires { obj->rebind_store_item_after_restore(); }) obj->rebind_store_item_after_restore();
+            }
+        }
         snap.reset();
     }
 

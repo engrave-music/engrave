@@ -134,7 +134,29 @@ export extern "C++" {
         loia::Vec<DomId> inputs;
     };
 
+    // Optional, per-document fault injection for the atomic rollback oracle.
+    enum struct RollbackPoint : loia::u8 { NONE, NESTED, FRAME, METADATA, BREAK_REMOVED, LOCK_INSTALLED, UNLOCKED, AUTHORED, PREPARE };
+
+    struct RollbackObserver {
+        RollbackPoint point = RollbackPoint::NONE;
+        loia::usize index = 0;
+        bool reached = false;
+        loia::Vec<loia::usize> completed;
+    };
+
     struct MutationSession {
+        RollbackObserver *rollback_observer = nullptr;
+
+        inline bool reject_after(RollbackPoint point, loia::usize index = 0) {
+            if (!rollback_observer || rollback_observer->point != point || rollback_observer->index != index) return false;
+            rollback_observer->reached = true;
+            return true;
+        }
+
+        inline void completed_step(loia::usize index) {
+            if (rollback_observer) rollback_observer->completed.push_back(index);
+        }
+
         EditImpact impact;
         void record_write(EngravingObject &object, Pid property = Pid::END, bool adding = false);
         void record_row(EngravingObject &object);

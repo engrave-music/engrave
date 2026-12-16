@@ -51,15 +51,15 @@ const StaffType &StaffTypeList::staff_type(const Fraction &tick) const {
     }
 
     if (staff_type_changes_.empty()) {
-        return first_staff_type_;
+        return first_staff_type_.value;
     }
 
     auto i = staff_type_changes_.upper_bound(tick.ticks());
     if (i == staff_type_changes_.begin()) {
-        return first_staff_type_;
+        return first_staff_type_.value;
     }
 
-    return *(--i)->second;
+    return (--i)->second.value;
 }
 
 //---------------------------------------------------------
@@ -70,14 +70,14 @@ StaffType &StaffTypeList::staff_type(const Fraction &tick) {
     LOIA_DEBUG_ASSERT(!tick.negative());
 
     if (staff_type_changes_.empty()) {
-        return first_staff_type_;
+        return first_staff_type_.value;
     }
 
     auto i = staff_type_changes_.upper_bound(tick.ticks());
     if (i == staff_type_changes_.begin()) {
-        return first_staff_type_;
+        return first_staff_type_.value;
     }
-    return *(--i)->second;
+    return (--i)->second.value;
 }
 
 //---------------------------------------------------------
@@ -88,39 +88,42 @@ StaffType *StaffTypeList::set_staff_type(const Fraction &tick, const StaffType &
     LOIA_DEBUG_ASSERT(!tick.negative());
 
     if (tick.is_zero()) {
-        first_staff_type_ = st;
-        return &first_staff_type_;
+        first_staff_type_.value = st;
+        return &first_staff_type_.value;
     }
-
     auto i = staff_type_changes_.find(tick.ticks());
-    StaffType *nst;
     if (i == staff_type_changes_.end()) {
-        auto k = staff_type_changes_.emplace(tick.ticks(), loia::make_box<StaffType>(st));
-        nst = k.first->second.get();
+        const auto serial = issue_entry_serial();
+        i = staff_type_changes_.emplace(tick.ticks(), StaffTypeEntry{serial, st}).first;
+        ticks_.emplace(serial, tick.ticks());
     } else {
-        *i->second = st;
-        nst = i->second.get();
+        i->second.value = st;
     }
-    return nst;
+    return &i->second.value;
 }
 
-//---------------------------------------------------------
-//   removeStaffType
-//---------------------------------------------------------
+loia::u64 StaffTypeList::entry_at(int tick) const {
+    if (!tick) return first_staff_type_.serial;
+    const auto i = staff_type_changes_.find(tick);
+    return i == staff_type_changes_.end() ? 0 : i->second.serial;
+}
+
+StaffType *StaffTypeList::resolve_entry(loia::u64 serial) {
+    if (serial == first_staff_type_.serial) return &first_staff_type_.value;
+    const auto i = ticks_.find(serial);
+    if (i == ticks_.end()) return nullptr;
+    auto entry = staff_type_changes_.find(i->second);
+    return entry != staff_type_changes_.end() && entry->second.serial == serial ? &entry->second.value : nullptr;
+}
 
 bool StaffTypeList::remove_staff_type(const Fraction &tick) {
-    LOIA_DEBUG_ASSERT(!tick.negative());
     if (tick.is_zero()) {
-        first_staff_type_ = StaffType();
+        first_staff_type_ = StaffTypeEntry{issue_entry_serial(), {}};
         return true;
     }
-
     auto i = staff_type_changes_.find(tick.ticks());
-
-    if (i == staff_type_changes_.end()) {
-        return false;
-    }
-
+    if (i == staff_type_changes_.end()) return false;
+    ticks_.erase(i->second.serial);
     staff_type_changes_.erase(i);
     return true;
 }
@@ -130,9 +133,18 @@ bool StaffTypeList::is_staff_type_start_from(const Fraction &tick) const {
 }
 
 void StaffTypeList::move_staff_type(const Fraction &from, const Fraction &to) {
-    StaffType tmp = staff_type(from);
+    if (from == to) return;
+    const auto serial = entry_at(from.ticks());
+    if (!serial) return;
+    StaffTypeEntry moved{serial, staff_type(from)};
     remove_staff_type(from);
-    set_staff_type(to, tmp);
+    if (to.is_zero()) {
+        first_staff_type_ = loia::move(moved);
+    } else {
+        remove_staff_type(to);
+        staff_type_changes_.emplace(to.ticks(), loia::move(moved));
+        ticks_.emplace(serial, to.ticks());
+    }
 }
 
 //---------------------------------------------------------

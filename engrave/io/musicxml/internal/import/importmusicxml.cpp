@@ -54,11 +54,7 @@ Err import_music_xml_document(Score *score, const loia::String & /*name*/, const
         res = pass2.parse(parsed);
     }
 
-    for (const Part *part : score->parts()) {
-        for (const auto &pair : part->instruments()) {
-            pair.second->update_instrument_id();
-        }
-    }
+    for (Part *part : score->parts()) part->update_instrument_ids();
 
     // Hand the parsers' messages to the caller's DiagScope<String>: they explain a
     // failed import, and a caller may also surface them for a partial one.

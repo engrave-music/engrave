@@ -2992,11 +2992,7 @@ Err import_gtp(MasterScore *score, engrave::base::io::IODevice *io, bool experim
             score->last_measure()->set_end_bar_line_type(BarLineType::END, false);
         }
 
-        for (Part *part : score->parts()) {
-            for (const auto &pair : part->instruments()) {
-                pair.second->update_instrument_id();
-            }
-        }
+        for (Part *part : score->parts()) part->update_instrument_ids();
 
         score->update_ticks_and_time_sig_map();
         for (Part *p : score->parts()) {

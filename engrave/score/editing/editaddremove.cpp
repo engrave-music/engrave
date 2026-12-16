@@ -898,7 +898,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
             // transpose root score; parts will follow
             if (score->is_master() && nis->staff()->transpose(tick_start) != old_v) {
                 auto i = part->instruments().upper_bound(tick_start.ticks());
-                Fraction tick_end = i == part->instruments().end() ? Fraction(-1, 1) : Fraction::from_ticks(i->first);
+                Fraction tick_end = i == part->instruments().end() ? Fraction(-1, 1) : Fraction::from_ticks((*i).first);
                 Transpose::transposition_changed(this, part, old_v, tick_start, tick_end);
             }
         } else if (element->is_breath()) {

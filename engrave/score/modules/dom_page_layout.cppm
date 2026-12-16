@@ -880,18 +880,19 @@ public:
     ~Image();
 
     inline void clear_dom_links_for_rollback() noexcept {
-        store_item_ = nullptr;
+        if (checkpoint_reference_) {
+            store_item_->release_checkpoint();
+            store_item_ = nullptr;
+            checkpoint_reference_ = false;
+        }
         BSymbol::clear_dom_links_for_rollback();
     }
 
-    inline void detach_store_item_for_rollback() { set_store_item(nullptr); }
-
     inline void rebind_store_item_after_restore() {
-        ImageStoreItem *saved = store_item_;
-        store_item_ = nullptr;
-        if (saved) {
-            set_store_item(saved);
-        }
+        if (!checkpoint_reference_) return;
+        store_item_->reference(this);
+        store_item_->release_checkpoint();
+        checkpoint_reference_ = false;
     }
 
     bool load_from_store(loia::StrView store_path);
@@ -961,6 +962,7 @@ private:
     void set_store_item(ImageStoreItem *item);
 
     ImageStoreItem *store_item_ = nullptr;
+    bool checkpoint_reference_ = false;
     loia::String store_path_;            // the path of the img in the ImageStore
     engrave::base::draw::Pixmap buffer_; // cached rendering
     SizeF size_;                         // in absolute or spatium units

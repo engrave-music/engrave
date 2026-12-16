@@ -6730,7 +6730,7 @@ static void midi_instrument(XmlWriter &xml, const loia::usize part_nr, const int
  Used to generate instrument numbers for a multi-instrument part
  */
 
-static void init_instr_map(MusicXmlInstrumentMap &im, const InstrumentList &il, const Score * /*score*/) {
+static void init_instr_map(MusicXmlInstrumentMap &im, const InstrumentView &il, const Score * /*score*/) {
     im.clear();
     for (const auto &pair : il) {
         const Instrument *instr = pair.second;

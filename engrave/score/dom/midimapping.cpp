@@ -50,6 +50,56 @@ import :score;
  */
 
 namespace engrave::score {
+InstrChannel *MidiMapping::bound_channel() const noexcept {
+    return bound_ && master_score_ ? bound_->resolve(*master_score_->dom_pool()) : nullptr;
+}
+
+loia::u64 MasterScore::bind_channel(ChannelRef ref, InstrChannel *main, bool excerpt, loia::u64 id) {
+    auto *bound = ref.resolve(*dom_pool());
+    if (!bound || !main) loia::panic("invalid MIDI binding endpoint");
+    if (!id) id = issue_entry_serial();
+    if (!excerpt) mapping_positions_.emplace(id, midi_mapping_.size());
+    channel_bindings_[ref].push_back({id, loia::make_box<PartChannelSettingsLink>(main, bound, excerpt)});
+    return id;
+}
+
+void MasterScore::unbind_channel(ChannelRef ref, loia::u64 id) {
+    mapping_positions_.erase(id);
+    auto it = channel_bindings_.find(ref);
+    if (it == channel_bindings_.end()) return;
+    it->second.erase_if([id](const Binding &entry) { return entry.id == id; });
+    if (it->second.empty()) channel_bindings_.erase(it);
+}
+
+void MasterScore::suspend_channel(ChannelRef ref, InstrChannel *next) {
+    auto it = channel_bindings_.find(ref);
+    if (it == channel_bindings_.end()) return;
+    if (!next) {
+        for (const auto &entry : it->second) {
+            auto position = mapping_positions_.find(entry.id);
+            if (position == mapping_positions_.end()) continue;
+            auto &mapping = midi_mapping_[position->second];
+            mapping.bound_.reset();
+            mapping.binding_id_ = 0;
+            mapping_positions_.erase(position);
+        }
+        channel_bindings_.erase(it);
+        return;
+    }
+    next->subscriptions_.entries.reserve(it->second.size());
+    for (auto &entry : it->second) {
+        auto *old = entry.link->bound_channel();
+        if (old) next->channel_ = old->channel();
+        entry.link->reconnect(nullptr);
+    }
+}
+
+void MasterScore::resume_channel(ChannelRef ref, InstrChannel *next) {
+    auto it = channel_bindings_.find(ref);
+    if (it == channel_bindings_.end()) return;
+    for (auto &entry : it->second) entry.link->reconnect(next);
+}
+
 Part *MidiMapping::part() noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
 
 const Part *MidiMapping::part() const noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
@@ -185,10 +235,28 @@ void MasterScore::rebuild_excerpts_midi_mapping() {
                     (*i_local) = (*i_master);
                     continue;
                 }
+                loia::Vec<bool> matched(nchannels);
+                bool all_matched = true;
                 for (loia::usize c = 0; c < nchannels; ++c) {
                     InstrChannel *c_local = i_local->channel(static_cast<int>(c));
-                    const InstrChannel *c_master = i_master->channel(static_cast<int>(c));
+                    const InstrChannel *c_master = nullptr;
+                    for (loia::usize m = 0; m < nchannels; ++m) {
+                        if (matched[m]) continue;
+                        const InstrChannel *cand = i_master->channel(static_cast<int>(m));
+                        if (cand->name() == c_local->name()) {
+                            matched[m] = true;
+                            c_master = cand;
+                            break;
+                        }
+                    }
+                    if (!c_master) {
+                        all_matched = false;
+                        break;
+                    }
                     c_local->set_channel(c_master->channel());
+                }
+                if (!all_matched) {
+                    (*i_local) = (*i_master);
                 }
             }
         }
@@ -206,14 +274,17 @@ void MasterScore::reorder_midi_mapping() {
     for (Part *part : parts()) {
         for (const auto &pair : part->instruments()) {
             const Instrument *instr = pair.second;
-            for (InstrChannel *channel : instr->channel()) {
-                if (midi_mapping_[sequence_number].part() == part && midi_mapping_[sequence_number].link_.bound_channel() == channel) {
+            for (loia::usize i = 0; i < instr->channel().size(); ++i) {
+                auto *channel = instr->channel_ref(i).resolve(*dom_pool());
+                if (midi_mapping_[sequence_number].part() == part && midi_mapping_[sequence_number].bound_channel() == channel) {
                     sequence_number++;
                     continue;
                 }
 
                 const int should_be = channel->channel();
                 swap(midi_mapping_[sequence_number], midi_mapping_[should_be]);
+                mapping_positions_[midi_mapping_[sequence_number].binding_id_] = sequence_number;
+                mapping_positions_[midi_mapping_[should_be].binding_id_] = should_be;
                 midi_mapping_[sequence_number].articulation()->set_channel(sequence_number);
                 channel->set_channel(sequence_number);
                 midi_mapping_[should_be].articulation()->set_channel(should_be);
@@ -230,11 +301,15 @@ void MasterScore::reorder_midi_mapping() {
 //---------------------------------------------------------
 
 void MasterScore::remove_deleted_midi_mapping() {
+    auto disconnect = [&](const MidiMapping &mm) {
+        if (mm.bound_) unbind_channel(*mm.bound_, mm.binding_id_);
+    };
     int remove_offset = 0;
     int mapping_size = int(midi_mapping_.size());
     for (int index = 0; index < mapping_size; index++) {
         Part *part = midi_mapping(index)->part();
         if (!part || !engrave::base::contains(parts(), part)) {
+            disconnect(midi_mapping_[index]);
             remove_offset++;
             continue;
         }
@@ -242,20 +317,22 @@ void MasterScore::remove_deleted_midi_mapping() {
         bool channel_exists = false;
         for (const auto &pair : part->instruments()) {
             const Instrument *instr = pair.second;
-            channel_exists = (midi_mapping_[index].articulation()->channel() != -1 &&
-                              engrave::base::contains(instr->channel(), midi_mapping_[index].link_.bound_channel()) &&
+            channel_exists = (midi_mapping_[index].articulation()->channel() != -1 && midi_mapping_[index].bound_ &&
+                              midi_mapping_[index].bound_->owner.resolve(*dom_pool()) == instr && midi_mapping_[index].bound_channel() &&
                               !(midi_mapping_[index].port() == -1 && midi_mapping_[index].channel() == -1));
             if (channel_exists) {
                 break;
             }
         }
         if (!channel_exists) {
+            disconnect(midi_mapping_[index]);
             remove_offset++;
             continue;
         }
         // Let's do a left shift by 'removeOffset' items if necessary
         if (index != 0 && remove_offset != 0) {
             midi_mapping_[index - remove_offset] = loia::move(midi_mapping_[index]);
+            mapping_positions_[midi_mapping_[index - remove_offset].binding_id_] = index - remove_offset;
 
             const int chan_val = midi_mapping_[index - remove_offset].articulation()->channel();
             midi_mapping_[index - remove_offset].articulation()->set_channel(chan_val - remove_offset);
@@ -287,19 +364,20 @@ void MasterScore::update_midi_mapping() {
         for (const auto &pair : part->instruments()) {
             const Instrument *instr = pair.second;
             const bool use_drumset = instr->use_drumset();
-            for (InstrChannel *channel : instr->channel()) {
-                do_update_midi_mapping(occupied_midi_channels, search_midi_mapping_from, part, channel, use_drumset);
+            for (loia::usize i = 0; i < instr->channel().size(); ++i) {
+                do_update_midi_mapping(occupied_midi_channels, search_midi_mapping_from, part, instr->channel_ref(i), use_drumset);
             }
         }
     }
 }
 
 void MasterScore::do_update_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, Part *part,
-                                         InstrChannel *channel, bool use_drumset) {
+                                         ChannelRef ref, bool use_drumset) {
+    auto *channel = ref.resolve(*dom_pool());
     bool channel_exists = false;
     for (const MidiMapping &mapping : midi_mapping_) {
         const bool valid_channel_index = channel->channel() >= 0 && channel->channel() < static_cast<int>(midi_mapping_.size());
-        if (channel == mapping.link_.bound_channel() && valid_channel_index) {
+        if (channel == mapping.bound_channel() && valid_channel_index) {
             channel_exists = true;
             break;
         }
@@ -318,7 +396,7 @@ void MasterScore::do_update_midi_mapping(loia::HashSet<int> &occupied_midi_chann
             midi_channel = nm % 16;
         }
 
-        add_midi_mapping(channel, part, midi_port, midi_channel);
+        add_midi_mapping(ref, part, midi_port, midi_channel);
         return;
     }
 
@@ -347,16 +425,19 @@ void MasterScore::do_update_midi_mapping(loia::HashSet<int> &occupied_midi_chann
 //   addMidiMapping
 //---------------------------------------------------------
 
-void MasterScore::add_midi_mapping(InstrChannel *channel, Part *part, int midi_port, int midi_channel) {
+void MasterScore::add_midi_mapping(ChannelRef ref, Part *part, int midi_port, int midi_channel) {
     if (!part->score()->is_master()) {
         return;
     }
 
+    auto *channel = ref.resolve(*dom_pool());
+    if (!channel) loia::panic("missing MIDI channel owner");
     MidiMapping mm;
     mm.master_score_ = this;
     mm.part_ = EngravingObject::dom_handle(part);
     mm.articulation_ = loia::make_box<InstrChannel>(*channel);
-    mm.link_ = PartChannelSettingsLink(mm.articulation(), channel, /* excerpt */ false);
+    mm.bound_ = ref;
+    mm.binding_id_ = bind_channel(ref, mm.articulation(), false);
 
     mm.port_ = midi_port;
     mm.channel_ = midi_channel;

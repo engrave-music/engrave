@@ -261,7 +261,7 @@ static bool change_authored(Score &score, const AuthoredTarget &target, Pid pid,
     if (session->is_active()) return apply();
     auto checkpoint = ScoreCheckpoint::capture(master);
     session->begin();
-    if (apply() && session->prepare_commit() && session->commit_prepared()) return true;
+    if (apply() && !session->reject_after(RollbackPoint::AUTHORED) && session->prepare_commit() && session->commit_prepared()) return true;
     const bool changed = master.cmd_state().mutation_count != 0;
     session->end_for_rollback();
     if (changed) loia::move(checkpoint).rollback(master);

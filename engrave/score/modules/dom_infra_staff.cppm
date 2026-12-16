@@ -1062,6 +1062,16 @@ export namespace engrave::score {
 //    to keep track of staff type changes
 //---------------------------------------------------------
 
+struct StaffTypeRef {
+    StaffId staff;
+    loia::u64 entry;
+};
+
+struct StaffTypeEntry {
+    loia::u64 serial;
+    StaffType value;
+};
+
 struct StaffTypeList {
     StaffType &staff_type(const Fraction &);
     const StaffType &staff_type(const Fraction &f) const;
@@ -1074,18 +1084,14 @@ struct StaffTypeList {
 
     loia::Pair<int, int> staff_type_range(const Fraction &) const;
 
-    inline const loia::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
+    inline const auto &staff_type_changes() const { return staff_type_changes_; }
 
-    inline void copy_from_for_checkpoint(const StaffTypeList &other) {
-        first_staff_type_ = other.first_staff_type_;
-        staff_type_changes_.clear();
-        for (const auto &[tick, st] : other.staff_type_changes_) {
-            staff_type_changes_.emplace(tick, loia::make_box<StaffType>(*st));
-        }
-    }
+    loia::u64 entry_at(int tick) const;
+    StaffType *resolve_entry(loia::u64 serial);
 
 private:
-    StaffType first_staff_type_; // staff type at tick 0
-    loia::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;
+    StaffTypeEntry first_staff_type_{issue_entry_serial(), {}};
+    loia::FlatMap<int, StaffTypeEntry> staff_type_changes_;
+    loia::FlatMap<loia::u64, int> ticks_;
 };
 } // namespace engrave::score

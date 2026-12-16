@@ -197,6 +197,6 @@ ImageStoreItem *ImageStore::add(loia::StrView name, loia::Span<const loia::u8> b
 //---------------------------------------------------------
 
 void ImageStore::clear_unused() {
-    items_.erase_if([](const auto &item) { return !item->is_used(); });
+    items_.erase_if([](const auto &item) { return !item->is_used() && !item->retained(); });
 }
 } // namespace engrave::score

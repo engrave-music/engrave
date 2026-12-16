@@ -37,16 +37,20 @@ InstrumentChange::InstrumentChange(EngravingObject *parent)
     : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
     init_element_style(&::engrave::score::instrument_change_style);
     instrument_ = loia::make_box<Instrument>();
+    instrument()->assign_owner(*this, InstrumentOwnerKind::INSTRUMENT_CHANGE);
 }
 
 InstrumentChange::InstrumentChange(const Instrument &i, EngravingObject *parent)
     : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
     init_element_style(&::engrave::score::instrument_change_style);
     instrument_ = loia::make_box<Instrument>(i);
+    instrument()->assign_owner(*this, InstrumentOwnerKind::INSTRUMENT_CHANGE);
 }
 
 InstrumentChange::InstrumentChange(const InstrumentChange &other)
-    : TextBase(other), instrument_(loia::make_box<Instrument>(*other.instrument())), init_(other.init_) {}
+    : TextBase(other), instrument_(loia::make_box<Instrument>(*other.instrument())), init_(other.init_) {
+    instrument()->assign_owner(*this, InstrumentOwnerKind::INSTRUMENT_CHANGE);
+}
 
 loia::Vec<KeySig *> InstrumentChange::key_sigs(bool all) const {
     loia::Vec<KeySig *> keysigs;

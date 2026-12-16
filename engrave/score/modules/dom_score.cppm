@@ -371,6 +371,7 @@ struct ScoreListView {
 struct Score : EngravingObject {
 private:
     // Declared first so score_slots_, dom_pool_, and link_pool_ outlive all DOM children and layout teardown.
+    bool master_tearing_down_ = false;
     loia::Optional<loia::Box<ScoreSlotTable>> owned_score_slots_;
     ScoreSlotTable *score_slots_ = nullptr;
     loia::Optional<loia::Box<DomPoolStore>> owned_dom_pool_;
@@ -753,6 +754,10 @@ public:
 
     void bind_layout_data_store(rendering::score::LayoutDataStore *store);
 
+    inline bool is_tearing_down() const noexcept { return master_tearing_down_; }
+
+    inline void mark_tearing_down() noexcept { master_tearing_down_ = true; }
+
     inline DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
 
     inline DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
@@ -1122,6 +1127,10 @@ struct MidiMapping {
 
     inline PartId part_id() const noexcept { return part_; }
 
+    inline const auto &bound() const noexcept { return bound_; }
+
+    InstrChannel *bound_channel() const noexcept;
+
     inline InstrChannel *articulation() { return articulation_ ? articulation_->get() : nullptr; }
 
     inline const InstrChannel *articulation() const { return articulation_ ? articulation_->get() : nullptr; }
@@ -1141,7 +1150,8 @@ private:
     loia::Optional<loia::Box<InstrChannel>> articulation_;
     signed char port_ = 0;
     signed char channel_ = 0;
-    PartChannelSettingsLink link_;
+    loia::Optional<ChannelRef> bound_;
+    loia::u64 binding_id_ = 0;
 };
 
 static_assert(sizeof(Score) < 2000 && sizeof(MStyle) <= 24);
@@ -1248,7 +1258,7 @@ public:
 
     inline MidiMapping *midi_mapping(int channel) { return &midi_mapping_[channel]; }
 
-    void add_midi_mapping(InstrChannel *channel, Part *part, int midi_port, int midi_channel);
+    void add_midi_mapping(ChannelRef ref, Part *part, int midi_port, int midi_channel);
     void update_midi_mapping(InstrChannel *channel, Part *part, int midi_port, int midi_channel);
 
     inline int midi_port(int idx) const { return midi_mapping_[idx].port(); }
@@ -1309,7 +1319,7 @@ private:
 
     void update_midi_mapping();
     void do_update_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, Part *part,
-                                InstrChannel *channel, bool use_drumset);
+                                ChannelRef ref, bool use_drumset);
 
     friend struct CheckpointAccess;
     friend struct Score;
@@ -1331,7 +1341,22 @@ private:
 
     // Owns released Box<Excerpt> pointers in score order for score_list() and checkpoint identity.
     loia::Vec<Excerpt *> excerpts_;
-    loia::Vec<PartChannelSettingsLink> playback_settings_links_;
+
+    struct Binding {
+        loia::u64 id;
+        loia::Box<PartChannelSettingsLink> link;
+    };
+
+    // The reverse index owns the live listeners. Neither moves of the mapping
+    // vector nor checkpoint copies can transfer a subscription by accident.
+    loia::FlatMap<ChannelRef, loia::Vec<Binding>> channel_bindings_;
+    loia::Vec<loia::Pair<ChannelRef, loia::u64>> playback_settings_links_;
+    loia::FlatMap<loia::u64, loia::usize> mapping_positions_;
+    friend struct Instrument;
+    void suspend_channel(ChannelRef ref, InstrChannel *next);
+    void resume_channel(ChannelRef ref, InstrChannel *next);
+    loia::u64 bind_channel(ChannelRef ref, InstrChannel *main, bool excerpt, loia::u64 id = 0);
+    void unbind_channel(ChannelRef ref, loia::u64 id);
     Score *playback_score_ = nullptr;
 
     bool read_only_ = false;

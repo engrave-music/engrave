@@ -43,7 +43,10 @@ void DomPoolStore::restore_snapshot(DomPoolSnapshot &&snap) {
     LOIA_DEBUG_ASSERT(snap.data_.has_value());
     DomPoolSnapshot::Data &data = **snap.data_;
     pools_->for_each_slot([&data]<typename Entry>(DomPoolSlot<Entry> &slot) {
-        slot.pool.restore_snapshot(loia::move(static_cast<DomPoolSnapshotSlot<Entry> &>(data).snap));
+        slot.pool.restore_snapshot(loia::move(static_cast<DomPoolSnapshotSlot<Entry> &>(data).snap), true);
+    });
+    pools_->for_each_slot([&data]<typename Entry>(DomPoolSlot<Entry> &slot) {
+        slot.pool.finalize_snapshot(static_cast<DomPoolSnapshotSlot<Entry> &>(data).snap);
     });
     snap.data_.reset();
 }

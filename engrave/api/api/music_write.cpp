@@ -206,7 +206,7 @@ struct LaneBuilder {
         const auto *origin = staff.origin_part(from);
         const auto &instruments = origin->instruments();
         const auto change = instruments.upper_bound(from.ticks());
-        if (change != instruments.end() && public_fraction(Tick::from_ticks(change->first)) < public_fraction(to))
+        if (change != instruments.end() && public_fraction(Tick::from_ticks((*change).first)) < public_fraction(to))
             return invalid("an event cannot sustain across an instrument change inside a measure");
         if (staff.part()->is_shared_part()) {
             for (const auto &[tick, state] : engrave::score::to_shared_part(staff.part())->authored_states()) {

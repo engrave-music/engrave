@@ -863,7 +863,7 @@ void Segment::add_impl(EngravingItem *el) {
             if (to_staff_state(el)->staff_state_type() == StaffStateType::INSTRUMENT) {
                 StaffState *ss = to_staff_state(el);
                 Part *part = el->part();
-                part->set_instrument_at(*ss->instrument(), tick());
+                part->set_instrument_at(*ss, tick());
             }
             annotations_.push_back(EngravingObject::dom_handle(el));
             break;
@@ -871,7 +871,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::INSTRUMENT_CHANGE: {
             InstrumentChange *is = to_instrument_change(el);
             Part *part = is->part();
-            part->set_instrument_at(*is->instrument(), tick());
+            part->set_instrument_at(*is, tick());
             annotations_.push_back(EngravingObject::dom_handle(el));
             break;
         }

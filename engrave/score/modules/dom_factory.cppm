@@ -1081,12 +1081,14 @@ void DomPoolStore::destroy(T *ptr, loia::u32 slot_index) noexcept {
 template <typename T, typename Fn>
 void DomPoolStore::for_each_live(Fn &&fn) {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
+    if (live_scan_counter) ++*live_scan_counter;
     pools_->typed<T>().for_each_live(loia::forward<Fn>(fn));
 }
 
 template <typename T, typename Fn>
 void DomPoolStore::for_each_live(Fn &&fn) const {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
+    if (live_scan_counter) ++*live_scan_counter;
     pools_->typed<T>().for_each_live(loia::forward<Fn>(fn));
 }
 

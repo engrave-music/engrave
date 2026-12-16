@@ -431,24 +431,7 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
 TEST("LayoutDrift/LockSystemsConflictPreviewAndSectionBreakPreservation") {
     using namespace engrave::score;
 
-    auto doc = open_fixture(R"(<museScore version="5.00"><Score><Division>480</Division>
-<Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
-<Part id="1"><Staff/><trackName>Piano</trackName><Instrument id="piano"/></Part>
-<Staff id="1">
-<Measure><LayoutBreak><eid>S_1</eid><subtype>section</subtype><pause>4.5</pause>
-<startWithLongNames>1</startWithLongNames><startWithMeasureOne>1</startWithMeasureOne>
-<firstSystemIndentation>1</firstSystemIndentation></LayoutBreak>
-<voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>
-<Measure><LayoutBreak><subtype>page</subtype></LayoutBreak>
-<voice><Chord><durationType>whole</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord></voice></Measure>
-<Measure><LayoutBreak><subtype>line</subtype></LayoutBreak>
-<voice><Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure>
-<Measure><LayoutBreak><subtype>nobreak</subtype></LayoutBreak>
-<voice><Chord><durationType>whole</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord></voice></Measure>
-<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>
-<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>
-</Staff></Score></museScore>)");
+    auto doc = lock_conflict_fixture();
     REQUIRE(doc);
     auto &master = read_test::master_of(**doc);
 

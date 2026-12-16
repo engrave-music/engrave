@@ -15,50 +15,13 @@ import engrave.score.playback;
 namespace engrave::score {
 
 struct CheckpointAccess::Impl {
-    enum struct InstrumentOwnerKind : loia::u8 {
-        Primary,
-        InstrumentChange,
-        StaffState,
-    };
-
-    struct InstrumentOwnerRef {
-        InstrumentOwnerKind kind = InstrumentOwnerKind::Primary;
-        DomId owner_id{};
-    };
-
-    struct ChannelOwnerRef {
-        InstrumentOwnerRef instrument;
-        loia::usize channel_idx = 0;
-    };
-
-    struct PartInstrumentEntry {
-        int tick = 0;
-        InstrumentOwnerRef owner;
-    };
-
-    struct PartInstrumentsRebind {
-        DomId part_id{};
-        loia::Vec<PartInstrumentEntry> entries;
-    };
-
-    struct StaffTypeChangeRebind {
-        DomHandle<StaffTypeChange> stc_id{};
-        StaffId staff_id{};
-        int tick = 0;
-    };
-
-    struct TieJumpPointRebind {
-        DomId tie_id{};
-        NoteId owner_note_id{};
-        loia::String jp_id;
-    };
-
     struct MidiMappingSnapshot {
         PartId part_id{};
         loia::Optional<loia::Box<InstrChannel>> articulation;
         signed char port = 0;
         signed char channel = 0;
-        loia::Optional<ChannelOwnerRef> bound_channel;
+        loia::Optional<ChannelRef> bound_channel;
+        loia::u64 binding_id = 0;
     };
 
     struct LinkGroupPoolSnapshot {
@@ -161,10 +124,6 @@ struct CheckpointAccess::Impl {
         loia::String file_path;
 
         ScoreSnapshot master_score;
-
-        loia::Vec<PartInstrumentsRebind> part_instruments;
-        loia::Vec<StaffTypeChangeRebind> staff_type_changes;
-        loia::Vec<TieJumpPointRebind> tie_jump_points;
     };
 
     // Style and chord list images are reused while the live values keep the
@@ -326,25 +285,6 @@ struct CheckpointAccess::Impl {
         score.owned_children_.clear();
     }
 
-    static Instrument *resolve_instrument_owner(const DomPoolStore &dom_pool, const InstrumentOwnerRef &ref) noexcept {
-        switch (ref.kind) {
-            case InstrumentOwnerKind::Primary: {
-                EngravingObject *obj = dom_pool.get_object(ref.owner_id);
-                if (!obj || (!obj->is_part() && !obj->is_shared_part())) return nullptr;
-                return static_cast<Part *>(obj)->primary_instrument();
-            }
-            case InstrumentOwnerKind::InstrumentChange: {
-                auto *ic = dom_pool.get_concrete<InstrumentChange>(ref.owner_id);
-                return ic ? ic->instrument() : nullptr;
-            }
-            case InstrumentOwnerKind::StaffState: {
-                auto *ss = dom_pool.get_concrete<StaffState>(ref.owner_id);
-                return ss ? ss->instrument() : nullptr;
-            }
-        }
-        return nullptr;
-    }
-
     // Purge non-Score side slots (e.g. layout-cloned items whose LayoutPool storage
     // is destroyed on rollback) so the restored EIDRegister never holds dangling pointers.
     static void purge_layout_side_slots(const MasterScore &master, const State &data, EIDRegister &reg) {
@@ -417,95 +357,6 @@ struct CheckpointAccess::Impl {
             data.eid_register = *reg.checkpoint_image_;
         }
 
-        // Index Instrument* and InstrChannel* owners for Part::instruments_ and MidiMapping rebind.
-        loia::HashMap<const Instrument *, InstrumentOwnerRef> instr_owners;
-        loia::HashMap<const InstrChannel *, ChannelOwnerRef> channel_owners;
-
-        auto register_instrument_channels = [&](const Instrument *instr, InstrumentOwnerRef owner_ref) {
-            if (!instr) return;
-            const auto &channels = instr->channel();
-            for (loia::usize i = 0; i < channels.size(); ++i) {
-                if (channels[i]) {
-                    channel_owners.insert_or_assign(channels[i], ChannelOwnerRef{owner_ref, i});
-                }
-            }
-        };
-
-        dom_pool.for_each_live<InstrumentChange>([&](DomId id, const InstrumentChange &ic) {
-            if (const Instrument *instr = ic.instrument()) {
-                const InstrumentOwnerRef ref{InstrumentOwnerKind::InstrumentChange, id};
-                instr_owners.insert_or_assign(instr, ref);
-                register_instrument_channels(instr, ref);
-            }
-        });
-        dom_pool.for_each_live<StaffState>([&](DomId id, const StaffState &ss) {
-            if (const Instrument *instr = ss.instrument()) {
-                const InstrumentOwnerRef ref{InstrumentOwnerKind::StaffState, id};
-                instr_owners.insert_or_assign(instr, ref);
-                register_instrument_channels(instr, ref);
-            }
-        });
-
-        auto capture_part_instruments = [&](DomId part_id, const Part &part) {
-            const InstrumentOwnerRef primary_ref{InstrumentOwnerKind::Primary, part_id};
-            const Instrument *primary = part.primary_instrument();
-            register_instrument_channels(primary, primary_ref);
-
-            if (part.instruments().empty()) return;
-            PartInstrumentsRebind rebind;
-            rebind.part_id = part_id;
-            rebind.entries.reserve(part.instruments().size());
-            for (const auto &[tick, instr_ptr] : part.instruments()) {
-                if (!instr_ptr) continue;
-                if (instr_ptr == primary) {
-                    rebind.entries.push_back({tick, primary_ref});
-                } else if (auto it = instr_owners.find(instr_ptr); it != instr_owners.end()) {
-                    rebind.entries.push_back({tick, it->second});
-                }
-            }
-            data.part_instruments.push_back(loia::move(rebind));
-        };
-
-        dom_pool.for_each_live<Part>(capture_part_instruments);
-        dom_pool.for_each_live<SharedPart>(
-            [&](DomId part_id, const SharedPart &sp) { capture_part_instruments(part_id, static_cast<const Part &>(sp)); });
-
-        // Index StaffType* owners for non-owning StaffTypeChange rebind.
-        loia::HashMap<const StaffType *, loia::Pair<StaffId, int>> staff_type_owners;
-        dom_pool.for_each_live<Staff>([&](DomId id, const Staff &staff) {
-            const StaffId sid{id};
-            const StaffTypeList &stl = *staff.staff_type_list_;
-            staff_type_owners.insert_or_assign(&stl.staff_type(Fraction(0, 1)), loia::Pair<StaffId, int>{sid, 0});
-            for (const auto &[tick, st_box] : stl.staff_type_changes()) {
-                staff_type_owners.insert_or_assign(st_box.get(), loia::Pair<StaffId, int>{sid, tick});
-            }
-        });
-        dom_pool.for_each_live<StaffTypeChange>([&](DomId id, const StaffTypeChange &stc) {
-            if (stc.owns_staff_type() || !stc.staff_type()) return;
-            if (auto it = staff_type_owners.find(stc.staff_type()); it != staff_type_owners.end()) {
-                data.staff_type_changes.push_back(
-                    StaffTypeChangeRebind{DomHandle<StaffTypeChange>{id}, it->second.first, it->second.second});
-            } else if (const Staff *st = stc.staff()) {
-                data.staff_type_changes.push_back(
-                    StaffTypeChangeRebind{DomHandle<StaffTypeChange>{id}, st->dom_handle<Staff>(), stc.tick().ticks()});
-            }
-        });
-
-        // Capture Tie / LaissezVib / PartialTie jump_point_ rebinds.
-        auto capture_tie_jump_point = [&](DomId id, const Tie &tie) {
-            if (TieJumpPoint *jp = tie.jump_point()) {
-                Note *owner_note = jp->jump_point_list() ? jp->jump_point_list()->note() : nullptr;
-                if (owner_note) {
-                    data.tie_jump_points.push_back(TieJumpPointRebind{id, owner_note->dom_handle<Note>(), jp->id()});
-                }
-            }
-        };
-        dom_pool.for_each_live<Tie>(capture_tie_jump_point);
-        dom_pool.for_each_live<LaissezVib>(
-            [&](DomId id, const LaissezVib &lv) { capture_tie_jump_point(id, static_cast<const Tie &>(lv)); });
-        dom_pool.for_each_live<PartialTie>(
-            [&](DomId id, const PartialTie &pt) { capture_tie_jump_point(id, static_cast<const Tie &>(pt)); });
-
         // Capture MasterScore scalars, sigmap, midi_mapping_, automation, and scores/excerpts.
         data.source_revision = master.source_revision_;
         data.saved_revision = master.saved_revision_;
@@ -536,10 +387,9 @@ struct CheckpointAccess::Impl {
             }
             snap.port = mm.port_;
             snap.channel = mm.channel_;
-            if (const InstrChannel *bound = mm.link_.bound_channel()) {
-                if (auto it = channel_owners.find(bound); it != channel_owners.end()) {
-                    snap.bound_channel = it->second;
-                }
+            if (mm.bound_ && mm.bound_->resolve(*master.dom_pool())) {
+                snap.bound_channel = mm.bound_;
+                snap.binding_id = mm.binding_id_;
             }
             data.midi_mapping.push_back(loia::move(snap));
         }
@@ -603,13 +453,14 @@ struct CheckpointAccess::Impl {
             }
         }
 
-        // Step 2: Detach playback channel listeners, MIDI mappings, repeat caches, and live ImageStoreItem references.
+        // Step 2: Detach playback channel listeners, MIDI mappings, and repeat caches.
         master.expanded_repeat_list_->reset_for_rollback();
         master.non_expanded_repeat_list_->reset_for_rollback();
         master.playback_settings_links_.clear();
         master.playback_score_ = nullptr;
+        master.channel_bindings_.clear();
+        master.mapping_positions_.clear();
         master.midi_mapping_.clear();
-        dom_pool.for_each_live<Image>([](Image &img) { img.detach_store_item_for_rollback(); });
 
         // Step 3: Collect newly-created Excerpt shells, discard postponed deletions & detached buffers without deleting DOM/snapshotted Excerpts.
         auto is_snapshotted_excerpt = [&](const Excerpt *ex) {
@@ -637,7 +488,6 @@ struct CheckpointAccess::Impl {
 
         // Step 4: Restore all 105 TypedDomPool<T>s, then re-attach ImageStoreItem references before Step 5's ~Score().
         dom_pool.restore_snapshot(loia::move(data.dom_pools));
-        dom_pool.for_each_live<Image>([](Image &img) { img.rebind_store_item_after_restore(); });
 
         // Step 5: Delete newly-created Excerpt shells after clearing their Score handle containers.
         master.excerpts_.clear();
@@ -731,42 +581,7 @@ struct CheckpointAccess::Impl {
         master.is_simple_midi_mapping_ = data.is_simple_midi_mapping;
         master.file_path_ = loia::move(data.file_path);
 
-        // Step 7: Post-restore pointer rebinds and derived-state invalidation.
-        dom_pool.for_each_live<Measure>([](Measure &m) { m.rebind_after_restore(); });
-        dom_pool.for_each_live<Harmony>([](Harmony &h) { h.rebind_realized_harmony_after_restore(); });
-        dom_pool.for_each_live<Note>([](Note &n) { n.rebind_jump_points_after_restore(); });
-
-        for (const TieJumpPointRebind &rebind : data.tie_jump_points) {
-            EngravingObject *tie_obj = dom_pool.get_object(rebind.tie_id);
-            Note *owner_note = dom_pool.get(rebind.owner_note_id);
-            if (!tie_obj || !owner_note) continue;
-            TieJumpPoint *jp = owner_note->tie_jump_points()->find_jump_point(rebind.jp_id);
-            if (jp) {
-                static_cast<Tie *>(tie_obj)->set_jump_point(jp);
-            }
-        }
-
-        for (const PartInstrumentsRebind &rebind : data.part_instruments) {
-            EngravingObject *part_obj = dom_pool.get_object(rebind.part_id);
-            if (!part_obj || (!part_obj->is_part() && !part_obj->is_shared_part())) continue;
-            auto *part = static_cast<Part *>(part_obj);
-            InstrumentList &list = part->mut_instruments_for_rollback();
-            list.clear();
-            for (const PartInstrumentEntry &entry : rebind.entries) {
-                if (Instrument *instr = resolve_instrument_owner(dom_pool, entry.owner)) {
-                    list.set_instrument(instr, entry.tick);
-                }
-            }
-        }
-
-        for (const StaffTypeChangeRebind &rebind : data.staff_type_changes) {
-            auto *stc = dom_pool.get(rebind.stc_id);
-            auto *staff = dom_pool.get(rebind.staff_id);
-            if (!stc || !staff || stc->owns_staff_type()) continue;
-            auto *st = staff->staff_type(Fraction::from_ticks(rebind.tick));
-            stc->attach_staff_type(*st);
-        }
-
+        // Step 7: all DOM owners have their final addresses. Recreate runtime listeners.
         master.midi_mapping_.reserve(data.midi_mapping.size());
         for (MidiMappingSnapshot &mm_snap : data.midi_mapping) {
             MidiMapping mm;
@@ -775,15 +590,9 @@ struct CheckpointAccess::Impl {
             mm.articulation_ = loia::move(mm_snap.articulation);
             mm.port_ = mm_snap.port;
             mm.channel_ = mm_snap.channel;
-            if (mm.articulation_ && mm_snap.bound_channel) {
-                if (Instrument *instr = resolve_instrument_owner(dom_pool, mm_snap.bound_channel->instrument)) {
-                    const auto &channels = instr->channel();
-                    if (mm_snap.bound_channel->channel_idx < channels.size()) {
-                        if (InstrChannel *bound = channels[mm_snap.bound_channel->channel_idx]) {
-                            mm.link_ = PartChannelSettingsLink(mm.articulation(), bound, /* excerpt */ false);
-                        }
-                    }
-                }
+            if (mm_snap.bound_channel && mm_snap.bound_channel->resolve(*master.dom_pool())) {
+                mm.bound_ = mm_snap.bound_channel;
+                mm.binding_id_ = master.bind_channel(*mm.bound_, mm.articulation(), false, mm_snap.binding_id);
             }
             master.midi_mapping_.push_back(loia::move(mm));
         }

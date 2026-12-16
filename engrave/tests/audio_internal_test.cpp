@@ -1895,8 +1895,12 @@ TEST("AudioInternal/ScopedInstrumentChangeAtMeasureRepeatUsesSourceInstrument") 
     const auto change_tick = master->first_measure()->next_measure()->tick();
     engrave::score::Instrument changed(*part->instrument());
     changed.set_id("viola");
-    part->set_instrument_at(changed, change_tick);
-    const auto remove = loia::make_defer([&] { part->remove_instrument(&changed, change_tick); });
+    auto *owner = engrave::score::Factory::create_instrument_change(master->first_measure()->next_measure()->first(), changed);
+    part->set_instrument_at(*owner, change_tick);
+    const auto remove = loia::make_defer([&] {
+        part->remove_instrument(owner->instrument(), change_tick);
+        delete owner;
+    });
     const auto tracks = engrave::runtime::engine_audio_tracks(master);
     REQUIRE(tracks);
     REQUIRE(tracks->size() == 2u);

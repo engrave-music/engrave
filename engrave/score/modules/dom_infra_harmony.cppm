@@ -764,7 +764,15 @@ export namespace engrave::score {
 
 // Items of TieJumpPointList
 // Stores information about an endpoint
+struct JumpPointRef {
+    NoteId list_owner;
+    loia::String id;
+    loia::u64 serial;
+};
+
 struct TieJumpPoint {
+    inline loia::u64 serial() const noexcept { return serial_; }
+
     TieJumpPoint(Note *note, bool active, int idx, bool following_note);
 
     inline TieJumpPoint() {}
@@ -791,6 +799,8 @@ struct TieJumpPoint {
     inline TieJumpPointList *jump_point_list() { return jump_point_list_; }
 
 private:
+    friend struct TieJumpPointList;
+    loia::u64 serial_ = 0;
     NoteId note_{};
     Score *score_ = nullptr;
     bool active_ = false;
@@ -836,6 +846,22 @@ struct TieJumpPointList {
     Score *owner_score() const;
 
     TieJumpPoint *find_jump_point(const loia::String &id);
+
+    inline TieJumpPoint *resolve_point(const JumpPointRef &ref) {
+        // Append-only until clear. The ordered point vector is its own serial index.
+        loia::usize first = 0, end = jump_points_.size();
+        while (first < end) {
+            const auto mid = first + (end - first) / 2;
+            auto *point = jump_points_[mid].get();
+            if (point->serial() == ref.serial) return point->id() == ref.id ? point : nullptr;
+            if (point->serial() < ref.serial)
+                first = mid + 1;
+            else
+                end = mid;
+        }
+        return nullptr;
+    }
+
     void toggle_jump_point(const loia::String &id);
 
     void add_tie_to_score(TieJumpPoint *jump_point);

@@ -69,7 +69,7 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
         hide_when_empty_ = staff.hide_when_empty_;
         color_ = staff.color_;
         user_dist_ = staff.user_dist_;
-        staff_type_list_->copy_from_for_checkpoint(*staff.staff_type_list_);
+        *staff_type_list_ = *staff.staff_type_list_;
         for (loia::usize v = 0; v < ::engrave::score::voices; ++v) {
             channel_list_[v] = staff.channel_list_[v];
             playback_voice_[v] = staff.playback_voice_[v];
@@ -936,7 +936,7 @@ void Staff::init(const Staff *s) {
 
     set_staff_type(Fraction(0, 1), s->staff_type_list_->staff_type(Fraction(0, 1)));
     for (const auto &st_pair : s->staff_type_list_->staff_type_changes()) {
-        const StaffType &st = *st_pair.second;
+        const StaffType &st = st_pair.second.value;
         StaffType new_staff_type(st);
         set_staff_type(Fraction::from_ticks(st_pair.first), new_staff_type);
     }

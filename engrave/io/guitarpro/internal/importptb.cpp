@@ -1276,11 +1276,7 @@ Err PowerTab::read() {
         s->set_plain_text(engrave::base::text_ops::from_utf8(name));
         m->add(s);
     }
-    for (Part *part : score->parts()) {
-        for (const auto &pair : part->instruments()) {
-            pair.second->update_instrument_id();
-        }
-    }
+    for (Part *part : score->parts()) part->update_instrument_ids();
     return Err::NO_ERROR;
 }
 } // namespace engrave::io::guitarpro

@@ -206,6 +206,15 @@ enum struct DomPoolKind : loia::u8 {
     LayoutPool = 2,
 };
 
+// Issuance is outside checkpoint images. Detached builders can issue before
+// adoption, and even an aborted insertion can never alias a subsequent entry.
+inline loia::u64 issue_entry_serial() noexcept {
+    static loia::Atomic<loia::u64> next{1};
+    const auto serial = next.fetch_add(1, loia::MemoryOrder::Relaxed);
+    if (!serial) loia::panic("DOM entry serial exhausted");
+    return serial;
+}
+
 struct DomId {
     static constexpr loia::u32 layout_pool_bit = 0x80000000u;
     static constexpr loia::u32 slot_mask = 0x7FFFFFFFu;

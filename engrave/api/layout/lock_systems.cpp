@@ -295,6 +295,8 @@ Result<Step> prepare(EditContext &context, const LockSystems &op) {
                 if (!lock.start_mb() || !lock.end_mb()) continue;
                 if (lock.start_mb()->is_before_or_equal(bounds->second) && lock.end_mb()->is_after_or_equal(bounds->first)) {
                     EditSystemLocks::remove_system_lock(lock);
+                    if (score.mutation_session()->reject_after(engrave::score::RollbackPoint::UNLOCKED))
+                        return fail(ErrorCode::EDIT_REJECTED, "rejected after unlock");
                 }
             }
             return {};
@@ -328,7 +330,9 @@ Result<Step> prepare(EditContext &context, const LockSystems &op) {
         }
 
         for (const auto &[start_m, end_m] : *groups) {
-            EditSystemLocks::add_system_lock(RangeLock(start_m, end_m));
+            if (!EditSystemLocks::add_system_lock(RangeLock(start_m, end_m)) ||
+                score.mutation_session()->reject_after(engrave::score::RollbackPoint::LOCK_INSTALLED))
+                return fail(ErrorCode::EDIT_REJECTED, "rejected during system locking");
         }
         return {};
     };

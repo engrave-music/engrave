@@ -44,9 +44,6 @@ TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note
       following_note_(following_note) {
     LOIA_DEBUG_ASSERT(!note || !note->dom_id().is_null());
     id_ = "jumpPoint" + engrave::base::text_ops::number(idx);
-    if (active && note && note->tie_back()) {
-        note->tie_back()->set_jump_point(this);
-    }
 }
 
 Note *TieJumpPoint::note() const {
@@ -75,15 +72,21 @@ void TieJumpPoint::change_active(bool v) {
 
 TieJumpPoint *TieJumpPointList::add(Note *target, bool active, int index, bool following) {
     auto item = loia::make_box<TieJumpPoint>(target, active, index, following);
+    record_repeat_write(*note_);
     item->set_jump_point_list(this);
+    item->serial_ = issue_entry_serial();
     jump_points_.push_back(loia::move(item));
-    return jump_points_.back().get();
+    auto *point = jump_points_.back().get();
+    if (active && target && target->tie_back()) target->tie_back()->set_jump_point(point);
+    return point;
 }
 
 void TieJumpPointList::clear() {
+    if (jump_points_.empty()) return;
+    record_repeat_write(*note_);
     for (const auto &jump_point : jump_points_) {
         Tie *end_tie = jump_point->end_tie();
-        if (!end_tie) {
+        if (!end_tie || end_tie->jump_point() != jump_point.get()) {
             continue;
         }
         end_tie->set_jump_point(nullptr);

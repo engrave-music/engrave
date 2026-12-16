@@ -265,11 +265,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
     score->file_division_ = Constants::division;
 
     // Make sure every instrument has an instrumentId set.
-    for (Part *part : score->parts()) {
-        for (const auto &pair : part->instruments()) {
-            pair.second->update_instrument_id();
-        }
-    }
+    for (Part *part : score->parts()) part->update_instrument_ids();
 
     for (auto it = ctx.legacy_mmrests.begin(); it != ctx.legacy_mmrests.end();) {
         if (it->first->score() != score) {

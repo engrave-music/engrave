@@ -579,6 +579,8 @@ Result<void> EditContext::run_nested(Nested &nested) {
         if (selected) {
             scoped_score_ = *selected;
             applied = nested.steps[i](*this);
+            if (applied && master().mutation_session()->reject_after(engrave::score::RollbackPoint::NESTED, i))
+                return fail(ErrorCode::EDIT_REJECTED, "rejected after nested step");
         }
         if (!applied) {
             applied.error().op_index = i;
@@ -661,6 +663,7 @@ Result<EditResult> BatchGuard::execute_mix(loia::Vec<Step> steps, EditMode mode)
             }
             break;
         }
+        context_.master().mutation_session()->completed_step(i);
         ++result.applied;
     }
     if (context_.mixes_) {
@@ -774,7 +777,7 @@ bool can_use_edit_journal(MasterScore &master, const Batch &batch) {
 
 loia::Optional<Result<EditResult>> BatchGuard::try_journal(const Batch &batch, loia::Vec<Step> &steps) {
     auto &master = context_.master();
-    if (!can_use_edit_journal(master, batch)) return loia::nullopt;
+    if (master.mutation_session()->rollback_observer || !can_use_edit_journal(master, batch)) return loia::nullopt;
     EditJournal journal;
     journal.publications.reserve(steps.size());
     journal.created_types.resize(steps.size(), engrave::score::ElementType::INVALID);
@@ -874,6 +877,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
             }
             break;
         }
+        session->completed_step(i);
         applied_ops.push_back(i);
         ++context_.epoch_;
     }
@@ -884,7 +888,9 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode, Ed
             session->prepare_rhythm_neutral_commit();
         else
             prepared = session->prepare_commit();
-        if (!prepared) {
+        if (!validated && prepared && session->reject_after(engrave::score::RollbackPoint::PREPARE)) {
+            failure = Error{ErrorCode::EDIT_REJECTED, "rejected after preparation"};
+        } else if (!prepared) {
             failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", prepared.error())};
         } else {
             assign_missing_ids(master);

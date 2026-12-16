@@ -73,6 +73,7 @@ MasterScore::MasterScore(const EngravingServices &services)
 MasterScore::MasterScore(const EngravingServices &services, const MStyle &s) : MasterScore{services} { set_style(s); }
 
 MasterScore::~MasterScore() {
+    mark_tearing_down();
     (*mutation_session_)->cleanup_detached();
     for (auto *excerpt : excerpts_) loia::ignore = loia::Box<Excerpt>::from_raw(excerpt);
     excerpts_.clear();
@@ -108,7 +109,7 @@ void MasterScore::finish_load() {
     // reload rebuilds them. Sync now so playback is stable across reloads.
     for (Part *part : parts()) {
         for (const auto &pair : part->instruments()) {
-            for (InstrChannel *channel : pair.second->channel()) {
+            for (const InstrChannel *channel : pair.second->channel()) {
                 if (InstrChannel *playback = playback_channel(channel)) {
                     playback->set_program(channel->program());
                     playback->set_bank(channel->bank());
@@ -402,6 +403,7 @@ void MasterScore::set_playback_score(Score *score) {
     }
 
     playback_score_ = score;
+    for (const auto &[ref, id] : playback_settings_links_) unbind_channel(ref, id);
     playback_settings_links_.clear();
 
     if (!playback_score_) {
@@ -410,11 +412,12 @@ void MasterScore::set_playback_score(Score *score) {
 
     for (Part *part : score->parts()) {
         for (const auto &pair : part->instruments()) {
-            Instrument *instr = pair.second;
-            for (InstrChannel *ch : instr->channel()) {
-                InstrChannel *p_channel = playback_channel(ch);
+            const Instrument *instr = pair.second;
+            for (loia::usize i = 0; i < instr->channel().size(); ++i) {
+                const auto ref = instr->channel_ref(i);
+                InstrChannel *p_channel = playback_channel(instr->channel(static_cast<int>(i)));
                 IF_ASSERT_FAILED(p_channel) { continue; }
-                playback_settings_links_.emplace_back(p_channel, ch, /* excerpt */ true);
+                playback_settings_links_.emplace_back(ref, bind_channel(ref, p_channel, true));
             }
         }
     }

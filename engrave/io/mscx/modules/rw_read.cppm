@@ -235,7 +235,7 @@ struct TRead {
     static void read_authored_hook(Chord *owner, XmlReader &xml, ReadContext &ctx);
 
     static void read(Instrument *item, XmlReader &xml, ReadContext &ctx, Part *part);
-    static void read(InstrChannel *item, XmlReader &e, Part *part);
+    static void read(InstrChannel *item, XmlReader &e, Part *part, ChannelRef ref = {});
     static void read(InstrumentChange *c, XmlReader &xml, ReadContext &ctx);
 
     static void read(KeyList *item, XmlReader &xml, ReadContext &ctx);

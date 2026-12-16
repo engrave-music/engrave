@@ -40,7 +40,25 @@ double Tie::max_shoulder_height() const { return style().style_absolute(Sid::TIE
 
 Tie::Tie(const ElementType &type, EngravingObject *parent) : SlurTie(type, parent) {}
 
-TieJumpPointList *Tie::start_tie_jump_points() const { return jump_point_ ? jump_point_->jump_point_list() : nullptr; }
+void Tie::set_jump_point(TieJumpPoint *point) {
+    record_repeat_write(*this);
+    if (!point) {
+        jump_point_.reset();
+        return;
+    }
+    auto *owner = point->jump_point_list()->note();
+    jump_point_ = JumpPointRef{owner->dom_handle<Note>(), point->id(), point->serial()};
+}
+
+TieJumpPoint *Tie::jump_point() const {
+    auto *owner = jump_point_ ? resolve(jump_point_->list_owner) : nullptr;
+    return owner ? owner->tie_jump_points()->resolve_point(*jump_point_) : nullptr;
+}
+
+TieJumpPointList *Tie::start_tie_jump_points() const {
+    auto *point = jump_point();
+    return point ? point->jump_point_list() : nullptr;
+}
 
 void Tie::update_possible_jump_points() {
     if (!tie_jump_points()) {
@@ -202,8 +220,7 @@ Tie::Tie(const Tie &t) : Tie(ElementType::TIE, t) {}
 Tie::Tie(ElementType type, const Tie &t) : SlurTie(type, t) {
     is_inside_ = t.is_inside_;
     tie_placement_ = t.tie_placement_;
-    // Jump points must be recalculated for this tie
-    jump_point_ = nullptr;
+    if (is_checkpoint_copy_active()) jump_point_ = t.jump_point_;
 }
 
 PropertyValue Tie::get_property_impl(Pid property_id) const {

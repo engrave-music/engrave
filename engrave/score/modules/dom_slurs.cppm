@@ -403,11 +403,11 @@ public:
     const TieJumpPointList *tie_jump_points_impl() const;
 
     // Incoming ties after repeats
-    inline void set_jump_point(TieJumpPoint *jump_point) { jump_point_ = jump_point; }
+    void set_jump_point(TieJumpPoint *jump_point);
 
     void update_start_tie_on_removal();
 
-    inline TieJumpPoint *jump_point() const { return jump_point_; }
+    TieJumpPoint *jump_point() const;
 
     Tie *start_tie() const;
 
@@ -421,7 +421,7 @@ protected:
     TiePlacement tie_placement_ = TiePlacement::AUTO;
 
     // Jump point information for incoming ties after repeats
-    TieJumpPoint *jump_point_ = nullptr;
+    loia::Optional<JumpPointRef> jump_point_;
     TieJumpPointList *start_tie_jump_points() const;
 };
 

@@ -9,6 +9,7 @@ import engrave.render;
 import engrave.score.editing;
 import engrave.api.internal;
 import engrave.test_core;
+import engrave.test_music_api;
 
 using namespace engrave::score;
 using namespace read_test;
@@ -80,21 +81,13 @@ TEST("InstrumentTemplate/CopyAndAssignmentOwnDrumsetAndArticulations") {
     CHECK(!assigned.drumset);
 }
 
-TEST("InstrumentList/MissingWritableLookupCannotChangeFallback") {
-    InstrumentList first, second;
-    const InstrumentList &read_first = first;
-    const InstrumentList &read_second = second;
-    REQUIRE(read_first.instrument(0));
-    const auto initial = read_first.instrument(0)->track_name();
-    CHECK(first.instrument(0) == nullptr);
-    Instrument instrument;
-    first.set_instrument(&instrument, 10);
-    CHECK(first.instrument(9) == nullptr);
-    REQUIRE(first.instrument(10) == &instrument);
-    first.instrument(10)->set_track_name("Solo");
-    CHECK(read_first.instrument(9)->track_name() == initial);
-    CHECK(read_second.instrument(10)->track_name() == initial);
-    CHECK(second.instrument(10) == nullptr);
+TEST("InstrumentTimeline/MissingWritableLookupCannotChangeFallback") {
+    InstrumentTimeline timeline;
+    CHECK(!timeline.at(0));
+    timeline.at_tick[10] = {InstrumentOwnerKind::PRIMARY, {}};
+    CHECK(!timeline.at(9));
+    REQUIRE(timeline.at(10));
+    CHECK(timeline.at(11) == timeline.at(10));
 }
 
 struct SnapshotPoolPayload {
@@ -404,8 +397,8 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
         stc->set_track(0);
         StaffType custom_st = *staff->staff_type(m1->tick());
         custom_st.set_lines(6);
-        StaffType *stored_st = staff->set_staff_type(m1->tick(), custom_st);
-        stc->attach_staff_type(*stored_st);
+        staff->set_staff_type(m1->tick(), custom_st);
+        stc->attach_staff_type(*staff, m1->tick());
         m1->add(stc);
 
         harm = Factory::create_harmony(seg1);
@@ -428,7 +421,11 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
     }
 
     auto *jp = tied_start->tie_jump_points()->add(tied_end, true, 0, true);
-    existing_tie->set_jump_point(jp);
+    const JumpPointRef initial_point{tied_start->dom_handle<Note>(), jp->id(), jp->serial()};
+    auto *partial = Factory::create_partial_tie(tied_end);
+    auto *laissez = Factory::create_laissez_vib(tied_end);
+    partial->set_jump_point(jp);
+    laissez->set_jump_point(jp);
     REQUIRE(tied_start->tie_jump_points()->find_jump_point("jumpPoint0") == jp);
     REQUIRE(existing_tie->jump_point() == jp);
 
@@ -478,11 +475,20 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
         // Clear TieJumpPointList (nulls Tie::jump_point_).
         tied_start->tie_jump_points()->clear();
         CHECK(existing_tie->jump_point() == nullptr);
+        auto *replacement = tied_start->tie_jump_points()->add(tied_end, true, 0, true);
+        CHECK(replacement->id() == initial_point.id);
+        CHECK(replacement->serial() != initial_point.serial);
+        CHECK(!tied_start->tie_jump_points()->resolve_point(initial_point));
+        CHECK(existing_tie->jump_point() == replacement);
+        CHECK(!partial->jump_point());
+        CHECK(!laissez->jump_point());
 
         // Delete existing Image (drops ImageStoreItem refcount to 0) and create a new Image.
         m1->remove(img);
         delete img;
         CHECK(!img_store_item->is_used());
+        image_store().clear_unused();
+        CHECK(img_store_item->retained());
 
         constexpr loia::StrView extra_svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"></svg>";
         Image *extra_img = Factory::create_image(m1);
@@ -529,6 +535,11 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
     TieJumpPoint *r_jp = r_note->tie_jump_points()->find_jump_point("jumpPoint0");
     REQUIRE(r_jp != nullptr);
     CHECK(r_tie->jump_point() == r_jp);
+    CHECK(r_jp->serial() == initial_point.serial);
+    CHECK(partial->jump_point() == r_jp);
+    CHECK(laissez->jump_point() == r_jp);
+    delete partial;
+    delete laissez;
     CHECK(r_jp->jump_point_list() == r_note->tie_jump_points());
     CHECK(r_jp->jump_point_list()->note() == r_note);
     CHECK(r_jp->active());
@@ -537,10 +548,154 @@ TEST("ScoreCheckpointTest/NonTrivialSubObjectsRebindAndCommitDrop") {
     auto *r_img = master.dom_pool()->get_concrete<Image>(img_id);
     REQUIRE(r_img != nullptr);
     CHECK(r_img->store_item() == img_store_item);
+    CHECK(!img_store_item->retained());
     CHECK(img_store_item->is_used());
 
     master.ensure_layout();
     REQUIRE(master.sanity_check().has_value());
+}
+
+TEST("ScoreCheckpointTest/InstrumentTimelineUsesExactOwnersAcrossShiftsAndReplacement") {
+    auto doc = music_api_test::blank_pair();
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    auto *pool = master.dom_pool();
+    auto *part = master.parts().front();
+    auto *shared = Factory::create_shared_part(&master);
+    auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
+    auto *state = Factory::create_staff_state(segment);
+    auto *change = Factory::create_instrument_change(segment);
+    const auto shared_ref = shared->instrument()->channel_ref(0).owner;
+    CHECK(shared_ref.resolve(*pool) == shared->primary_instrument());
+    const auto old = change->instrument()->channel_ref(0).owner;
+    part->set_instrument_at(*change, {1, 4});
+    part->set_instrument_at(*state, {3, 4});
+    master.rebuild_midi_mapping();
+    const Part &reader = *part;
+    CHECK(!part->instrument({-2, 1}));
+    CHECK(reader.instrument({-2, 1}));
+    CHECK(reader.instrument({-2, 1}) != part->primary_instrument());
+    CHECK(reader.instrument({1, 2}) == change->instrument());
+    CHECK(reader.instrument({1, 1}) == state->instrument());
+    const auto original = part->primary_instrument()->track_name();
+    const auto main = part->primary_instrument()->channel_ref(0).owner;
+    auto checkpoint = ScoreCheckpoint::capture(master);
+    part->insert_time({1, 4}, {1, 4});
+    CHECK(part->instrument({1, 4}) == part->primary_instrument());
+    CHECK(part->instrument({1, 2}) == change->instrument());
+    CHECK(part->instrument({1, 1}) == state->instrument());
+    part->set_instrument(loia::make_box<Instrument>());
+    part->primary_instrument()->set_track_name("replacement");
+    CHECK(main.resolve(*pool)->track_name() == "replacement");
+    delete change;
+    auto *replacement = Factory::create_instrument_change(segment);
+    REQUIRE(!old.resolve(*pool));
+    REQUIRE(!reader.instrument({1, 2}));
+    part->set_instrument_at(*replacement, {1, 2});
+    REQUIRE(reader.instrument({1, 2}) == replacement->instrument());
+    loia::move(checkpoint).rollback(master);
+    REQUIRE(main.resolve(*pool));
+    CHECK(main.resolve(*pool)->track_name() == original);
+    CHECK(reader.instrument({1, 4}) == old.resolve(*pool));
+    CHECK(reader.instrument({3, 4}) == state->instrument());
+    CHECK(shared_ref.resolve(*pool) == shared->primary_instrument());
+    part->remove_instrument(change->instrument(), {1, 4});
+    part->remove_instrument(state->instrument(), {3, 4});
+    master.rebuild_midi_mapping();
+    delete change;
+    delete state;
+    delete shared;
+}
+
+TEST("ScoreCheckpointTest/ChannelIdentitySurvivesReorderAndRollback") {
+    auto doc = music_api_test::blank_pair();
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    auto *part = master.parts().front();
+    auto *pool = master.dom_pool();
+    auto *instrument = part->primary_instrument();
+    auto extra = loia::make_box<InstrChannel>();
+    extra->set_name("other");
+    instrument->append_channel(loia::move(extra));
+    master.rebuild_midi_mapping();
+    const auto a = instrument->channel_ref(0);
+    const auto b = instrument->channel_ref(1);
+    auto *mapping = master.midi_mapping(b.resolve(*pool)->channel());
+    REQUIRE(mapping->bound_channel() == b.resolve(*pool));
+    auto checkpoint = ScoreCheckpoint::capture(master);
+    Instrument reordered(*instrument);
+    reordered.clear_channels();
+    reordered.append_channel(loia::make_box<InstrChannel>(*b.resolve(*pool)));
+    reordered.append_channel(loia::make_box<InstrChannel>(*a.resolve(*pool)));
+    reordered.channel(0)->set_volume(26);
+    const auto original_volume = mapping->articulation()->volume();
+    part->set_instrument(reordered);
+    instrument = part->primary_instrument();
+    CHECK(instrument->channel(0)->volume() == 26);
+    CHECK(mapping->articulation()->volume() == original_volume);
+    REQUIRE(b.resolve(*pool) == instrument->channel(0));
+    REQUIRE(a.resolve(*pool) == instrument->channel(1));
+    REQUIRE(mapping->bound_channel() == b.resolve(*pool));
+    mapping->articulation()->set_volume(37);
+    CHECK(b.resolve(*pool)->volume() == 37);
+    CHECK(a.resolve(*pool)->volume() != 37);
+    master.rebuild_midi_mapping();
+    mapping = master.midi_mapping(b.resolve(*pool)->channel());
+    REQUIRE(mapping->bound_channel() == b.resolve(*pool));
+    instrument->remove_channel(b.resolve(*pool));
+    REQUIRE(!mapping->bound_channel());
+    REQUIRE(!mapping->bound());
+    REQUIRE(!b.resolve(*pool));
+    CHECK(a.resolve(*pool) == instrument->channel(0));
+    instrument->append_channel(loia::make_box<InstrChannel>());
+    const auto provisional = instrument->channel_ref(1);
+    REQUIRE(!b.resolve(*pool));
+    loia::move(checkpoint).rollback(master);
+    REQUIRE(!provisional.resolve(*pool));
+    REQUIRE(b.resolve(*pool));
+    REQUIRE(b.resolve(*pool) == part->primary_instrument()->channel(1));
+    auto *restored = master.midi_mapping(b.resolve(*pool)->channel());
+    REQUIRE(restored->bound_channel() == b.resolve(*pool));
+    restored->articulation()->set_volume(41);
+    CHECK(b.resolve(*pool)->volume() == 41);
+    part->primary_instrument()->append_channel(loia::make_box<InstrChannel>());
+    CHECK(!provisional.resolve(*pool));
+}
+
+TEST("ScoreCheckpointTest/StaffTypeAttachmentFollowsMovesButNeverAnEffectivePredecessor") {
+    auto doc = music_api_test::blank_pair();
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    auto *staff = master.staff(0);
+    auto *change = Factory::create_staff_type_change(master.first_measure());
+    const auto zero = staff->staff_type_entry({0, 1});
+    change->attach_staff_type(*staff, {0, 1});
+    CHECK(change->staff_type() == staff->staff_type({0, 1}));
+    auto value = *change->staff_type();
+    value.set_lines(6);
+    staff->set_staff_type({1, 1}, value);
+    change->attach_staff_type(*staff, {1, 1});
+    const auto key = staff->staff_type_entry({1, 1});
+    auto checkpoint = ScoreCheckpoint::capture(master);
+    staff->set_staff_type({1, 4}, value);
+    staff->move_staff_type({1, 1}, {1, 2});
+    CHECK(change->staff_type() == staff->staff_type({1, 2}));
+    CHECK(staff->staff_type_entry({1, 2}) == key);
+    staff->remove_staff_type({1, 2});
+    REQUIRE(!change->staff_type());
+    staff->set_staff_type({1, 2}, value);
+    REQUIRE(!change->staff_type());
+    const auto provisional = staff->staff_type_entry({1, 2});
+    REQUIRE(provisional != key);
+    staff->remove_staff_type({0, 1});
+    REQUIRE(!staff->resolve_staff_type(zero));
+    loia::move(checkpoint).rollback(master);
+    REQUIRE(staff->resolve_staff_type(zero));
+    REQUIRE(change->staff_type() == staff->resolve_staff_type(key));
+    REQUIRE(change->staff_type()->lines() == 6);
+    staff->set_staff_type({1, 2}, value);
+    CHECK(!staff->resolve_staff_type(provisional));
+    delete change;
 }
 
 TEST("ScoreCheckpointTest/ExcerptAddRemoveAndAddThenRemoveRollback") {
@@ -875,27 +1030,27 @@ OracleState capture_oracle(engrave::Document &doc) {
 }
 
 void expect_oracle_equal(const OracleState &before, const OracleState &after, loia::StrView label) {
-    CHECK(after.revision == before.revision, "{}", label);
-    CHECK(after.source_revision == before.source_revision, "{}", label);
-    CHECK(after.saved_revision == before.saved_revision, "{}", label);
-    CHECK(after.pool_live == before.pool_live, "{}", label);
-    CHECK(after.eid_size == before.eid_size, "{}", label);
-    CHECK(after.eid_entries == before.eid_entries, "{}", label);
-    CHECK(after.live_ids == before.live_ids, "{}", label);
-    CHECK(after.link_groups == before.link_groups, "{}", label);
-    CHECK(after.midi_mapping == before.midi_mapping, "{}", label);
-    CHECK(after.sigmap == before.sigmap, "{}", label);
-    CHECK(after.automation == before.automation, "{}", label);
-    CHECK(after.tempo_summary == before.tempo_summary, "{}", label);
-    CHECK(after.styles == before.styles, "{}", label);
-    CHECK(after.excerpts == before.excerpts, "{}", label);
-    CHECK(after.layout_store_count == before.layout_store_count, "{}", label);
-    CHECK(after.native_mscx == before.native_mscx, "{}", label);
-    CHECK(after.score_mscx == before.score_mscx, "{}", label);
+    REQUIRE(after.revision == before.revision, "{}", label);
+    REQUIRE(after.source_revision == before.source_revision, "{}", label);
+    REQUIRE(after.saved_revision == before.saved_revision, "{}", label);
+    REQUIRE(after.pool_live == before.pool_live, "{}", label);
+    REQUIRE(after.eid_size == before.eid_size, "{}", label);
+    REQUIRE(after.eid_entries == before.eid_entries, "{}", label);
+    REQUIRE(after.live_ids == before.live_ids, "{}", label);
+    REQUIRE(after.link_groups == before.link_groups, "{}", label);
+    REQUIRE(after.midi_mapping == before.midi_mapping, "{}", label);
+    REQUIRE(after.sigmap == before.sigmap, "{}", label);
+    REQUIRE(after.automation == before.automation, "{}", label);
+    REQUIRE(after.tempo_summary == before.tempo_summary, "{}", label);
+    REQUIRE(after.styles == before.styles, "{}", label);
+    REQUIRE(after.excerpts == before.excerpts, "{}", label);
+    REQUIRE(after.layout_store_count == before.layout_store_count, "{}", label);
+    REQUIRE(after.native_mscx == before.native_mscx, "{}", label);
+    REQUIRE(after.score_mscx == before.score_mscx, "{}", label);
 }
 
 void verify_atomic_rollback(engrave::Document &doc, engrave::Batch batch, loia::StrView label, bool post_commit_reopen = false,
-                            bool append_fail_op = true) {
+                            bool append_fail_op = true, RollbackObserver *observer = nullptr) {
     INFO("{}", loia::String(label));
     MasterScore &master = master_of(doc);
     for (Score *sc : master.score_list()) sc->ensure_layout();
@@ -907,23 +1062,50 @@ void verify_atomic_rollback(engrave::Document &doc, engrave::Batch batch, loia::
     }
     const loia::usize expected_fail_idx = batch.ops.size() - 1;
 
+    const auto layout_before = doc.layout_stats();
+    auto *session = master.mutation_session();
+    loia::usize scans = 0;
+    master.dom_pool()->live_scan_counter = &scans;
+    session->rollback_observer = observer;
     const auto res = doc.edit(batch, engrave::EditOptions{.expected_revision = before.revision});
-    REQUIRE(res, "{}: {}", label, res.error().message.c_str());
-    REQUIRE(res->rejection, "{}: expected rollback rejection", label);
-    CHECK(res->rejection->op_index == expected_fail_idx, "{}", label);
-    CHECK(!res->rejection->error.poisoned, "{}", label);
-    CHECK(res->applied == 0u, "{}", label);
-    CHECK(res->revision == before.revision, "{}", label);
-    CHECK(res->created.empty(), "{}", label);
-    CHECK(res->removed.empty(), "{}", label);
-    CHECK(res->replaced.empty(), "{}", label);
+    session->rollback_observer = nullptr;
+    master.dom_pool()->live_scan_counter = nullptr;
+    if (observer) REQUIRE(scans == 0u, "{}: unexpected owner discovery scan", label);
+    if (observer && loia::any_of(batch.ops.begin(), batch.ops.end(),
+                                 [](const auto &op) { return loia::holds_alternative<engrave::SetAudioMix>(op); })) {
+        auto stats = doc.layout_stats();
+        REQUIRE(layout_before);
+        REQUIRE(stats);
+        REQUIRE(stats->whole_layout_count == layout_before->whole_layout_count);
+        REQUIRE(stats->range_layout_count == layout_before->range_layout_count);
+    }
+    if (observer && observer->point != RollbackPoint::NONE) REQUIRE(observer->reached, "{}", label);
+    if (observer && observer->point == RollbackPoint::PREPARE) {
+        REQUIRE(!res);
+        REQUIRE(!res.error().op_index);
+        REQUIRE(!res.error().poisoned);
+        REQUIRE(res.error().applied_ops.empty());
+        REQUIRE(res.error().code == engrave::ErrorCode::EDIT_REJECTED);
+    } else {
+        REQUIRE(res, "{}: {}", label, res.error().message.c_str());
+        REQUIRE(res->rejection, "{}: expected rollback rejection", label);
+        REQUIRE(res->rejection->op_index == expected_fail_idx, "{}", label);
+        REQUIRE(!res->rejection->error.poisoned, "{}", label);
+        REQUIRE(res->applied == 0u, "{}", label);
+        REQUIRE(res->revision == before.revision, "{}", label);
+        REQUIRE(res->created.empty(), "{}", label);
+        REQUIRE(res->removed.empty(), "{}", label);
+        REQUIRE(res->replaced.empty(), "{}", label);
+        REQUIRE(res->ops.empty(), "{}", label);
+        REQUIRE(res->rejection->error.applied_ops.empty(), "{}", label);
+    }
 
     const OracleState after = capture_oracle(doc);
     expect_oracle_equal(before, after, label);
 
     for (Score *sc : master.score_list()) sc->ensure_layout();
     REQUIRE(master.sanity_check().has_value(), "{}", label);
-    CHECK(native_source_bytes(doc) == before.native_mscx, "{}", label);
+    REQUIRE(native_source_bytes(doc) == before.native_mscx, "{}", label);
 
     if (post_commit_reopen) {
         const auto committed = doc.edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}), engrave::EditOptions{});
@@ -1181,14 +1363,90 @@ TEST("EditJournal/BreakLyricsAndTempoMatchCheckpointWithLinkedParts") {
     verify_atomic_rollback(doc, make_batch(engrave::SetLayoutBreak{engrave::MeasureIndex{0}, "page", true}), "break conflict");
 }
 
+template <typename T>
+void check_rollback_hit(bool hit) {
+    CHECK(hit, "missing rollback control for {}", __PRETTY_FUNCTION__);
+}
+
+template <typename Variant>
+struct Coverage;
+
+template <typename... Ops>
+struct Coverage<loia::Variant<Ops...>> {
+    template <typename T>
+    struct Hit {
+        bool value = false;
+    };
+
+    struct Hits : Hit<Ops>... {
+    } hits;
+
+    void mark(const engrave::Op &op) {
+        loia::visit([this]<typename T>(const T &) { static_cast<Hit<T> &>(hits).value = true; }, op);
+    }
+
+    void check_complete() const { (check_rollback_hit<Ops>(static_cast<const Hit<Ops> &>(hits).value), ...); }
+};
+
 TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;
-    loia::FlatSet<loia::String> covered_ops;
+    Coverage<engrave::Op> covered;
 
-    auto cover = [&](loia::String op_name, engrave::Document &doc, engrave::Batch batch, bool post_commit = false) {
-        covered_ops.insert(op_name);
-        verify_atomic_rollback(doc, loia::move(batch), op_name, post_commit);
+    auto cover = [&](loia::StrView label, engrave::Document &doc, engrave::Batch batch, RollbackObserver observer = {},
+                     bool invalid_mix = false, loia::Optional<loia::FnRef<void()>> restored = loia::nullopt) {
+        INFO("{}", loia::String(label));
+        auto &master = master_of(doc);
+        const bool mix = loia::any_of(batch.ops.begin(), batch.ops.end(),
+                                      [](const auto &op) { return loia::holds_alternative<engrave::SetAudioMix>(op); });
+        for (auto *score : master.score_list()) score->ensure_layout();
+        const auto source = master.source_revision();
+        const auto revision = doc.revision();
+        const auto original = native_source_bytes(doc);
+        const auto before_mix = doc.audio_mix();
+        const bool injected = observer.point != RollbackPoint::NONE;
+        auto failing = batch;
+        if (invalid_mix) {
+            engrave::SetAudioMix invalid;
+            invalid.tracks.push_back({.mute = true, .part = engrave::Ref{engrave::PartIndex{55}}});
+            failing.ops.push_back(invalid);
+        }
+        verify_atomic_rollback(doc, loia::move(failing), label, false, !invalid_mix && !injected, &observer);
+        if (restored) (*restored)();
+        if (mix) {
+            REQUIRE(before_mix);
+            REQUIRE(*doc.audio_mix() == *before_mix);
+            REQUIRE(master.source_revision() == source);
+        }
+        const auto expected = injected && observer.point != RollbackPoint::PREPARE ? batch.ops.size() - 1 : batch.ops.size();
+        REQUIRE(observer.completed.size() == expected);
+        for (loia::usize i = 0; i < expected; ++i) REQUIRE(observer.completed[i] == i);
+
+        // The same prefix must commit on the restored fixture. A no-op or
+        // preparation-only refusal provides no evidence of rollback coverage.
+        const auto control = doc.edit(batch);
+        REQUIRE(control, "{}: {}", label, control.error().message);
+        REQUIRE(!control->rejection, "{}: {}", label, control->rejection->error.message);
+        REQUIRE(control->applied == batch.ops.size());
+        REQUIRE(control->ops.size() == batch.ops.size());
+        REQUIRE(doc.revision() == revision + 1);
+        if (mix) {
+            const auto updated = doc.audio_mix();
+            REQUIRE(updated);
+            REQUIRE(updated->master.mute);
+            REQUIRE(*updated != *before_mix);
+        }
+        if (!mix || batch.ops.size() > 1) REQUIRE(native_source_bytes(doc) != original, "no source change for {}", label);
+        for (auto *score : master.score_list()) score->ensure_layout();
+        REQUIRE(master.sanity_check().has_value());
+        auto reopened = music_api_test::reload(doc);
+        REQUIRE(reopened, "{}: {}", label, reopened.error().message);
+        for (auto *score : master_of(**reopened).score_list()) score->ensure_layout();
+        REQUIRE(master_of(**reopened).sanity_check().has_value());
+
+        if (!loia::test::current_failed()) {
+            for (auto index : observer.completed) covered.mark(batch.ops[index]);
+        }
     };
 
     // --- MeasureOps (8) ---
@@ -1196,25 +1454,42 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
         auto doc = open_golden("linked_parts.mscx");
         REQUIRE(doc);
         cover("InsertMeasures", **doc, make_batch(engrave::InsertMeasures{first_measure_id(**doc, 0), 2}));
-        cover("InsertMeasures(VBox)", **doc, make_batch(engrave::InsertMeasures{loia::nullopt, 1, "VBox"}));
-        cover("RemoveMeasures", **doc, make_batch(engrave::RemoveMeasures{first_measure_id(**doc, 1), first_measure_id(**doc, 1)}), true);
-    }
-    {
-        auto doc = open_golden("hairpins_and_repeats.mscx");
-        REQUIRE(doc);
-        cover("SetTimeSig", **doc, make_batch(engrave::SetTimeSig{first_measure_id(**doc, 1), {3, 4}}), true);
     }
     {
         auto doc = open_golden("linked_parts.mscx");
         REQUIRE(doc);
-        cover("SetPickup", **doc, make_batch(engrave::InsertMeasures{first_measure_id(**doc, 0), 1}, engrave::SetPickup{{1, 4}}), true);
+        cover("InsertMeasures(VBox)", **doc, make_batch(engrave::InsertMeasures{loia::nullopt, 1, "VBox"}));
+    }
+    {
+        auto doc = open_golden("linked_parts.mscx");
+        REQUIRE(doc);
+        cover("RemoveMeasures", **doc, make_batch(engrave::RemoveMeasures{first_measure_id(**doc, 1), first_measure_id(**doc, 1)}));
+    }
+    {
+        auto doc = open_golden("hairpins_and_repeats.mscx");
+        REQUIRE(doc);
+        cover("SetTimeSig", **doc, make_batch(engrave::SetTimeSig{first_measure_id(**doc, 1), {3, 4}}));
+    }
+    {
+        auto doc = open_golden("linked_parts.mscx");
+        REQUIRE(doc);
+        REQUIRE(!music_api_test::refused((*doc)->edit(make_batch(engrave::InsertMeasures{first_measure_id(**doc, 0), 1}))));
+        cover("SetPickup", **doc, make_batch(engrave::SetPickup{{1, 4}}));
+    }
+    {
+        auto doc = open_golden("linked_parts.mscx");
+        REQUIRE(doc);
         cover("SetKeySig", **doc, make_batch(engrave::SetKeySig{first_measure_id(**doc, 0), 3, loia::nullopt}));
     }
     {
         auto doc = open_golden("custom_part_name.mscx");
         REQUIRE(doc);
         cover("InsertClef", **doc, make_batch(engrave::InsertClef{engrave::RelativePosition{engrave::MeasureIndex{1}, 0, 0, {0, 1}}, "F"}));
-        cover("SetRepeatBarlines", **doc, make_batch(engrave::SetRepeatBarlines{first_measure_id(**doc, 1), true, true, 3}), true);
+    }
+    {
+        auto doc = open_golden("custom_part_name.mscx");
+        REQUIRE(doc);
+        cover("SetRepeatBarlines", **doc, make_batch(engrave::SetRepeatBarlines{first_measure_id(**doc, 1), true, true, 3}));
     }
     {
         auto doc = open_golden("repeat_with_2_voltas.mscx");
@@ -1226,12 +1501,16 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
     {
         auto doc = open_golden("chordline_path.mscx");
         REQUIRE(doc);
-        const auto chord_id = engrave::harness::find_id(**doc, "Chord");
         cover("EnterNotes", **doc,
               make_batch(engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {3, 4}}, {1, 2}, make_pitches(65)}));
-        cover("AddGraceChord", **doc,
-              make_batch(engrave::AddGraceChord{chord_id, engrave::GraceEntry{engrave::GraceKind::Appoggiatura, {1, 8}, make_pitches(74)}}),
-              true);
+    }
+    {
+        auto doc = open_golden("chordline_path.mscx");
+        REQUIRE(doc);
+        const auto chord_id = engrave::harness::find_id(**doc, "Chord");
+        cover(
+            "AddGraceChord", **doc,
+            make_batch(engrave::AddGraceChord{chord_id, engrave::GraceEntry{engrave::GraceKind::Appoggiatura, {1, 8}, make_pitches(74)}}));
     }
     {
         auto made = engrave::test::core_env().engine->create_document({.template_id = "Treble_Clef"});
@@ -1240,8 +1519,7 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
         cover("EnterDrums", **made,
               make_batch(engrave::EnterDrums{engrave::RelativePosition{engrave::MeasureIndex{0}, 1, 0, {0, 1}},
                                              {1, 4},
-                                             loia::Vec<engrave::DrumKey>::of(engrave::DrumKey{36}, engrave::DrumKey{42})}),
-              true);
+                                             loia::Vec<engrave::DrumKey>::of(engrave::DrumKey{36}, engrave::DrumKey{42})}));
     }
     {
         auto doc = open_golden("linked_parts.mscx");
@@ -1253,13 +1531,13 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
         auto doc = open_golden("hairpins_and_repeats.mscx");
         REQUIRE(doc);
         const auto chord_id = engrave::harness::find_id(**doc, "Chord");
-        cover("SetDuration", **doc, make_batch(engrave::SetDuration{chord_id, {1, 2}}), true);
+        cover("SetDuration", **doc, make_batch(engrave::SetDuration{chord_id, {1, 2}}));
     }
     {
         auto doc = open_golden("layout_elements.mscx");
         REQUIRE(doc);
         const auto chord_id = engrave::harness::find_id(**doc, "Chord");
-        cover("Remove", **doc, make_batch(engrave::Remove{chord_id}), true);
+        cover("Remove", **doc, make_batch(engrave::Remove{chord_id}));
     }
 
     // --- PartOps (5) ---
@@ -1267,27 +1545,31 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
         auto doc = open_golden("linked_parts.mscx");
         REQUIRE(doc);
         const auto part0 = engrave::from_engine(master_of(**doc).parts().front()->eid());
-        const auto staff1 = engrave::from_engine(master_of(**doc).staff(1)->eid());
         cover("AddPart", **doc, make_batch(engrave::AddPart{"piano", engrave::Ref{part0}}));
-        cover("RemoveStaff", **doc, make_batch(engrave::RemoveStaff{staff1}), true);
+    }
+    {
+        auto doc = open_golden("linked_parts.mscx");
+        REQUIRE(doc);
+        const auto staff1 = engrave::from_engine(master_of(**doc).staff(1)->eid());
+        cover("RemoveStaff", **doc, make_batch(engrave::RemoveStaff{staff1}));
     }
     {
         auto doc = open_golden("chordline_path.mscx");
         REQUIRE(doc);
         const auto part1 = engrave::from_engine(master_of(**doc).parts()[1]->eid());
-        cover("RemovePart", **doc, make_batch(engrave::RemovePart{part1}), true);
+        cover("RemovePart", **doc, make_batch(engrave::RemovePart{part1}));
     }
     {
         auto doc = open_golden("hairpins_and_repeats.mscx");
         REQUIRE(doc);
         const auto part0 = engrave::from_engine(master_of(**doc).parts().front()->eid());
-        cover("AddStaff", **doc, make_batch(engrave::AddStaff{part0}), true);
+        cover("AddStaff", **doc, make_batch(engrave::AddStaff{part0}));
     }
     {
         auto doc = open_golden("custom_part_name.mscx");
         REQUIRE(doc);
         const auto part0 = engrave::from_engine(master_of(**doc).parts().front()->eid());
-        cover("GenerateExcerpts", **doc, make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{part0})}), true);
+        cover("GenerateExcerpts", **doc, make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{part0})}));
     }
 
     // --- PropertyOps (3) ---
@@ -1296,15 +1578,18 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
         REQUIRE(doc);
         const auto note_id = engrave::harness::find_id(**doc, "Note");
         const auto chord_id = engrave::harness::find_id(**doc, "Chord");
-        const auto ex0 = engrave::from_engine(master_of(**doc).excerpts().front()->excerpt_score()->eid());
         cover("SetProperty", **doc,
               make_batch(engrave::SetProperty{note_id, "color", engrave::Color{255, 0, 0}},
                          engrave::SetProperty{chord_id, "visible", false}));
+    }
+    {
+        auto doc = open_golden("linked_parts.mscx");
+        REQUIRE(doc);
+        const auto ex0 = engrave::from_engine(master_of(**doc).excerpts().front()->excerpt_score()->eid());
         cover("SetStyle", **doc,
               make_batch(engrave::SetStyle{loia::nullopt, "spatium", 2.25}, engrave::SetStyle{loia::nullopt, "concertPitch", true},
                          engrave::SetStyle{loia::nullopt, "musicalSymbolFont", loia::String("Bravura")},
-                         engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.5}),
-              true);
+                         engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.5}));
     }
     {
         auto doc = open_golden("hairpins_and_repeats.mscx");
@@ -1319,28 +1604,36 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
         auto doc = open_golden("hairpins_and_repeats.mscx");
         REQUIRE(doc);
         const auto [cr0, cr1] = find_neighbour_crs(**doc);
-        const auto tie_note = find_tiable_note_id(**doc);
-        REQUIRE(tie_note != (engrave::ElementId{}));
         cover("AddSpanner", **doc,
               make_batch(engrave::AddSpanner{"Slur", cr0, cr1, {}},
                          engrave::AddSpanner{"HairPin", cr0, cr1, Props::of(Prop{"offset", engrave::Point{0.5, 1.5}})},
                          engrave::AddSpanner{"Ottava", cr0, cr1, {}}));
+    }
+    {
+        auto doc = open_golden("hairpins_and_repeats.mscx");
+        REQUIRE(doc);
+        const auto [cr0, cr1] = find_neighbour_crs(**doc);
         cover("AddSpannerToBarEnd", **doc,
               make_batch(engrave::AddSpannerToBarEnd{"HairPin", cr0, engrave::MeasureEnd{first_measure_id(**doc, 0)}, {}}));
-        cover("AddTie", **doc, make_batch(engrave::AddTie{tie_note}), true);
+    }
+    {
+        auto doc = open_golden("hairpins_and_repeats.mscx");
+        REQUIRE(doc);
+        const auto tie_note = find_tiable_note_id(**doc);
+        REQUIRE(tie_note != (engrave::ElementId{}));
+        cover("AddTie", **doc, make_batch(engrave::AddTie{tie_note}));
     }
     {
         auto doc = open_golden("custom_part_name.mscx");
         REQUIRE(doc);
         cover("AddVolta", **doc,
-              make_batch(engrave::AddVolta{first_measure_id(**doc, 1), first_measure_id(**doc, 1), loia::Vec<loia::i32>::of(1), true}),
-              true);
+              make_batch(engrave::AddVolta{first_measure_id(**doc, 1), first_measure_id(**doc, 1), loia::Vec<loia::i32>::of(1), true}));
     }
     {
         auto doc = open_golden("chordline_path.mscx");
         REQUIRE(doc);
         const auto chord_id = engrave::harness::find_id(**doc, "Chord");
-        cover("AddTuplet", **doc, make_batch(engrave::AddTuplet{chord_id, chord_id, 3, 2}), true);
+        cover("AddTuplet", **doc, make_batch(engrave::AddTuplet{chord_id, chord_id, 3, 2}));
     }
 
     // --- TextOps (2) ---
@@ -1361,13 +1654,192 @@ TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
               make_batch(engrave::Add{chord_id, "Articulation", Props::of(Prop{"symbol", engrave::Enum{"articAccentAbove"}})},
                          engrave::Add{beat0, "Fermata", Props::of(Prop{"symbol", engrave::Enum{"fermataAbove"}})},
                          engrave::Add{beat0, "Dynamic", Props::of(Prop{"text", loia::String("ff")})},
-                         engrave::Add{beat0, "Harmony", Props::of(Prop{"text", loia::String("Cmaj7")})}),
-              true);
+                         engrave::Add{beat0, "Harmony", Props::of(Prop{"text", loia::String("Cmaj7")})}));
     }
 
-    // Verify the distinct API op names swept (InsertMeasures(VBox) is a bonus subcase, so erase it before counting).
-    covered_ops.erase("InsertMeasures(VBox)");
-    CHECK(covered_ops.size() == 29u);
+    const engrave::RelativePosition start{{0}, 0, 0, {0, 1}};
+    const auto linked = [&]() {
+        auto made =
+            engrave::test::core_env().engine->create_document({.parts = loia::Vec<loia::String>::of("violin", "viola"), .measures = 3});
+        if (!made) return made;
+        const engrave::RelativePosition next{{0}, 0, 0, {1, 4}};
+        const auto setup = (*made)->edit(
+            make_batch(engrave::EnterNotes{start, {1, 4}, make_pitches(60)}, engrave::EnterNotes{next, {1, 4}, make_pitches(62)},
+                       engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::PartIndex{0}, engrave::PartIndex{1})}));
+        CHECK((setup && !setup->rejection));
+        CHECK(master_of(**made).excerpts().size() == 2u);
+        return made;
+    };
+    {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        cover("AddMark", *doc, make_batch(engrave::AddMark{.mark = {.body = engrave::DynamicMark{"mf"}}, .start = engrave::Ref{start}}));
+    }
+    {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        cover("SetTempo", *doc, make_batch(engrave::SetTempo{.at = start, .bpm = 90.0}));
+        CHECK_NEAR(master_of(*doc).tempo_timeline(false).tempo(0).val, 1.5, 1e-9);
+    }
+    {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        cover("AddLyrics", *doc, make_batch(engrave::AddLyrics{start, 0, "hel-lo"}));
+    }
+    const auto info = make_batch(engrave::SetScoreInfo{.title = "Rollback", .composer = "Test"});
+    for (auto point : loia::Array{RollbackPoint::FRAME, RollbackPoint::METADATA, RollbackPoint::NONE}) {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        auto &master = master_of(*doc);
+        // Excerpt creation also inserts a title box in the master. Remove
+        // these fixture frames before taking the rollback image.
+        {
+            Command command(master);
+            for (auto *score : master.score_list()) {
+                auto *first = score->first();
+                if (first->is_v_box()) mutate_remove_measures(first, first, false);
+            }
+            command.commit();
+        }
+        REQUIRE(!master.first()->is_v_box());
+        master.set_meta_tag("workTitle", "Previous title");
+        cover("SetScoreInfo", *doc, info, {.point = point});
+        REQUIRE(master.first()->is_v_box());
+        REQUIRE(master.get_text(TextStyleType::TITLE));
+        REQUIRE(master.get_text(TextStyleType::COMPOSER));
+    }
+    {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        REQUIRE(!music_api_test::refused(doc->edit(info)));
+        cover("SetScoreInfo(clear)", *doc, make_batch(engrave::SetScoreInfo{.title = ""}));
+        REQUIRE(!master_of(*doc).get_text(TextStyleType::TITLE));
+    }
+
+    for (int fault = 0; fault < 3; ++fault) {
+        auto doc = music_api_test::blank_pair();
+        REQUIRE(doc);
+        REQUIRE(!music_api_test::refused(
+            (*doc)->edit(make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::PartIndex{0})}))));
+        const auto lane = music_api_test::lane_of(first_measure_id(**doc), {}, music_api_test::note_ev({1, 4}, music_api_test::c4),
+                                                  music_api_test::note_ev({1, 4}, music_api_test::e4));
+        auto mark = music_api_test::add_mark(engrave::DynamicMark{"p"}, music_api_test::onset(0));
+        mark.start = engrave::Ref{engrave::OpRef{0, 0}};
+        auto batch = make_batch(engrave::WritePhrase{{.lanes = loia::Vec<engrave::PhraseLane>::of(lane)}});
+        RollbackObserver observer;
+        if (fault < 2) {
+            observer.point = RollbackPoint::NESTED;
+            observer.index = fault;
+        } else {
+            batch.ops.push_back(mark);
+            batch.ops.push_back(engrave::AddSpanner{"Slur", engrave::OpRef{0, 0}, music_api_test::onset(1), {}});
+            batch.ops.push_back(engrave::SetProperty{engrave::OpRef{2, 0}, "color", engrave::Color{255, 0, 0}});
+        }
+        cover("WritePhrase", **doc, loia::move(batch), loia::move(observer));
+        for (auto *score : master_of(**doc).score_list()) {
+            REQUIRE(music_api_test::chord_at(*score, {0, 1}, 0));
+            REQUIRE(music_api_test::chord_at(*score, {1, 4}, 0));
+            if (fault == 2) REQUIRE(score->spanner_map().size() == 1u);
+        }
+    }
+
+    for (bool mixed : loia::Array{false, true}) {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        engrave::SetAudioMix mute{.master = engrave::MixPatch{.mute = true}};
+        engrave::Batch batch;
+        if (mixed) {
+            batch.ops.push_back(engrave::SetPitch{engrave::harness::find_id(*doc, "Note"), 61, 21});
+            mute.tracks.push_back({.gain_db = -5, .part = engrave::Ref{engrave::PartIndex{0}}});
+        }
+        batch.ops.push_back(mute);
+        cover(mixed ? "SetAudioMix(mixed)" : "SetAudioMix", *doc, loia::move(batch), {}, true);
+    }
+
+    for (auto fault :
+         loia::Array{RollbackPoint::NONE, RollbackPoint::BREAK_REMOVED, RollbackPoint::LOCK_INSTALLED, RollbackPoint::UNLOCKED}) {
+        auto doc = music_api_test::lock_conflict_fixture();
+        REQUIRE(doc);
+        auto &master = master_of(**doc);
+        REQUIRE(!music_api_test::refused(
+            (*doc)->edit(make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::PartIndex{0})}))));
+        auto *excerpt = master.excerpts().front()->excerpt_score();
+        auto *original = master.first_measure()->section_break_element();
+        auto *copy = excerpt->first_measure()->section_break_element();
+        REQUIRE(original);
+        REQUIRE(copy);
+        copy->set_pause(2.25);
+        const auto original_id = original->eid();
+        const auto copy_id = copy->eid();
+        engrave::LockSystems lock{.mode = engrave::LockSystems::Mode::EXPLICIT, .accept_conflicts = true};
+        lock.groups.push_back({engrave::MeasureIndex{0}, engrave::MeasureIndex{3}});
+        const bool unlock = fault == RollbackPoint::UNLOCKED;
+        if (unlock) {
+            REQUIRE(!music_api_test::refused((*doc)->edit(make_batch(lock))));
+            REQUIRE(master.system_locks()->all_locks().size() == 1u);
+            lock = engrave::LockSystems{.unlock = true};
+        }
+        auto verify_breaks = [&] {
+            const int bar = unlock ? 3 : 0;
+            REQUIRE(engrave::harness::measure_at(&master, bar)->section_break_element() == original);
+            REQUIRE(engrave::harness::measure_at(excerpt, bar)->section_break_element() == copy);
+            REQUIRE(original->eid() == original_id);
+            REQUIRE(copy->eid() == copy_id);
+            REQUIRE(original->link_list().size() == 2u);
+            REQUIRE(copy->link_list().size() == 2u);
+            REQUIRE(original->pause() == 4.5);
+            REQUIRE(copy->pause() == 2.25);
+            REQUIRE(master.system_locks()->all_locks().size() == (unlock ? 1u : 0u));
+        };
+        cover("LockSystems", **doc, make_batch(lock), {.point = fault}, false, loia::FnRef<void()>{verify_breaks});
+        REQUIRE(master.system_locks()->all_locks().size() == (unlock ? 0u : 1u));
+    }
+    {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        cover("LockSystems(current)", *doc, make_batch(engrave::LockSystems{.accept_conflicts = true}));
+    }
+    {
+        auto fixture = linked();
+        REQUIRE(fixture);
+        auto &doc = *fixture;
+        cover("Prepare", *doc, make_batch(engrave::InsertMeasures{loia::nullopt, 1}), {.point = RollbackPoint::PREPARE});
+    }
+    covered.check_complete();
+}
+
+TEST("ScoreCheckpointTest/StandaloneAuthoredRejection") {
+    for (bool reset : loia::Array{false, true}) {
+        auto doc = music_api_test::blank_pair();
+        REQUIRE(doc);
+        auto &master = master_of(**doc);
+        const AuthoredTarget target = MeasureDecoration{master.first_measure()->source_handle(), 0, MeasureDecorationSlot::MeasureNumber};
+        if (reset) REQUIRE(set_authored(master, target, Pid::COLOR, Color(10, 20, 30)));
+        master.ensure_layout();
+        const auto before = capture_oracle(**doc);
+        RollbackObserver observer{.point = RollbackPoint::AUTHORED};
+        auto *session = master.mutation_session();
+        session->rollback_observer = &observer;
+        const bool accepted =
+            reset ? reset_authored(master, target, Pid::COLOR) : set_authored(master, target, Pid::COLOR, Color(10, 20, 30));
+        session->rollback_observer = nullptr;
+        REQUIRE(!accepted);
+        REQUIRE(observer.reached);
+        REQUIRE(!session->is_active());
+        expect_oracle_equal(before, capture_oracle(**doc), "standalone authored");
+        REQUIRE(master.sanity_check().has_value());
+        if (reset)
+            REQUIRE(reset_authored(master, target, Pid::COLOR));
+        else
+            REQUIRE(set_authored(master, target, Pid::COLOR, Color(10, 20, 30)));
+    }
 }
 
 TEST("ScoreCheckpointTest/AllRegisteredHarnessCasesAtomicRollback") {
@@ -2002,4 +2474,125 @@ TEST("ScoreCheckpointTest/AtomicRollbackAfterCommittedEditsReusesImagesExactly")
                            "StyleExcerptPoolAfterRollback");
     // A failing batch that leaves styles untouched restores without copying them back.
     verify_atomic_rollback(**doc, make_batch(engrave::SetPitch{note_id, 62, 16}, engrave::Remove{chord_id}), "PoolOnlyAfterRollback");
+}
+
+TEST("ScoreCheckpointTest/RollbackAfterDestroyedInstrumentChangeUnbindsCleanly") {
+    auto doc = open_golden("hairpins_and_repeats.mscx");
+    REQUIRE(doc);
+    MasterScore &master = master_of(**doc);
+    Measure *m1 = master.first_measure()->next_measure();
+    REQUIRE(m1 != nullptr);
+    Segment *seg = m1->first(SegmentType::CHORD_REST);
+    REQUIRE(seg != nullptr);
+
+    auto *ic = Factory::create_instrument_change(seg, Instrument("flute"));
+    ic->set_track(0);
+    seg->add(ic);
+    master.parts().front()->set_instrument_at(*ic, seg->tick());
+    master.rebuild_midi_mapping();
+
+    master.parts().front()->remove_instrument(ic->instrument(), seg->tick());
+    seg->remove(ic);
+    delete ic;
+
+    // Capture and roll back before any subsequent MIDI rebuild must not panic.
+    ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
+    loia::move(cp).rollback(master);
+    REQUIRE(master.sanity_check().has_value());
+}
+
+TEST("ScoreCheckpointTest/ExcerptChannelBindingsFollowReorderedMasterChannels") {
+    auto doc = open_golden("linked_parts.mscx");
+    REQUIRE(doc);
+    MasterScore &master = master_of(**doc);
+    REQUIRE(!master.excerpts().empty());
+    Part *master_part = master.parts().front();
+    Score *ex_score = master.excerpts().front()->excerpt_score();
+    REQUIRE(ex_score != nullptr);
+    Part *ex_part = ex_score->parts().front();
+    REQUIRE(ex_part->master_part() == master_part);
+
+    auto make_instr = [](bool reversed) {
+        Instrument instr("violin");
+        instr.clear_channels();
+        auto normal = loia::make_box<InstrChannel>();
+        normal->set_name("normal");
+        normal->set_program(40);
+        auto pizz = loia::make_box<InstrChannel>();
+        pizz->set_name("pizzicato");
+        pizz->set_program(45);
+        if (reversed) {
+            instr.append_channel(loia::move(pizz));
+            instr.append_channel(loia::move(normal));
+        } else {
+            instr.append_channel(loia::move(normal));
+            instr.append_channel(loia::move(pizz));
+        }
+        return instr;
+    };
+
+    *master_part->instrument() = make_instr(false);
+    *ex_part->instrument() = make_instr(false);
+    master.rebuild_midi_mapping();
+
+    // Replace master instrument with same ID and reversed channel order [pizzicato, normal].
+    *master_part->instrument() = make_instr(true);
+    master.rebuild_midi_mapping();
+    master.set_playback_score(ex_score);
+
+    InstrChannel *master_pizz = master_part->instrument()->channel(0);
+    REQUIRE(master_pizz->name() == "pizzicato");
+    InstrChannel *ex_normal = ex_part->instrument()->channel(0);
+    InstrChannel *ex_pizz = ex_part->instrument()->channel(1);
+    REQUIRE(ex_normal->name() == "normal");
+    REQUIRE(ex_pizz->name() == "pizzicato");
+
+    const char normal_vol_before = ex_normal->volume();
+    InstrChannel *pb_pizz = master.playback_channel(master_pizz);
+    REQUIRE(pb_pizz != nullptr);
+    pb_pizz->set_volume(77);
+
+    CHECK(ex_pizz->volume() == 77);
+    CHECK(ex_normal->volume() == normal_vol_before);
+}
+
+TEST("ScoreCheckpointTest/LinkedStaffStateClonePreservesInstrumentChange") {
+    auto doc = open_golden("hairpins_and_repeats.mscx");
+    REQUIRE(doc);
+    MasterScore &master = master_of(**doc);
+    Measure *m1 = master.first_measure()->next_measure();
+    REQUIRE(m1 != nullptr);
+    Segment *seg = m1->first(SegmentType::CHORD_REST);
+    REQUIRE(seg != nullptr);
+
+    auto *ss = Factory::create_staff_state(seg);
+    ss->set_staff_state_type(StaffStateType::INSTRUMENT);
+    ss->set_instrument(Instrument("oboe"));
+    ss->set_track(0);
+    seg->add(ss);
+    master.parts().front()->set_instrument_at(*ss, seg->tick());
+
+    auto parts = loia::Vec<engrave::Ref>::of(engrave::Ref{engrave::from_engine(master.parts().front()->eid())});
+    const auto gen = (*doc)->edit(engrave::Batch{loia::Vec<engrave::Op>::of(engrave::Op{engrave::GenerateExcerpts{loia::move(parts)}})});
+    REQUIRE(gen);
+    REQUIRE(!gen->rejection);
+    REQUIRE(!master.excerpts().empty());
+
+    Score *ex_score = master.excerpts().front()->excerpt_score();
+    REQUIRE(ex_score != nullptr);
+    Part *ex_part = ex_score->parts().front();
+    CHECK(ex_part->instruments().size() == master.parts().front()->instruments().size());
+
+    StaffState *ex_ss = nullptr;
+    for (Measure *m : ex_score->measures_view()) {
+        for (Segment *s : m->segments_view(SegmentType::CHORD_REST)) {
+            for (EngravingItem *ann : s->annotations()) {
+                if (ann && ann->is_staff_state()) ex_ss = to_staff_state(ann);
+            }
+        }
+    }
+    REQUIRE(ex_ss != nullptr);
+    CHECK(ex_ss->staff_state_type() == StaffStateType::INSTRUMENT);
+    master.rebuild_midi_mapping();
+    REQUIRE(master.sanity_check().has_value());
 }

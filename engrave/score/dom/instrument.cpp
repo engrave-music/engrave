@@ -90,13 +90,14 @@ void Instrument::operator=(const Instrument &i) {
         return;
     }
 
-    loia::Vec<loia::Box<InstrChannel>> channels;
+    const bool restoring = EngravingObject::is_checkpoint_copy_active();
+    loia::Vec<ChannelEntry> channels;
     channels.reserve(i.channel_.size());
-    for (const InstrChannel *channel : i.channel_) {
-        channels.push_back(loia::make_box<InstrChannel>(*channel));
+    for (const auto &entry : i.channel_) {
+        channels.push_back({restoring ? entry.serial : issue_entry_serial(), loia::make_box<InstrChannel>(*entry.value)});
     }
-    channel_.reserve(channels.size());
 
+    if (!restoring && id_ != i.id_) clear_channels();
     id_ = i.id_;
     sound_id_ = i.sound_id_;
     instrument_label_ = i.instrument_label_;
@@ -117,27 +118,88 @@ void Instrument::operator=(const Instrument &i) {
 
     set_drumset(i.drumset());
     use_drumset_ = i.use_drumset_;
-    clear_channels();
-    for (auto &channel : channels) {
-        append_channel(loia::move(channel));
+    if (restoring) {
+        owner_ = i.owner_;
+        master_ = i.master_;
+    }
+    channel_positions_ = prepare_channels(channels);
+    channel_ = loia::move(channels);
+    if (!restoring) resume_channels();
+}
+
+Instrument::~Instrument() {
+    if (master_ && Score::is_alive(master_) && !master_->is_tearing_down() && !EngravingObject::is_checkpoint_copy_active()) {
+        for (const auto &entry : channel_) {
+            master_->suspend_channel({owner_, entry.serial}, nullptr);
+        }
     }
 }
 
-Instrument::~Instrument() { clear_channels(); }
+void Instrument::assign_owner(EngravingObject &owner, InstrumentOwnerKind kind) {
+    owner_ = {kind, owner.dom_id()};
+    master_ = owner.score() ? owner.master_score() : nullptr;
+}
 
-void Instrument::append_channel(loia::Box<InstrChannel> channel) { channel_.push_back(loia::move(channel).into_raw()); }
+loia::FlatMap<loia::u64, loia::usize> Instrument::prepare_channels(loia::Vec<ChannelEntry> &next) {
+    // Keep the identity of each name and occurrence across settings replacement.
+    // An explicit erase and append always issues a fresh identity.
+    loia::FlatMap<loia::u64, loia::usize> positions;
+    for (loia::usize i = 0; i < next.size(); ++i) {
+        auto &entry = next[i];
+        for (const auto &old : channel_) {
+            if (old.value->name() != entry.value->name() || positions.contains(old.serial)) continue;
+            entry.serial = old.serial;
+            break;
+        }
+        positions.emplace(entry.serial, i);
+    }
+    if (master_) {
+        for (const auto &old : channel_) {
+            const auto pos = positions.find(old.serial);
+            master_->suspend_channel({owner_, old.serial}, pos == positions.end() ? nullptr : next[pos->second].value.get());
+        }
+    }
+    return positions;
+}
+
+void Instrument::resume_channels() {
+    if (!master_) return;
+    for (auto &entry : channel_) master_->resume_channel({owner_, entry.serial}, entry.value.get());
+}
+
+InstrChannel *ChannelRef::resolve(const DomPoolStore &pool) const noexcept {
+    auto *instrument = owner.resolve(pool);
+    return instrument ? instrument->resolve_channel(serial) : nullptr;
+}
+
+InstrChannel *Instrument::resolve_channel(loia::u64 serial) {
+    auto it = channel_positions_.find(serial);
+    return it == channel_positions_.end() ? nullptr : channel_[it->second].value.get();
+}
+
+void Instrument::append_channel(loia::Box<InstrChannel> channel) {
+    const auto serial = issue_entry_serial();
+    channel_positions_.emplace(serial, channel_.size());
+    channel_.push_back({serial, loia::move(channel)});
+}
 
 void Instrument::remove_channel(InstrChannel *channel) {
-    if (channel_.erase_if([channel](const InstrChannel *item) noexcept { return item == channel; }) > 0) {
-        loia::ignore = loia::Box<InstrChannel>::from_raw(channel);
+    for (loia::usize i = 0; i < channel_.size(); ++i) {
+        if (channel_[i].value.get() != channel) continue;
+        if (master_) master_->suspend_channel(channel_ref(i), nullptr);
+        channel_positions_.erase(channel_[i].serial);
+        channel_.erase(channel_.begin() + i);
+        for (; i < channel_.size(); ++i) channel_positions_[channel_[i].serial] = i;
+        return;
     }
 }
 
 void Instrument::clear_channels() {
-    for (InstrChannel *channel : channel_) {
-        loia::ignore = loia::Box<InstrChannel>::from_raw(channel);
+    if (master_) {
+        for (const auto &entry : channel_) master_->suspend_channel({owner_, entry.serial}, nullptr);
     }
     channel_.clear();
+    channel_positions_.clear();
 }
 
 loia::String Instrument::recognize_music_xml_id() const {
@@ -283,7 +345,7 @@ int Instrument::recognize_midi_program() const {
 const NamedEventList *Instrument::midi_action(const loia::String &s, int channel_idx) const {
     // first look in channel list
 
-    for (const NamedEventList &a : channel_[channel_idx]->midi_actions) {
+    for (const NamedEventList &a : channel_[channel_idx].value->midi_actions) {
         if (s == a.name) {
             return &a;
         }
@@ -561,7 +623,7 @@ void PartChannelSettingsLink::property_changed(InstrChannel::Prop p) {
 
 int Instrument::channel_idx(const loia::String &s) const {
     int idx = 0;
-    for (const InstrChannel *a : channel_) {
+    for (const InstrChannel *a : channel()) {
         if (a->name().empty() && s == InstrChannel::default_name) {
             return idx;
         }
@@ -648,7 +710,7 @@ bool Instrument::operator==(const Instrument &i) const {
 
     if (i.channel_.size() == channel_.size()) {
         for (loia::usize cur = 0; cur < channel_.size(); cur++) {
-            if (*i.channel_[cur] != *channel_[cur]) {
+            if (*i.channel_[cur].value != *channel_[cur].value) {
                 return false;
             }
         }
@@ -764,59 +826,6 @@ loia::String Instrument::music_xml_id() const { return music_xml_id_; }
 
 //---------------------------------------------------------
 //   instrument
-//---------------------------------------------------------
-
-const Instrument *InstrumentList::instrument(int tick) const {
-    static const Instrument default_instrument;
-    if (empty()) {
-        return &default_instrument;
-    }
-    auto i = upper_bound(tick);
-    if (i == begin()) {
-        return &default_instrument;
-    }
-    --i;
-    return i->second;
-}
-
-//---------------------------------------------------------
-//   instrument
-//---------------------------------------------------------
-
-Instrument *InstrumentList::instrument(int tick) {
-    if (empty()) {
-        return nullptr;
-    }
-    auto i = upper_bound(tick);
-    if (i == begin()) {
-        return nullptr;
-    }
-    --i;
-    return i->second;
-}
-
-//---------------------------------------------------------
-//   setInstrument
-//---------------------------------------------------------
-
-void InstrumentList::set_instrument(Instrument *instr, int tick) {
-    if (!insert({tick, instr}).second) {
-        (*this)[tick] = instr;
-    }
-}
-
-bool InstrumentList::contains(const loia::String &instrument_id) const {
-    for (const auto &pair : *this) {
-        if (pair.second->id() == instrument_id) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-//---------------------------------------------------------
-//   trackName
 //---------------------------------------------------------
 
 loia::String Instrument::track_name() const { return track_name_; }

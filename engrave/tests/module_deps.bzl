@@ -863,6 +863,7 @@ SRC_IMPORTS = {
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.test_core",
+            "engrave.test_music_api",
             "loia",
             "loia.test",
         ],

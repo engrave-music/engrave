@@ -117,6 +117,10 @@ Image::Image(const Image &img) : BSymbol(img) {
     size_is_spatium_ = img.size_is_spatium_;
     if (is_checkpoint_copy_active()) {
         store_item_ = img.store_item_;
+        if (store_item_) {
+            store_item_->retain_checkpoint();
+            checkpoint_reference_ = true;
+        }
         store_path_ = img.store_path_;
         if (img.raster_doc_) {
             raster_doc_ = loia::make_box<Pixmap>(**img.raster_doc_);

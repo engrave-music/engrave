@@ -703,7 +703,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                 if (i == part->instruments().end()) {
                     tick_end = Fraction(-1, 1);
                 } else {
-                    tick_end = Fraction::from_ticks(i->first);
+                    tick_end = Fraction::from_ticks((*i).first);
                 }
                 Transpose::transposition_changed(this, part, old_v, tick_start, tick_end);
             }

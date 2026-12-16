@@ -223,7 +223,7 @@ struct InstrumentGenre;
 struct InstrumentGroup;
 struct InstrumentIndex;
 struct InstrumentLabel;
-struct InstrumentList;
+struct InstrumentView;
 struct InstrumentName;
 struct InstrumentOverwrite;
 struct InstrumentTemplate;

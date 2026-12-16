@@ -311,6 +311,8 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
                         if (!made) return loia::Unexpected(loia::move(made.error()));
                         frame = *made;
                         context.created(frame);
+                        if (score.mutation_session()->reject_after(engrave::score::RollbackPoint::FRAME))
+                            return rejected("rejected after frame creation");
                     }
                     item = engrave::score::Factory::create_text(frame, style);
                     item->set_plain_text(engrave::score::PlainText{value->view()});
@@ -325,6 +327,8 @@ Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
                 const bool meta_changed = existing == tags.end() || existing->second != *value;
                 if (meta_changed) {
                     score.set_meta_tag(key, *value);
+                    if (score.mutation_session()->reject_after(engrave::score::RollbackPoint::METADATA))
+                        return rejected("rejected after metadata replacement");
                     if (score.master_score()->cmd_state().mutation_count == before) engrave::score::note_change(&score);
                 }
                 return {};

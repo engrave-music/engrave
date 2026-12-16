@@ -945,23 +945,10 @@ void Measure::add_impl(EngravingItem *e) {
 
             Staff *staff = staff_type_change->staff();
 
-            // This will need to point to the stafftype element within the stafftypelist for the staff
-            StaffType *new_staff_type = nullptr;
-
-            if (template_staff_type) {
-                // executed on read, undo/redo, clone
-                // setStaffType adds a copy to stafftypelist and returns a pointer to that element within stafftypelist
-                new_staff_type = staff->set_staff_type(tick(), *template_staff_type);
-            } else {
-                // executed on add from palette
-                // staffType returns a pointer to the current stafftype element in the list
-                // setStaffType will make a copy and return a pointer to that element within list
-                template_staff_type = staff->staff_type(tick());
-                new_staff_type = staff->set_staff_type(tick(), *template_staff_type);
-            }
-
+            if (!template_staff_type) template_staff_type = staff->staff_type(tick());
+            staff->set_staff_type(tick(), *template_staff_type);
             staff->staff_type_list_changed(tick());
-            staff_type_change->attach_staff_type(*new_staff_type);
+            staff_type_change->attach_staff_type(*staff, tick());
 
             MeasureBase::add_impl(e);
         }
@@ -1053,10 +1040,9 @@ void Measure::remove_impl(EngravingItem *e) {
         case ElementType::STAFFTYPE_CHANGE: {
             StaffTypeChange *stc = to_staff_type_change(e);
             Staff *staff = stc->staff();
-            if (staff) {
-                // st currently points to an list element that is about to be removed
-                // make a copy now to use on undo/redo
-                stc->set_detached_staff_type(*stc->staff_type());
+            // Never detach or erase a replacement at the same tick through a stale handle.
+            if (const auto *type = stc->staff_type(); staff && type && type == staff->staff_type(tick())) {
+                stc->set_detached_staff_type(*type);
                 if (!tick().is_zero()) {
                     staff->remove_staff_type(tick());
                 }

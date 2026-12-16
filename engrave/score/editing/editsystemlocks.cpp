@@ -47,9 +47,10 @@ static void apply_remove_system_lock(const RangeLock &lock) {
     score->remove_system_lock(lock);
 }
 
-void EditSystemLocks::add_system_lock(const RangeLock &lock) {
-    update_layout_breaks_on_add_system_lock(lock);
+bool EditSystemLocks::add_system_lock(const RangeLock &lock) {
+    if (!update_layout_breaks_on_add_system_lock(lock)) return false;
     apply_add_system_lock(lock);
+    return true;
 }
 
 void EditSystemLocks::remove_system_lock(const RangeLock &lock) { apply_remove_system_lock(lock); }
@@ -75,11 +76,13 @@ loia::Vec<EditSystemLocks::PageLockChange> EditSystemLocks::page_lock_changes(co
     return changes;
 }
 
-void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &lock) {
+bool EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &lock) {
     MeasureBase *section_src = nullptr;
     MeasureBase *page_src = nullptr;
     for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next()) {
+        const bool had_line = mb->line_break();
         mb->change_break(false, LayoutBreakType::LINE);
+        if (had_line && !mb->line_break() && mb->score()->mutation_session()->reject_after(RollbackPoint::BREAK_REMOVED)) return false;
         if (mb != lock.end_mb()) {
             // Preserve existing page breaks and section breaks by re-parenting them to the end of the range.
             if (mb->section_break()) {
@@ -107,6 +110,7 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &l
     if (page_src) {
         page_src->move_break(*lock.end_mb(), LayoutBreakType::PAGE);
     }
+    return true;
 }
 
 void EditSystemLocks::remove_system_locks_on_remove_measures(Score *score, const MeasureBase *m1, const MeasureBase *m2) {

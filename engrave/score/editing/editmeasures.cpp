@@ -106,7 +106,9 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
                 if (s == ls) break;
                 for (EngravingItem *e : s->annotations()) {
                     if (e->is_instrument_change()) {
-                        e->part()->set_instrument_at(*to_instrument_change(e)->instrument(), s->tick());
+                        e->part()->set_instrument_at(*to_instrument_change(e), s->tick());
+                    } else if (e->is_staff_state() && to_staff_state(e)->staff_state_type() == StaffStateType::INSTRUMENT) {
+                        e->part()->set_instrument_at(*to_staff_state(e), s->tick());
                     }
                 }
             }
@@ -137,25 +139,8 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
                 Fraction tick = Fraction::from_ticks(move_tick);
                 Fraction tick_new = tick + tick_end - tick_start;
 
-                // measures were inserted already so icon is at differnt place, as staffTypeChange itslef
-                Measure *measure = score->tick2measure(tick_new);
-                bool st_icon = false;
-
+                // Attached changes resolve by entry identity across the move.
                 staff->move_staff_type(tick, tick_new);
-
-                for (EngravingItem *el : measure->el()) {
-                    if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::engrave::score::voices) {
-                        StaffTypeChange *stc = to_staff_type_change(el);
-                        stc->attach_staff_type(*staff->staff_type(tick_new));
-                        st_icon = true;
-                        break;
-                    }
-                }
-
-                if (!st_icon) {
-                    LOGD() << "StaffTypeChange icon is missing in measure " << measure->measure_number();
-                }
-
                 st_range = staff->staff_type_range(tick);
                 move_tick = st_range.first;
             }
@@ -248,24 +233,7 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
                 Fraction tick = Fraction::from_ticks(move_tick);
                 Fraction new_tick = tick + tick_start - tick_end;
 
-                Measure *measure = score->tick2measure(tick);
-                bool st_icon = false;
-
                 staff->move_staff_type(tick, new_tick);
-
-                for (EngravingItem *el : measure->el()) {
-                    if (el && el->is_staff_type_change() && el->track() == staff->idx() * ::engrave::score::voices) {
-                        StaffTypeChange *stc = to_staff_type_change(el);
-                        stc->attach_staff_type(*staff->staff_type(new_tick));
-                        st_icon = true;
-                        break;
-                    }
-                }
-
-                if (!st_icon) {
-                    LOGD() << "StaffTypeChange icon is missing in measure " << measure->measure_number();
-                }
-
                 st_range = staff->staff_type_range(tick);
                 move_tick = st_range.second;
             }

@@ -150,6 +150,7 @@ struct InstrChannel {
 
 private:
     friend struct PartChannelSettingsLink;
+    friend struct MasterScore;
 
     struct Subscription {
         inline explicit Subscription(PartChannelSettingsLink *receiver = nullptr) : receiver(receiver) {}
@@ -219,6 +220,8 @@ struct PartChannelSettingsLink final {
 
     inline InstrChannel *bound_channel() const { return bound_.channel; }
 
+    inline void reconnect(InstrChannel *channel) { bound_.bind(channel); }
+
     friend void swap(PartChannelSettingsLink &, PartChannelSettingsLink &) noexcept;
 
 private:
@@ -253,6 +256,53 @@ struct Trait {
 //---------------------------------------------------------
 //   Instrument
 //---------------------------------------------------------
+
+enum struct InstrumentOwnerKind : loia::u8 { PRIMARY, INSTRUMENT_CHANGE, STAFF_STATE };
+
+struct InstrumentOwnerRef {
+    InstrumentOwnerKind kind;
+    DomId owner_id;
+    constexpr auto operator<=>(const InstrumentOwnerRef &) const noexcept = default;
+    Instrument *resolve(const DomPoolStore &pool) const noexcept;
+};
+
+struct ChannelRef {
+    InstrumentOwnerRef owner;
+    loia::u64 serial;
+    constexpr auto operator<=>(const ChannelRef &) const noexcept = default;
+    InstrChannel *resolve(const DomPoolStore &pool) const noexcept;
+};
+
+struct ChannelEntry {
+    loia::u64 serial;
+    loia::Box<InstrChannel> value;
+};
+
+template <typename Entries, typename Value>
+struct ChannelView {
+    Entries &entries;
+
+    struct Iterator {
+        decltype(entries.data()) entry;
+
+        inline Value *operator*() const { return entry->value.get(); }
+
+        inline Iterator &operator++() {
+            ++entry;
+            return *this;
+        }
+
+        inline bool operator==(const Iterator &) const = default;
+    };
+
+    inline Iterator begin() const { return {entries.data()}; }
+
+    inline Iterator end() const { return {entries.data() + entries.size()}; }
+
+    inline bool empty() const { return entries.empty(); }
+
+    inline loia::usize size() const { return entries.size(); }
+};
 
 struct Instrument {
     Instrument(loia::String id = loia::String());
@@ -318,9 +368,11 @@ struct Instrument {
         max_pitch_p_ = b;
     }
 
-    inline InstrChannel *channel(int idx) { return engrave::base::value(channel_, idx); }
+    inline InstrChannel *channel(int idx) { return idx >= 0 && loia::usize(idx) < channel_.size() ? channel_[idx].value.get() : nullptr; }
 
-    inline const InstrChannel *channel(int idx) const { return engrave::base::value(channel_, idx); }
+    inline const InstrChannel *channel(int idx) const {
+        return idx >= 0 && loia::usize(idx) < channel_.size() ? channel_[idx].value.get() : nullptr;
+    }
 
     InstrChannel *playback_channel(int idx, MasterScore *);
     const InstrChannel *playback_channel(int idx, const MasterScore *) const;
@@ -336,7 +388,16 @@ struct Instrument {
 
     inline void add_midi_articulation(const MidiArticulation &a) { articulation_.push_back(a); }
 
-    inline const loia::Vec<InstrChannel *> &channel() const { return channel_; }
+    inline ChannelView<const loia::Vec<ChannelEntry>, const InstrChannel> channel() const { return {channel_}; }
+
+    inline ChannelView<loia::Vec<ChannelEntry>, InstrChannel> channel() { return {channel_}; }
+
+    inline ChannelRef channel_ref(loia::usize position) const { return {owner_, channel_[position].serial}; }
+
+    InstrChannel *resolve_channel(loia::u64 serial);
+    void assign_owner(EngravingObject &owner, InstrumentOwnerKind kind);
+
+    inline void detach_from_master() noexcept { master_ = nullptr; }
 
     void append_channel(loia::Box<InstrChannel>);
 
@@ -413,6 +474,10 @@ struct Instrument {
 
 private:
 
+    friend struct Part;
+    loia::FlatMap<loia::u64, loia::usize> prepare_channels(loia::Vec<ChannelEntry> &next);
+    void resume_channels();
+
     InstrumentLabel instrument_label_;
 
     loia::String track_name_;
@@ -432,7 +497,10 @@ private:
 
     loia::Vec<NamedEventList> midi_actions_;
     loia::Vec<MidiArticulation> articulation_;
-    loia::Vec<InstrChannel *> channel_; // at least one entry
+    loia::Vec<ChannelEntry> channel_;
+    loia::FlatMap<loia::u64, loia::usize> channel_positions_;
+    InstrumentOwnerRef owner_{};
+    MasterScore *master_ = nullptr;
     loia::Vec<ClefTypeList> clef_type_;
 
     bool single_note_dynamics_ = false;
@@ -443,20 +511,45 @@ private:
     GlissandoStyle glissando_style_ = GlissandoStyle::CHROMATIC;
 };
 
-//---------------------------------------------------------
-//   InstrumentList
-//---------------------------------------------------------
+struct InstrumentTimeline {
+    using Rows = loia::FlatMap<int, InstrumentOwnerRef>;
+    Rows at_tick;
 
-struct InstrumentList : loia::FlatMap<int, Instrument *> {
-
-public:
-    inline InstrumentList() {}
-
-    const Instrument *instrument(int tick) const;
-    Instrument *instrument(int tick);
-    void set_instrument(Instrument *, int tick);
-    bool contains(const loia::String &instrument_id) const;
+    inline const InstrumentOwnerRef *at(int tick) const {
+        auto it = at_tick.upper_bound(tick);
+        return it == at_tick.begin() ? nullptr : &(--it)->second;
+    }
 };
+
+struct InstrumentView {
+    const Part &part;
+    const InstrumentTimeline::Rows &rows;
+
+    struct Iterator {
+        const Part *part;
+        InstrumentTimeline::Rows::const_iterator it;
+
+        inline bool operator==(const Iterator &other) const { return it == other.it; }
+
+        inline Iterator &operator++() {
+            ++it;
+            return *this;
+        }
+
+        loia::Pair<int, const Instrument *> operator*() const;
+    };
+
+    inline Iterator begin() const { return {&part, rows.begin()}; }
+
+    inline Iterator end() const { return {&part, rows.end()}; }
+
+    inline Iterator upper_bound(int tick) const { return {&part, rows.upper_bound(tick)}; }
+
+    inline loia::usize size() const { return rows.size(); }
+
+    inline bool empty() const { return rows.empty(); }
+};
+
 } // namespace engrave::score
 
 export namespace engrave::score {
@@ -476,6 +569,11 @@ public:
 
     inline void set_instrument(const Instrument &i) { **instrument_ = i; }
 
+    inline void clear_dom_links_for_rollback() noexcept {
+        if (instrument_) (*instrument_)->detach_from_master();
+        TextBase::clear_dom_links_for_rollback();
+    }
+
     loia::Vec<KeySig *> key_sigs(bool all = false) const;
     loia::Vec<Clef *> clefs() const;
 
@@ -491,8 +589,8 @@ public:
 
 private:
 
-    loia::Optional<loia::Box<Instrument>> instrument_; // The part indexes this stable address.
-    bool init_ = false;                                // Set if the instrument has been set by the user, as there is no other way to tell.
+    loia::Optional<loia::Box<Instrument>> instrument_;
+    bool init_ = false; // Set if the instrument has been set by the user, as there is no other way to tell.
 };
 
 inline InstrumentChange *to_instrument_change(EngravingObject *e) {
@@ -702,8 +800,9 @@ public:
     ~Part();
 
     inline void clear_dom_links_for_rollback() noexcept {
+        if (primary_instrument_) (*primary_instrument_)->detach_from_master();
         staves_.clear();
-        instruments_.clear();
+        instruments_.at_tick.clear();
         harp_diagrams_.clear();
         string_tunings_.clear();
         shared_part_ = {};
@@ -714,7 +813,9 @@ public:
 
     inline const Instrument *primary_instrument() const noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
 
-    inline InstrumentList &mut_instruments_for_rollback() noexcept { return instruments_; }
+    Instrument *resolve_instrument(InstrumentOwnerRef ref);
+    const Instrument *resolve_instrument(InstrumentOwnerRef ref) const;
+    void update_instrument_ids();
 
     void init_from_instr_template(const InstrumentTemplate *);
 
@@ -788,9 +889,11 @@ public:
     const Instrument *instrument_by_id(const loia::String &id) const;
     void set_instrument(loia::Box<Instrument>);
     void set_instrument(const Instrument &);
-    void set_instrument_at(Instrument &, const Fraction &);
+    void set_instrument_at(const InstrumentChange &, const Fraction &);
+    void set_instrument_at(const StaffState &, const Fraction &);
     void remove_instrument(Instrument *, const Fraction &);
-    const InstrumentList &instruments() const;
+
+    inline InstrumentView instruments() const { return {*this, instruments_.at_tick}; }
 
     loia::BTreeMap<int, StringTunings *> string_tunings() const;
 
@@ -864,7 +967,7 @@ private:
 
     loia::Optional<loia::Box<Instrument>> primary_instrument_;
     // Timed entries borrow from score annotations and follow their add/remove operations.
-    InstrumentList instruments_;
+    InstrumentTimeline instruments_;
     loia::Vec<StaffId> staves_;
     engrave::base::ID id_ = ::engrave::score::invalid_id; ///< used for MusicXML import
     bool show_ = false;                                   ///< show part in partitur if true
@@ -992,6 +1095,11 @@ private:
 public:
 
     ~StaffState();
+
+    inline void clear_dom_links_for_rollback() noexcept {
+        instrument_->detach_from_master();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
 
     void set_staff_state_type(const loia::String &);
 
