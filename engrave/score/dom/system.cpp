@@ -114,45 +114,48 @@ EngravingItem *System::layout_parent_impl() const { return page_; }
 
 //   ~System
 
-System::~System() {
-    if (page_) {
-        engrave::base::remove(page_->systems(), this);
-    }
-    auto *store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
-    if (store) {
-        for (const SpannerSegmentRef &ref : segment_refs_) {
-            if (!ref.spanner || !store->find(*ref.spanner)) {
-                continue;
+void System::detach_layout_refs(rendering::score::LayoutDataStore &store) {
+    for (const SpannerSegmentRef &ref : segment_refs_) {
+        if (!ref.spanner || !store.find(*ref.spanner)) {
+            continue;
+        }
+        if (ref.spanner->is_slur_tie()) {
+            auto &segs = store.mut_data(*static_cast<const SlurTie *>(ref.spanner))->slur_segments;
+            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                segs[ref.seg_idx].system = nullptr;
             }
-            if (ref.spanner->is_slur_tie()) {
-                auto &segs = store->mut_data(*static_cast<const SlurTie *>(ref.spanner))->slur_segments;
-                if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
-                    segs[ref.seg_idx].system = nullptr;
+        } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
+            auto &segs = store.mut_data(*static_cast<const GuitarBend *>(ref.spanner))->hold_segments;
+            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                segs[ref.seg_idx].system = nullptr;
+            }
+        } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
+            if (auto *seg = static_cast<const SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx, store);
+                seg && seg->system == this) {
+                if (ref.spanner->is_text_line_base()) {
+                    auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
+                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
                 }
-            } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
-                auto &segs = store->mut_data(*static_cast<const GuitarBend *>(ref.spanner))->hold_segments;
-                if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
-                    segs[ref.seg_idx].system = nullptr;
-                }
-            } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
-                if (auto *seg = static_cast<const SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx, *store);
-                    seg && seg->system == this) {
-                    if (ref.spanner->is_text_line_base()) {
-                        auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
-                        clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
-                    }
-                    seg->system = nullptr;
-                }
+                seg->system = nullptr;
             }
         }
     }
     segment_refs_.clear();
-    if (store) {
-        for (const MeasureBase *mb : measures()) {
-            if (const auto *ld = store->find(*mb); ld && ld->system == this) {
-                mb->set_system(nullptr, *store);
-            }
+    for (const MeasureBase *mb : measures()) {
+        if (const auto *ld = store.find(*mb); ld && ld->system == this) {
+            mb->set_system(nullptr, store);
         }
+    }
+}
+
+System::~System() {
+    if (page_) {
+        engrave::base::remove(page_->systems(), this);
+    }
+    if (auto *store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr) {
+        detach_layout_refs(*store);
+    } else {
+        segment_refs_.clear();
     }
     staves_.clear();
     staff_owners_.clear();

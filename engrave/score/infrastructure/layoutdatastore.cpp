@@ -165,6 +165,11 @@ struct LayoutDataPools<LayoutDataDispatch<Bindings...>> : LayoutPool<Bindings>..
     }
 
     template <typename Fn>
+    void for_each_measure_base_data(Fn &&visit) {
+        for_each_derived_data<MeasureBase::LayoutData>(visit);
+    }
+
+    template <typename Fn>
     void for_each_spanner_data(Fn &&visit) {
         (
             [&] {
@@ -1052,6 +1057,8 @@ void LayoutDataStore::discard_score_output() {
     records_->for_each_live([](const EngravingItem &, ItemLayoutData &data) {
         data.clear_shape();
         data.clear_mask();
+        data.sharing_links.shared_item = nullptr;
+        data.sharing_links.origin_items.clear();
     });
     all_shapes_cleared_ = true;
     retired_measures_.clear();
@@ -1086,9 +1093,12 @@ void LayoutDataStore::discard_score_output() {
             delete parens.left;
             delete parens.right;
         }
-        // Systems unlink their borrowers while pages and source owners are alive.
+        // Systems unlink their borrowers while pages, layout payloads, and source owners are alive.
+        // Call explicitly because Score::~Score() clears Score::is_alive() before detach_score().
+        for (auto *system : output_.systems) system->detach_layout_refs(*this);
         engrave::base::delete_all(output_.systems);
         output_.systems.clear();
+        records_->for_each_measure_base_data([](MeasureBase::LayoutData &data) { data.system = nullptr; });
         records_->pool<Lyrics::LayoutData>().for_each_live_data([](Lyrics::LayoutData &data) { data.separator = nullptr; });
         engrave::base::delete_all(output_.lyrics_lines);
         output_.lyrics_lines.clear();

@@ -301,6 +301,7 @@ private:
 
 public:
     ~System();
+    void detach_layout_refs(rendering::score::LayoutDataStore &store);
 
     inline void clear_dom_links_for_tx() noexcept {
         page_ = nullptr;
