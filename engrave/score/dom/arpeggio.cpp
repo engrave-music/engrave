@@ -73,7 +73,7 @@ struct ArpeggioBounds {
     track_idx_t limit;
 };
 
-loia::Optional<ArpeggioBounds> arpeggio_bounds(const Arpeggio &arp) {
+loia::Optional<ArpeggioBounds> arpeggio_bounds(const Arpeggio &arp, int requested_span) {
     const auto *chord = arp.chord();
     if (!chord || !chord->segment() || !chord->part()) return loia::nullopt;
     const auto range = chord->part()->track_range();
@@ -82,10 +82,19 @@ loia::Optional<ArpeggioBounds> arpeggio_bounds(const Arpeggio &arp) {
     if (start < range.start_track || start >= limit) return loia::nullopt;
     // A span counts tracks, including the start. Bound the count before doing
     // unsigned arithmetic, even for malformed scores or after staff removal.
-    const auto count = loia::min(static_cast<track_idx_t>(loia::max(1, arp.span())), limit - start);
+    const auto count = loia::min(static_cast<track_idx_t>(loia::max(1, requested_span)), limit - start);
     return ArpeggioBounds{start + count, limit};
 }
 } // namespace
+
+int Arpeggio::span() const {
+    if (!LayoutReadBarrier::active() && is_layout_data_current()) {
+        if (const auto *ld = ldata(); ld->span.has_value()) {
+            return *ld->span;
+        }
+    }
+    return span_;
+}
 
 Arpeggio::~Arpeggio() {
     // Remove reference to this arpeggio in any chords it may have spanned
@@ -94,9 +103,10 @@ Arpeggio::~Arpeggio() {
         return;
     }
     const auto limit = chord_value->segment()->ntracks();
+    const ArpeggioId self_id = EngravingObject::dom_handle(this);
     for (track_idx_t track_value = track(); track_value < limit && track_value - track() < static_cast<track_idx_t>(span_); ++track_value) {
         EngravingItem *e = chord_value->segment()->element(track_value);
-        if (e && e->is_chord() && to_chord(e)->span_arpeggio() == this) {
+        if (e && e->is_chord() && to_chord(e)->span_arpeggio_id() == self_id) {
             to_chord(e)->set_span_arpeggio(nullptr);
         }
     }
@@ -105,7 +115,7 @@ Arpeggio::~Arpeggio() {
 void Arpeggio::find_and_attach_to_chords() {
     const track_idx_t strack = track();
     const Chord *chord_value = chord();
-    const auto bounds = arpeggio_bounds(*this);
+    const auto bounds = arpeggio_bounds(*this, span_);
     if (!bounds) return;
     track_idx_t last_track = strack;
     for (track_idx_t track = strack; track < bounds->end; ++track) {
@@ -120,6 +130,37 @@ void Arpeggio::find_and_attach_to_chords() {
     if (new_span != span_) {
         change_property(Pid::ARPEGGIO_SPAN, new_span);
     }
+    if (!LayoutReadBarrier::active() && has_layout_data()) {
+        mutldata()->span.reset();
+    }
+}
+
+void Arpeggio::find_and_attach_to_rendered_chords() {
+    const track_idx_t strack = track();
+    const Chord *chord_value = chord();
+    const auto bounds = arpeggio_bounds(*this, span_);
+    if (!bounds) return;
+    const int prev_span = ldata()->span.value_or(0);
+    track_idx_t last_track = strack;
+    for (track_idx_t track = strack; track < bounds->end; ++track) {
+        EngravingItem *e = chord_value->segment()->effective_element(track);
+        if (e && e->is_chord()) {
+            to_chord(e)->set_layout_span_arpeggio(this);
+            last_track = track;
+        }
+    }
+
+    const int new_span = static_cast<int>(last_track - strack + 1);
+    if (prev_span > new_span) {
+        const track_idx_t prev_end = strack + loia::min(static_cast<track_idx_t>(prev_span), bounds->limit - strack);
+        for (track_idx_t track = last_track + 1; track < prev_end; ++track) {
+            EngravingItem *e = chord_value->segment()->effective_element(track);
+            if (e && e->is_chord()) {
+                to_chord(e)->clear_layout_span_arpeggio(this);
+            }
+        }
+    }
+    mutldata()->span = new_span;
 }
 
 void Arpeggio::detach_from_chords(track_idx_t strack, track_idx_t etrack) {
@@ -127,16 +168,17 @@ void Arpeggio::detach_from_chords(track_idx_t strack, track_idx_t etrack) {
     Chord *chord_value = chord();
     if (!chord_value || !chord_value->segment()) return;
     const auto limit = chord_value->segment()->ntracks();
+    const ArpeggioId self_id = EngravingObject::dom_handle(this);
     for (track_idx_t track = strack; track < limit && track <= etrack; ++track) {
         EngravingItem *e = chord_value->segment()->element(track);
-        if (e && e->is_chord() && to_chord(e)->span_arpeggio() == this) {
+        if (e && e->is_chord() && to_chord(e)->span_arpeggio_id() == self_id) {
             to_chord(e)->change_span_arpeggio(nullptr);
         }
     }
 }
 
 void Arpeggio::rebase_start_anchor(AnchorRebaseDirection direction) {
-    const auto bounds = arpeggio_bounds(*this);
+    const auto bounds = arpeggio_bounds(*this, span_);
     if (!bounds) return;
     if (direction == AnchorRebaseDirection::UP) {
         // Move arpeggio to chord above
@@ -175,7 +217,7 @@ void Arpeggio::rebase_start_anchor(AnchorRebaseDirection direction) {
 }
 
 void Arpeggio::rebase_end_anchor(AnchorRebaseDirection direction) {
-    const auto bounds = arpeggio_bounds(*this);
+    const auto bounds = arpeggio_bounds(*this, span_);
     if (!bounds) return;
     if (direction == AnchorRebaseDirection::UP) {
         // Move end to chord above

@@ -1570,14 +1570,26 @@ public:
 
     inline DirectionV direction() const { return direction_; }
 
+    inline DirectionV effective_direction() const {
+        return is_layout_data_current() ? ldata()->computed_direction.value_or(direction_) : direction_;
+    }
+
     inline void do_set_direction(DirectionV val) {
         before_write();
         direction_ = val;
+        if (has_layout_data()) {
+            mutldata()->computed_direction.reset();
+        }
     }
 
     void set_direction(DirectionV v);
 
     inline int direction_idx() const { return (direction_ == DirectionV::AUTO || direction_ == DirectionV::DOWN) ? 0 : 1; }
+
+    inline int effective_direction_idx() const {
+        const DirectionV dir = effective_direction();
+        return (dir == DirectionV::AUTO || dir == DirectionV::DOWN) ? 0 : 1;
+    }
 
     inline const loia::Vec<BeamSegment> &beam_segments() const { return ldata()->beam_segments; }
 
@@ -1625,6 +1637,7 @@ public:
         const TremoloTwoChord *trem = nullptr;
         bool up = false;
         loia::Optional<bool> computed_up;
+        loia::Optional<DirectionV> computed_direction;
         loia::Optional<int> effective_cross_staff_move;
         Fraction tick = Fraction(0, 1);
         double spatium = 0.;

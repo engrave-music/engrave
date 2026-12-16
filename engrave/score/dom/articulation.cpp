@@ -146,7 +146,6 @@ int Articulation::canonical_subtype() const {
 //---------------------------------------------------------
 
 void Articulation::set_up(bool val) {
-    before_write();
     Articulation::LayoutData *ldata = mutldata();
     ldata->up = val;
 

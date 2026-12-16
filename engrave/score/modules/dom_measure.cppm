@@ -92,10 +92,7 @@ public:
     void set_beam(Beam *b);
     void set_beamlet(loia::Optional<BeamletRef> ref);
 
-    inline void clear_beamlet() {
-        before_write();
-        set_beamlet(loia::nullopt);
-    }
+    inline void clear_beamlet() { set_beamlet(loia::nullopt); }
 
     void detach_rendered_beam();
 
@@ -121,7 +118,13 @@ public:
         is_small_ = val;
     }
 
-    inline int staff_move() const { return staff_move_; }
+    inline int authored_staff_move() const { return staff_move_; }
+
+    inline int staff_move() const {
+        if (LayoutReadBarrier::active() || !is_layout_data_current()) return staff_move_;
+        const auto *ld = ldata();
+        return ld->has_effective_staff_move ? static_cast<int>(ld->effective_staff_move) : staff_move_;
+    }
 
     inline void set_staff_move(int val) {
         before_write();
@@ -130,7 +133,7 @@ public:
 
     inline int stored_staff_move() const { return stored_staff_move_; }
 
-    inline staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move_; }
+    inline staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move(); }
 
     void check_staff_move_validity();
 
@@ -273,6 +276,8 @@ public:
         loia::Optional<Beam *> rendered_beam;
         loia::Optional<BeamletRef> beamlet;
         bool melisma_end = false;
+        bool has_effective_staff_move = false;
+        loia::i16 effective_staff_move = 0;
         ld_field<bool> up = {"[ChordRest] up", true}; // actual stem direction
     };
     DECLARE_LAYOUTDATA_METHODS(ChordRest)
@@ -1357,6 +1362,14 @@ public:
         set_flag(ElementFlag::REPEAT_JUMP, v);
     }
 
+    inline bool header() const { return LayoutReadBarrier::active() ? false : ldata()->header; }
+
+    inline void set_header(bool v) { mutldata()->header = v; }
+
+    inline bool trailer() const { return LayoutReadBarrier::active() ? false : ldata()->trailer; }
+
+    inline void set_trailer(bool v) { mutldata()->trailer = v; }
+
     inline bool has_courtesy_key_sig() const { return ldata()->has_courtesy_key_sig; }
 
     inline void set_has_courtesy_key_sig(bool v) { mutldata()->has_courtesy_key_sig = v; }
@@ -1611,6 +1624,8 @@ public:
         bool has_courtesy_key_sig = false;
         bool has_courtesy_time_sig = false;
         bool has_courtesy_clef = false;
+        bool header = false;
+        bool trailer = false;
     private:
         bool need_layout_ = true;
     public:

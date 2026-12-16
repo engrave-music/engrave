@@ -38,7 +38,9 @@ using namespace engrave::score::rendering::score;
 void TremoloLayout::layout(TremoloTwoChord *item, const LayoutContext &ctx) {
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
-    item->set_chord1(to_chord(item->ownership_parent()));
+    if (!item->chord1() && item->ownership_parent()->is_chord()) {
+        ctx.mut_ldata(item)->chord1 = to_chord(item->ownership_parent());
+    }
 
     layout_two_notes_tremolo(item, ctx);
 }
@@ -47,7 +49,6 @@ void TremoloLayout::layout(TremoloSingleChord *item, const LayoutContext &ctx) {
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
     item->compute_shape(); // set bbox
-    item->set_path(item->base_path());
 
     Note *anchor1 = item->chord()->up() ? item->chord()->up_note() : item->chord()->down_note();
     const Chord::StemData *stem = item->chord()->stem();
@@ -193,9 +194,10 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     if (item->chord1()->beam() && item->chord1()->beam() == item->chord2()->beam()) {
         Beam *beam = item->chord1()->beam();
         item->set_up(beam->up());
-        item->do_set_direction(beam->direction());
+        ldata->computed_direction = beam->direction();
         // stem stuff is already taken care of by the beams
     } else {
+        ldata->computed_direction.reset();
         TremoloLayout::calc_is_up(item);
 
         if (!item->has_manual_beam_position()) {
@@ -210,11 +212,13 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     item->set_end_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord2(), ChordBeamAnchorType::END));
 
     // deal with manual adjustments here and return
-    if (item->has_manual_beam_position()) {
-        int idx = item->direction_idx();
-        const auto authored = item->beam_pos();
-        item->beam_fragment().py1[idx] = authored.first * item->spatium();
-        item->beam_fragment().py2[idx] = authored.second * item->spatium();
+    const int dir_idx = item->effective_direction_idx();
+    const auto *manual_pos_entry =
+        item->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(dir_idx)}, Pid::BEAM_POS);
+    if (manual_pos_entry) {
+        const auto authored = manual_pos_entry->value.value<PairF>();
+        item->beam_fragment().py1[dir_idx] = authored.first * item->spatium();
+        item->beam_fragment().py2[dir_idx] = authored.second * item->spatium();
         double start_y = authored.first * item->spatium();
         double end_y = authored.second * item->spatium();
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
@@ -258,9 +262,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     ldata->set_mag(mag);
     BeamTremoloLayout::calculate_anchors(item, ctx.mut_ldata(item), ctx, chord_rests, notes);
 
-    int idx = item->direction_idx();
-    item->beam_fragment().py1[idx] = item->start_anchor().y() - item->page_pos().y();
-    item->beam_fragment().py2[idx] = item->end_anchor().y() - item->page_pos().y();
+    item->beam_fragment().py1[dir_idx] = item->start_anchor().y() - item->page_pos().y();
+    item->beam_fragment().py2[dir_idx] = item->end_anchor().y() - item->page_pos().y();
     create_beam_segments(item, ctx);
 }
 

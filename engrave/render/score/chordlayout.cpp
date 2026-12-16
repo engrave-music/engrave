@@ -1954,8 +1954,9 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         const double band_top = baseline_top(chord);
         double slur_dy = dy;
         if (loia::find(relaid.begin(), relaid.end(), static_cast<const MeasureBase *>(chord->measure())) != relaid.end()) {
-            slur_dy = ldata->jianpu_band_top ? band_top - *ldata->jianpu_band_top : 0.0;
+            slur_dy = ldata->has_jianpu_band_top ? band_top - ldata->jianpu_band_top : 0.0;
         }
+        ldata->has_jianpu_band_top = true;
         ldata->jianpu_band_top = band_top;
         if (engrave::base::real_is_null(slur_dy)) {
             return;
@@ -3737,11 +3738,11 @@ void ChordLayout::check_start_end_slurs(Chord *chord, LayoutContext &ctx) {
         } else {
             chord->start_end_slurs().start_down = true;
         }
-        // Check if end chord has been connected to this slur. If not, connect it.
+        // Check if end chord has been connected to this slur. If not, connect it in layout data.
         if (!slur->end_chord()) {
             continue;
         }
-        slur->end_chord()->add_ending_spanner(slur);
+        slur->end_chord()->add_layout_ending_spanner(slur);
     }
     for (Spanner *spanner : chord->ending_spanners()) {
         if (!spanner->is_slur()) {

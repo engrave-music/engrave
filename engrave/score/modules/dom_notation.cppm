@@ -417,6 +417,7 @@ public:
         ~LayoutData();
         loia::Optional<TappingHalfSlurData> half_slur_above;
         loia::Optional<TappingHalfSlurData> half_slur_below;
+        loia::Optional<Spatium> effective_min_distance;
         TappingText *tapping_text = nullptr;
     };
     DECLARE_LAYOUTDATA_METHODS(Tapping)

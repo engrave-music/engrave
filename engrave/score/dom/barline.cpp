@@ -176,15 +176,18 @@ static loia::usize next_visible_spanned_staff(const BarLine *bl) {
 
 void BarLine::calc_y() {
     BarLine::LayoutData *data = mutldata();
+    const bool eff_span_staff = span_staff();
+    const int eff_span_from = span_from();
+    const int eff_span_to = span_to();
     double spatium_value = spatium();
     if (!ownership_parent()) {
         // for use in palette
-        data->y1 = span_from_ * spatium_value * .5;
-        data->y2 = (8 - span_to_) * spatium_value * .5;
+        data->y1 = eff_span_from * spatium_value * .5;
+        data->y2 = (8 - eff_span_to) * spatium_value * .5;
         return;
     }
     staff_idx_t staff_idx1 = staff_idx();
-    staff_idx_t staff_idx2 = span_staff_ ? next_visible_spanned_staff(this) : staff_idx1;
+    staff_idx_t staff_idx2 = eff_span_staff ? next_visible_spanned_staff(this) : staff_idx1;
 
     bool span_staff = staff_idx2 != staff_idx1;
 
@@ -200,10 +203,10 @@ void BarLine::calc_y() {
 
     bool one_line = staff_type1->lines() <= 1;
 
-    int from = span_from_;
-    int to = span_to_;
+    int from = eff_span_from;
+    int to = eff_span_to;
 
-    if (one_line && span_from_ == 0 && span_to_ == 0) {
+    if (one_line && eff_span_from == 0 && eff_span_to == 0) {
         from = ::engrave::score::barline_span_1_linestaff_from;
         if (!span_staff) {
             to = ::engrave::score::barline_span_1_linestaff_to;
@@ -244,10 +247,10 @@ void BarLine::calc_y() {
         bool one_line_next = staff_type1_next->lines() <= 1;
         if (system_next && system_next == system && staff_type1_next != staff_type1) {
             if (one_line && !one_line_next) {
-                from = span_from_;
-                to = span_to_;
+                from = eff_span_from;
+                to = eff_span_to;
             }
-            if (one_line_next && span_from_ == 0 && span_to_ == 0) {
+            if (one_line_next && eff_span_from == 0 && eff_span_to == 0) {
                 from = ::engrave::score::barline_span_1_linestaff_from;
                 if (!span_staff) {
                     to = ::engrave::score::barline_span_1_linestaff_to;
@@ -290,7 +293,7 @@ bool BarLine::is_top() const {
 }
 
 bool BarLine::is_bottom() const {
-    if (!span_staff_) {
+    if (!span_staff()) {
         return true;
     }
     loia::usize idx = staff_idx();
@@ -381,9 +384,9 @@ PropertyValue BarLine::get_property_impl(Pid id) const {
 
     switch (id) {
         case Pid::BARLINE_TYPE: return PropertyValue::from_value(bar_line_type_);
-        case Pid::BARLINE_SPAN: return span_staff();
-        case Pid::BARLINE_SPAN_FROM: return span_from();
-        case Pid::BARLINE_SPAN_TO: return span_to();
+        case Pid::BARLINE_SPAN: return span_staff_;
+        case Pid::BARLINE_SPAN_FROM: return span_from_;
+        case Pid::BARLINE_SPAN_TO: return span_to_;
         case Pid::BARLINE_SHOW_TIPS: return show_tips();
         default: break;
     }

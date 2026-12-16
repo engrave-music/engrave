@@ -61,7 +61,9 @@ void TappingLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, La
 
     if (tab_staff) {
         // Slightly increase vertical padding on TAB staves
-        item->set_min_distance(item->staff()->line_distance(item->tick()) * style.style_s(Sid::ARTICULATION_MIN_DISTANCE));
+        ldata->effective_min_distance = item->staff()->line_distance(item->tick()) * style.style_s(Sid::ARTICULATION_MIN_DISTANCE);
+    } else {
+        ldata->effective_min_distance.reset();
     }
 }
 

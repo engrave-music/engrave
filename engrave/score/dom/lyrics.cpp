@@ -330,7 +330,6 @@ double Lyrics::y_relative_to_staff() const {
 }
 
 void Lyrics::set_y_relative_to_staff(double y) {
-    before_write();
     const double y_off = staff_offset_y();
     mutldata()->set_pos_y(y - chord_rest()->pos().y() - y_off);
 }

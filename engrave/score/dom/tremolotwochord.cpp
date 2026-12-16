@@ -85,11 +85,19 @@ TremoloTwoChord::~TremoloTwoChord() {
     }
 }
 
-Chord *TremoloTwoChord::chord1() const { return resolve(chord1_); }
+Chord *TremoloTwoChord::chord1() const {
+    if (Chord *c = resolve(chord1_)) {
+        return c;
+    }
+    return is_layout_data_current() ? ldata()->chord1 : nullptr;
+}
 
 void TremoloTwoChord::set_chord1(Chord *ch) {
     before_write();
     chord1_ = EngravingObject::dom_handle(ch);
+    if (has_layout_data()) {
+        mutldata()->chord1 = nullptr;
+    }
 }
 
 Chord *TremoloTwoChord::chord2() const { return resolve(chord2_); }
@@ -103,6 +111,9 @@ void TremoloTwoChord::set_chords(Chord *c1, Chord *c2) {
     before_write();
     chord1_ = EngravingObject::dom_handle(c1);
     chord2_ = EngravingObject::dom_handle(c2);
+    if (has_layout_data()) {
+        mutldata()->chord1 = nullptr;
+    }
 }
 
 //---------------------------------------------------------
@@ -344,7 +355,6 @@ void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func
 }
 
 void TremoloTwoChord::clear_beam_segments_impl() {
-    before_write();
     if (Chord *c1 = chord1(); c1 && c1->has_layout_data() && c1->ldata()->beamlet && c1->ldata()->beamlet->beam == this) {
         c1->clear_beamlet();
     }

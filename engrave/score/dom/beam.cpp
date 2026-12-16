@@ -178,7 +178,6 @@ loia::Vec<ChordRest *> &Beam::rendered_elements() {
 }
 
 void Beam::add_rendered(ChordRest *cr) {
-    before_write();
     auto &members = rendered_elements();
     if (!engrave::base::contains(members, cr)) {
         const auto at = loia::upper_bound(members.begin(), members.end(), cr,
@@ -189,7 +188,6 @@ void Beam::add_rendered(ChordRest *cr) {
 }
 
 void Beam::remove_rendered(ChordRest *cr) {
-    before_write();
     engrave::base::remove(rendered_elements(), cr);
     cr->mutldata()->rendered_beam = nullptr;
     cr->clear_beamlet();
@@ -685,7 +683,6 @@ PropertyValue Beam::property_default_impl(Pid id) const {
 //---------------------------------------------------------
 
 void Beam::add_skyline(Skyline &sk) {
-    before_write();
     if (beam_segments().empty() || !add_to_skyline()) {
         return;
     }
@@ -740,7 +737,6 @@ bool Beam::has_all_rests() {
 }
 
 void Beam::clear_beam_segments_impl() {
-    before_write();
     for (ChordRest *chord_rest : rendered_elements()) {
         chord_rest->clear_beamlet();
     }

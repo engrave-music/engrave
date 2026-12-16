@@ -1505,6 +1505,11 @@ struct LayoutDataStore {
     const EngravingItem *layout_copy(const EngravingItem &source) const;
     void clear_layout_copies(const Measure &display);
     void retire_layout_copy(const EngravingItem &item);
+    Parenthesis *layout_left_paren(const EngravingItem &item) const noexcept;
+    Parenthesis *layout_right_paren(const EngravingItem &item) const noexcept;
+    Parenthesis *ensure_layout_paren(EngravingItem &item, DirectionH dir);
+    void remove_layout_paren(const EngravingItem &item, DirectionH dir);
+    void retire_layout_parens(const EngravingItem &item);
     void discard_score_output();
     void retire_shared_auxiliary_output();
     void reconcile_output_segments(bool scan_all);
@@ -1590,8 +1595,15 @@ private:
     loia::usize total_size_ = 0;
     Score *score_;
     ScoreOutput output_;
+
+    struct LayoutParens {
+        Parenthesis *left = nullptr;
+        Parenthesis *right = nullptr;
+    };
+
     loia::HashMap<const EngravingItem *, EngravingItem *> layout_copies_;
     loia::HashMap<const EngravingItem *, loia::Vec<const EngravingItem *>> layout_copy_sources_;
+    loia::HashMap<const EngravingItem *, LayoutParens> layout_parens_;
     loia::HashSet<const Measure *> retired_measures_;
     bool clearing_ = false;
     bool all_shapes_cleared_ = false;

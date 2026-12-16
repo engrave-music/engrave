@@ -409,7 +409,7 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
         if (!staff->is_tab_staff(item->tick())) {
             Note *line_note = ldata->up ? item->up_note() : item->down_note();
             if (line_note->line() == ::engrave::score::invalid_line) {
-                line_note->update_line();
+                line_note->update_layout_line();
             }
 
             int line = line_note->line();

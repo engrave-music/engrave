@@ -103,6 +103,7 @@ double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::Layout
         return 0.0;
     }
 
+    ScopedLayoutAllocation layout_scope(item->score());
     Dynamic reference_dynamic(*item);
     reference_dynamic.set_styled_text(loia::move(reference_string));
     do_layout_dynamic(&reference_dynamic, conf.mut_ldata(&reference_dynamic), conf);

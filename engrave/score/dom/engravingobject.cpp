@@ -184,6 +184,12 @@ ScopedTxSnapshot::~ScopedTxSnapshot() noexcept { tls_tx_snapshot_active = previo
 
 bool EngravingObject::is_tx_snapshot_active() noexcept { return tls_tx_snapshot_active; }
 
+#ifndef NDEBUG
+void EngravingObject::debug_assert_writable_during_layout() const noexcept {
+    LOIA_DEBUG_ASSERT(!score_ || !Score::is_alive(score_) || !score_->is_layout_locked() || is_layout_owned());
+}
+#endif
+
 void EngravingObject::before_write_slow() noexcept {
     if (pool_kind_ != PoolKind::AuthoredPool || !score_) {
         // The Score base destructor also detaches after its owned store has died.
@@ -286,11 +292,11 @@ EngravingObject::~EngravingObject() {
 void EngravingObject::operator delete(EngravingObject *ptr, loia::DestroyingDeleteT) noexcept { DestroyDispatch::destroy(ptr); }
 
 void EngravingObject::attach_to_parent_list(EngravingObject *p, bool allow_measure_tuplet) {
-    before_write();
     // Unpooled (stack/placement-new test) objects manage their own lifetime and have no DomId for pool-backed lists.
     if (!p || layout_owned_ || dom_id_.is_null()) {
         return;
     }
+    before_write();
     if (p->is_type(ElementType::DUMMY)) {
         static_cast<DummyParent *>(p)->add_owned(this);
         parent_list_kind_ = ParentListKind::DUMMY;

@@ -221,7 +221,6 @@ Tie::Tie(EngravingObject *parent) : SlurTie(ElementType::TIE, parent) {}
 Tie::Tie(const Tie &t) : Tie(ElementType::TIE, t) {}
 
 Tie::Tie(ElementType type, const Tie &t) : SlurTie(type, t) {
-    is_inside_ = t.is_inside_;
     tie_placement_ = t.tie_placement_;
     if (is_tx_snapshot_active()) jump_point_ = t.jump_point_;
 }
@@ -314,7 +313,7 @@ void Tie::set_end_note(Note *note) {
 Note *Tie::end_note() const { return to_note(end_element()); }
 
 bool Tie::is_outer_tie_of_chord(Grip start_or_end) const {
-    if (is_inside_) {
+    if (is_inside()) {
         return false;
     }
 

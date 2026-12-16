@@ -188,6 +188,16 @@ struct SlurTieSegmentData {
 //   @P slurDirection  enum (Direction.AUTO, Direction.DOWN, Direction.UP)
 //   @P maskSlurTie    enum (AutoOnOff.AUTO, AutoOnOff.ON, AutoOnOff.OFF)
 
+struct SlurStemFloated {
+    bool left = false;
+    bool right = false;
+
+    inline void reset() {
+        left = false;
+        right = false;
+    }
+};
+
 struct SlurTie : Spanner {
     friend struct TxTraits<SlurTie>;
 protected:
@@ -207,6 +217,8 @@ public:
 
     struct LayoutData : Spanner::LayoutData {
         loia::Optional<bool> up;
+        bool is_inside = false;
+        SlurStemFloated stem_floated;
         loia::Vec<SlurTieSegmentData> slur_segments;
 
         ~LayoutData() noexcept;
@@ -214,14 +226,13 @@ public:
     DECLARE_LAYOUTDATA_METHODS(SlurTie)
 
     inline bool up() const {
-        const auto *ld = ldata();
-        return is_layout_data_current() ? ld->up.value_or(slur_direction_ != DirectionV::DOWN) : slur_direction_ != DirectionV::DOWN;
+        if (!LayoutReadBarrier::active() && is_layout_data_current()) {
+            return ldata()->up.value_or(slur_direction_ != DirectionV::DOWN);
+        }
+        return slur_direction_ != DirectionV::DOWN;
     }
 
-    inline void set_up(bool val) {
-        before_write();
-        mutldata()->up = val;
-    }
+    inline void set_up(bool val) { mutldata()->up = val; }
 
     const loia::Vec<SlurTieSegmentData> &slur_segments() const;
 
@@ -305,15 +316,7 @@ public:
     Slur(DummyParentOr<EngravingItem> parent, ElementType type = ElementType::SLUR);
     Slur(const Slur &);
 
-    struct StemFloated {
-        bool left = false;
-        bool right = false;
-
-        inline void reset() {
-            left = false;
-            right = false;
-        }
-    };
+    using StemFloated = SlurStemFloated;
 
     /// temporary HACK for correct guitar pro import
     enum ConnectedElement : unsigned char { NONE, GLISSANDO };
@@ -329,9 +332,9 @@ public:
     bool is_cross_staff() const;
     bool has_cross_beams();
 
-    inline const StemFloated &stem_floated() const { return stem_floated_; }
+    inline const StemFloated &stem_floated() const { return ldata()->stem_floated; }
 
-    inline StemFloated &stem_floated() { return stem_floated_; }
+    inline StemFloated &stem_floated() { return mutldata()->stem_floated; }
 
     double scaling_factor_impl() const;
 
@@ -355,8 +358,6 @@ private:
     PartialSpannerDirection calc_outgoing_direction(bool outgoing);
 
     friend struct Factory;
-
-    StemFloated stem_floated_; // end point position is attached to stem but floated towards the note
 };
 
 inline Slur *to_slur(EngravingObject *e) {
@@ -399,12 +400,9 @@ public:
         set_end_element((EngravingItem *) note);
     }
 
-    inline bool is_inside() const { return is_inside_; }
+    inline bool is_inside() const { return !LayoutReadBarrier::active() && is_layout_data_current() ? ldata()->is_inside : false; }
 
-    inline void set_is_inside(bool val) {
-        before_write();
-        is_inside_ = val;
-    }
+    inline void set_is_inside(bool val) { mutldata()->is_inside = val; }
 
     bool is_outer_tie_of_chord(Grip start_or_end) const;
     bool has_tied_second_inside() const;
@@ -451,7 +449,6 @@ protected:
     Tie(const ElementType &type, EngravingObject *parent = nullptr);
     Tie(ElementType type, const Tie &t);
 
-    bool is_inside_ = false;
     TiePlacement tie_placement_ = TiePlacement::AUTO;
 
     // Jump point information for incoming ties after repeats
@@ -496,6 +493,13 @@ public:
 
     SymId sym_id() const;
 
+    inline Fraction tick_impl() const {
+        if (const Note *n = start_note(); n && n->chord() && n->chord()->segment()) {
+            return n->chord()->tick();
+        }
+        return Spanner::tick_impl();
+    }
+
     void set_end_note_impl(Note *note);
     void set_end_element_impl(EngravingItem *);
 
@@ -538,6 +542,14 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     inline Note *note() const { return is_outgoing() ? start_note() : end_note(); }
+
+    inline Fraction tick_impl() const {
+        const Note *n = is_outgoing() ? start_note() : end_note();
+        if (n && n->chord() && n->chord()->segment()) {
+            return n->chord()->tick();
+        }
+        return Spanner::tick_impl();
+    }
 
     void set_start_note_impl(Note *note);
     void set_end_note_impl(Note *note);

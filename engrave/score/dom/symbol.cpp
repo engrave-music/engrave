@@ -106,10 +106,10 @@ bool Symbol::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<loia::String>()); break;
         case Pid::SYMBOLS_SIZE: symbols_size_ = v.to_double(); break;
         case Pid::SYMBOL_ANGLE: sym_angle_ = v.to_double(); break;
-        default: break;
+        default: return BSymbol::set_property_impl(property_id, v);
     }
     trigger_layout();
-    return BSymbol::set_property_impl(property_id, v);
+    return true;
 }
 
 //---------------------------------------------------------

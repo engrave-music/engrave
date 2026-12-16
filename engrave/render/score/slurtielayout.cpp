@@ -1765,9 +1765,6 @@ void SlurTieLayout::adjust_overlapping_slurs(const loia::Vec<System::SpannerSegm
 }
 
 SlurTieSegmentData *SlurTieLayout::create_laissez_vib_segment(LaissezVib *item) {
-    Chord *start_chord = item->start_note()->chord();
-    item->set_tick(start_chord->tick());
-
     calculate_direction(item);
     calculate_is_inside(item);
 
@@ -1835,7 +1832,6 @@ void SlurTieLayout::calculate_laissez_vib_y(LaissezVib *lv, SlurTieSegmentData &
 
 SlurTieSegmentData *SlurTieLayout::create_partial_tie_segment(PartialTie *item) {
     Chord *chord = item->is_outgoing() ? item->start_note()->chord() : item->end_note()->chord();
-    item->set_tick(chord->tick());
 
     calculate_direction(item);
     calculate_is_inside(item);
@@ -2468,7 +2464,7 @@ void SlurTieLayout::compute_up(Slur *slur, LayoutContext &ctx) {
                 // HACK: if the end chord is in a different system, it may have never been laid out yet.
                 // But we need to know its direction to decide slur direction, so need to compute it here.
                 for (Note *note : chord2->notes()) {
-                    note->update_line(); // because chord direction is based on note lines
+                    note->update_layout_line(); // because chord direction is based on note lines
                 }
 
                 ChordLayout::compute_up(chord2, ctx);
@@ -2885,7 +2881,7 @@ bool SlurTieLayout::is_direction_mixture(const Chord *c1, const Chord *c2, Layou
         if (!c->staff()->is_drum_staff(c->tick()) && c1_sys && c_sys && c1_sys != c_sys) {
             // This chord is on a different system and may not have been laid out yet
             for (Note *note : c->notes()) {
-                note->update_line(); // because chord direction is based on note lines
+                note->update_layout_line(); // because chord direction is based on note lines
             }
             ChordLayout::compute_up(c, ctx);
         }

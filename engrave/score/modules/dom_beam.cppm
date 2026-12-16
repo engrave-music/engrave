@@ -355,13 +355,6 @@ public:
 
     engrave::base::draw::PainterPath base_path(double stretch = 0) const;
 
-    inline const engrave::base::draw::PainterPath &path() const { return path_; }
-
-    inline void set_path(const engrave::base::draw::PainterPath &p) {
-        before_write();
-        path_ = p;
-    }
-
     void compute_shape();
 
 private:
@@ -374,7 +367,6 @@ private:
 
     TremoloType tremolo_type_ = TremoloType::INVALID_TREMOLO;
     TDuration duration_type_;
-    engrave::base::draw::PainterPath path_;
     bool play_tremolo_ = true;
 
     int lines_ = 0; // derived from _subtype
@@ -475,6 +467,7 @@ public:
 
     struct LayoutData : BeamBase::LayoutData {
         BeamFragment beam_fragment{};
+        Chord *chord1 = nullptr;
     };
     DECLARE_LAYOUTDATA_METHODS(TremoloTwoChord)
 

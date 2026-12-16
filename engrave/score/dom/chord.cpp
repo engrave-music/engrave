@@ -498,11 +498,35 @@ TremoloType Chord::tremolo_type() const {
 
 Arpeggio *Chord::arpeggio() const { return resolve(arpeggio_); }
 
-Arpeggio *Chord::span_arpeggio() const { return resolve(span_arpeggio_); }
+Arpeggio *Chord::authored_span_arpeggio() const { return resolve(span_arpeggio_); }
+
+Arpeggio *Chord::span_arpeggio() const {
+    if (!LayoutReadBarrier::active() && is_layout_data_current()) {
+        if (const auto *ld = ldata(); ld->span_links && ld->span_links->has_span_arpeggio) {
+            return resolve(ld->span_links->span_arpeggio);
+        }
+    }
+    return resolve(span_arpeggio_);
+}
 
 void Chord::set_span_arpeggio(Arpeggio *a) {
     before_write();
     span_arpeggio_ = EngravingObject::dom_handle(a);
+}
+
+void Chord::set_layout_span_arpeggio(Arpeggio *a) {
+    auto &links = mutldata()->span_links.ensure();
+    links.span_arpeggio = EngravingObject::dom_handle(a);
+    links.has_span_arpeggio = true;
+}
+
+void Chord::clear_layout_span_arpeggio(const Arpeggio *expected) {
+    if (!has_layout_data()) return;
+    auto *ld = mutldata();
+    if (!ld->span_links || !ld->span_links->has_span_arpeggio) return;
+    if (expected && ld->span_links->span_arpeggio != EngravingObject::dom_handle(expected)) return;
+    ld->span_links->span_arpeggio = {};
+    ld->span_links->has_span_arpeggio = false;
 }
 
 void Chord::detach_tremolo_two_chord(TremoloTwoChord *cur) {
@@ -1312,7 +1336,7 @@ Note *Chord::find_note(int pitch, int skip) const {
 
 void Chord::change_span_arpeggio(Arpeggio *a) {
     before_write();
-    if (span_arpeggio() == a) {
+    if (authored_span_arpeggio() == a) {
         return;
     }
 
@@ -2024,6 +2048,20 @@ loia::SmallVec<Spanner *, 4> Chord::ending_spanners() const {
             result.push_back(sp);
         }
     }
+    if (!LayoutReadBarrier::active() && is_layout_data_current()) {
+        if (const auto *ld = ldata(); ld->span_links) {
+            for (SpannerId id : ld->span_links->layout_ending_spanners) {
+                if (ending_spanners_.contains(id)) continue;
+                if (Spanner *sp = resolve(id)) {
+                    const EngravingItem *ee = sp->end_element();
+                    if (!ee && sp->is_slur()) ee = sp->find_end_chord();
+                    if (ee == this) {
+                        result.push_back(sp);
+                    }
+                }
+            }
+        }
+    }
     return result;
 }
 
@@ -2045,6 +2083,16 @@ void Chord::add_ending_spanner(Spanner *spanner) {
     if (!spanner) return;
     LOIA_DEBUG_ASSERT(!spanner->dom_id().is_null());
     ending_spanners_.insert(SpannerId{spanner->dom_id()});
+}
+
+void Chord::add_layout_ending_spanner(Spanner *spanner) {
+    if (!spanner || spanner->dom_id().is_null()) return;
+    const SpannerId id{spanner->dom_id()};
+    if (ending_spanners_.contains(id)) return;
+    auto &extra = mutldata()->span_links.ensure().layout_ending_spanners;
+    if (!engrave::base::contains(extra, id)) {
+        extra.push_back(id);
+    }
 }
 
 void Chord::remove_ending_spanner(Spanner *spanner) {

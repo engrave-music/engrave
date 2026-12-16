@@ -39,7 +39,6 @@ TremoloSingleChord::TremoloSingleChord(const TremoloSingleChord &t) : EngravingI
     if (is_tx_snapshot_active()) {
         tremolo_type_ = t.tremolo_type_;
         duration_type_ = t.duration_type_;
-        path_ = t.path_;
         play_tremolo_ = t.play_tremolo_;
         lines_ = t.lines_;
         return;
@@ -155,12 +154,10 @@ PainterPath TremoloSingleChord::base_path(double /*stretch*/) const {
 }
 
 void TremoloSingleChord::compute_shape() {
-    before_write();
     if (is_buzz_roll()) {
         setbbox(sym_bbox(SymId::BUZZ_ROLL));
     } else {
-        path_ = base_path();
-        setbbox(path_.bounding_rect());
+        setbbox(base_path().bounding_rect());
     }
 }
 

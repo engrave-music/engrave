@@ -167,12 +167,10 @@ void BeamBase::set_direction(DirectionV v) {
 }
 
 void BeamBase::clear_beam_segments() {
-    before_write();
     is_beam() ? static_cast<Beam *>(this)->clear_beam_segments_impl() : static_cast<TremoloTwoChord *>(this)->clear_beam_segments_impl();
 }
 
 void BeamBase::clear_beam_segments_impl() {
-    before_write();
     if (!has_layout_data()) return;
     mutldata()->beam_segments.clear();
 }

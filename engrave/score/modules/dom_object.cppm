@@ -230,10 +230,16 @@ public:
     using PoolKind = DomPoolKind;
 
     inline void before_write() noexcept {
+#ifndef NDEBUG
+        if (score_ && !layout_owned_) debug_assert_writable_during_layout();
+#endif
         if (TransactionJournal::active_count) [[unlikely]]
             before_write_slow();
     }
 private:
+#ifndef NDEBUG
+    void debug_assert_writable_during_layout() const noexcept;
+#endif
     void before_write_slow() noexcept;
 public:
 
@@ -1478,14 +1484,14 @@ public:
     bool is_system_object_below_bottom_staff() const;
     bool is_system_object_below_bottom_staff_impl() const;
 
-    inline bool header() const { return flag(ElementFlag::HEADER); }
+    bool header() const;
 
     inline void set_header(bool v) {
         before_write();
         set_flag(ElementFlag::HEADER, v);
     }
 
-    inline bool trailer() const { return flag(ElementFlag::TRAILER); }
+    bool trailer() const;
 
     inline void set_trailer(bool val) {
         before_write();
@@ -1565,9 +1571,22 @@ public:
 
     Parenthesis *paren(const DirectionH &dir) const;
 
-    inline Parenthesis *left_paren() const noexcept { return resolve_dom_handle(score_, left_parenthesis_); }
+    inline Parenthesis *authored_left_paren() const noexcept { return resolve_dom_handle(score_, left_parenthesis_); }
 
-    inline Parenthesis *right_paren() const noexcept { return resolve_dom_handle(score_, right_parenthesis_); }
+    inline Parenthesis *authored_right_paren() const noexcept { return resolve_dom_handle(score_, right_parenthesis_); }
+
+    Parenthesis *layout_left_paren() const noexcept;
+    Parenthesis *layout_right_paren() const noexcept;
+
+    inline Parenthesis *left_paren() const noexcept {
+        if (Parenthesis *p = resolve_dom_handle(score_, left_parenthesis_)) return p;
+        return (is_clef() || is_key_sig() || is_time_sig()) ? layout_left_paren() : nullptr;
+    }
+
+    inline Parenthesis *right_paren() const noexcept {
+        if (Parenthesis *p = resolve_dom_handle(score_, right_parenthesis_)) return p;
+        return (is_clef() || is_key_sig() || is_time_sig()) ? layout_right_paren() : nullptr;
+    }
 
     inline ParenthesisId left_paren_id() const noexcept { return left_parenthesis_; }
 
@@ -1659,10 +1678,7 @@ public:
 
     inline double width(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).width(); }
 
-    inline void set_width(double v) {
-        before_write();
-        mutldata()->set_width(v);
-    }
+    inline void set_width(double v) { mutldata()->set_width(v); }
 
     inline const PointF pos() const { return ldata()->pos() + offset_; }
 
@@ -1673,15 +1689,9 @@ public:
 
     inline double y() const { return ldata()->pos().y() + offset_.y(); }
 
-    inline void set_pos(double x, double y) {
-        before_write();
-        mutldata()->set_pos(x, y);
-    }
+    inline void set_pos(double x, double y) { mutldata()->set_pos(x, y); }
 
-    inline void set_pos(const PointF &p) {
-        before_write();
-        set_pos(p.x(), p.y());
-    }
+    inline void set_pos(const PointF &p) { set_pos(p.x(), p.y()); }
 
     void move(const PointF &s);
 

@@ -2328,7 +2328,7 @@ void TDraw::draw(const TremoloSingleChord *item, Painter *painter) {
     } else {
         painter->set_brush(Brush(item->cur_color()));
         painter->set_no_pen();
-        painter->draw_path(item->path());
+        painter->draw_path(item->base_path());
     }
 }
 

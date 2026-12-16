@@ -1869,8 +1869,10 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
     m->set_page_break(page_break());
     m->set_section_break(section_break());
 
-    m->set_header(header());
-    m->set_trailer(trailer());
+    if (!LayoutReadBarrier::active() && has_layout_data()) {
+        if (header()) m->set_header(true);
+        if (trailer()) m->set_trailer(true);
+    }
 
     loia::usize tracks = sc->nstaves() * ::engrave::score::voices;
     TupletMap tuplet_map;

@@ -158,12 +158,9 @@ public:
 
     bool is_header() const;
 
-    inline bool is_trailer() const { return is_trailer_; }
+    inline bool is_trailer() const { return LayoutReadBarrier::active() ? false : ldata()->is_trailer; }
 
-    inline void set_is_trailer(bool val) {
-        before_write();
-        is_trailer_ = val;
-    }
+    inline void set_is_trailer(bool val) { mutldata()->is_trailer = val; }
 
     bool is_mid_measure_clef() const;
 
@@ -171,6 +168,8 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
         SymId sym_id = SymId::NO_SYM;
+        loia::Optional<bool> effective_small;
+        bool is_trailer = false;
     };
     DECLARE_LAYOUTDATA_METHODS(Clef)
 
@@ -183,7 +182,6 @@ private:
     bool is_small_ = false;
     bool for_instrument_change_ = false;
     bool is_courtesy_ = false;
-    bool is_trailer_ = false;
     ClefToBarlinePosition clef_to_barline_position_ = ClefToBarlinePosition::AUTO;
     ClefTypeList clef_types_ = ClefType::INVALID;
 };
@@ -585,11 +583,17 @@ public:
 
     void set_show_tips(bool val);
 
-    inline bool span_staff() const { return span_staff_; }
+    inline bool span_staff() const {
+        return (LayoutReadBarrier::active() || !is_layout_data_current()) ? span_staff_ : ldata()->span_staff.value_or(span_staff_);
+    }
 
-    inline int span_from() const { return span_from_; }
+    inline int span_from() const {
+        return (LayoutReadBarrier::active() || !is_layout_data_current()) ? span_from_ : ldata()->span_from.value_or(span_from_);
+    }
 
-    inline int span_to() const { return span_to_; }
+    inline int span_to() const {
+        return (LayoutReadBarrier::active() || !is_layout_data_current()) ? span_to_ : ldata()->span_to.value_or(span_to_);
+    }
 
     bool show_tips() const;
 
@@ -604,7 +608,9 @@ public:
 
     inline BarLineType bar_line_type() const { return bar_line_type_; }
 
-    inline BarLineType display_bar_line_type() const { return ldata()->bar_line_type.value_or(bar_line_type_); }
+    inline BarLineType display_bar_line_type() const {
+        return LayoutReadBarrier::active() ? bar_line_type_ : ldata()->bar_line_type.value_or(bar_line_type_);
+    }
 
     bool is_top() const;
     bool is_bottom() const;
@@ -630,6 +636,9 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Optional<BarLineType> bar_line_type;
+        loia::Optional<bool> span_staff;
+        loia::Optional<int> span_from;
+        loia::Optional<int> span_to;
         double y1 = 0.0;
         double y2 = 0.0;
     };

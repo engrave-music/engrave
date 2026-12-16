@@ -212,7 +212,8 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
     }
 }
 
-void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *ldata, const LayoutConfiguration &conf) {
+static void layout_accidental_with_type(const Accidental *item, AccidentalType acc_type, Accidental::LayoutData *ldata,
+                                        const LayoutConfiguration &conf) {
 
     if (ldata->is_valid()) {
         return;
@@ -229,18 +230,18 @@ void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *
     ldata->set_is_skip_draw(false);
     ldata->set_pos(PointF());
 
-    if (item->accidental_type() == AccidentalType::NONE) {
+    if (acc_type == AccidentalType::NONE) {
         return;
     }
 
     ldata->column = 0;
 
-    auto accidental_single_sym = [](const Accidental *item) -> SymId {
+    auto accidental_single_sym = [acc_type](const Accidental *item) -> SymId {
         // if the accidental is standard (doubleflat, flat, natural, sharp or double sharp)
         // and it has either no bracket or parentheses, then we have glyphs straight from smufl.
 
         if (item->bracket() == AccidentalBracket::PARENTHESIS && !item->parent_note_has_parentheses()) {
-            switch (item->accidental_type()) {
+            switch (acc_type) {
                 case AccidentalType::FLAT: return SymId::ACCIDENTAL_FLAT_PARENS;
                 case AccidentalType::FLAT2: return SymId::ACCIDENTAL_DOUBLE_FLAT_PARENS;
                 case AccidentalType::NATURAL: return SymId::ACCIDENTAL_NATURAL_PARENS;
@@ -295,7 +296,7 @@ void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *
         }
 
         // Main
-        SymId main_sym = item->sym_id();
+        SymId main_sym = Accidental::subtype2symbol(acc_type);
         Accidental::LayoutData::Sym ms(main_sym, x, 0.0);
         ldata->syms.push_back(ms);
         shape.add(item->sym_shape_with_cutouts(main_sym).translated(PointF(x, 0.0)));
@@ -314,6 +315,10 @@ void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *
     ldata->set_shape(shape);
 }
 
+void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *ldata, const LayoutConfiguration &conf) {
+    layout_accidental_with_type(item, item->accidental_type(), ldata, conf);
+}
+
 void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, const LayoutContext &ctx) {
 
     if (ldata->is_valid()) {
@@ -327,6 +332,8 @@ void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, co
     Accidental::LayoutData *bottom_acc_data = ctx.mut_ldata(item->bottom_accidental());
 
     ldata->set_pos(PointF());
+
+    AccidentalType bottom_acc_type = AccidentalType::NONE;
 
     //
     // NOTEHEADS Y POS
@@ -345,9 +352,8 @@ void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, co
             int top_line = Ambitus::staff_line(item->top_tpc(), item->top_pitch(), clf);
             ldata->top_pos.set_y(top_line * line_dist * 0.5);
             // compute accidental
-            AccidentalType accid_type = Ambitus::accidental_type(item->top_tpc(), key);
-            item->top_accidental()->set_accidental_type(accid_type);
-            TLayout::layout_accidental(item->top_accidental(), top_acc_data, ctx.conf());
+            AccidentalType top_acc_type = Ambitus::accidental_type(item->top_tpc(), key);
+            layout_accidental_with_type(item->top_accidental(), top_acc_type, top_acc_data, ctx.conf());
             top_acc_data->set_pos_y(ldata->top_pos.y());
         }
 
@@ -359,9 +365,8 @@ void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, co
             int bottom_line = Ambitus::staff_line(item->bottom_tpc(), item->bottom_pitch(), clf);
             ldata->bottom_pos.set_y(bottom_line * line_dist * 0.5);
             // compute accidental
-            AccidentalType accid_type = Ambitus::accidental_type(item->bottom_tpc(), key);
-            item->bottom_accidental()->set_accidental_type(accid_type);
-            TLayout::layout_accidental(item->bottom_accidental(), bottom_acc_data, ctx.conf());
+            bottom_acc_type = Ambitus::accidental_type(item->bottom_tpc(), key);
+            layout_accidental_with_type(item->bottom_accidental(), bottom_acc_type, bottom_acc_data, ctx.conf());
             bottom_acc_data->set_pos_y(ldata->bottom_pos.y());
         }
     }
@@ -383,7 +388,6 @@ void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, co
                           bottom_acc_data->pos().y() + bottom_acc_data->bbox().y());
         if (collision) {
             // displace bottom accidental (also attempting to 'undercut' flats)
-            AccidentalType bottom_acc_type = item->bottom_accidental()->accidental_type();
             x_accid_off_bottom = x_accid_off_top + ((bottom_acc_type == AccidentalType::FLAT || bottom_acc_type == AccidentalType::FLAT2 ||
                                                      bottom_acc_type == AccidentalType::NATURAL) ?
                                                         bottom_acc_data->bbox().width() * 0.5 :
@@ -2224,7 +2228,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
             }
         }
         shape_value.add(grace_shape.translate(PointF(offset, 0.0)));
-        double xpos = offset - item->parent()->rxoffset() - item->parent()->ldata()->pos().x();
+        double xpos = offset - item->parent()->offset().x() - item->parent()->ldata()->pos().x();
         grace->set_pos(xpos, 0.0);
     }
 
@@ -5644,12 +5648,16 @@ loia::u32 TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, L
 
     SpannerSegmentType sst;
     if (line->tick() >= stick) {
-        TLayout::layout_lyrics_line(line);
+        if (line->is_layout_owned() && !line->is_partial_lyrics_line()) {
+            TLayout::layout_lyrics_line(line);
+        }
         if (line->ticks().is_zero() && line->is_end_melisma()) {
             return loia::max_value<loia::u32>();
         }
-        line->compute_start_element();
-        line->compute_end_element();
+        if (line->is_layout_owned()) {
+            line->compute_start_element();
+            line->compute_end_element();
+        }
         sst = line->tick2() <= etick ? SpannerSegmentType::SINGLE : SpannerSegmentType::BEGIN;
     } else if (line->tick() < stick && line->tick2() > etick) {
         sst = SpannerSegmentType::MIDDLE;

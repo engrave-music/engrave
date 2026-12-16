@@ -77,7 +77,6 @@ Segment::LayoutData::~LayoutData() {
 }
 
 void Segment::add_display_copy(const EngravingItem &source) {
-    before_write();
     auto &copies = mutldata()->display_copies;
     copies.resize(score()->ntracks());
     auto *copy = source.clone_layout();
@@ -91,7 +90,6 @@ void Segment::add_display_copy(const EngravingItem &source) {
 }
 
 void Segment::add_display_item(EngravingItem *item) {
-    before_write();
     LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
     item->set_layout_copy(true);
     item->set_ownership_parent(this);
@@ -109,7 +107,6 @@ void Segment::add_display_item(EngravingItem *item) {
 }
 
 void Segment::remove_display_item(EngravingItem *item) {
-    before_write();
     auto &copies = mutldata()->display_copies;
     if (item->track() < copies.size() && copies[item->track()] == item)
         copies[item->track()] = nullptr;
@@ -147,7 +144,6 @@ bool Segment::has_effective_elements(track_idx_t first, track_idx_t last) const 
 }
 
 void Segment::add_generated(EngravingItem *item) {
-    before_write();
     auto &generated = mutldata()->generated;
     generated.resize(loia::max(generated.size(), score()->ntracks()));
     const auto track = item->track();
@@ -163,7 +159,6 @@ bool Segment::owns_generated(const EngravingItem *item) const {
 }
 
 void Segment::remove_generated(EngravingItem *item) {
-    before_write();
     LOIA_DEBUG_ASSERT(owns_generated(item));
     mutldata()->generated[item->track()] = nullptr;
 }
@@ -1008,11 +1003,11 @@ void Segment::add_impl(EngravingItem *el) {
 }
 
 void Segment::remove_impl(EngravingItem *el) {
-    before_write();
     if (el->is_layout_owned() && owns_generated(el)) {
         remove_generated(el);
         return;
     }
+    before_write();
     // LOGD("%p Segment::remove %s %p", this, el->typeName(), el);
 
     track_idx_t track = el->track();
@@ -1231,10 +1226,7 @@ void Segment::check_empty() { set_empty(annotations_.empty() && elist_.empty());
 
 double Segment::x_pos_in_system_coords() const { return ldata()->pos().x() + measure()->x(); }
 
-void Segment::set_x_pos_in_system_coords(double x) {
-    before_write();
-    mutldata()->set_pos_x(x - measure()->x());
-}
+void Segment::set_x_pos_in_system_coords(double x) { mutldata()->set_pos_x(x - measure()->x()); }
 
 bool Segment::is_tuplet_subdivision_on_staff(staff_idx_t staff_idx) const {
     Fraction time_stretch = score()->staff(staff_idx)->time_stretch(tick());
@@ -1804,7 +1796,6 @@ void Segment::create_shape(staff_idx_t staff_idx) {
 }
 
 void Segment::add_articulations_to_shape(const Chord *chord, Shape &shape) {
-    before_write();
     auto add_tapping_half_slur_to_shape = [&](const TappingHalfSlurData &slur) {
         Shape slur_seg_shape = slur.seg.shape;
         // Semi-hack: we don't know the exact position at this stage, but we know that it
@@ -1864,10 +1855,7 @@ double Segment::min_left() const {
     return distance != loia::max_value<double>() ? -distance : 0.0;
 }
 
-void Segment::set_spacing(double val) {
-    before_write();
-    mutldata()->spacing = val;
-}
+void Segment::set_spacing(double val) { mutldata()->spacing = val; }
 
 double Segment::spacing() const { return ldata()->spacing; }
 

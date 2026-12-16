@@ -265,8 +265,14 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
             BarLine *b = to_bar_line(seg->effective_element(staff_idx * ::engrave::score::voices));
             if (b) {
-                b->set_bar_line_type(BarLineType::START_REPEAT);
-                TLayout::layout_bar_line(b, ctx.mut_ldata(b), ctx);
+                auto *b_ldata = ctx.mut_ldata(b);
+                if (seg->owns_generated(b)) {
+                    b->set_bar_line_type(BarLineType::START_REPEAT);
+                    b_ldata->bar_line_type.reset();
+                } else {
+                    b_ldata->bar_line_type = BarLineType::START_REPEAT;
+                }
+                TLayout::layout_bar_line(b, b_ldata, ctx);
             }
         }
     } else if (seg) {
@@ -643,9 +649,19 @@ void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
         BarLine *bl = to_bar_line(seg->effective_element(track)); // get existing bar line for this staff, if any
         if (bl) {
             if (bl->generated()) {
-                bl->set_span_staff(staff->bar_line_span());
-                bl->set_span_from(staff->bar_line_from());
-                bl->set_span_to(staff->bar_line_to());
+                auto *bl_ldata = ctx.mut_ldata(bl);
+                if (seg->owns_generated(bl)) {
+                    bl->set_span_staff(staff->bar_line_span());
+                    bl->set_span_from(staff->bar_line_from());
+                    bl->set_span_to(staff->bar_line_to());
+                    bl_ldata->span_staff.reset();
+                    bl_ldata->span_from.reset();
+                    bl_ldata->span_to.reset();
+                } else {
+                    bl_ldata->span_staff = staff->bar_line_span();
+                    bl_ldata->span_from = staff->bar_line_from();
+                    bl_ldata->span_to = staff->bar_line_to();
+                }
             }
         } else {
             {
@@ -800,17 +816,28 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
                 bar_line->set_bar_line_type(bl_type);
                 barline_seg->add_generated(bar_line);
             } else {
-                ctx.mut_ldata(bar_line)->bar_line_type.reset();
+                auto *bl_ldata = ctx.mut_ldata(bar_line);
+                bl_ldata->bar_line_type.reset();
+                bl_ldata->span_staff.reset();
+                bl_ldata->span_from.reset();
+                bl_ldata->span_to.reset();
                 // do not change bar line type if bar line is user modified
                 // and its not a repeat start/end barline (forced)
 
                 if (bar_line->generated()) {
-                    bar_line->set_span_staff(staff->bar_line_span());
-                    bar_line->set_span_from(staff->bar_line_from());
-                    bar_line->set_span_to(staff->bar_line_to());
-                    bar_line->set_bar_line_type(bl_type);
+                    if (barline_seg->owns_generated(bar_line)) {
+                        bar_line->set_span_staff(staff->bar_line_span());
+                        bar_line->set_span_from(staff->bar_line_from());
+                        bar_line->set_span_to(staff->bar_line_to());
+                        bar_line->set_bar_line_type(bl_type);
+                    } else {
+                        bl_ldata->span_staff = staff->bar_line_span();
+                        bl_ldata->span_from = staff->bar_line_from();
+                        bl_ldata->span_to = staff->bar_line_to();
+                        bl_ldata->bar_line_type = bl_type;
+                    }
                 } else if (bar_line->display_bar_line_type() != bl_type && force) {
-                    ctx.mut_ldata(bar_line)->bar_line_type = bl_type;
+                    bl_ldata->bar_line_type = bl_type;
                 }
             }
 
@@ -1355,13 +1382,17 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
         EngravingItem *right_item = right_seg ? right_seg->effective_element(track) : nullptr;
         Parenthesis *left_paren = nullptr;
         if (left_item) {
-            left_item->set_parentheses_mode(left_item->right_paren() ? ParenthesesMode::BOTH : ParenthesesMode::LEFT, true, true);
-            left_paren = left_item->left_paren();
+            left_paren = left_item->authored_left_paren();
+            if (!left_paren) {
+                left_paren = ctx.mut_layout_data().ensure_layout_paren(*left_item, DirectionH::LEFT);
+            }
         }
         Parenthesis *right_paren = nullptr;
         if (right_item) {
-            right_item->set_parentheses_mode(right_item->left_paren() ? ParenthesesMode::BOTH : ParenthesesMode::RIGHT, true, true);
-            right_paren = right_item->right_paren();
+            right_paren = right_item->authored_right_paren();
+            if (!right_paren) {
+                right_paren = ctx.mut_layout_data().ensure_layout_paren(*right_item, DirectionH::RIGHT);
+            }
         }
         bool needs_big_time_sig_adjust = left_seg && right_seg && left_seg == right_seg && left_seg->is_type(SegmentType::TIME_SIG_TYPES) &&
                                          ctx.conf().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL;
@@ -1506,22 +1537,9 @@ void MeasureLayout::remove_repeat_courtesy_parenthesis(EngravingItem *item, cons
     if (!item) {
         return;
     }
-    if (direction == DirectionH::AUTO) {
-        if (Parenthesis *left_paren = item->left_paren()) {
-            item->remove(left_paren);
-        }
-        if (Parenthesis *right_paren = item->right_paren()) {
-            item->remove(right_paren);
-        }
-        return;
+    if (auto *store = item->score() ? item->score()->layout_data_store() : nullptr) {
+        store->remove_layout_paren(*item, direction);
     }
-
-    Parenthesis *paren = item->paren(direction);
-    if (!paren) {
-        return;
-    }
-
-    item->remove(paren);
 }
 
 void MeasureLayout::set_repeat_courtesies_and_parens(Measure *m, LayoutContext &ctx) {
@@ -1704,13 +1722,17 @@ Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const St
             clef->set_show_courtesy(show_courtesy);
             c_segment->add_generated(clef);
         }
-        if (clef->generated()) {
-            clef->set_clef_type(cl);
+        if (c_segment->owns_generated(clef)) {
+            if (clef->generated()) {
+                clef->set_clef_type(cl);
+            }
+            clef->set_small(false);
         }
-        clef->set_small(false);
-        ctx.mut_ldata(clef)->set_is_skip_draw(false);
-        ctx.mut_ldata(clef)->reset();
-        TLayout::layout_clef(clef, ctx.mut_ldata(clef), ctx.conf());
+        auto *clef_ldata = ctx.mut_ldata(clef);
+        clef_ldata->set_is_skip_draw(false);
+        clef_ldata->reset();
+        clef_ldata->effective_small = false;
+        TLayout::layout_clef(clef, clef_ldata, ctx.conf());
         c_segment->set_enabled(true);
     } else if (clef) {
         if (c_segment->owns_generated(clef)) {
@@ -1776,6 +1798,7 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
             k_segment->add_generated(keysig);
         }
         if (k_segment->owns_generated(keysig)) keysig->set_key_sig_event(key_idx);
+        ctx.mut_ldata(keysig)->set_is_skip_draw(false);
         ctx.mut_ldata(keysig)->reset();
         TLayout::layout_key_sig(keysig, ctx.mut_ldata(keysig), ctx.conf());
         k_segment->set_enabled(true);
@@ -1790,9 +1813,11 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
 
         if (remove) {
             k_segment->clear_shapes();
-            keysig->ownership_parent_item()->remove(keysig);
-            if (keysig->generated()) {
-                delete keysig;
+            if (k_segment->owns_generated(keysig)) {
+                k_segment->remove_generated(keysig);
+                keysig->delete_later();
+            } else {
+                ctx.mut_ldata(keysig)->set_is_skip_draw(true);
             }
         }
     }
@@ -1927,8 +1952,9 @@ void MeasureLayout::add_system_trailer(Measure *m, Measure *nm, LayoutContext &c
 
             Clef *courtesy_clef = to_clef(courtesy_clef_seg->effective_element(track));
             if (courtesy_clef) {
-                courtesy_clef->set_small(true);
-                courtesy_clef->set_is_trailer(true);
+                auto *clef_ldata = ctx.mut_ldata(courtesy_clef);
+                clef_ldata->effective_small = true;
+                clef_ldata->is_trailer = true;
             }
         }
     }
@@ -1951,8 +1977,10 @@ void MeasureLayout::remove_system_trailer(Measure *m, LayoutContext &ctx) {
                     continue;
                 }
                 Clef *clef = to_clef(el);
-                clef->set_is_trailer(false);
-                TLayout::layout_clef(clef, ctx.mut_ldata(clef), ctx.conf());
+                auto *clef_ldata = ctx.mut_ldata(clef);
+                clef_ldata->is_trailer = false;
+                clef_ldata->effective_small.reset();
+                TLayout::layout_clef(clef, clef_ldata, ctx.conf());
             }
             seg->create_shapes();
         }

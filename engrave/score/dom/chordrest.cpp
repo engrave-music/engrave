@@ -164,7 +164,6 @@ ChordRest::~ChordRest() {
 }
 
 void ChordRest::detach_rendered_beam() {
-    before_write();
     if (!has_layout_data()) return;
     if (auto *beam = mutldata()->rendered_beam.value_or(authored_beam())) beam->remove_rendered(this);
 }
@@ -189,7 +188,6 @@ void ChordRest::set_beam(Beam *b) {
 }
 
 void ChordRest::set_beamlet(loia::Optional<BeamletRef> ref) {
-    before_write();
     const bool has_ref = ref && ref->beam;
     if (has_ref || has_layout_data()) mutldata()->beamlet = has_ref ? ref : loia::nullopt;
 }
@@ -344,7 +342,7 @@ PropertyValue ChordRest::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SMALL: return PropertyValue::from_value(is_small());
         case Pid::BEAM_MODE: return beam_mode();
-        case Pid::STAFF_MOVE: return staff_move();
+        case Pid::STAFF_MOVE: return authored_staff_move();
         case Pid::DURATION_TYPE_WITH_DOTS: return actual_duration_type().type_with_dots();
         default: return DurationElement::get_property_impl(property_id);
     }
@@ -480,7 +478,6 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) cons
 bool ChordRest::is_melisma_end() const { return ldata()->melisma_end; }
 
 void ChordRest::set_melisma_end(bool v) {
-    before_write();
     mutldata()->melisma_end = v;
     // TODO: don't take "false" at face value
     // check to see if some other melisma ends here,
@@ -582,7 +579,8 @@ void ChordRest::check_staff_move_validity() {
     if (!staff()) {
         return;
     }
-    staff_idx_t idx = staff_move_ ? v_staff_idx() : staff_idx() + stored_staff_move_;
+    const int candidate_move = staff_move_ ? staff_move_ : stored_staff_move_;
+    const staff_idx_t idx = staff_idx() + candidate_move;
     const Staff *base_staff = staff();
     const StaffType *base_staff_type = base_staff->staff_type_for_element(this);
     const Staff *target_staff = score()->staff(idx);
@@ -594,6 +592,23 @@ void ChordRest::check_staff_move_validity() {
     bool is_destination_valid = target_staff && target_staff->visible() && idx >= min_staff && idx < max_staff &&
                                 target_staff_type->group() == base_staff_type->group() &&
                                 target_staff->is_linked() == base_staff->is_linked();
+    if (score() && score()->is_layout_locked()) {
+        if (!is_destination_valid) {
+            LOGD("staffMove out of scope %zu + %d min %zu max %zu", staff_idx(), candidate_move, min_staff, max_staff);
+            auto *ld = mutldata();
+            ld->effective_staff_move = 0;
+            ld->has_effective_staff_move = true;
+        } else if (candidate_move != staff_move_) {
+            auto *ld = mutldata();
+            ld->effective_staff_move = static_cast<loia::i16>(candidate_move);
+            ld->has_effective_staff_move = true;
+        } else if (has_layout_data()) {
+            auto *ld = mutldata();
+            ld->effective_staff_move = 0;
+            ld->has_effective_staff_move = false;
+        }
+        return;
+    }
     if (!is_destination_valid) {
         LOGD("staffMove out of scope %zu + %d min %zu max %zu", staff_idx(), staff_move_, min_staff, max_staff);
         // If destination staff is invalid, reset to base staff

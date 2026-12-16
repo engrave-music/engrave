@@ -260,6 +260,58 @@ void LayoutDataStore::retire_layout_copy(const EngravingItem &item) {
     }
 }
 
+Parenthesis *LayoutDataStore::layout_left_paren(const EngravingItem &item) const noexcept {
+    if (layout_parens_.empty()) return nullptr;
+    const auto found = layout_parens_.find(&item);
+    return found != layout_parens_.end() ? found->second.left : nullptr;
+}
+
+Parenthesis *LayoutDataStore::layout_right_paren(const EngravingItem &item) const noexcept {
+    if (layout_parens_.empty()) return nullptr;
+    const auto found = layout_parens_.find(&item);
+    return found != layout_parens_.end() ? found->second.right : nullptr;
+}
+
+Parenthesis *LayoutDataStore::ensure_layout_paren(EngravingItem &item, DirectionH dir) {
+    LOIA_DEBUG_ASSERT(dir == DirectionH::LEFT || dir == DirectionH::RIGHT);
+    auto &slot = layout_parens_[&item];
+    Parenthesis *&target = (dir == DirectionH::LEFT) ? slot.left : slot.right;
+    if (!target) {
+        ScopedLayoutAllocation allocation(*this);
+        Parenthesis *paren = Factory::create_parenthesis(&item);
+        paren->set_track(item.track());
+        paren->set_direction(dir);
+        paren->set_generated(true);
+        paren->set_visible(item.visible());
+        target = paren;
+    } else {
+        target->set_track(item.track());
+        target->set_visible(item.visible());
+    }
+    return target;
+}
+
+void LayoutDataStore::remove_layout_paren(const EngravingItem &item, DirectionH dir) {
+    if (layout_parens_.empty()) return;
+    auto it = layout_parens_.find(&item);
+    if (it == layout_parens_.end()) return;
+    Parenthesis *to_delete_left = nullptr;
+    Parenthesis *to_delete_right = nullptr;
+    if (dir == DirectionH::AUTO || dir == DirectionH::LEFT) {
+        to_delete_left = loia::exchange(it->second.left, nullptr);
+    }
+    if (dir == DirectionH::AUTO || dir == DirectionH::RIGHT) {
+        to_delete_right = loia::exchange(it->second.right, nullptr);
+    }
+    if (!it->second.left && !it->second.right) {
+        layout_parens_.erase(it);
+    }
+    delete to_delete_left;
+    delete to_delete_right;
+}
+
+void LayoutDataStore::retire_layout_parens(const EngravingItem &item) { remove_layout_paren(item, DirectionH::AUTO); }
+
 void LayoutDataStore::note_shape_written() noexcept {
     all_shapes_cleared_ = false;
     if (!retired_measures_.empty()) retired_measures_.clear();
@@ -520,6 +572,7 @@ void LayoutDataStore::erase_payload(const EngravingItem &item, bool spanner_reti
         shared->mut_sharing_links().origin_items.erase_if([&](const EngravingItem *origin) { return origin == &item; });
     }
     for (auto *origin : payload->sharing_links.origin_items) origin->mut_sharing_links().shared_item = nullptr;
+    retire_layout_parens(item);
 
     LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() {
         auto &pool = records_->pool<Data>();
@@ -546,6 +599,13 @@ void LayoutDataStore::drain_records() {
     // Erasing a payload can delete other owners, including owners in the same pool.
     while (total_size_ > 0) {
         records_->drain_owners([&](const EngravingItem &owner) { erase(owner); });
+    }
+    while (!layout_parens_.empty()) {
+        auto it = layout_parens_.begin();
+        auto parens = it->second;
+        layout_parens_.erase(it);
+        delete parens.left;
+        delete parens.right;
     }
     records_->release_all_chunks();
     LOIA_DEBUG_ASSERT(directory_.page_count() == 0);
@@ -894,6 +954,7 @@ void LayoutDataStore::retire_all_shape_borrowers() {
 
 void LayoutDataStore::retire_destroyed_item(const EngravingItem &item) {
     if (clearing_) return;
+    retire_layout_parens(item);
     if (item.is_spanner()) {
         retire_spanner_refs(*to_spanner(&item));
         return;
@@ -990,6 +1051,13 @@ void LayoutDataStore::discard_score_output() {
     output_.suppressed_shared_spanners.clear();
     {
         BoolGuard guard(clearing_, true);
+        while (!layout_parens_.empty()) {
+            auto it = layout_parens_.begin();
+            auto parens = it->second;
+            layout_parens_.erase(it);
+            delete parens.left;
+            delete parens.right;
+        }
         // Systems unlink their borrowers while pages and source owners are alive.
         engrave::base::delete_all(output_.systems);
         output_.systems.clear();

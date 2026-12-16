@@ -143,7 +143,14 @@ void Autoplace::do_autoplace_element(const EngravingItem *item, EngravingItem::L
         return;
     }
 
-    const double min_distance = item->min_distance().to_absolute(spatium);
+    Spatium min_dist_sp = item->min_distance();
+    if (item->is_tapping()) {
+        const auto *tapping_ldata = static_cast<const Tapping::LayoutData *>(ldata);
+        if (tapping_ldata->effective_min_distance) {
+            min_dist_sp = *tapping_ldata->effective_min_distance;
+        }
+    }
+    const double min_distance = min_dist_sp.to_absolute(spatium);
 
     SysStaff *sys_staff = system->staff(staff_idx);
     SkylineLine &staff_skyline = above ? sys_staff->skyline().north() : sys_staff->skyline().south();

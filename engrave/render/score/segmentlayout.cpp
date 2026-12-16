@@ -109,7 +109,7 @@ void SegmentLayout::check_staff_move_validity(const Segment &segment, track_idx_
         ChordRest *cr = to_chord_rest(segment.effective_element(t));
         if (cr) {
             // Check if requested cross-staff is possible
-            if (cr->staff_move() || cr->stored_staff_move()) {
+            if (cr->authored_staff_move() || cr->stored_staff_move() || (cr->has_layout_data() && cr->ldata()->has_effective_staff_move)) {
                 cr->check_staff_move_validity();
             }
         }

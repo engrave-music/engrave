@@ -1964,7 +1964,17 @@ void Note::set_tie_back(Tie *t) {
     if (t && t->is_partial_tie() && !to_partial_tie(t)->is_outgoing()) source_child_added(*this, t);
 }
 
-int Note::line() const { return fixed() ? fixed_line_ : line_; }
+int Note::line() const {
+    if (fixed()) {
+        return fixed_line_;
+    }
+    if (!LayoutReadBarrier::active() && is_layout_data_current()) {
+        if (const int ll = ldata()->layout_line; ll != ::engrave::score::invalid_line) {
+            return ll;
+        }
+    }
+    return line_;
+}
 
 void Note::set_head_scheme(NoteHeadScheme val) {
     before_write();
@@ -2057,9 +2067,9 @@ double Note::playing_tuning() const { return tuning_ + cent_offset_; }
 //    calculate the real note line depending on clef,
 //    absLine is the absolute line
 
-void Note::update_rel_line(int abs_line, bool undoable) {
+loia::Optional<int> Note::compute_rel_line(int abs_line) const {
     if (!staff()) {
-        return;
+        return loia::nullopt;
     }
     // int idx      = staffIdx() + chord()->staffMove();
     LOIA_DEBUG_ASSERT(staff_idx() == chord()->staff_idx());
@@ -2069,10 +2079,23 @@ void Note::update_rel_line(int abs_line, bool undoable) {
     const StaffType *st = staff->staff_type_for_element(this);
     if (st->is_tab_staff()) {
         // tab staff is already correct, and the following relStep method doesn't apply whatsoever to tab staves
-        return;
+        return loia::nullopt;
     }
     ClefType clef = is_layout_copy() ? staff->rendered_clef(chord()->tick()) : staff->clef(chord()->tick());
-    int line = rel_step(abs_line, clef);
+    return rel_step(abs_line, clef);
+}
+
+loia::Optional<int> Note::compute_line() const {
+    int abs_line = abs_step(tpc(), epitch());
+    return compute_rel_line(abs_line);
+}
+
+void Note::update_rel_line(int abs_line, bool undoable) {
+    const loia::Optional<int> computed = compute_rel_line(abs_line);
+    if (!computed) {
+        return;
+    }
+    const int line = *computed;
 
     if (undoable && (line_ != ::engrave::score::invalid_line) && (line != line_)) {
         change_property(Pid::LINE, line);
@@ -2084,6 +2107,12 @@ void Note::update_rel_line(int abs_line, bool undoable) {
 void Note::update_line() {
     int abs_line = abs_step(tpc(), epitch());
     update_rel_line(abs_line, false);
+}
+
+void Note::update_layout_line() {
+    if (const loia::Optional<int> computed = compute_line()) {
+        mutldata()->layout_line = *computed;
+    }
 }
 
 //    set note properties from NoteVal
@@ -2599,7 +2628,6 @@ void Note::set_is_trill_cue_note(bool v) {
 }
 
 void Note::add_line_attach_point(PointF point, EngravingItem *line, bool start) {
-    before_write();
     // IMPORTANT: the point is expected in *staff* coordinates
     // We transform into note coordinates by subtracting the note position in staff coordinates
     point -= pos_in_staff_coordinates();

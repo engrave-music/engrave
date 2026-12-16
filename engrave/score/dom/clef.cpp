@@ -96,7 +96,10 @@ double Clef::mag_impl() const {
 }
 
 bool Clef::is_small() const {
-    return is_small_ || (ownership_parent() && ownership_parent()->is_segment() && segment()->is_just_type(SegmentType::CLEF));
+    const bool authored_small =
+        is_small_ || (ownership_parent() && ownership_parent()->is_segment() && segment()->is_just_type(SegmentType::CLEF));
+    if (LayoutReadBarrier::active() || !is_layout_data_current()) return authored_small;
+    return ldata()->effective_small.value_or(authored_small);
 }
 
 void Clef::set_small(bool val) {
@@ -207,7 +210,8 @@ PropertyValue Clef::get_property_impl(Pid property_id) const {
         case Pid::CLEF_TYPE_CONCERT: return clef_types_.concert_clef;
         case Pid::CLEF_TYPE_TRANSPOSING: return clef_types_.transposing_clef;
         case Pid::SHOW_COURTESY: return show_courtesy();
-        case Pid::SMALL: return is_small();
+        case Pid::SMALL:
+            return is_small_ || (ownership_parent() && ownership_parent()->is_segment() && segment()->is_just_type(SegmentType::CLEF));
         case Pid::CLEF_TO_BARLINE_POS: return clef_to_barline_position_;
         case Pid::IS_COURTESY: return is_courtesy_;
         default: return EngravingItem::get_property_impl(property_id);
@@ -314,7 +318,6 @@ PropertyValue Clef::property_default_impl(Pid id) const {
 }
 
 void Clef::clear() {
-    before_write();
     LayoutData *ldata = mutldata();
     ldata->clear_bbox();
     ldata->sym_id = SymId::NO_SYM;

@@ -332,13 +332,13 @@ void Spanner::compute_start_element_impl() {
 
     do_compute_start_element();
 
-    if (old_start_element && old_start_element->is_chord()) {
+    if (old_start_element && old_start_element->is_chord() && (!is_layout_owned() || old_start_element->is_layout_owned())) {
         to_chord(old_start_element)->remove_starting_spanner(this);
     }
 
     EngravingItem *new_start_element = start_element();
     Chord *start_chord = new_start_element && new_start_element->is_chord() ? to_chord(new_start_element) : nullptr;
-    if (start_chord) {
+    if (start_chord && (!is_layout_owned() || start_chord->is_layout_owned())) {
         start_chord->add_starting_spanner(this);
     }
 }
@@ -383,13 +383,13 @@ void Spanner::compute_end_element() {
 
     do_compute_end_element();
 
-    if (old_end_element && old_end_element->is_chord()) {
+    if (old_end_element && old_end_element->is_chord() && (!is_layout_owned() || old_end_element->is_layout_owned())) {
         to_chord(old_end_element)->remove_ending_spanner(this);
     }
 
     EngravingItem *new_end_element = end_element();
     Chord *end_chord = new_end_element && new_end_element->is_chord() ? to_chord(new_end_element) : nullptr;
-    if (end_chord) {
+    if (end_chord && (!is_layout_owned() || end_chord->is_layout_owned())) {
         end_chord->add_ending_spanner(this);
     }
 }
@@ -557,7 +557,9 @@ Chord *Spanner::start_chord() {
     EngravingItem *se = start_element();
     if (!se) {
         se = find_start_chord();
-        set_start_element(se);
+        if (!score() || !score()->is_layout_locked() || is_layout_owned()) {
+            set_start_element(se);
+        }
     }
 
     if (se && se->is_chord()) {
@@ -574,7 +576,9 @@ Chord *Spanner::end_chord() {
     EngravingItem *ee = end_element();
     if (!ee && type() == ElementType::SLUR) {
         ee = find_end_chord();
-        set_end_element_impl(ee);
+        if (!score() || !score()->is_layout_locked() || is_layout_owned()) {
+            set_end_element_impl(ee);
+        }
     }
 
     if (ee && ee->is_chord()) {
@@ -590,7 +594,9 @@ ChordRest *Spanner::start_cr() {
     if (!se || se->score() != score()) {
         // TODO: This is a bit weird and prevents this method from being const...
         se = find_start_cr();
-        set_start_element(se);
+        if (!score() || !score()->is_layout_locked() || is_layout_owned()) {
+            set_start_element(se);
+        }
     }
     return (se && se->is_chord_rest()) ? to_chord_rest(se) : nullptr;
 }
@@ -601,7 +607,9 @@ ChordRest *Spanner::end_cr() {
     if ((!ee || ee->score() != score())) {
         // TODO: This is a bit weird and prevents this method from being const...
         ee = find_end_cr();
-        set_end_element_impl(ee);
+        if (!score() || !score()->is_layout_locked() || is_layout_owned()) {
+            set_end_element_impl(ee);
+        }
     }
     return (ee && ee->is_chord_rest()) ? to_chord_rest(ee) : nullptr;
 }
@@ -916,14 +924,15 @@ void Spanner::set_track2(track_idx_t v) {
 track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != engrave::base::nidx ? track2_ : track(); }
 
 void Spanner::trigger_layout_impl() {
+    const Fraction t = tick();
     // Don't trigger layout until the tick is correctly set, otherwise is triggers layout of the entire score
-    if (tick_.numerator() < 0) {
+    if (t.numerator() < 0) {
         return;
     }
 
     // Spanners do not have parent even when added to a score, so can't check parent here
     const track_idx_t tr2 = effective_track2();
-    score()->set_layout(tick_, tick_ + ticks_, staff_idx(), track2staff(tr2), this);
+    score()->set_layout(t, t + ticks_, staff_idx(), track2staff(tr2), this);
 }
 
 loia::usize Spanner::nsegments() const {

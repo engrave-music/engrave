@@ -482,20 +482,21 @@ public:
     void reset_impl();
     void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
-    inline int span() const { return span_; }
+    inline int authored_span() const noexcept { return span_; }
+
+    int span() const;
 
     inline void set_span(int val) {
         before_write();
         span_ = loia::max(1, val);
     }
 
-    inline track_idx_t end_track() const { return track() + span_ - 1; }
+    inline track_idx_t end_track() const { return track() + span() - 1; }
 
     bool cross_staff() const;
     staff_idx_t v_staff_idx_impl() const;
     void find_and_attach_to_chords();
-
-    inline void find_and_attach_to_rendered_chords() { find_and_attach_to_chords(); }
+    void find_and_attach_to_rendered_chords();
 
     void detach_from_chords(track_idx_t strack, track_idx_t etrack);
     void rebase_start_anchor(AnchorRebaseDirection direction);
@@ -545,6 +546,7 @@ public:
         SymIdList symbols;
         RectF syms_b_box;
         double arpeggio_height = -1.0;
+        loia::Optional<int> span;
     };
     DECLARE_LAYOUTDATA_METHODS(Arpeggio)
 
@@ -1179,10 +1181,13 @@ public:
     void set_arpeggio(Arpeggio *a);
 
     Arpeggio *span_arpeggio() const;
+    Arpeggio *authored_span_arpeggio() const;
 
     inline ArpeggioId span_arpeggio_id() const noexcept { return span_arpeggio_; }
 
     void set_span_arpeggio(Arpeggio *a);
+    void set_layout_span_arpeggio(Arpeggio *a);
+    void clear_layout_span_arpeggio(const Arpeggio *expected = nullptr);
 
     void change_span_arpeggio(Arpeggio *a);
 
@@ -1366,6 +1371,7 @@ public:
     void add_starting_spanner(Spanner *spanner);
     void remove_starting_spanner(Spanner *spanner);
     void add_ending_spanner(Spanner *spanner);
+    void add_layout_ending_spanner(Spanner *spanner);
     void remove_ending_spanner(Spanner *spanner);
 
     void remove_spanner_borrowers(auto is_retired) {
@@ -1409,6 +1415,12 @@ public:
     const loia::Vec<ParenthesisGroup> &layout_parentheses() const;
     const ParenthesisGroup *layout_parenthesis_group(const Note *note) const;
 
+    struct SpanLinksData {
+        ArpeggioId span_arpeggio{};
+        bool has_span_arpeggio = false;
+        loia::Vec<SpannerId> layout_ending_spanners;
+    };
+
     struct LayoutData : ChordRest::LayoutData {
         double space_lw = 0.0;
         double space_rw = 0.0;
@@ -1416,14 +1428,16 @@ public:
         bool allow_kerning_above = true;
         bool allow_kerning_below = true;
         StartEndSlurs start_end_slurs;
+        bool has_jianpu_band_top = false;
         double dot_pos_x = 0.0;
         // The up note's y where the Jianpu voice bands last put it: the system's slur
         // segments were laid out against it (ChordLayout::layout_voice_offsets).
-        loia::Optional<double> jianpu_band_top;
+        double jianpu_band_top = 0.0;
         loia::Vec<ParenthesisGroup> parentheses;
         loia::Optional<StemData> stem;
         ColdField<HookData> hook;
         ColdField<StemSlashData> stem_slash;
+        ColdField<SpanLinksData> span_links;
         loia::Vec<LedgerLineData> ledger_lines;
     };
     DECLARE_LAYOUTDATA_METHODS(Chord)
@@ -1741,6 +1755,8 @@ public:
 
     int line() const;
 
+    inline int authored_line() const noexcept { return fixed() ? fixed_line_ : line_; }
+
     inline void set_line(int n) {
         before_write();
         line_ = n;
@@ -1953,6 +1969,8 @@ public:
 
     void update_accidental(AccidentalState *);
     void update_line();
+    loia::Optional<int> compute_line() const;
+    void update_layout_line();
     void set_nval(const NoteVal &, Fraction = {-1, 1});
 
     inline loia::Span<const NoteEvent> play_events() const {
@@ -2053,15 +2071,9 @@ public:
 
     inline const loia::Vec<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
 
-    inline void add_start_line_attach_point(PointF point, EngravingItem *line) {
-        before_write();
-        add_line_attach_point(point, line, true);
-    }
+    inline void add_start_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, true); }
 
-    inline void add_end_line_attach_point(PointF point, EngravingItem *line) {
-        before_write();
-        add_line_attach_point(point, line, false);
-    }
+    inline void add_end_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, false); }
 
     PointF pos_in_staff_coordinates();
 
@@ -2141,6 +2153,7 @@ public:
         ld_field<SymId> cached_sym_null = {"[Note] cachedSymNull", SymId::NO_SYM};  // additional symbol for some transparent notehead
         ld_field<bool> mirror = {"[Note] mirror", false};                           // True if note is mirrored at stem.
         ld_field<bool> has_generated_parens = {"[Note] hasGeneratedParens", false}; // Should generated parens be created
+        int layout_line = ::engrave::score::invalid_line;
     };
     DECLARE_LAYOUTDATA_METHODS(Note)
 
@@ -2155,6 +2168,7 @@ private:
     void add_spanner(Spanner *);
     void remove_spanner(Spanner *);
     int concert_pitch_idx() const;
+    loia::Optional<int> compute_rel_line(int abs_line) const;
     void update_rel_line(int abs_line, bool undoable);
 
     static loia::Vec<Note *> find_tied_notes(Note *start_note, bool follow_partial_ties = true);
