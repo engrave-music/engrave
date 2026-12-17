@@ -134,6 +134,7 @@ double MarkerLayout::compute_custom_text_offset(const Marker *item, TextBase::La
         return 0.0;
     }
 
+    ScopedLayoutAllocation layout_scope(item->score());
     Marker reference_marker(*item);
     reference_marker.set_styled_text(loia::move(reference_string));
     do_layout_marker(&reference_marker, ctx.mut_ldata(&reference_marker), ctx);
