@@ -100,6 +100,14 @@ engrave::Result<RhythmSlice> plan_slice(Measure &bar, const Staff &staff, Tuplet
     return RhythmSlice{&bar, cursor, (cursor + elapsed.value).reduced(), written, elapsed, loia::move(pieces)};
 }
 
+bool rest_has_non_lyric_attachments(const Rest &target) {
+    for (const auto *link : target.link_list()) {
+        const auto *rest = to_rest(link);
+        if (!rest->el().empty() || rest->dead_slapped() || rest->authored_beam()) return true;
+    }
+    return false;
+}
+
 engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, bool &local_ok, bool &exhausted_score) {
     Fraction cursor = plan.tick;
     Fraction remaining = plan.duration.value;
@@ -124,7 +132,12 @@ engrave::Result<void> plan_span_measures(RhythmPlan &plan, const Staff &staff, b
             if (cr_reaches_outside_measure(*rhythm)) local_ok = false;
 
             if (item->is_rest() && EditRests::has_authored_attachments(*to_rest(item))) {
-                if (plan.attachments == AttachmentPolicy::REJECT)
+                const bool can_carry_onset_lyrics = plan.attachments == AttachmentPolicy::CARRY_COMPATIBLE &&
+                                                    segment->tick() == plan.tick &&
+                                                    (!plan.notes.empty() || plan.tuplet_placeholder == TupletPlaceholder::CHORD_ONSET) &&
+                                                    !rest_has_non_lyric_attachments(*to_rest(item));
+                if (plan.attachments == AttachmentPolicy::REJECT ||
+                    (plan.attachments == AttachmentPolicy::CARRY_COMPATIBLE && !can_carry_onset_lyrics))
                     return invalid_arg("the entry would split or replace a rest with authored attachments");
                 if (plan.attachments == AttachmentPolicy::DROP_REPORTED) {
                     plan.warnings.push_back({engrave::Severity::WARNING, "dropped authored attachments on replaced rest"});
@@ -305,11 +318,17 @@ engrave::Result<RhythmPlan> plan_enter(const RhythmRequest &request) {
         .kit = request.kit,
         .graces = request.graces,
         .attachments = request.attachments,
+        .tuplet_placeholder = request.tuplet_placeholder,
         .open_voice = open_voice,
     };
 
     if (covering && EditRests::has_authored_attachments(*covering)) {
-        if (request.attachments == AttachmentPolicy::REJECT) return invalid_arg("the entry would split a rest with authored attachments");
+        const bool can_carry_covering_lyrics = request.attachments == AttachmentPolicy::CARRY_COMPATIBLE &&
+                                               (!request.notes.empty() || request.tuplet_placeholder == TupletPlaceholder::CHORD_ONSET) &&
+                                               !rest_has_non_lyric_attachments(*covering);
+        if (request.attachments == AttachmentPolicy::REJECT ||
+            (request.attachments == AttachmentPolicy::CARRY_COMPATIBLE && !can_carry_covering_lyrics))
+            return invalid_arg("the entry would split a rest with authored attachments");
         if (request.attachments == AttachmentPolicy::DROP_REPORTED)
             plan.warnings.push_back({engrave::Severity::WARNING, "dropped authored attachments on split rest"});
     }
@@ -410,8 +429,9 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
     const track_idx_t track = plan.track;
     Segment *start = plan.start_segment;
 
+    const bool carry_onset = !plan.notes.empty() || plan.tuplet_placeholder == TupletPlaceholder::CHORD_ONSET;
     loia::Vec<Lyrics *> carried_lyrics;
-    if (plan.covering_rest && plan.attachments == AttachmentPolicy::CARRY_COMPATIBLE && !plan.notes.empty()) {
+    if (plan.covering_rest && plan.attachments == AttachmentPolicy::CARRY_COMPATIBLE && carry_onset) {
         carried_lyrics = plan.covering_rest->lyrics().to_vec();
     }
 
@@ -426,7 +446,7 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
         for (auto *lyric : to_rest(old)->lyrics().to_vec()) score->remove_element_linked(lyric);
     }
 
-    if (!plan.notes.empty() && carried_lyrics.empty()) {
+    if (carry_onset && carried_lyrics.empty()) {
         if (auto *old = to_chord_rest(start->element(track))) carried_lyrics = old->lyrics().to_vec();
     }
 
@@ -439,49 +459,67 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
         if (old && old->is_chord() && !plan.notes.empty() && plan.graces == GracePolicy::KEEP_ON_SUCCESSOR)
             graces = to_chord(old)->grace_notes().to_vec();
 
-        // Warn when overwriting chords discards lyrics (onset overwritten by a rest, or interior chords overwritten) or note spanners.
+        // Warn when overwriting chords discards lyrics, articulations, or note spanners.
         {
             loia::HashSet<const Spanner *> warned_note_spanners;
             for (auto *seg = &onset; seg && seg->tick() < slice.stop; seg = seg->next(SegmentType::CHORD_REST)) {
                 auto *cr = seg->element(track);
                 if (!cr || !cr->is_chord()) continue;
                 const bool is_onset = seg->tick() == slice.start;
-                if ((!is_onset || plan.notes.empty()) && !to_chord_rest(cr)->lyrics().empty()) {
-                    auto t = seg->tick();
-                    t.reduce();
+                const loia::StrView overwrite_reason =
+                    plan.tuplet_placeholder != TupletPlaceholder::NONE ?
+                        (is_onset && plan.tuplet_placeholder == TupletPlaceholder::REST_ONSET ? " by a rest" : " by a tuplet") :
+                        (plan.notes.empty() ? " by a rest" : "");
+                if ((!is_onset || !carry_onset) && !to_chord_rest(cr)->lyrics().empty()) {
                     applied.warnings.push_back(
                         {engrave::Severity::WARNING,
-                         loia::format("dropped {} lyric(s) at {}/{} on staff {} voice {} because the chord was overwritten{}",
-                                      to_chord_rest(cr)->lyrics().size(), t.numerator64(), t.denominator64(), track2staff(track) + 1,
-                                      track2voice(track) + 1, plan.notes.empty() ? " by a rest" : "")});
+                         loia::format("dropped {} lyric(s) at {} on staff {} voice {} because the chord was overwritten{}",
+                                      to_chord_rest(cr)->lyrics().size(), format_edit_location(*score, seg->tick()), track2staff(track) + 1,
+                                      track2voice(track) + 1, overwrite_reason)});
+                }
+                if (!to_chord(cr)->articulations().empty()) {
+                    loia::String syms;
+                    loia::usize count = 0;
+                    for (const Articulation *art : to_chord(cr)->articulations()) {
+                        if (!art) continue;
+                        if (count > 0) syms += ", ";
+                        const loia::StrView sym = art->text_type() == ArticulationTextType::NO_TEXT ?
+                                                      SymNames::name_for_sym_id(art->sym_id()) :
+                                                      TConv::to_xml(art->text_type());
+                        syms += sym.empty() ? loia::StrView(art->type_name()) : sym;
+                        ++count;
+                    }
+                    if (count > 0) {
+                        applied.warnings.push_back(
+                            {engrave::Severity::WARNING,
+                             loia::format("dropped {} articulation(s) ({}) at {} on staff {} voice {} because the chord was overwritten{}",
+                                          count, syms, format_edit_location(*score, seg->tick()), track2staff(track) + 1,
+                                          track2voice(track) + 1, overwrite_reason)});
+                    }
                 }
                 for (const Note *note : to_chord(cr)->notes()) {
                     for (const Spanner *sp : note->spanner_for()) {
                         if (warned_note_spanners.insert(sp).second) {
-                            auto t = cr->tick();
-                            t.reduce();
                             applied.warnings.push_back(
                                 {engrave::Severity::WARNING,
-                                 loia::format("dropped {} at {}/{} on staff {} voice {} because its note was replaced", sp->type_name(),
-                                              t.numerator64(), t.denominator64(), track2staff(track) + 1, track2voice(track) + 1)});
+                                 loia::format("dropped {} at {} on staff {} voice {} because its note was replaced", sp->type_name(),
+                                              format_edit_location(*score, cr->tick()), track2staff(track) + 1, track2voice(track) + 1)});
                         }
                     }
                     for (const Spanner *sp : note->spanner_back()) {
                         if (warned_note_spanners.insert(sp).second) {
-                            auto t = cr->tick();
-                            t.reduce();
                             applied.warnings.push_back(
                                 {engrave::Severity::WARNING,
-                                 loia::format("dropped {} ending at {}/{} on staff {} voice {} because its note was replaced",
-                                              sp->type_name(), t.numerator64(), t.denominator64(), track2staff(track) + 1,
-                                              track2voice(track) + 1)});
+                                 loia::format("dropped {} ending at {} on staff {} voice {} because its note was replaced", sp->type_name(),
+                                              format_edit_location(*score, cr->tick()), track2staff(track) + 1, track2voice(track) + 1)});
                         }
                     }
                 }
             }
         }
 
-        clear_track_span(onset, track, slice.stop, plan.tuplet, nullptr, target_is_rest, &applied.warnings);
+        clear_track_span(onset, track, slice.stop, plan.tuplet, nullptr, target_is_rest, &applied.warnings,
+                         plan.tuplet_placeholder != TupletPlaceholder::NONE ? " by a tuplet" : "");
         auto tick = slice.start;
         ChordRest *first_piece = nullptr;
         for (const auto &duration : slice.pieces) {
@@ -570,17 +608,17 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
                             }
                         }
                     }
+                } else if (plan.tuplet_placeholder == TupletPlaceholder::CHORD_ONSET && !start_dead_grace && !end_dead_grace) {
+                    // The tuplet's first member immediately enters a pitched chord at slice.start and re-anchors this slur.
                 } else {
-                    auto t1 = sp->tick();
-                    auto t2 = sp->tick2();
-                    t1.reduce();
-                    t2.reduce();
                     applied.warnings.push_back(
                         {engrave::Severity::WARNING,
-                         loia::format("dropped {} spanning {}/{}..{}/{} on staff {} voice {} because an endpoint was {}", sp->type_name(),
-                                      t1.numerator64(), t1.denominator64(), t2.numerator64(), t2.denominator64(), track2staff(track) + 1,
-                                      track2voice(track) + 1,
-                                      first_piece->is_chord() ? "removed with its grace chord" : "overwritten by a rest")});
+                         loia::format("dropped {} spanning {}..{} on staff {} voice {} because an endpoint was {}", sp->type_name(),
+                                      format_edit_location(*score, sp->tick()), format_edit_location(*score, sp->tick2()),
+                                      track2staff(track) + 1, track2voice(track) + 1,
+                                      (first_piece->is_chord() || plan.tuplet_placeholder == TupletPlaceholder::CHORD_ONSET) ?
+                                          "removed with its grace chord" :
+                                          "overwritten by a rest")});
                     score->remove_element_linked(sp);
                 }
             }
@@ -613,6 +651,25 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
 }
 
 } // namespace
+
+loia::String format_edit_location(const Score &score, Fraction tick) {
+    tick.reduce();
+    if (const Measure *bar = score.tick2measure(tick)) {
+        loia::i32 printed = 0;
+        for (const Measure *m : score.measures_view()) {
+            if (!m->exclude_from_numbering()) ++printed;
+            if (m == bar) {
+                const loia::i32 bar_num = m->exclude_from_numbering() ? 0 : printed;
+                auto offset = (tick - bar->tick()).reduced();
+                if (offset.numerator64() == 0) {
+                    return loia::format("bar {} offset 0", bar_num);
+                }
+                return loia::format("bar {} offset {}/{}", bar_num, offset.numerator64(), offset.denominator64());
+            }
+        }
+    }
+    return loia::format("{}/{}", tick.numerator64(), tick.denominator64());
+}
 
 ElapsedDuration elapsed_duration(WrittenDuration duration, const Tuplet *tuplet, const Staff &staff, Fraction tick) {
     Fraction f = duration.value / staff.time_stretch(tick);

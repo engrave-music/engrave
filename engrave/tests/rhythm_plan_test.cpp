@@ -818,6 +818,33 @@ TEST("RhythmPlan/AttachmentPoliciesOnAuthoredRest") {
         CHECK(c0->lyrics().front()->plain_text() == "hold");
         CHECK(verify_structure(master).empty());
     }
+
+    // 4. CARRY_COMPATIBLE rejects an interior lyric-bearing rest rather than dropping it silently.
+    {
+        auto doc = open_xml(piano_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                      "<Rest><durationType>quarter</durationType></Rest>"
+                                      "<Rest><durationType>quarter</durationType><Lyrics><text>inner</text></Lyrics></Rest>"
+                                      "<Rest><durationType>half</durationType></Rest></voice></Measure>"));
+        REQUIRE(doc);
+        MasterScore &master = master_of(**doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 2}},
+            .notes = single_note(60),
+            .attachments = AttachmentPolicy::CARRY_COMPATIBLE,
+        });
+        REQUIRE(!plan);
+        CHECK(master.cmd_state().mutation_count == 0u);
+        session->end(true);
+        const auto *interior = master.find_cr({1, 4}, 0);
+        REQUIRE((interior && interior->is_rest() && interior->lyrics().size() == 1u));
+        CHECK(interior->lyrics().front()->plain_text() == "inner");
+    }
 }
 
 namespace {

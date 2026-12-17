@@ -2637,3 +2637,158 @@ TEST("TransactionJournal/LinkedStaffStateClonePreservesInstrumentChange") {
     master.rebuild_midi_mapping();
     REQUIRE(master.sanity_check().has_value());
 }
+
+TEST("TransactionJournal/MultiGenerationCheckpointPreservesTupletP1P2ChordLineAndArpeggio") {
+    constexpr loia::StrView xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00">
+  <Score>
+    <Division>480</Division>
+    <Part id="1">
+      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
+      <trackName>Piano</trackName>
+      <Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel></Instrument>
+    </Part>
+    <Staff id="1">
+      <Measure>
+        <voice>
+          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Tuplet>
+            <normalNotes>2</normalNotes>
+            <actualNotes>3</actualNotes>
+            <p1 x="0.35" y="-1.25"/>
+            <p2 x="-0.45" y="0.85"/>
+            <baseNote>eighth</baseNote>
+            <Number><style>tuplet</style><text>3</text></Number>
+          </Tuplet>
+          <Chord>
+            <durationType>eighth</durationType>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+            <ChordLine>
+              <subtype>1</subtype>
+              <o1 x="0.25" y="-0.5"/>
+              <o2 x="0.5" y="0.25"/>
+              <o3 x="-0.25" y="0.75"/>
+              <o4 x="1.0" y="0.5"/>
+            </ChordLine>
+          </Chord>
+          <Chord>
+            <durationType>eighth</durationType>
+            <Note><pitch>64</pitch><tpc>18</tpc></Note>
+            <ChordLine>
+              <subtype>1</subtype>
+              <sizeIsSpatiumDependent>0</sizeIsSpatiumDependent>
+              <o1 x="0.5" y="-1.0"/>
+              <o2 x="1.25" y="0.5"/>
+              <o3 x="-0.75" y="1.5"/>
+              <o4 x="2.0" y="0.75"/>
+            </ChordLine>
+          </Chord>
+          <Chord>
+            <durationType>eighth</durationType>
+            <Note><pitch>67</pitch><tpc>15</tpc></Note>
+            <Note><pitch>72</pitch><tpc>14</tpc></Note>
+            <Arpeggio>
+              <subtype>0</subtype>
+              <userLen1>1.25</userLen1>
+              <userLen2>-0.75</userLen2>
+            </Arpeggio>
+          </Chord>
+          <endTuplet/>
+          <Rest><durationType>quarter</durationType></Rest>
+          <Rest><durationType>half</durationType></Rest>
+        </voice>
+      </Measure>
+    </Staff>
+  </Score>
+</museScore>)";
+
+    auto doc = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
+    REQUIRE(doc, "{}", doc.error().message.c_str());
+    REQUIRE((*doc)->layout());
+
+    struct SnapshotState {
+        engrave::base::PointF tuplet_p1;
+        engrave::base::PointF tuplet_p2;
+        loia::Array<engrave::base::PointF, 4> cl_sp_offsets{};
+        loia::Array<engrave::base::PointF, 4> cl_mm_offsets{};
+        double arp_len1 = 0.0;
+        double arp_len2 = 0.0;
+        loia::usize pages = 0;
+        loia::usize systems = 0;
+    };
+
+    const auto capture = [&](SnapshotState &s) {
+        MasterScore &master = master_of(**doc);
+        const Tuplet *tuplet = nullptr;
+        loia::Vec<const ChordLine *> lines;
+        const Arpeggio *arp = nullptr;
+        for (Measure *m : master.measures_view()) {
+            for (Segment *seg : m->segments_view(SegmentType::CHORD_REST)) {
+                auto *item = seg->element(0);
+                if (!item || !item->is_chord()) continue;
+                const auto *ch = to_chord(item);
+                if (!tuplet && ch->tuplet()) tuplet = ch->tuplet();
+                if (const auto *cl = ch->chord_line()) lines.push_back(cl);
+                if (!arp && ch->arpeggio()) arp = ch->arpeggio();
+            }
+        }
+        REQUIRE(tuplet != nullptr);
+        REQUIRE(lines.size() == 2u);
+        REQUIRE(arp != nullptr);
+        REQUIRE(lines[0]->has_source_offsets());
+        REQUIRE(lines[1]->has_source_offsets());
+        s.tuplet_p1 = tuplet->get_property(Pid::P1).value<engrave::base::PointF>();
+        s.tuplet_p2 = tuplet->get_property(Pid::P2).value<engrave::base::PointF>();
+        s.cl_sp_offsets = lines[0]->source_offsets();
+        s.cl_mm_offsets = lines[1]->source_offsets();
+        s.arp_len1 = arp->user_len1();
+        s.arp_len2 = arp->user_len2();
+        s.pages = master.pages().size();
+        s.systems = master.systems().size();
+    };
+
+    SnapshotState gen0{};
+    capture(gen0);
+    const double sp = master_of(**doc).style().spatium();
+    CHECK_NEAR(gen0.tuplet_p1.x(), 0.35 * sp, 1e-6);
+    CHECK_NEAR(gen0.tuplet_p1.y(), -1.25 * sp, 1e-6);
+    CHECK_NEAR(gen0.tuplet_p2.x(), -0.45 * sp, 1e-6);
+    CHECK_NEAR(gen0.tuplet_p2.y(), 0.85 * sp, 1e-6);
+    CHECK_NEAR(gen0.cl_sp_offsets[0].x(), 0.25 * sp, 1e-6);
+    CHECK_NEAR(gen0.cl_mm_offsets[0].x(), 0.5 * ::engrave::score::dpmm, 1e-6);
+    CHECK_NEAR(gen0.arp_len1, 1.25 * sp, 1e-6);
+    CHECK_NEAR(gen0.arp_len2, -0.75 * sp, 1e-6);
+
+    const auto check_eq = [&](const SnapshotState &actual) {
+        CHECK_NEAR(actual.tuplet_p1.x(), gen0.tuplet_p1.x(), 1e-9);
+        CHECK_NEAR(actual.tuplet_p1.y(), gen0.tuplet_p1.y(), 1e-9);
+        CHECK_NEAR(actual.tuplet_p2.x(), gen0.tuplet_p2.x(), 1e-9);
+        CHECK_NEAR(actual.tuplet_p2.y(), gen0.tuplet_p2.y(), 1e-9);
+        for (loia::usize i = 0; i < 4; ++i) {
+            CHECK_NEAR(actual.cl_sp_offsets[i].x(), gen0.cl_sp_offsets[i].x(), 1e-9);
+            CHECK_NEAR(actual.cl_sp_offsets[i].y(), gen0.cl_sp_offsets[i].y(), 1e-9);
+            CHECK_NEAR(actual.cl_mm_offsets[i].x(), gen0.cl_mm_offsets[i].x(), 1e-9);
+            CHECK_NEAR(actual.cl_mm_offsets[i].y(), gen0.cl_mm_offsets[i].y(), 1e-9);
+        }
+        CHECK_NEAR(actual.arp_len1, gen0.arp_len1, 1e-9);
+        CHECK_NEAR(actual.arp_len2, gen0.arp_len2, 1e-9);
+        CHECK(actual.pages == gen0.pages);
+        CHECK(actual.systems == gen0.systems);
+    };
+
+    // Generation 0 -> Generation 1 ("cold")
+    REQUIRE((*doc)->checkpoint("cold"));
+    REQUIRE((*doc)->restore_checkpoint("cold"));
+    REQUIRE((*doc)->layout());
+    SnapshotState gen1{};
+    capture(gen1);
+    check_eq(gen1);
+
+    // Generation 1 -> Generation 2 ("warm2")
+    REQUIRE((*doc)->checkpoint("warm2"));
+    REQUIRE((*doc)->restore_checkpoint("warm2"));
+    REQUIRE((*doc)->layout());
+    SnapshotState gen2{};
+    capture(gen2);
+    check_eq(gen2);
+}

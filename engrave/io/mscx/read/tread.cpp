@@ -1600,9 +1600,9 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "actualNotes") {
             ratio.set_numerator(e.read_int());
         } else if (tag == "p1") {
-            t->set_user_point1(e.read_point() * t->style().spatium());
+            t->set_user_point1(e.read_point() * (ctx.transaction_snapshot ? 1.0 : t->style().spatium()));
         } else if (tag == "p2") {
-            t->set_user_point2(e.read_point() * t->style().spatium());
+            t->set_user_point2(e.read_point() * (ctx.transaction_snapshot ? 1.0 : t->style().spatium()));
         } else if (tag == "baseNote") {
             base_len = TDuration(TConv::from_xml(e.read_ascii_text(), DurationType::V_INVALID));
         } else if (tag == "baseDots") {
@@ -1823,9 +1823,9 @@ void TRead::read(Arpeggio *a, XmlReader &e, ReadContext &ctx) {
 bool TRead::read_properties(Arpeggio *a, XmlReader &e, ReadContext &ctx) {
     const loia::StrView tag(e.name());
     if (tag == "userLen1") {
-        a->set_user_len1(e.read_double() * a->spatium());
+        a->set_user_len1(e.read_double() * (ctx.transaction_snapshot ? 1.0 : a->spatium()));
     } else if (tag == "userLen2") {
-        a->set_user_len2(e.read_double() * a->spatium());
+        a->set_user_len2(e.read_double() * (ctx.transaction_snapshot ? 1.0 : a->spatium()));
     } else if (tag == "span") {
         a->set_span(e.read_int());
     } else if (tag == "play") {
@@ -2549,7 +2549,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
                         }
                         type = static_cast<int>(type_value);
                     }
-                    double spatium = ctx.spatium();
+                    const double spatium = ctx.transaction_snapshot ? 1.0 : ctx.spatium();
                     x *= spatium;
                     y *= spatium;
                     if (!legacy_format &&

@@ -199,6 +199,7 @@ bool is_exact_duration_list(const Fraction &span);
 
 enum struct GracePolicy : loia::u8 { KEEP_ON_SUCCESSOR, REPLACE, REJECT_IF_PRESENT };
 enum struct AttachmentPolicy : loia::u8 { REJECT, CARRY_COMPATIBLE, DROP_REPORTED };
+enum struct TupletPlaceholder : loia::u8 { NONE, REST_ONSET, CHORD_ONSET };
 
 struct RhythmRequest {
     enum struct Kind : loia::u8 { ENTER, RESIZE };
@@ -214,12 +215,15 @@ struct RhythmRequest {
     GracePolicy graces = GracePolicy::KEEP_ON_SUCCESSOR;
     AttachmentPolicy attachments = AttachmentPolicy::REJECT;
     bool may_cross_barline = true;
+    TupletPlaceholder tuplet_placeholder = TupletPlaceholder::NONE;
 };
+
+loia::String format_edit_location(const Score &score, Fraction tick);
 
 // Clear a half-open interval in one measure, preserving the designated
 // onset when extending an existing event or wrapping it in a tuplet.
 void clear_track_span(Segment &start, track_idx_t track, Fraction stop, Tuplet *scope, ChordRest *retain = nullptr,
-                      bool tail_as_rest = false, loia::Vec<engrave::Diagnostic> *warnings = nullptr);
+                      bool tail_as_rest = false, loia::Vec<engrave::Diagnostic> *warnings = nullptr, loia::StrView overwrite_reason = "");
 void clear_measure_track(Measure &measure, track_idx_t track);
 
 struct RhythmSlice {
@@ -247,6 +251,7 @@ struct RhythmPlan {
     const Drumset *kit = nullptr;
     GracePolicy graces = GracePolicy::KEEP_ON_SUCCESSOR;
     AttachmentPolicy attachments = AttachmentPolicy::REJECT;
+    TupletPlaceholder tuplet_placeholder = TupletPlaceholder::NONE;
     bool open_voice = false;
     bool crosses_barline = false;
     bool appends_measures = false;

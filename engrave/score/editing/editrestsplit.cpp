@@ -21,7 +21,8 @@ loia::Optional<Fraction> reduce_engine_fraction(loia::i64 num, loia::i64 den) {
 
 // The entry onset keeps its anchors. Remove only annotations and slur
 // endpoints on displaced segments strictly inside the cleared span.
-void clear_interior_anchors(Score &score, track_idx_t track, Fraction start_tick, Fraction stop, loia::Vec<engrave::Diagnostic> *warnings) {
+void clear_interior_anchors(Score &score, track_idx_t track, Fraction start_tick, Fraction stop, loia::Vec<engrave::Diagnostic> *warnings,
+                            loia::StrView overwrite_reason) {
     if (start_tick >= stop) return;
     auto *first = score.tick2right_segment(start_tick);
     while (first && first->tick() <= start_tick) first = first->next1();
@@ -44,15 +45,11 @@ void clear_interior_anchors(Score &score, track_idx_t track, Fraction start_tick
         const bool end_inside = sp->effective_track2() == track && inside(sp->tick2());
         if (start_inside || end_inside) {
             if (warnings) {
-                auto t1 = sp->tick();
-                auto t2 = sp->tick2();
-                t1.reduce();
-                t2.reduce();
                 warnings->push_back(
                     {engrave::Severity::WARNING,
-                     loia::format("dropped {} spanning {}/{}..{}/{} on staff {} voice {} because an endpoint was overwritten",
-                                  sp->type_name(), t1.numerator64(), t1.denominator64(), t2.numerator64(), t2.denominator64(),
-                                  track2staff(track) + 1, track2voice(track) + 1)});
+                     loia::format("dropped {} spanning {}..{} on staff {} voice {} because an endpoint was overwritten{}", sp->type_name(),
+                                  format_edit_location(score, sp->tick()), format_edit_location(score, sp->tick2()), track2staff(track) + 1,
+                                  track2voice(track) + 1, overwrite_reason)});
             }
             score.remove_element_linked(sp);
         }
@@ -86,7 +83,7 @@ void restore_tail(ChordRest &source, Tuplet *scope, Fraction start, Fraction end
 } // namespace
 
 void clear_track_span(Segment &start, track_idx_t track, Fraction stop, Tuplet *scope, ChordRest *retain, bool tail_as_rest,
-                      loia::Vec<engrave::Diagnostic> *warnings) {
+                      loia::Vec<engrave::Diagnostic> *warnings, loia::StrView overwrite_reason) {
     auto &score = *start.score();
     const auto start_tick = start.tick();
     stop = loia::min(stop, scope ? scope->end_tick() : start.measure()->end_tick());
@@ -113,7 +110,7 @@ void clear_track_span(Segment &start, track_idx_t track, Fraction stop, Tuplet *
         }
         if (end > stop) restore_tail(*cr, scope, stop, end, remove_group || tail_as_rest);
     }
-    clear_interior_anchors(score, track, start_tick, stop, warnings);
+    clear_interior_anchors(score, track, start_tick, stop, warnings, overwrite_reason);
 }
 
 void clear_measure_track(Measure &measure, track_idx_t track) {

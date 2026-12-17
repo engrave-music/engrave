@@ -1024,11 +1024,12 @@ void TWrite::write(const ChordBracket *item, XmlWriter &xml, WriteContext &ctx) 
 
 void TWrite::write_properties(const Arpeggio *item, XmlWriter &xml, WriteContext &ctx) {
     write_item_properties(item, xml, ctx);
+    const double sp = (ctx.transaction_snapshot() || xml.round_trip_doubles()) ? 1.0 : source_spatium(*item);
     if (!real_is_null(item->user_len1())) {
-        xml.tag("userLen1", item->user_len1() / source_spatium(*item));
+        xml.tag("userLen1", item->user_len1() / sp);
     }
     if (!real_is_null(item->user_len2())) {
-        xml.tag("userLen2", item->user_len2() / source_spatium(*item));
+        xml.tag("userLen2", item->user_len2() / sp);
     }
     if (item->span() != 1) {
         xml.tag("span", item->span());
@@ -1463,12 +1464,17 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
     }
     write_item_properties(item, xml, ctx);
     if (item->has_source_offsets()) {
-        const auto offsets_res = item->xml_source_offsets();
-        if (!offsets_res) {
-            xml.fail(loia::String(offsets_res.error()));
-            return;
+        loia::Array<PointF, 4> offsets{};
+        if (ctx.transaction_snapshot() || xml.round_trip_doubles()) {
+            offsets = item->source_offsets();
+        } else {
+            const auto offsets_res = item->xml_source_offsets();
+            if (!offsets_res) {
+                xml.fail(loia::String(offsets_res.error()));
+                return;
+            }
+            offsets = *offsets_res;
         }
-        const auto &offsets = *offsets_res;
         // Emit all four in 5.00, including zeros and dormant straight/wavy controls.
         // In 4.70, omit inactive or zero controls.
         static constexpr const char *names[4]{"o1", "o2", "o3", "o4"};
@@ -1489,10 +1495,10 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
     } else if (item->modified()) {
         const PainterPath &path = item->legacy_absolute_path();
         loia::usize n = path.element_count();
+        const double spatium = (ctx.transaction_snapshot() || xml.round_trip_doubles()) ? 1.0 : item->style().spatium();
         xml.start_element("Path");
         for (loia::usize i = 0; i < n; ++i) {
             const PainterPath::Element &e = path.element_at(i);
-            double spatium = item->style().spatium();
             double x = e.x / spatium;
             double y = e.y / spatium;
             xml.tag("Element", {{"type", int(e.type)}, {"x", x}, {"y", y}});

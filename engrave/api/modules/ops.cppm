@@ -52,6 +52,8 @@ using PropertyOps = loia::Tuple<SetProperty, ResetProperty, SetStyle>;
 // entered the same way. The operation reports the chord or rest first among what it
 // created (for an OpRef of a later operation), then its notes in input order.
 // Any continuation pieces follow in score order, each with its own notes.
+enum struct TupletSetup : loia::u8 { None, RestOnset, ChordOnset };
+
 struct EnterNotes {
     EditAddress at;
     Fraction duration; // of a whole note, e.g. {1, 4} for a quarter
@@ -59,6 +61,8 @@ struct EnterNotes {
     PitchDomain pitch_mode = PitchDomain::Concert;
     bool replace_graces = false; // Phrase entry supplies the entire grace sequence.
     loia::Vec<NoteAttrs> attrs;  // Empty, or one per pitch; continuation pieces carry them too.
+    TupletSetup tuplet_setup = TupletSetup::None;
+    bool carry_rest_attachments = false;
 };
 
 struct GraceEntry {
@@ -86,6 +90,8 @@ struct EnterDrums {
     loia::Vec<DrumKey> keys;
     bool replace_graces = false;
     loia::Vec<NoteAttrs> attrs; // Empty, or one per key.
+    TupletSetup tuplet_setup = TupletSetup::None;
+    bool carry_rest_attachments = false;
 };
 
 // Sets the pitch and the spelling of a note through the engine's own pitch change,

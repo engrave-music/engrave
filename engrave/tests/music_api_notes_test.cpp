@@ -1051,4 +1051,193 @@ TEST("MusicWrite/RewriteClearsMelismaEndingOnNextSyllableAndWarnsOnInteriorLyric
     CHECK(c0->lyrics().front()->ticks() == engrave::score::Fraction(0, 1));
 }
 
+TEST("MusicWrite/TupletOverChordsPreservesOnsetLyricAndSlurAndWarnsOnDroppedMarks") {
+    // Pickup measure (bar 0, 1/8) + full 4/4 measure (printed bar 1, physical measure 2) with straight chords at
+    // 5/8, 3/4, 13/16 carrying verse-2 lyrics, two staccatos, and an onset slur to 7/8 (City Blue m34 pattern).
+    auto doc = open_fixture(piano_score_xml("<Measure len=\"1/8\"><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                            "<Rest><durationType>eighth</durationType></Rest></voice></Measure>"
+                                            "<Measure><voice>"
+                                            "<Rest><durationType>half</durationType></Rest>"
+                                            "<Rest><durationType>eighth</durationType></Rest>"
+                                            "<Chord><durationType>eighth</durationType>"
+                                            "<Articulation><subtype>articStaccatoAbove</subtype></Articulation>"
+                                            "<Lyrics><no>1</no><syllabic>begin</syllabic><text>(ha</text></Lyrics>"
+                                            "<Note><pitch>75</pitch><tpc>11</tpc></Note></Chord>"
+                                            "<Chord><durationType>16th</durationType>"
+                                            "<Articulation><subtype>articStaccatoAbove</subtype></Articulation>"
+                                            "<Lyrics><no>1</no><syllabic>middle</syllabic><text>ha</text></Lyrics>"
+                                            "<Note><pitch>70</pitch><tpc>12</tpc></Note></Chord>"
+                                            "<Chord><durationType>16th</durationType>"
+                                            "<Lyrics><no>1</no><syllabic>end</syllabic><text>ha)</text></Lyrics>"
+                                            "<Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>"
+                                            "<Chord><durationType>eighth</durationType>"
+                                            "<Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>"
+                                            "</voice></Measure>"));
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 8}}))));
+    const auto bars = (*doc)->outline()->measures;
+    REQUIRE(bars.size() == 2u);
+    CHECK(bars[0].printed_measure == 0);
+    CHECK(bars[1].printed_measure == 1);
+
+    // Attach an onset slur from bar 1 offset 5/8 to bar 1 offset 7/8.
+    const ElementAt slur_start{.at = {MeasureIndex{1}, 0, 0, {5, 8}}, .offset_explicit = true};
+    const ElementAt slur_end{.at = {MeasureIndex{1}, 0, 0, {7, 8}}, .offset_explicit = true};
+    REQUIRE(!refused((*doc)->edit(make_batch(AddSpanner{"Slur", slur_start, slur_end, {}}))));
+
+    const SpelledPitch f5{StepName::F, 0, 5};
+    const SpelledPitch bb4{StepName::B, -1, 4};
+    const Phrase triplet_phrase{.lanes = loia::Vec<PhraseLane>::of(PhraseLane{
+                                    .start = {bars[1].id, {5, 8}, 0, 0},
+                                    .items = loia::Vec<PhraseItem>::of(PhraseItem{TupletGroup{
+                                        3, 2,
+                                        loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, f5)}, TupletMember{note_ev({1, 8}, bb4)},
+                                                                    TupletMember{note_ev({1, 8}, g4)})}})})};
+    const auto written = (*doc)->write_phrase(triplet_phrase);
+    REQUIRE((written && !written->rejection));
+
+    // 1. Onset lyric "(ha" (verse 2 -> no=1) is preserved on the tuplet's first pitched chord (tick 1/8 + 5/8 = 3/4).
+    const auto &master = read_test::master_of(**doc);
+    const auto *first_tuplet_chord = chord_at(master, {3, 4}, 0);
+    REQUIRE((first_tuplet_chord && first_tuplet_chord->tuplet()));
+    REQUIRE(first_tuplet_chord->lyrics().size() == 1u);
+    CHECK(first_tuplet_chord->lyrics().front()->plain_text() == "(ha");
+    CHECK(first_tuplet_chord->lyrics().front()->verse() == 1);
+
+    // 2. Onset slur is preserved and re-anchored onto the tuplet's first chord.
+    loia::Vec<const engrave::score::Slur *> slurs;
+    for (const auto &[_, sp] : master.spanner()) {
+        if (sp && sp->is_slur()) slurs.push_back(engrave::score::to_slur(sp));
+    }
+    REQUIRE(slurs.size() == 1u);
+    CHECK(slurs[0]->start_cr() == first_tuplet_chord);
+    CHECK(slurs[0]->end_cr() == chord_at(master, {1, 1}, 0));
+
+    // 3. Diagnostics: NO misleading "by a rest"; interior lyrics warned with printed bar+offset and "tuplet";
+    // both dropped staccatos explicitly warned with symbol and printed bar+offset.
+    CHECK(none_of_in(written->diagnostics, [](const auto &d) { return d.message.contains("by a rest"); }));
+    CHECK(any_of_in(written->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("lyric") && d.message.contains("bar 1 offset 3/4") &&
+               d.message.contains("tuplet");
+    }));
+    CHECK(any_of_in(written->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("lyric") && d.message.contains("bar 1 offset 13/16") &&
+               d.message.contains("tuplet");
+    }));
+    CHECK(any_of_in(written->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("articulation") && d.message.contains("articStaccatoAbove") &&
+               d.message.contains("bar 1 offset 5/8") && d.message.contains("tuplet");
+    }));
+    CHECK(any_of_in(written->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("articulation") && d.message.contains("articStaccatoAbove") &&
+               d.message.contains("bar 1 offset 3/4") && d.message.contains("tuplet");
+    }));
+}
+
+TEST("MusicWrite/RestOverwriteWarnsByRestAndDroppedArticulation") {
+    auto doc = open_fixture(piano_score_xml("<Measure len=\"1/8\"><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                            "<Rest><durationType>eighth</durationType></Rest></voice></Measure>"
+                                            "<Measure><voice>"
+                                            "<Rest><durationType>quarter</durationType></Rest>"
+                                            "<Chord><durationType>quarter</durationType>"
+                                            "<Articulation><subtype>articAccentAbove</subtype></Articulation>"
+                                            "<Lyrics><text>la</text></Lyrics>"
+                                            "<Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                                            "<Chord><durationType>quarter</durationType>"
+                                            "<Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+                                            "<Rest><durationType>quarter</durationType></Rest>"
+                                            "</voice></Measure>"));
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 8}}))));
+    const auto bars = (*doc)->outline()->measures;
+    REQUIRE(bars.size() == 2u);
+
+    const ElementAt slur_start{.at = {MeasureIndex{1}, 0, 0, {1, 4}}, .offset_explicit = true};
+    const ElementAt slur_end{.at = {MeasureIndex{1}, 0, 0, {1, 2}}, .offset_explicit = true};
+    REQUIRE(!refused((*doc)->edit(make_batch(AddSpanner{"Slur", slur_start, slur_end, {}}))));
+
+    const auto overwritten =
+        (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[1].id, {1, 4}, PhraseEvent{{1, 4}, {}}))});
+    REQUIRE((overwritten && !overwritten->rejection));
+
+    CHECK(any_of_in(overwritten->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("lyric") && d.message.contains("bar 1 offset 1/4") &&
+               d.message.contains("overwritten by a rest");
+    }));
+    CHECK(any_of_in(overwritten->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("articulation") && d.message.contains("articAccentAbove") &&
+               d.message.contains("bar 1 offset 1/4") && d.message.contains("overwritten by a rest");
+    }));
+    CHECK(any_of_in(overwritten->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("Slur") && d.message.contains("bar 1 offset 1/4") &&
+               d.message.contains("overwritten by a rest");
+    }));
+}
+
+TEST("MusicWrite/CarryRestAttachmentsRejectsInteriorLyricRestAndNonTupletRest") {
+    // 1. Inside a tuplet, carry_rest_attachments must reject spanning an interior lyric-bearing rest.
+    {
+        auto doc = open_fixture(
+            piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                            "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>eighth</baseNote></Tuplet>"
+                            "<Rest><durationType>eighth</durationType></Rest>"
+                            "<Rest><durationType>eighth</durationType><Lyrics><text>inner</text></Lyrics></Rest>"
+                            "<Rest><durationType>eighth</durationType></Rest>"
+                            "<endTuplet/>"
+                            "<Rest><durationType>quarter</durationType></Rest>"
+                            "<Rest><durationType>half</durationType></Rest>"
+                            "</voice></Measure>"));
+        REQUIRE(doc);
+        EnterNotes enter{.at = RelativePosition{MeasureIndex{0}, 0, 0, {0, 1}},
+                         .duration = {1, 4},
+                         .pitches = loia::Vec<Pitch>::of(Pitch{60}),
+                         .carry_rest_attachments = true};
+        expect_refusal(**doc, make_batch(loia::move(enter)), ErrorCode::INVALID_ARGUMENT, "rest with authored attachments");
+        const auto *interior = read_test::master_of(**doc).find_cr({1, 12}, 0);
+        REQUIRE((interior && interior->is_rest() && interior->lyrics().size() == 1u));
+        CHECK(interior->lyrics().front()->plain_text() == "inner");
+    }
+
+    // 2. Outside a tuplet, carry_rest_attachments must not bypass rejection on an authored rest.
+    {
+        auto doc = open_fixture(piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                                "<Rest><durationType>quarter</durationType><Lyrics><text>solo</text></Lyrics></Rest>"
+                                                "<Rest><durationType>quarter</durationType></Rest>"
+                                                "<Rest><durationType>half</durationType></Rest>"
+                                                "</voice></Measure>"));
+        REQUIRE(doc);
+        EnterNotes enter{.at = RelativePosition{MeasureIndex{0}, 0, 0, {0, 1}},
+                         .duration = {1, 4},
+                         .pitches = loia::Vec<Pitch>::of(Pitch{60}),
+                         .carry_rest_attachments = true};
+        expect_refusal(**doc, make_batch(loia::move(enter)), ErrorCode::INVALID_ARGUMENT, "rest with authored attachments");
+        const auto *rest = read_test::master_of(**doc).find_cr({0, 1}, 0);
+        REQUIRE((rest && rest->is_rest() && rest->lyrics().size() == 1u));
+        CHECK(rest->lyrics().front()->plain_text() == "solo");
+    }
+
+    // 3. WritePhrase creating a tuplet over a span containing an interior lyric-bearing rest rejects cleanly.
+    {
+        auto doc =
+            open_fixture(piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                         "<Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                                         "<Rest><durationType>eighth</durationType><Lyrics><text>keep</text></Lyrics></Rest>"
+                                         "<Rest><durationType>quarter</durationType></Rest>"
+                                         "<Rest><durationType>half</durationType></Rest>"
+                                         "</voice></Measure>"));
+        REQUIRE(doc);
+        const auto bar = (*doc)->outline()->measures.front().id;
+        const Phrase triplet{.lanes = loia::Vec<PhraseLane>::of(PhraseLane{
+                                 .start = {bar, {0, 1}, 0, 0},
+                                 .items = loia::Vec<PhraseItem>::of(PhraseItem{TupletGroup{
+                                     3, 2,
+                                     loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, c4)}, TupletMember{note_ev({1, 8}, e4)},
+                                                                 TupletMember{note_ev({1, 8}, g4)})}})})};
+        expect_refusal(**doc, make_batch(WritePhrase{triplet}), ErrorCode::INVALID_ARGUMENT, "rest with authored attachments");
+        const auto *rest = read_test::master_of(**doc).find_cr({1, 8}, 0);
+        REQUIRE((rest && rest->is_rest() && rest->lyrics().size() == 1u));
+        CHECK(rest->lyrics().front()->plain_text() == "keep");
+    }
+}
+
 } // namespace

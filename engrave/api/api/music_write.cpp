@@ -345,7 +345,8 @@ struct LaneBuilder {
         return {};
     }
 
-    Result<loia::usize> enter(const PhraseEvent &event, Tick duration, Tick end, bool drums, bool continue_ties) {
+    Result<loia::usize> enter(const PhraseEvent &event, Tick duration, Tick end, bool drums, bool continue_ties,
+                              bool carry_rest_attachments = false) {
         ChordRefs result{.end = end, .location = location};
         loia::FlatSet<int> seen;
         loia::Vec<Pitch> pitches;
@@ -371,18 +372,21 @@ struct LaneBuilder {
         const auto at = address();
         const auto length = public_fraction(duration);
         auto attrs = note_attrs(event.notes);
-        result.entry_op =
-            drums ?
-                batch.append(
-                    EnterDrums{.at = at, .duration = length, .keys = loia::move(keys), .replace_graces = true, .attrs = loia::move(attrs)},
-                    location) :
-                batch.append(EnterNotes{.at = at,
-                                        .duration = length,
-                                        .pitches = loia::move(pitches),
-                                        .pitch_mode = domain,
-                                        .replace_graces = true,
-                                        .attrs = loia::move(attrs)},
-                             location);
+        result.entry_op = drums ? batch.append(EnterDrums{.at = at,
+                                                          .duration = length,
+                                                          .keys = loia::move(keys),
+                                                          .replace_graces = true,
+                                                          .attrs = loia::move(attrs),
+                                                          .carry_rest_attachments = carry_rest_attachments},
+                                               location) :
+                                  batch.append(EnterNotes{.at = at,
+                                                          .duration = length,
+                                                          .pitches = loia::move(pitches),
+                                                          .pitch_mode = domain,
+                                                          .replace_graces = true,
+                                                          .attrs = loia::move(attrs),
+                                                          .carry_rest_attachments = carry_rest_attachments},
+                                               location);
         for (loia::usize i = 0; i < event.notes.size(); ++i) {
             if (event.notes[i].tie_from_prev) result.incoming.push_back({result.entry_op, i + 1});
             if (continue_ties || event.notes[i].tie_to_next) result.ties.push_back({result.entry_op, i + 1});
@@ -392,7 +396,7 @@ struct LaneBuilder {
         return entry;
     }
 
-    Result<void> add_event(const PhraseEvent &event, const Tick &ratio = {1, 1}) {
+    Result<void> add_event(const PhraseEvent &event, const Tick &ratio = {1, 1}, bool carry_rest_attachments = false) {
         if (!cursor.measure) return invalid("the event starts past the end of the score");
         const auto duration = written_duration(event.written_duration);
         if (!duration) return invalid("the event needs a positive duration in ordinary note values");
@@ -413,6 +417,7 @@ struct LaneBuilder {
         if (auto checked = check_tuplet_overlap(end); !checked) return checked;
 
         auto remaining = *duration;
+        bool carry_first = carry_rest_attachments;
         // The drum operation uses the kit active at its entry and is bounded by a barline.
         while (drums && public_fraction(cursor.measure->end_tick()) < public_fraction(end)) {
             // advance checked the terms and the unscaled length for this same measure.
@@ -420,12 +425,13 @@ struct LaneBuilder {
             const auto piece = engrave::score::written_duration_from_elapsed(
                                    engrave::score::ElapsedDuration{*checked_tick(boundary - cursor.tick)}, nullptr, staff, cursor.tick)
                                    ->value;
-            auto source = enter(event, piece, boundary, true, true);
+            auto source = enter(event, piece, boundary, true, true, carry_first);
             if (!source) return loia::Unexpected(loia::move(source.error()));
+            carry_first = false;
             remaining = *checked_tick(remaining - piece);
             cursor = {cursor.measure->next_measure(), boundary};
         }
-        auto source = enter(event, remaining, end, drums, false);
+        auto source = enter(event, remaining, end, drums, false, carry_first);
         if (!source) return loia::Unexpected(loia::move(source.error()));
         const OpRef principal{*source, 0};
         if (auto graces = add_graces(event.before, principal, cursor.tick); !graces) return graces;
@@ -466,7 +472,14 @@ struct LaneBuilder {
         return *placeholder;
     }
 
-    Result<void> add_tuplet(const TupletGroup &group, Tick parent_ratio = {1, 1}) {
+    static bool tuplet_starts_with_chord(const TupletGroup &group) {
+        if (group.members.empty()) return false;
+        const auto &first = group.members.front();
+        if (const auto *event = loia::get_if<PhraseEvent>(&first)) return !event->notes.empty();
+        return tuplet_starts_with_chord(*loia::get<loia::Arc<const TupletGroup>>(first));
+    }
+
+    Result<void> add_tuplet(const TupletGroup &group, Tick parent_ratio = {1, 1}, bool carry_rest_attachments = false) {
         if (!cursor.measure) return invalid("the tuplet starts past the end of the score");
         auto placeholder = tuplet_duration(group, 1);
         if (!placeholder) return loia::Unexpected(placeholder.error());
@@ -478,7 +491,22 @@ struct LaneBuilder {
         if (auto checked = check_tuplet_overlap(span->end.tick); !checked) return checked;
         const auto at = address();
         const auto length = public_fraction(*placeholder);
-        const auto rest = drums ? batch.append(EnterDrums{at, length, {}}, location) : batch.append(EnterNotes{at, length, {}}, location);
+        const bool chord_onset = tuplet_starts_with_chord(group);
+        const TupletSetup setup = chord_onset ? TupletSetup::ChordOnset : TupletSetup::RestOnset;
+        const auto rest = drums ? batch.append(EnterDrums{.at = at,
+                                                          .duration = length,
+                                                          .keys = {},
+                                                          .replace_graces = true,
+                                                          .tuplet_setup = setup,
+                                                          .carry_rest_attachments = carry_rest_attachments},
+                                               location) :
+                                  batch.append(EnterNotes{.at = at,
+                                                          .duration = length,
+                                                          .pitches = {},
+                                                          .replace_graces = true,
+                                                          .tuplet_setup = setup,
+                                                          .carry_rest_attachments = carry_rest_attachments},
+                                               location);
         const OpRef target{rest, 0};
         batch.append(AddTuplet{target, target, group.actual, group.normal}, location);
 
@@ -487,8 +515,10 @@ struct LaneBuilder {
         for (loia::usize index = 0; index < group.members.size(); ++index) {
             location.member = index;
             const auto &member = group.members[index];
+            const bool carry_first = (index == 0) && chord_onset;
             const auto *event = loia::get_if<PhraseEvent>(&member);
-            auto result = event ? add_event(*event, *ratio) : add_tuplet(*loia::get<loia::Arc<const TupletGroup>>(member), *ratio);
+            auto result = event ? add_event(*event, *ratio, carry_first) :
+                                  add_tuplet(*loia::get<loia::Arc<const TupletGroup>>(member), *ratio, carry_first);
             if (!result) return result;
         }
         location.member.reset();
@@ -854,13 +884,10 @@ void cleanup_phrase_post_write(engrave::score::Score &score, loia::Span<const La
         }
     }
     for (auto *sp : to_drop) {
-        auto t1 = sp->tick();
-        auto t2 = sp->tick2();
-        t1.reduce();
-        t2.reduce();
-        context.warn(loia::format("dropped {} spanning {}/{}..{}/{} on staff {} voice {} because an endpoint no longer has a chord",
-                                  sp->type_name(), t1.numerator64(), t1.denominator64(), t2.numerator64(), t2.denominator64(),
-                                  engrave::score::track2staff(sp->track()) + 1, engrave::score::track2voice(sp->track()) + 1));
+        context.warn(loia::format("dropped {} spanning {}..{} on staff {} voice {} because an endpoint no longer has a chord",
+                                  sp->type_name(), engrave::score::format_edit_location(score, sp->tick()),
+                                  engrave::score::format_edit_location(score, sp->tick2()), engrave::score::track2staff(sp->track()) + 1,
+                                  engrave::score::track2voice(sp->track()) + 1));
         score.remove_element_linked(sp);
     }
 }

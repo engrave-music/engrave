@@ -130,15 +130,15 @@ Result<loia::Vec<NoteSettings>> note_settings(const loia::Vec<NoteAttrs> &attrs,
 }
 
 Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitches, PitchDomain mode, bool percussion, bool replace_graces,
-                           const loia::Vec<NoteAttrs> &attrs) {
+                           const loia::Vec<NoteAttrs> &attrs, TupletSetup tuplet_setup, bool carry_rest_attachments) {
     const auto duration = to_reduced_engine_fraction(length);
     if (!duration || length.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
     if (auto valid = validate_pitches(pitches, mode); !valid) return loia::Unexpected(valid.error());
     auto note_attrs = note_settings(attrs, pitches.size());
     if (!note_attrs) return loia::Unexpected(note_attrs.error());
 
-    return [target = loia::move(target), duration = *duration, percussion, replace_graces, pitches = loia::move(pitches), mode,
-            note_attrs = loia::move(*note_attrs)](EditContext &context) -> Result<void> {
+    return [target = loia::move(target), duration = *duration, percussion, replace_graces, tuplet_setup, carry_rest_attachments,
+            pitches = loia::move(pitches), mode, note_attrs = loia::move(*note_attrs)](EditContext &context) -> Result<void> {
         const auto location = context.position(target);
         if (!location) return loia::Unexpected(location.error());
         const auto &at = location->address;
@@ -165,6 +165,13 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
             return invalid("note entry requires a pitched staff");
         }
 
+        const engrave::score::TupletPlaceholder tuplet_placeholder =
+            !resolved->empty()                      ? engrave::score::TupletPlaceholder::NONE :
+            tuplet_setup == TupletSetup::ChordOnset ? engrave::score::TupletPlaceholder::CHORD_ONSET :
+            tuplet_setup == TupletSetup::RestOnset  ? engrave::score::TupletPlaceholder::REST_ONSET :
+                                                      engrave::score::TupletPlaceholder::NONE;
+        const bool onset_is_tuplet_rest =
+            start && start->element(track) && start->element(track)->is_rest() && engrave::score::to_rest(start->element(track))->tuplet();
         const engrave::score::RhythmRequest request{
             .kind = engrave::score::RhythmRequest::Kind::ENTER,
             .score = score,
@@ -174,8 +181,10 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
             .notes = loia::move(*resolved),
             .kit = kit,
             .graces = replace_graces ? engrave::score::GracePolicy::REPLACE : engrave::score::GracePolicy::KEEP_ON_SUCCESSOR,
-            .attachments = engrave::score::AttachmentPolicy::REJECT,
+            .attachments = (carry_rest_attachments && onset_is_tuplet_rest) ? engrave::score::AttachmentPolicy::CARRY_COMPATIBLE :
+                                                                              engrave::score::AttachmentPolicy::REJECT,
             .may_cross_barline = (kit == nullptr),
+            .tuplet_placeholder = tuplet_placeholder,
         };
         auto plan = engrave::score::plan_rhythm(request);
         if (!plan) {
@@ -209,7 +218,8 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
 Result<Step> prepare(EditContext &context, const EnterNotes &op) {
     auto at = context.position_target(op.at, true);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false, op.replace_graces, op.attrs);
+    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false, op.replace_graces, op.attrs, op.tuplet_setup,
+                         op.carry_rest_attachments);
 }
 
 Result<Step> prepare(EditContext &context, const EnterDrums &op) {
@@ -222,7 +232,8 @@ Result<Step> prepare(EditContext &context, const EnterDrums &op) {
     }
     auto at = context.position_target(op.at);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true, op.replace_graces, op.attrs);
+    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true, op.replace_graces, op.attrs,
+                         op.tuplet_setup, op.carry_rest_attachments);
 }
 
 Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
