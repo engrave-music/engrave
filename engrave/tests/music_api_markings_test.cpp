@@ -126,6 +126,41 @@ TEST("MusicWrite/LyricLaneSkipsRestsAndTiesAcrossBars") {
     CHECK(master.find_cr({0, 1}, 0)->is_rest());
 }
 
+TEST("MusicWrite/LyricLaneExplicitVerseOverwritesOccupiedVerse") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), single(2, 64), single(3, 65),
+                                             AddLyrics{onset(0), 0, "la-di da dum"}, AddLyrics{onset(0), 1, "keep verse two here"}))));
+    auto overwrite = (*doc)->edit(make_batch(AddLyrics{onset(0), 0, "new words here now"}));
+    REQUIRE(!refused(overwrite));
+    const auto verify = [](Document &document) {
+        auto window = document.read_music({.measure_count = 1});
+        REQUIRE(window);
+        const char *v0[] = {"new", "words", "here", "now"};
+        const char *v1[] = {"keep", "verse", "two", "here"};
+        int i0 = 0;
+        int i1 = 0;
+        for (const auto &mark : window->measures.front().markings) {
+            const auto *lyric = loia::get_if<LyricMark>(&mark.body);
+            if (!lyric) continue;
+            if (lyric->verse == 0) {
+                REQUIRE(i0 < 4);
+                CHECK(lyric->text == v0[i0++]);
+                CHECK(lyric->syllabic == "single");
+            } else if (lyric->verse == 1) {
+                REQUIRE(i1 < 4);
+                CHECK(lyric->text == v1[i1++]);
+            }
+        }
+        CHECK(i0 == 4);
+        CHECK(i1 == 4);
+    };
+    verify(**doc);
+    auto copy = reload(**doc);
+    REQUIRE(copy);
+    verify(**copy);
+}
+
 TEST("MusicWrite/ScoreInfoCreatesAndUpdatesPlainHeader") {
     auto doc = blank_pair();
     REQUIRE(doc);
@@ -768,11 +803,96 @@ TEST("Symmetry/HarmonyDiagnosticsPermitCustomTextAndDuplicates") {
     REQUIRE(!refused(typo));
     REQUIRE(typo->diagnostics.size() == 1u);
     CHECK(typo->diagnostics.front().message.contains("Xyz#qq"));
-    auto duplicate = (*doc)->edit(make_batch(add_mark(HarmonyMark{"C"}, onset(0))));
+    // Default AddMark upserts singleton harmony at the same onset without stacking.
+    auto replaced = (*doc)->edit(make_batch(add_mark(HarmonyMark{"C"}, onset(0))));
+    REQUIRE(!refused(replaced));
+    CHECK(replaced->diagnostics.empty());
+    CHECK((*doc)->read_music({})->measures.front().markings.size() == 1u);
+    // Explicit stack=true stacks a second harmony and reports the duplicate diagnostic.
+    auto stacked_mark = add_mark(HarmonyMark{"G7"}, onset(0));
+    stacked_mark.stack = true;
+    auto duplicate = (*doc)->edit(make_batch(stacked_mark));
     REQUIRE(!refused(duplicate));
     REQUIRE(duplicate->diagnostics.size() == 1u);
     CHECK(duplicate->diagnostics.front().message.contains("Duplicate harmony"));
     CHECK((*doc)->read_music({})->measures.front().markings.size() == 2u);
+}
+
+TEST("Symmetry/SetTempoUpsertsAndInheritsActiveBpm") {
+    auto doc = test::core_env().engine->create_document({.parts = loia::Vec<loia::String>::of("bb-clarinet", "piano"),
+                                                         .key = -3,
+                                                         .meter = Fraction{3, 4},
+                                                         .tempo = 96.0,
+                                                         .measures = 4,
+                                                         .pickup = Fraction{1, 4}});
+    REQUIRE(doc);
+    // 1 pickup + 4 full bars = 5 physical measures, zero inherited layout breaks.
+    const auto outline = (*doc)->outline();
+    REQUIRE(outline);
+    CHECK(outline->measures.size() == 5u);
+    CHECK(outline->measures[0].pickup);
+    CHECK(outline->measures[0].printed_measure == 0);
+    CHECK(!outline->measures[1].pickup);
+    CHECK(outline->measures[1].printed_measure == 1);
+
+    // Upsert tempo at onset 0 replaces the initial tempo rather than duplicating it.
+    auto upsert = (*doc)->edit(make_batch(SetTempo{.at = RelativePosition{MeasureIndex{0, true}}, .text = loia::String("Andante")}));
+    REQUIRE(!refused(upsert));
+    const auto after_upsert = (*doc)->outline();
+    REQUIRE(after_upsert);
+    int tempo_count = 0;
+    for (const auto &sig : after_upsert->signatures) {
+        if (sig.type == "Tempo") {
+            ++tempo_count;
+            CHECK_NEAR(sig.bpm, 96.0, 1e-4);
+            CHECK(sig.text == "Andante");
+        }
+    }
+    CHECK(tempo_count == 1);
+
+    // Omitting bpm at printed bar 2 inherits 96 BPM instead of jumping to 120 BPM.
+    auto rit = (*doc)->edit(
+        make_batch(SetTempo{.at = RelativePosition{MeasureIndex{2, true}}, .text = loia::String("Ritardando"), .follow_text = true}));
+    REQUIRE(!refused(rit));
+    CHECK(!rit->diagnostics.empty());
+    CHECK_NEAR(
+        read_test::master_of(**doc).tempo_timeline(false).tempo(outline->measures[2].tick.num * 1920 / outline->measures[2].tick.den).val,
+        96.0 / 60.0, 1e-4);
+
+    // Written pitch mode shows written key (-1 = F major for Bb clarinet in concert Eb) and written notes.
+    auto wrote = (*doc)->edit(make_batch(EnterNotes{RelativePosition{MeasureIndex{1, true}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{70})}));
+    REQUIRE(!refused(wrote));
+    auto written_page = (*doc)->read_music({.first_measure = 0, .measure_count = 2}, {.pitch_mode = ReadPitchMode::WRITTEN});
+    REQUIRE(written_page);
+    CHECK(written_page->window.staves[0].key == -3);
+    CHECK(written_page->window.staves[0].written_key == -1);
+    CHECK(written_page->text.text.contains("Bar 1 (pickup)"));
+    CHECK(written_page->text.text.contains("Bar 2 (bar 1)"));
+    CHECK(written_page->text.text.contains("key=-1"));
+    CHECK(written_page->text.text.contains("C5:1/4"));
+
+    // Instrument aliases resolve cleanly and Document::styles reads styles.
+    auto alias_doc = test::core_env().engine->create_document({.parts = loia::Vec<loia::String>::of("cello", "drums"), .measures = 2});
+    REQUIRE(alias_doc);
+    CHECK((*alias_doc)->outline()->parts.size() == 2u);
+    auto style_reads = (*doc)->styles({}, loia::Vec<loia::String>::of("measureNumberInterval"));
+    REQUIRE(style_reads);
+    CHECK(style_reads->size() == 1u);
+}
+
+TEST("Symmetry/PedalDefaultContinueTextRendersAsPlainAscii") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), add_mark(PedalMark{}, onset(0), MeasureIndex{0})))));
+    auto page = (*doc)->read_music({.measure_count = 1}, {});
+    REQUIRE(page);
+    REQUIRE(page->window.spanners.size() == 1u);
+    const auto *pedal = loia::get_if<PedalMark>(&page->window.spanners.front().body);
+    REQUIRE(pedal);
+    CHECK(pedal->begin_text == "Ped.");
+    CHECK(pedal->continue_text == "(Ped.)");
+    CHECK(page->text.text.contains("continue_text=\"(Ped.)\""));
+    CHECK(!page->text.text.contains("\xEE"));
 }
 
 TEST("Symmetry/RemovingSegmentTextDoesNotConsumeAReplacementSlot") {

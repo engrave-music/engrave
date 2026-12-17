@@ -71,11 +71,19 @@ struct PartInfo {
     loia::Vec<StaffInfo> staves;
 };
 
+struct StyleRead {
+    loia::String name;
+    Value value;
+    bool is_default = false;
+};
+
 struct MeasureInfo {
     ElementId id;
     loia::i32 index = 0; // index in score order, 0-based
     Fraction tick;
     Fraction duration;
+    loia::i32 printed_measure = 0; // 1-based printed bar number; 0 when excluded (e.g. pickup)
+    bool pickup = false;
 };
 
 // A time signature, key signature or tempo marking.  Which of the value fields
@@ -89,7 +97,8 @@ struct SignatureInfo {
     double bpm = 0;                   // a Tempo's beats per minute
     loia::String text;                // a Tempo's own text
     loia::Optional<ElementId> id;
-    loia::Optional<Fraction> beat_unit; // a Tempo's beat unit (e.g. {1, 4} for quarter, {3, 8} for dotted quarter)
+    loia::Optional<Fraction> beat_unit;    // a Tempo's beat unit (e.g. {1, 4} for quarter, {3, 8} for dotted quarter)
+    loia::Optional<loia::i32> written_key; // a KeySig's written key in fifths
 };
 
 struct ExcerptInfo {

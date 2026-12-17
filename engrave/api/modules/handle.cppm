@@ -69,8 +69,10 @@ struct OpRef {
 };
 
 // Edit selectors are zero-based and evaluated against the score at the step.
+// When printed is true, index 0 selects the pickup (excluded) measure and 1..N select printed bar numbers.
 struct MeasureIndex {
     loia::i32 index = 0;
+    bool printed = false;
 };
 
 struct StaffIndex {

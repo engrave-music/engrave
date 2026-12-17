@@ -138,6 +138,7 @@ struct CreateOptions {
     loia::Optional<Fraction> meter;
     loia::Optional<double> tempo; // quarter notes per minute
     loia::Optional<loia::i32> measures;
+    loia::Optional<Fraction> pickup; // optional anacrusis prepended before measures
 };
 
 // A process can use one engine runtime at a time. Every call on an Engine

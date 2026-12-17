@@ -263,6 +263,21 @@ Result<void> TargetContext::check_scope(const EngravingObject &object) const {
 
 Result<const engrave::score::Measure *> TargetContext::const_measure_at(MeasureIndex index, const engrave::score::Score *ordinal_score) {
     const auto &score = target_score(ordinal_score);
+    if (index.printed) {
+        if (index.index < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the printed bar number must be nonnegative");
+        if (index.index == 0) {
+            for (const auto *m : score.measures_view()) {
+                if (m->exclude_from_numbering()) return m;
+            }
+            return fail(ErrorCode::EDIT_REJECTED, "the score has no pickup measure");
+        }
+        loia::i32 printed_num = 0;
+        for (const auto *m : score.measures_view()) {
+            if (m->exclude_from_numbering()) continue;
+            if (++printed_num == index.index) return m;
+        }
+        return past_end(PositionError::Kind::MEASURE, index.index, static_cast<loia::usize>(printed_num), ErrorCode::EDIT_REJECTED);
+    }
     auto &cache = measures_[score.dom_id()];
     if (cache.version != score.measure_membership_version) {
         cache.prefix.clear();

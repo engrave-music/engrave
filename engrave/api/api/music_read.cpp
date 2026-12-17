@@ -412,6 +412,7 @@ Result<void> read_segment_signatures(const Segment &segment, MarkRead &read) {
                 if (key->is_courtesy()) continue;
                 signature.type = "KeySig";
                 signature.key = static_cast<int>(key->concert_key());
+                signature.written_key = static_cast<int>(key->key());
             } else {
                 continue;
             }
@@ -838,6 +839,7 @@ struct ReadContext {
     loia::Vec<int> staves;
     loia::Vec<int> voices;
     MeasureIndices indices;
+    MeasureIndices printed_numbers;
     const Measure *first_measure = nullptr;
     Tick begin;
     Tick max_end;
@@ -870,10 +872,12 @@ Result<ReadContext> prepare_read(const Document &doc, const MusicRange &range, b
     const Measure *last_candidate = nullptr;
     const auto target_last = static_cast<loia::i64>(range.first_measure) + range.measure_count - 1;
     loia::i32 measure_count = 0;
+    loia::i32 printed_count = 0;
     for (const auto *bar : score.measures_view()) {
         if (!ctx.work.charge(1)) return music_limit();
         if (measure_count == range.first_measure) measure = bar;
         if (static_cast<loia::i64>(measure_count) <= target_last) last_candidate = bar;
+        ctx.printed_numbers.emplace(bar, bar->exclude_from_numbering() ? 0 : ++printed_count);
         ctx.indices.emplace(bar, measure_count++);
     }
     if (!measure)
@@ -900,6 +904,7 @@ Result<ReadContext> prepare_read(const Document &doc, const MusicRange &range, b
         const auto *meter = staff.time_sig(ctx.begin);
         const auto transpose = staff.transpose(ctx.begin);
         const auto key = staff.concert_key(ctx.begin);
+        const auto wkey = staff.key(ctx.begin);
         loia::String part_name = staff.part()->part_name();
         loia::String instrument_id = staff.origin_part(ctx.begin)->instrument_id(ctx.begin);
         loia::String clef = token(TConv::to_xml(staff.clef(ctx.begin)));
@@ -912,16 +917,18 @@ Result<ReadContext> prepare_read(const Document &doc, const MusicRange &range, b
                                      key == engrave::score::Key::INVALID ? 0 : static_cast<int>(key),
                                      {transpose.diatonic, transpose.chromatic},
                                      staff.is_drum_staff(ctx.begin),
-                                     loia::move(clef)});
+                                     loia::move(clef),
+                                     wkey == engrave::score::Key::INVALID ? 0 : static_cast<int>(wkey)});
     }
     return ctx;
 }
 
-Result<MeasureMusic> read_measure_body(const Score &score, const Measure &current, loia::i32 measure_index, const loia::Vec<int> &staves,
-                                       const loia::Vec<int> &voices, const MeasureIndices &indices,
+Result<MeasureMusic> read_measure_body(const Score &score, const Measure &current, loia::i32 measure_index, loia::i32 printed_measure,
+                                       const loia::Vec<int> &staves, const loia::Vec<int> &voices, const MeasureIndices &indices,
                                        engrave::score::semantic::LinkedMarkSet &seen_links, MusicWindow &window, ElementIdSet &seen_tuplets,
                                        ReadBudget &budget, ScanWork &work) {
-    MeasureMusic bar{{music_id(current), measure_index, reduced(current.tick()), reduced(current.ticks())},
+    MeasureMusic bar{{music_id(current), measure_index, reduced(current.tick()), reduced(current.ticks()), printed_measure,
+                      current.exclude_from_numbering()},
                      current.repeat_start(),
                      current.repeat_end(),
                      current.repeat_end() ? current.repeat_count() : 1};
@@ -975,8 +982,10 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     loia::i32 index = 0;
     for (const auto *current : score.measures_view().from(ctx.first_measure->list_index())) {
         if (index >= ctx.count) break;
-        auto bar = read_measure_body(score, *current, range.first_measure + index++, ctx.staves, ctx.voices, ctx.indices, seen_links,
-                                     ctx.window, seen_tuplets, ctx.budget, ctx.work);
+        const auto printed_it = ctx.printed_numbers.find(current);
+        const auto printed_num = printed_it == ctx.printed_numbers.end() ? 0 : printed_it->second;
+        auto bar = read_measure_body(score, *current, range.first_measure + index++, printed_num, ctx.staves, ctx.voices, ctx.indices,
+                                     seen_links, ctx.window, seen_tuplets, ctx.budget, ctx.work);
         if (!bar) return loia::Unexpected(loia::move(bar.error()));
         ctx.window.measures.push_back(loia::move(*bar));
         end = current->end_tick();
@@ -1052,8 +1061,10 @@ Result<MusicReadPage> Document::read_music(const MusicRange &range, const Window
             next_measure = range.first_measure + k;
         };
 
-        auto bar = read_measure_body(score, *current, range.first_measure + k, ctx.staves, ctx.voices, ctx.indices, seen_links, ctx.window,
-                                     seen_tuplets, ctx.budget, ctx.work);
+        const auto printed_it = ctx.printed_numbers.find(current);
+        const auto printed_num = printed_it == ctx.printed_numbers.end() ? 0 : printed_it->second;
+        auto bar = read_measure_body(score, *current, range.first_measure + k, printed_num, ctx.staves, ctx.voices, ctx.indices, seen_links,
+                                     ctx.window, seen_tuplets, ctx.budget, ctx.work);
         if (!bar) {
             if (k > 0 && !ctx.work.exhausted && bar.error().code == ErrorCode::RESOURCE_LIMIT) {
                 rollback_bar();

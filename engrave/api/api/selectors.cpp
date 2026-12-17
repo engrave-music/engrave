@@ -25,31 +25,45 @@ loia::Unexpected<Error> selection_error(loia::String message, SelectorError deta
     return loia::Unexpected(loia::move(error));
 }
 
+bool ascii_iequal(loia::StrView a, loia::StrView b) noexcept {
+    if (a.size() != b.size()) return false;
+    for (loia::usize i = 0; i < a.size(); ++i) {
+        auto ca = static_cast<unsigned char>(a[i]);
+        auto cb = static_cast<unsigned char>(b[i]);
+        if (ca >= 'A' && ca <= 'Z') ca += 'a' - 'A';
+        if (cb >= 'A' && cb <= 'Z') cb += 'a' - 'A';
+        if (ca != cb) return false;
+    }
+    return true;
+}
+
 bool matches(const EngravingItem &item, loia::StrView type) {
-    if (item.type_name() == type) return true;
+    if (item.type_name() == type || ascii_iequal(item.type_name(), type)) return true;
     const auto line = spanner_name(type);
     if (!line.empty()) return item.type_name() == line;
     switch (item.type()) {
-        case ElementType::LYRICS: return type == "lyric";
-        case ElementType::ARTICULATION: return type == "articulation";
-        case ElementType::ORNAMENT: return type == "ornament";
-        case ElementType::VOLTA: return type == "volta";
-        case ElementType::ARPEGGIO: return type == "arpeggio";
+        case ElementType::LYRICS: return ascii_iequal(type, "lyric");
+        case ElementType::ARTICULATION: return ascii_iequal(type, "articulation");
+        case ElementType::ORNAMENT: return ascii_iequal(type, "ornament");
+        case ElementType::VOLTA: return ascii_iequal(type, "volta");
+        case ElementType::ARPEGGIO: return ascii_iequal(type, "arpeggio");
         case ElementType::TREMOLO_SINGLECHORD:
-        case ElementType::TREMOLO_TWOCHORD: return type == "tremolo";
-        case ElementType::FERMATA: return type == "fermata";
-        case ElementType::HARMONY: return type == "harmony";
-        case ElementType::DYNAMIC: return type == "dynamic";
-        case ElementType::TEMPO_TEXT: return type == "tempo";
-        case ElementType::BAR_LINE: return type == "barline";
-        case ElementType::CLEF: return type == "clef";
-        case ElementType::EXPRESSION: return type == "expression" || type == "text";
-        case ElementType::REHEARSAL_MARK: return type == "rehearsal_mark" || type == "text";
-        case ElementType::STAFF_TEXT: return type == "staff_text" || type == "text";
-        case ElementType::SYSTEM_TEXT: return type == "system_text" || type == "text";
-        case ElementType::TIE: return type == "tie";
-        case ElementType::CHORD: return type == "chord";
-        case ElementType::REST: return type == "rest";
+        case ElementType::TREMOLO_TWOCHORD: return ascii_iequal(type, "tremolo");
+        case ElementType::FERMATA: return ascii_iequal(type, "fermata");
+        case ElementType::HARMONY: return ascii_iequal(type, "harmony");
+        case ElementType::DYNAMIC: return ascii_iequal(type, "dynamic");
+        case ElementType::TEMPO_TEXT: return ascii_iequal(type, "tempo") || ascii_iequal(type, "tempotext");
+        case ElementType::BAR_LINE: return ascii_iequal(type, "barline");
+        case ElementType::CLEF: return ascii_iequal(type, "clef");
+        case ElementType::KEYSIG: return ascii_iequal(type, "keysignature") || ascii_iequal(type, "key_sig");
+        case ElementType::TIMESIG: return ascii_iequal(type, "timesignature") || ascii_iequal(type, "time_sig");
+        case ElementType::EXPRESSION: return ascii_iequal(type, "expression") || ascii_iequal(type, "text");
+        case ElementType::REHEARSAL_MARK: return ascii_iequal(type, "rehearsal_mark") || ascii_iequal(type, "text");
+        case ElementType::STAFF_TEXT: return ascii_iequal(type, "staff_text") || ascii_iequal(type, "text");
+        case ElementType::SYSTEM_TEXT: return ascii_iequal(type, "system_text") || ascii_iequal(type, "text");
+        case ElementType::TIE: return ascii_iequal(type, "tie");
+        case ElementType::CHORD: return ascii_iequal(type, "chord");
+        case ElementType::REST: return ascii_iequal(type, "rest");
         default: return false;
     }
 }

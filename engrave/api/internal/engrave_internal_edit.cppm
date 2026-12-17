@@ -317,7 +317,8 @@ Result<loia::Vec<LockConflict>> preview_lock_systems(DocumentRead document, cons
 loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int first, int last);
 loia::Vec<LintFinding> geometry_findings(const engrave::score::Score &score, int first, int last);
 Result<Step> prepare_add(EditContext &context, Target anchor, loia::StrView type, const Props &props,
-                         engrave::score::ArticulationTextType text_type);
+                         engrave::score::ArticulationTextType text_type, bool replace_existing = false,
+                         MarkScope mark_scope = MarkScope::INSTRUMENT);
 Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props,
                            bool rich = false);
 Result<Step> prepare_clef(EditContext &context, Target target, loia::String clef, const Props &props);
@@ -388,6 +389,7 @@ export extern "C++" {
         bool ids_ = false;
         loia::usize max_bytes_ = 0;
         loia::i32 first_measure_ = 0;
+        ReadPitchMode pitch_mode_ = ReadPitchMode::CONCERT;
         loia::usize tail_ = 0;
         loia::usize printed_ = 0;
         loia::BTreeMap<ElementId, TupletMusic> tuplets_;

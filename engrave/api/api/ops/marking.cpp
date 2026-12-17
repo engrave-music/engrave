@@ -52,14 +52,21 @@ struct MarkProps {
 
     // The position of a token in the kind's closed vocabulary; an empty token takes the field's fallback.
     Result<loia::i64> index(loia::StrView kind, loia::StrView field, loia::StrView token, loia::StrView label) const {
+        loia::String valid_tokens;
         for (const auto &spec : mark_vocabulary()) {
             if (spec.kind != kind) continue;
             for (const auto &entry : spec.fields) {
                 if (entry.name != field) continue;
                 const auto wanted = token.empty() ? entry.fallback : token;
-                for (loia::usize i = 0; i < entry.tokens.size(); ++i)
+                for (loia::usize i = 0; i < entry.tokens.size(); ++i) {
                     if (entry.tokens[i] == wanted) return static_cast<loia::i64>(i);
+                    if (!valid_tokens.empty()) valid_tokens += ", ";
+                    valid_tokens += entry.tokens[i];
+                }
             }
+        }
+        if (!valid_tokens.empty()) {
+            return invalid(loia::format("invalid {} {} '{}'; expected one of: {}", label, field, token, valid_tokens), Reason::MARK_TOKEN);
         }
         return invalid(loia::format("invalid {} {}", label, field), Reason::MARK_TOKEN);
     }
@@ -275,11 +282,11 @@ Result<Step> barline(EditContext &context, const AddMark &op, const BarlineMark 
 
 // An item Add creates at the mark's anchor.
 Result<Step> add(EditContext &context, const AddMark &op, loia::StrView kind, loia::StrView type, MarkProps props, bool scoped = false,
-                 ArticulationTextType text_type = ArticulationTextType::NO_TEXT) {
+                 ArticulationTextType text_type = ArticulationTextType::NO_TEXT, bool singleton = false) {
     if (auto done = props.finish(scoped); !done) return loia::Unexpected(done.error());
     auto anchor = point(context, op, kind);
     if (!anchor) return loia::Unexpected(anchor.error());
-    return prepare_add(context, loia::move(*anchor), type, props.props, text_type);
+    return prepare_add(context, loia::move(*anchor), type, props.props, text_type, singleton && !op.stack, op.mark.scope);
 }
 
 struct Preparer {
@@ -294,24 +301,24 @@ struct Preparer {
         if (!known || mark.custom_text) {
             if (auto text = props.text("text", mark.custom_text.value_or(mark.value).view()); !text) return loia::Unexpected(text.error());
         }
-        return add(context, op, "dynamic", "Dynamic", loia::move(props), true);
+        return add(context, op, "dynamic", "Dynamic", loia::move(props), true, ArticulationTextType::NO_TEXT, true);
     }
 
     Result<Step> operator()(const FermataMark &mark) const {
         MarkProps props{op};
         props.props.emplace_back("symbol",
                                  Enum{loia::String(mark_symbol(mark.symbol.empty() ? "fermataAbove" : mark.symbol.view(), true))});
-        return add(context, op, "fermata", "Fermata", loia::move(props));
+        return add(context, op, "fermata", "Fermata", loia::move(props), false, ArticulationTextType::NO_TEXT, true);
     }
 
-    Result<Step> operator()(const HarmonyMark &mark) const { return text("harmony", "Harmony", mark.text, false); }
+    Result<Step> operator()(const HarmonyMark &mark) const { return text("harmony", "Harmony", mark.text, false, true); }
 
     Result<Step> operator()(const TextMark &mark) const {
         switch (mark.kind) {
-            case TextMark::Kind::EXPRESSION: return text("text", "Expression", mark.text, true);
-            case TextMark::Kind::STAFF: return text("text", "StaffText", mark.text, false);
-            case TextMark::Kind::SYSTEM: return text("text", "SystemText", mark.text, false);
-            case TextMark::Kind::REHEARSAL: return text("text", "RehearsalMark", mark.text, false);
+            case TextMark::Kind::EXPRESSION: return text("text", "Expression", mark.text, true, false);
+            case TextMark::Kind::STAFF: return text("text", "StaffText", mark.text, false, false);
+            case TextMark::Kind::SYSTEM: return text("text", "SystemText", mark.text, false, false);
+            case TextMark::Kind::REHEARSAL: return text("text", "RehearsalMark", mark.text, false, true);
         }
         return invalid("unknown text kind");
     }
@@ -414,11 +421,11 @@ struct Preparer {
     }
 
 private:
-    Result<Step> text(loia::StrView kind, loia::StrView type, const loia::String &value, bool scoped) const {
+    Result<Step> text(loia::StrView kind, loia::StrView type, const loia::String &value, bool scoped, bool singleton) const {
         if (value.empty()) return invalid("text is required");
         MarkProps props{op};
         if (auto set = props.text("text", value.view()); !set) return loia::Unexpected(set.error());
-        return add(context, op, kind, type, loia::move(props), scoped);
+        return add(context, op, kind, type, loia::move(props), scoped, ArticulationTextType::NO_TEXT, singleton);
     }
 
     static Result<void> line_texts(MarkProps &props, const OptionalText &begin, const OptionalText &middle, const OptionalText &end) {

@@ -340,6 +340,7 @@ struct SetTempo {
     bool rich = false;
     bool follow_text = false;
     loia::Vec<loia::Pair<loia::String, Value>> props; // placement, offset, color and visible
+    bool stack = false;                               // true keeps any existing tempo at the onset
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and
@@ -368,7 +369,8 @@ struct AddMark {
     loia::Optional<Ref> end;
     // Catalogue properties set on the created element, as SetProperty sets them.
     loia::Vec<loia::Pair<loia::String, Value>> props;
-    bool rich = false; // Text fields hold engine XML markup.
+    bool rich = false;  // Text fields hold engine XML markup.
+    bool stack = false; // true stacks instead of replacing an existing singleton mark at the onset
 };
 
 using TextOps = loia::Tuple<AddText, Add, AddMark, SetTempo, AddLyrics, SetScoreInfo>;

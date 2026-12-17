@@ -534,12 +534,15 @@ void fill_parts(Outline &outline, const Score &score) {
 }
 
 void fill_measures(Outline &outline, const Score &score) {
+    loia::i32 printed = 0;
     for (auto *measure : score.measures_view()) {
         MeasureInfo info;
         if (measure->eid().is_valid()) info.id = from_engine(measure->eid());
         info.index = static_cast<loia::i32>(outline.measures.size());
         info.tick = whole_notes(measure->tick().ticks());
         info.duration = whole_notes(measure->ticks().ticks());
+        info.pickup = measure->exclude_from_numbering();
+        info.printed_measure = info.pickup ? 0 : ++printed;
         outline.measures.push_back(loia::move(info));
     }
 }
@@ -563,6 +566,7 @@ void fill_signatures(Outline &outline, const Score &score) {
                         if (key->is_courtesy()) continue;
                         info.type = "KeySig";
                         info.key = static_cast<loia::i32>(key->concert_key());
+                        info.written_key = static_cast<loia::i32>(key->key());
                     } else {
                         continue;
                     }
@@ -989,6 +993,43 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
 
 Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
     return read_get(DocumentRead{DocAccess::impl(*this)}, target, props);
+}
+
+Result<loia::Vec<StyleRead>> Document::styles(const ScoreSel &selection, const loia::Vec<loia::String> &names) const {
+    DocAccess::impl(*this).engine->check_thread();
+    const MasterScore &master = *DocAccess::impl(*this).master;
+    const auto selected = select_score(master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    const Score &score = **selected;
+    const auto &style = score.style();
+    using engrave::score::StyleDef;
+    auto read_one = [&](const StyleDef::StyleValue &sv) -> StyleRead {
+        const auto actual = style.style_v(sv.sid);
+        const auto actual_val = api::to_value(sv.value_type(), actual);
+        const auto def_val = api::to_value(sv.value_type(), sv.default_value);
+        return StyleRead{.name = loia::String(sv.xml_name), .value = actual_val, .is_default = actual_val == def_val};
+    };
+    loia::Vec<StyleRead> out;
+    if (names.empty()) {
+        for (const auto &sv : StyleDef::style_values) {
+            auto row = read_one(sv);
+            if (!row.is_default) out.push_back(loia::move(row));
+        }
+        return out;
+    }
+    out.reserve(names.size());
+    for (const auto &name : names) {
+        const StyleDef::StyleValue *found = nullptr;
+        for (const auto &sv : StyleDef::style_values) {
+            if (sv.xml_name == name.view()) {
+                found = &sv;
+                break;
+            }
+        }
+        if (!found) return fail(ErrorCode::NOT_FOUND, loia::format("no style '{}'", name));
+        out.push_back(read_one(*found));
+    }
+    return out;
 }
 
 } // namespace engrave

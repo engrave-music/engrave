@@ -82,6 +82,7 @@ struct Formatter {
     bool ids = false;
     loia::i32 first_measure = 0;
     const loia::BTreeMap<ElementId, TupletMusic> *tuplets = nullptr;
+    ReadPitchMode pitch_mode = ReadPitchMode::CONCERT;
 
     loia::String tag(ElementId id) const { return ids ? "#" + to_string(id) : loia::String{}; }
 
@@ -104,10 +105,17 @@ struct Formatter {
         loia::String label;
         for (const auto &note : notes) {
             loia::String token;
-            if (const auto *pitch = loia::get_if<PitchedNote>(&note.pitch))
-                token = format_spelled_pitch(pitch->concert);
-            else
+            if (const auto *pitch = loia::get_if<PitchedNote>(&note.pitch)) {
+                if (pitch_mode == ReadPitchMode::WRITTEN) {
+                    token = format_spelled_pitch(pitch->written);
+                } else if (pitch_mode == ReadPitchMode::BOTH && !(pitch->concert == pitch->written)) {
+                    token = loia::format("{}({})", format_spelled_pitch(pitch->concert), format_spelled_pitch(pitch->written));
+                } else {
+                    token = format_spelled_pitch(pitch->concert);
+                }
+            } else {
                 token = loia::format("d{}", loia::get<DrumNote>(note.pitch).key);
+            }
             if (note.attrs.ghost) token += "(ghost)";
             if (note.attrs.dead) token += "(dead)";
             if (note.attrs.head) loia::format_to(token, "(head={})", *note.attrs.head);
@@ -287,7 +295,13 @@ struct Formatter {
     }
 
     loia::String bar(const MeasureMusic &m) const {
-        auto out = loia::format("Bar {}{} len={}", m.measure.index + 1, tag(m.measure.id), format_fraction(m.measure.duration));
+        loia::String bar_label;
+        if (m.measure.pickup)
+            bar_label = " (pickup)";
+        else if (m.measure.printed_measure > 0 && m.measure.printed_measure != m.measure.index + 1)
+            bar_label = loia::format(" (bar {})", m.measure.printed_measure);
+        auto out =
+            loia::format("Bar {}{}{} len={}", m.measure.index + 1, tag(m.measure.id), bar_label, format_fraction(m.measure.duration));
         if (m.layout_break) loia::format_to(out, " break={}", *m.layout_break);
         if (m.repeat_start) out += " |:";
         for (const auto &s : m.signature_changes) {
@@ -295,7 +309,14 @@ struct Formatter {
             if (s.timesig) {
                 loia::format_to(out, " time(s{})={}@{}{}", s.staff + 1, format_fraction(*s.timesig, false), offset, tag(s.id));
             } else if (s.type == "KeySig") {
-                loia::format_to(out, " key(s{})={}@{}{}", s.staff + 1, s.key, offset, tag(s.id));
+                const auto wkey = s.written_key.value_or(s.key);
+                if (pitch_mode == ReadPitchMode::WRITTEN) {
+                    loia::format_to(out, " key(s{})={}@{}{}", s.staff + 1, wkey, offset, tag(s.id));
+                } else if (pitch_mode == ReadPitchMode::BOTH && wkey != s.key) {
+                    loia::format_to(out, " key(s{})={}/{}@{}{}", s.staff + 1, s.key, wkey, offset, tag(s.id));
+                } else {
+                    loia::format_to(out, " key(s{})={}@{}{}", s.staff + 1, s.key, offset, tag(s.id));
+                }
             } else if (s.type == "Tempo") {
                 const auto words = s.text.empty() ? loia::String{} : quote_text(s.text) + " ";
                 loia::format_to(out, " tempo={}{}bpm@{}{}", words, s.bpm, offset, tag(s.id));
@@ -329,7 +350,7 @@ extern "C++" {
 namespace api {
 
 WindowTextBuilder::WindowTextBuilder(const WindowPrintOptions &options, loia::i32 first_measure)
-    : ids_(options.ids), max_bytes_(options.max_bytes), first_measure_(first_measure) {}
+    : ids_(options.ids), max_bytes_(options.max_bytes), first_measure_(first_measure), pitch_mode_(options.pitch_mode) {}
 
 void WindowTextBuilder::write_header(const ScoreSel &score, loia::Span<const StaffContext> staves) {
     if (score.excerpt) text_ += "Excerpt " + to_string(*score.excerpt) + "\n";
@@ -340,8 +361,19 @@ void WindowTextBuilder::write_header(const ScoreSel &score, loia::Span<const Sta
             transpose = loia::format(" transpose={}", s.transpose.chromatic);
         else if (s.transpose.diatonic != 0)
             transpose = loia::format(" transpose={}/{}", s.transpose.diatonic, s.transpose.chromatic);
-        loia::format_to(text_, "Staff {} {}{} time={} key={}{}\n", s.staff + 1, escape_text(s.part_name), clef,
-                        format_fraction(s.time_sig, false), s.key, transpose);
+        loia::String key_str;
+        if (pitch_mode_ == ReadPitchMode::WRITTEN) {
+            key_str = loia::format("{}", s.written_key);
+        } else if (pitch_mode_ == ReadPitchMode::BOTH && s.written_key != s.key) {
+            key_str = loia::format("{}/{}", s.key, s.written_key);
+        } else {
+            key_str = loia::format("{}", s.key);
+        }
+        const loia::StrView mode_tag = pitch_mode_ == ReadPitchMode::WRITTEN ? " pitch=written" :
+                                       pitch_mode_ == ReadPitchMode::BOTH    ? " pitch=both" :
+                                                                               "";
+        loia::format_to(text_, "Staff {} {}{} time={} key={}{}{}\n", s.staff + 1, escape_text(s.part_name), clef,
+                        format_fraction(s.time_sig, false), key_str, transpose, mode_tag);
     }
 }
 
@@ -364,7 +396,7 @@ loia::usize WindowTextBuilder::volta_tail_bytes(const VoltaMusic &volta) const {
 bool WindowTextBuilder::budget_exhausted() const noexcept { return max_bytes_ > 0 && printed_ > 0 && text_.size() + tail_ >= max_bytes_; }
 
 loia::String WindowTextBuilder::format_bar(const MeasureMusic &measure) const {
-    return Formatter{ids_, first_measure_, &tuplets_}.bar(measure);
+    return Formatter{ids_, first_measure_, &tuplets_, pitch_mode_}.bar(measure);
 }
 
 bool WindowTextBuilder::try_append_bar(const MeasureMusic &measure, loia::usize owned_tail_bytes) {

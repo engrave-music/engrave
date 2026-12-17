@@ -52,11 +52,41 @@ struct Excerpts {
     }
 };
 
+loia::StrView instrument_alias(loia::StrView id) noexcept {
+    static constexpr loia::Pair<loia::StrView, loia::StrView> aliases[] = {
+        {"cello", "violoncello"},
+        {"drums", "drumset"},
+        {"drum-kit", "drumset"},
+        {"drumkit", "drumset"},
+        {"drum_kit", "drumset"},
+        {"upright-bass", "contrabass"},
+        {"acoustic-bass", "contrabass"},
+        {"bass-guitar", "electric-bass"},
+        {"alto-sax", "alto-saxophone"},
+        {"tenor-sax", "tenor-saxophone"},
+        {"soprano-sax", "soprano-saxophone"},
+        {"baritone-sax", "baritone-saxophone"},
+        {"bari-sax", "baritone-saxophone"},
+        {"french-horn", "horn"},
+        {"grand-piano", "piano"},
+        {"acoustic-piano", "piano"},
+    };
+    for (const auto &[alias, canonical] : aliases) {
+        if (alias == id) return canonical;
+    }
+    return {};
+}
+
 } // namespace
 
 Result<Step> prepare(EditContext &context, const AddPart &op) {
-    const engrave::score::InstrumentIndex found =
+    engrave::score::InstrumentIndex found =
         engrave::score::search_template_index_for_id(engrave::base::text_ops::from_utf8(op.instrument_id));
+    if (!found.instr_template) {
+        if (const auto canonical = instrument_alias(op.instrument_id.view()); !canonical.empty()) {
+            found = engrave::score::search_template_index_for_id(engrave::base::text_ops::from_utf8(loia::String(canonical)));
+        }
+    }
     if (!found.instr_template) return invalid(loia::format("no instrument '{}'", op.instrument_id));
     loia::Optional<Target> before;
     if (op.before) {

@@ -389,10 +389,23 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     const auto apply = [&](const Batch &batch) -> Result<void> {
         if (batch.ops.empty()) return {};
         auto result = (*document)->edit(batch, EditOptions{.mode = EditMode::Prefix});
-        if (!result) return loia::Unexpected(loia::move(result.error()));
-        if (result->rejection) return loia::Unexpected(loia::move(result->rejection->error));
+        if (!result) {
+            auto err = loia::move(result.error());
+            err.op_index.reset();
+            err.applied_ops.clear();
+            return loia::Unexpected(loia::move(err));
+        }
+        if (result->rejection) {
+            auto err = loia::move(result->rejection->error);
+            err.op_index.reset();
+            err.applied_ops.clear();
+            return loia::Unexpected(loia::move(err));
+        }
         return {};
     };
+    if (options.pickup && (options.pickup->num <= 0 || options.pickup->den <= 0)) {
+        return fail(ErrorCode::INVALID_ARGUMENT, "pickup must be a positive fraction");
+    }
     Batch setup;
     if (!options.parts.empty()) {
         for (const auto &instrument : options.parts) setup.ops.emplace_back(AddPart{instrument});
@@ -409,12 +422,26 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     if (auto result = apply(setup); !result) return loia::Unexpected(loia::move(result.error()));
 
     // A meter rewrite can change the number of bars.
-    if (options.measures) {
+    if (options.measures || options.pickup) {
         const auto count = static_cast<loia::i32>(master.nmeasures());
+        const auto target_measures = (options.measures ? *options.measures : count) + (options.pickup ? 1 : 0);
         Batch resize;
-        if (*options.measures > count) resize.ops.emplace_back(InsertMeasures{.count = *options.measures - count});
-        if (*options.measures < count) resize.ops.emplace_back(RemoveMeasures{MeasureIndex{*options.measures}, MeasureIndex{count - 1}});
+        if (target_measures > count) resize.ops.emplace_back(InsertMeasures{.count = target_measures - count});
+        if (target_measures < count) resize.ops.emplace_back(RemoveMeasures{MeasureIndex{target_measures}, MeasureIndex{count - 1}});
+        if (options.pickup) resize.ops.emplace_back(SetPickup{.duration = *options.pickup, .measure = MeasureIndex{0}});
         if (auto result = apply(resize); !result) return loia::Unexpected(loia::move(result.error()));
+    }
+    if (!options.parts.empty() || options.measures || options.pickup) {
+        Batch clear_breaks;
+        loia::i32 idx = 0;
+        for (const auto *bar : master.measures_view()) {
+            if (bar->line_break()) clear_breaks.ops.emplace_back(SetLayoutBreak{MeasureIndex{idx}, "line", false});
+            if (bar->page_break()) clear_breaks.ops.emplace_back(SetLayoutBreak{MeasureIndex{idx}, "page", false});
+            if (bar->section_break()) clear_breaks.ops.emplace_back(SetLayoutBreak{MeasureIndex{idx}, "section", false});
+            if (bar->no_break()) clear_breaks.ops.emplace_back(SetLayoutBreak{MeasureIndex{idx}, "nobreak", false});
+            ++idx;
+        }
+        if (auto result = apply(clear_breaks); !result) return loia::Unexpected(loia::move(result.error()));
     }
     state.revision = 1;
     return document;

@@ -1136,6 +1136,22 @@ loia::String rich_to_plain(loia::StrView rich, const Score *score) {
                 out += "Ped.";
             else if (run.symbol == SymId::KEYBOARD_PEDAL_UP)
                 out += "*";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_PARENS_LEFT)
+                out += "(";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_PARENS_RIGHT)
+                out += ")";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_SOST)
+                out += "Sost.";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_S)
+                out += "S";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_P)
+                out += "P";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_E)
+                out += "e";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_D)
+                out += "d";
+            else if (run.symbol == SymId::KEYBOARD_PEDAL_DOT)
+                out += ".";
             else if (score && run.symbol != SymId::NO_SYM)
                 loia::utf8::append(out, symbol_code(score, run.symbol, false));
             else if (!score && !run.text.empty())

@@ -396,7 +396,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
                 loia::usize bracket_span = bracket_spans_all_staves ? part_staff_count : instr_template->bracket_span[staff_idx];
                 EditStaffBrackets::add_bracket_tracked(score, staff, 0, instr_template->bracket[staff_idx], bracket_span);
 
-                int barline_span = instr_template->barline_span[barline_spans_all_staves - 1 ? 0 : staff_idx];
+                const bool barline_span = instr_template->barline_span[barline_spans_all_staves - 1 ? 0 : staff_idx];
                 staff->change_property(Pid::STAFF_BARLINE_SPAN, barline_span);
             }
 

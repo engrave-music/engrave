@@ -239,6 +239,7 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
         };
         // Plan the entire lane before writing so even a Prefix rejection is clean.
         loia::Vec<Chord *> anchors;
+        loia::Vec<Chord *> touched;
         loia::Vec<engrave::score::Fraction> lengths;
         loia::Array<bool, EditLyrics::max_verses> occupied{};
         for (const auto &syllable : lane) {
@@ -248,6 +249,7 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
                 last = next_attack();
                 if (!last) return rejected("not enough chords in the voice for the lyric lane");
                 if (!first) first = last;
+                touched.push_back(last);
                 for (const auto *link : last->link_list()) {
                     if (!link->is_chord_rest()) continue;
                     for (const auto *lyric : engrave::score::to_chord_rest(link)->lyrics()) {
@@ -260,9 +262,20 @@ Result<Step> prepare(EditContext &context, const AddLyrics &op) {
             lengths.push_back(last->tick() - first->tick());
         }
         int number = verse.value_or(0);
-        if (verse && occupied[number]) return rejected("the lyric verse is already occupied");
-        while (number < EditLyrics::max_verses && occupied[number]) ++number;
-        if (number == EditLyrics::max_verses) return rejected("no free verse for the lyric lane");
+        if (!verse) {
+            while (number < EditLyrics::max_verses && occupied[number]) ++number;
+            if (number == EditLyrics::max_verses) return rejected("no free verse for the lyric lane");
+        } else if (occupied[number]) {
+            loia::Vec<engrave::score::Lyrics *> to_remove;
+            for (Chord *chord : touched) {
+                for (auto *lyric : chord->lyrics()) {
+                    if (lyric && lyric->verse() == number && loia::find(to_remove.begin(), to_remove.end(), lyric) == to_remove.end()) {
+                        to_remove.push_back(lyric);
+                    }
+                }
+            }
+            for (auto *lyric : to_remove) lyric->score()->remove_element_linked(lyric);
+        }
         loia::Vec<engrave::score::LyricSpec> specs;
         specs.reserve(lane.size());
         for (loia::usize i = 0; i < lane.size(); ++i) {
@@ -387,13 +400,40 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
     for (const auto &setting : *props)
         if (!tempo_appearance_setting(setting)) return invalid("tempo props support placement, offset, color and visible");
     return [target = *target, beat_dur, bpm = op.bpm, text = op.text, rich = op.rich, props = loia::move(*props),
-            follow_text = op.follow_text](EditContext &context) -> Result<void> {
+            follow_text = op.follow_text, stack = op.stack](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);
         if (!found) return loia::Unexpected(found.error());
         Segment *segment = (*found)->segment();
         Score *score = segment->score();
+
+        loia::Vec<engrave::score::TempoText *> existing;
+        for (auto *ann : segment->annotations()) {
+            if (ann && !ann->generated() && ann->is_tempo_text()) existing.push_back(engrave::score::to_tempo_text(ann));
+        }
+        auto inherited_tempo = score->tempo(segment->tick());
+        if (!existing.empty()) {
+            inherited_tempo = existing.back()->tempo();
+        } else {
+            const auto target_tick = segment->tick();
+            const engrave::score::TempoText *latest = nullptr;
+            for (const auto *bar : score->master_score()->measures_view()) {
+                if (bar->tick() > target_tick) break;
+                for (const auto *seg : bar->segments_view()) {
+                    if (seg->tick() > target_tick) break;
+                    for (const auto *ann : seg->annotations()) {
+                        if (ann && !ann->generated() && ann->is_tempo_text()) latest = engrave::score::to_tempo_text(ann);
+                    }
+                }
+            }
+            if (latest) inherited_tempo = latest->tempo();
+        }
+        if (!stack && !existing.empty()) {
+            for (auto *old : existing) score->remove_element_linked(old);
+        }
+
         engrave::score::OwnedPtr<engrave::score::TempoText> tempo(engrave::score::Factory::create_tempo_text(segment));
         tempo->set_track(0);
+        tempo->set_tempo(inherited_tempo);
 
         if (!bpm && text && !rich) {
             tempo->set_follow_text(follow_text);
@@ -431,7 +471,7 @@ Result<Step> prepare(EditContext &context, const Add &op) {
 }
 
 Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, const Props &op_props,
-                         engrave::score::ArticulationTextType text_type) {
+                         engrave::score::ArticulationTextType text_type, bool replace_existing, MarkScope mark_scope) {
     const ElementType type = engrave::score::TConv::from_xml(type_name, ElementType::INVALID);
     if (type == ElementType::INVALID) return invalid(loia::format("no element type '{}'", type_name));
     const loia::String name(engrave::score::TConv::to_xml(type));
@@ -454,7 +494,8 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
     if (anchor.object && !(anchor.object->is_chord_rest() && add_pair("Segment", name))) {
         if (auto pair = check_pair(*anchor.object, name); !pair) return loia::Unexpected(pair.error());
     }
-    return [anchor = loia::move(anchor), type, name, text_type, props = loia::move(*props)](EditContext &context) -> Result<void> {
+    return [anchor = loia::move(anchor), type, name, text_type, props = loia::move(*props), replace_existing,
+            mark_scope](EditContext &context) -> Result<void> {
         if (type == ElementType::HARMONY) {
             engrave::score::Measure *measure = nullptr;
             engrave::score::Fraction rtick;
@@ -485,6 +526,17 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
                 existing_segment = engrave::score::to_segment(object);
                 measure = existing_segment->measure();
                 rtick = existing_segment->rtick();
+            }
+            if (replace_existing && existing_segment) {
+                const auto target_staff = engrave::score::track2staff(track);
+                loia::Vec<EngravingItem *> old_harmonies;
+                for (auto *ann : existing_segment->annotations()) {
+                    if (ann && !ann->generated() && ann->type() == ElementType::HARMONY &&
+                        engrave::score::track2staff(ann->track()) == target_staff) {
+                        old_harmonies.push_back(ann);
+                    }
+                }
+                for (auto *old : old_harmonies) measure->score()->remove_element_linked(old);
             }
             auto added = engrave::score::EditHarmony::create(*measure, rtick, track, {props, existing_segment, create_missing});
             if (!added) return loia::Unexpected(loia::move(added.error()));
@@ -519,6 +571,28 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
             if (object->is_chord_rest() && add_pair("Segment", name)) object = engrave::score::to_chord_rest(object)->segment();
             if (!object) return invalid("anchor has no segment");
             if (auto pair = check_pair(*object, name); !pair) return loia::Unexpected(pair.error());
+        }
+        if (replace_existing && object->is_segment() &&
+            (type == ElementType::DYNAMIC || type == ElementType::FERMATA || type == ElementType::REHEARSAL_MARK)) {
+            auto *seg = engrave::score::to_segment(object);
+            const auto target_staff = engrave::score::track2staff(track);
+            loia::Vec<EngravingItem *> to_replace;
+            for (auto *ann : seg->annotations()) {
+                if (!ann || ann->generated() || ann->type() != type) continue;
+                bool match = false;
+                if (type == ElementType::REHEARSAL_MARK) {
+                    match = true;
+                } else if (type == ElementType::FERMATA) {
+                    match = engrave::score::track2staff(ann->track()) == target_staff;
+                } else if (type == ElementType::DYNAMIC) {
+                    const auto existing_va = engrave::score::to_dynamic(ann)->voice_assignment();
+                    match = ann->track() == track ||
+                            (engrave::score::track2staff(ann->track()) == target_staff && mark_scope != MarkScope::VOICE &&
+                             existing_va != engrave::score::VoiceAssignment::CURRENT_VOICE_ONLY);
+                }
+                if (match) to_replace.push_back(ann);
+            }
+            for (auto *old : to_replace) seg->score()->remove_element_linked(old);
         }
         using engrave::score::Factory;
         engrave::score::OwnedPtr<EngravingItem> created;

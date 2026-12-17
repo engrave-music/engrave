@@ -176,9 +176,12 @@ loia::Vec<PhraseLane> to_phrase(const MusicWindow &window);
 // Window text
 // ---------------------------------------------------------------------------
 
+enum struct ReadPitchMode : loia::u8 { CONCERT, WRITTEN, BOTH };
+
 struct WindowPrintOptions {
     bool ids = false;          // tag bars, events, notes, ties, tuplets and marks with "#<id>"
     loia::usize max_bytes = 0; // 0 prints the whole window
+    ReadPitchMode pitch_mode = ReadPitchMode::CONCERT;
 };
 
 struct WindowText {

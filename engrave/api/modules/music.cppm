@@ -98,6 +98,7 @@ struct StaffContext {
     Transposition transpose;
     bool uses_drumset = false;
     loia::String clef;
+    loia::i32 written_key = 0;
 };
 
 enum struct MarkScope { SYSTEM, INSTRUMENT, STAFF, VOICE };

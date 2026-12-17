@@ -75,7 +75,7 @@ void verify_all_read_marks_resolve_via_element_at(Document &doc, loia::StrView l
             const loia::i32 index = type_counts[bucket]++;
 
             ElementAt selector{
-                .at = {bar.measure.index, staff, voice, mark.start.at.offset},
+                .at = {{bar.measure.index}, staff, voice, mark.start.at.offset},
                 .offset_explicit = true,
                 .type = loia::String(type),
                 .index = index,
@@ -91,7 +91,7 @@ void verify_all_read_marks_resolve_via_element_at(Document &doc, loia::StrView l
                                                 loia::String("text")};
                 const loia::i32 text_index = generic_text_counts[text_bucket]++;
                 ElementAt text_selector{
-                    .at = {bar.measure.index, staff, 0, mark.start.at.offset},
+                    .at = {{bar.measure.index}, staff, 0, mark.start.at.offset},
                     .offset_explicit = true,
                     .type = loia::String("text"),
                     .index = text_index,

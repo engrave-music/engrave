@@ -192,6 +192,9 @@ struct Document {
     Result<loia::Vec<PropertyRead>> get(const Ref &target, const loia::Vec<loia::String> &props = {}) const;
     Result<loia::Vec<PropertyRead>> get(const Ref &target, const loia::Vec<loia::String> &props = {});
 
+    // Read current style values of the selected score. When names is empty, returns non-default styles.
+    Result<loia::Vec<StyleRead>> styles(const ScoreSel &score = {}, const loia::Vec<loia::String> &names = {}) const;
+
     // Validate independent inputs before writing, then apply operations in order.
     // Atomic edits restore pre-batch source on execution failure. An indexed
     // rejection reports zero applied operations and no ID changes. Prefix commits
