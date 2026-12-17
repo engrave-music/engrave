@@ -362,7 +362,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
 }
 
 Result<Step> prepare(EditContext &context, const SetTempo &op) {
-    auto target = context.position_target(op.at, true);
+    auto target = context.target(op.at, "at", Selector::POSITION);
     if (!target) return loia::Unexpected(target.error());
     const auto beat_frac = to_reduced_engine_fraction(op.beat_unit);
     if (!beat_frac || beat_frac->numerator() <= 0) return invalid("tempo beat_unit must be a positive fraction");

@@ -221,6 +221,32 @@ TEST("MusicWrite/TempoVisualProperties") {
     expect_refusal(**doc, make_batch(tempo));
 }
 
+TEST("MusicWrite/TempoAcceptsRefAndCheckpointsList") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    CHECK((*doc)->checkpoints().empty());
+    REQUIRE((*doc)->checkpoint("first"));
+    REQUIRE((*doc)->checkpoint("second"));
+    REQUIRE((*doc)->checkpoint("first"));
+    CHECK((*doc)->checkpoints() == loia::Vec<loia::String>::of("first", "second"));
+    REQUIRE((*doc)->drop_checkpoint("first"));
+    CHECK((*doc)->checkpoints() == loia::Vec<loia::String>::of("second"));
+
+    auto written = (*doc)->edit(make_batch(single(0, 60), SetTempo{.at = OpRef{0, 0}, .bpm = 104.0}));
+    REQUIRE(!refused(written));
+    REQUIRE(written->ops.size() == 2u);
+    REQUIRE(!written->ops[1].created.empty());
+    const auto elem_edit = (*doc)->edit(make_batch(SetTempo{.at = onset(1), .bpm = 92.0}));
+    REQUIRE(!refused(elem_edit));
+    const auto outline = (*doc)->outline();
+    REQUIRE(outline);
+    int tempo_count = 0;
+    for (const auto &sig : outline->signatures) {
+        if (sig.type == "Tempo") ++tempo_count;
+    }
+    CHECK(tempo_count == 2);
+}
+
 TEST("MusicWrite/ShrinkProtectsHarmonyOnOtherwiseEmptySegment") {
     auto doc = blank_pair();
     REQUIRE(doc);

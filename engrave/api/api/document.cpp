@@ -101,6 +101,15 @@ Result<void> Document::drop_checkpoint(loia::StrView name) {
     return {};
 }
 
+loia::Vec<loia::String> Document::checkpoints() const {
+    auto &st = *impl_->state;
+    st.engine->check_thread();
+    loia::Vec<loia::String> names;
+    names.reserve(st.checkpoints.size());
+    for (const auto &entry : st.checkpoints) names.push_back(entry.name);
+    return names;
+}
+
 loia::u64 Document::revision() const {
     auto &st = *impl_->state;
     st.engine->check_thread();

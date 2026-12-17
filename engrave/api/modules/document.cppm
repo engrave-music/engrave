@@ -207,6 +207,7 @@ struct Document {
     Result<void> checkpoint(loia::StrView name, loia::Optional<FnRef<bool()>> cancelled = loia::nullopt);
     Result<void> restore_checkpoint(loia::StrView name);
     Result<void> drop_checkpoint(loia::StrView name);
+    loia::Vec<loia::String> checkpoints() const;
 
 private:
     friend struct Engine;

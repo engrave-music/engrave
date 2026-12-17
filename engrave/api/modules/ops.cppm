@@ -332,7 +332,7 @@ struct SetScoreInfo {
 
 // Adds a structured tempo marking at the chord or rest named by `at`.
 struct SetTempo {
-    EditAddress at;
+    Ref at;
     Fraction beat_unit = {1, 4};       // base beat unit without dots (or dotted fraction when dots == 0)
     loia::u8 dots = 0;                 // 0, 1, or 2 augmentation dots
     loia::Optional<double> bpm;        // beats per minute in beat_unit (with dots)
