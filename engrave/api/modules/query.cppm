@@ -51,6 +51,7 @@ struct ElementInfo {
     loia::Vec<ElementId> links;        // its link group (linked parts), master first
     loia::Optional<LayoutBox> box;     // where it is, when the query asked for layout_boxes
     loia::Vec<PropertyRead> props;     // the properties the query asked for
+    loia::i32 printed_measure = -1;    // 1-based printed bar number; 0 for pickup/excluded; -1 when unknown
 };
 
 // The score's structure, without its notes: what a caller needs to plan an edit

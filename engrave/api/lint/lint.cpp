@@ -34,8 +34,8 @@ static Result<LintReport> lint_score(DocumentRead document, const LintOptions &o
         report.findings.append_range(geom.as_span());
     } else {
         // Geometry checks are deferred. Clipping needs a completed audio render.
-        report.skipped_rules =
-            loia::Vec<LintRule>::of(LintRule::ONE_BAR_SYSTEM, LintRule::DYNAMIC_HAIRPIN_COLLISION, LintRule::AUDIO_CLIPPING);
+        report.skipped_rules = loia::Vec<LintRule>::of(LintRule::ONE_BAR_SYSTEM, LintRule::DYNAMIC_HAIRPIN_COLLISION,
+                                                       LintRule::LYRIC_CROWDING, LintRule::AUDIO_CLIPPING);
     }
     return report;
 }

@@ -378,11 +378,14 @@ int score_index(const MasterScore &master, const Score *score) {
 struct MeasureLookup {
     loia::Vec<const Measure *> measures;
     loia::Vec<Fraction> ticks;
+    loia::Vec<loia::i32> printed_numbers;
 
     explicit MeasureLookup(const Score &score) {
+        loia::i32 printed = 0;
         for (auto *measure : score.measures_view()) {
             measures.push_back(measure);
             ticks.push_back(fraction_of(measure->tick()));
+            printed_numbers.push_back(measure->exclude_from_numbering() ? 0 : ++printed);
         }
     }
 
@@ -873,6 +876,8 @@ static Result<QueryResult> read_query(DocumentRead document, const Query &reques
         info.score = selection;
         info.measure = loia::move(row.where.measure);
         info.measure_index = row.where.measure_index;
+        info.printed_measure =
+            row.where.measure_index >= 0 ? measures.printed_numbers[static_cast<loia::usize>(row.where.measure_index)] : -1;
         info.staff = row.order.staff;
         info.voice = row.order.voice;
         info.tick = row.where.tick;

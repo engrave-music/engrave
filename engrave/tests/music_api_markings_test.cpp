@@ -860,16 +860,36 @@ TEST("Symmetry/SetTempoUpsertsAndInheritsActiveBpm") {
         96.0 / 60.0, 1e-4);
 
     // Written pitch mode shows written key (-1 = F major for Bb clarinet in concert Eb) and written notes.
-    auto wrote = (*doc)->edit(make_batch(EnterNotes{RelativePosition{MeasureIndex{1, true}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{70})}));
+    auto wrote = (*doc)->edit(make_batch(EnterNotes{RelativePosition{MeasureIndex{0, true}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{67})},
+                                         EnterNotes{RelativePosition{MeasureIndex{1, true}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{70})},
+                                         add_mark(SlurMark{}, ElementAt{.at = RelativePosition{MeasureIndex{0, true}}},
+                                                  ElementAt{.at = RelativePosition{MeasureIndex{1, true}}})));
     REQUIRE(!refused(wrote));
     auto written_page = (*doc)->read_music({.first_measure = 0, .measure_count = 2}, {.pitch_mode = ReadPitchMode::WRITTEN});
     REQUIRE(written_page);
     CHECK(written_page->window.staves[0].key == -3);
     CHECK(written_page->window.staves[0].written_key == -1);
-    CHECK(written_page->text.text.contains("Bar 1 (pickup)"));
-    CHECK(written_page->text.text.contains("Bar 2 (bar 1)"));
+    CHECK(written_page->text.text.contains("Bar 0 (pickup, m1)"));
+    CHECK(written_page->text.text.contains("Bar 1 (m2)"));
+    CHECK(written_page->text.text.contains("b0(m1)@"));
+    CHECK(written_page->text.text.contains("b1(m2)@"));
     CHECK(written_page->text.text.contains("key=-1"));
     CHECK(written_page->text.text.contains("C5:1/4"));
+    REQUIRE(written_page->window.spanners.size() == 1u);
+    CHECK(written_page->window.spanners.front().start.at.printed_measure == 0);
+    REQUIRE(written_page->window.spanners.front().end);
+    CHECK(written_page->window.spanners.front().end->at.printed_measure == 1);
+
+    // Query ElementInfo exposes printed_measure alongside physical measure_index.
+    auto queried = (*doc)->query({.types = loia::Vec<loia::String>::of("Measure")});
+    REQUIRE(queried);
+    REQUIRE(queried->elements.size() == 5u);
+    CHECK(queried->elements[0].measure_index == 0);
+    CHECK(queried->elements[0].printed_measure == 0);
+    CHECK(queried->elements[1].measure_index == 1);
+    CHECK(queried->elements[1].printed_measure == 1);
+    CHECK(queried->elements[2].measure_index == 2);
+    CHECK(queried->elements[2].printed_measure == 2);
 
     // Instrument aliases resolve cleanly and Document::styles reads styles.
     auto alias_doc = test::core_env().engine->create_document({.parts = loia::Vec<loia::String>::of("cello", "drums"), .measures = 2});

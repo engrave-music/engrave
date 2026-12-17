@@ -10,7 +10,9 @@ loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int f
     engrave::score::LayoutReadBarrier barrier;
     loia::Vec<LintFinding> result;
     int index = -1;
+    loia::i32 printed = 0;
     for (const auto *measure : score.measures_view()) {
+        const loia::i32 printed_num = measure->exclude_from_numbering() ? 0 : ++printed;
         if (++index > last) break;
         if (index < first) continue;
         const auto report = [&](LintRule rule, const engrave::score::EngravingItem &item, loia::StrView message,
@@ -21,7 +23,8 @@ loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int f
                                  {offset.numerator64(), offset.denominator64()},
                                  static_cast<int>(engrave::score::track2staff(item.track())),
                                  static_cast<int>(engrave::score::track2voice(item.track())),
-                                 index};
+                                 index,
+                                 printed_num};
             LintFinding finding{.rule = rule, .severity = Severity::WARNING, .at = at, .message = loia::String(message)};
             if (other && other->eid().is_valid()) finding.elements.push_back(from_engine(other->eid()));
             if (item.eid().is_valid()) finding.elements.push_back(from_engine(item.eid()));

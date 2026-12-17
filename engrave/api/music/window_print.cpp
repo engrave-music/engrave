@@ -91,7 +91,14 @@ struct Formatter {
     // An endpoint's bar is numbered in the selected score even outside the window; -1 means that score lacks the bar.
     static loia::String place(const Position &p) {
         const auto where = track(p.staff, p.voice);
-        const auto bar = p.measure_index >= 0 ? loia::format("{}", static_cast<loia::i64>(p.measure_index) + 1) : loia::String("?");
+        loia::String bar;
+        if (p.measure_index < 0) {
+            bar = "?";
+        } else if (p.printed_measure >= 0 && p.printed_measure != static_cast<loia::i64>(p.measure_index) + 1) {
+            bar = loia::format("b{}(m{})", p.printed_measure, static_cast<loia::i64>(p.measure_index) + 1);
+        } else {
+            bar = loia::format("{}", static_cast<loia::i64>(p.measure_index) + 1);
+        }
         return loia::format("{}@{}{}", bar, format_fraction(p.offset), where.empty() ? loia::String{} : "(" + where + ")");
     }
 
@@ -295,13 +302,15 @@ struct Formatter {
     }
 
     loia::String bar(const MeasureMusic &m) const {
-        loia::String bar_label;
-        if (m.measure.pickup)
-            bar_label = " (pickup)";
-        else if (m.measure.printed_measure > 0 && m.measure.printed_measure != m.measure.index + 1)
-            bar_label = loia::format(" (bar {})", m.measure.printed_measure);
-        auto out =
-            loia::format("Bar {}{}{} len={}", m.measure.index + 1, tag(m.measure.id), bar_label, format_fraction(m.measure.duration));
+        loia::String out;
+        if (m.measure.pickup) {
+            out = loia::format("Bar 0{} (pickup, m{}) len={}", tag(m.measure.id), m.measure.index + 1, format_fraction(m.measure.duration));
+        } else if (m.measure.printed_measure > 0 && m.measure.printed_measure != m.measure.index + 1) {
+            out = loia::format("Bar {}{} (m{}) len={}", m.measure.printed_measure, tag(m.measure.id), m.measure.index + 1,
+                               format_fraction(m.measure.duration));
+        } else {
+            out = loia::format("Bar {}{} len={}", m.measure.index + 1, tag(m.measure.id), format_fraction(m.measure.duration));
+        }
         if (m.layout_break) loia::format_to(out, " break={}", *m.layout_break);
         if (m.repeat_start) out += " |:";
         for (const auto &s : m.signature_changes) {

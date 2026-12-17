@@ -14,7 +14,8 @@ enum struct LintRule : loia::u8 {
     CHORD_SYMBOL_DUPLICATE,
     AUDIO_CLIPPING,
     ONE_BAR_SYSTEM,
-    DYNAMIC_HAIRPIN_COLLISION
+    DYNAMIC_HAIRPIN_COLLISION,
+    LYRIC_CROWDING
 };
 
 struct LintFinding {

@@ -644,8 +644,10 @@ TEST("LayoutDrift/GeometryLintRules") {
     CHECK(total_layouts(**doc) == 0u);
     CHECK(any_of_in(source_only->skipped_rules, [](auto r) { return r == LintRule::ONE_BAR_SYSTEM; }));
     CHECK(any_of_in(source_only->skipped_rules, [](auto r) { return r == LintRule::DYNAMIC_HAIRPIN_COLLISION; }));
-    CHECK(none_of_in(source_only->findings,
-                     [](const auto &f) { return f.rule == LintRule::ONE_BAR_SYSTEM || f.rule == LintRule::DYNAMIC_HAIRPIN_COLLISION; }));
+    CHECK(any_of_in(source_only->skipped_rules, [](auto r) { return r == LintRule::LYRIC_CROWDING; }));
+    CHECK(none_of_in(source_only->findings, [](const auto &f) {
+        return f.rule == LintRule::ONE_BAR_SYSTEM || f.rule == LintRule::DYNAMIC_HAIRPIN_COLLISION || f.rule == LintRule::LYRIC_CROWDING;
+    }));
 
     // With geometry = true: runs layout, skipped_rules empty, reports both findings.
     auto with_geom = (*doc)->lint({.geometry = true});
