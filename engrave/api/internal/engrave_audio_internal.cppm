@@ -22,6 +22,7 @@ struct ScoreAudioDefaultMix {
     double reverb_send = 0.30;
     engrave::AudioMix master;
     loia::Vec<engrave::AudioMix> tracks;
+    loia::Vec<loia::Optional<loia::String>> track_soundfonts;
 };
 
 } // namespace engrave::runtime
@@ -78,6 +79,8 @@ struct ScoreAudioTrackInfo {
     bool chord_symbols = false;
     // Zero-based index in Score::parts().
     loia::usize part_index = 0;
+    loia::Optional<loia::i32> bank;
+    loia::Optional<loia::i32> program;
 };
 
 // Describes every instrument track of the selected score, including one entry
@@ -108,9 +111,10 @@ struct ScoreAudioSettings {
     double reverb_send = 0.30;
     engrave::AudioMix master;
     loia::HashMap<TrackIdentityKey, engrave::AudioMix, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
+    loia::HashMap<TrackIdentityKey, loia::String, TrackIdentityKeyHash, TrackIdentityKeyEqual> track_soundfonts;
 
     inline bool is_neutral() const noexcept {
-        if (!is_neutral_audio_mix(master)) return false;
+        if (!is_neutral_audio_mix(master) || !track_soundfonts.empty()) return false;
         for ([[maybe_unused]] const auto &[identity, output] : tracks)
             if (!is_neutral_audio_mix(output)) return false;
         return true;
@@ -122,6 +126,7 @@ struct ExcerptMixOverrides {
     loia::Optional<bool> reverb;
     loia::Optional<double> reverb_send;
     loia::HashMap<TrackIdentityKey, MixPatch, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
+    loia::HashMap<TrackIdentityKey, loia::String, TrackIdentityKeyHash, TrackIdentityKeyEqual> track_soundfonts;
 };
 
 struct ScoreAudioMixDefaults : ScoreAudioSettings {
@@ -227,6 +232,7 @@ struct ValidatedSoundFontSet {
 // construction does not promise that a retry is safe.
 struct EngineAudioSetup {
     loia::Vec<loia::String> soundfonts; // in order; the first is the default
+    loia::Vec<loia::String> soundfont_display_names;
     int sample_rate = 44100;
     // Per-track synthesis threads, as engrave::EngineOptions::audio_threads;
     // negative is rejected. Unlike the rate it may change between calls.
@@ -324,6 +330,7 @@ struct OfflineRenderJob {
     loia::usize synth_track_count() const noexcept;
     // Repeat-expanded score play time in seconds, without the 3 s tail.
     double play_time_secs() const noexcept;
+    void append_warning(engrave::ExportWarning warning);
 
 private:
     friend engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &, engrave::score::MasterScore *,
@@ -346,6 +353,7 @@ private:
     bool async_encode_ = false;
     // The preparing thread's setup timings, carried to the run's report.
     engrave::base::audio::OfflineTiming timing_;
+    loia::Vec<engrave::ExportWarning> warnings_;
 };
 
 // Renders `master` with the engine and writes one audio file. The options

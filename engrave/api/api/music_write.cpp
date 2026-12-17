@@ -112,11 +112,24 @@ struct Rhythm {
     ChordRefs chord;
 };
 
+struct RemovedTupletInfo {
+    ElementId eid;
+    engrave::score::track_idx_t track = 0;
+    Tick start;
+    Tick end;
+    PhraseLocation location;
+    int staff_index = 0;
+    loia::i32 printed_bar = 0;
+    loia::i32 physical_measure = 0;
+};
+
 struct PhraseBatch {
     loia::Vec<Op> ops;
     loia::Vec<PhraseLocation> locations;
     // AddTie needs both notes on the same physical track.
     loia::Vec<Rhythm> rhythms;
+    loia::HashSet<const engrave::score::Tuplet *> removed_tuplets;
+    loia::Vec<RemovedTupletInfo> removed_tuplet_infos;
 
     loia::usize append(Op op, const PhraseLocation &location) {
         const auto index = ops.size();
@@ -197,6 +210,7 @@ struct LaneBuilder {
     Cursor cursor;
     PhraseBatch &batch;
     PhraseLocation location;
+    bool replace_tuplets = false;
 
     SegmentAddress address() const {
         return {from_engine(cursor.measure->eid()), staff_index, voice, public_fraction(cursor.tick), "ChordRest"};
@@ -252,18 +266,61 @@ struct LaneBuilder {
         return invalid("the event extends beyond the end of the score");
     }
 
-    Result<void> check_tuplet_overlap(Tick end) const {
+    Result<void> check_tuplet_overlap(Tick end) {
         const auto track = engrave::score::staff2track(staff_index, voice);
         if (!cursor.measure) return {};
-        for (const auto *measure : staff.score()->measures_view().from(cursor.measure->list_index())) {
+        const auto *score = staff.score();
+        for (const auto *measure : score->measures_view().from(cursor.measure->list_index())) {
             if (measure->tick() >= end) break;
             for (auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
                 if (segment->tick() >= end) break;
                 const auto *item = segment->element(track);
                 if (!item || !item->is_chord_rest()) continue;
                 const auto *rhythm = engrave::score::to_chord_rest(item);
-                if (rhythm->tuplet() && rhythm->end_tick() > cursor.tick)
-                    return invalid("the event overlaps an existing tuplet", Reason::TUPLET_BOUNDARY);
+                if (!rhythm->tuplet() || rhythm->end_tick() <= cursor.tick) continue;
+                const auto *top = rhythm->tuplet();
+                while (top->tuplet()) top = top->tuplet();
+                const auto tuplet_location_numbers = [&](const engrave::score::Measure *target_measure) {
+                    loia::i32 physical = 0;
+                    loia::i32 printed = 0;
+                    for (const auto *m : score->measures_view()) {
+                        ++physical;
+                        const loia::i32 bar = m->exclude_from_numbering() ? 0 : ++printed;
+                        if (m == target_measure) return loia::Pair<loia::i32, loia::i32>{bar, physical};
+                    }
+                    return loia::Pair<loia::i32, loia::i32>{0, 0};
+                };
+                const auto [bar, physical] = tuplet_location_numbers(measure);
+                if (!replace_tuplets) {
+                    if (physical > 0) {
+                        if (bar != physical) {
+                            return invalid(loia::format("the event overlaps an existing tuplet at staff {} bar {} (measure {}); "
+                                                        "set replace_tuplets=true to replace overlapping tuplets",
+                                                        staff_index + 1, bar, physical),
+                                           Reason::TUPLET_BOUNDARY);
+                        }
+                        return invalid(loia::format("the event overlaps an existing tuplet at staff {} bar {}; "
+                                                    "set replace_tuplets=true to replace overlapping tuplets",
+                                                    staff_index + 1, bar),
+                                       Reason::TUPLET_BOUNDARY);
+                    }
+                    return invalid(loia::format("the event overlaps an existing tuplet at staff {}; "
+                                                "set replace_tuplets=true to replace overlapping tuplets",
+                                                staff_index + 1),
+                                   Reason::TUPLET_BOUNDARY);
+                }
+                if (batch.removed_tuplets.insert(top).second) {
+                    for (const auto *link : top->link_list()) {
+                        if (link && link->is_tuplet() && link->score() == score)
+                            batch.removed_tuplets.insert(engrave::score::to_tuplet(link));
+                    }
+                    if (!top->eid().is_valid())
+                        return invalid("overlapping tuplet has no element id and cannot be replaced", Reason::TUPLET_BOUNDARY);
+                    const auto eid = from_engine(top->eid());
+                    batch.removed_tuplet_infos.push_back(
+                        {eid, top->track(), top->tick(), top->tick() + top->actual_ticks(), location, staff_index, bar, physical});
+                    batch.append(Remove{eid}, location);
+                }
             }
         }
         return {};
@@ -507,11 +564,12 @@ Result<void> check_overlaps(loia::Vec<LaneInterval> &intervals) {
 }
 
 Result<void> lower_lane(const PhraseLane &lane, engrave::score::Score &score, EditContext &context, loia::usize index, PhraseBatch &batch,
-                        loia::Vec<LaneInterval> &intervals) {
+                        loia::Vec<LaneInterval> &intervals, loia::Vec<LaneInterval> &written_intervals, bool replace_tuplets) {
     const auto &start = lane.start;
     const PhraseLocation location{index};
     auto prefix_error = [](Error error, const PhraseLocation &at) {
-        return loia::Unexpected(Error{error.code, at.prefix() + error.message});
+        error.message = at.prefix() + error.message;
+        return loia::Unexpected(loia::move(error));
     };
     if (loia::none_of(lane.items.begin(), lane.items.end(), [](const auto &item) {
             return loia::holds_alternative<PhraseEvent>(item) || loia::holds_alternative<TupletGroup>(item) ||
@@ -543,10 +601,14 @@ Result<void> lower_lane(const PhraseLane &lane, engrave::score::Score &score, Ed
         if (link->score() == &score) linked_staff = loia::min(linked_staff, engrave::score::to_staff(link)->idx());
     }
     const auto linked_track = engrave::score::staff2track(linked_staff, start.voice);
-    LaneBuilder builder{staff, start.staff, start.voice, lane.domain, {measure, *tick}, batch, location};
+    const auto physical_track = engrave::score::staff2track(start.staff, start.voice);
+    LaneBuilder builder{staff, start.staff, start.voice, lane.domain, {measure, *tick}, batch, location, replace_tuplets};
     auto run_start = *tick;
     auto flush = [&] {
-        if (run_start < builder.cursor.tick) intervals.push_back({linked_track, run_start, builder.cursor.tick, index});
+        if (run_start < builder.cursor.tick) {
+            intervals.push_back({linked_track, run_start, builder.cursor.tick, index});
+            written_intervals.push_back({physical_track, run_start, builder.cursor.tick, index});
+        }
     };
     for (loia::usize item = 0; item < lane.items.size(); ++item) {
         builder.location.item = item;
@@ -585,26 +647,304 @@ Result<void> lower_lane(const PhraseLane &lane, engrave::score::Score &score, Ed
     return {};
 }
 
+struct DetachedTupletSlur {
+    engrave::score::Spanner *slur = nullptr;
+    engrave::score::EngravingItem *orig_start = nullptr;
+    bool was_grace = false;
+};
+
+bool is_live_grace_chord(const engrave::score::EngravingItem *item) {
+    if (!item || !item->is_chord()) return false;
+    const auto *chord = engrave::score::to_chord(item);
+    if (!chord->is_grace()) return false;
+    const auto *parent = chord->ownership_parent();
+    if (!parent || !parent->is_chord()) return false;
+    const auto *owner = engrave::score::to_chord(parent);
+    const auto *seg = owner->segment();
+    return seg && seg->element(owner->track()) == owner;
+}
+
+void collect_tuplet_chords(const engrave::score::Tuplet *tuplet, loia::Vec<engrave::score::Chord *> &out) {
+    if (!tuplet) return;
+    for (auto *el : tuplet->elements()) {
+        if (!el) continue;
+        if (el->is_tuplet()) {
+            collect_tuplet_chords(engrave::score::to_tuplet(el), out);
+        } else if (el->is_chord()) {
+            auto *chord = engrave::score::to_chord(el);
+            out.push_back(chord);
+            for (auto *grace : chord->grace_notes()) out.push_back(grace);
+        }
+    }
+}
+
+loia::Vec<DetachedTupletSlur> detach_slurs_starting_in_tuplets(engrave::score::Score &score,
+                                                               loia::Span<const RemovedTupletInfo> removed_tuplets) {
+    loia::Vec<DetachedTupletSlur> detached;
+    if (removed_tuplets.empty()) return detached;
+    loia::HashSet<engrave::score::Spanner *> seen;
+    const auto *reg = score.master_score() ? score.master_score()->eid_register() : nullptr;
+    if (!reg) return detached;
+    for (const auto &info : removed_tuplets) {
+        const auto *item = reg->item_from_eid(to_engine(info.eid));
+        if (!item || !item->is_tuplet()) continue;
+        for (auto *link : item->link_list()) {
+            if (!link || !link->is_tuplet()) continue;
+            loia::Vec<engrave::score::Chord *> chords;
+            collect_tuplet_chords(engrave::score::to_tuplet(link), chords);
+            for (auto *chord : chords) {
+                for (auto *sp : chord->starting_spanners()) {
+                    if (!sp || !sp->is_slur() || !seen.insert(sp).second) continue;
+                    detached.push_back({sp, sp->start_element(), chord->is_grace()});
+                    chord->remove_starting_spanner(sp);
+                    sp->set_start_element(nullptr);
+                }
+            }
+        }
+    }
+    return detached;
+}
+
+void cleanup_phrase_post_write(engrave::score::Score &score, loia::Span<const LaneInterval> written_intervals,
+                               loia::Span<const DetachedTupletSlur> detached_slurs, EditContext &context) {
+    if (written_intervals.empty() && detached_slurs.empty()) return;
+
+    // Collect tracks written by this phrase (including linked staves within the same score).
+    loia::Vec<LaneInterval> affected;
+    affected.reserve(written_intervals.size());
+    for (const auto &iv : written_intervals) {
+        affected.push_back(iv);
+        const auto staff_idx = engrave::score::track2staff(iv.track);
+        const auto voice_idx = engrave::score::track2voice(iv.track);
+        if (const auto *st = score.staff(staff_idx)) {
+            for (const auto *link : st->link_list()) {
+                if (link && link->is_staff() && link->score() == &score) {
+                    const auto linked_idx = engrave::score::to_staff(link)->idx();
+                    if (linked_idx != staff_idx) {
+                        affected.push_back({engrave::score::staff2track(linked_idx, voice_idx), iv.start, iv.end, iv.lane});
+                    }
+                }
+            }
+        }
+    }
+
+    // 1. Clear stale lyric melisma ticks_f for lyrics overlapping any rewritten span.
+    loia::HashSet<engrave::score::Lyrics *> visited_lyrics;
+    for (auto *measure : score.measures_view()) {
+        for (auto *seg : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
+            for (const auto &iv : affected) {
+                auto *item = seg->element(iv.track);
+                if (!item || !item->is_chord_rest()) continue;
+                auto *cr = engrave::score::to_chord_rest(item);
+                for (auto *lyr : cr->lyrics().to_vec()) {
+                    if (!lyr || !visited_lyrics.insert(lyr).second) continue;
+                    const auto ticks = lyr->ticks();
+                    if (!ticks.is_not_zero() || ticks == Tick::eps()) continue;
+                    const auto lyr_start = lyr->tick();
+                    const auto lyr_end = lyr->end_tick();
+                    const bool overlaps = loia::any_of(affected.begin(), affected.end(), [&](const LaneInterval &span) {
+                        return span.track == iv.track && lyr_start <= span.end && lyr_end >= span.start;
+                    });
+                    if (!overlaps) continue;
+                    const auto *end_cr = score.find_cr(lyr_end, lyr->track());
+                    const bool stale = ticks < cr->actual_ticks() || !end_cr || !end_cr->is_chord() || end_cr->tick() != lyr_end ||
+                                       end_cr == cr || end_cr->lyrics(lyr->verse(), lyr->placement()) != nullptr;
+                    if (!stale) continue;
+                    for (auto *link : lyr->link_list()) {
+                        if (!link || !link->is_lyrics()) continue;
+                        auto *linked_lyr = engrave::score::to_lyrics(link);
+                        linked_lyr->apply_melisma_ticks(Tick(0, 1));
+                        if (auto *sep = linked_lyr->separator()) {
+                            linked_lyr->set_separator(nullptr);
+                            sep->set_ticks(Tick(0, 1));
+                            sep->remove_unmanaged();
+                            delete sep;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Re-anchor slurs preserved across tuplet removal, or drop with an explicit warning if no chord survives.
+    loia::Vec<engrave::score::Spanner *> to_drop;
+    loia::HashSet<engrave::score::Spanner *> queued_drop;
+    const auto queue_drop = [&](engrave::score::Spanner *sp) {
+        if (!sp) return;
+        for (auto *link : sp->link_list()) {
+            if (link && link->is_spanner() && link->score() == &score) {
+                if (queued_drop.insert(engrave::score::to_spanner(link)).second) to_drop.push_back(engrave::score::to_spanner(link));
+                return;
+            }
+        }
+        if (sp->score() == &score && queued_drop.insert(sp).second) to_drop.push_back(sp);
+    };
+
+    for (const auto &ds : detached_slurs) {
+        if (!ds.slur || ds.slur->score() != &score) continue;
+        if (ds.was_grace) {
+            queue_drop(ds.slur);
+            continue;
+        }
+        const auto t1 = ds.slur->tick();
+        auto *start_cr = score.find_cr(t1, ds.slur->track());
+        if (start_cr && start_cr->is_chord() && start_cr->tick() == t1) {
+            for (auto *link : ds.slur->link_list()) {
+                auto *lsp = engrave::score::to_spanner(link);
+                if (auto *cr = lsp->score()->find_cr(t1, lsp->track()); cr && cr->is_chord() && cr->tick() == t1) {
+                    if (auto *prev = lsp->start_element(); prev && prev->is_chord() && prev != cr)
+                        engrave::score::to_chord(prev)->remove_starting_spanner(lsp);
+                    lsp->set_start_element(cr);
+                    engrave::score::to_chord(cr)->add_starting_spanner(lsp);
+                }
+            }
+        } else {
+            queue_drop(ds.slur);
+        }
+    }
+
+    // 3. Verify slurs touching rewritten spans [start, end): re-anchor surviving non-grace endpoints
+    // to chords at the same onset/track, preserve live grace endpoints by identity, or drop with a warning.
+    loia::HashSet<engrave::score::Spanner *> checked_slurs;
+    for (const auto &iv : affected) {
+        const auto spanners = score.spanner_map().find_overlapping(iv.start.ticks(), iv.end.ticks());
+        for (const auto &entry : spanners) {
+            auto *sp = entry.value;
+            if (!sp || !sp->is_slur() || queued_drop.contains(sp) || !checked_slurs.insert(sp).second) continue;
+            const auto t1 = sp->tick();
+            const auto t2 = sp->tick2();
+            const bool touches_start = sp->track() == iv.track && iv.start <= t1 && t1 < iv.end;
+            const bool touches_end = sp->effective_track2() == iv.track && iv.start <= t2 && t2 < iv.end;
+            if (!touches_start && !touches_end) continue;
+
+            const bool start_is_grace =
+                sp->start_element() && sp->start_element()->is_chord() && engrave::score::to_chord(sp->start_element())->is_grace();
+            const bool end_is_grace =
+                sp->end_element() && sp->end_element()->is_chord() && engrave::score::to_chord(sp->end_element())->is_grace();
+            const bool start_grace = is_live_grace_chord(sp->start_element());
+            const bool end_grace = is_live_grace_chord(sp->end_element());
+            auto *start_cr = score.find_cr(t1, sp->track());
+            auto *end_cr = score.find_cr(t2, sp->effective_track2());
+            const bool start_ok =
+                !touches_start || start_grace || (!start_is_grace && start_cr && start_cr->is_chord() && start_cr->tick() == t1);
+            const bool end_ok = !touches_end || end_grace || (!end_is_grace && end_cr && end_cr->is_chord() && end_cr->tick() == t2);
+            if (start_ok && end_ok) {
+                for (auto *link : sp->link_list()) {
+                    auto *lsp = engrave::score::to_spanner(link);
+                    if (touches_start && !is_live_grace_chord(lsp->start_element())) {
+                        if (auto *cr = lsp->score()->find_cr(t1, lsp->track()); cr && cr->is_chord() && cr->tick() == t1) {
+                            if (auto *prev = lsp->start_element(); prev && prev->is_chord() && prev != cr)
+                                engrave::score::to_chord(prev)->remove_starting_spanner(lsp);
+                            lsp->set_start_element(cr);
+                            engrave::score::to_chord(cr)->add_starting_spanner(lsp);
+                        }
+                    }
+                    if (touches_end && !is_live_grace_chord(lsp->end_element())) {
+                        if (auto *cr = lsp->score()->find_cr(t2, lsp->effective_track2()); cr && cr->is_chord() && cr->tick() == t2) {
+                            if (auto *prev = lsp->end_element(); prev && prev->is_chord() && prev != cr)
+                                engrave::score::to_chord(prev)->remove_ending_spanner(lsp);
+                            lsp->set_end_element(cr);
+                            engrave::score::to_chord(cr)->add_ending_spanner(lsp);
+                        }
+                    }
+                }
+            } else {
+                queue_drop(sp);
+            }
+        }
+    }
+    for (auto *sp : to_drop) {
+        auto t1 = sp->tick();
+        auto t2 = sp->tick2();
+        t1.reduce();
+        t2.reduce();
+        context.warn(loia::format("dropped {} spanning {}/{}..{}/{} on staff {} voice {} because an endpoint no longer has a chord",
+                                  sp->type_name(), t1.numerator64(), t1.denominator64(), t2.numerator64(), t2.denominator64(),
+                                  engrave::score::track2staff(sp->track()) + 1, engrave::score::track2voice(sp->track()) + 1));
+        score.remove_element_linked(sp);
+    }
+}
+
+Result<void> check_replaced_tuplet_coverage(const engrave::score::Score &score, loia::Span<const RemovedTupletInfo> removed,
+                                            loia::Span<const LaneInterval> written) {
+    if (removed.empty()) return {};
+    loia::Vec<LaneInterval> all;
+    all.reserve(written.size());
+    for (const auto &iv : written) {
+        all.push_back(iv);
+        const auto staff_idx = engrave::score::track2staff(iv.track);
+        const auto voice_idx = engrave::score::track2voice(iv.track);
+        if (const auto *st = score.staff(staff_idx)) {
+            for (const auto *link : st->link_list()) {
+                if (link && link->is_staff() && link->score() == &score) {
+                    const auto linked_idx = engrave::score::to_staff(link)->idx();
+                    if (linked_idx != staff_idx)
+                        all.push_back({engrave::score::staff2track(linked_idx, voice_idx), iv.start, iv.end, iv.lane});
+                }
+            }
+        }
+    }
+    loia::sort(all.begin(), all.end(), [](const LaneInterval &a, const LaneInterval &b) noexcept {
+        return a.track != b.track ? a.track < b.track : a.start < b.start;
+    });
+    loia::Vec<LaneInterval> merged;
+    for (const auto &iv : all) {
+        if (!merged.empty() && merged.back().track == iv.track && iv.start <= merged.back().end) {
+            if (iv.end > merged.back().end) merged.back().end = iv.end;
+        } else {
+            merged.push_back(iv);
+        }
+    }
+    for (const auto &info : removed) {
+        const bool covered = loia::any_of(merged.begin(), merged.end(), [&](const LaneInterval &iv) {
+            return iv.track == info.track && iv.start <= info.start && info.end <= iv.end;
+        });
+        if (!covered) {
+            loia::String where;
+            if (info.physical_measure > 0) {
+                where = info.printed_bar != info.physical_measure ?
+                            loia::format("staff {} bar {} (measure {})", info.staff_index + 1, info.printed_bar, info.physical_measure) :
+                            loia::format("staff {} bar {}", info.staff_index + 1, info.printed_bar);
+            } else {
+                where = loia::format("staff {}", info.staff_index + 1);
+            }
+            return invalid(loia::format("{}the written span only partially overlaps an existing tuplet at {}; extend the lane to cover "
+                                        "the full tuplet before using replace_tuplets=true",
+                                        info.location.prefix(), where),
+                           Reason::TUPLET_BOUNDARY);
+        }
+    }
+    return {};
+}
+
 // The phrase as sub-operations of one WritePhrase: lane entries, then ties, then markings.
 struct PhrasePlan {
     PhraseBatch batch;
     EditContext::Nested nested;
+    ScoreSel score;
+    loia::Vec<LaneInterval> written_intervals;
+    loia::Vec<RemovedTupletInfo> removed_tuplets;
 };
 
-Result<PhrasePlan> plan_phrase(EditContext &context, const Phrase &phrase) {
+Result<PhrasePlan> plan_phrase(EditContext &context, const Phrase &phrase, bool replace_tuplets) {
     auto &master = context.master();
     auto score = select_score(master, phrase.score);
     if (!score) return loia::Unexpected(loia::move(score.error()));
     if (phrase.lanes.empty()) return invalid("a phrase needs at least one lane");
     PhraseBatch batch;
     loia::Vec<LaneInterval> intervals;
+    loia::Vec<LaneInterval> written_intervals;
     Result<void> lowered;
     for (loia::usize index = 0; index < phrase.lanes.size(); ++index) {
-        lowered = lower_lane(phrase.lanes[index], **score, context, index, batch, intervals);
+        lowered = lower_lane(phrase.lanes[index], **score, context, index, batch, intervals, written_intervals, replace_tuplets);
         if (!lowered) break;
     }
     if (auto overlap = check_overlaps(intervals); !overlap) return loia::Unexpected(loia::move(overlap.error()));
     if (!lowered) return loia::Unexpected(loia::move(lowered.error()));
+    if (replace_tuplets) {
+        if (auto cov = check_replaced_tuplet_coverage(**score, batch.removed_tuplet_infos.as_span(), written_intervals.as_span()); !cov)
+            return loia::Unexpected(loia::move(cov.error()));
+    }
     if (auto ties = batch.add_ties(**score); !ties) return loia::Unexpected(loia::move(ties.error()));
     for (const auto &mark : phrase.markings) batch.ops.push_back(AddMark{mark});
     auto nested = context.prepare_nested(phrase.score, batch.ops);
@@ -612,7 +952,8 @@ Result<PhrasePlan> plan_phrase(EditContext &context, const Phrase &phrase) {
         batch.label(nested.error());
         return loia::Unexpected(loia::move(nested.error()));
     }
-    return PhrasePlan{loia::move(batch), loia::move(*nested)};
+    auto removed_tuplets = loia::move(batch.removed_tuplet_infos);
+    return PhrasePlan{loia::move(batch), loia::move(*nested), phrase.score, loia::move(written_intervals), loia::move(removed_tuplets)};
 }
 
 } // namespace
@@ -623,19 +964,36 @@ Result<Step> prepare(EditContext &context, const WritePhrase &op) {
     // meets is the one the earlier operations leave.
     loia::Optional<PhrasePlan> ready;
     if (context.op() == 0) {
-        auto planned = plan_phrase(context, op.phrase);
+        auto planned = plan_phrase(context, op.phrase, op.replace_tuplets);
         if (!planned) return loia::Unexpected(loia::move(planned.error()));
         ready = loia::move(*planned);
     }
-    return [phrase = ready ? Phrase{} : op.phrase, ready = loia::move(ready)](EditContext &context) mutable -> Result<void> {
+    return [phrase = ready ? Phrase{} : op.phrase, replace_tuplets = op.replace_tuplets,
+            ready = loia::move(ready)](EditContext &context) mutable -> Result<void> {
         if (!ready) {
-            auto planned = plan_phrase(context, phrase);
+            auto planned = plan_phrase(context, phrase, replace_tuplets);
             if (!planned) return loia::Unexpected(loia::move(planned.error()));
             ready = loia::move(*planned);
         }
+        loia::Vec<DetachedTupletSlur> detached_slurs;
+        if (auto score = context.score(ready->score)) {
+            detached_slurs = detach_slurs_starting_in_tuplets(**score, ready->removed_tuplets.as_span());
+        }
         auto ran = context.run_nested(ready->nested);
-        if (!ran) ready->batch.label(ran.error());
-        return ran;
+        if (!ran) {
+            for (const auto &ds : detached_slurs) {
+                if (ds.slur && ds.orig_start) {
+                    ds.slur->set_start_element(ds.orig_start);
+                    if (ds.orig_start->is_chord()) engrave::score::to_chord(ds.orig_start)->add_starting_spanner(ds.slur);
+                }
+            }
+            ready->batch.label(ran.error());
+            return ran;
+        }
+        if (auto score = context.score(ready->score)) {
+            cleanup_phrase_post_write(**score, ready->written_intervals.as_span(), detached_slurs.as_span(), context);
+        }
+        return {};
     };
 }
 

@@ -347,6 +347,23 @@ void write_authored_property(const EngravingItem *owner, AuthoredChildKey child,
             if (property.pid == Pid::SIZE_SPATIUM_DEPENDENT)
                 point_unit = owner->style().style_b(property.sid) ? owner->style().spatium() : ::engrave::score::dpmm;
     }
+    if (ctx.is_470() && pid == Pid::OFFSET) {
+        if (child.role == AuthoredChildRole::SPANNER_SEGMENT && !owner->has_voice_assignment_properties()) {
+            value = PropertyValue::from_value(value.value<PointF>() + owner->default_pos());
+        } else if (child.role == AuthoredChildRole::SEGMENT_TEXT && carrier) {
+            const auto *text_style_entry = table->find(child, Pid::TEXT_STYLE);
+            const auto type = text_style_entry ? text_style_entry->value.value<TextStyleType>() : TextStyleType::BEND;
+            const auto *place_entry = table->find(child, Pid::PLACEMENT);
+            const bool place_above = place_entry ? place_entry->value.value<PlacementV>() == PlacementV::ABOVE : owner->place_above();
+            const OffsetSids offsets = text_style(type)->offset_sids;
+            const Sid style_id = place_above ? offsets.above : offsets.below;
+            if (style_id != Sid::NOSTYLE) {
+                PointF default_pos = owner->style().value(style_id).value<PointF>();
+                default_pos *= point_unit;
+                value = PropertyValue::from_value(value.value<PointF>() + default_pos);
+            }
+        }
+    }
     write_property_value(xml, pid, value, d, source_spatium(*owner), point_unit);
 }
 
@@ -431,8 +448,21 @@ void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, X
         if (track != ctx.cur_track() && track != engrave::base::nidx) xml.tag("track", static_cast<int>(track) + ctx.track_diff());
     }
     write_authored_unit(table, child, xml);
-    for (auto pid : loia::Array{Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER,
-                                Pid::APPEARANCE_LINKED_TO_MASTER})
+    const auto order = ctx.is_470() ? loia::Array{Pid::COLOR,
+                                                  Pid::VISIBLE,
+                                                  Pid::Z,
+                                                  Pid::PLACEMENT,
+                                                  Pid::OFFSET,
+                                                  Pid::POSITION_LINKED_TO_MASTER,
+                                                  Pid::APPEARANCE_LINKED_TO_MASTER} :
+                                      loia::Array{Pid::COLOR,
+                                                  Pid::VISIBLE,
+                                                  Pid::Z,
+                                                  Pid::OFFSET,
+                                                  Pid::PLACEMENT,
+                                                  Pid::POSITION_LINKED_TO_MASTER,
+                                                  Pid::APPEARANCE_LINKED_TO_MASTER};
+    for (auto pid : order)
         if (pid != Pid::OFFSET || child.role != AuthoredChildRole::SPANNER_SEGMENT ||
             (table.find(child, pid) && !table.find(child, pid)->value.value<PointF>().is_null()))
             write_authored_property(owner, child, xml, ctx, pid);
@@ -908,11 +938,22 @@ void TWrite::write_item_properties(const EngravingItem *item, XmlWriter &xml, Wr
         }
     }
 
-    if (!item->offset().is_null()) {
-        write_property(item, xml, Pid::OFFSET);
+    if (ctx.is_470() && !item->has_voice_assignment_properties() && item->property_flags(Pid::PLACEMENT) == PropertyFlags::NOSTYLE) {
+        write_property(item, xml, Pid::PLACEMENT, item->is_fingering());
     }
 
-    if (!item->has_voice_assignment_properties() && item->property_flags(Pid::PLACEMENT) == PropertyFlags::NOSTYLE) {
+    if (!item->offset().is_null()) {
+        if (ctx.is_470() && (item->is_text_base() || item->is_spanner()) && !item->has_voice_assignment_properties()) {
+            const PointF legacy_offset = item->offset() + item->default_pos();
+            const double point_unit = item->offset_is_spatium_dependent() ? item->style().spatium() : ::engrave::score::dpmm;
+            write_property_value(xml, Pid::OFFSET, PropertyValue::from_value(legacy_offset), PropertyValue(), source_spatium(*item),
+                                 point_unit);
+        } else {
+            write_property(item, xml, Pid::OFFSET);
+        }
+    }
+
+    if (!ctx.is_470() && !item->has_voice_assignment_properties() && item->property_flags(Pid::PLACEMENT) == PropertyFlags::NOSTYLE) {
         write_property(item, xml, Pid::PLACEMENT, item->is_fingering());
     }
 
@@ -1529,9 +1570,19 @@ void TWrite::write_properties(const TextBase *item, XmlWriter &xml, WriteContext
     }
 
     write_property(item, xml, Pid::TEXT_STYLE);
+    const bool wrote_470_placement = ctx.is_470() && !item->has_voice_assignment_properties() && !item->is_styled(Pid::PLACEMENT) &&
+                                     !item->offset().is_null() &&
+                                     loia::any_of(item->styled_properties()->begin(), item->styled_properties()->end(),
+                                                  [](const StyledProperty &spp) { return spp.pid == Pid::PLACEMENT; });
+    if (wrote_470_placement) {
+        write_property(item, xml, Pid::PLACEMENT, item->is_fingering());
+    }
     write_item_properties(item, xml, ctx);
 
-    write_styled_properties(item, xml);
+    for (const StyledProperty &spp : *item->styled_properties()) {
+        if (wrote_470_placement && spp.pid == Pid::PLACEMENT) continue;
+        write_property(item, xml, spp.pid, (item->is_fingering() && spp.pid == Pid::PLACEMENT) || spp.pid == Pid::GLISS_STYLE);
+    }
 
     for (const auto &spp : *text_style(item->text_style_type())) {
         if (item->is_styled(spp.pid) ||
@@ -1729,6 +1780,13 @@ void TWrite::write(const GuitarBend *item, XmlWriter &xml, WriteContext &ctx) {
 }
 
 void TWrite::write_properties(const SLine *item, XmlWriter &xml, WriteContext &ctx) {
+    const bool wrote_470_placement = ctx.is_470() && !item->has_voice_assignment_properties() && !item->is_styled(Pid::PLACEMENT) &&
+                                     !item->offset().is_null() &&
+                                     loia::any_of(item->styled_properties()->begin(), item->styled_properties()->end(),
+                                                  [](const StyledProperty &spp) { return spp.pid == Pid::PLACEMENT; });
+    if (wrote_470_placement) {
+        write_property(item, xml, Pid::PLACEMENT);
+    }
     write_properties(static_cast<const Spanner *>(item), xml, ctx);
     if (item->diagonal()) {
         xml.tag("diagonal", item->diagonal());
@@ -1740,7 +1798,10 @@ void TWrite::write_properties(const SLine *item, XmlWriter &xml, WriteContext &c
         }
     }
 
-    write_styled_properties(item, xml);
+    for (const StyledProperty &spp : *item->styled_properties()) {
+        if (wrote_470_placement && spp.pid == Pid::PLACEMENT) continue;
+        write_property(item, xml, spp.pid, (item->is_fingering() && spp.pid == Pid::PLACEMENT) || spp.pid == Pid::GLISS_STYLE);
+    }
 
     write_authored_segments(item, false, xml, ctx);
 }

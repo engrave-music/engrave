@@ -15,7 +15,11 @@ enum struct LintRule : loia::u8 {
     AUDIO_CLIPPING,
     ONE_BAR_SYSTEM,
     DYNAMIC_HAIRPIN_COLLISION,
-    LYRIC_CROWDING
+    LYRIC_CROWDING,
+    LYRIC_ON_TIED_NOTE,
+    LYRIC_HYPHEN_BARLINE_COLLISION,
+    TUPLET_ARTICULATION_COLLISION,
+    INTER_SYSTEM_PROXIMITY
 };
 
 struct LintFinding {
@@ -25,6 +29,10 @@ struct LintFinding {
     loia::Optional<Position> end;
     loia::Vec<ElementId> elements;
     loia::String message;
+    loia::Optional<double> gap_sp;
+    loia::Optional<double> threshold_sp;
+    loia::Optional<loia::i32> page;   // 0-based page index
+    loia::Optional<loia::i32> system; // 0-based musical system index across the score
 };
 
 struct LintOptions {

@@ -263,3 +263,113 @@ TEST("AudioMix/UntouchedExcerptInheritsCurrentMasterUntilEdited") {
     REQUIRE(saved);
     CHECK(*(*saved)->audio_mix(excerpt) == *independent);
 }
+
+TEST("AudioMix/ReportsBankProgramAndRoundTripsTrackSoundFontInArchive") {
+    constexpr loia::StrView drum_and_piano_xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName>
+<Channel><program value="0"/></Channel></Instrument></Part>
+<Part id="2"><Staff id="2"><StaffType group="percussion"/></Staff>
+<Instrument id="drumset"><instrumentId>drum.group.set</instrumentId><trackName>Drumset</trackName><useDrumset>1</useDrumset>
+<Channel><controller ctrl="0" value="1"/><controller ctrl="32" value="0"/><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+<Staff id="2"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>36</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+</Score></museScore>)";
+
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    writer.add_file("score.mscx", drum_and_piano_xml.as_bytes());
+    writer.add_file("META-INF/container.xml",
+                    loia::StrView(R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)").as_bytes());
+    writer.add_file(
+        "audiosettings.json",
+        loia::StrView(
+            R"({"tracks":[{"partId":"1","instrumentId":"piano","soundfont":"CustomPiano.sf2","out":{"gain":0}},{"partId":"2","instrumentId":"drumset","out":{"gain":0}}]})")
+            .as_bytes());
+    writer.close();
+    buffer.close();
+
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    auto mix = (*doc)->audio_mix();
+    REQUIRE((mix && mix->tracks.size() == 2u));
+    CHECK(mix->tracks[0].bank == loia::Optional<int>(0));
+    CHECK(mix->tracks[0].program == loia::Optional<int>(0));
+    CHECK(mix->tracks[0].soundfont == loia::Optional<loia::String>("CustomPiano.sf2"));
+    CHECK(mix->tracks[1].bank == loia::Optional<int>(128));
+    CHECK(mix->tracks[1].program == loia::Optional<int>(0));
+    CHECK(!mix->tracks[1].soundfont.has_value());
+
+    auto tracks = (*doc)->audio_tracks();
+    REQUIRE((tracks && tracks->tracks.size() == 2u));
+    CHECK(tracks->tracks[0].bank == loia::Optional<int>(0));
+    CHECK(tracks->tracks[0].program == loia::Optional<int>(0));
+    CHECK(tracks->tracks[0].soundfont == loia::Optional<loia::String>("CustomPiano.sf2"));
+    CHECK(tracks->tracks[1].bank == loia::Optional<int>(128));
+    CHECK(tracks->tracks[1].program == loia::Optional<int>(0));
+
+    // Setting an unloaded SoundFont on SetAudioMix is rejected with NOT_FOUND / ASSET_UNKNOWN.
+    SetAudioMix unknown;
+    unknown.tracks.push_back({.track = mix->tracks[1].track, .soundfont = loia::String("NotLoaded.sf2")});
+    const auto rejected = (*doc)->set_audio_mix(unknown);
+    REQUIRE(!rejected);
+    CHECK(rejected.error().code == ErrorCode::NOT_FOUND);
+    CHECK(rejected.error().reason == Reason::ASSET_UNKNOWN);
+
+    // Clearing the saved soundfont override with "" persists cleanly on MSCZ round-trip.
+    SetAudioMix clear;
+    clear.tracks.push_back({.track = mix->tracks[0].track, .soundfont = loia::String("")});
+    REQUIRE(!refused((*doc)->set_audio_mix(clear)));
+    CHECK(!(*doc)->audio_mix()->tracks[0].soundfont.has_value());
+
+    auto out = (*doc)->export_score({.format = Format::MSCZ});
+    REQUIRE(out);
+    base::io::ByteView bytes(*out);
+    REQUIRE(bytes.open(base::io::IODevice::READ_ONLY));
+    base::ZipReader zip(&bytes);
+    auto audio_json = loia::parse_json(member(zip, "audiosettings.json"));
+    REQUIRE(audio_json);
+    CHECK(!(*audio_json)["tracks"][0].contains("soundfont"));
+    auto reopened = test::core_env().engine->open(*out);
+    REQUIRE(reopened);
+    CHECK(!(*reopened)->audio_mix()->tracks[0].soundfont.has_value());
+}
+
+TEST("AudioMix/ExcerptSoundFontClearSurvivesRoundTripWithoutReInheritingMaster") {
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    const auto add = [&](loia::StrView name, loia::StrView text) { writer.add_file(name, text.as_bytes()); };
+    add_linked_score(writer, "Violin", "Violin", "violin");
+    add("audiosettings.json", R"({"tracks":[{"partId":"1","instrumentId":"violin","soundfont":"MasterStrings.sf2","out":{"gain":0}}]})");
+    writer.close();
+    buffer.close();
+
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    const auto outline = (*doc)->outline();
+    REQUIRE((outline && outline->excerpts.size() == 1u));
+    const ScoreSel excerpt{outline->excerpts.front().id};
+
+    // Untouched excerpt inherits master's SoundFont override.
+    CHECK((*doc)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings.sf2"));
+    CHECK((*doc)->audio_mix(excerpt)->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings.sf2"));
+
+    // Clearing the excerpt's SoundFont override persists across MSCZ save & reopen while master keeps its override.
+    SetAudioMix clear_excerpt{.score = excerpt};
+    clear_excerpt.tracks.push_back({.track = (*doc)->audio_mix(excerpt)->tracks[0].track, .soundfont = loia::String("")});
+    REQUIRE(!refused((*doc)->set_audio_mix(clear_excerpt)));
+    CHECK(!(*doc)->audio_mix(excerpt)->tracks[0].soundfont.has_value());
+    CHECK((*doc)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings.sf2"));
+
+    auto saved = reload(**doc);
+    REQUIRE(saved);
+    CHECK((*saved)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings.sf2"));
+    CHECK(!(*saved)->audio_mix(excerpt)->tracks[0].soundfont.has_value());
+}

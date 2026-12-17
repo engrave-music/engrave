@@ -35,7 +35,8 @@ void patch_switches(loia::Json &output, bool mute, bool solo) {
     output.try_object()->set("solo", solo);
 }
 
-loia::Optional<loia::String> patch_audio(const ArchiveExtra *original, const DocumentMix &mix, const engrave::score::Score &score) {
+loia::Optional<loia::String> patch_audio(const ArchiveExtra *original, const DocumentMix &mix, const engrave::score::Score &score,
+                                         bool is_excerpt) {
     auto settings = loia::Json::object();
     if (original) {
         const auto &bytes = original->bytes;
@@ -64,6 +65,15 @@ loia::Optional<loia::String> patch_audio(const ArchiveExtra *original, const Doc
         row.try_object()->set("instrumentId", id.instrument_id);
         patch_levels(object_field(row, "out"), track.gain_db, track.pan);
         patch_switches(object_field(row, "soloMuteState"), track.mute, track.solo);
+        if (track.soundfont && !track.soundfont->empty()) {
+            row.try_object()->set("soundfont", *track.soundfont);
+        } else if (is_excerpt) {
+            // Preserve explicit reset-to-default on embedded excerpts so reload does not
+            // re-inherit master's SoundFont override.
+            row.try_object()->set("soundfont", "");
+        } else if (auto *obj = row.try_object()) {
+            obj->erase("soundfont");
+        }
     }
     return loia::dump_json(settings);
 }
@@ -121,7 +131,7 @@ bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput
         auto mix = mix_for(sel, mixes.as_span());
         auto selected = select_score(*master, sel);
         if (!mix || !selected) return false;
-        const auto json = patch_audio(original, *mix, **selected);
+        const auto json = patch_audio(original, *mix, **selected, path.starts_with("Excerpts/"));
         if (!json) {
             output.warnings.emplace_back("AUDIO_SETTINGS_UNPATCHED", "Invalid audio settings were preserved. Mix edits could not be saved.",
                                          ExportWarningObject{"archive", path});

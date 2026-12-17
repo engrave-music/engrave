@@ -37,13 +37,33 @@ loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int f
         loia::Vec<const engrave::score::EngravingItem *> rests;
         for (auto *segment : measure->segments_view(engrave::score::SegmentType::CHORD_REST)) {
             for (loia::usize track = 0; track < tracks; ++track) {
-                if (!engrave::score::track2voice(track)) continue;
                 const auto *item = segment->element(track);
                 if (!item) continue;
-                if (!item->is_rest())
-                    occupied[track] = 1;
-                else if (item->visible() && !engrave::score::to_rest(item)->is_gap())
-                    rests.push_back(item);
+                if (engrave::score::track2voice(track)) {
+                    if (!item->is_rest())
+                        occupied[track] = 1;
+                    else if (item->visible() && !engrave::score::to_rest(item)->is_gap())
+                        rests.push_back(item);
+                }
+                if (item->is_chord()) {
+                    const auto *chord = engrave::score::to_chord(item);
+                    const auto notes = chord->notes();
+                    if (!notes.empty() && !chord->lyrics().empty() &&
+                        loia::all_of(notes.begin(), notes.end(),
+                                     [](const engrave::score::Note *n) { return n && n->tie_back() != nullptr; })) {
+                        for (const auto *lyric : chord->lyrics()) {
+                            if (!lyric || lyric->generated()) continue;
+                            const auto plain = lyric->plain_text();
+                            const auto trimmed = plain.view().trim();
+                            if (trimmed.empty() || trimmed == "_") continue;
+                            report(LintRule::LYRIC_ON_TIED_NOTE, *lyric,
+                                   loia::format("Lyric '{}' (verse {}) is attached to a chord whose notes are all tied in from a previous "
+                                                "chord.",
+                                                trimmed, lyric->verse() + 1),
+                                   chord);
+                        }
+                    }
+                }
             }
             loia::HashMap<loia::u64, const engrave::score::Harmony *> harmonies;
             for (const auto *item : segment->annotations()) {

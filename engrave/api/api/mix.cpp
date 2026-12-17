@@ -34,6 +34,11 @@ Result<DocumentMix> DocumentState::mix_for(const ScoreSel &selection, loia::Span
                 if (!part || !part->is_part()) continue;
                 const auto id = score::to_part(part)->id().to_string();
                 effective->tracks[{id, track.track.instrument_id}] = {track.gain_db, track.pan, track.mute, track.solo};
+                if (track.soundfont && !track.soundfont->empty()) {
+                    effective->track_soundfonts[{id, track.track.instrument_id}] = *track.soundfont;
+                } else {
+                    effective->track_soundfonts.erase({id, track.track.instrument_id});
+                }
             }
         }
     }
@@ -45,11 +50,22 @@ Result<DocumentMix> DocumentState::mix_for(const ScoreSel &selection, loia::Span
         const auto &track = tracks[i];
         const auto &mix = defaults.tracks[i];
         TrackRef ref{from_engine((*selected)->parts()[track.part_index]->eid()), track.instrument_id, track.chord_symbols};
-        TrackMix value{ref, mix.volume_db, mix.balance, mix.mute, mix.solo};
+        TrackMix value{
+            .track = ref,
+            .gain_db = mix.volume_db,
+            .pan = mix.balance,
+            .mute = mix.mute,
+            .solo = mix.solo,
+            .soundfont = i < defaults.track_soundfonts.size() ? defaults.track_soundfonts[i] : loia::nullopt,
+            .bank = track.bank,
+            .program = track.program,
+        };
         if (saved)
             for (const auto &item : saved->tracks)
                 if (item.track == ref) {
                     value = item;
+                    value.bank = track.bank;
+                    value.program = track.program;
                     break;
                 }
         result.tracks.push_back(loia::move(value));
@@ -71,9 +87,17 @@ Result<Step> prepare(EditContext &context, const SetAudioMix &op) {
         loia::any_of(op.tracks.begin(), op.tracks.end(), [](const auto &patch) { return !valid_levels(patch); }))
         return loia::Unexpected(Error{
             .code = ErrorCode::INVALID_ARGUMENT, .message = "mix gain, pan or reverb send is out of range", .reason = Reason::VALUE_RANGE});
-    for (const auto &track : op.tracks)
-        if (track.soundfont || !track.preset.empty())
-            return fail(ErrorCode::INVALID_ARGUMENT, "instrument overrides apply only to audio export");
+    for (const auto &track : op.tracks) {
+        if (!track.preset.empty()) return fail(ErrorCode::UNSUPPORTED, "choosing a preset is not supported");
+        if (track.soundfont) {
+            const auto *name = loia::get_if<loia::String>(&*track.soundfont);
+            if (!name || !name->empty()) {
+                if (!context.document_state()) return fail(ErrorCode::ENGINE_FAILURE, "audio engine state is unavailable");
+                auto idx = context.document_state()->engine->soundfont_index(*track.soundfont);
+                if (!idx) return loia::Unexpected(idx.error());
+            }
+        }
+    }
     return [patch = op, score = *selection](EditContext &ctx) mutable -> Result<void> {
         patch.score = score;
         return ctx.stage_mix(patch);
@@ -114,6 +138,16 @@ Result<void> EditContext::stage_mix(const SetAudioMix &patch) {
         it->pan = p.pan.value_or(it->pan);
         it->mute = p.mute.value_or(it->mute);
         it->solo = p.solo.value_or(it->solo);
+        if (p.soundfont) {
+            const auto *name = loia::get_if<loia::String>(&*p.soundfont);
+            if (name && name->empty()) {
+                it->soundfont.reset();
+            } else {
+                auto idx = document_->engine->soundfont_index(*p.soundfont);
+                if (!idx) return loia::Unexpected(idx.error());
+                it->soundfont = document_->engine->soundfont_display_name(static_cast<loia::usize>(*idx));
+            }
+        }
     }
     if (!mixes_) mixes_ = document_->mixes;
     for (auto &item : *mixes_)

@@ -1951,3 +1951,122 @@ TEST("Export470/EscapesCustomInstrumentNameFormatAndPreservesRichMarkup") {
     master_of(**bad).parts().front()->instrument()->set_long_name("Flute & G");
     expect_470_refused(**bad, "", "B470_UNSUPPORTED_FEATURE", {}, false, false);
 }
+
+TEST("Export470/LyricsManualOffsetPreservesRenderedYPosition") {
+    using namespace engrave::score;
+    constexpr loia::StrView xml = R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
+<Style><maskSlurs>0</maskSlurs><maskTies>0</maskTies></Style>
+<Part id="1"><eid>P_P</eid><Staff><eid>S_S</eid><StaffType group="pitched"/></Staff>
+<Instrument id="voice"><instrumentId>voice.vocals</instrumentId><trackName>Voice</trackName><Channel><program value="52"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><eid>M_M</eid><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>quarter</durationType>
+<Lyrics><eid>L_1</eid><offset x="-1.31" y="0"/><text>below</text></Lyrics>
+<Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>
+<Chord><durationType>quarter</durationType>
+<Lyrics><eid>L_2</eid><placement>above</placement><offset x="0.5" y="-0.25"/><text>above</text></Lyrics>
+<Note><pitch>69</pitch><tpc>17</tpc></Note></Chord>
+<Chord><durationType>quarter</durationType>
+<Lyrics><eid>L_3</eid><offset x="0" y="-3"/><text>cancel</text></Lyrics>
+<Note><pitch>71</pitch><tpc>19</tpc></Note></Chord>
+<Chord><durationType>quarter</durationType>
+<Lyrics><eid>L_4</eid><text>default</text></Lyrics>
+<Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)";
+
+    auto src = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
+    REQUIRE(src, "{}", src.error().message.c_str());
+
+    const auto out500 = (*src)->export_score_with_warnings({.format = engrave::Format::MSCX});
+    const auto out470 = (*src)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    REQUIRE(out500);
+    REQUIRE(out470);
+    for (const auto &w : out470->warnings) {
+        CHECK(w.code == "B470_LYRICS_STACKING_STYLE_DROPPED", "unexpected 4.70 warning: {} ({})", w.code, w.message);
+    }
+
+    // In 4.70, <offset x="0" y="0"/> must still be emitted when 5.00 offset == -default_pos(),
+    // and <placement>above</placement> must appear before <offset> so 4.70 reader uses above default_pos().
+    const auto text470 = as_text(out470->bytes);
+    const auto above_pos = text470.find("<placement>above</placement>");
+    REQUIRE(above_pos.has_value());
+    const auto above_offset_pos = text470.find("<offset ", *above_pos);
+    REQUIRE(above_offset_pos.has_value());
+    CHECK(*above_pos < *above_offset_pos);
+
+    auto re500 = g_engine->open(out500->bytes, {.format = engrave::Format::MSCX});
+    auto re470 = g_engine->open(out470->bytes, {.format = engrave::Format::MSCX});
+    REQUIRE((re500 && re470));
+
+    const engrave::Query filter{.types = loia::Vec<loia::String>::of("Lyrics"), .layout_boxes = true};
+    const auto q500 = (*re500)->query(filter);
+    const auto q470 = (*re470)->query(filter);
+    REQUIRE((q500 && q470));
+    REQUIRE(q500->elements.size() == 4u);
+    REQUIRE(q470->elements.size() == 4u);
+
+    for (loia::usize i = 0; i < 4u; ++i) {
+        INFO("lyric {}", i);
+        REQUIRE((q500->elements[i].box.has_value() && q470->elements[i].box.has_value()));
+        CHECK(loia::abs(q500->elements[i].box->x - q470->elements[i].box->x) < 1e-2);
+        CHECK(loia::abs(q500->elements[i].box->y - q470->elements[i].box->y) < 1e-2);
+        CHECK(loia::abs(q500->elements[i].box->width - q470->elements[i].box->width) < 1e-2);
+        CHECK(loia::abs(q500->elements[i].box->height - q470->elements[i].box->height) < 1e-2);
+    }
+
+    // Also verify 4.70 MSCZ round-trip preserves exact y parity.
+    const auto mscz470 = (*src)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
+    REQUIRE(mscz470);
+    auto re_mscz = g_engine->open(mscz470->bytes);
+    REQUIRE(re_mscz);
+    const auto q_mscz = (*re_mscz)->query(filter);
+    REQUIRE((q_mscz && q_mscz->elements.size() == 4u));
+    for (loia::usize i = 0; i < 4u; ++i) {
+        REQUIRE(q_mscz->elements[i].box.has_value());
+        CHECK(loia::abs(q500->elements[i].box->y - q_mscz->elements[i].box->y) < 1e-2);
+    }
+}
+
+TEST("Export470/SLineStyledPlacementPrecedesOffsetAndPreservesRenderedY") {
+    constexpr loia::StrView xml = R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
+<Style><maskSlurs>0</maskSlurs><maskTies>0</maskTies></Style>
+<Part id="1"><eid>P_P</eid><Staff><eid>S_S</eid><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName><Channel><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><eid>M_M</eid><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><eid>C_1</eid><durationType>half</durationType><Note><eid>N_1</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Chord><eid>C_2</eid><durationType>half</durationType><Note><eid>N_2</eid><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)";
+
+    auto src = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
+    REQUIRE(src, "{}", src.error().message.c_str());
+
+    const engrave::ElementAt start_at{.at = {engrave::MeasureIndex{0}, 0, 0, {0, 1}}, .offset_explicit = true};
+    const engrave::ElementAt end_at{.at = {engrave::MeasureIndex{0}, 0, 0, {1, 2}}, .offset_explicit = true};
+    auto added = (*src)->edit({loia::Vec<engrave::Op>::of(engrave::AddSpanner{"Pedal", start_at, end_at, {}})});
+    REQUIRE((added && !added->rejection && !added->ops[0].created.empty() && added->ops[0].created.front().has_value()));
+    const auto pedal_id = *added->ops[0].created.front();
+    REQUIRE((*src)->edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{pedal_id, "placement", engrave::Enum{"above"}},
+                                                     engrave::SetProperty{pedal_id, "offset", engrave::Point{0.5, -0.5}})}));
+
+    const auto out500 = (*src)->export_score_with_warnings({.format = engrave::Format::MSCX});
+    const auto out470 = (*src)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    REQUIRE((out500 && out470));
+
+    const auto text470 = as_text(out470->bytes);
+    const auto pedal_pos = text470.find("<Pedal>");
+    REQUIRE(pedal_pos.has_value());
+    const auto place_pos = text470.find("<placement>above</placement>", *pedal_pos);
+    const auto offset_pos = text470.find("<offset ", *pedal_pos);
+    REQUIRE((place_pos.has_value() && offset_pos.has_value()));
+    CHECK(*place_pos < *offset_pos);
+
+    auto re500 = g_engine->open(out500->bytes, {.format = engrave::Format::MSCX});
+    auto re470 = g_engine->open(out470->bytes, {.format = engrave::Format::MSCX});
+    REQUIRE((re500 && re470));
+    const engrave::Query filter{.types = loia::Vec<loia::String>::of("Pedal"), .layout_boxes = true};
+    const auto q500 = (*re500)->query(filter);
+    const auto q470 = (*re470)->query(filter);
+    REQUIRE((q500 && q470 && q500->elements.size() == 1u && q470->elements.size() == 1u));
+    REQUIRE((q500->elements[0].box.has_value() && q470->elements[0].box.has_value()));
+    CHECK(loia::abs(q500->elements[0].box->x - q470->elements[0].box->x) < 1e-2);
+    CHECK(loia::abs(q500->elements[0].box->y - q470->elements[0].box->y) < 1e-2);
+}

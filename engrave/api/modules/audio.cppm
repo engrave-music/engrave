@@ -72,6 +72,11 @@ struct TrackMix {
     double pan = 0.0;
     bool mute = false;
     bool solo = false;
+    // Explicit per-track SoundFont override (canonical filename/name); unset uses default.
+    loia::Optional<loia::String> soundfont;
+    // Resolved MIDI bank and program for this track's instrument mapping.
+    loia::Optional<loia::i32> bank;
+    loia::Optional<loia::i32> program;
     bool operator==(const TrackMix &) const = default;
 };
 
@@ -96,7 +101,8 @@ struct TrackMixPatch {
     loia::Optional<double> pan;
     loia::Optional<bool> mute;
     loia::Optional<bool> solo;
-    // Render-only instrument overrides.
+    // Per-track instrument overrides. soundfont applies to both SetAudioMix (empty string clears
+    // override) and AudioOptions; preset is render-only.
     loia::Optional<AssetRef> soundfont;
     loia::String preset;
     // SetAudioMix only. Overrides track.part at this step (ElementId, PartIndex or OpRef).
@@ -116,6 +122,11 @@ struct AudioTrackInfo {
     loia::String instrument_name;
     bool chord_symbols = false; // the part's chord-symbol pseudo track, always muted
     AudioMix mix;               // the document's default for this track
+    // Effective resolved SoundFont filename/name (override or runtime default if configured)
+    // and MIDI bank/program for this track.
+    loia::Optional<loia::String> soundfont;
+    loia::Optional<loia::i32> bank;
+    loia::Optional<loia::i32> program;
 };
 
 struct AudioTracks {
@@ -174,6 +185,8 @@ struct AudioRenderResult {
     loia::u64 clipped_samples = 0; // Individual channel samples exceeding full scale or non-finite.
     loia::u64 nonfinite_samples = 0;
     bool float_wav = false;
+    // Non-clipping render warnings (e.g. AUDIO_PRESET_SUBSTITUTED, AUDIO_SOUNDFONT_FALLBACK).
+    loia::Vec<ExportWarning> warnings;
     loia::Optional<ExportWarning> clipping_warning() const;
 };
 

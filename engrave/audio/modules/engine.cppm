@@ -19,6 +19,12 @@ export namespace engrave::base::audio::synth {
 
 struct Fluid;
 
+struct PresetSubstitution {
+    midi::Program requested;
+    loia::Optional<midi::Program> actual;
+    bool operator==(const PresetSubstitution &) const = default;
+};
+
 // Installs the log sink and runs FluidSynth's lazy process-global setup (tables,
 // dither) exactly once. Owner thread only, before any synth renders on another
 // thread: FluidSynth is built with NO_THREADS, so its own one-time guard and log
@@ -67,6 +73,8 @@ struct FluidTrack {
 
     bool is_valid() const;
 
+    inline const loia::Vec<PresetSubstitution> &preset_substitutions() const noexcept { return preset_substitutions_; }
+
 private:
     struct KeyTuning {
         loia::Vec<int> keys;
@@ -114,6 +122,7 @@ private:
     FluidSequencer sequencer_;
     loia::FlatSet<loia::String> sfont_paths_;
     loia::Optional<midi::Program> preset_;
+    loia::Vec<PresetSubstitution> preset_substitutions_;
 
     KeyTuning tuning_;
 
@@ -134,6 +143,10 @@ struct FluidTrackSource {
     loia::Expected<void, StoreLimit> apply_input_params(const AudioInputParams &required_params);
 
     inline bool initialized() const { return synth_.has_value(); }
+
+    inline loia::Span<const synth::PresetSubstitution> preset_substitutions() const noexcept {
+        return synth_ ? (*synth_)->preset_substitutions().as_span() : loia::Span<const synth::PresetSubstitution>{};
+    }
 
     inline void set_output_spec(const OutputSpec &spec) {
         if (synth_) {
@@ -287,6 +300,11 @@ struct OfflineRenderSession {
     inline loia::usize track_count() const noexcept { return tracks_.size(); }
 
     inline const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
+
+    inline loia::Span<const synth::PresetSubstitution> last_track_preset_substitutions() const noexcept {
+        return !tracks_.empty() && tracks_.back().source ? (*tracks_.back().source)->preset_substitutions() :
+                                                           loia::Span<const synth::PresetSubstitution>{};
+    }
 private:
     Levels levels_;
 

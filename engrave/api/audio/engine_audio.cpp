@@ -63,6 +63,7 @@ struct EngineAudio::State {
     bool services_initialized = false;
     int sample_rate_value = ::engrave::runtime::k_default_sample_rate;
     int audio_threads = 0;
+    loia::Vec<loia::String> soundfont_display_names;
     // Started by the first render that fans out; idle between renders.
     loia::Optional<loia::Box<engine::WorkerPool>> synthesis_pool;
     // Held from prepare_score_audio() until its render session is gone. The
@@ -77,7 +78,8 @@ OfflineRenderJob::OfflineRenderJob(OfflineRenderJob &&other) noexcept
     : state_(loia::exchange(other.state_, nullptr)), owns_lane_(loia::exchange(other.owns_lane_, false)), session_(other.session_.take()),
       format_(other.format_), soundtrack_format_(loia::move(other.soundtrack_format_)), render_secs_(other.render_secs_),
       total_frames_(other.total_frames_), play_time_(other.play_time_), duration_secs_(other.duration_secs_), max_bytes_(other.max_bytes_),
-      max_write_bytes_(other.max_write_bytes_), async_encode_(other.async_encode_), timing_(other.timing_) {}
+      max_write_bytes_(other.max_write_bytes_), async_encode_(other.async_encode_), timing_(other.timing_),
+      warnings_(loia::move(other.warnings_)) {}
 
 OfflineRenderJob &OfflineRenderJob::operator=(OfflineRenderJob &&other) noexcept {
     if (this == &other) return *this;
@@ -96,6 +98,7 @@ OfflineRenderJob &OfflineRenderJob::operator=(OfflineRenderJob &&other) noexcept
     max_write_bytes_ = other.max_write_bytes_;
     async_encode_ = other.async_encode_;
     timing_ = other.timing_;
+    warnings_ = loia::move(other.warnings_);
     return *this;
 }
 
@@ -109,6 +112,8 @@ bool OfflineRenderJob::ready() const noexcept { return session_.has_value(); }
 loia::usize OfflineRenderJob::synth_track_count() const noexcept { return session_ ? (*session_)->track_count() : 0; }
 
 double OfflineRenderJob::play_time_secs() const noexcept { return play_time_; }
+
+void OfflineRenderJob::append_warning(engrave::ExportWarning warning) { warnings_.push_back(loia::move(warning)); }
 
 EngineAudio::EngineAudio(engrave::base::mpe::ArticulationProfilesRepository &profiles) : state_(loia::make_box<State>(profiles)) {}
 
@@ -310,10 +315,24 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
         return fail(ErrorCode::INVALID_INPUT, "cannot change the audio setup while an audio render is active");
     if (setup.audio_threads < 0)
         return fail(ErrorCode::INVALID_INPUT, loia::format("audio thread count must not be negative: {}", setup.audio_threads));
+    auto resolve_display_names = [&] {
+        loia::Vec<loia::String> names;
+        names.reserve(paths.size());
+        for (loia::usize i = 0; i < paths.size(); ++i) {
+            if (i < setup.soundfont_display_names.size() && !setup.soundfont_display_names[i].empty()) {
+                names.push_back(setup.soundfont_display_names[i]);
+            } else {
+                const loia::StrView fname = engrave::fs::filename(paths[i]);
+                names.push_back(fname.empty() ? paths[i] : loia::String(fname));
+            }
+        }
+        return names;
+    };
     if (state.services_initialized) {
         if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == paths &&
             state.sample_rate_value == setup.sample_rate) {
             state.audio_threads = setup.audio_threads;
+            state.soundfont_display_names = resolve_display_names();
             return {};
         }
         if (state.sample_rate_value != setup.sample_rate) return fail(ErrorCode::INVALID_INPUT, "audio sample rate is fixed");
@@ -392,6 +411,7 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
     state.resources.soundfont_uri = loia::move(default_uri);
     state.resources.soundfont_id = loia::move(default_id);
     state.audio_threads = setup.audio_threads;
+    state.soundfont_display_names = resolve_display_names();
 
     return {};
 }
@@ -656,6 +676,20 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
             }
             return fail(ErrorCode::ENGINE_FAILURE, loia::format("addTrack failed: {}", added.error()));
         }
+        const auto sf_idx = static_cast<loia::usize>(resolved.soundfont);
+        const loia::StrView sf_name = sf_idx < state.soundfont_display_names.size() ? loia::StrView(state.soundfont_display_names[sf_idx]) :
+                                                                                      loia::StrView(params.source.resource_meta.id);
+        for (const auto &sub : session->last_track_preset_substitutions()) {
+            loia::String msg = sub.actual ? loia::format("Track '{}' ({}) in SoundFont '{}': bank {} program {} was not found and was "
+                                                         "substituted with bank {} program {}.",
+                                                         name, track_id.instrument_id, sf_name, sub.requested.bank, sub.requested.program,
+                                                         sub.actual->bank, sub.actual->program) :
+                                            loia::format("Track '{}' ({}) in SoundFont '{}': bank {} program {} was not found (no fallback "
+                                                         "preset available).",
+                                                         name, track_id.instrument_id, sf_name, sub.requested.bank, sub.requested.program);
+            job.warnings_.emplace_back(loia::String(engrave::export_warning_code::audio_preset_substituted), loia::move(msg),
+                                       engrave::ExportWarningObject{"track", track_id.instrument_id});
+        }
     }
 
     {
@@ -843,6 +877,7 @@ engrave::Result<engrave::AudioRenderResult> run_prepared_audio(OfflineRenderJob 
         .clipped_samples = session->levels().clipped_samples,
         .nonfinite_samples = session->levels().nonfinite_samples,
         .float_wav = job.format_ == engrave::AudioFormat::WAV && job.soundtrack_format_.sample_format == AudioSampleFormat::FLOAT32,
+        .warnings = loia::move(job.warnings_),
     };
 }
 

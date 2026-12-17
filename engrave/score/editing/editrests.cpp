@@ -124,6 +124,7 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
     newcr->set_duration_type(d);
     newcr->set_ticks(d.is_measure() ? cr->measure()->stretched_len(cr->staff()) : d.fraction());
     newcr->set_tuplet(cr->tuplet());
+    newcr->delete_all_lyrics();
     if (newcr->is_chord()) {
         const loia::Vec<Chord *> graces = to_chord(newcr)->grace_notes().to_vec();
         to_chord(newcr)->remove_all_grace_notes();

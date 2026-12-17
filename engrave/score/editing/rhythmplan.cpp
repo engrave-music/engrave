@@ -439,8 +439,51 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
         if (old && old->is_chord() && !plan.notes.empty() && plan.graces == GracePolicy::KEEP_ON_SUCCESSOR)
             graces = to_chord(old)->grace_notes().to_vec();
 
-        clear_track_span(onset, track, slice.stop, plan.tuplet, nullptr, target_is_rest);
+        // Warn when overwriting chords discards lyrics (onset overwritten by a rest, or interior chords overwritten) or note spanners.
+        {
+            loia::HashSet<const Spanner *> warned_note_spanners;
+            for (auto *seg = &onset; seg && seg->tick() < slice.stop; seg = seg->next(SegmentType::CHORD_REST)) {
+                auto *cr = seg->element(track);
+                if (!cr || !cr->is_chord()) continue;
+                const bool is_onset = seg->tick() == slice.start;
+                if ((!is_onset || plan.notes.empty()) && !to_chord_rest(cr)->lyrics().empty()) {
+                    auto t = seg->tick();
+                    t.reduce();
+                    applied.warnings.push_back(
+                        {engrave::Severity::WARNING,
+                         loia::format("dropped {} lyric(s) at {}/{} on staff {} voice {} because the chord was overwritten{}",
+                                      to_chord_rest(cr)->lyrics().size(), t.numerator64(), t.denominator64(), track2staff(track) + 1,
+                                      track2voice(track) + 1, plan.notes.empty() ? " by a rest" : "")});
+                }
+                for (const Note *note : to_chord(cr)->notes()) {
+                    for (const Spanner *sp : note->spanner_for()) {
+                        if (warned_note_spanners.insert(sp).second) {
+                            auto t = cr->tick();
+                            t.reduce();
+                            applied.warnings.push_back(
+                                {engrave::Severity::WARNING,
+                                 loia::format("dropped {} at {}/{} on staff {} voice {} because its note was replaced", sp->type_name(),
+                                              t.numerator64(), t.denominator64(), track2staff(track) + 1, track2voice(track) + 1)});
+                        }
+                    }
+                    for (const Spanner *sp : note->spanner_back()) {
+                        if (warned_note_spanners.insert(sp).second) {
+                            auto t = cr->tick();
+                            t.reduce();
+                            applied.warnings.push_back(
+                                {engrave::Severity::WARNING,
+                                 loia::format("dropped {} ending at {}/{} on staff {} voice {} because its note was replaced",
+                                              sp->type_name(), t.numerator64(), t.denominator64(), track2staff(track) + 1,
+                                              track2voice(track) + 1)});
+                        }
+                    }
+                }
+            }
+        }
+
+        clear_track_span(onset, track, slice.stop, plan.tuplet, nullptr, target_is_rest, &applied.warnings);
         auto tick = slice.start;
+        ChordRest *first_piece = nullptr;
         for (const auto &duration : slice.pieces) {
             ChordRest *piece;
             if (plan.notes.empty()) {
@@ -477,10 +520,70 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVe
                 graces.clear();
                 if (plan.kit) update_percussion_notes(chord, plan.kit);
             }
+            if (!first_piece) first_piece = piece;
             for (auto *lyric : carried_lyrics) score->change_parent(lyric, piece, piece->staff_idx());
             carried_lyrics.clear();
             applied.chord_rests.push_back(piece);
             tick += piece->actual_ticks();
+        }
+        // Re-anchor surviving non-grace slurs at slice.start to the replacement chord (preserving surviving grace
+        // anchors by identity), or drop with a warning if overwritten by a rest or if a grace endpoint was removed.
+        if (first_piece) {
+            const auto is_live_grace = [](const EngravingItem *item) {
+                if (!item || !item->is_chord()) return false;
+                const auto *ch = to_chord(item);
+                if (!ch->is_grace()) return false;
+                const auto *parent = ch->ownership_parent();
+                if (!parent || !parent->is_chord()) return false;
+                const auto *owner = to_chord(parent);
+                const auto *seg = owner->segment();
+                return seg && seg->element(owner->track()) == owner;
+            };
+            const auto slurs = score->spanner_map().find_overlapping(slice.start.ticks(), slice.start.ticks());
+            for (const auto &entry : slurs) {
+                Spanner *sp = entry.value;
+                if (!sp || !sp->is_slur()) continue;
+                const bool at_start = sp->track() == track && sp->tick() == slice.start;
+                const bool at_end = sp->effective_track2() == track && sp->tick2() == slice.start;
+                if (!at_start && !at_end) continue;
+                const bool start_dead_grace = at_start && sp->start_element() && sp->start_element()->is_chord() &&
+                                              to_chord(sp->start_element())->is_grace() && !is_live_grace(sp->start_element());
+                const bool end_dead_grace = at_end && sp->end_element() && sp->end_element()->is_chord() &&
+                                            to_chord(sp->end_element())->is_grace() && !is_live_grace(sp->end_element());
+                if (first_piece->is_chord() && !start_dead_grace && !end_dead_grace) {
+                    for (EngravingObject *link : sp->link_list()) {
+                        auto *lsp = to_spanner(link);
+                        if (at_start && !is_live_grace(lsp->start_element())) {
+                            if (auto *cr = lsp->score()->find_cr(slice.start, lsp->track()); cr && cr->is_chord()) {
+                                if (auto *prev = lsp->start_element(); prev && prev->is_chord() && prev != cr)
+                                    to_chord(prev)->remove_starting_spanner(lsp);
+                                lsp->set_start_element(cr);
+                                to_chord(cr)->add_starting_spanner(lsp);
+                            }
+                        }
+                        if (at_end && !is_live_grace(lsp->end_element())) {
+                            if (auto *cr = lsp->score()->find_cr(slice.start, lsp->effective_track2()); cr && cr->is_chord()) {
+                                if (auto *prev = lsp->end_element(); prev && prev->is_chord() && prev != cr)
+                                    to_chord(prev)->remove_ending_spanner(lsp);
+                                lsp->set_end_element(cr);
+                                to_chord(cr)->add_ending_spanner(lsp);
+                            }
+                        }
+                    }
+                } else {
+                    auto t1 = sp->tick();
+                    auto t2 = sp->tick2();
+                    t1.reduce();
+                    t2.reduce();
+                    applied.warnings.push_back(
+                        {engrave::Severity::WARNING,
+                         loia::format("dropped {} spanning {}/{}..{}/{} on staff {} voice {} because an endpoint was {}", sp->type_name(),
+                                      t1.numerator64(), t1.denominator64(), t2.numerator64(), t2.denominator64(), track2staff(track) + 1,
+                                      track2voice(track) + 1,
+                                      first_piece->is_chord() ? "removed with its grace chord" : "overwritten by a rest")});
+                    score->remove_element_linked(sp);
+                }
+            }
         }
         LOIA_DEBUG_ASSERT(tick == slice.stop);
     };

@@ -8,7 +8,9 @@
 module engrave.api.internal.audio;
 
 import loia;
+import engrave.audio;
 import engrave.base;
+import engrave.mpe;
 import engrave.score.dom;
 import engrave.score.playback;
 
@@ -62,6 +64,14 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const Score *score) {
     }
 
     loia::Vec<ScoreAudioTrackInfo> result;
+    auto resolve_program = [](const engrave::base::mpe::PlaybackSetupData &setup_data, ScoreAudioTrackInfo &info) {
+        if (!setup_data.is_valid()) return;
+        const auto &programs = engrave::base::audio::synth::find_programs(setup_data);
+        if (!programs.empty()) {
+            info.bank = programs.front().bank;
+            info.program = programs.front().program;
+        }
+    };
     loia::usize part_index = 0;
     for (const Part *part : score->parts()) {
         if (!part) {
@@ -82,6 +92,9 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const Score *score) {
             info.instrument_name = instrument->track_name();
             info.chord_symbols = false;
             info.part_index = part_index;
+            if (instrument) {
+                resolve_program(engrave::score::resolve_instrument_setup_data(instrument), info);
+            }
             result.push_back(loia::move(info));
         }
 
@@ -95,6 +108,9 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const Score *score) {
             info.instrument_name = "Chords." + info.part_name;
             info.chord_symbols = true;
             info.part_index = part_index;
+            if (const Instrument *instrument = part->instrument()) {
+                resolve_program(engrave::score::resolve_chord_symbols_setup_data(instrument), info);
+            }
             result.push_back(loia::move(info));
         }
 
@@ -114,6 +130,9 @@ loia::Optional<ExcerptMixOverrides> read_mix_overrides(loia::Span<const loia::u8
     result.reverb = (*settings)["reverb"].try_bool();
     if (auto send = (*settings)["reverbSend"].try_f64(); send && *send >= 0 && *send <= 1) result.reverb_send = *send;
     for_each_track(*settings, [&](auto key, loia::JsonRef track) {
+        if (const auto sf = track["soundfont"].try_str()) {
+            result.track_soundfonts.emplace(key, loia::String(*sf));
+        }
         result.tracks.emplace(loia::move(key), read_levels(track["out"], track["soloMuteState"]));
     });
     return result;
@@ -141,6 +160,8 @@ ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
         result.reverb = settings->reverb.value_or(result.reverb);
         result.reverb_send = settings->reverb_send.value_or(result.reverb_send);
         for (const auto &[key, patch] : settings->tracks) apply_levels(result.tracks[key], patch);
+        for (const auto &[key, sf] : settings->track_soundfonts)
+            if (!sf.empty()) result.track_soundfonts[key] = sf;
         break;
     }
     return result;
@@ -155,19 +176,31 @@ ScoreAudioDefaultMix score_audio_default_mix(const ScoreAudioSettings &defaults,
         mix.reverb_send = excerpt->reverb_send.value_or(mix.reverb_send);
     }
     mix.tracks.reserve(tracks.size());
+    mix.track_soundfonts.reserve(tracks.size());
     for (const auto &track : tracks) {
         const TrackIdentityKey key{track.part_id, track.instrument_id};
         AudioMix output{.mute = track.chord_symbols};
+        loia::Optional<loia::String> sf;
         if (const auto parent = defaults.tracks.find(key); parent != defaults.tracks.end()) {
             output = parent->second;
         }
+        if (const auto parent_sf = defaults.track_soundfonts.find(key); parent_sf != defaults.track_soundfonts.end()) {
+            sf = parent_sf->second;
+        }
         if (excerpt) {
-            // Linked parts inherit levels but own their track switches.
+            // Linked parts inherit levels and soundfont overrides but own their track switches.
             output.mute = track.chord_symbols;
             output.solo = false;
             if (const auto found = excerpt->tracks.find(key); found != excerpt->tracks.end()) apply_levels(output, found->second);
+            if (const auto found_sf = excerpt->track_soundfonts.find(key); found_sf != excerpt->track_soundfonts.end()) {
+                if (found_sf->second.empty())
+                    sf.reset();
+                else
+                    sf = found_sf->second;
+            }
         }
         mix.tracks.push_back(output);
+        mix.track_soundfonts.push_back(loia::move(sf));
     }
     return mix;
 }

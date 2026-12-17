@@ -265,11 +265,15 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) const {
     auto selected = select_score(*DocAccess::impl(*this).master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     const auto tracks = runtime::score_audio_track_info(*selected);
+    const auto &engine = *DocAccess::impl(*this).engine;
+    const loia::Optional<loia::String> default_soundfont =
+        !engine.soundfonts().empty() ? loia::Optional<loia::String>(engine.soundfont_display_name(0)) : loia::nullopt;
     AudioTracks result;
     result.master = mix->master;
     for (loia::usize i = 0; i < tracks.size(); ++i) {
         const auto &track = tracks[i];
         const auto &m = mix->tracks[i];
+        loia::Optional<loia::String> resolved_sf = (m.soundfont && !m.soundfont->empty()) ? m.soundfont : default_soundfont;
         result.tracks.push_back({m.track,
                                  static_cast<loia::i32>(i),
                                  static_cast<loia::i32>(track.part_index),
@@ -278,7 +282,10 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) const {
                                  track.part_name,
                                  track.instrument_name,
                                  track.chord_symbols,
-                                 {m.gain_db, m.pan, m.mute, m.solo}});
+                                 {m.gain_db, m.pan, m.mute, m.solo},
+                                 loia::move(resolved_sf),
+                                 m.bank,
+                                 m.program});
     }
     return result;
 }

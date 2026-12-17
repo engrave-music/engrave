@@ -339,12 +339,25 @@ void FluidTrack::setup_sound(const PlaybackSetupData &setup_data) {
 #endif
     FLUID_SETUP(fluid_synth_activate_key_tuning, 0, 0, "standard", nullptr, true);
 
+    preset_substitutions_.clear();
+
     auto setup_channel = [this](const midi::channel_t channel_idx, const midi::Program &program) {
         if (OfflineCancellation::requested()) return;
         FLUID_SETUP(fluid_synth_set_interp_method, channel_idx, FLUID_INTERP_DEFAULT);
         FLUID_SETUP(fluid_synth_pitch_wheel_sens, channel_idx, 24);
         FLUID_SETUP(fluid_synth_bank_select, channel_idx, program.bank);
         FLUID_SETUP(fluid_synth_program_change, channel_idx, program.program);
+        fluid_preset_t *preset = fluid_synth_get_channel_preset(fluid_->synth, channel_idx);
+        loia::Optional<midi::Program> actual;
+        if (preset) {
+            actual = midi::Program(fluid_preset_get_banknum(preset), fluid_preset_get_num(preset));
+        }
+        if (!actual || *actual != program) {
+            const PresetSubstitution sub{program, actual};
+            if (loia::find(preset_substitutions_.begin(), preset_substitutions_.end(), sub) == preset_substitutions_.end()) {
+                preset_substitutions_.push_back(sub);
+            }
+        }
         FLUID_SETUP(fluid_synth_cc, channel_idx, 7, ::default_midi_volume);
         FLUID_SETUP(fluid_synth_cc, channel_idx, engrave::base::midi::expression_controller, sequencer_.natural_expression_level());
         FLUID_SETUP(fluid_synth_cc, channel_idx, 74, 0);

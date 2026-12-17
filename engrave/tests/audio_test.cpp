@@ -865,3 +865,325 @@ TEST("RuntimeAssets/MissingRetainedSoundFontFailsRenderInsteadOfProducingSilence
     REQUIRE(!rendered);
     CHECK(rendered.error().code == engrave::ErrorCode::ENGINE_FAILURE);
 }
+
+namespace {
+
+// Builds a tiny valid SF2 containing a single preset (bank 0, program 0) backed
+// by a short sine sample, so tests can exercise per-track SoundFont routing and
+// FluidSynth bank/program substitution without external extra SoundFonts.
+loia::Vec<loia::u8> make_minimal_bank0_sf2() {
+    const auto push_u16 = [](loia::Vec<loia::u8> &out, loia::u16 v) {
+        out.push_back(static_cast<loia::u8>(v & 0xFFu));
+        out.push_back(static_cast<loia::u8>((v >> 8) & 0xFFu));
+    };
+    const auto push_u32 = [](loia::Vec<loia::u8> &out, loia::u32 v) {
+        out.push_back(static_cast<loia::u8>(v & 0xFFu));
+        out.push_back(static_cast<loia::u8>((v >> 8) & 0xFFu));
+        out.push_back(static_cast<loia::u8>((v >> 16) & 0xFFu));
+        out.push_back(static_cast<loia::u8>((v >> 24) & 0xFFu));
+    };
+    const auto push_fourcc = [](loia::Vec<loia::u8> &out, loia::StrView tag) {
+        for (loia::usize i = 0; i < 4; ++i) out.push_back(static_cast<loia::u8>(tag[i]));
+    };
+    const auto push_padded = [](loia::Vec<loia::u8> &out, loia::StrView text, loia::usize width) {
+        for (loia::usize i = 0; i < width; ++i) out.push_back(i < text.size() ? static_cast<loia::u8>(text[i]) : 0);
+    };
+    const auto make_chunk = [&](loia::StrView tag, loia::Span<const loia::u8> body) {
+        loia::Vec<loia::u8> out;
+        push_fourcc(out, tag);
+        push_u32(out, static_cast<loia::u32>(body.size()));
+        out.append_range(body);
+        if (body.size() & 1u) out.push_back(0);
+        return out;
+    };
+    const auto make_list = [&](loia::StrView form, loia::Span<const loia::u8> body) {
+        loia::Vec<loia::u8> payload;
+        push_fourcc(payload, form);
+        payload.append_range(body);
+        return make_chunk("LIST", payload);
+    };
+
+    // INFO list
+    loia::Vec<loia::u8> ifil;
+    push_u16(ifil, 2);
+    push_u16(ifil, 1);
+    const loia::StrView isng_str("EMU8000\0", 8);
+    const loia::StrView inam_str("MinimalBank0\0\0", 14);
+    loia::Vec<loia::u8> info_body;
+    info_body.append_range(make_chunk("ifil", ifil));
+    info_body.append_range(make_chunk("isng", isng_str.as_bytes()));
+    info_body.append_range(make_chunk("INAM", inam_str.as_bytes()));
+    const auto info = make_list("INFO", info_body);
+
+    // sdta list: 128 samples of sine wave + 64 trailing zeros (SF2 requires >= 46 zeros).
+    loia::Vec<loia::u8> smpl;
+    for (int i = 0; i < 128; ++i) {
+        const double angle = 2.0 * 3.14159265358979323846 * double(i) / 32.0;
+        const auto s = static_cast<loia::i16>(loia::sin(angle) * 20000.0);
+        push_u16(smpl, static_cast<loia::u16>(s));
+    }
+    for (int i = 0; i < 64; ++i) push_u16(smpl, 0);
+    const auto sdta = make_list("sdta", make_chunk("smpl", smpl));
+
+    // pdta list
+    loia::Vec<loia::u8> phdr;
+    push_padded(phdr, "Piano", 20);
+    push_u16(phdr, 0); // preset
+    push_u16(phdr, 0); // bank
+    push_u16(phdr, 0); // bag
+    push_u32(phdr, 0);
+    push_u32(phdr, 0);
+    push_u32(phdr, 0);
+    push_padded(phdr, "EOP", 20);
+    push_u16(phdr, 0);
+    push_u16(phdr, 0);
+    push_u16(phdr, 1);
+    push_u32(phdr, 0);
+    push_u32(phdr, 0);
+    push_u32(phdr, 0);
+
+    loia::Vec<loia::u8> pbag;
+    push_u16(pbag, 0);
+    push_u16(pbag, 0);
+    push_u16(pbag, 1);
+    push_u16(pbag, 0);
+
+    loia::Vec<loia::u8> pmod(10);
+
+    loia::Vec<loia::u8> pgen;
+    push_u16(pgen, 41); // instrument
+    push_u16(pgen, 0);
+    push_u16(pgen, 0);
+    push_u16(pgen, 0);
+
+    loia::Vec<loia::u8> inst;
+    push_padded(inst, "Inst", 20);
+    push_u16(inst, 0);
+    push_padded(inst, "EOI", 20);
+    push_u16(inst, 1);
+
+    loia::Vec<loia::u8> ibag;
+    push_u16(ibag, 0);
+    push_u16(ibag, 0);
+    push_u16(ibag, 2);
+    push_u16(ibag, 0);
+
+    loia::Vec<loia::u8> imod(10);
+
+    loia::Vec<loia::u8> igen;
+    push_u16(igen, 54); // sampleModes = loop continuously
+    push_u16(igen, 1);
+    push_u16(igen, 53); // sampleID
+    push_u16(igen, 0);
+    push_u16(igen, 0);
+    push_u16(igen, 0);
+
+    loia::Vec<loia::u8> shdr;
+    push_padded(shdr, "Sine", 20);
+    push_u32(shdr, 0);     // start
+    push_u32(shdr, 128);   // end
+    push_u32(shdr, 0);     // startLoop
+    push_u32(shdr, 64);    // endLoop
+    push_u32(shdr, 44100); // sampleRate
+    shdr.push_back(60);    // origPitch
+    shdr.push_back(0);     // pitchCorrection
+    push_u16(shdr, 0);     // sampleLink
+    push_u16(shdr, 1);     // monoSample
+    for (int i = 0; i < 46; ++i) shdr.push_back(0);
+
+    loia::Vec<loia::u8> pdta_body;
+    pdta_body.append_range(make_chunk("phdr", phdr));
+    pdta_body.append_range(make_chunk("pbag", pbag));
+    pdta_body.append_range(make_chunk("pmod", pmod));
+    pdta_body.append_range(make_chunk("pgen", pgen));
+    pdta_body.append_range(make_chunk("inst", inst));
+    pdta_body.append_range(make_chunk("ibag", ibag));
+    pdta_body.append_range(make_chunk("imod", imod));
+    pdta_body.append_range(make_chunk("igen", igen));
+    pdta_body.append_range(make_chunk("shdr", shdr));
+    const auto pdta = make_list("pdta", pdta_body);
+
+    loia::Vec<loia::u8> riff_body;
+    push_fourcc(riff_body, "sfbk");
+    riff_body.append_range(info);
+    riff_body.append_range(sdta);
+    riff_body.append_range(pdta);
+    return make_chunk("RIFF", riff_body);
+}
+
+} // namespace
+
+TEST("Audio/PerTrackMixSoundFontRoutingAndPresetSubstitutionWarnings", loia::test::Tag::Serial) {
+    using namespace engrave::runtime::test;
+    namespace fs = engrave::fs;
+    if (g_soundfonts.empty()) SKIP("pass at least one SoundFont");
+
+    const auto minimal_sf2 = detail::temp_file("minimal-bank0.sf2");
+    const auto cleanup = loia::make_defer([&] { loia::ignore = fs::remove(minimal_sf2); });
+    const auto sf2_bytes = make_minimal_bank0_sf2();
+    REQUIRE(fs::write_file_bytes(minimal_sf2, sf2_bytes));
+
+    const ManagedTestEngine managed(loia::Vec<loia::String>::of(g_soundfonts[0], minimal_sf2));
+    const loia::String gm_name(fs::filename(g_soundfonts[0]));
+    const loia::String min_name(fs::filename(minimal_sf2));
+
+    constexpr loia::StrView score_xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName>
+<Channel><program value="0"/></Channel></Instrument></Part>
+<Part id="2"><Staff id="2"><StaffType group="percussion"/></Staff>
+<Instrument id="drumset"><instrumentId>drum.group.set</instrumentId><trackName>Drumset</trackName><useDrumset>1</useDrumset>
+<Channel><controller ctrl="0" value="1"/><controller ctrl="32" value="0"/><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Rest><durationType>half</durationType></Rest></voice></Measure></Staff>
+<Staff id="2"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>half</durationType><Note><pitch>36</pitch><tpc>14</tpc></Note></Chord>
+<Rest><durationType>half</durationType></Rest></voice></Measure></Staff>
+</Score></museScore>)";
+
+    auto doc = g_engine->open(score_xml.as_bytes());
+    REQUIRE(doc, "{}", doc.error().message);
+
+    // 1. Default render uses GM SoundFont (index 0): Drumset bank 128 prog 0 resolves cleanly without warnings.
+    auto tracks = (*doc)->audio_tracks();
+    REQUIRE((tracks && tracks->tracks.size() == 2u));
+    CHECK(tracks->tracks[0].soundfont == loia::Optional<loia::String>(gm_name));
+    CHECK(tracks->tracks[0].bank == loia::Optional<int>(0));
+    CHECK(tracks->tracks[0].program == loia::Optional<int>(0));
+    CHECK(tracks->tracks[1].soundfont == loia::Optional<loia::String>(gm_name));
+    CHECK(tracks->tracks[1].bank == loia::Optional<int>(128));
+    CHECK(tracks->tracks[1].program == loia::Optional<int>(0));
+
+    const auto baseline = detail::render_audio(**doc, {});
+    REQUIRE(!baseline.bytes.empty());
+    CHECK(baseline.result.warnings.empty());
+
+    // 2. Route Piano to minimal-bank0.sf2 via SetAudioMix -> persists in MSCZ, changes render, matches per-render override.
+    auto mix = (*doc)->audio_mix();
+    REQUIRE((mix && mix->tracks.size() == 2u));
+    engrave::SetAudioMix piano_override;
+    engrave::TrackMixPatch piano_patch;
+    piano_patch.track = mix->tracks[0].track;
+    piano_patch.soundfont = loia::String(fs::stem(minimal_sf2));
+    piano_override.tracks.push_back(loia::move(piano_patch));
+    const auto set_ok = (*doc)->set_audio_mix(piano_override);
+    REQUIRE((set_ok && !set_ok->rejection));
+    CHECK((*doc)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>(min_name));
+    CHECK((*doc)->audio_tracks()->tracks[0].soundfont == loia::Optional<loia::String>(min_name));
+    CHECK((*doc)->audio_tracks()->tracks[1].soundfont == loia::Optional<loia::String>(gm_name));
+
+    const auto routed = detail::render_audio(**doc, {});
+    REQUIRE(!routed.bytes.empty());
+    CHECK(routed.bytes != baseline.bytes);
+    CHECK(routed.result.warnings.empty());
+
+    // Reopening from MSCZ preserves the per-track SoundFont override and renders identically.
+    const auto saved = (*doc)->export_score({.format = engrave::Format::MSCZ});
+    REQUIRE(saved);
+    auto reopened = g_engine->open(*saved);
+    REQUIRE(reopened);
+    CHECK((*reopened)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>(min_name));
+    CHECK(detail::render_audio(**reopened, {}).bytes == routed.bytes);
+
+    // 3. Route Drumset (bank 128, prog 0) to minimal-bank0.sf2 -> emits AUDIO_PRESET_SUBSTITUTED warning!
+    engrave::SetAudioMix drum_override;
+    engrave::TrackMixPatch drum_patch;
+    drum_patch.track = mix->tracks[1].track;
+    drum_patch.soundfont = min_name;
+    drum_override.tracks.push_back(loia::move(drum_patch));
+    const auto set_drum = (*doc)->set_audio_mix(drum_override);
+    REQUIRE((set_drum && !set_drum->rejection));
+
+    const auto substituted = detail::render_audio(**doc, {});
+    REQUIRE(!substituted.bytes.empty());
+    CHECK(loia::any_of(substituted.result.warnings.span(), [&](const engrave::ExportWarning &w) {
+        return w.code == engrave::export_warning_code::audio_preset_substituted && w.message.contains("bank 128 program 0") &&
+               w.message.contains(min_name);
+    }));
+
+    // 4. Reloading the saved score in an engine without minimal-bank0.sf2 emits AUDIO_SOUNDFONT_FALLBACK and still renders.
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
+    auto fallback_doc = g_engine->open(*saved);
+    REQUIRE(fallback_doc);
+    const auto fallback = detail::render_audio(**fallback_doc, {});
+    REQUIRE(!fallback.bytes.empty());
+    CHECK(fallback.bytes == baseline.bytes);
+    CHECK(loia::any_of(fallback.result.warnings.span(), [&](const engrave::ExportWarning &w) {
+        return w.code == engrave::export_warning_code::audio_soundfont_fallback && w.message.contains(min_name);
+    }));
+}
+
+TEST("Audio/DuplicateSoundFontFilenamesRejectAmbiguityAndSurviveReorder", loia::test::Tag::Serial) {
+    using namespace engrave::runtime::test;
+    namespace fs = engrave::fs;
+    if (g_soundfonts.empty()) SKIP("pass at least one SoundFont");
+
+    const auto base_dir = detail::temp_file("dup-sf-dirs");
+    const auto dir_a = fs::join(base_dir, "dirA");
+    const auto dir_b = fs::join(base_dir, "dirB");
+    const auto sf_a = fs::join(dir_a, "SharedName.sf2");
+    const auto sf_b = fs::join(dir_b, "SharedName.sf2");
+    const auto cleanup = loia::make_defer([&] { loia::ignore = fs::remove_all(base_dir); });
+    REQUIRE(fs::create_directories(dir_a).has_value());
+    REQUIRE(fs::create_directories(dir_b).has_value());
+    REQUIRE(fs::copy_file(g_soundfonts[0], sf_a, true));
+    REQUIRE(fs::write_file_bytes(sf_b, make_minimal_bank0_sf2()));
+
+    const ManagedTestEngine managed(loia::Vec<loia::String>::of(sf_a, sf_b));
+    constexpr loia::StrView score_xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName>
+<Channel><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Rest><durationType>half</durationType></Rest></voice></Measure></Staff>
+</Score></museScore>)";
+    auto doc = g_engine->open(score_xml.as_bytes());
+    REQUIRE(doc);
+    const auto track = (*doc)->audio_mix()->tracks.front().track;
+
+    // Ambiguous filename "SharedName.sf2" must be rejected rather than silently picking index 0.
+    engrave::SetAudioMix ambiguous;
+    engrave::TrackMixPatch amb_patch;
+    amb_patch.track = track;
+    amb_patch.soundfont = loia::String("SharedName.sf2");
+    ambiguous.tracks.push_back(loia::move(amb_patch));
+    const auto amb_res = (*doc)->set_audio_mix(ambiguous);
+    REQUIRE(!amb_res);
+    CHECK(amb_res.error().code == engrave::ErrorCode::INVALID_ARGUMENT);
+    CHECK(amb_res.error().message.contains("ambiguous"));
+
+    // Selecting dirB/SharedName.sf2 by canonical path persists an unambiguous path and renders dirB audio.
+    engrave::SetAudioMix select_b;
+    engrave::TrackMixPatch b_patch;
+    b_patch.track = track;
+    b_patch.soundfont = sf_b;
+    select_b.tracks.push_back(loia::move(b_patch));
+    const auto ok_b = (*doc)->set_audio_mix(select_b);
+    REQUIRE((ok_b && !ok_b->rejection));
+    const auto persisted = (*doc)->audio_mix()->tracks.front().soundfont;
+    REQUIRE(persisted.has_value());
+    CHECK(*persisted != "SharedName.sf2");
+
+    const auto render_b_before = detail::render_audio(**doc, {});
+    REQUIRE(!render_b_before.bytes.empty());
+
+    // Reorder SoundFonts to [sf_b, sf_a]: saved canonical path still routes to sf_b, and exact registry
+    // name "SharedName" still resolves to sf_a (not sf_b at index 0!).
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(sf_b, sf_a)));
+    CHECK(detail::render_audio(**doc, {}).bytes == render_b_before.bytes);
+
+    engrave::TrackMixPatch by_reg_a;
+    by_reg_a.track = track;
+    by_reg_a.soundfont = loia::String("SharedName");
+    const auto render_a_by_reg = detail::render_audio(**doc, {.tracks = loia::Vec<engrave::TrackMixPatch>::of(by_reg_a)});
+    engrave::TrackMixPatch by_path_a;
+    by_path_a.track = track;
+    by_path_a.soundfont = sf_a;
+    const auto render_a_by_path = detail::render_audio(**doc, {.tracks = loia::Vec<engrave::TrackMixPatch>::of(by_path_a)});
+    CHECK(render_a_by_reg.bytes == render_a_by_path.bytes);
+    CHECK(render_a_by_reg.bytes != render_b_before.bytes);
+}

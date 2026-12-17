@@ -165,10 +165,22 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
     if (const auto error = mix_error(options.master_volume_db, options.master_balance, "master")) return loia::Unexpected(*error);
 
     loia::Vec<runtime::ResolvedTrackMix> tracks(mix.tracks.size());
+    loia::Vec<loia::Optional<ExportWarning>> fallback_warnings(mix.tracks.size());
     auto seen = loia::Vec<loia::u8>::filled(tracks.size(), 0);
+    const loia::String default_sf_name = engine.soundfont_display_name(0);
     for (loia::usize i = 0; i < tracks.size(); ++i) {
         const auto &m = mix.tracks[i];
         tracks[i].mix = {m.gain_db, m.pan, m.mute, m.solo};
+        if (m.soundfont && !m.soundfont->empty()) {
+            if (auto idx = engine.soundfont_index(AssetRef{*m.soundfont})) {
+                tracks[i].soundfont = *idx;
+            } else {
+                fallback_warnings[i].emplace(loia::String(export_warning_code::audio_soundfont_fallback),
+                                             loia::format("Track ({}): configured SoundFont '{}' is not loaded; falling back to '{}'.",
+                                                          m.track.instrument_id, *m.soundfont, default_sf_name),
+                                             ExportWarningObject{"track", m.track.instrument_id});
+            }
+        }
     }
     for (const auto &patch : options.tracks) {
         if (patch.part) return fail(ErrorCode::INVALID_ARGUMENT, "live part selectors apply only to mix edits");
@@ -182,7 +194,13 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
         track.mix = {patch.gain_db.value_or(it->gain_db), patch.pan.value_or(it->pan), patch.mute.value_or(it->mute),
                      patch.solo.value_or(it->solo)};
         if (patch.soundfont) {
-            LOIA_TRY_ASSIGN(track.soundfont, engine.soundfont_index(*patch.soundfont));
+            const auto *name = loia::get_if<loia::String>(&*patch.soundfont);
+            if (name && name->empty()) {
+                track.soundfont = 0;
+            } else {
+                LOIA_TRY_ASSIGN(track.soundfont, engine.soundfont_index(*patch.soundfont));
+            }
+            fallback_warnings[i].reset();
         }
     }
     if (mix.master.mute)
@@ -194,6 +212,8 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
     setup.sample_rate = engine.audio_sample_rate;
     setup.audio_threads = engine.audio_threads;
     setup.soundfonts = engine.soundfont_paths();
+    setup.soundfont_display_names.reserve(setup.soundfonts.size());
+    for (loia::usize i = 0; i < setup.soundfonts.size(); ++i) setup.soundfont_display_names.push_back(engine.soundfont_display_name(i));
     if (!engine.validated_soundfonts) {
         LOIA_TRY_LET(auto validated, engrave::runtime::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
         validated.remember(engine.soundfont_metadata);
@@ -205,6 +225,12 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
     LOIA_TRY_VOID(engrave::runtime::initialize_engine_audio((*engine.context)->audio(), setup));
     LOIA_TRY_LET(auto job, engrave::runtime::prepare_score_audio((*engine.context)->audio(), &master, options, tracks.as_span(), excerpt_id,
                                                                  mix.master));
+    const bool has_solo = loia::any_of(tracks.begin(), tracks.end(), [](const auto &t) { return t.mix.solo; });
+    for (loia::usize i = 0; i < fallback_warnings.size(); ++i) {
+        if (!fallback_warnings[i]) continue;
+        if (tracks[i].mix.mute || (has_solo && !tracks[i].mix.solo) || mix.tracks[i].track.chord_symbols) continue;
+        job.append_warning(loia::move(*fallback_warnings[i]));
+    }
     return PreparedAudio(loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(job), DocAccess::impl(*this).revision));
 }
 

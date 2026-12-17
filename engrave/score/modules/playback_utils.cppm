@@ -406,4 +406,7 @@ inline void update_articulation_boundaries(const engrave::base::mpe::Articulatio
         engrave::base::mpe::occupied_percentage(articulation_occupied_to, articulation_data.meta.overall_duration));
 }
 
+engrave::base::mpe::PlaybackSetupData resolve_instrument_setup_data(const Instrument *instrument);
+engrave::base::mpe::PlaybackSetupData resolve_chord_symbols_setup_data(const Instrument *instrument);
+
 } // namespace engrave::score

@@ -93,3 +93,21 @@ void PlaybackSetupDataResolver::resolve_metronome_setup_data(PlaybackSetupData &
 
     result = metronome_setup_data;
 }
+
+PlaybackSetupData engrave::score::resolve_instrument_setup_data(const Instrument *instrument) {
+    PlaybackSetupData result;
+    if (instrument) {
+        PlaybackSetupDataResolver resolver;
+        resolver.resolve_setup_data(instrument, result);
+    }
+    return result;
+}
+
+PlaybackSetupData engrave::score::resolve_chord_symbols_setup_data(const Instrument *instrument) {
+    PlaybackSetupData result;
+    if (instrument) {
+        PlaybackSetupDataResolver resolver;
+        resolver.resolve_chord_symbols_setup_data(instrument, result);
+    }
+    return result;
+}

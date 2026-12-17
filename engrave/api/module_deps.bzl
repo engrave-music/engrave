@@ -102,6 +102,7 @@ MODULE_IMPL_DEPS = {
         ":engrave_audio_internal_iface",
         ":engrave_fs",
         ":engrave_internal_iface",
+        "//engrave/audio:muse_audio_iface",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -354,7 +355,9 @@ SRC_IMPORTS = {
         ],
         "audio/score_audio.cpp": [
             "engrave.api.internal.audio",
+            "engrave.audio",
             "engrave.base",
+            "engrave.mpe",
             "engrave.score.dom",
             "engrave.score.playback",
             "loia",

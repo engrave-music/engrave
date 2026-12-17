@@ -219,7 +219,7 @@ struct RhythmRequest {
 // Clear a half-open interval in one measure, preserving the designated
 // onset when extending an existing event or wrapping it in a tuplet.
 void clear_track_span(Segment &start, track_idx_t track, Fraction stop, Tuplet *scope, ChordRest *retain = nullptr,
-                      bool tail_as_rest = false);
+                      bool tail_as_rest = false, loia::Vec<engrave::Diagnostic> *warnings = nullptr);
 void clear_measure_track(Measure &measure, track_idx_t track);
 
 struct RhythmSlice {

@@ -66,26 +66,104 @@ const EngineState::Asset *EngineState::find_asset(const AssetRef &ref, bool sele
 }
 
 Result<int> EngineState::soundfont_index(const AssetRef &ref) const {
+    const auto *id = loia::get_if<AssetId>(&ref);
     const auto *name = loia::get_if<loia::String>(&ref);
     const auto &fonts = soundfonts();
-    if (name && *name != "default") {
+    if (id) {
+        for (const auto &asset : registry) {
+            if (asset.info.kind != AssetKind::SOUNDFONT || asset.info.id != *id) continue;
+            for (loia::usize i = 0; i < fonts.size(); ++i)
+                if (fonts[i].content_id == asset.content) return static_cast<int>(i);
+        }
+        return loia::Unexpected(
+            Error{.code = ErrorCode::NOT_FOUND, .message = loia::String("unknown SoundFont"), .reason = Reason::ASSET_UNKNOWN});
+    }
+    if (name && *name == "default") {
+        for (const auto &asset : registry) {
+            if (asset.info.kind != AssetKind::SOUNDFONT || !asset.info.is_default) continue;
+            for (loia::usize i = 0; i < fonts.size(); ++i)
+                if (fonts[i].content_id == asset.content) return static_cast<int>(i);
+        }
+        return loia::Unexpected(Error{.code = ErrorCode::NOT_FOUND,
+                                      .message = loia::String("SoundFont 'default' is not in the configured SoundFont list"),
+                                      .reason = Reason::ASSET_NO_DEFAULT});
+    }
+    if (name) {
+        // 1. Exact canonical source path or retained path.
         const auto key = path_key(*name);
         for (loia::usize i = 0; i < fonts.size(); ++i)
             if (path_key(fonts[i].source) == key) return static_cast<int>(i);
         for (loia::usize i = 0; i < fonts.size(); ++i)
             if (path_key(fonts[i].path) == key) return static_cast<int>(i);
-        for (loia::usize i = 0; i < fonts.size(); ++i)
-            if (fs::filename(fonts[i].source) == *name) return static_cast<int>(i);
-        for (loia::usize i = 0; i < fonts.size(); ++i)
-            if (fs::stem(fonts[i].source) == *name) return static_cast<int>(i);
-    }
-    if (const auto *asset = find_asset(ref, true)) {
-        for (loia::usize i = 0; i < fonts.size(); ++i)
-            if (fonts[i].content_id == asset->content) return static_cast<int>(i);
+
+        // 2. Exact unique registry name (e.g. "Piano", "Piano#2") among configured fonts.
+        for (const auto &asset : registry) {
+            if (asset.info.kind != AssetKind::SOUNDFONT || asset.info.name != *name) continue;
+            for (loia::usize i = 0; i < fonts.size(); ++i)
+                if (fonts[i].content_id == asset.content) return static_cast<int>(i);
+        }
+
+        // 3. Filename match — reject if multiple configured SoundFonts share the same filename.
+        int filename_match = -1;
+        int filename_count = 0;
+        for (loia::usize i = 0; i < fonts.size(); ++i) {
+            if (fs::filename(fonts[i].source) == *name) {
+                filename_match = static_cast<int>(i);
+                ++filename_count;
+            }
+        }
+        if (filename_count == 1) return filename_match;
+        if (filename_count > 1) {
+            return loia::Unexpected(
+                Error{.code = ErrorCode::INVALID_ARGUMENT,
+                      .message = loia::format("SoundFont filename '{}' is ambiguous across {} configured SoundFonts; pass a full path, "
+                                              "registry name, or asset id",
+                                              *name, filename_count),
+                      .reason = Reason::ASSET_UNKNOWN});
+        }
+
+        // 4. Stem match — reject if multiple configured SoundFonts share the same stem.
+        int stem_match = -1;
+        int stem_count = 0;
+        for (loia::usize i = 0; i < fonts.size(); ++i) {
+            if (fs::stem(fonts[i].source) == *name) {
+                stem_match = static_cast<int>(i);
+                ++stem_count;
+            }
+        }
+        if (stem_count == 1) return stem_match;
+        if (stem_count > 1) {
+            return loia::Unexpected(
+                Error{.code = ErrorCode::INVALID_ARGUMENT,
+                      .message = loia::format("SoundFont stem '{}' is ambiguous across {} configured SoundFonts; pass a full path, "
+                                              "registry name, or asset id",
+                                              *name, stem_count),
+                      .reason = Reason::ASSET_UNKNOWN});
+        }
     }
     return loia::Unexpected(Error{.code = ErrorCode::NOT_FOUND,
                                   .message = name ? loia::format("SoundFont '{}' is not in the configured SoundFont list", *name) :
                                                     loia::String("unknown SoundFont"),
-                                  .reason = name && *name == "default" ? Reason::ASSET_NO_DEFAULT : Reason::ASSET_UNKNOWN});
+                                  .reason = Reason::ASSET_UNKNOWN});
+}
+
+loia::String EngineState::soundfont_display_name(loia::usize index) const {
+    const auto &fonts = soundfonts();
+    if (index >= fonts.size()) return {};
+    const auto &font = fonts[index];
+    const loia::StrView fname = fs::filename(font.source);
+    if (!fname.empty()) {
+        bool unique = true;
+        for (loia::usize i = 0; i < fonts.size(); ++i) {
+            if (i != index && fs::filename(fonts[i].source) == fname) {
+                unique = false;
+                break;
+            }
+        }
+        if (unique) return loia::String(fname);
+    }
+    // Duplicate filename across configured SoundFonts: persist an unambiguous canonical path
+    // so selection survives reordering and engine restarts without misrouting.
+    return fs::lexically_normal(fs::absolute(font.source).value_or(font.source));
 }
 } // namespace engrave

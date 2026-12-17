@@ -7,6 +7,8 @@ import loia.text;
 export namespace engrave {
 namespace export_warning_code {
 inline constexpr char audio_clipping[] = "AUDIO_CLIPPING";
+inline constexpr char audio_preset_substituted[] = "AUDIO_PRESET_SUBSTITUTED";
+inline constexpr char audio_soundfont_fallback[] = "AUDIO_SOUNDFONT_FALLBACK";
 inline constexpr char mask_style_dropped[] = "B470_MASK_STYLE_DROPPED";
 inline constexpr char lyrics_stacking_style_dropped[] = "B470_LYRICS_STACKING_STYLE_DROPPED";
 inline constexpr char shared_part[] = "B470_SHARED_PART_DROPPED";

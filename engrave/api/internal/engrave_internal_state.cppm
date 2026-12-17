@@ -41,6 +41,7 @@ struct EngineState {
                           bool startup, bool pinned, EngineSoundFont soundfont = {});
     const Asset *find_asset(const AssetRef &ref, bool selected_only = false) const;
     Result<int> soundfont_index(const AssetRef &ref) const;
+    loia::String soundfont_display_name(loia::usize index) const;
     // A startup selection remains unparsed until first audio use. A validated
     // selection replaces it as a unit, including the ordered source identities.
     loia::Vec<EngineSoundFont> startup_soundfonts;

@@ -725,4 +725,330 @@ TEST("MusicWrite/EmptyRestDotCarrierDoesNotBlockSplit") {
     REQUIRE(chord_at(read_test::master_of(**doc), {1, 4}, 0) != nullptr);
 }
 
+TEST("MusicWrite/RewriteDoesNotCloneLyricsOntoSplitOrTiedChords") {
+    // Reproduces City Blue m33: a half-note chord with lyric "moon" and melisma 1/2
+    // overwritten with dotted-8th + tied 16th + tied quarter + 16th.
+    auto doc = open_fixture(piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                            "<Chord><durationType>half</durationType>"
+                                            "<Lyrics><ticks_f>1/2</ticks_f><text>moon</text></Lyrics>"
+                                            "<Note><pitch>70</pitch><tpc>12</tpc></Note></Chord>"
+                                            "<Chord><durationType>half</durationType>"
+                                            "<Note><pitch>71</pitch><tpc>19</tpc></Note></Chord></voice></Measure>"));
+    REQUIRE(doc);
+
+    const auto bar = (*doc)->outline()->measures.front().id;
+    const Phrase phrase{.lanes = loia::Vec<PhraseLane>::of(
+                            lane_of(bar, {0, 1}, PhraseEvent{{3, 16}, loia::Vec<PhraseNote>::of(PhraseNote{c4}, PhraseNote{e4})},
+                                    PhraseEvent{{1, 16}, loia::Vec<PhraseNote>::of(PhraseNote{e4, true}, PhraseNote{g4, true})},
+                                    PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{e4, true}, PhraseNote{g4, true})},
+                                    PhraseEvent{{1, 16}, loia::Vec<PhraseNote>::of(PhraseNote{e4}, PhraseNote{g4})}))};
+    const auto written = (*doc)->write_phrase(phrase);
+    REQUIRE((written && !written->rejection));
+
+    const auto &master = read_test::master_of(**doc);
+    loia::Vec<engrave::score::Fraction> lyric_ticks;
+    for (const auto *seg = master.first_segment(engrave::score::SegmentType::CHORD_REST); seg;
+         seg = seg->next1(engrave::score::SegmentType::CHORD_REST)) {
+        const auto *cr = engrave::score::to_chord_rest(seg->element(0));
+        if (!cr) continue;
+        for (const auto *lyric : cr->lyrics()) {
+            CHECK(lyric->plain_text() == "moon");
+            lyric_ticks.push_back(seg->tick());
+        }
+    }
+    REQUIRE(lyric_ticks.size() == 1u);
+    CHECK(lyric_ticks[0] == engrave::score::Fraction(0, 1));
+    // Melisma end tick (1/2) still lands on a surviving chord at 1/2, so ticks_f stays intact.
+    const auto *onset_chord = chord_at(master, {0, 1}, 0);
+    REQUIRE((onset_chord && onset_chord->lyrics().size() == 1u));
+    CHECK(onset_chord->lyrics().front()->ticks() == engrave::score::Fraction(1, 2));
+}
+
+TEST("MusicWrite/RewriteClearsStaleMelismaTicks") {
+    // Reproduces City Blue m58: dotted-16th ("shamed," with ticks_f=3/32) + 32nd overwritten by a single 8th.
+    auto doc = open_fixture(piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                            "<Chord><durationType>16th</durationType><dots>1</dots>"
+                                            "<Lyrics><ticks_f>3/32</ticks_f><text>shamed,</text></Lyrics>"
+                                            "<Note><pitch>71</pitch><tpc>19</tpc></Note></Chord>"
+                                            "<Chord><durationType>32nd</durationType>"
+                                            "<Note><pitch>69</pitch><tpc>17</tpc></Note></Chord>"
+                                            "<Rest><durationType>eighth</durationType></Rest>"
+                                            "<Rest><durationType>quarter</durationType></Rest>"
+                                            "<Rest><durationType>half</durationType></Rest></voice></Measure>"));
+    REQUIRE(doc);
+
+    const auto bar = (*doc)->outline()->measures.front().id;
+    const auto written = (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, note_ev({1, 8}, g4)))});
+    REQUIRE((written && !written->rejection));
+
+    const auto &master = read_test::master_of(**doc);
+    const auto *onset_chord = chord_at(master, {0, 1}, 0);
+    REQUIRE((onset_chord && onset_chord->lyrics().size() == 1u));
+    CHECK(onset_chord->lyrics().front()->plain_text() == "shamed,");
+    CHECK(onset_chord->lyrics().front()->ticks() == engrave::score::Fraction(0, 1));
+    CHECK(onset_chord->lyrics().front()->separator() == nullptr);
+
+    // Overwriting a melisma's target chord with a rest also clears stale ticks_f.
+    auto doc2 = open_fixture(piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                             "<Chord><durationType>quarter</durationType>"
+                                             "<Lyrics><ticks_f>1/4</ticks_f><text>hold</text></Lyrics>"
+                                             "<Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                                             "<Chord><durationType>quarter</durationType>"
+                                             "<Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+                                             "<Rest><durationType>half</durationType></Rest></voice></Measure>"));
+    REQUIRE(doc2);
+    const auto bar2 = (*doc2)->outline()->measures.front().id;
+    const auto rest_over_target =
+        (*doc2)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar2, {1, 4}, PhraseEvent{{1, 4}, {}}))});
+    REQUIRE((rest_over_target && !rest_over_target->rejection));
+    const auto *c0 = chord_at(read_test::master_of(**doc2), {0, 1}, 0);
+    REQUIRE((c0 && c0->lyrics().size() == 1u));
+    CHECK(c0->lyrics().front()->ticks() == engrave::score::Fraction(0, 1));
+}
+
+TEST("MusicWrite/RewritePreservesSurvivingSlursAndWarnsOnDroppedSlurs") {
+    constexpr loia::StrView four_quarters_xml =
+        "<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+        "<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+        "<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+        "<Chord><durationType>quarter</durationType><Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>"
+        "<Chord><durationType>quarter</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord></voice></Measure>";
+
+    // Test both before layout (Segment::ticks() == 0) and after layout.
+    for (const bool with_layout : {false, true}) {
+        auto doc = open_fixture(piano_score_xml(four_quarters_xml));
+        REQUIRE(doc);
+        REQUIRE(!refused((*doc)->edit(make_batch(AddSpanner{"Slur", onset(0), onset(1), {}}, AddSpanner{"Slur", onset(2), onset(3), {}}))));
+        if (with_layout) REQUIRE((*doc)->layout());
+        const auto bar = (*doc)->outline()->measures.front().id;
+
+        // Replace slur start chord (tick 0) and second slur end chord (tick 3/4) with new chords at the same onsets.
+        const Phrase preserve_phrase{
+            .lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, note_ev({1, 4}, e4)), lane_of(bar, {3, 4}, note_ev({1, 4}, g4)))};
+        const auto preserved = (*doc)->write_phrase(preserve_phrase);
+        REQUIRE((preserved && !preserved->rejection));
+        CHECK(none_of_in(preserved->diagnostics, [](const auto &d) { return d.severity == Severity::WARNING; }));
+
+        const auto &master = read_test::master_of(**doc);
+        loia::Vec<const engrave::score::Slur *> slurs;
+        for (const auto &[_, sp] : master.spanner()) {
+            if (sp && sp->is_slur()) slurs.push_back(engrave::score::to_slur(sp));
+        }
+        REQUIRE(slurs.size() == 2u);
+        for (const auto *slur : slurs) {
+            CHECK(slur->start_cr() == chord_at(master, slur->tick(), 0));
+            CHECK(slur->end_cr() == chord_at(master, slur->tick2(), 0));
+        }
+
+        // Overwrite first slur's start chord with a rest -> slur is dropped and a warning diagnostic is reported.
+        const auto rest_drop = (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, PhraseEvent{{1, 4}, {}}))});
+        REQUIRE((rest_drop && !rest_drop->rejection));
+        CHECK(
+            any_of_in(rest_drop->diagnostics, [](const auto &d) { return d.severity == Severity::WARNING && d.message.contains("Slur"); }));
+        loia::usize remaining_slurs = 0;
+        for (const auto &[_, sp] : master.spanner()) {
+            if (sp && sp->is_slur()) ++remaining_slurs;
+        }
+        CHECK(remaining_slurs == 1u);
+    }
+}
+
+TEST("MusicWrite/ReplaceTupletsReplacesOverlapsAndReportsLocationWhenDisabled") {
+    auto doc = open_fixture(piano_fixture);
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 8}}))));
+    const auto bars = (*doc)->outline()->measures;
+    REQUIRE(bars.size() >= 2u);
+    // bars[0] is a 1/8 irregular pickup; bars[1] is printed bar 1 / physical measure 2.
+    const Phrase initial_triplet{.lanes = loia::Vec<PhraseLane>::of(PhraseLane{
+                                     .start = {bars[1].id, {0, 1}, 1, 0},
+                                     .items = loia::Vec<PhraseItem>::of(PhraseItem{TupletGroup{
+                                         3, 2,
+                                         loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, c4)}, TupletMember{note_ev({1, 8}, e4)},
+                                                                     TupletMember{note_ev({1, 8}, g4)})}})})};
+    REQUIRE(!refused((*doc)->write_phrase(initial_triplet)));
+
+    const Phrase replacement{.lanes = loia::Vec<PhraseLane>::of(
+                                 lane_of(bars[1].id, {0, 1}, 1, 0, PitchDomain::Concert, note_ev({1, 4}, g4), note_ev({1, 4}, e4)))};
+
+    // With replace_tuplets = false (default), overlap fails with staff, printed bar, physical measure, and hint.
+    const auto rev = (*doc)->revision();
+    const auto rejected = (*doc)->edit(make_batch(WritePhrase{replacement, /*replace_tuplets=*/false}));
+    REQUIRE(!rejected);
+    CHECK(rejected.error().reason == Reason::TUPLET_BOUNDARY);
+    CHECK(rejected.error().message.contains("staff 2"));
+    CHECK(rejected.error().message.contains("bar 1"));
+    CHECK(rejected.error().message.contains("measure 2"));
+    CHECK(rejected.error().message.contains("replace_tuplets"));
+    CHECK((*doc)->revision() == rev);
+
+    // With replace_tuplets = true, the overlapping tuplet is removed and replaced atomically.
+    const auto replaced = (*doc)->edit(make_batch(WritePhrase{replacement, /*replace_tuplets=*/true}));
+    REQUIRE((replaced && !replaced->rejection));
+    const auto &master = read_test::master_of(**doc);
+    const auto *first = chord_at(master, {1, 8}, 4);
+    const auto *second = chord_at(master, {3, 8}, 4);
+    REQUIRE((first && second));
+    CHECK(first->tuplet() == nullptr);
+    CHECK(second->tuplet() == nullptr);
+    CHECK(first->ticks() == engrave::score::Fraction(1, 4));
+    CHECK(second->ticks() == engrave::score::Fraction(1, 4));
+    // Pickup bar chord on staff 0 is untouched.
+    CHECK(chord_at(master, {0, 1}, 0) != nullptr);
+}
+
+TEST("MusicWrite/ReplaceTupletsPreservesStartingSlursAndRejectsPartialOverlap") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto bar = (*doc)->outline()->measures.front().id;
+    const Phrase triplet_and_rest{
+        .lanes = loia::Vec<PhraseLane>::of(PhraseLane{
+            .start = {bar, {0, 1}, 0, 0},
+            .items = loia::Vec<PhraseItem>::of(
+                PhraseItem{TupletGroup{3, 2,
+                                       loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, c4)}, TupletMember{note_ev({1, 8}, e4)},
+                                                                   TupletMember{note_ev({1, 8}, g4)})}},
+                PhraseItem{note_ev({1, 4}, c4)}, PhraseItem{note_ev({1, 2}, e4)})})};
+    REQUIRE(!refused((*doc)->write_phrase(triplet_and_rest)));
+
+    // Add two slurs starting inside the triplet:
+    // 1. tick 0 -> 1/4 (start onset survives replacement with a quarter note at 0)
+    // 2. tick 1/12 -> 1/2 (start onset disappears when replaced with a quarter note at 0)
+    const ElementAt mid_triplet{.at = {MeasureIndex{0}, 0, 0, {1, 12}}, .offset_explicit = true};
+    REQUIRE(!refused((*doc)->edit(make_batch(AddSpanner{"Slur", onset(0), onset(1), {}}, AddSpanner{"Slur", mid_triplet, onset(2), {}}))));
+
+    // Partial overlap with replace_tuplets=true must be rejected atomically.
+    const auto rev = (*doc)->revision();
+    const Phrase partial{.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, note_ev({1, 8}, g4)))};
+    const auto partial_err = (*doc)->edit(make_batch(WritePhrase{partial, /*replace_tuplets=*/true}));
+    REQUIRE(!partial_err);
+    CHECK(partial_err.error().reason == Reason::TUPLET_BOUNDARY);
+    CHECK(partial_err.error().message.contains("partially overlaps"));
+    CHECK((*doc)->revision() == rev);
+
+    // Full coverage [0, 1/4) with replace_tuplets=true preserves slur #1 (re-anchored to new chord at 0)
+    // and drops slur #2 (from 1/12) with an explicit warning diagnostic.
+    const Phrase full_cover{.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, note_ev({1, 4}, g4)))};
+    const auto replaced = (*doc)->edit(make_batch(WritePhrase{full_cover, /*replace_tuplets=*/true}));
+    REQUIRE((replaced && !replaced->rejection));
+    CHECK(any_of_in(replaced->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("Slur") && d.message.contains("1/12");
+    }));
+
+    const auto &master = read_test::master_of(**doc);
+    loia::Vec<const engrave::score::Slur *> slurs;
+    for (const auto &[_, sp] : master.spanner()) {
+        if (sp && sp->is_slur()) slurs.push_back(engrave::score::to_slur(sp));
+    }
+    REQUIRE(slurs.size() == 1u);
+    CHECK(slurs[0]->tick() == engrave::score::Fraction(0, 1));
+    CHECK(slurs[0]->tick2() == engrave::score::Fraction(1, 4));
+    CHECK(slurs[0]->start_cr() == chord_at(master, {0, 1}, 0));
+    CHECK(slurs[0]->end_cr() == chord_at(master, {1, 4}, 0));
+}
+
+TEST("MusicWrite/RewritePreservesGraceNoteSlursAndExclusiveBoundary") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto bar = (*doc)->outline()->measures.front().id;
+    const Phrase initial{.lanes = loia::Vec<PhraseLane>::of(lane_of(
+                             bar, {0, 1},
+                             PhraseEvent{{1, 4},
+                                         loia::Vec<PhraseNote>::of(PhraseNote{c4}),
+                                         loia::Vec<PhraseGrace>::of(
+                                             PhraseGrace{GraceKind::Acciaccatura, {1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})},
+                             PhraseEvent{{1, 4},
+                                         loia::Vec<PhraseNote>::of(PhraseNote{g4}),
+                                         loia::Vec<PhraseGrace>::of(
+                                             PhraseGrace{GraceKind::Acciaccatura, {1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})}))};
+    REQUIRE(!refused((*doc)->write_phrase(initial)));
+
+    // Attach grace-to-principal slurs at tick 0 (rewritten onset) and tick 1/4 (exclusive end boundary).
+    auto &master = read_test::master_of(**doc);
+    auto *c0 = chord_at(master, {0, 1}, 0);
+    auto *c1 = chord_at(master, {1, 4}, 0);
+    REQUIRE((c0 && !c0->grace_notes().empty() && c1 && !c1->grace_notes().empty()));
+    const auto g0_id = from_engine(c0->grace_notes().front()->eid());
+    const auto c0_id = from_engine(c0->eid());
+    const auto g1_id = from_engine(c1->grace_notes().front()->eid());
+    const auto c1_id = from_engine(c1->eid());
+    REQUIRE(!refused((*doc)->edit(make_batch(AddSpanner{"Slur", g0_id, c0_id, {}}, AddSpanner{"Slur", g1_id, c1_id, {}}))));
+
+    // 1. EnterNotes (KEEP_ON_SUCCESSOR) replaces the principal chord at tick 0 -> grace chord survives by identity
+    // and the grace-to-principal slur stays anchored from the grace chord to the new principal chord (not collapsed).
+    const auto kept = (*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{67})}));
+    REQUIRE((kept && !kept->rejection));
+    CHECK(none_of_in(kept->diagnostics, [](const auto &d) { return d.severity == Severity::WARNING; }));
+
+    auto *new_c0 = chord_at(master, {0, 1}, 0);
+    auto *same_c1 = chord_at(master, {1, 4}, 0);
+    REQUIRE((new_c0 && !new_c0->grace_notes().empty() && same_c1 && !same_c1->grace_notes().empty()));
+
+    loia::usize found_0 = 0;
+    loia::usize found_1 = 0;
+    for (const auto &[_, sp] : master.spanner()) {
+        if (!sp || !sp->is_slur()) continue;
+        if (sp->tick() == engrave::score::Fraction(0, 1)) {
+            ++found_0;
+            REQUIRE((sp->start_element() && sp->start_element()->is_chord()));
+            CHECK(engrave::score::to_chord(sp->start_element())->is_grace());
+            CHECK(sp->end_element() == new_c0);
+        } else if (sp->tick() == engrave::score::Fraction(1, 4)) {
+            ++found_1;
+            REQUIRE((sp->start_element() && sp->start_element()->is_chord()));
+            CHECK(engrave::score::to_chord(sp->start_element())->is_grace());
+            CHECK(sp->end_element() == same_c1);
+        }
+    }
+    CHECK(found_0 == 1u);
+    CHECK(found_1 == 1u);
+
+    // 2. write_phrase [0, 1/4) without graces removes tick 0's grace chord (dropping its grace slur with a warning),
+    // while leaving the untouched grace-to-principal slur at the exclusive end boundary tick 1/4 completely intact!
+    const auto edited = (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, note_ev({1, 4}, e4)))});
+    REQUIRE((edited && !edited->rejection));
+    CHECK(any_of_in(edited->diagnostics, [](const auto &d) { return d.severity == Severity::WARNING && d.message.contains("Slur"); }));
+
+    loia::usize after_0 = 0;
+    loia::usize after_1 = 0;
+    for (const auto &[_, sp] : master.spanner()) {
+        if (!sp || !sp->is_slur()) continue;
+        if (sp->tick() == engrave::score::Fraction(0, 1)) ++after_0;
+        if (sp->tick() == engrave::score::Fraction(1, 4)) {
+            ++after_1;
+            REQUIRE((sp->start_element() && sp->start_element()->is_chord()));
+            CHECK(engrave::score::to_chord(sp->start_element())->is_grace());
+            CHECK(sp->end_element() == same_c1);
+        }
+    }
+    CHECK(after_0 == 0u);
+    CHECK(after_1 == 1u);
+}
+
+TEST("MusicWrite/RewriteClearsMelismaEndingOnNextSyllableAndWarnsOnInteriorLyrics") {
+    auto doc =
+        open_fixture(piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                     "<Chord><durationType>eighth</durationType><Lyrics><ticks_f>1/4</ticks_f><text>hold</text></Lyrics>"
+                                     "<Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>"
+                                     "<Chord><durationType>eighth</durationType><Lyrics><text>inner</text></Lyrics>"
+                                     "<Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>"
+                                     "<Chord><durationType>quarter</durationType><Lyrics><text>next</text></Lyrics>"
+                                     "<Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>"
+                                     "<Rest><durationType>half</durationType></Rest></voice></Measure>"));
+    REQUIRE(doc);
+
+    const auto bar = (*doc)->outline()->measures.front().id;
+    const auto edited = (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {0, 1}, note_ev({1, 4}, g4)))});
+    REQUIRE((edited && !edited->rejection));
+    // Overwriting the interior chord at 1/8 with a longer quarter note warns about its dropped lyric.
+    CHECK(any_of_in(edited->diagnostics, [](const auto &d) {
+        return d.severity == Severity::WARNING && d.message.contains("lyric") && d.message.contains("1/8");
+    }));
+    // Melisma on "hold" originally spanned to 1/4 which carries the next syllable "next", so ticks_f is cleared.
+    const auto *c0 = chord_at(read_test::master_of(**doc), {0, 1}, 0);
+    REQUIRE((c0 && c0->lyrics().size() == 1u));
+    CHECK(c0->lyrics().front()->plain_text() == "hold");
+    CHECK(c0->lyrics().front()->ticks() == engrave::score::Fraction(0, 1));
+}
+
 } // namespace

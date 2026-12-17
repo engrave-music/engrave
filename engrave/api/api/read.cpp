@@ -484,9 +484,65 @@ loia::Vec<ElementId> links_of(const EngravingObject &object, const MasterScore &
     return links;
 }
 
+loia::Optional<LayoutBox> spanner_box_of(const Spanner &spanner, const Score &score) {
+    engrave::score::page_idx_t target_page = engrave::base::nidx;
+    engrave::score::RectF combined;
+    auto merge_rect = [&](const engrave::score::System *system, const engrave::score::RectF &rect) {
+        if (!system || !system->page() || rect.is_empty()) return;
+        const engrave::score::page_idx_t page_idx = score.page_idx(system->page());
+        if (page_idx == engrave::base::nidx) return;
+        if (target_page == engrave::base::nidx) {
+            target_page = page_idx;
+            combined = rect;
+        } else if (page_idx == target_page) {
+            combined |= rect;
+        }
+    };
+    if (spanner.is_slur_tie()) {
+        for (const auto &seg : static_cast<const engrave::score::SlurTie &>(spanner).slur_segments()) {
+            merge_rect(seg.system, seg.bbox().translated(seg.page_pos()));
+        }
+    } else if (spanner.is_s_line() || spanner.is_lyrics_line()) {
+        const auto *line = static_cast<const engrave::score::SLine *>(&spanner);
+        auto collect_line = [&](const auto &segments) {
+            for (const auto &seg : segments) {
+                merge_rect(seg.system, seg.bbox.translated(seg.page_pos(line)));
+            }
+        };
+        switch (spanner.type()) {
+            case engrave::score::ElementType::LYRICSLINE:
+            case engrave::score::ElementType::PARTIAL_LYRICSLINE:
+                collect_line(static_cast<const engrave::score::LyricsLine &>(spanner).lyrics_segments());
+                break;
+            case engrave::score::ElementType::TRILL:
+                collect_line(static_cast<const engrave::score::Trill &>(spanner).trill_segments());
+                break;
+            case engrave::score::ElementType::VIBRATO:
+                collect_line(static_cast<const engrave::score::Vibrato &>(spanner).vibrato_segments());
+                break;
+            case engrave::score::ElementType::GLISSANDO:
+                collect_line(static_cast<const engrave::score::Glissando &>(spanner).glissando_segments());
+                break;
+            case engrave::score::ElementType::GUITAR_BEND:
+                collect_line(static_cast<const engrave::score::GuitarBend &>(spanner).bend_segments());
+                break;
+            default:
+                if (spanner.is_text_line_base()) {
+                    collect_line(static_cast<const engrave::score::TextLineBase &>(spanner).text_line_segments());
+                }
+                break;
+        }
+    }
+    if (target_page == engrave::base::nidx || combined.is_empty()) return loia::nullopt;
+    return LayoutBox{static_cast<loia::i32>(target_page), combined.x(), combined.y(), combined.width(), combined.height()};
+}
+
 loia::Optional<LayoutBox> box_of(const EngravingItem &source, const Score &score) {
     const EngravingItem *copy = score.layout_copy(source);
     const EngravingItem &item = copy ? *copy : source;
+    if (item.is_spanner()) {
+        return spanner_box_of(static_cast<const Spanner &>(item), score);
+    }
     const MeasureBase *base = item.find_measure_base();
     const Page *page = base ? base->page() : nullptr;
     if (!page) return loia::nullopt;
@@ -887,6 +943,7 @@ static Result<QueryResult> read_query(DocumentRead document, const Query &reques
         info.links = links_of(object, master);
         if (object.is_engraving_item()) {
             const auto &item = static_cast<const EngravingItem &>(object);
+            info.visible = item.visible();
             if (request.layout_boxes) info.box = box_of(item, score);
         }
         if (!props->empty()) {

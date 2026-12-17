@@ -387,6 +387,7 @@ using TextOps = loia::Tuple<AddText, Add, AddMark, SetTempo, AddLyrics, SetScore
 // score they leave, when its turn comes.
 struct WritePhrase {
     Phrase phrase;
+    bool replace_tuplets = false;
 };
 
 using PhraseOps = loia::Tuple<WritePhrase>;
