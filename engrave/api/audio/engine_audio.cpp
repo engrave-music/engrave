@@ -486,7 +486,8 @@ engrave::Result<AudioTrackPlan> resolve_audio_tracks(MasterScore *master, int ex
 
 engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, MasterScore *master, const engrave::AudioOptions &options,
                                                       loia::Span<const ResolvedTrackMix> tracks, int excerpt_id,
-                                                      const engrave::AudioMix &master_mix, const AudioRenderDebugHooks &hooks) {
+                                                      const engrave::AudioMix &master_mix, const AudioRenderDebugHooks &hooks,
+                                                      const OfflineRenderJob *batch_owner) {
     ScopedDenormalGuard denormal_guard;
     // Setup timings start from zero here and travel with the render to the run's report.
     OfflineTiming::current() = {};
@@ -500,8 +501,14 @@ engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, Master
     // Declared first so a failed setup releases the lane only after the partial session is gone.
     OfflineRenderJob job;
     job.state_ = &state;
-    job.owns_lane_ = !state.render_active.exchange(true, loia::MemoryOrder::Acquire);
-    if (!job.owns_lane_) return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
+    if (batch_owner) {
+        // Only siblings of the unconsumed first plan can borrow its reservation.
+        if (!batch_owner->owns_lane_ || batch_owner->state_ != &state || !batch_owner->ready())
+            return fail(ErrorCode::INVALID_ARGUMENT, "invalid audio batch reservation");
+    } else {
+        job.owns_lane_ = !state.render_active.exchange(true, loia::MemoryOrder::Acquire);
+        if (!job.owns_lane_) return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
+    }
 
     bool cancelled = false;
     const auto poll = [&] {

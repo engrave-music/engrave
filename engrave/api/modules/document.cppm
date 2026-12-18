@@ -151,6 +151,10 @@ struct Document {
     // before the Engine and all of its Documents are gone.
     Result<PreparedAudio> prepare_audio(const AudioOptions &options);
 
+    // Snapshot all plans on the owner thread under one exclusive audio reservation.
+    // Repeated run() calls consume the plans in order, one at a time.
+    Result<PreparedAudio> prepare_audio_batch(loia::Span<const AudioOptions> options);
+
     // The score's structure, without layout: metadata, parts and staves, measures,
     // time, key and tempo changes, and excerpts. Page counts are unset while
     // geometry is absent/stale; page_count() explicitly prepares current geometry.

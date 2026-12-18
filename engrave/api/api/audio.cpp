@@ -98,6 +98,7 @@ struct PreparedAudio::Impl {
 
     // The render graph is gone before the Engine may start another render or be released.
     ~Impl() {
+        following.clear();
         job = {};
         job_active.store(false, loia::MemoryOrder::Release);
     }
@@ -108,6 +109,8 @@ struct PreparedAudio::Impl {
     loia::Atomic<bool> &job_active;
     engrave::runtime::OfflineRenderJob job;
     loia::u64 revision = 0;
+    loia::Vec<runtime::OfflineRenderJob> following;
+    loia::usize next = 0;
 };
 
 PreparedAudio::PreparedAudio(loia::Box<Impl> impl) noexcept : impl_(loia::move(impl)) {}
@@ -118,25 +121,32 @@ PreparedAudio::~PreparedAudio() = default;
 
 loia::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? (*impl_)->revision : 0; }
 
-Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Optional<loia::FnRef<bool()>> cancelled) {
-    if (!impl_ || !(*impl_)->job.ready()) return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
+Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Optional<loia::FnRef<bool()>> cancelled,
+                                             loia::Optional<loia::u64> max_bytes) {
+    if (!impl_ || (*impl_)->next > (*impl_)->following.size())
+        return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
     if (output_path.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "the audio output path is empty");
     const loia::String path = fs::to_generic(output_path);
-    return engrave::runtime::run_prepared_audio((*impl_)->job, path, cancelled);
+    auto &batch = **impl_;
+    auto &job = batch.next == 0 ? batch.job : batch.following[batch.next - 1];
+    ++batch.next;
+    if (max_bytes) job.limit_file_bytes(*max_bytes);
+    return engrave::runtime::run_prepared_audio(job, path, cancelled);
 }
 
-Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
-    auto options = input;
-    DocAccess::impl(*this).engine->check_thread();
+static Result<runtime::OfflineRenderJob> prepare_audio_item(Document &document, AudioOptions options,
+                                                            const runtime::OfflineRenderJob *owner) {
     if (!is_valid_audio_format(options.format)) return fail(ErrorCode::INVALID_ARGUMENT, "unrecognized audio format");
     if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
-    EngineState &engine = *DocAccess::impl(*this).engine;
-    if (engine.audio_job_active.load(loia::MemoryOrder::Acquire))
-        return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
-    engine.drain_soundfonts();
-    MasterScore &master = *DocAccess::impl(*this).master;
+    EngineState &engine = *DocAccess::impl(document).engine;
+    if (!owner) {
+        if (engine.audio_job_active.load(loia::MemoryOrder::Acquire))
+            return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
+        engine.drain_soundfonts();
+    }
+    MasterScore &master = *DocAccess::impl(document).master;
     LOIA_TRY_LET(const auto excerpt_id, excerpt_id_of(master, options.score));
-    LOIA_TRY_LET(auto mix, audio_mix(options.score));
+    LOIA_TRY_LET(auto mix, document.audio_mix(options.score));
     options.reverb = options.reverb.value_or(mix.reverb);
     options.reverb_send = options.reverb_send.value_or(mix.reverb_send);
 
@@ -208,30 +218,50 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
 
     // The audio engine is process-global and starts on first use, never at
     // Engine::create: a caller that only reads or draws pages pays nothing.
-    engrave::runtime::EngineAudioSetup setup;
-    setup.sample_rate = engine.audio_sample_rate;
-    setup.audio_threads = engine.audio_threads;
-    setup.soundfonts = engine.soundfont_paths();
-    setup.soundfont_display_names.reserve(setup.soundfonts.size());
-    for (loia::usize i = 0; i < setup.soundfonts.size(); ++i) setup.soundfont_display_names.push_back(engine.soundfont_display_name(i));
-    if (!engine.validated_soundfonts) {
-        LOIA_TRY_LET(auto validated, engrave::runtime::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
-        validated.remember(engine.soundfont_metadata);
-        engine.validated_soundfonts = loia::move(validated);
+    if (!owner) {
+        engrave::runtime::EngineAudioSetup setup;
+        setup.sample_rate = engine.audio_sample_rate;
+        setup.audio_threads = engine.audio_threads;
+        setup.soundfonts = engine.soundfont_paths();
+        setup.soundfont_display_names.reserve(setup.soundfonts.size());
+        for (loia::usize i = 0; i < setup.soundfonts.size(); ++i) setup.soundfont_display_names.push_back(engine.soundfont_display_name(i));
+        if (!engine.validated_soundfonts) {
+            LOIA_TRY_LET(auto validated, engrave::runtime::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
+            validated.remember(engine.soundfont_metadata);
+            engine.validated_soundfonts = loia::move(validated);
+        }
+        if (engine.validated_soundfonts) setup.validated = &*engine.validated_soundfonts;
+        // This is also a cheap no-op for an unchanged selection; a replacement is
+        // refreshed here rather than by set_soundfonts().
+        LOIA_TRY_VOID(engrave::runtime::initialize_engine_audio((*engine.context)->audio(), setup));
     }
-    if (engine.validated_soundfonts) setup.validated = &*engine.validated_soundfonts;
-    // This is also a cheap no-op for an unchanged selection; a replacement is
-    // refreshed here rather than by set_soundfonts().
-    LOIA_TRY_VOID(engrave::runtime::initialize_engine_audio((*engine.context)->audio(), setup));
     LOIA_TRY_LET(auto job, engrave::runtime::prepare_score_audio((*engine.context)->audio(), &master, options, tracks.as_span(), excerpt_id,
-                                                                 mix.master));
+                                                                 mix.master, {}, owner));
     const bool has_solo = loia::any_of(tracks.begin(), tracks.end(), [](const auto &t) { return t.mix.solo; });
     for (loia::usize i = 0; i < fallback_warnings.size(); ++i) {
         if (!fallback_warnings[i]) continue;
         if (tracks[i].mix.mute || (has_solo && !tracks[i].mix.solo) || mix.tracks[i].track.chord_symbols) continue;
         job.append_warning(loia::move(*fallback_warnings[i]));
     }
-    return PreparedAudio(loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(job), DocAccess::impl(*this).revision));
+    return job;
+}
+
+Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
+    return prepare_audio_batch(loia::Span<const AudioOptions>(&input, 1));
+}
+
+Result<PreparedAudio> Document::prepare_audio_batch(loia::Span<const AudioOptions> options) {
+    EngineState &engine = *DocAccess::impl(*this).engine;
+    engine.check_thread();
+    if (options.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "empty audio batch");
+    LOIA_TRY_LET(auto first, prepare_audio_item(*this, options[0], nullptr));
+    auto batch = loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(first), DocAccess::impl(*this).revision);
+    batch->following.reserve(options.size() - 1);
+    for (loia::usize i = 1; i < options.size(); ++i) {
+        LOIA_TRY_LET(auto job, prepare_audio_item(*this, options[i], &batch->job));
+        batch->following.push_back(loia::move(job));
+    }
+    return PreparedAudio(loia::move(batch));
 }
 
 Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {

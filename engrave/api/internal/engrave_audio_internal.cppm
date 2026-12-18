@@ -298,7 +298,8 @@ struct OfflineRenderJob;
 engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, engrave::score::MasterScore *master,
                                                       const engrave::AudioOptions &options, loia::Span<const ResolvedTrackMix> tracks = {},
                                                       int excerpt_id = -1, const engrave::AudioMix &master_mix = {},
-                                                      const AudioRenderDebugHooks &hooks = {});
+                                                      const AudioRenderDebugHooks &hooks = {},
+                                                      const OfflineRenderJob *batch_owner = nullptr);
 
 // Any one thread at a time. Synthesizes, mixes and encodes directly into
 // output_path, polling `cancelled` only on the calling thread (worker and
@@ -333,10 +334,15 @@ struct OfflineRenderJob {
     double play_time_secs() const noexcept;
     void append_warning(engrave::ExportWarning warning);
 
+    inline void limit_file_bytes(loia::u64 bytes) noexcept {
+        if (!max_bytes_ || bytes < *max_bytes_) max_bytes_ = bytes;
+    }
+
 private:
     friend engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &, engrave::score::MasterScore *,
                                                                  const engrave::AudioOptions &, loia::Span<const ResolvedTrackMix>, int,
-                                                                 const engrave::AudioMix &, const AudioRenderDebugHooks &);
+                                                                 const engrave::AudioMix &, const AudioRenderDebugHooks &,
+                                                                 const OfflineRenderJob *);
     friend engrave::Result<engrave::AudioRenderResult>
     run_prepared_audio(OfflineRenderJob &, loia::StrView, loia::Optional<loia::FnRef<bool()>>, const AudioRenderDebugHooks &);
 

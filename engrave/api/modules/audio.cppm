@@ -208,15 +208,18 @@ struct PreparedAudio {
 
     // Synthesizes, mixes and encodes on the calling thread, which may be any
     // thread (one call at a time), writing directly to output_path. Its parent
-    // directory must exist: IO otherwise. A render runs once; InvalidArgument
-    // for a second call, a moved-from object or an empty path. Cancelled,
+    // directory must exist: IO otherwise. Each plan runs once. InvalidArgument
+    // for an exhausted batch, a moved-from object or an empty path. Cancelled,
     // ResourceLimit (a byte limit of the AudioOptions) and IO as render_audio
     // reports them; returns ENGINE_FAILURE if the engine's audio graph or
     // encoder fails. Cancellation, a byte limit or any render failure removes
     // output_path. `cancelled` is polled only on this thread (worker and encoder
     // threads see only stop flags) and must not reenter the Engine or any
     // Document.
-    Result<AudioRenderResult> run(loia::StrView output_path, loia::Optional<FnRef<bool()>> cancelled = loia::nullopt);
+    // For a batch, consumes the next plan. max_bytes may tighten its file limit
+    // to the remaining staging budget after earlier plans have run.
+    Result<AudioRenderResult> run(loia::StrView output_path, loia::Optional<FnRef<bool()>> cancelled = loia::nullopt,
+                                  loia::Optional<loia::u64> max_bytes = loia::nullopt);
 
     // Document::revision() when prepare_audio ran.
     loia::u64 source_revision() const noexcept;
