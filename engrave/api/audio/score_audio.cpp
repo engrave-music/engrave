@@ -55,6 +55,39 @@ void for_each_track(loia::JsonRef settings, Fn apply) {
     }
 }
 
+loia::Optional<loia::String> read_track_soundfont(loia::JsonRef track) {
+    if (const auto sf = track["soundfont"].try_str()) {
+        return loia::String(*sf);
+    }
+    const auto meta = track["in"]["resourceMeta"];
+    // A linked part with its own instrument input does not inherit a master SoundFont.
+    if (meta["type"].str_or() != "fluid_soundfont") {
+        if (!meta["type"].str_or().empty()) return loia::String{};
+        return loia::nullopt;
+    }
+    if (const auto name = meta["attributes"]["soundFontName"].try_str(); name && !name->empty()) {
+        return loia::String(*name);
+    }
+    if (const auto id = meta["id"].try_str(); id && !id->empty()) {
+        // Preset resource IDs have the form "<soundfont>\\<bank>\\<program>"; keep the SoundFont name.
+        const auto sep = id->find('\\');
+        const loia::StrView stem = sep ? id->substr(0, *sep) : *id;
+        if (!stem.empty()) return loia::String(stem);
+    }
+    return loia::nullopt;
+}
+
+bool aux_reverb_disabled(loia::JsonRef settings) {
+    const auto aux = settings["aux"].elements();
+    if (aux.empty()) return false;
+    const auto &reverb_aux = aux[0];
+    const auto out = reverb_aux["out"];
+    if (reverb_aux["soloMuteState"]["mute"].bool_or() || out["mute"].bool_or() || out["soloMuteState"]["mute"].bool_or()) return true;
+    for (const auto &[key, fx] : out["fxChain"].members())
+        if (fx["resourceMeta"]["id"].str_or() == "Muse Reverb") return !fx["active"].bool_or(true);
+    return false;
+}
+
 } // namespace
 
 loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const Score *score) {
@@ -66,6 +99,7 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(const Score *score) {
     loia::Vec<ScoreAudioTrackInfo> result;
     auto resolve_program = [](const engrave::base::mpe::PlaybackSetupData &setup_data, ScoreAudioTrackInfo &info) {
         if (!setup_data.is_valid()) return;
+        info.playback_setup_data = setup_data.to_string();
         const auto &programs = engrave::base::audio::synth::find_programs(setup_data);
         if (!programs.empty()) {
             info.bank = programs.front().bank;
@@ -128,13 +162,43 @@ loia::Optional<ExcerptMixOverrides> read_mix_overrides(loia::Span<const loia::u8
     ExcerptMixOverrides result;
     result.master = read_levels((*settings)["master"], (*settings)["master"]);
     result.reverb = (*settings)["reverb"].try_bool();
-    if (auto send = (*settings)["reverbSend"].try_f64(); send && *send >= 0 && *send <= 1) result.reverb_send = *send;
+    if (auto send = (*settings)["reverbSend"].try_f64(); send && loia::is_finite(*send) && *send >= 0 && *send <= 1)
+        result.reverb_send = *send;
+    bool saw_aux_active = false;
+    bool any_aux_active = false;
+    loia::Optional<double> first_active_send;
+    loia::Optional<double> first_any_send;
     for_each_track(*settings, [&](auto key, loia::JsonRef track) {
-        if (const auto sf = track["soundfont"].try_str()) {
-            result.track_soundfonts.emplace(key, loia::String(*sf));
+        if (key.second != "metronome") {
+            if (auto sf = read_track_soundfont(track)) {
+                result.track_soundfonts.emplace(key, loia::move(*sf));
+            }
+            const auto aux_sends = track["out"]["auxSends"].elements();
+            if (!aux_sends.empty() && aux_sends[0].is_object()) {
+                const auto active = aux_sends[0]["active"].try_bool();
+                if (active.has_value()) {
+                    saw_aux_active = true;
+                    if (*active) any_aux_active = true;
+                }
+                if (const auto amount = aux_sends[0]["signalAmount"].try_f64();
+                    amount && loia::is_finite(*amount) && *amount >= 0.0 && *amount <= 1.0) {
+                    if (!first_any_send) first_any_send = *amount;
+                    if (!first_active_send && (!active.has_value() || *active)) first_active_send = *amount;
+                }
+            }
         }
         result.tracks.emplace(loia::move(key), read_levels(track["out"], track["soloMuteState"]));
     });
+    if (!result.reverb.has_value()) {
+        if (aux_reverb_disabled(*settings)) {
+            result.reverb = false;
+        } else if (saw_aux_active) {
+            result.reverb = any_aux_active;
+        }
+    }
+    if (!result.reverb_send) {
+        result.reverb_send = first_active_send ? first_active_send : first_any_send;
+    }
     return result;
 }
 

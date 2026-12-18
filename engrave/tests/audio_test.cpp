@@ -1187,3 +1187,112 @@ TEST("Audio/DuplicateSoundFontFilenamesRejectAmbiguityAndSurviveReorder", loia::
     CHECK(render_a_by_reg.bytes == render_a_by_path.bytes);
     CHECK(render_a_by_reg.bytes != render_b_before.bytes);
 }
+
+TEST("Audio/Ms4AudioSettingsExportAndDesktopLoadRender", loia::test::Tag::Serial) {
+    using namespace engrave::runtime::test;
+    namespace fs = engrave::fs;
+    if (g_soundfonts.empty()) SKIP("pass at least one SoundFont");
+
+    const auto sf_dir = detail::temp_file("ms4-sf-dir");
+    const auto abbey_sf2 = fs::join(sf_dir, "Abbey-Steinway-D-v1.9.sf2");
+    const auto cleanup = loia::make_defer([&] { loia::ignore = fs::remove_all(sf_dir); });
+    REQUIRE(fs::create_directories(sf_dir).has_value());
+    REQUIRE(fs::write_file_bytes(abbey_sf2, make_minimal_bank0_sf2()));
+
+    const ManagedTestEngine managed(loia::Vec<loia::String>::of(g_soundfonts[0], abbey_sf2));
+    constexpr loia::StrView score_xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName>
+<Channel><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Rest><durationType>half</durationType></Rest></voice></Measure></Staff>
+</Score></museScore>)";
+
+    auto doc = g_engine->open(score_xml.as_bytes());
+    REQUIRE(doc, "{}", doc.error().message.c_str());
+    const auto baseline = detail::render_audio(**doc, {.reverb = true, .reverb_send = 0.05});
+    REQUIRE(!baseline.bytes.empty());
+
+    engrave::SetAudioMix patch{.reverb = true, .reverb_send = 0.05};
+    engrave::TrackMixPatch piano_patch;
+    piano_patch.track = (*doc)->audio_mix()->tracks[0].track;
+    piano_patch.soundfont = loia::String("Abbey-Steinway-D-v1.9.sf2");
+    patch.tracks.push_back(loia::move(piano_patch));
+    const auto edited = (*doc)->set_audio_mix(patch);
+    REQUIRE((edited && !edited->rejection));
+
+    const auto routed = detail::render_audio(**doc, {});
+    REQUIRE(!routed.bytes.empty());
+    CHECK(routed.bytes != baseline.bytes);
+    CHECK(routed.result.warnings.empty());
+
+    // Export both 5.00 and 4.70 MSCZ and verify MS4 audiosettings.json payload.
+    const auto saved500 = (*doc)->export_score({.format = engrave::Format::MSCZ});
+    REQUIRE(saved500);
+    const auto saved470 = (*doc)->export_score({.format = engrave::Format::MSCZ, .native_version = "4.70"});
+    REQUIRE(saved470, "{}", saved470.error().message.c_str());
+
+    loia::String exported_json_text;
+    for (const auto *archive : loia::Array{&*saved500, &*saved470}) {
+        engrave::base::io::ByteView view(*archive);
+        REQUIRE(view.open(engrave::base::io::IODevice::READ_ONLY));
+        engrave::base::ZipReader zip(&view);
+        const auto raw = zip.file_data("audiosettings.json");
+        const loia::String text(loia::StrView(reinterpret_cast<const char *>(raw.data()), raw.size()));
+        if (exported_json_text.empty()) exported_json_text = text;
+        auto parsed = loia::parse_json(text);
+        REQUIRE(parsed);
+        CHECK((*parsed)["activeSoundProfile"].str_or() == "MuseScore Basic");
+        CHECK((*parsed)["aux"][0]["out"]["fxChain"]["0"]["resourceMeta"]["id"].str_or() == "Muse Reverb");
+        CHECK((*parsed)["tracks"][0]["in"]["resourceMeta"]["id"].str_or() == "Abbey-Steinway-D-v1.9");
+        CHECK((*parsed)["tracks"][0]["in"]["resourceMeta"]["attributes"]["soundFontName"].str_or() == "Abbey-Steinway-D-v1.9");
+        CHECK((*parsed)["tracks"][0]["in"]["resourceMeta"]["attributes"]["playbackSetupData"].str_or() == "keyboards.piano");
+        CHECK((*parsed)["tracks"][0]["out"]["auxSends"][0]["active"].try_bool().value_or(false));
+        CHECK((*parsed)["tracks"][0]["out"]["auxSends"][0]["signalAmount"].try_f64().value_or(-1.0) == 0.05);
+    }
+
+    // Build a desktop-MS4-only MSCZ (stripping engrave's custom soundfont/reverb/reverbSend keys).
+    auto ms4_only = loia::parse_json(exported_json_text);
+    REQUIRE(ms4_only);
+    ms4_only->try_object()->erase("reverb");
+    ms4_only->try_object()->erase("reverbSend");
+    (*ms4_only->try_object())["tracks"].try_array()->front().try_object()->erase("soundfont");
+    const loia::String stripped = loia::dump_json(*ms4_only);
+
+    loia::Vec<loia::u8> ms4_mscz;
+    {
+        engrave::base::io::Buffer buf(&ms4_mscz);
+        REQUIRE(buf.open(engrave::base::io::IODevice::WRITE_ONLY));
+        engrave::base::ZipWriter zw(&buf);
+        zw.add_file("score.mscx", score_xml.as_bytes());
+        zw.add_file("META-INF/container.xml",
+                    loia::StrView(R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)").as_bytes());
+        zw.add_file("audiosettings.json", stripped.view().as_bytes());
+        zw.close();
+        buf.close();
+    }
+
+    // Reopening desktop-MS4-only archive resolves Abbey-Steinway-D-v1.9 by stem and renders identically.
+    auto ms4_doc = g_engine->open(ms4_mscz);
+    REQUIRE(ms4_doc, "{}", ms4_doc.error().message.c_str());
+    auto ms4_mix = (*ms4_doc)->audio_mix();
+    REQUIRE(ms4_mix);
+    CHECK(ms4_mix->reverb);
+    CHECK(ms4_mix->reverb_send == 0.05);
+    CHECK(ms4_mix->tracks[0].soundfont == loia::Optional<loia::String>("Abbey-Steinway-D-v1.9"));
+    const auto ms4_rendered = detail::render_audio(**ms4_doc, {});
+    CHECK(ms4_rendered.bytes == routed.bytes);
+    CHECK(ms4_rendered.result.warnings.empty());
+
+    // Without Abbey-Steinway-D-v1.9 loaded, opening succeeds and render gracefully falls back without NOT_FOUND.
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
+    auto fallback_doc = g_engine->open(ms4_mscz);
+    REQUIRE(fallback_doc, "{}", fallback_doc.error().message.c_str());
+    const auto fallback = detail::render_audio(**fallback_doc, {});
+    CHECK(fallback.bytes == baseline.bytes);
+    CHECK(loia::any_of(fallback.result.warnings.span(), [](const engrave::ExportWarning &w) {
+        return w.code == engrave::export_warning_code::audio_soundfont_fallback && w.message.contains("Abbey-Steinway-D-v1.9");
+    }));
+}

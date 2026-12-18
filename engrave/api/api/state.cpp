@@ -394,9 +394,13 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     }
     if (!reserve(mixes.size(), sizeof(ScoreMix))) return stopped();
     for (const auto &entry : mixes) {
-        if (!reserve(entry.mix.tracks.size(), sizeof(TrackMix))) return stopped();
+        if (!reserve(entry.mix.tracks.size(), sizeof(TrackMix)) || !reserve(entry.edits.soundfonts.size(), sizeof(TrackRef)))
+            return stopped();
+        for (const auto &track : entry.edits.soundfonts)
+            if (!reserve(track.instrument_id.size() + 1)) return stopped();
         for (const auto &track : entry.mix.tracks)
-            if (!reserve(track.track.instrument_id.size() + 1)) return stopped();
+            if (!reserve(track.track.instrument_id.size() + 1) || (track.soundfont && !reserve(track.soundfont->size() + 1)))
+                return stopped();
     }
     budget.output = remaining;
     budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);

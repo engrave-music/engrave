@@ -81,6 +81,7 @@ struct ScoreAudioTrackInfo {
     loia::usize part_index = 0;
     loia::Optional<loia::i32> bank;
     loia::Optional<loia::i32> program;
+    loia::String playback_setup_data;
 };
 
 // Describes every instrument track of the selected score, including one entry

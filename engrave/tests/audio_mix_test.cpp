@@ -15,6 +15,40 @@ loia::String member(engrave::base::ZipReader &zip, loia::StrView path) {
     const auto bytes = zip.file_data(path);
     return loia::String(loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
 }
+
+Result<loia::Box<Document>> open_with_settings(loia::StrView json, loia::StrView xml = {}) {
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    if (!buffer.open(base::io::IODevice::WRITE_ONLY)) return fail(ErrorCode::IO, "cannot open buffer");
+    base::ZipWriter writer(&buffer);
+    auto score =
+        piano_score_xml(R"(<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>)");
+    writer.add_file("score.mscx", (xml.empty() ? score.view() : xml).as_bytes());
+    writer.add_file("META-INF/container.xml",
+                    loia::StrView(R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)").as_bytes());
+    writer.add_file("audiosettings.json", json.as_bytes());
+    writer.close();
+    buffer.close();
+    return test::core_env().engine->open(input);
+}
+
+loia::Json exported_settings(Document &document, bool excerpt = false) {
+    auto bytes = document.export_score({.format = Format::MSCZ});
+    if (!bytes) return {};
+    base::io::ByteView view(*bytes);
+    if (!view.open(base::io::IODevice::READ_ONLY)) return {};
+    base::ZipReader zip(&view);
+    for (const auto &entry : zip.file_info_list()) {
+        if (excerpt ? entry.file_path.starts_with("Excerpts/") && entry.file_path.ends_with("/audiosettings.json") :
+                      entry.file_path == "audiosettings.json") {
+            auto settings = loia::parse_json(member(zip, entry.file_path));
+            if (settings) return loia::move(*settings);
+        }
+    }
+    return {};
+}
+
+bool same_json(loia::JsonRef actual, loia::JsonRef expected) { return actual && expected && *actual.ptr() == *expected.ptr(); }
 } // namespace
 
 TEST("Archive/PreservesBytesAndPatchesOnlyMixFields") {
@@ -372,4 +406,583 @@ TEST("AudioMix/ExcerptSoundFontClearSurvivesRoundTripWithoutReInheritingMaster")
     REQUIRE(saved);
     CHECK((*saved)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings.sf2"));
     CHECK(!(*saved)->audio_mix(excerpt)->tracks[0].soundfont.has_value());
+}
+
+TEST("AudioMix/Ms4StandardWriterAndReaderRoundTrip") {
+    constexpr loia::StrView drum_and_piano_xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName>
+<Channel><program value="0"/></Channel></Instrument></Part>
+<Part id="2"><Staff id="2"><StaffType group="percussion"/></Staff>
+<Instrument id="drumset"><instrumentId>drum.group.set</instrumentId><trackName>Drumset</trackName><useDrumset>1</useDrumset>
+<Channel><controller ctrl="0" value="1"/><controller ctrl="32" value="0"/><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+<Staff id="2"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>36</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+</Score></museScore>)";
+
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    writer.add_file("score.mscx", drum_and_piano_xml.as_bytes());
+    writer.add_file("META-INF/container.xml",
+                    loia::StrView(R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)").as_bytes());
+    writer.add_file("audiosettings.json", loia::StrView(R"({"tracks":[
+                        {"partId":"1","instrumentId":"piano","soundfont":"Abbey-Steinway-D-v1.9.sf2"},
+                        {"partId":"2","instrumentId":"drumset","soundfont":"Black_Pearl_5-1.1-Studio-128-0.sf2"}
+                    ]})")
+                                              .as_bytes());
+    writer.close();
+    buffer.close();
+
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    auto initial = (*doc)->audio_mix();
+    REQUIRE((initial && initial->tracks.size() == 2u));
+
+    SetAudioMix patch{.reverb = true, .reverb_send = 0.05};
+    patch.tracks.push_back({.track = initial->tracks[0].track, .gain_db = -8.0, .pan = -0.1});
+    patch.tracks.push_back({.track = initial->tracks[1].track, .gain_db = 0.7, .pan = 0.0});
+    REQUIRE(!refused((*doc)->set_audio_mix(patch)));
+    auto changed = (*doc)->audio_mix();
+    REQUIRE(changed);
+
+    auto out500 = (*doc)->export_score({.format = Format::MSCZ});
+    REQUIRE(out500);
+    auto out470 = (*doc)->export_score({.format = Format::MSCZ, .native_version = "4.70"});
+    REQUIRE(out470, "{}", out470.error().message);
+
+    for (const auto &archive_bytes : loia::Array{&*out500, &*out470}) {
+        base::io::ByteView view(*archive_bytes);
+        REQUIRE(view.open(base::io::IODevice::READ_ONLY));
+        base::ZipReader zip(&view);
+        auto audio = loia::parse_json(member(zip, "audiosettings.json"));
+        REQUIRE(audio);
+        CHECK((*audio)["activeSoundProfile"].str_or() == "MuseScore Basic");
+        CHECK((*audio)["reverb"].try_bool().value_or(false));
+        CHECK((*audio)["reverbSend"].try_f64().value_or(-1.0) == 0.05);
+        REQUIRE((*audio)["aux"].elements().size() == 2u);
+        const auto reverb_fx = (*audio)["aux"][0]["out"]["fxChain"]["0"];
+        CHECK(reverb_fx["active"].try_bool().value_or(false));
+        CHECK(reverb_fx["chainOrder"].try_i64().value_or(-1) == 0);
+        CHECK(reverb_fx["resourceMeta"]["id"].str_or() == "Muse Reverb");
+        CHECK(reverb_fx["resourceMeta"]["type"].str_or() == "muse_plugin");
+        CHECK(reverb_fx["resourceMeta"]["vendor"].str_or() == "Muse");
+        CHECK(reverb_fx["resourceMeta"]["hasNativeEditorSupport"].try_bool().value_or(false));
+
+        const auto piano = (*audio)["tracks"][0];
+        CHECK(piano["soundfont"].str_or() == "Abbey-Steinway-D-v1.9.sf2");
+        CHECK(piano["in"]["resourceMeta"]["type"].str_or() == "fluid_soundfont");
+        CHECK(piano["in"]["resourceMeta"]["vendor"].str_or() == "Fluid");
+        CHECK(piano["in"]["resourceMeta"]["id"].str_or() == "Abbey-Steinway-D-v1.9");
+        CHECK(piano["in"]["resourceMeta"]["attributes"]["soundFontName"].str_or() == "Abbey-Steinway-D-v1.9");
+        CHECK(piano["in"]["resourceMeta"]["attributes"]["playbackSetupData"].str_or() == "keyboards.piano");
+        CHECK(!piano["in"]["resourceMeta"]["hasNativeEditorSupport"].try_bool().value_or(true));
+        CHECK(piano["in"]["unitConfiguration"].is_object());
+        REQUIRE(piano["out"]["auxSends"].elements().size() == 1u);
+        CHECK(piano["out"]["auxSends"][0]["active"].try_bool().value_or(false));
+        CHECK(piano["out"]["auxSends"][0]["signalAmount"].try_f64().value_or(-1.0) == 0.05);
+
+        const auto drum = (*audio)["tracks"][1];
+        CHECK(drum["soundfont"].str_or() == "Black_Pearl_5-1.1-Studio-128-0.sf2");
+        CHECK(drum["in"]["resourceMeta"]["id"].str_or() == "Black_Pearl_5-1.1-Studio-128-0");
+        CHECK(drum["in"]["resourceMeta"]["attributes"]["soundFontName"].str_or() == "Black_Pearl_5-1.1-Studio-128-0");
+        CHECK(!drum["in"]["resourceMeta"]["attributes"]["playbackSetupData"].str_or().empty());
+        REQUIRE(drum["out"]["auxSends"].elements().size() == 1u);
+        CHECK(drum["out"]["auxSends"][0]["active"].try_bool().value_or(false));
+        CHECK(drum["out"]["auxSends"][0]["signalAmount"].try_f64().value_or(-1.0) == 0.05);
+
+        auto reopened = test::core_env().engine->open(*archive_bytes);
+        REQUIRE(reopened);
+        auto reopened_mix = (*reopened)->audio_mix();
+        REQUIRE((reopened_mix && reopened_mix->tracks.size() == changed->tracks.size()));
+        if (archive_bytes == &*out500) {
+            CHECK(*reopened_mix == *changed);
+        } else {
+            CHECK(reopened_mix->master == changed->master);
+            CHECK(reopened_mix->reverb == changed->reverb);
+            CHECK(reopened_mix->reverb_send == changed->reverb_send);
+            for (loia::usize i = 0; i < changed->tracks.size(); ++i) {
+                CHECK(reopened_mix->tracks[i].track.instrument_id == changed->tracks[i].track.instrument_id);
+                CHECK(reopened_mix->tracks[i].gain_db == changed->tracks[i].gain_db);
+                CHECK(reopened_mix->tracks[i].pan == changed->tracks[i].pan);
+                CHECK(reopened_mix->tracks[i].mute == changed->tracks[i].mute);
+                CHECK(reopened_mix->tracks[i].solo == changed->tracks[i].solo);
+                CHECK(reopened_mix->tracks[i].soundfont == changed->tracks[i].soundfont);
+                CHECK(reopened_mix->tracks[i].bank == changed->tracks[i].bank);
+                CHECK(reopened_mix->tracks[i].program == changed->tracks[i].program);
+            }
+        }
+    }
+
+    // Clearing track 0's SoundFont removes both "soundfont" and stale FluidSynth "in".
+    SetAudioMix clear;
+    clear.tracks.push_back({.track = initial->tracks[0].track, .soundfont = loia::String("")});
+    REQUIRE(!refused((*doc)->set_audio_mix(clear)));
+    auto cleared_out = (*doc)->export_score({.format = Format::MSCZ});
+    REQUIRE(cleared_out);
+    base::io::ByteView cleared_view(*cleared_out);
+    REQUIRE(cleared_view.open(base::io::IODevice::READ_ONLY));
+    base::ZipReader cleared_zip(&cleared_view);
+    auto cleared_json = loia::parse_json(member(cleared_zip, "audiosettings.json"));
+    REQUIRE(cleared_json);
+    CHECK(!(*cleared_json)["tracks"][0].contains("soundfont"));
+    CHECK(!(*cleared_json)["tracks"][0].contains("in"));
+    CHECK((*cleared_json)["tracks"][1]["in"]["resourceMeta"]["id"].str_or() == "Black_Pearl_5-1.1-Studio-128-0");
+    auto cleared_reopened = test::core_env().engine->open(*cleared_out);
+    REQUIRE(cleared_reopened);
+    CHECK(!(*cleared_reopened)->audio_mix()->tracks[0].soundfont.has_value());
+    CHECK((*cleared_reopened)->audio_mix()->tracks[1].soundfont == loia::Optional<loia::String>("Black_Pearl_5-1.1-Studio-128-0.sf2"));
+}
+
+TEST("AudioMix/PatchingExistingMs4PreservesMuseSoundsAuxAndUnitConfig") {
+    constexpr loia::StrView two_part_xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"/></Staff>
+<Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><trackName>Piano</trackName>
+<Channel><program value="0"/></Channel></Instrument></Part>
+<Part id="2"><Staff id="2"><StaffType group="percussion"/></Staff>
+<Instrument id="drumset"><instrumentId>drum.group.set</instrumentId><trackName>Drumset</trackName><useDrumset>1</useDrumset>
+<Channel><controller ctrl="0" value="1"/><controller ctrl="32" value="0"/><program value="0"/></Channel></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+<Staff id="2"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>36</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+</Score></museScore>)";
+
+    constexpr loia::StrView ms4_settings = R"({
+        "activeSoundProfile": "MuseSounds",
+        "aux": [
+            {
+                "out": {
+                    "balance": 0,
+                    "fxChain": {
+                        "0": {
+                            "active": true,
+                            "chainOrder": 0,
+                            "resourceMeta": {
+                                "attributes": {},
+                                "hasNativeEditorSupport": true,
+                                "id": "Muse Reverb",
+                                "type": "muse_plugin",
+                                "vendor": "Muse"
+                            },
+                            "unitConfiguration": {"roomSize": 0.7}
+                        }
+                    },
+                    "volumeDb": -1.5
+                }
+            },
+            {
+                "out": {
+                    "balance": 0,
+                    "fxChain": {"0": {"id": "Delay"}},
+                    "volumeDb": 0
+                }
+            }
+        ],
+        "master": {"balance": 0, "fxChain": {}, "volumeDb": -1.0},
+        "tracks": [
+            {
+                "in": {
+                    "resourceMeta": {
+                        "attributes": {"playbackSetupData": "last.last.last", "soundFontName": "MS Basic"},
+                        "hasNativeEditorSupport": false,
+                        "id": "MS Basic",
+                        "type": "fluid_soundfont",
+                        "vendor": "Fluid"
+                    },
+                    "unitConfiguration": {"customFluid": 9}
+                },
+                "instrumentId": "piano",
+                "out": {
+                    "auxSends": [
+                        {"active": true, "signalAmount": 0.3},
+                        {"active": true, "signalAmount": 0.25}
+                    ],
+                    "balance": 0,
+                    "fxChain": {"0": {"id": "EQ"}},
+                    "volumeDb": -4
+                },
+                "partId": "1",
+                "soloMuteState": {"mute": false, "solo": false}
+            },
+            {
+                "in": {
+                    "resourceMeta": {
+                        "attributes": {"museName": "Drum Kit", "playbackSetupData": "percussions.drumset.5_piece"},
+                        "hasNativeEditorSupport": false,
+                        "id": "178",
+                        "type": "muse_sampler_sound_pack",
+                        "vendor": "MuseSounds"
+                    },
+                    "unitConfiguration": {"msState": "keep"}
+                },
+                "instrumentId": "drumset",
+                "out": {
+                    "auxSends": [
+                        {"active": true, "signalAmount": 0.4},
+                        {"active": true, "signalAmount": 0.25}
+                    ],
+                    "balance": 0,
+                    "fxChain": {},
+                    "volumeDb": 0
+                },
+                "partId": "2",
+                "soloMuteState": {"mute": false, "solo": false}
+            },
+            {
+                "in": {
+                    "resourceMeta": {
+                        "attributes": {"playbackSetupData": "last.last.last", "soundFontName": "MS Basic"},
+                        "hasNativeEditorSupport": false,
+                        "id": "MS Basic",
+                        "type": "fluid_soundfont",
+                        "vendor": "Fluid"
+                    },
+                    "unitConfiguration": {}
+                },
+                "instrumentId": "metronome",
+                "out": {"balance": 0, "fxChain": {}, "volumeDb": 0},
+                "partId": "999"
+            }
+        ]
+    })";
+
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    writer.add_file("score.mscx", two_part_xml.as_bytes());
+    writer.add_file("META-INF/container.xml",
+                    loia::StrView(R"(<container><rootfiles><rootfile full-path="score.mscx"/></rootfiles></container>)").as_bytes());
+    writer.add_file("audiosettings.json", ms4_settings.as_bytes());
+    writer.close();
+    buffer.close();
+
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    auto initial = (*doc)->audio_mix();
+    REQUIRE((initial && initial->tracks.size() == 2u));
+    CHECK(initial->reverb);
+    CHECK(initial->reverb_send == 0.3);
+    CHECK(initial->tracks[0].soundfont == loia::Optional<loia::String>("MS Basic"));
+    CHECK(!initial->tracks[1].soundfont.has_value());
+
+    SetAudioMix patch{.reverb = false, .reverb_send = 0.12};
+    patch.tracks.push_back({.track = initial->tracks[1].track, .gain_db = -3.0});
+    REQUIRE(!refused((*doc)->set_audio_mix(patch)));
+
+    auto out = (*doc)->export_score({.format = Format::MSCZ});
+    REQUIRE(out);
+    base::io::ByteView view(*out);
+    REQUIRE(view.open(base::io::IODevice::READ_ONLY));
+    base::ZipReader zip(&view);
+    auto audio = loia::parse_json(member(zip, "audiosettings.json"));
+    REQUIRE(audio);
+
+    CHECK((*audio)["activeSoundProfile"].str_or() == "MuseSounds");
+    CHECK((*audio)["aux"][0]["out"]["volumeDb"].try_f64().value_or(0.0) == -1.5);
+    CHECK((*audio)["aux"][0]["out"]["fxChain"]["0"]["unitConfiguration"]["roomSize"].try_f64().value_or(0.0) == 0.7);
+    CHECK((*audio)["aux"][1]["out"]["fxChain"]["0"]["id"].str_or() == "Delay");
+
+    // Piano FluidSynth track keeps its unitConfiguration, fxChain, and auxSends[1].
+    const auto piano = (*audio)["tracks"][0];
+    CHECK(piano["in"]["resourceMeta"]["id"].str_or() == "MS Basic");
+    CHECK(piano["in"]["unitConfiguration"]["customFluid"].try_i64().value_or(0) == 9);
+    CHECK(piano["out"]["fxChain"]["0"]["id"].str_or() == "EQ");
+    REQUIRE(piano["out"]["auxSends"].elements().size() == 2u);
+    CHECK(!piano["out"]["auxSends"][0]["active"].try_bool().value_or(true));
+    CHECK(piano["out"]["auxSends"][0]["signalAmount"].try_f64().value_or(-1.0) == 0.12);
+    CHECK(piano["out"]["auxSends"][1]["signalAmount"].try_f64().value_or(-1.0) == 0.25);
+
+    // Drumset MuseSounds track preserves its MuseSounds "in" and auxSends[1] untouched.
+    const auto drum = (*audio)["tracks"][1];
+    CHECK(drum["in"]["resourceMeta"]["type"].str_or() == "muse_sampler_sound_pack");
+    CHECK(drum["in"]["resourceMeta"]["id"].str_or() == "178");
+    CHECK(drum["in"]["unitConfiguration"]["msState"].str_or() == "keep");
+    CHECK(!drum.contains("soundfont"));
+    REQUIRE(drum["out"]["auxSends"].elements().size() == 2u);
+    CHECK(!drum["out"]["auxSends"][0]["active"].try_bool().value_or(true));
+    CHECK(drum["out"]["auxSends"][0]["signalAmount"].try_f64().value_or(-1.0) == 0.12);
+    CHECK(drum["out"]["auxSends"][1]["signalAmount"].try_f64().value_or(-1.0) == 0.25);
+
+    // Metronome track stays untouched and does not gain auxSends.
+    const auto metro = (*audio)["tracks"][2];
+    CHECK(metro["instrumentId"].str_or() == "metronome");
+    CHECK(!metro["out"].contains("auxSends"));
+}
+
+TEST("AudioMix/DesktopMs4OnlyReadsSoundFontAndAuxSendsFallback") {
+    // 1. Preset resource ID with attributes.soundFontName + active auxSends[0].
+    auto doc1 = open_with_settings(R"({
+        "tracks": [{
+            "partId": "1",
+            "instrumentId": "piano",
+            "in": {
+                "resourceMeta": {
+                    "attributes": {"soundFontName": "Abbey-Steinway-D-v1.9"},
+                    "id": "Abbey-Steinway-D-v1.9\\0\\0",
+                    "type": "fluid_soundfont",
+                    "vendor": "Fluid"
+                }
+            },
+            "out": {"auxSends": [{"active": true, "signalAmount": 0.42}]}
+        }]
+    })");
+    REQUIRE(doc1, "{}", doc1.error().message);
+    auto mix1 = (*doc1)->audio_mix();
+    REQUIRE((mix1 && mix1->tracks.size() == 1u));
+    CHECK(mix1->tracks[0].soundfont == loia::Optional<loia::String>("Abbey-Steinway-D-v1.9"));
+    CHECK(mix1->reverb);
+    CHECK(mix1->reverb_send == 0.42);
+
+    // 2. Fallback to resourceMeta.id when soundFontName is absent + inactive auxSends[0].
+    auto doc2 = open_with_settings(R"({
+        "tracks": [{
+            "partId": "1",
+            "instrumentId": "piano",
+            "in": {
+                "resourceMeta": {
+                    "attributes": {},
+                    "id": "MS Basic",
+                    "type": "fluid_soundfont",
+                    "vendor": "Fluid"
+                }
+            },
+            "out": {"auxSends": [{"active": false, "signalAmount": 0.15}]}
+        }]
+    })");
+    REQUIRE(doc2, "{}", doc2.error().message);
+    auto mix2 = (*doc2)->audio_mix();
+    REQUIRE((mix2 && mix2->tracks.size() == 1u));
+    CHECK(mix2->tracks[0].soundfont == loia::Optional<loia::String>("MS Basic"));
+    CHECK(!mix2->reverb);
+    CHECK(mix2->reverb_send == 0.15);
+
+    // 3. Bypassed aux[0] Muse Reverb disables reverb even when auxSends[0].active is true.
+    auto doc3 = open_with_settings(R"({
+        "aux": [{"out": {"fxChain": {"0": {"active": false, "resourceMeta": {"id": "Muse Reverb"}}}}}],
+        "tracks": [{
+            "partId": "1",
+            "instrumentId": "piano",
+            "out": {"auxSends": [{"active": true, "signalAmount": 0.25}]}
+        }]
+    })");
+    REQUIRE(doc3, "{}", doc3.error().message);
+    auto mix3 = (*doc3)->audio_mix();
+    REQUIRE(mix3);
+    CHECK(!mix3->reverb);
+    CHECK(mix3->reverb_send == 0.25);
+}
+
+TEST("AudioMix/ExcerptSoundFontClearRemovesStaleFluidIn") {
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    const auto add = [&](loia::StrView name, loia::StrView text) { writer.add_file(name, text.as_bytes()); };
+    add_linked_score(writer, "Violin", "Violin", "violin");
+    add("audiosettings.json", R"({"tracks":[{"partId":"1","instrumentId":"violin","soundfont":"MasterStrings.sf2"}]})");
+    add("Excerpts/Violin/audiosettings.json", R"({"tracks":[{
+        "partId":"1",
+        "instrumentId":"violin",
+        "soundfont":"ExcerptStrings.sf2",
+        "in":{"resourceMeta":{"id":"ExcerptStrings","type":"fluid_soundfont","vendor":"Fluid","attributes":{"soundFontName":"ExcerptStrings"}}}
+    }]})");
+    writer.close();
+    buffer.close();
+
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc, "{}", doc.error().message);
+    const auto outline = (*doc)->outline();
+    REQUIRE((outline && outline->excerpts.size() == 1u));
+    const ScoreSel excerpt{outline->excerpts.front().id};
+
+    CHECK((*doc)->audio_mix(excerpt)->tracks[0].soundfont == loia::Optional<loia::String>("ExcerptStrings.sf2"));
+    SetAudioMix clear_excerpt{.score = excerpt};
+    clear_excerpt.tracks.push_back({.track = (*doc)->audio_mix(excerpt)->tracks[0].track, .soundfont = loia::String("")});
+    REQUIRE(!refused((*doc)->set_audio_mix(clear_excerpt)));
+
+    REQUIRE(!refused((*doc)->set_audio_mix({.score = excerpt, .master = MixPatch{.gain_db = -2}})));
+    auto out = (*doc)->export_score({.format = Format::MSCZ});
+    REQUIRE(out);
+    base::io::ByteView view(*out);
+    REQUIRE(view.open(base::io::IODevice::READ_ONLY));
+    base::ZipReader zip(&view);
+    loia::String excerpt_audio;
+    for (const auto &entry : zip.file_info_list()) {
+        if (entry.file_path.starts_with("Excerpts/") && entry.file_path.ends_with("/audiosettings.json")) {
+            excerpt_audio = member(zip, entry.file_path);
+            break;
+        }
+    }
+    REQUIRE(!excerpt_audio.empty());
+    auto ex_json = loia::parse_json(excerpt_audio);
+    REQUIRE(ex_json);
+    CHECK((*ex_json)["tracks"][0]["soundfont"].try_str() == loia::Optional<loia::StrView>(""));
+    CHECK(!(*ex_json)["tracks"][0].contains("in"));
+
+    auto reopened = test::core_env().engine->open(*out);
+    REQUIRE(reopened);
+    CHECK((*reopened)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings.sf2"));
+    CHECK(!(*reopened)->audio_mix(ScoreSel{(*reopened)->outline()->excerpts.front().id})->tracks[0].soundfont.has_value());
+}
+
+TEST("AudioMix/TrackSendsSurviveGainAndIndependentReverbEdits") {
+    constexpr loia::StrView score = R"(<museScore version="5.00"><Score><Division>480</Division>
+        <Part id="1"><Staff id="1"/><Instrument id="drumset"/></Part>
+        <Part id="2"><Staff id="2"/><Instrument id="piano"/></Part>
+        <Part id="3"><Staff id="3"/><Instrument id="guitar-steel"/></Part>
+        <Staff id="1"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
+        <Staff id="2"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
+        <Staff id="3"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
+    </Score></museScore>)";
+    constexpr loia::StrView settings = R"({"tracks":[
+        {"partId":"1","instrumentId":"drumset","out":{"auxSends":[{"active":false,"signalAmount":0.10,"extra":7}]}},
+        {"partId":"2","instrumentId":"piano","out":{"auxSends":[{"active":true,"signalAmount":0.30}]}},
+        {"partId":"3","instrumentId":"guitar-steel","out":{"auxSends":[{"active":true,"signalAmount":0.40},{"active":false}]}}
+    ]})";
+    auto doc = open_with_settings(settings, score);
+    REQUIRE(doc, "{}", doc.error().message);
+    auto mix = (*doc)->audio_mix();
+    REQUIRE((mix && mix->tracks.size() == 3u));
+    SetAudioMix gain;
+    gain.tracks.push_back({.track = mix->tracks[0].track, .gain_db = -6});
+    REQUIRE(!refused((*doc)->set_audio_mix(gain)));
+    const auto original = loia::parse_json(settings);
+    REQUIRE(original);
+    const auto saved = exported_settings(**doc);
+    CHECK(saved["tracks"][0]["out"]["volumeDb"].f64_or() == -6);
+    for (loia::usize i = 0; i < 3; ++i)
+        CHECK(same_json(saved["tracks"][i]["out"]["auxSends"], (*original)["tracks"][i]["out"]["auxSends"]));
+
+    REQUIRE((*doc)->checkpoint("gain"));
+    REQUIRE(!refused((*doc)->set_audio_mix({.reverb = true})));
+    const auto enabled = exported_settings(**doc);
+    for (loia::usize i = 0; i < 3; ++i) {
+        const auto send = enabled["tracks"][i]["out"]["auxSends"][0];
+        CHECK(send["active"].bool_or());
+        CHECK(same_json(send["signalAmount"], (*original)["tracks"][i]["out"]["auxSends"][0]["signalAmount"]));
+    }
+    REQUIRE((*doc)->restore_checkpoint("gain"));
+    REQUIRE(!refused((*doc)->set_audio_mix({.reverb_send = 0.65})));
+    REQUIRE(!refused((*doc)->set_audio_mix(gain)));
+    const auto adjusted = exported_settings(**doc);
+    for (loia::usize i = 0; i < 3; ++i) {
+        const auto send = adjusted["tracks"][i]["out"]["auxSends"][0];
+        CHECK(same_json(send["active"], (*original)["tracks"][i]["out"]["auxSends"][0]["active"]));
+        CHECK(send["signalAmount"].f64_or() == 0.65);
+    }
+    REQUIRE(!refused((*doc)->set_audio_mix({.reverb = false})));
+    const auto disabled = exported_settings(**doc);
+    for (const auto &row : disabled["tracks"].elements()) {
+        CHECK(!row["out"]["auxSends"][0]["active"].bool_or(true));
+        CHECK(row["out"]["auxSends"][0]["signalAmount"].f64_or() == 0.65);
+    }
+}
+
+TEST("AudioMix/GainPreservesFluidPresetAndMigratesLegacySoundFont") {
+    constexpr loia::StrView settings = R"({"tracks":[{"partId":"1","instrumentId":"piano",
+        "in":{"resourceMeta":{"id":"Font\\0\\5","type":"fluid_soundfont","vendor":"Fluid",
+            "attributes":{"soundFontName":"Font","playbackSetupData":"custom","opaque":42}},
+            "unitConfiguration":{"state":"keep"}}}]})";
+    auto doc = open_with_settings(settings);
+    REQUIRE(doc);
+    SetAudioMix gain;
+    gain.tracks.push_back({.gain_db = -4, .part = Ref{PartIndex{0}}});
+    REQUIRE(!refused((*doc)->set_audio_mix(gain)));
+    const auto original = loia::parse_json(settings);
+    REQUIRE(original);
+    const auto saved = exported_settings(**doc);
+    CHECK(same_json(saved["tracks"][0]["in"], (*original)["tracks"][0]["in"]));
+    CHECK(!saved["tracks"][0].contains("soundfont"));
+
+    auto legacy = open_with_settings(R"({"reverb":false,"reverbSend":0.2,
+        "tracks":[{"partId":"1","instrumentId":"piano","soundfont":"Old.sf2"}]})");
+    REQUIRE(legacy);
+    REQUIRE(!refused((*legacy)->set_audio_mix(gain)));
+    const auto migrated = exported_settings(**legacy);
+    const auto row = migrated["tracks"][0];
+    CHECK(row["in"]["resourceMeta"]["type"].str_or() == "fluid_soundfont");
+    CHECK(row["in"]["resourceMeta"]["id"].str_or() == "Old");
+    CHECK(row["soundfont"].str_or() == "Old.sf2");
+    CHECK(!row["out"]["auxSends"][0]["active"].bool_or(true));
+    CHECK(row["out"]["auxSends"][0]["signalAmount"].f64_or() == 0.2);
+}
+
+TEST("AudioMix/ExcerptInstrumentSurvivesMuteWithMasterSoundFont") {
+    constexpr loia::StrView settings = R"({"tracks":[{"partId":"1","instrumentId":"violin",
+        "in":{"resourceMeta":{"id":"178","type":"muse_sampler_sound_pack","vendor":"MuseSounds"},
+              "unitConfiguration":{"state":"keep"}}}]})";
+    loia::Vec<loia::u8> input;
+    base::io::Buffer buffer(&input);
+    REQUIRE(buffer.open(base::io::IODevice::WRITE_ONLY));
+    base::ZipWriter writer(&buffer);
+    add_linked_score(writer, "Violin", "Violin", "violin");
+    writer.add_file("audiosettings.json", loia::StrView(R"({"tracks":[{"partId":"1","instrumentId":"violin",
+        "in":{"resourceMeta":{"id":"MasterStrings","type":"fluid_soundfont"}}}]})")
+                                              .as_bytes());
+    writer.add_file("Excerpts/Violin/audiosettings.json", settings.as_bytes());
+    writer.close();
+    buffer.close();
+    auto doc = test::core_env().engine->open(input);
+    REQUIRE(doc);
+    const auto outline = (*doc)->outline();
+    REQUIRE((outline && outline->excerpts.size() == 1u));
+    const ScoreSel excerpt{outline->excerpts.front().id};
+    CHECK((*doc)->audio_mix()->tracks[0].soundfont == loia::Optional<loia::String>("MasterStrings"));
+    auto mix = (*doc)->audio_mix(excerpt);
+    REQUIRE((mix && mix->tracks.size() == 1u));
+    CHECK(!mix->tracks[0].soundfont);
+    SetAudioMix mute{.score = excerpt};
+    mute.tracks.push_back({.track = mix->tracks[0].track, .mute = true});
+    REQUIRE(!refused((*doc)->set_audio_mix(mute)));
+    const auto original = loia::parse_json(settings);
+    REQUIRE(original);
+    const auto saved = exported_settings(**doc, true);
+    CHECK(same_json(saved["tracks"][0]["in"], (*original)["tracks"][0]["in"]));
+    CHECK(!saved["tracks"][0].contains("soundfont"));
+    CHECK(saved["tracks"][0]["soloMuteState"]["mute"].bool_or());
+}
+
+TEST("AudioMix/ExplicitReverbEnablesMutedBusAndPreservesOtherEffects") {
+    for (const bool existing : {false, true}) {
+        const auto extra =
+            existing ? R"(,"3":{"active":false,"chainOrder":3,"resourceMeta":{"id":"Muse Reverb"},"unitConfiguration":{"room":2}})" : "";
+        auto json = loia::String(R"({"aux":[{"soloMuteState":{"mute":true},"out":{
+            "mute":true,"soloMuteState":{"mute":true,"solo":true},"volumeDb":-2,
+            "fxChain":{"0":{"active":false,"chainOrder":0,"resourceMeta":{"id":"EQ"},"unitConfiguration":{"gain":4}})") +
+                    extra +
+                    R"(}}}],"tracks":[{"partId":"1","instrumentId":"piano","out":{"auxSends":[{"active":false,"signalAmount":0.4}]}}]})";
+        auto settings = loia::parse_json(json);
+        REQUIRE(settings);
+        auto doc = open_with_settings(json);
+        REQUIRE(doc);
+        REQUIRE(!refused((*doc)->set_audio_mix({.reverb_send = 0.5})));
+        const auto unchanged = exported_settings(**doc);
+        CHECK(same_json(unchanged["aux"], (*settings)["aux"]));
+        REQUIRE(!refused((*doc)->set_audio_mix({.reverb = true})));
+        REQUIRE(!refused((*doc)->set_audio_mix({.master = MixPatch{.gain_db = -4}})));
+        const auto saved = exported_settings(**doc);
+        const auto bus = saved["aux"][0];
+        CHECK(!bus["soloMuteState"]["mute"].bool_or(true));
+        CHECK(!bus["out"]["mute"].bool_or(true));
+        CHECK(!bus["out"]["soloMuteState"]["mute"].bool_or(true));
+        CHECK(bus["out"]["soloMuteState"]["solo"].bool_or());
+        CHECK(bus["out"]["volumeDb"].f64_or() == -2);
+        const auto chain = bus["out"]["fxChain"];
+        REQUIRE(chain.size() == 2u);
+        CHECK(same_json(chain["0"], (*settings)["aux"][0]["out"]["fxChain"]["0"]));
+        const auto reverb = chain[existing ? "3" : "1"];
+        CHECK(reverb["resourceMeta"]["id"].str_or() == "Muse Reverb");
+        CHECK(reverb["active"].bool_or());
+        CHECK(reverb["chainOrder"].i64_or(-1) == (existing ? 3 : 1));
+        if (existing) CHECK(reverb["unitConfiguration"]["room"].i64_or() == 2);
+        CHECK(saved["tracks"][0]["out"]["auxSends"][0]["active"].bool_or());
+        CHECK(saved["tracks"][0]["out"]["auxSends"][0]["signalAmount"].f64_or() == 0.5);
+    }
 }

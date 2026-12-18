@@ -110,6 +110,7 @@ Result<void> EditContext::stage_mix(const SetAudioMix &patch) {
     const auto &current = mixes_ ? *mixes_ : document_->mixes;
     auto resolved = document_->mix_for(*patch.score, current.as_span());
     if (!resolved) return loia::Unexpected(resolved.error());
+    loia::Vec<TrackRef> soundfonts;
     auto &mix = *resolved;
     if (patch.master) {
         const auto &m = *patch.master;
@@ -139,6 +140,7 @@ Result<void> EditContext::stage_mix(const SetAudioMix &patch) {
         it->mute = p.mute.value_or(it->mute);
         it->solo = p.solo.value_or(it->solo);
         if (p.soundfont) {
+            soundfonts.push_back(it->track);
             const auto *name = loia::get_if<loia::String>(&*p.soundfont);
             if (name && name->empty()) {
                 it->soundfont.reset();
@@ -150,12 +152,15 @@ Result<void> EditContext::stage_mix(const SetAudioMix &patch) {
         }
     }
     if (!mixes_) mixes_ = document_->mixes;
-    for (auto &item : *mixes_)
-        if (item.score.excerpt == patch.score->excerpt) {
-            item.mix = loia::move(mix);
-            return {};
-        }
-    mixes_->push_back({*patch.score, loia::move(mix)});
+    const auto saved =
+        loia::find_if(mixes_->begin(), mixes_->end(), [&](const auto &item) { return item.score.excerpt == patch.score->excerpt; });
+    auto &entry = saved == mixes_->end() ? mixes_->emplace_back(ScoreMix{*patch.score}) : *saved;
+    entry.mix = loia::move(mix);
+    entry.edits.reverb |= patch.reverb.has_value();
+    entry.edits.reverb_send |= patch.reverb_send.has_value();
+    auto &edited = entry.edits.soundfonts;
+    for (auto &track : soundfonts)
+        if (loia::find(edited.begin(), edited.end(), track) == edited.end()) edited.push_back(loia::move(track));
     return {};
 }
 } // namespace api

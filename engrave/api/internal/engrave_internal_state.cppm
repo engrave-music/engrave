@@ -79,9 +79,18 @@ struct EngineState {
 
 loia::Mutex<loia::Weak<EngineState>> &active_engine_mutex() noexcept;
 
+// Resolved playback defaults can be inherited or reduced from several MS4
+// tracks. Only explicit edits may replace their original archive fields.
+struct MixEdits {
+    bool reverb = false;
+    bool reverb_send = false;
+    loia::Vec<TrackRef> soundfonts;
+};
+
 struct ScoreMix {
     ScoreSel score;
     DocumentMix mix;
+    MixEdits edits;
 };
 
 struct ArchiveExtra {
