@@ -101,8 +101,11 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
             for (loia::usize staff = 0; staff < score->nstaves(); ++staff)
                 if (measure->is_measure_repeat_group_with_prev_m(staff)) return refused("a measure repeat group cannot be split");
         }
+        if (kind == ElementType::MEASURE && score->nmeasures() > max_document_measures - static_cast<loia::usize>(count))
+            return invalid(loia::format("a document may have at most {} measures", max_document_measures));
         Score::InsertMeasureOptions options;
         for (int i = 0; i < count; ++i) {
+            if (context.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
             auto made = kind == ElementType::MEASURE ? score->insert_measure(kind, at, options) : score->insert_box(kind, at, options);
             if (!made) return loia::Unexpected(loia::move(made.error()));
             if (!*made) return refused(loia::format("the engine did not insert a {}", name));

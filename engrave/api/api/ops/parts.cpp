@@ -97,6 +97,10 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
     const engrave::score::InstrumentTemplate *templ = found.instr_template;
     return [templ, before](EditContext &context) -> Result<void> {
         MasterScore &master = context.master();
+        if (master.parts().size() >= max_document_parts)
+            return invalid(loia::format("a document may have at most {} parts", max_document_parts));
+        if (master.nstaves() + templ->staff_count > max_document_staves)
+            return invalid(loia::format("a document may have at most {} staves", max_document_staves));
         loia::usize at = master.parts().size();
         if (before) {
             auto part = part_at(context, *before);
@@ -111,6 +115,7 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
         // The staves follow their part: the engine's own helper inserts them first,
         // when the part is not in the score yet, which lands them at the end.
         for (loia::usize i = 0; i < templ->staff_count; ++i) {
+            if (context.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
             Staff *staff = engrave::score::Factory::create_staff(part);
             master.insert_staff_tracked(staff, i);
             staff->init(templ, nullptr, i);
@@ -168,6 +173,8 @@ Result<Step> prepare(EditContext &context, const AddStaff &op) {
                     return invalid("an excerpt shows this part: a staff added to it does not survive a save");
             }
         }
+        if (score->nstaves() >= max_document_staves)
+            return invalid(loia::format("a document may have at most {} staves", max_document_staves));
         Staff *staff = engrave::score::EditPart::append_staff(score, part);
         if (!staff) return invalid("the engine added no staff");
         context.created(staff);

@@ -613,6 +613,7 @@ Result<EditContext::Nested> EditContext::prepare_nested(const ScoreSel &selectio
     Nested nested{.score = selection};
     nested.steps.reserve(ops.size());
     for (loia::usize i = 0; i < ops.size(); ++i) {
+        if (cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
         op_ = i;
         auto step = prepare_op(ops[i]);
         if (!step) {
@@ -631,6 +632,7 @@ Result<void> EditContext::run_nested(Nested &nested) {
     created_.clear();
     created_.resize(nested.steps.size());
     for (loia::usize i = 0; i < nested.steps.size(); ++i) {
+        if (cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
         op_ = i;
         prepare_semantics(nested.reads[i].semantics);
         auto selected = in_field(score(nested.score), "scope");
@@ -651,7 +653,9 @@ Result<void> EditContext::run_nested(Nested &nested) {
     return {};
 }
 
-BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).master) {
+BatchGuard::BatchGuard(Document &document, loia::Optional<FnRef<bool()>> cancelled)
+    : document_(document), context_(*DocAccess::impl(document).master) {
+    context_.cancelled_ = cancelled;
     context_.document_ = &DocAccess::impl(document);
 }
 
@@ -680,10 +684,22 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     context_.created_.resize(batch.ops.size());
     reads_.clear();
     reads_.reserve(batch.ops.size());
-    for (const auto &op : batch.ops) reads_.push_back(operation_reads(op));
+    auto remaining = max_batch_insertions;
+    for (loia::usize i = 0; i < batch.ops.size(); ++i) {
+        if (context_.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
+        const auto &op = batch.ops[i];
+        if (const auto *insert = loia::get_if<InsertMeasures>(&op); insert && insert->count > 0) {
+            if (insert->count > remaining)
+                return fail(ErrorCode::INVALID_ARGUMENT,
+                            loia::format("at most {} measures or frames may be inserted per batch", max_batch_insertions), i);
+            remaining -= insert->count;
+        }
+        reads_.push_back(operation_reads(op));
+    }
     loia::Vec<Step> steps;
     steps.reserve(batch.ops.size());
     for (loia::usize i = 0; i < batch.ops.size(); ++i) {
+        if (context_.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
         context_.op_ = i;
         auto step = context_.prepare_op(batch.ops[i]);
         if (!step) {
@@ -712,6 +728,7 @@ Result<EditResult> BatchGuard::execute_mix(loia::Vec<Step> steps, EditMode mode)
     engrave::score::LayoutReadBarrier barrier;
     EditResult result{.revision = document.revision};
     for (loia::usize i = 0; i < steps.size(); ++i) {
+        if (context_.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
         context_.op_ = i;
         if (auto applied = steps[i](context_); !applied) {
             applied.error().op_index = i;
@@ -725,6 +742,7 @@ Result<EditResult> BatchGuard::execute_mix(loia::Vec<Step> steps, EditMode mode)
         context_.master().mutation_session()->completed_step(i);
         ++result.applied;
     }
+    if (context_.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
     if (context_.mixes_) {
         document.mixes = loia::move(*context_.mixes_);
         ++document.mix_generation;
@@ -755,7 +773,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode) {
     result.ops.resize(steps.size());
     loia::Optional<Error> failure;
     const auto close_failed_batch = [&] {
-        if (mode == EditMode::Atomic) {
+        if (mode == EditMode::Atomic || failure->code == ErrorCode::CANCELLED) {
             session->end_for_rollback();
             return;
         }
@@ -776,6 +794,10 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode) {
 
     session->begin();
     for (loia::usize i = 0; i < steps.size(); ++i) {
+        if (context_.cancelled()) {
+            failure = Error{ErrorCode::CANCELLED, "edit cancelled"};
+            break;
+        }
         loia::Optional<engrave::score::LayoutReadBarrier> barrier;
         const auto reads = i < reads_.size() ? reads_[i] : OperationReads{};
         if (!reads.geometry) barrier.emplace();
@@ -794,7 +816,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode) {
         }
         if (failure) {
             failure->op_index = i;
-            if (mode == EditMode::Prefix && master.cmd_state().mutation_count == marking) {
+            if (mode == EditMode::Prefix && failure->code != ErrorCode::CANCELLED && master.cmd_state().mutation_count == marking) {
                 result.rejection = BatchRejection{i, loia::move(*failure)};
                 failure.reset();
             }
@@ -804,6 +826,7 @@ Result<EditResult> BatchGuard::execute(loia::Span<Step> steps, EditMode mode) {
         applied_ops.push_back(i);
         ++context_.epoch_;
     }
+    if (!failure && context_.cancelled()) failure = Error{ErrorCode::CANCELLED, "edit cancelled"};
     if (!failure) {
         context_.op_ = steps.size();
         auto prepared = session->prepare_commit();

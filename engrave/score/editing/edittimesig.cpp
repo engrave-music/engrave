@@ -111,6 +111,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
         return {};
     }
 
+    loia::usize replaced = 0;
     bool fmr = true;
 
     struct TremoloChordTicks {
@@ -134,6 +135,7 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
     loia::Vec<Segment *> end_of_measure_time_sigs_to_remove;
 
     for (auto *m : score->measures_view().from(start_measure->list_index())) {
+        ++replaced;
         if (!m->is_full_measure_rest()) {
             fmr = false;
         }
@@ -200,7 +202,11 @@ engrave::Result<void> EditTimeSig::rewrite_measures(Score *score, Measure *start
     //
     Fraction ticks = range.ticks().is_not_zero() ? range.ticks() : score->end_tick() - start_measure->first()->tick();
     Fraction k = ticks / new_time_sig;
-    int new_measures = (k.numerator() + k.denominator() - 1) / k.denominator();
+    const auto required = 1 + (k.numerator64() - 1) / k.denominator64();
+    if (required > static_cast<loia::i64>(engrave::max_document_measures) ||
+        score->nmeasures() - replaced + static_cast<loia::usize>(required) > engrave::max_document_measures)
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "meter rewrite exceeds document measure limit"});
+    const auto new_measures = static_cast<int>(required);
 
     Fraction new_duration = new_time_sig * Fraction(new_measures, 1);
 

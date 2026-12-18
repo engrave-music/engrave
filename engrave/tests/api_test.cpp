@@ -820,6 +820,69 @@ loia::Optional<loia::Box<engrave::Document>> notation_score(int bars, bool picku
     return opened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*opened)) : loia::nullopt;
 }
 
+TEST("LiveEdit/CancelledInsertionRollsBackEveryStep") {
+    using namespace engrave;
+    for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
+        auto document = notation_score(2);
+        REQUIRE(document);
+        auto &doc = **document;
+        const auto before = doc.export_score({.format = Format::MSCX});
+        REQUIRE(before);
+        const auto revision = doc.revision();
+        const auto &master = harness::master_of(doc);
+        // Observe the live DOM in the fixture. Stop after two of eight inserts in the second step.
+        const auto stop = [&] { return master.nmeasures() == 5; };
+        const auto result = doc.edit(make_batch(InsertMeasures{.count = 1}, InsertMeasures{.count = 8}), {.mode = mode, .cancelled = stop});
+        REQUIRE(!result);
+        CHECK(result.error().code == ErrorCode::CANCELLED);
+        CHECK(result.error().applied_ops.empty());
+        CHECK(!result.error().poisoned);
+        CHECK(doc.revision() == revision);
+        CHECK(master.nmeasures() == 2u);
+        const auto after = doc.export_score({.format = Format::MSCX});
+        REQUIRE(after);
+        CHECK(*before == *after);
+        const auto retry = doc.edit(make_batch(InsertMeasures{.count = 1}));
+        REQUIRE(retry);
+        CHECK(!retry->rejection);
+        CHECK(master.nmeasures() == 3u);
+    }
+}
+
+TEST("LiveEdit/DocumentAndBatchGrowthLimits") {
+    using namespace engrave;
+    auto document = g_engine->create_document({.template_id = "Treble_Clef", .measures = static_cast<int>(max_document_measures)});
+    REQUIRE(document);
+    auto &doc = **document;
+    const auto batch = doc.edit(make_batch(InsertMeasures{.count = max_batch_insertions}, InsertMeasures{.count = 1}));
+    REQUIRE(!batch);
+    CHECK(batch.error().code == ErrorCode::INVALID_ARGUMENT);
+    CHECK(batch.error().op_index == 1u);
+    const auto extra = doc.edit(make_batch(InsertMeasures{.count = 1}));
+    REQUIRE(extra);
+    REQUIRE(extra->rejection);
+    CHECK(extra->rejection->error.code == ErrorCode::INVALID_ARGUMENT);
+    CHECK(harness::master_of(doc).nmeasures() == max_document_measures);
+    CHECK(doc.revision() == 1u);
+
+    CreateOptions options{.measures = 1};
+    for (loia::usize i = 0; i < max_document_parts; ++i) options.parts.push_back("piano");
+    auto full = g_engine->create_document(options);
+    REQUIRE(full, "{}", full.error().message);
+    CHECK(harness::master_of(**full).nstaves() == max_document_staves);
+    for (const auto &op : {Op(AddPart{"flute"}), Op(AddStaff{PartIndex{0}})}) {
+        const auto res = (*full)->edit(make_batch(op));
+        REQUIRE(res);
+        REQUIRE(res->rejection);
+        CHECK(res->rejection->error.code == ErrorCode::INVALID_ARGUMENT);
+        CHECK((*full)->revision() == 1u);
+    }
+    options.parts.push_back("flute");
+    const auto over = g_engine->create_document(options);
+    REQUIRE(!over);
+    CHECK(over.error().code == ErrorCode::INVALID_ARGUMENT);
+}
+
 TEST("LiveEdit/InsertionShiftsOrdinalsAndSpannerEndpoints") {
     using namespace engrave;
     auto document = notation_score(2);

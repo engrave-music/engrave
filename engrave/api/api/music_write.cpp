@@ -641,6 +641,7 @@ Result<void> lower_lane(const PhraseLane &lane, engrave::score::Score &score, Ed
         }
     };
     for (loia::usize item = 0; item < lane.items.size(); ++item) {
+        if (context.cancelled()) return fail(ErrorCode::CANCELLED, "edit cancelled");
         builder.location.item = item;
         auto result = loia::visit(
             [&](const auto &entry) -> Result<void> {

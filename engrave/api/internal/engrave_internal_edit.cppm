@@ -220,6 +220,8 @@ struct EditContext : TargetContext {
 
     inline engrave::score::MasterScore &master() const { return master_; }
 
+    inline bool cancelled() const { return cancelled_ && (*cancelled_)(); }
+
     Result<engrave::score::Score *> score(const ScoreSel &selection) const;
     Result<Position> position(const Target &target);
     Result<engrave::score::Segment *> segment(const Position &position, const Target &target, bool allow_missing = false) const;
@@ -256,6 +258,7 @@ private:
 
     engrave::score::EngravingObject *mut_object(const engrave::score::EngravingObject *object) const;
     Result<Step> prepare_op(const Op &op);
+    loia::Optional<FnRef<bool()>> cancelled_;
     DocumentState *document_ = nullptr;
     loia::Optional<loia::Vec<ScoreMix>> mixes_;
     engrave::score::MasterScore &master_;
@@ -338,7 +341,7 @@ struct EditContext::Nested {
 
 // Owns references to the current score throughout a single edit transaction.
 struct BatchGuard {
-    explicit BatchGuard(Document &document);
+    explicit BatchGuard(Document &document, loia::Optional<FnRef<bool()>> cancelled = {});
 
     Result<EditResult> run(loia::Vec<Step> steps);
 

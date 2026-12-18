@@ -25,10 +25,15 @@ struct DocumentAccess;
 // NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public EditMode spelling.
 enum struct EditMode { Atomic, Prefix };
 
+inline constexpr loia::usize max_document_parts = 64;
+inline constexpr loia::usize max_document_staves = 128;
+inline constexpr loia::usize max_document_measures = 4096;
+inline constexpr loia::i32 max_batch_insertions = 1024;
+
 struct EditOptions {
     loia::Optional<loia::u64> expected_revision;
     EditMode mode = EditMode::Atomic;
-    // Polled on the document's thread after batch preparation, before checkpoint capture or execution begins.
+    // Polled on the document's thread during preparation and execution. Cancellation rolls back even in Prefix mode.
     // The callable target must outlive the call and must not reenter the engine.
     loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
 };

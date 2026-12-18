@@ -216,11 +216,11 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     bool executing = false;
     const auto output_count = st.layout_outputs.size();
     const auto attempt = [&]() -> Result<EditResult> {
-        api::BatchGuard guard(*this);
+        api::BatchGuard guard(*this, options.cancelled);
         if (auto admitted = guard.admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
         const bool pure_mix = !batch.ops.empty() && loia::all_of(batch.ops.begin(), batch.ops.end(),
                                                                  [](const auto &op) { return loia::holds_alternative<SetAudioMix>(op); });
-        if (!batch.ops.empty() && !pure_mix && options.mode == EditMode::Atomic) {
+        if (!batch.ops.empty() && !pure_mix && (options.mode == EditMode::Atomic || options.cancelled)) {
             auto &master = *st.master;
             if (st.revision == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
@@ -239,7 +239,8 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     // Let steps, target caches and the ID diff release all borrowed objects first.
     auto result = attempt();
     if (!transaction) return result;
-    if (result) {
+    // Prefix edits retain their usual failure semantics except on cancellation.
+    if (result || (options.mode == EditMode::Prefix && result.error().code != ErrorCode::CANCELLED)) {
         transaction->commit();
         return result;
     }
@@ -249,7 +250,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     auto error = loia::move(result.error());
     error.poisoned = false;
     error.applied_ops.clear();
-    if (!executing || !error.op_index) return loia::Unexpected(loia::move(error));
+    if (error.code == ErrorCode::CANCELLED || !executing || !error.op_index) return loia::Unexpected(loia::move(error));
     return EditResult{.rejection = BatchRejection{*error.op_index, loia::move(error)}, .revision = st.revision};
 }
 

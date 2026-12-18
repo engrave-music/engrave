@@ -356,6 +356,10 @@ Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &
 
 Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options) {
     impl_->state->check_thread();
+    if (options.parts.size() > max_document_parts)
+        return fail(ErrorCode::INVALID_ARGUMENT, loia::format("parts may contain at most {} instruments", max_document_parts));
+    if (options.measures && *options.measures > static_cast<loia::i32>(max_document_measures) - int(options.pickup.has_value()))
+        return fail(ErrorCode::INVALID_ARGUMENT, loia::format("a document may have at most {} measures", max_document_measures));
     if (options.measures && *options.measures < 1) return fail(ErrorCode::INVALID_ARGUMENT, "a score needs at least one measure");
     const auto id = options.template_id.empty() && options.template_path.empty() && !options.parts.empty() ? loia::String("Treble_Clef") :
                                                                                                              options.template_id;
@@ -408,8 +412,11 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     }
     Batch setup;
     if (!options.parts.empty()) {
-        for (const auto &instrument : options.parts) setup.ops.emplace_back(AddPart{instrument});
-        for (const auto *part : master.parts()) setup.ops.emplace_back(RemovePart{from_engine(part->eid())});
+        // Keep one part alive while replacing the template, leaving room for a full-sized orchestra.
+        for (loia::usize i = 1; i < master.parts().size(); ++i) setup.ops.emplace_back(RemovePart{from_engine(master.parts()[i]->eid())});
+        setup.ops.emplace_back(AddPart{options.parts.front()});
+        if (!master.parts().empty()) setup.ops.emplace_back(RemovePart{from_engine(master.parts().front()->eid())});
+        for (loia::usize i = 1; i < options.parts.size(); ++i) setup.ops.emplace_back(AddPart{options.parts[i]});
     }
     if (options.meter) {
         if (!master.first_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "the template has no measures");
@@ -426,7 +433,15 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
         const auto count = static_cast<loia::i32>(master.nmeasures());
         const auto target_measures = (options.measures ? *options.measures : count) + (options.pickup ? 1 : 0);
         Batch resize;
-        if (target_measures > count) resize.ops.emplace_back(InsertMeasures{.count = target_measures - count});
+        // Engine callers can request more than one edit batch when creating a private document.
+        auto remaining = target_measures - count;
+        while (remaining > max_batch_insertions) {
+            Batch grow;
+            grow.ops.emplace_back(InsertMeasures{.count = max_batch_insertions});
+            if (auto result = apply(grow); !result) return loia::Unexpected(loia::move(result.error()));
+            remaining -= max_batch_insertions;
+        }
+        if (remaining > 0) resize.ops.emplace_back(InsertMeasures{.count = remaining});
         if (target_measures < count) resize.ops.emplace_back(RemoveMeasures{MeasureIndex{target_measures}, MeasureIndex{count - 1}});
         if (options.pickup) resize.ops.emplace_back(SetPickup{.duration = *options.pickup, .measure = MeasureIndex{0}});
         if (auto result = apply(resize); !result) return loia::Unexpected(loia::move(result.error()));
@@ -443,6 +458,8 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
         }
         if (auto result = apply(clear_breaks); !result) return loia::Unexpected(loia::move(result.error()));
     }
+    if (master.parts().size() > max_document_parts || master.nstaves() > max_document_staves || master.nmeasures() > max_document_measures)
+        return fail(ErrorCode::INVALID_ARGUMENT, "template exceeds document part, staff or measure limits");
     state.revision = 1;
     return document;
 }
