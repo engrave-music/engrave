@@ -89,7 +89,7 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 - **Python** 3 and **Git** (for asset installation and manifest verification)
 - **[Pixi](https://pixi.sh/)** (optional, for running `engrave_output_test`'s runtime-font tests): pins `font-ttf-ubuntu` in `pixi.toml` / `pixi.lock`.
 
-All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` (`import loia.json;` / `import loia.reflect;`) is the engine's only JSON library.
+All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` provides the engine's zero-STL foundation, JSON/reflection (`import loia.json;` / `import loia.reflect;`), and XML (`import loia.xml;`) libraries.
 
 ### Runtime & Link Model
 
@@ -239,6 +239,6 @@ Modular units are linted through a scoped clice configuration written to `clice.
 
 ## License
 
-`engrave` is free software licensed under the **GNU General Public License version 3.0 (GPLv3)**. See [LICENSE.txt](LICENSE.txt).
+`engrave` is free software licensed under the **GNU General Public License version 3.0 (GPLv3)**. See [LICENSE.txt](LICENSE.txt) and [NOTICE](NOTICE).
 
 Bundled font families and third-party components are licensed under their respective terms (including GNU FreeFont with embedding exception, MScore with font exception, SIL Open Font License 1.1, LGPL 2.1, MIT, and BSD). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete attribution and license inventory.

@@ -1,0 +1,39 @@
+engrave
+Native, headless C++23 music engraving, rendering, and audio synthesis engine.
+
+Copyright (C) 2026 engrave contributors
+Derived from MuseScore:
+Copyright (C) 1999-2026 MuseScore Limited and others
+
+Modification Notice (GNU GPLv3 Section 5(a)):
+This software is a heavily modified standalone headless C++23 derivative of
+MuseScore (originally forked from upstream MuseScore commit 32f0a26e5b and
+MuseScore framework commit da3885cb), modified in 2026 by the engrave
+contributors. The desktop interface, interactive widgets, Qt dependencies, and
+cloud services have been removed, and the engraving, I/O, rendering, and audio
+subsystems have been substantially rewritten as an independent C++23 module
+library.
+
+engrave is an independent project and is not affiliated with, endorsed by, or
+maintained by MuseScore or Muse Group.
+
+License:
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3 as published by the Free
+Software Foundation. See the accompanying LICENSE.txt file for the full
+verbatim text of the GNU General Public License v3.0.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See LICENSE.txt for more details.
+
+Third-Party Components and Fonts:
+Bundled fonts, bundled third-party source code, external build dependencies,
+and statically linked toolchain runtime components are subject to their
+respective copyright notices and licenses (including the GNU General Public
+License with font embedding exceptions, the SIL Open Font License 1.1,
+LGPL 2.1, LGPL 2.0, MIT, BSD, FreeType License, zlib, libpng, W3C Software and
+Document License, Apache-2.0 WITH LLVM-exception, and mingw-w64). See the
+accompanying THIRD_PARTY_NOTICES.md file for the complete inventory of
+per-component notices, licenses, font embedding exceptions, and Reserved Font
+Names.

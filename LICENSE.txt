@@ -1,24 +1,3 @@
-MuseScore Studio, free and open source music notation software
-Copyright (C) 1999-2026 MuseScore Limited and others
-
-This program is free software; you can redistribute it and/or modify it
-under the terms of the GNU General Public License version 3 as published
-by the Free Software Foundation.
-
-Bundled fonts and third-party components included in this repository are
-subject to their respective copyright notices and licenses (including
-the GNU General Public License with font embedding exceptions, the SIL
-Open Font License 1.1, LGPL 2.1, MIT, Boost, and BSD licenses). See the
-accompanying THIRD_PARTY_NOTICES.md file for the complete inventory of
-per-component licenses, font embedding exceptions, and Reserved Font Names.
-
-This program is distributed in the hope that it will be useful, but
-WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
-or FITNESS FOR A PARTICULAR PURPOSE.
-See the GNU General Public License for more details.
-
------------------------------------------------------------------
-
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

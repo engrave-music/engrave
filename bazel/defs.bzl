@@ -3,9 +3,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
 
-ENGINE_PLATFORM_DEFINES = [
-    "PUGIXML_NO_EXCEPTIONS",
-] + select({
+ENGINE_PLATFORM_DEFINES = select({
     "@platforms//os:windows": [
         "WIN32",
         "WIN32_LEAN_AND_MEAN",

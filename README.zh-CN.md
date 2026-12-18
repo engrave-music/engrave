@@ -32,7 +32,7 @@
   </p>
 </div>
 
-`engrave` 是一个原生、无头的 C++ 乐谱引擎库，提供核心记谱、排版、制谱、渲染、导入/导出与音频合成能力。项目采用 [Bazel](https://bazel.build/) 和隔离的 Clang 23 / `libc++`（`xclang`）工具链构建（Windows 面向 MSVC ABI）。
+`engrave` 是一个原生、无头的 C++ 乐谱引擎库，提供核心记谱、排版、制谱、渲染、导入/导出与音频合成能力。项目采用 [Bazel](https://bazel.build/) 和隔离的 Clang 23（`xclang`）工具链构建，在 Windows（MinGW/UCRT）与 Linux 上均面向 Itanium ABI。
 
 该库作为 [`engrave-mcp`](https://github.com/engrave-music/engrave-mcp) Model Context Protocol（MCP）宿主的核心制谱与回放引擎使用。
 
@@ -81,7 +81,7 @@
 
 ## 构建
 
-`engrave` 在 Windows 与 Linux 上均使用 [Bazel](https://bazel.build/)（版本固定于 `.bazelversion`）及隔离的 Clang 23 / `libc++`（`xclang`）C++23 `-fno-exceptions` 工具链构建（Windows 经 `@xclang//platforms:x86_64-w64-mingw32` 面向 Itanium ABI 与 UCRT）。`bazel/engrave.bazelrc` 配置优先从 `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` 解析 `xclang` 与第三方 Bzlmod 模块，然后再回退到 Bazel Central Registry（`https://bcr.bazel.build/`）。
+`engrave` 在 Windows 与 Linux 上均使用 [Bazel](https://bazel.build/)（版本固定于 `.bazelversion`）及隔离的 Clang 23（`xclang`）C++23 `-fno-exceptions -fno-rtti` 工具链构建（Windows 经 `@xclang//platforms:x86_64-w64-mingw32` 面向 Itanium ABI 与 UCRT）。`bazel/engrave.bazelrc` 配置优先从 `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` 解析 `xclang` 与第三方 Bzlmod 模块，然后再回退到 Bazel Central Registry（`https://bcr.bazel.build/`）。
 
 ### 环境要求
 
@@ -89,7 +89,7 @@
 - **Python 3** 与 **Git**（用于资源安装与清单校验）
 - **[Pixi](https://pixi.sh/)**（可选，仅在运行 `engrave_output_test` 的运行时字体测试时需要）：在 `pixi.toml` / `pixi.lock` 中固定 `font-ttf-ubuntu`。
 
-所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、loia、HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、GoogleTest）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`@loia`（`import loia.json;` / `import loia.reflect;`）是引擎唯一的 JSON 库。
+所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、loia、HarfBuzz、libflac、LAME、libopus、libopusenc）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`@loia` 提供引擎的零 STL 基础库、JSON/反射（`import loia.json;` / `import loia.reflect;`）以及 XML（`import loia.xml;`）库。
 
 ### 构建命令（Windows 与 Linux）
 
@@ -230,6 +230,6 @@ python tools/setup_hooks.py
 
 ## 许可证
 
-`engrave` 是基于 **GNU General Public License version 3.0（GPLv3）** 发布的自由软件。详见 [LICENSE.txt](LICENSE.txt)。
+`engrave` 是基于 **GNU General Public License version 3.0（GPLv3）** 发布的自由软件。详见 [LICENSE.txt](LICENSE.txt) 与 [NOTICE](NOTICE)。
 
 随附字体家族与第三方组件按各自许可条款授权（包括带嵌入例外的 GNU FreeFont、带字体例外的 MScore、SIL Open Font License 1.1、LGPL 2.1、MIT 与 BSD）。完整的署名与许可证清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
